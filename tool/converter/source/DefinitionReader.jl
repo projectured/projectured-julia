@@ -10,15 +10,56 @@ definition that they reach.
   does not have them in its own list.
 - `julia_tests`: the names of the test functions that ask about Julia itself. The converter does not
   take them, and the report names them.
+- `run_list`: the name of a list in `method_lists` of the rules, or `nothing`. With a list, each other method of the
+  part only stops, as [`StoppingMethod.jl`](StoppingMethod.jl) says. So Giulia checks only what the runs of the list need.
+- `stops`: whether a method that Giulia does not take gets a body that only stops, as
+  [`StoppingMethod.jl`](StoppingMethod.jl) says. Then a test runs that can reach such a method and does not call it.
 """
 struct ProgramPart
     tests::Vector{Symbol}
     packages::Vector{Module}
     entries::Vector{String}
     julia_tests::Vector{Symbol}
+    run_list::Union{String, Nothing}
+    stops::Bool
 end
 
-ProgramPart(tests, packages, entries; julia_tests = Symbol[]) = ProgramPart(tests, packages, entries, julia_tests)
+ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing, stops = false) = ProgramPart(tests, packages, entries, julia_tests, run_list, stops)
+
+"""
+The function of a program that makes a value of a struct from a list, for
+[`ListConstructor.jl`](ListConstructor.jl).
+
+- `owner`, `name`: the function. The rules define it without a method, because the program does not have it.
+- `supertype`: each struct of the program below this type gets a method. A union stands for more than one type.
+- `count_parameters`: gives the number of the type parameters that the constructors of a struct
+  take in braces. They are the first ones in the head of the struct. For `nothing`, the struct gets no method.
+"""
+struct ListConstructor
+    owner::Module
+    name::Symbol
+    supertype::Type
+    count_parameters::Function
+end
+
+"""
+A question of a program whether a function of Julia has a method for some values, for
+[`MethodQuestion.jl`](MethodQuestion.jl).
+
+- `owner`, `name`: the function that has the answer in Giulia. The rules define it without a method, because the program does not have it.
+- `asked`: the function of Julia that the question is about.
+- `types`: the types of its arguments. The question gets a value for each `nothing` among them.
+- `default`: the types of a method that does not count, as `Tuple{IO, Any}` for `show`, or `nothing`.
+"""
+struct MethodQuestion
+    owner::Module
+    name::Symbol
+    asked::Function
+    types::Vector{Union{Type, Nothing}}
+    default::Union{Type, Nothing}
+end
+
+MethodQuestion(owner, name, asked, types) = MethodQuestion(owner, name, asked, types, nothing)
 
 """
 What the converter must know about one program.
@@ -36,6 +77,20 @@ What the converter must know about one program.
   or `nothing` when the program has none. [`SessionCode.jl`](SessionCode.jl) says what it becomes.
 - `method_lists`: the files with the lists of methods, by the names of the lists. A list has the
   methods that one use of the program runs. [`MethodList.jl`](MethodList.jl) reads and writes it.
+- `type_functions`: the functions that compute a type from types and read nothing else. A call with
+  types that the code names becomes its value, because a run of Giulia makes no new type.
+- `foreign_packages`: the packages with the declarations of a library of C, each with its first file. The
+  converter takes only the declarations that the program names.
+- `list_constructor`: the function that makes a value of a struct from a list, or `nothing`.
+- `method_questions`: the questions whether a function of Julia has a method for some values.
+- `fixed_types`: the types whose values never change, and whose constructors change nothing else. A constant
+  with such a value becomes a function, as in [`ComputedConstant.jl`](ComputedConstant.jl).
+- `start_constants`: the constants with a computed value that a program computes one time at its start, each made by
+  `make_start_constant`, as in [`StartConstant.jl`](StartConstant.jl).
+- `macro_questions`: the functions of the program that a macro asks while it expands, and that get methods
+  while the program loads. A macro in a file before such a method does not know its answer.
+- `whole_program_limit`: why the run of a day does not give the whole program to Giulia, or `nothing` when it does.
+  With a limit, the run counts only what the converter has a text for, and Giulia gets each part.
 """
 struct ProgramRules
     name::String
@@ -49,20 +104,35 @@ struct ProgramRules
     has_one_thread::Bool
     session_function::Union{Symbol, Nothing}
     method_lists::Dict{String, String}
+    type_functions::Vector{Function}
+    foreign_packages::Vector{Pair{Module, String}}
+    list_constructor::Union{ListConstructor, Nothing}
+    method_questions::Vector{MethodQuestion}
+    fixed_types::Vector{Type}
+    macro_questions::Vector{Function}
+    start_constants::Vector{Tuple{Module, Symbol}}
+    whole_program_limit::Union{String, Nothing}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}()) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], whole_program_limit = nothing) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types, macro_questions, start_constants, whole_program_limit)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.whole_program_limit)
+
+"The path of a file relative to the folder of the program. The file of a package with declarations of C is in a folder `declaration`."
+get_source_path(rules::ProgramRules, file::String) = startswith(file, rules.root) ? relpath(file, rules.root) : joinpath("declaration", basename(file))
+
+"The origin of a method that the converter adds: that of an added replacement, or one of the constructor function."
+const ADDED = Symbol("the converter")
 
 """
 One definition of the program. `kind` is `:method`, `:function_name`, `:struct`,
 `:abstract_type`, `:constant` or `:other`. `written` is the form of the source, and
 `form` is the form without macros of the program. `macro_name` names the macro that
-made the definition, and it is `nothing` for a definition that a person wrote.
+made the definition, and it is `nothing` for a definition that a person wrote. It is
+`ADDED` for a method that the program does not have in Julia.
 """
 struct Definition
     kind::Symbol
@@ -98,15 +168,42 @@ mutable struct DefinitionReader
     rules::ProgramRules
     definitions::Vector{Definition}
     failures::Vector{String}            # each form that the reader can not read, with its place
+    hidden_counts::Dict{Tuple{Module, String}, Int}     # how many constants with a hidden name the reader found in a module
 end
 
-"The definitions of all packages of the program, and what the reader could not read."
+"""
+The definitions of all packages of the program, and what the reader could not read.
+
+The reader goes through the files in the order of the load, and the packages are loaded already. So a
+macro could ask a function for an answer that the program gives only later in its load. The reader hides
+the methods of the `macro_questions` first, and gives each one back at its definition. A method of a
+package that is loaded and is no part of the program stays.
+"""
 function read_program_definitions(rules::ProgramRules)
-    reader = DefinitionReader(rules, Definition[], String[])
+    reader = DefinitionReader(rules, Definition[], String[], Dict())
+    find_own_methods(asked) = filter(method -> is_own_module(rules, method.module), collect(methods(asked)))
+    counts = [length(find_own_methods(asked)) for asked in rules.macro_questions]
+    foreach(asked -> foreach(Base.delete_method, find_own_methods(asked)), rules.macro_questions)
     for (package, entry) in zip(rules.packages, rules.entries)
         read_file!(reader, parentmodule(package), entry)
     end
+    for (asked, count) in zip(rules.macro_questions, counts)
+        found = length(find_own_methods(asked))
+        found == count || error("the program defines ", found, " of the ", count, " methods of ", asked)
+    end
     return reader
+end
+
+"Give a function of the `macro_questions` its method back when `definition` is this method."
+function restore_method!(rules::ProgramRules, definition::Definition)
+    definition.kind === :method || return nothing
+    callee = definition.form.args[1]
+    while get_head(callee) in (:where, :(::), :call)
+        callee = callee.args[1]
+    end
+    any(asked -> get_macro_name(callee) === nameof(asked), rules.macro_questions) || return nothing
+    Base.invokelatest(Core.eval, definition.owner, callee) in rules.macro_questions && Core.eval(definition.owner, definition.form)
+    return nothing
 end
 
 function read_file!(reader::DefinitionReader, owner::Module, path::String)
@@ -145,6 +242,7 @@ function read_form!(reader::DefinitionReader, owner::Module, path::String, form,
         read_form!(reader, owner, path, find_documented_definition(form), macro_name, line)
     else
         push!(reader.definitions, make_definition(reader, owner, path, form, macro_name, line))
+        restore_method!(reader.rules, last(reader.definitions))
     end
     return nothing
 end
@@ -200,6 +298,9 @@ function read_macro_call!(reader::DefinitionReader, owner::Module, path::String,
     if name === Symbol("@enum") && !is_own_macro(reader.rules, owner, form.args[1])
         read_enumeration!(reader, owner, path, form, line)
         return nothing
+    elseif name === Symbol("@cenum") && !is_own_macro(reader.rules, owner, form.args[1])
+        read_foreign_enumeration!(reader, owner, path, form, line)
+        return nothing
     elseif name === Symbol("@static") && !is_own_macro(reader.rules, owner, form.args[1])
         read_form!(reader, owner, path, Base.invokelatest(macroexpand, owner, form; recursive = false), macro_name, line)
         return nothing
@@ -214,9 +315,38 @@ function read_macro_call!(reader::DefinitionReader, owner::Module, path::String,
         push!(reader.definitions, Definition(:other, owner, path, line, form, Expr(:call, UnexpandedMacro(name)), something(macro_name, name)))
         return nothing
     end
-    read_form!(reader, owner, path, remove_hints(expanded), something(macro_name, name), line)
+    read_form!(reader, owner, path, use_loaded_names!(reader, owner, remove_hints(expanded)), something(macro_name, name), line)
     return nothing
 end
+
+"The name before the number in a name that `gensym` made, such as `table` of `##table#12`."
+const HIDDEN_NAME = r"^##(.+)#(\d+)$"
+
+"""
+The expanded form of a macro with the names that the loaded module has for its hidden constants, such
+as `const ##table#12 = 1`. Each expansion gives such a constant a new number. A module expands its
+macros in the order of the source, so the constants of both have the same order.
+"""
+function use_loaded_names!(reader::DefinitionReader, owner::Module, form)
+    for name in find_hidden_constants(form)
+        stem = match(HIDDEN_NAME, string(name))[1]
+        place = reader.hidden_counts[(owner, stem)] = get(reader.hidden_counts, (owner, stem), 0) + 1
+        found = filter(!isnothing, [match(HIDDEN_NAME, string(other)) for other in names(owner; all = true)])
+        numbers = sort!([parse(Int, other[2]) for other in found if other[1] == stem])
+        place <= length(numbers) && (form = replace_hidden_name(form, name, Symbol("##", stem, "#", numbers[place])))
+    end
+    return form
+end
+
+"The hidden names of the constants that the code `form` at the top level defines, in their order."
+function find_hidden_constants(form)
+    get_head(form) in (:block, :toplevel) && return mapreduce(find_hidden_constants, vcat, form.args; init = Symbol[])
+    name = get_head(form) === :const && get_head(form.args[1]) === :(=) ? form.args[1].args[1] : nothing
+    return name isa Symbol && occursin(HIDDEN_NAME, string(name)) ? [name] : Symbol[]
+end
+
+"The code `x` with the name `new` in each place of `old`."
+replace_hidden_name(x, old::Symbol, new::Symbol) = x === old ? new : x isa Expr ? Expr(x.head, Any[replace_hidden_name(part, old, new) for part in x.args]...) : x
 
 """
 Read an enumeration as the definitions that it has in Giulia: a struct with the number of the
@@ -231,6 +361,21 @@ function read_enumeration!(reader::DefinitionReader, owner::Module, path::String
     make!(:struct, Expr(:struct, false, name, Expr(:block, Expr(:(::), :number, GlobalRef(Core, nameof(Base.Enums.basetype(type)))))))
     for value in Base.invokelatest(instances, type)
         make!(:method, Expr(:(=), Expr(:call, Symbol(value)), Expr(:block, Expr(:call, name, Integer(value)))))
+    end
+    return nothing
+end
+
+"""
+Read an enumeration of C, which the macro `@cenum` of the package CEnum makes, as a constant for each
+value. The type has no definition, because the text has the type of its numbers in its place.
+"""
+function read_foreign_enumeration!(reader::DefinitionReader, owner::Module, path::String, form::Expr, line::Int)
+    values = mapreduce(get_statements, vcat, filter(part -> !(part isa LineNumberNode), form.args[4:end]); init = Any[])
+    for name in [value isa Symbol ? value : value.args[1] for value in values]
+        value = Base.invokelatest(getglobal, owner, name)
+        type = get_number_type(typeof(value))
+        make(maker) = Expr(:const, Expr(:(=), name, Expr(:call, maker, Int(reinterpret(type, value)))))
+        push!(reader.definitions, Definition(:constant, owner, path, line, make(typeof(value)), make(type), Symbol("@cenum")))
     end
     return nothing
 end

@@ -23,16 +23,28 @@ The work has these steps, one fragment or more for each:
   [`ClosureText.jl`](ClosureText.jl), [`StatementText.jl`](StatementText.jl) and
   [`DefinitionText.jl`](DefinitionText.jl) — write a definition in the language of Giulia, and
   collect the reasons on the way.
+- [`ForeignCallText.jl`](ForeignCallText.jl) — writes the calls of C, with their types and the libraries
+  that they name.
+- [`ForeignDeclaration.jl`](ForeignDeclaration.jl) — takes the declarations of C that the program uses from
+  a package, and gives a struct with an array or a union the form that Giulia has.
 - [`SessionCode.jl`](SessionCode.jl) — writes the texts of a session, which the program runs with
   `eval`, as the code of a method.
 - [`TestCheck.jl`](TestCheck.jl) — writes the checks of a test, and gives a test set a
   function of its own.
 - [`Replacement.jl`](Replacement.jl) — the definitions that Giulia has in a form of its own.
+- [`ComputedConstant.jl`](ComputedConstant.jl) — finds the constants that become a function without
+  arguments.
+- [`StoredValue.jl`](StoredValue.jl) — writes the value that Julia computed into such a function, when
+  Giulia can not run the computation.
 - [`TestPart.jl`](TestPart.jl) — takes the part of the program that some tests reach.
 - [`SlotName.jl`](SlotName.jl) — finds the name that Giulia gives a method.
 - [`GiuliaAnswer.jl`](GiuliaAnswer.jl), [`RunnableCount.jl`](RunnableCount.jl) and
   [`ReportWriter.jl`](ReportWriter.jl) — give the text to a new store of Giulia, count
   the methods that can run, compare the answer with the table, and write the report.
+- [`ListConstructor.jl`](ListConstructor.jl) — the methods that make a value of a struct from a
+  list, which the Julia program does not have.
+- [`MethodQuestion.jl`](MethodQuestion.jl) — the methods that answer whether a function of Julia has a
+  method for some values.
 - [`ThingNumber.jl`](ThingNumber.jl) and [`StoreProgram.jl`](StoreProgram.jl) — give each
   definition the same number in each run, and put the program into a branch of a store.
 - [`TestOutcome.jl`](TestOutcome.jl), [`DayRecord.jl`](DayRecord.jl) and
@@ -47,11 +59,12 @@ name means and what a macro makes.
 module ConverterModule
 
 import Test
+using Base.Libc: Libdl
 using Base.ScopedValues: ScopedValues, ScopedValue
 using Dates: today
 using SHA: sha256
 
-export ProgramRules, ProgramPart, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports,
+export ProgramRules, ProgramPart, ListConstructor, MethodQuestion, make_start_constant, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports,
     find_run_methods, write_method_list
 
 include("LanguageTable.jl")
@@ -61,17 +74,28 @@ include("GiuliaLibrary.jl")
 include("TypeText.jl")
 include("VariableScope.jl")
 include("ValueText.jl")
+include("ListCallText.jl")
 include("TupleText.jl")
 include("ClosureText.jl")
 include("StatementText.jl")
 include("SessionCode.jl")
 include("TestCheck.jl")
 include("Replacement.jl")
+include("ComputedConstant.jl")
+include("ListConstructor.jl")
+include("MethodQuestion.jl")
 include("DefinitionText.jl")
+include("ForeignCallText.jl")
+include("ChangingConstant.jl")
+include("StartConstant.jl")
+include("JuliaProcess.jl")
+include("ForeignDeclaration.jl")
 include("TestPart.jl")
 include("ElementType.jl")
 include("SlotName.jl")
 include("GiuliaAnswer.jl")
+include("StoppingMethod.jl")
+include("StoredValue.jl")
 include("RunnableCount.jl")
 include("ReportWriter.jl")
 include("ThingNumber.jl")

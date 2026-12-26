@@ -10,15 +10,17 @@
 # text of the converter calls. They stand beside the library until Giulia has them.
 
 """
-A function of the library of Giulia: the counts of values that its methods take, and the
-names of their keywords.
+A function of the library of Giulia: the counts of values that its methods take, the names of
+their keywords, and the types of the arguments of each method. A type is a list of names without
+braces, and a union has more than one.
 """
 struct LibraryFunction
     counts::Set{Int}
     keywords::Set{String}
+    arguments::Vector{Vector{Vector{String}}}
 end
 
-LibraryFunction() = LibraryFunction(Set(), Set())
+LibraryFunction() = LibraryFunction(Set(), Set(), [])
 
 """
 The library of a checkout of Giulia.
@@ -26,11 +28,11 @@ The library of a checkout of Giulia.
 - `folder`: its files, or an empty text for a program without a library.
 - `names`: the names of all its things. A thing of the program with such a name gets another one.
 - `functions`: its functions by their names.
-- `types`: the names of its structs, each with the count of its type parameters.
+- `types`: the names of its structs and abstract types, each with the count of its type parameters.
 - `operations`: its methods of the functions of the language, such as `in(Any,Vector{Any})`.
 - `long_numbers`: the long numbers of its things and of its methods, which stay as they are.
 - `support`: the text of the support functions that the library does not have.
-- `support_names`: their names. `names`, `functions` and `types` have them too.
+- `support_names`: the names there that the library does not have. `names`, `functions` and `types` have them too.
 """
 struct GiuliaLibrary
     folder::String
@@ -56,21 +58,26 @@ const SUPPORT_FOLDER = joinpath(@__DIR__, "..", "support")
 "The start of a method of a function of the language."
 const OPERATION_HEAD = r"^function Base\.([^\s(]+)\("
 
-"The slot of the method of a function of the language that starts with `line`, such as `in(Any,Vector{Any})`. A type parameter counts as `Any`."
+"The slot of the method of a function of the language that starts with `line`, such as `in(Any,Vector{Any})`. A type parameter counts as its limit, and as `Any` inside of braces."
 function read_operation_slot(line::AbstractString)
     head = match(OPERATION_HEAD, line)
     arguments, _ = split_signature(line[ncodeunits(head.match)+1:end])
     types = join([occursin("::", argument) ? last(split(argument, "::")) : "Any" for argument in arguments], ",")
     parameters = match(r" where \{(.*)\}$", line)
     for parameter in (parameters === nothing ? [] : split_types(parameters[1]))
-        types = replace(types, Regex(string("\\b", match(r"^\w+", parameter).match, "\\b")) => "Any")
+        name, limit = match(r"^(\w+)(?:\s*<:\s*(\w+))?", parameter)
+        types = replace(types, Regex(string("(^|,)", name, "(?=,|\$)")) => SubstitutionString(string("\\1", something(limit, "Any"))), Regex(string("\\b", name, "\\b")) => "Any")
     end
     return string(head[1], "(", types, ")")
 end
 
-"Add the definitions of the support files in `folder` that the library does not have. A name of the library is enough, and for a function of the language the types also count."
+"""
+Add the definitions of the support files in `folder` that the library does not have. A method is
+there when the library has a method of this function that takes the same types.
+"""
 function add_support_files!(library::GiuliaLibrary, folder::String)
     old_names = copy(library.names)
+    old_arguments = Dict(name => copy(found.arguments) for (name, found) in library.functions)
     for file in filter(endswith(".gl"), readdir(folder; join = true))
         push!(library.support, string("# group converter/", basename(file)))
         for text in split(read(file, String), "\n\n"; keepempty = false)
@@ -79,10 +86,15 @@ function add_support_files!(library::GiuliaLibrary, folder::String)
                 read_operation_slot(operation.match) in library.operations || push!(library.support, strip(text))
                 continue
             end
-            head = match(r"^(struct|function) ([A-Za-z0-9_!]+)(.*)$"m, text)
-            (head === nothing || head[2] in old_names) && continue
+            head = match(r"^(?:mutable )?(struct|function|const) ([A-Za-z0-9_!]+)(.*)$"m, text)
+            head === nothing && continue
+            if head[2] in old_names
+                types = head[1] == "function" ? read_argument_types(head[3]) : nothing
+                (types === nothing || any(old -> takes_types(old, types), get(old_arguments, head[2], ()))) && continue
+            end
             push!(library.support, strip(text))
-            push!(library.names, head[2]); push!(library.support_names, head[2])
+            head[2] in old_names || (push!(library.names, head[2]); push!(library.support_names, head[2]))
+            head[1] == "const" && continue
             head[1] == "struct" ? (library.types[head[2]] = count_type_parameters(head[3])) :
                 add_library_method!(get!(LibraryFunction, library.functions, head[2]), head[3])
         end
@@ -98,14 +110,17 @@ function read_library_files(folder::String)
     library = GiuliaLibrary(folder)
     for (root, _, files) in walkdir(folder), file in files
         endswith(file, ".gl") || continue
-        for line in eachline(joinpath(root, file))
+        lines = readlines(joinpath(root, file))
+        for (place, line) in enumerate(lines)
+            line = startswith(line, "function ") ? read_whole_head(lines, place) : line
             occursin(OPERATION_HEAD, line) && push!(library.operations, read_operation_slot(line))
             head = match(DEFINITION_HEAD, line)
             head === nothing && continue
             push!(library.names, head[2])
             rest = line[ncodeunits(head.match)+1:end]
-            head[1] in ("struct", "mutable struct") && (library.types[head[2]] = count_type_parameters(rest))
-            head[1] == "function" && add_library_method!(get!(LibraryFunction, library.functions, head[2]), rest)
+            head[1] in ("struct", "mutable struct", "abstract type") && (library.types[head[2]] = count_type_parameters(rest))
+            head[1] == "function" || continue
+            add_library_method!(get!(LibraryFunction, library.functions, head[2]), rest)
         end
     end
     for line in eachline(joinpath(folder, "numbers"))
@@ -131,7 +146,49 @@ function add_library_method!(found::LibraryFunction, text::AbstractString)
     startswith(text, "(") || return found
     positional, named = split_signature(text[2:end])
     most = length(positional)
-    union!(found.counts, most - count(contains(" = "), positional):most)
+    union!(found.counts, most-count(contains(" = "), positional):most)
     foreach(keyword -> push!(found.keywords, match(r"^\w+!?", keyword).match), named)
+    push!(found.arguments, read_argument_types(text))
     return found
+end
+
+"The head of the method that starts at the line `place`, with the lines on which it goes on."
+function read_whole_head(lines::Vector{String}, place::Int)
+    text = lines[place]
+    while count(in(('(', '{')), text) > count(in((')', '}')), text) && place < length(lines)
+        place += 1
+        text = string(text, " ", strip(lines[place]))
+    end
+    return text
+end
+
+"""
+The types of the arguments of the method whose head goes on with `text` behind its name. A type parameter counts as
+its limit. A type has no types in braces here, but `Type{Int}` and `Vector{Int}` keep the type that they name.
+"""
+function read_argument_types(text::AbstractString)
+    limits = Dict{String, String}()
+    parameters = match(r" where \{(.*)\}$", text)
+    for parameter in (parameters === nothing ? [] : split_types(parameters[1]))
+        parts = split(parameter, "<:"; limit = 2)
+        limits[strip(parts[1])] = length(parts) == 2 ? strip(parts[2]) : "Any"
+    end
+    return map(split_signature(text[2:end])[1]) do argument
+        type = first(split(argument, " = "))
+        type = occursin("::", type) ? strip(last(split(type, "::"; limit = 2))) : "Any"
+        type = get(limits, type, type)
+        union = match(r"^Union\{(.*)\}$", type)
+        return map(union === nothing ? [type] : split_types(union[1])) do part
+            named = match(r"^(?:Type|Vector)\{([^<{]+)\}$", part)
+            named === nothing || haskey(limits, named[1]) ? String(match(r"^[^{]*", part).match) : String(part)
+        end
+    end
+end
+
+"Whether a method with the types `old` takes each value that a method with the types `new` takes."
+takes_types(old, new) = length(old) == length(new) && all(zip(old, new)) do (wide, narrow)
+    all(narrow) do name
+        plain = first(split(name, '{'))
+        return any(other -> other in ("Any", name, plain) || other == "AbstractVector" && plain == "Vector", wide)
+    end
 end

@@ -80,8 +80,10 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     reasons, good, lower, upper = find_states(program, answer)
     written = findall(is_written_method, definitions)
     root = program.names.rules.root
-    println(io, "# What Giulia accepts of ", program.part === nothing ? "" : string("the part `", program.part, "` of "), program.names.rules.name, "\n")
+    is_asked = has_verdicts(answer)
+    println(io, "# What ", is_asked ? "Giulia" : "the converter", " accepts of ", program.part === nothing ? "" : string("the part `", program.part, "` of "), program.names.rules.name, "\n")
     println(io, "Made by `tool/converter` from the commit `", readchomp(`git -C $root rev-parse --short HEAD`), "` of the program and the commit `", answer.version, "` of Giulia.\n")
+    is_asked || println(io, "**Giulia did not get this program", join([""; something(program.names.rules.whole_program_limit, String[])], ": it "), ".** So each count says only what the table of the converter has no reason against.\n")
     println(io, "- **Accepted**: neither the table of the converter nor the checker of Giulia has a reason against the definition.")
     println(io, "- **Can run**: the definition is accepted, and so is all that it needs. The converter does not find which method a call selects, so this number has a lower and an upper limit.\n")
     program.part === nothing || println(io, "The part has its tests and each definition that they reach by the names in the code. All numbers are about these definitions.\n")
@@ -89,6 +91,8 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     write_tests(io, program, good, lower, upper)
     write_stored_program(io, program, answer)
     write_replacements(io, program, answer)
+    write_stored_values(io, program, answer)
+    write_log_count(io, definitions)
     write_plans(io, reasons, written)
     write_reasons(io, reasons, written)
     write_rest(io, program, reasons, written)
@@ -97,16 +101,41 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     write_details(io, "Types of Julia", (:library_type, :library_supertype), reasons, written, 40)
     write_details(io, "Macros, values and methods of Julia", (:library_macro, :library_value, :method_of_library, :method_of_language), reasons, written, 40)
     write_areas(io, program, reasons, written, good, lower, upper)
-    write_comparison(io, program, answer)
+    is_asked && write_comparison(io, program, answer)
     write_failures(io, program, answer)
+    return nothing
+end
+
+"The constants with the value that Julia computed, and what Giulia needs before it can compute each one. Without such a constant, nothing."
+function write_stored_values(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
+    isempty(answer.stored_values) && return nothing
+    println(io, "## The constants with a value that Julia computed\n")
+    println(io, "Giulia can not run the computation of these constants yet. So the function of each one gives the value that Julia computed on this machine. The list has the nearest definitions that Giulia does not take, with their reasons. The computation can also need one that is not among them, or leave one out.\n")
+    for (index, missing_parts) in sort!(collect(answer.stored_values); by = first)
+        definition = program.definitions[index]
+        println(io, "- `", get_name(program.names, definition.thing), "` (", get_source_path(program.names.rules, definition.definition.file), ":", definition.definition.line, ")")
+        foreach(part -> println(io, "  - ", part), first(missing_parts, 12))
+        length(missing_parts) > 12 && println(io, "  - and ", length(missing_parts) - 12, " other definitions")
+    end
+    println(io)
+    return nothing
+end
+
+"The count of the lines of the log that the texts leave out. Without such a line, nothing."
+function write_log_count(io::IO, definitions)
+    counts = [count_log_lines(converted.definition.form) for converted in definitions if is_accepted(converted) && !(:replacement in converted.forms)]
+    sum(counts; init = 0) == 0 && return nothing
+    println(io, "## The lines of the log\n")
+    println(io, "Giulia has no error output for a program yet. So ", sum(counts), " lines such as `@warn` in ", count(>(0), counts), " accepted definitions write nothing.\n")
     return nothing
 end
 
 function write_kinds(io::IO, definitions, good, lower, upper)
     println(io, "## The definitions\n")
-    is_made(converted) = converted.definition.macro_name !== nothing
+    is_made(converted) = !(converted.definition.macro_name in (nothing, ADDED))
     groups = ["methods that a person wrote" => is_written_method,
         "methods that a macro of the program made" => converted -> converted.definition.kind === :method && is_made(converted),
+        "methods that the converter added, and Julia does not have" => converted -> converted.definition.macro_name === ADDED,
         "structs" => converted -> converted.definition.kind === :struct,
         "abstract types" => converted -> converted.definition.kind === :abstract_type,
         "constants" => converted -> converted.definition.kind === :constant,
@@ -149,6 +178,7 @@ function write_stored_program(io::IO, program::ConvertedProgram, answer::GiuliaA
     println(io, "- Definitions in the branch `", program.names.rules.branch, "`: ", length(kept), ".")
     println(io, "- Types that Giulia does not accept yet, with an abstract type in their place: ", length(answer.stand_ins),
         ". So Giulia can check the methods that name them. No value has such a type.")
+    isempty(answer.stopping_methods) || println(io, "- Refused methods that have a body here that only stops, so that the tests can run: ", length(answer.stopping_methods), ".")
     println(io, "- Accepted definitions that stay out: ", length(left_out),
         ". A later definition has the same name and types, a method has the name of a type that Giulia does not accept, or the code asks a value for a type that is not there.\n")
     return nothing
@@ -212,8 +242,7 @@ function write_rest(io::IO, program::ConvertedProgram, reasons, written)
     println(io, "## What stays when all plans are done\n")
     println(io, "The numbers count only the reasons of this table, as if Giulia had all its plans and the converter wrote each form. Each row names up to three methods, and first those with the fewest reasons.\n")
     rest = [filter(row -> get_plan(first(row).kind) in REST_ORDER, found) for found in reasons]
-    root = program.names.rules.root
-    show_place(index) = (definition = program.definitions[index].definition; string("`", relpath(definition.file, root), ":", definition.line, "`"))
+    show_place(index) = (definition = program.definitions[index].definition; string("`", get_source_path(program.names.rules, definition.file), ":", definition.line, "`"))
     rows = map(count_reasons(reason -> reason.kind, rest, written)) do (kind, (need, only, _))
         users = sort!([index for index in written if any(reason -> reason.kind === kind, keys(rest[index]))]; by = index -> (length(reasons[index]), index))
         (REASON_ROWS[kind].text, REASON_ROWS[kind].plan, need, only, join(map(show_place, first(users, 3)), ", "))
@@ -225,7 +254,7 @@ function write_areas(io::IO, program::ConvertedProgram, reasons, written, good, 
     println(io, "## The parts of the program\n")
     rules = program.names.rules
     by_area = Dict{String, Vector{Int}}()
-    foreach(index -> push!(get!(by_area, rules.area_of(relpath(program.definitions[index].definition.file, rules.root)), Int[]), index), written)
+    foreach(index -> push!(get!(by_area, rules.area_of(get_source_path(rules, program.definitions[index].definition.file)), Int[]), index), written)
     rows = map(sort!(collect(by_area); by = first)) do (area, indices)
         counts = count_reasons(reason -> reason.kind, reasons, indices)
         accepted = count(in(good), indices)
@@ -274,7 +303,7 @@ function write_comparison(io::IO, program::ConvertedProgram, answer::GiuliaAnswe
     println(io, "Differences without a cause: ", length(differences), ".\n")
     for (index, text) in first(differences, 40)
         definition = program.definitions[index].definition
-        println(io, "- `", relpath(definition.file, program.names.rules.root), ":", definition.line, "`: ", text)
+        println(io, "- `", get_source_path(program.names.rules, definition.file), ":", definition.line, "`: ", text)
     end
     isempty(differences) || println(io)
 end

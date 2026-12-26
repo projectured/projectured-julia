@@ -10,6 +10,9 @@ function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = fals
     _, lines = capture_lines!(c) do
         for argument in arguments
             typed = get_head(argument) === :(::) && length(argument.args) == 2 && get_head(argument.args[1]) === :tuple
+            is_closure && get_head(argument) === :... && add_reason!(c, :variable_arguments)
+            is_closure && get_head(argument) in (:kw, :(=)) && !isempty(last(capture_lines!(() -> write_value!(c, argument.args[2]), c))) &&
+                add_reason!(c, :closure_form, "a default value with lines of its own")
             if get_head(argument) !== :tuple && !typed
                 push!(texts, write_argument!(c, argument))
                 continue
@@ -28,7 +31,10 @@ function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = fals
     return texts, lines
 end
 
-"What Giulia does not have in a closure: a default value, a keyword, a written result type and type parameters."
+"""
+What Giulia does not have in a closure: a keyword, a written result type and type parameters. A default value names no
+argument after it, and needs neither lines of its own nor a closure.
+"""
 function check_closure_form!(c::Conversion, signature, is_local::Bool)
     while get_head(signature) === :where || get_head(signature) === :(::) && get_head(signature.args[1]) in (:call, :tuple, :where)
         if signature.head === :where
@@ -42,9 +48,17 @@ function check_closure_form!(c::Conversion, signature, is_local::Bool)
     end
     arguments = get_signature_arguments(signature)
     any(argument -> get_head(argument) === :parameters || get_head(signature) === :block, arguments) && add_reason!(c, :closure_form, "a keyword")
-    any(argument -> get_head(argument) in (:kw, :(=)), arguments) && add_reason!(c, :closure_form, "a default value")
+    for (place, argument) in enumerate(arguments)
+        get_head(argument) in (:kw, :(=)) || continue
+        later = reduce(vcat, map(find_names_of_argument, arguments[place:end]); init = Symbol[])
+        mentions_closure(argument.args[2]) && add_reason!(c, :closure_form, "a default value with a closure")
+        mentions_name(argument.args[2], later) && add_reason!(c, :closure_form, "a default value with the name of an argument after it")
+    end
     return nothing
 end
+
+"Whether `x` is a closure or has one in it."
+mentions_closure(x) = x isa Expr && !(x.head in (:quote, :inert)) && (is_closure(x) || is_local_function(x) || any(mentions_closure, x.args))
 
 "The arguments and the lines of a closure, whose variables are its own."
 function write_closure_parts!(c::Conversion, signature, body)
@@ -74,7 +88,59 @@ function write_closure_text(c::Conversion, arguments::String, lines::Vector{Stri
     return string("function ", arguments, "\n", join(lines, "\n"), "\n", "    "^c.depth, "end")
 end
 
-"A function inside a method is a closure with a name. It has one method in Giulia."
+"""
+The statements `items` with one function in the place of the methods of each local function, because Giulia gives a local
+function one method. The function selects the code by the types of its values, as Julia does. When two methods have no order,
+the statements stay the same.
+"""
+function join_local_methods(c::Conversion, items)
+    names = [is_local_function(item) ? get_signature_call(item.args[1]).args[1] : nothing for item in items]
+    repeated = unique(name for name in names if name isa Symbol && count(isequal(name), names) > 1)
+    for name in repeated
+        joined = join_methods(c, name, items[findall(isequal(name), names)])
+        joined === nothing && continue
+        first_place = findfirst(isequal(name), names)
+        items = [place == first_place ? joined : item for (place, item) in enumerate(items) if place == first_place || names[place] != name]
+        names = [is_local_function(item) ? get_signature_call(item.args[1]).args[1] : nothing for item in items]
+    end
+    return items
+end
+
+"One local function for `methods`, which have plain arguments of the same count, or `nothing` for other methods."
+function join_methods(c::Conversion, name::Symbol, methods)
+    rows = map(methods) do method
+        get_head(method.args[1]) === :call || return nothing
+        arguments = get_signature_arguments(method.args[1])
+        all(argument -> argument isa Symbol || get_head(argument) === :(::) && all(part -> part isa Symbol || part === argument.args[end], argument.args), arguments) || return nothing
+        names = [argument isa Symbol ? argument : length(argument.args) == 2 ? argument.args[1] : :_ for argument in arguments]
+        types = Any[argument isa Symbol ? Any : compute_type(c, argument.args[end]) for argument in arguments]
+        return all(type -> type isa Type, types) ? (; names, forms = Any[argument isa Symbol ? nothing : argument.args[end] for argument in arguments], types = Tuple{types...}, body = method.args[2]) : nothing
+    end
+    any(isnothing, rows) && return nothing
+    allequal(length(row.names) for row in rows) || return nothing
+    has_order(a, b) = typeintersect(a.types, b.types) === Union{} || Base.morespecific(a.types, b.types) || Base.morespecific(b.types, a.types)
+    all(has_order(rows[i], rows[j]) for i in eachindex(rows) for j in 1:(i - 1)) || return nothing
+    values = [gensym("value") for _ in rows[1].names]
+    # The support function throws, and the `error` around it ends the path for Giulia.
+    selection = Expr(:call, GlobalRef(Base, :error), Expr(:call, GlobalRef(Base, :string), Expr(:support, "throw_method_error")))
+    ordered = eltype(rows)[]
+    while !isempty(rows)
+        place = findfirst(row -> !any(other -> other !== row && Base.morespecific(other.types, row.types), rows), rows)
+        push!(ordered, popat!(rows, place))
+    end
+    for row in reverse(ordered)
+        tests = [Expr(:call, GlobalRef(Core, :isa), value, form) for (value, form, type) in zip(values, row.forms, row.types.parameters) if type !== Any]
+        bindings = [Expr(:(=), own, type === Any ? value : Expr(:(::), value, form)) for (own, value, form, type) in zip(row.names, values, row.forms, row.types.parameters) if !is_unused_name(own)]
+        code = Expr(:let, Expr(:block, bindings...), Expr(:block, row.body))
+        selection = isempty(tests) ? code : Expr(:if, foldr((left, right) -> Expr(:&&, left, right), tests), Expr(:block, code), Expr(:block, selection))
+    end
+    return Expr(:function, Expr(:call, name, values...), Expr(:block, selection))
+end
+
+"""
+A function inside a method is a closure with a name. It has one method in Giulia. One that calls itself needs a result type.
+When a closure names it before this place, the function gets another name, and the variable takes it here.
+"""
 function write_local_function!(c::Conversion, x::Expr)
     signature = x.args[1]
     check_closure_form!(c, signature, true)
@@ -85,9 +151,12 @@ function write_local_function!(c::Conversion, x::Expr)
     push!(c.local_functions, text)
     texts, lines = write_closure_parts!(c, signature, x.args[2])
     while get_head(signature) === :where; signature = signature.args[1]; end
-    result = get_head(signature) === :(::) ? string("::", write_type!(c, signature.args[2])) : ""
+    result = get_head(signature) === :(::) ? string("::", write_type!(c, signature.args[2])) : mentions_name(x.args[2], (name,)) ? "::Any" : ""
+    is_early = make_early_form(text) in c.forms
+    is_early && (variable = text; text = make_temporary!(c))
     write_line!(c, string("function ", text, "(", join(texts, ", "), ")", result))
     append!(c.lines, lines)
     write_line!(c, "end")
+    is_early && write_line!(c, string(variable, " = ", text))
     return nothing
 end

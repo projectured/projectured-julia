@@ -54,3 +54,31 @@ function print_session(io::IO, layer::String, number::Int, text::String, value):
     end
     return nothing
 end
+
+# replaces SampleProgram.copy_record(record::Record) hash 743e04eabbf94308
+# Giulia has no call of a type that only the run knows. The converter writes a method of `make_from_list` for each record.
+function copy_record(record::Record)
+    values = Any[]
+    for name in fieldnames(typeof(record))
+        push!(values, getfield(record, name))
+    end
+    return make_from_list(typeof(record), values)
+end
+
+# adds SampleProgram.make_typed_holder(::Type{Holder}, ::Type{V}, value)
+# Giulia has no type whose name only the run knows.
+function make_typed_holder(::Type{Holder}, ::Type{V}, value) where {V}
+    return Holder{V}(value)
+end
+
+# replaces SampleProgram.make_filled(kind::Type, type::Type, value) hash a082188b6a86a8c2
+# Giulia has no type whose name only the run knows, so it takes a method for each name.
+function make_filled(kind::Type, type::Type, value)
+    return make_typed_holder(kind, type, value)
+end
+
+# replaces SampleProgram.has_written_form(value) hash c78a973b23971470
+# Giulia has no question for the method that a call selects. The converter writes the answer of Julia as methods of `has_own_show`.
+function has_written_form(value)
+    return has_own_show(value)
+end

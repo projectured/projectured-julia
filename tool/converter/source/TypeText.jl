@@ -38,8 +38,11 @@ The names of the things of one program in Giulia, and what the converter asked J
 `tests` has the place in the program in Julia that each test comes from, and `library` is the
 library of Giulia that the program starts with. `stopping` has the functions of the program that
 never give a value, and `property_names` the fields of its structs that have an own `getproperty`.
-`generator_methods` has the method of each list from a rule, and `element_types` the types of the
-values of those lists that the converter asked for.
+`generator_methods` has the method or the constant of each list from a rule, and `element_types` the types of the
+values of those lists that the converter asked for. `foreign_tests` has the tests that can reach a
+call of C. `first_values` has the arguments that make the first value of each constant that changes, and `reached_constants`
+those constants for each test that can reach one. `starts` has the functions that a run of the part starts with and that are no
+tests, such as the start function of a program.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -52,9 +55,14 @@ struct ProgramNames
     property_names::Set{Symbol}
     generator_methods::IdDict{Expr, Definition}
     element_types::IdDict{Expr, Any}
+    computed_constants::Set{Thing}
+    foreign_tests::Set{Thing}
+    first_values::Dict{Thing, Tuple}
+    reached_constants::Dict{Thing, Vector{Thing}}
+    starts::Set{Thing}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), IdDict(), IdDict())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
@@ -65,18 +73,26 @@ function is_library_function(names::ProgramNames, meaning::Meaning)
     return meaning.kind === :function && haskey(names.library.functions, string(name)) && Base.isexported(Base, name) && getglobal(Base, name) === meaning.value
 end
 
+"""
+Whether the function `value` of Julia, with this name, takes methods of a program in Giulia. The
+library of Giulia writes its own methods of such a function as `function Base.eachindex(…)`.
+"""
+takes_own_methods(names::ProgramNames, value, name::Symbol) = value in OWN_METHOD_FUNCTIONS ||
+    value isa Function && Base.isidentifier(name) && Base.isexported(Base, name) && getglobal(Base, name) === value &&
+    any(startswith(string(name, "(")), names.library.operations)
+
 "The name of a type of Julia that the library of Giulia has too, with as many type parameters, or `nothing`."
 function find_library_type(names::ProgramNames, value)
     plain = Base.unwrap_unionall(value)
     plain isa DataType || return nothing
     name = get(LIBRARY_TYPE_NAMES, plain.name.wrapper) do
-        find_root_module(parentmodule(plain)) === Base ? string(nameof(plain)) : ""
+        find_root_module(parentmodule(plain)) in (Base, Core) ? string(nameof(plain)) : ""
     end
     return get(names.library.types, name, -1) == length(plain.parameters) ? name : nothing
 end
 
-"Whether `value` is the type `Channel` of Giulia. It has no type parameter, and takes each value, as `Channel{Any}` of Julia."
-is_open_channel(names::ProgramNames, value) = value in (Channel, Channel{Any}) && get(names.library.types, "Channel", -1) == 0
+"Whether `value` is the type `Channel` of Giulia. It has no type parameter, and takes each value. `Channel{Int}` of Julia throws for a value that is no `Int`."
+is_open_channel(names::ProgramNames, value) = value isa Type && value !== Union{} && value <: Channel && get(names.library.types, "Channel", -1) == 0
 
 "Whether the program gives a function of Julia a method that can take values of the types `types`."
 has_own_method(names::ProgramNames, value::Function, types) =
@@ -84,12 +100,9 @@ has_own_method(names::ProgramNames, value::Function, types) =
 
 """
 Whether the program has a method of `getproperty` for the struct `type`. Then `object.name` calls
-this method in Julia, and Giulia reads the field. So the field gets another name in Giulia, and
-such a read finds no field, until Giulia takes the method.
+this method, and `name` can be another word than the name of a field.
 """
 has_own_getproperty(names::ProgramNames, type::Type) = isstructtype(Base.unwrap_unionall(type)) && has_own_method(names, getproperty, (type, Symbol))
-
-const FIELD_ENDING = "_field"
 
 "Write down the names of the fields that an own `getproperty` of the program can read."
 function collect_property_names!(names::ProgramNames)
@@ -185,8 +198,11 @@ end
 mutable struct Conversion
     names::ProgramNames
     owner::Module
+    code::Any                                   # the code of the whole definition
     locals::Dict{Symbol, String}
     type_variables::Dict{Symbol, TypeVar}       # the type parameters of the definition
+    typed_arguments::Dict{Symbol, String}       # the text that gives a type parameter as a value
+    tuple_arguments::Set{Symbol}                # the arguments that have an exact tuple type in the text
     reasons::Dict{Reason, Int}
     needs::Set{Need}
     lines::Vector{String}
@@ -196,13 +212,15 @@ mutable struct Conversion
     shared_names::Set{Symbol}                   # the variables that a closure assigns
     late_names::IdDict{Expr, Vector{Symbol}}    # for a statement, the variables that a closure in it gives their first value
     local_functions::Set{String}
+    opened_names::Set{String}                   # the variables whose first value has an open type, because a later one has another type
+    open_goals::Set{String}                     # those of them that get their first value from the lines that the converter writes now
     forms::Set{Symbol}                          # the forms that an answer of Giulia asks for
     field_count::Int                            # the count of the fields that a `new` gives values
     can_leave_fields::Bool                      # whether a `new` can leave the last fields without a value
 end
 
-Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}()) =
-    Conversion(names, owner, Dict(), Dict(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), forms, 0, false)
+Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}(); code = nothing) =
+    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), Set(), Set(), forms, 0, false)
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
     (reason = Reason(kind, string(detail)); c.reasons[reason] = get(c.reasons, reason, 0) + 1; nothing)
@@ -235,7 +253,13 @@ function find_global(c::Conversion, x)
     return nothing
 end
 
+"Whether `test` is true for a piece of code or for a part of it."
+has_part(test, x) = test(x) || x isa Expr && any(part -> has_part(test, part), x.args)
+
 mentions_name(x, names) = x isa Symbol ? x in names : x isa Expr && any(part -> mentions_name(part, names), x.args)
+
+"The count of the places of the name `name` in the code `x`."
+count_name(x, name::Symbol) = x === name ? 1 : x isa Expr ? sum(part -> count_name(part, name), x.args; init = 0) : 0
 
 "The text of a type that the code names."
 function write_type!(c::Conversion, x)
@@ -259,8 +283,16 @@ function compute_type(c::Conversion, x)
     end
 end
 
+"""
+The type of the keys or of the values of a dictionary in Giulia. A dictionary whose key
+has an open type can not have `Tuple` or `NamedTuple` as such a type, so it takes each value.
+"""
+open_dictionary_part(type, part) = type <: AbstractDict && part in (Tuple, NamedTuple) ? Any : part
+
 function write_type_value!(c::Conversion, value)
     haskey(GIULIA_TYPES, value) && return GIULIA_TYPES[value]
+    is_address_type(value) && return write_address_type!(c, value)
+    is_foreign_enumeration(value) && return GIULIA_TYPES[get_number_type(value)]
     is_open_channel(c.names, value) && return "Channel"
     library_name = find_library_type(c.names, value)
     library_name === nothing || !isempty(Base.unwrap_unionall(value).parameters) || return library_name
@@ -274,10 +306,10 @@ function write_type_value!(c::Conversion, value)
     plain = Base.unwrap_unionall(value)
     inside = find_type_inside(plain)
     if inside !== nothing
-        add_reason!(c, :type_as_argument)
         return string("Type{", write_type_part!(c, inside, find_own_variables(value)), "}")
     end
     (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)
+    plain isa DataType && plain.name.wrapper === Val && return write_selector_type!(c, only(plain.parameters), find_own_variables(value))
     # `Union{Nothing, Box{T}} where T` has the same values as `Union{Nothing, Box}`.
     plain isa Union && return write_type_value!(c, Union{(Base.rewrap_unionall(part, value) for part in Base.uniontypes(plain))...})
     thing = (plain.name.module, plain.name.name)
@@ -288,13 +320,14 @@ function write_type_value!(c::Conversion, value)
         return string("typeof(", make_plain_name(named === nothing ? thing[2] : named[2]), ")")
     end
     is_plain = plain.name.wrapper === value
-    is_vector = plain.name.wrapper === Array && plain.parameters[2] === 1
-    if is_vector || library_name !== nothing || is_own_thing(c.names, thing)
-        is_vector || library_name !== nothing || add_need!(c, thing)
-        name = is_vector ? "Vector" : something(library_name, get_name(c.names, thing))
+    list_name = find_list_name(plain)
+    if list_name !== nothing || library_name !== nothing || is_own_thing(c.names, thing)
+        list_name === nothing && library_name === nothing && add_need!(c, thing)
+        name = list_name !== nothing ? list_name : something(library_name, get_name(c.names, thing))
         is_plain && return name
         own = find_own_variables(value)
-        parts = [write_type_part!(c, part, own) for part in plain.parameters[1:(is_vector ? 1 : count_needed_parameters(value))]]
+        needed = plain.parameters[1:(list_name !== nothing ? 1 : count_needed_parameters(value))]
+        parts = [write_type_part!(c, open_dictionary_part(value, part), own) for part in needed]
         return isempty(parts) || parts == ["<:Any"] ? name : string(name, "{", join(parts, ","), "}")
     end
     add_reason!(c, get(TYPE_REASONS, thing[2], :library_type), get_label(thing))
@@ -303,6 +336,10 @@ function write_type_value!(c::Conversion, value)
     end
     return string(make_plain_name(thing[2]), is_plain ? "" : "{Any}")
 end
+
+"The name in Giulia of a type of lists with one dimension, or `nothing` for another type."
+find_list_name(plain::DataType) = plain.name.wrapper === Array && plain.parameters[2] === 1 ? "Vector" :
+    plain.name.wrapper === AbstractArray && plain.parameters[2] === 1 ? "AbstractVector" : nothing
 
 "Whether a type is the type of one function, such as `typeof(sum)`. Julia gives it a name with a `#`."
 is_function_type(type::DataType) = type <: Function && Base.issingletontype(type) && type.name.name === Symbol("#", nameof(type.instance))
@@ -321,13 +358,38 @@ function count_needed_parameters(value)
     return something(findfirst(has_same_values, 0:count), count + 1) - 1
 end
 
+"Whether the braces of a type of the program have a limit, as in `Box{<:Item,Int}`, and not only types."
+function has_open_braces(value::Type)
+    value isa UnionAll || return false
+    return any(in(find_own_variables(value)), Base.unwrap_unionall(value).parameters[1:count_needed_parameters(value)])
+end
+
+"""
+The name of the function that stands for the constructor of the type `value`, or `nothing` when the
+constructor has the name of its type. In Giulia, a method can have neither the name of an abstract
+type nor a limit in its braces. For the second, the program must have a constant with this type.
+"""
+function find_constructor_name(names::ProgramNames, value)
+    plain = value isa Type ? Base.unwrap_unionall(value) : nothing
+    plain isa DataType && is_own_module(names, plain.name.module) || return nothing
+    owner, name = plain.name.module, plain.name.name
+    if isabstracttype(plain)
+        plain.name.wrapper === value || return nothing
+    else
+        has_open_braces(value) || return nothing
+        is_constant(found) = Base.invokelatest(isdefined, owner, found) && isconst(owner, found) && Base.invokelatest(getglobal, owner, found) === value
+        found = filter!(is_constant, Base.invokelatest(Base.names, owner; all = true))
+        isempty(found) && return nothing
+        name = first(sort!(found))
+    end
+    return get_name(names, (owner, Symbol("make_", name)))
+end
+
 "A type before the arguments of a call or of a method. Giulia takes no limit in its braces there."
 function write_called_type!(c::Conversion, value)
     value isa Type || (add_reason!(c, :type_as_value); return "TypeValue")
     plain = Base.unwrap_unionall(value)
-    if value isa UnionAll && plain isa DataType && is_own_thing(c.names, (plain.name.module, plain.name.name))
-        any(in(find_own_variables(value)), plain.parameters[1:count_needed_parameters(value)]) && add_reason!(c, :type_parameter)
-    end
+    plain isa DataType && is_own_thing(c.names, (plain.name.module, plain.name.name)) && has_open_braces(value) && add_reason!(c, :type_parameter)
     return write_type_value!(c, value)
 end
 
@@ -341,6 +403,14 @@ function write_type_part!(c::Conversion, part, own::Vector{TypeVar})
     # A variable of the type itself stands deeper, as in `Vector{Box{T}} where T`.
     part isa Type && any(variable -> Base.has_typevar(part, variable), own) && add_reason!(c, :type_parameter)
     return write_type_value!(c, part)
+end
+
+"The type `Val{part}` of an argument, where `part` is a symbol, a number, a `Bool` or a type parameter of the method."
+function write_selector_type!(c::Conversion, part, own::Vector{TypeVar})
+    part in own && return "Val"
+    part isa TypeVar && return string("Val{", write_type_variable!(c, part), "}")
+    part isa Union{Symbol, Int, Bool} || (add_reason!(c, :value_parameter); return "Val")
+    return string("Val{", write_value!(c, part isa Symbol ? QuoteNode(part) : part), "}")
 end
 
 "The name of a type parameter of the definition."
@@ -367,7 +437,7 @@ function add_parameter_needs!(c::Conversion, value)
     inside = find_type_inside(plain)
     inside === nothing || return add_parameter_needs!(c, inside)
     plain isa Union && return foreach(part -> add_parameter_needs!(c, part), Base.uniontypes(plain))
-    plain isa DataType || return nothing
+    plain isa DataType && !is_foreign_enumeration(plain) || return nothing
     thing = (plain.name.module, plain.name.name)
     is_own_thing(c.names, thing) && add_need!(c, thing)
     return nothing

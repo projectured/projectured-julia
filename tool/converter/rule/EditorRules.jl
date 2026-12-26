@@ -4,7 +4,8 @@
 # The packages of the program are those that hold its code. The packages of the tests,
 # the examples and the builds are not in the list. A part names those that its tests need.
 
-const EDITOR_ROOT = normpath(joinpath(@__DIR__, "..", "..", ".."))
+include(joinpath(@__DIR__, "EditorSettings.jl"))
+
 const EDITOR_PREFIX = "Projectured"
 const LEAF_SUFFIXES = ("Test", "Example", "Repl", "Build")
 
@@ -29,9 +30,7 @@ end
 
 # The tests of the methods that a key press runs. They are only for the converter, so they are in no package.
 include(joinpath(@__DIR__, "EditorThinChainTest.jl"))
-
-get_editor_modules(names) = Module[getglobal(Main, Symbol(name)) for name in names]
-get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src", string(name, ".jl")) for name in names]
+include(joinpath(@__DIR__, "EditorKeyPress.jl"))
 
 "The parts of the editor that a run can take, by the tests that choose them."
 const EDITOR_PARTS = Dict(
@@ -39,19 +38,27 @@ const EDITOR_PARTS = Dict(
     "cells" => ProgramPart(
         [:test_cell, :test_cell_example, :test_cell_fault_scope, :test_cell_writer_check, :test_untracked_cell, :test_cell_graph, :make_smaller_graph],
         get_editor_modules(KERNEL_TEST_PACKAGES), get_editor_entries(KERNEL_TEST_PACKAGES); julia_tests = [:test_cell_world_age]),
-    "thin chain" => ProgramPart([:test_recorded_calls, :test_small_calls], [EditorThinChainTest], [joinpath(@__DIR__, "EditorThinChainTest.jl")]))
+    # The recorded calls of the methods of a key press, and a whole key press with its two draws. A method that Giulia does not
+    # take yet only stops here, and these tests call none of them.
+    "thin chain" => ProgramPart([:test_recorded_calls, :test_small_calls], [EditorThinChainTest], [joinpath(@__DIR__, "EditorThinChainTest.jl")]; stops = true),
+    "key press" => ProgramPart([:test_key_press], [EditorKeyPress], [joinpath(@__DIR__, "EditorKeyPress.jl")]; stops = true))
 
-"The part of the report for a file: `kernel/cell` for `source/kernel/cell/ReactiveCell.jl`, and `test/kernel/cell` for its tests."
+"""
+The part of the report for a file: `kernel/cell` for `source/kernel/cell/ReactiveCell.jl`, `test/kernel/cell` for its
+tests, and `declaration` for the package with the declarations of SDL.
+"""
 function find_editor_area(path::String)
     parts = splitpath(path)
+    parts[1] == "declaration" && return "declaration"
     parts[1] in ("test", "example") && return joinpath(parts[1:end-1]...)
     parts[1] == "source" || return "package"
     return length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[2]
 end
 
-ProgramRules(
-    "the projectured editor", EDITOR_ROOT, get_editor_modules(find_editor_packages()), get_editor_entries(find_editor_packages()), find_editor_area;
-    branch = "editor", parts = EDITOR_PARTS, replacements = [joinpath(@__DIR__, "EditorReplacements.gl")],
-    has_one_thread = true, # all tasks of a program run on one thread in Giulia
+make_editor_rules(
+    "the projectured editor", get_editor_modules(find_editor_packages()), get_editor_entries(find_editor_packages()), find_editor_area;
+    branch = "editor", parts = EDITOR_PARTS, replacements = ["EditorReplacements.gl", "FileReplacements.gl"],
     session_function = :_print_walkthrough,
+    # One process of Giulia can have 4 GB. The first check of the whole editor, 36,022 definitions, needs more.
+    whole_program_limit = "needs more memory than Giulia has",
     method_lists = Dict("thin chain" => joinpath(@__DIR__, "EditorThinChain.txt")))

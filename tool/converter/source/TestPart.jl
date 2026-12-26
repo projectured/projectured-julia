@@ -50,6 +50,11 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
     end
 end
 
+"The functions in the list `tests` of a part that are no tests, such as the start function of a program."
+find_start_functions(names::ProgramNames, converted::Vector{ConvertedDefinition}, tests::Vector{Symbol}) =
+    Thing[definition.thing for definition in converted if definition.definition.kind === :method && definition.thing !== nothing &&
+        is_own_thing(names, definition.thing) && definition.thing[2] in tests && !haskey(names.tests, definition.thing)]
+
 "The function of the program in Julia that a test comes from, and the name of each other thing."
 get_test_name(names::ProgramNames, thing::Thing) = haskey(names.tests, thing) ? names.tests[thing].name : thing[2]
 
@@ -85,6 +90,7 @@ function can_have_value(names::ProgramNames, type, reached::Set{Thing}, depth::I
     inside = find_type_inside(plain)
     inside === nothing || return can_have_value(names, inside, reached, depth + 1)
     plain isa DataType || return true
+    is_address_type(plain) && return true                      # an address comes from C, and needs no value of its target
     thing = (plain.name.module, plain.name.name)
     is_own_thing(names, thing) && !(thing in reached) && return false
     return all(parameter -> can_have_value(names, parameter, reached, depth + 1), plain.parameters)

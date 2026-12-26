@@ -73,9 +73,20 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :closure_before_value => ReasonRow("a closure that reads a variable before it has a value", "another form"),
     :global_state => ReasonRow("a global variable", "a rule of Giulia"),
     :open_loop => ReasonRow("a loop over a value with an open type", "C, step 4"),
+    :open_count => ReasonRow("a new array whose count has an open type", "C, step 4"),
+    :open_splat => ReasonRow("a call of a constructor with a list whose count only the run knows", "C, step 4"),
+    :open_zip => ReasonRow("a `zip` with a list of an open type behind its first list", "C"),
+    :open_text_zip => ReasonRow("a `zip` with a text of an open type behind its first list", "C"),
     :open_text => ReasonRow("a text from a value with an open type", "A, step 4"),
     :open_operation => ReasonRow("an operation that Giulia does not have for a value with an open type", "no plan"),
     :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
+    :open_field_name => ReasonRow("the name of a field that is a value with an open type", "D"),
+    :character_output => ReasonRow("a character that `write` gets", "A, step 5"),
+    :tuple_order => ReasonRow("a comparison of two tuples with `<` or `>`", "operations"),
+    :open_name => ReasonRow("`nameof` of a value with an open type", "operations"),
+    :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
+    :open_part => ReasonRow("a part of a value that is a tuple with names or `nothing`", "another form"),
+    :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
     :converted_value => ReasonRow("a value that does not fit the type of its place", "no plan"),
@@ -86,7 +97,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :field_by_name => ReasonRow("a field whose name is a value, or a question about the fields of a type", "D"),
     :task => ReasonRow("a task, a lock or a timer", "E"),
     :file_or_process => ReasonRow("a file, a process or the network", "E"),
-    :c_call => ReasonRow("a call of C", "E"),
+    :c_call => ReasonRow("a call of C in a form that Giulia does not have, such as `@cfunction`", "another form"),
     :own_macro => ReasonRow("a macro of the program", "macros"),
     :unexpanded_macro => ReasonRow("a macro that does not expand after the load", "macros"),
     :code_as_value => ReasonRow("code as a value", "macros"),
@@ -100,7 +111,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :method_of_abstract_type => ReasonRow("a method with the name of an abstract type", "no plan"),
     :module_as_value => ReasonRow("a module as a value", "a rule of Giulia"),
     :jump_in_value => ReasonRow("a `return` inside the default value of an argument", "the converter"),
-    :try_in_value => ReasonRow("a `try` that gives a variable its value and has a jump out of it", "the converter"),
+    :try_in_value => ReasonRow("a `try` that gives a variable its value and has a `break` or a `continue` out of it", "the converter"),
     :break_of_two_loops => ReasonRow("a `break` in a loop over two lists", "the converter"),
     :top_level_code => ReasonRow("code at the top level", "the converter"),
     :old_replacement => ReasonRow("a replacement that is older than its definition", "the converter"),
@@ -110,22 +121,45 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
 get_reason_text(reason::Reason) =
     isempty(reason.detail) ? REASON_ROWS[reason.kind].text : string(REASON_ROWS[reason.kind].text, ": `", reason.detail, "`")
 
+"The message about a character that `write` gets. It asks for another form, and not for a method of the program."
+const CHARACTER_MESSAGE = r"^there is no write\(\w+, Char\);"
+
+"The message about a tuple that does not fit into its list, with the type of the list and the name of the tuple."
+const TUPLE_ITEM_MESSAGE = r"^this array needs (Tuple\{\S*\}), (\S+|the value) gives Tuple\{"
+
+"The message about a call of a type that only the run knows, with the name of the variable that has the type."
+const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType|UnionAll)\b"
+
+"The message about the part of a tuple with names, when the value can also be `nothing`, with the name of the part."
+const OPEN_PART_MESSAGE = r"^a value of Union\{.*NamedTuple.* can be no struct with a field (\S+); "
+
 """
 The reasons that Giulia finds and the table does not. Most of them need the types of all
 values. Each row has the form of the message and the kind of the reason.
 """
 const MESSAGE_ROWS = Pair{Regex, Symbol}[
-    r" is not in the language yet: part 3 of step 4 " => :open_type_parameter,
+    r"^there is no function or struct get_type_without_braces$" => :type_parameter,
+    CHARACTER_MESSAGE => :character_output,
+    r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
+    r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
+    r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
+    r" is not in the language yet: (part 3|a later part) of step 4 " => :open_type_parameter,
     r"^the type (Type|Val)\b.* is not in the language yet: " => :type_as_argument,
-    r"^the type .* as a value is not in the language yet: " => :type_as_value,
+    r"^the type .* as a value is not in the language yet: |^a union is no value in the language|^\S+ is a variable here$" => :type_as_value,
     r": write a tuple with names as " => :named_tuple_call,
     r" without a type, and this place uses it|^the value of a keyword gives |^`new` needs a type for each type parameter " => :type_parameter,
     r" takes only a type below | accept the same calls, and Julia | the default constructor| in braces, because | gives types to a type that has a limit " => :type_parameter,
     r"^`for` needs a value of an exact type" => :open_loop,
+    r"^the count of a new array needs a value of an exact type" => :open_count,
+    r"^\S+\(\) needs the keyword \w+$" => :open_splat,
+    r"^`zip` needs a value of an exact type, .* gives AbstractString;" => :open_text_zip,
+    r"^`zip` needs a value of an exact type" => :open_zip,
     r"^(`string`|a text) needs a value of an exact type" => :open_text,
     r"^only a tuple or an array gives its parts, " => :open_parts,
     r"^this array needs a value of an exact type" => :open_list,
     r"^`\.\.\.` in a tuple needs a tuple or an array" => :splat_in_tuple,
+    r"^the name of a field needs a value of an exact type" => :open_field_name,
+    r"^`\*` needs a value of an exact type, .* gives AbstractString;" => :text_operation,
     r"needs a value of an exact type" => :open_operation,
     r"^the result of " => :open_result,
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
@@ -138,16 +172,48 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^only the run knows whether .* by the types in a tuple" => :open_tuple_call,
     r"only a variable, a field or an element can get a value" => :global_state,
     r"^a path reads \S+ before it has a value$" => :closure_before_value,
+    r"^write `String\(copy\(bytes\)\)`, because " => :library_function,
     r"`(rethrow|catch_backtrace)\(\)` is only in a `catch` block$" => :outside_catch,
     r"^`getfield` finds a field by its name" => :field_by_name,
-    r"^field \S+ needs " => :converted_value,
-    r"^`[*^]` needs .*, it gets String" => :text_operation,
+    r"^field \S+ needs |^the value gives .*, which is never a " => :converted_value,
+    r"`: write `object\[index\]` for `getindex`, " => :other_form,
+    r"^`[*^]` needs .*, it gets (String|Char)" => :text_operation,
+    r"^`[<>]` needs two numbers, it gets Tuple" => :tuple_order,
+    r"^`nameof` needs a type, " => :open_name,
+    TYPE_CALL_MESSAGE => :type_call,
+    OPEN_PART_MESSAGE => :open_part,
+    TUPLE_ITEM_MESSAGE => :tuple_in_list,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
 const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
-    :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call)
+    :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
+    :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
+    :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
+    :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
+    :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output)
+
+"The form in which each branch of a conditional has a variable of its own for the variable `name`."
+make_branch_form(name) = Symbol("a variable in each branch for ", name)
+
+"The form in which the first value of the variable `name` has an open type."
+make_open_form(name) = Symbol("open the variable ", name)
+
+"The form in which a call of the variable `name` makes a value of a type that only the run knows."
+make_type_call_form(name) = Symbol("make a value of the type in ", name)
+const TEMPORARY_CALL = r"^make a value of the type in temporary_\d+$"
+
+"The form in which a value whose part has the name `name` has an open type at the read of this part."
+make_part_form(name) = Symbol("open the value for its part ", name)
+
+"The form in which the variable `name` has an open value from the start of the method, because a closure names it before its first value."
+make_early_form(name) = Symbol("start the variable ", name)
+const EARLY_FORM = r"^start the variable (.+)$"
+
+"The form in which `item`, a variable or the code of a tuple, has the type `type` where a list takes it."
+make_item_form(type, item) = Symbol("a list of ", type, " takes ", item)
+const ITEM_FORM = r"^a list of (Tuple\{.*\}) takes (.+)$"
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a
@@ -158,6 +224,9 @@ says that a loop over its result never runs.
 """
 const NEED_MESSAGES = r"^there is no |has no method$|exists as | has \d+ fields, it gets | can be no struct with a field | has no keyword |^\S+ is no function$|^`\(\)` has no part, so this loop never runs$"
 
+"The functions of the language that the converter writes and a definition of the program can not give."
+const LANGUAGE_NAMES = r"^there is no function or struct get_type_without_braces$"
+
 "The message that a function is not there, with its name."
 const MISSING_FUNCTION = r"^there is no function or struct (\S+)$"
 
@@ -166,11 +235,11 @@ const GIULIA_TYPES = Dict{Any, String}(
     Int64 => "Int", Int32 => "Int32", Int16 => "Int16", Int8 => "Int8",
     UInt64 => "UInt64", UInt32 => "UInt32", UInt16 => "UInt16", UInt8 => "UInt8",
     Float64 => "Float64", Float32 => "Float32", Char => "Char", Symbol => "Symbol",
-    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType", Type => "Type",
+    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType", Type => "Type", UnionAll => "UnionAll", Val => "Val",
     Number => "Number", Real => "Real", Integer => "Integer", Signed => "Signed", Unsigned => "Unsigned",
     AbstractFloat => "AbstractFloat", AbstractString => "AbstractString", AbstractChar => "AbstractChar",
     Function => "Function", WeakRef => "WeakRef", IO => "IO", IOBuffer => "IOBuffer", IOContext => "IOContext",
-    Any => "Any", Exception => "Exception", ErrorException => "ErrorException",
+    AbstractArray => "AbstractArray", Any => "Any", Exception => "Exception", ErrorException => "ErrorException",
     BoundsError => "BoundsError", StringIndexError => "StringIndexError", DivideError => "DivideError",
     InexactError => "InexactError", DomainError => "DomainError", ArgumentError => "ArgumentError",
     MethodError => "MethodError", UndefKeywordError => "UndefKeywordError",
@@ -181,13 +250,13 @@ const GIULIA_TYPES = Dict{Any, String}(
 
 "The types of Julia that the library of Giulia has with another name, because a definition there has no module."
 const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref",
-    OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError")
+    OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError", Threads.Atomic => "Atomic")
 
 "The operators of Julia that Giulia has. The number is the count of the values."
 const GIULIA_OPERATORS = Dict{Any, String}(
     (+) => "+", (-) => "-", (*) => "*", (/) => "/", (^) => "^", (<) => "<", (>) => ">",
     (<=) => "<=", (>=) => ">=", (==) => "==", (!=) => "!=", (===) => "===", (!==) => "!==",
-    (&) => "&", (|) => "|", (<<) => "<<", (>>>) => ">>>", in => "in")
+    (&) => "&", (|) => "|", (<<) => "<<", (>>) => ">>", (>>>) => ">>>", in => "in")
 
 "The functions of Julia that Giulia has."
 const GIULIA_FUNCTIONS = Dict{Any, String}(
@@ -200,11 +269,13 @@ const GIULIA_FUNCTIONS = Dict{Any, String}(
     yield => "yield", current_task => "current_task", schedule => "schedule", wait => "wait", fetch => "fetch",
     notify => "notify", errormonitor => "errormonitor", catch_backtrace => "catch_backtrace",
     print => "print", println => "println", show => "show", showerror => "showerror", repr => "repr", write => "write",
+    unsafe_load => "unsafe_load", unsafe_store! => "unsafe_store!", unsafe_string => "unsafe_string",
     ismutable => "ismutable", isbits => "isbits", isbitstype => "isbitstype", isequal => "isequal", hash => "hash", iterate => "iterate",
     getfield => "getfield", setfield! => "setfield!", isdefined => "isdefined", hasfield => "hasfield",
     fieldtype => "fieldtype", fieldnames => "fieldnames", fieldcount => "fieldcount",
     nameof => "nameof", supertype => "supertype", isabstracttype => "isabstracttype", isconcretetype => "isconcretetype",
-    isstructtype => "isstructtype", ismutabletype => "ismutabletype")
+    isstructtype => "isstructtype", ismutabletype => "ismutabletype",
+    getproperty => "getproperty", setproperty! => "setproperty!", hasproperty => "hasproperty", propertynames => "propertynames")
 
 "The functions of Julia that give no value in Giulia, and `nothing` in Julia."
 const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc, print, println, show, showerror])
@@ -216,10 +287,21 @@ const PRINT_FUNCTIONS = Set{Any}([print, show, showerror])
 const OWN_METHOD_FUNCTIONS = Set{Any}([
     setdiff(keys(GIULIA_OPERATORS), (===, !==))..., !, getindex, setindex!, length, push!, pop!, popfirst!, copy,
     isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify, print, show, showerror, write,
-    isequal, hash, iterate])
+    isequal, hash, iterate, getproperty, setproperty!, hasproperty, propertynames])
+
+"""
+The functions of the language that Giulia calls with one count of arguments, which has the object
+too. `iterate` has the count 0, because it has two. In Julia, some of them take more arguments, and
+the checker of Giulia refuses such a call.
+"""
+const LANGUAGE_COUNTS = Dict{Any, Int}(length => 1, lastindex => 1, eachindex => 1, copy => 1, pop! => 1, popfirst! => 1,
+    push! => 2, getindex => 2, setindex! => 3, iterate => 0)
 
 "The functions of Julia that only go through the values of a list, so another list with the same values gives the same result."
 const ITERATING_FUNCTIONS = Set{Any}([foreach, collect, sum, all, any, count])
+
+"The functions of Julia that only read the values of a list."
+const READING_FUNCTIONS = Set{Any}([findfirst, findlast, sum, all, any, count])
 
 "The functions of Julia that belong to a feature with a plan of its own."
 const FUNCTION_REASONS = Dict{Symbol, Symbol}()
@@ -231,7 +313,7 @@ for (kind, names) in (
         :program_question => (:methods, :which, :parentmodule, :names, :return_types, :code_typed, :methodswith,
                               :invoke_in_world, :get_world_counter, :getglobal, :moduleroot, :typeintersect, :typejoin,
                               :pkgdir, :pathof),
-        :field_by_name => (:getproperty, :setproperty!, :fieldtypes, :fieldname, :nfields, :hasproperty, :propertynames),
+        :field_by_name => (:fieldtypes, :fieldname, :nfields),
         :evaluation => (:eval, :include_string, :parseall, :evalfile, :include),
         :task => (:schedule, :wait, :notify, :yield, :lock, :unlock, :trylock, :islocked, :current_task,
                   :task_local_storage, :istaskdone, :istaskfailed, :istaskstarted, :fetch, :put!, :take!, :bind,
@@ -262,13 +344,16 @@ const TYPE_REASONS = Dict{Symbol, Symbol}(
     :Process => :file_or_process, :Cmd => :file_or_process, :TCPSocket => :file_or_process,
     :IOStream => :file_or_process, :Module => :module_as_value, :Expr => :code_as_value,
     :LineNumberNode => :code_as_value, :QuoteNode => :code_as_value, :GlobalRef => :code_as_value,
-    :Method => :program_question, :TypeVar => :type_parameter, :UnionAll => :type_parameter, :UnitRange => :range,
+    :Method => :program_question, :TypeVar => :type_parameter, :UnitRange => :range,
     :StepRange => :range, :AbstractRange => :range, :AbstractUnitRange => :range)
 
-"The macros of Julia whose call only gives a hint to the compiler. The converter takes the code inside."
+"""
+The macros of Julia whose call only gives a hint to the compiler. The converter takes the code inside. So it
+does with `GC.@preserve`, because in Giulia the address of a value of the program goes only to a call of C.
+"""
 const HINT_MACROS = Set{Symbol}(Symbol.((
     "@inline", "@noinline", "@nospecialize", "@specialize", "@inbounds", "@propagate_inbounds",
-    "@assume_effects", "@constprop", "@nospecializeinfer", "@max_methods", "@doc", "@__doc__")))
+    "@assume_effects", "@constprop", "@nospecializeinfer", "@max_methods", "@doc", "@__doc__", "@preserve")))
 
 "The macros of Julia that belong to a feature with a plan of its own."
 const MACRO_REASONS = Dict{Symbol, Symbol}(
@@ -282,4 +367,5 @@ const RESERVED_NAMES = Set{String}(split(
     "baremodule begin break catch const continue do else elseif end export false finally for function global if import let " *
     "local macro module quote return struct true try using while new requires provides declares keeps maintains restrictions isa in where nothing Inf NaN " *
     "Inf32 NaN32 length push! pop! copy codeunit ncodeunits div rem xor typeof error fix_address! free_address! objectid " *
-    "hasmethod undef reinterpret sqrt round ccall cglobal throw rethrow Int Any Vector Tuple NamedTuple Ptr Union Cvoid"))
+    "hasmethod undef reinterpret sqrt round ccall cglobal throw rethrow Int Any Vector Tuple NamedTuple Ptr Union Cvoid " *
+    "C_NULL unsafe_load unsafe_store! unsafe_string"))

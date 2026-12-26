@@ -7,16 +7,218 @@ function open_value(value)::Any
     return value
 end
 
-# `parse(Int, value)` for a value with an open type.
-function parse_integer(text::String)::Int
-    return parse(Int, text)
+# The two sides of a pair.
+function first(pair::Pair{A, B})::A where {A, B}
+    return pair.first
 end
 
-# `getfield(value, 1)`: the field with this place. Giulia finds a field by its name.
+function last(pair::Pair{A, B})::B where {A, B}
+    return pair.second
+end
+
+# The smaller value, and then the larger one.
+function minmax(one::Int, other::Int)::Tuple{Int, Int}
+    if other < one
+        return (other, one)
+    end
+    return (one, other)
+end
+
+# `parse(Int, value)` for a value with an open type.
+function parse_integer(text::AbstractString)::Int
+    return parse(Int, string(text))
+end
+
+# `tryparse(Int, value)` and `tryparse(Float64, value)` for a value with an open type.
+function tryparse_integer(text::AbstractString)::Union{Nothing, Int}
+    return tryparse(Int, string(text))
+end
+
+function tryparse_float(text::AbstractString)::Union{Nothing, Float64}
+    return tryparse(Float64, string(text))
+end
+
+# `getfield(value, 1)`: the field with this place.
 function get_field_at(value, place::Int)::Any
-    name = fieldnames(typeof(value))[place]
-    name isa Symbol || error("a value without names has no field with the place $(place)")
-    return getfield(value, name)
+    return getfield(value, place)
+end
+
+# `isdefined(value, 1)`: whether the field with this place has a value.
+function is_field_defined_at(value, place::Int)::Bool
+    return isdefined(value, place)
+end
+
+# `Base.issingletontype(typeof(value))`: whether the type of the value has only this one value, as
+# `Nothing` has. Giulia answers `isbits` for each value, but not `isbitstype` for the type of each closure.
+function is_single_value(value)::Bool
+    if !isbits(value) || !isstructtype(typeof(value))
+        return false
+    end
+    for place in 1:fieldcount(typeof(value))
+        if !is_single_value(get_field_at(value, place))
+            return false
+        end
+    end
+    return true
+end
+
+# `Base.fieldindex(type, name, false)`: the place of the field with this name, or 0 when there is none.
+function find_field_index(type::Type, name::Symbol)::Int
+    index = 0
+    for field in fieldnames(type)
+        index = index + 1
+        if field === name
+            return index
+        end
+    end
+    return 0
+end
+
+# `left * right`, when only the types of the values say whether it is a product or one text.
+function multiply_or_join(left::A, right::B) where {A, B}
+    return left * right
+end
+
+function multiply_or_join(left::AbstractString, right::AbstractString)::String
+    return string(left, right)
+end
+
+# The count of the bytes of two calls of `write`.
+function add_counts(first::Int, second::Int)::Int
+    return first + second
+end
+
+# `left ^ right`, when only the types of the values say whether it is a power or a text many times.
+function raise_or_repeat(left::A, right::B) where {A, B}
+    return left ^ right
+end
+
+function raise_or_repeat(left::String, right::Int)::String
+    return repeat(left, right)
+end
+
+function raise_or_repeat(left::Char, right::Int)::String
+    return repeat(left, right)
+end
+
+# `one < other` for two tuples: the first two parts that differ decide, and else the shorter tuple is the smaller one.
+function is_before(one::Tuple, other::Tuple)::Bool
+    for place in 1:min(length(one), length(other))
+        if one[place] != other[place]
+            return is_before(one[place], other[place])
+        end
+    end
+    return length(one) < length(other)
+end
+
+function is_before(one, other)::Bool
+    return one < other
+end
+
+# The first two bytes that differ decide the order of two texts.
+function is_before(one::String, other::String)::Bool
+    for place in 1:min(ncodeunits(one), ncodeunits(other))
+        if codeunit(one, place) != codeunit(other, place)
+            return codeunit(one, place) < codeunit(other, place)
+        end
+    end
+    return ncodeunits(one) < ncodeunits(other)
+end
+
+# `write(io, value)`, when only the types of the values say whether the value is a character.
+function write_open_value(io::A, value::B)::Int where {A, B}
+    return write(io, value)
+end
+
+function write_open_value(io::A, letter::Char)::Int where {A}
+    return write(io, string(letter))
+end
+
+# `Bool(value)`. The result type converts a number, and only 0 and 1 have a value of `Bool`.
+function convert_to_bool(value)::Bool
+    return value
+end
+
+# `round(value; digits = digits)`, which rounds the product with a power of 10. A value that is too large for the product stays as it is.
+function round_to_digits(number::Float64, digits::Int)::Float64
+    if digits < 0
+        step = 10.0 ^ (-digits)
+        if step == Inf
+            return 0.0
+        end
+        return round(number / step) * step
+    end
+    factor = 10.0 ^ digits
+    if factor == Inf
+        return number
+    end
+    rounded = round(number * factor) / factor
+    if rounded - rounded == 0.0
+        return rounded
+    end
+    return number
+end
+
+# `~bits`: each bit of the number has the other value.
+function flip_bits(bits::T)::T where {T}
+    return T(0) - bits - T(1)
+end
+
+# `nameof(value)` of a value with an open type, which is a function or a type.
+function get_name_of(value::Function)::Symbol
+    return Symbol(string(value))
+end
+
+function get_name_of(value::Type)::Symbol
+    return nameof(value)
+end
+
+# The keywords `options...` of a method as one value, in the order of the call. A loop gives a pair of the name and the value for each one, as `Base.Pairs` does.
+# The type of the pair has `Any` for the value, because Giulia makes no type in the run from a tuple in the place of an open type.
+struct KeywordPairs <: AbstractDict{Symbol, Any}
+    names::Vector{Symbol}
+    values::Vector{Any}
+end
+
+function list_keywords(options::NamedTuple)::KeywordPairs
+    names = Symbol[]
+    values = Any[]
+    for name in keys(options)
+        push!(names, name)
+        push!(values, getfield(options, name))
+    end
+    return KeywordPairs(names, values)
+end
+
+function Base.length(options::KeywordPairs)::Int
+    return length(options.names)
+end
+
+function Base.iterate(options::KeywordPairs, place::Int = 1)::Union{Nothing,Tuple{Pair{Symbol,Any},Int}}
+    if place > length(options.names)
+        return nothing
+    end
+    return (Pair{Symbol,Any}(options.names[place], options.values[place]), place + 1)
+end
+
+# The place of a macro call in the source. A macro gives it to a check, whose error names it.
+struct LineNumberNode
+    line::Int
+    file::Union{Symbol, Nothing}
+end
+
+# `Returns(value)`: the function that gives this value for each argument. A call of a value has no keywords in Giulia.
+# No empty line stands between the two definitions, so the converter takes them as one.
+struct Returns{T} <: Function
+    value::T
+end
+function (returns::Returns)(items...)
+    return returns.value
+end
+
+# The value of a `return` inside a `try` that gives a variable its value.
+struct ReturnedValue
+    value::Any
 end
 
 # Giulia never throws it. A program can name it, and it can throw it.
@@ -26,4 +228,90 @@ end
 # `@assert` throws it.
 struct AssertionError <: Exception
     msg::String
+end
+
+# The type of `missing`, which a program can use as a mark. Giulia compares it only with `===`: `missing == 1` gives `false`, and `missing` in Julia.
+struct Missing
+end
+
+function ismissing(value)::Bool
+    return value isa Missing
+end
+
+# A call with a point throws it for two lists with different counts.
+struct DimensionMismatch <: Exception
+    msg::AbstractString
+end
+
+# The difference is 0, and it is no number for an infinite one.
+function isfinite(number::Float64)::Bool
+    return number - number == 0.0
+end
+
+# The index of a table of the program that has its own `haskey` and `get`.
+function Base.getindex(table::D, key) where {D<:AbstractDict}
+    if !haskey(table, key)
+        throw(KeyError(key))
+    end
+    return get(table, key, nothing)
+end
+
+# Whether the character is a control character of Unicode.
+function iscntrl(character::Char)::Bool
+    return character < ' ' || '\u7f' <= character && character <= '\u9f'
+end
+
+# Whether the character is a space: one of the control characters for a space, or one of the separators of Unicode.
+function isspace(character::Char)::Bool
+    if character == ' ' || '\t' <= character && character <= '\r' || character == '\u85' || character == '\ua0'
+        return true
+    end
+    if character < '\u1680'
+        return false
+    end
+    return character == '\u1680' || '\u2000' <= character && character <= '\u200a' || character == '\u2028' || character == '\u2029' || character == '\u202f' || character == '\u205f' || character == '\u3000'
+end
+
+# `string(number; base = 16, pad = 2)`: the digits of a whole number with a base from 2 to 36, and with zeros in front of them for less than `pad` digits.
+function write_in_base(number::T, base::Int, pad::Int)::String where {T}
+    if base < 2 || base > 36
+        error("`string` takes a base from 2 to 36 here")
+    end
+    rest = UInt64(0)
+    if number < 0
+        rest = UInt64(-(Int(number) + 1)) + UInt64(1)
+    else
+        rest = UInt64(number)
+    end
+    text = ""
+    while rest > UInt64(0) || length(text) < pad
+        digit = Int(rest % UInt64(base))
+        rest = div(rest, UInt64(base))
+        if digit < 10
+            text = string(Char(48 + digit), text)
+        else
+            text = string(Char(87 + digit), text)
+        end
+    end
+    if number < 0
+        return string("-", text)
+    end
+    return text
+end
+
+# A `MethodError`, as from a call without a method for its values. A program can not make this exception, so the run makes it: no value of the program is a `MissingMethod`.
+struct MissingMethod
+end
+
+function select_no_method(::MissingMethod)::Nothing
+    return nothing
+end
+
+function throw_method_error()::Nothing
+    return select_no_method(open_value(nothing))
+end
+
+# The type of a module. Giulia has no modules, so no code makes such a value. A struct of the program can have a field with this type beside `nothing`.
+struct Module
+    name::Symbol
 end

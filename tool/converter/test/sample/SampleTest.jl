@@ -18,6 +18,9 @@ struct Triangle <: SampleProgram.Shape
 end
 SampleProgram.get_area(triangle::Triangle) = div(triangle.base * triangle.height, 2)
 
+"A sign that only the tests have. The program without its tests has one method less."
+SampleProgram.get_sign_text(::Val{:square}) = "square"
+
 function test_boxes()
     @testset "boxes" begin
         box = Box(3)
@@ -127,6 +130,8 @@ function test_forms()
         @test SampleProgram.choose_branch(1) == "smally"
         @test SampleProgram.read_until([1, 2, 3, 9], 9) == 4
         @test SampleProgram.find_divisor(7, 2) == 4 && SampleProgram.find_divisor(7, 0) == 0
+        @test SampleProgram.read_count("4", 9) == 5 && SampleProgram.read_count("a", "none") == "none"
+        @test SampleProgram.find_reading(["a", "3", ""]) == 3 && SampleProgram.find_reading(["a", "", "3"]) === nothing && SampleProgram.find_reading(["a"]) == -1
         @test SampleProgram.shadow_let(3) == (3, 16, 3)
         @test SampleProgram.chain(String[], 0) == "falsea"
         @test SampleProgram.chain(String[], 5) == "trueab"
@@ -142,6 +147,14 @@ function test_forms()
     @testset "other forms" begin
         @test SampleProgram.push_all!([5], 7) == 6
         @test SampleProgram.get_first_field(Label(3, "a")) == 3 && SampleProgram.get_first_field(Texts(["b"])) == ["b"]
+        @test SampleProgram.list_first_fields(Label(3, "a"), 2) == Any[3, "a"] && SampleProgram.list_first_fields((1, "b"), 2) == Any[1, "b"] && SampleProgram.list_first_fields((x = 1, y = "c"), 2) == Any[1, "c"]
+        @test_throws BoundsError SampleProgram.list_first_fields(Label(3, "a"), 3)
+        @test_throws BoundsError SampleProgram.list_first_fields((1, "b"), 3)
+        @test SampleProgram.find_field_place(Label(3, "a"), :other) == 0
+        @test SampleProgram.find_field_place(Texts(["b"]), fieldnames(Texts)[1]) == 1 && SampleProgram.find_field_place(Label(3, "a"), fieldnames(Label)[2]) == 2
+        @test SampleProgram.get_changed_type() === Texts && SampleProgram.get_kept_type() === Box && SampleProgram.get_run_type(Box(1)) === Box
+        @test SampleProgram.get_small_width() == 3 && SampleProgram.is_small_box(Box(3)) && !SampleProgram.is_small_box(Box(4))
+        @test SampleProgram.get_wide_label() === Label(4, "wide")
         @test SampleProgram.raise_level() == 2 && SampleProgram.read_level() == 1
         @test SampleProgram.call_box(Box(2)) == 6
         @test SampleProgram.stop_or_give(3) == 3
@@ -158,6 +171,24 @@ function test_forms()
         @test SampleProgram.count_pair(Box(1), Box(2)) == 2
         @test length(SampleProgram.OpenDrawer(1, "a", nothing).items) == 2
         @test SampleProgram.get_first_width(SampleProgram.double_shape(Box(4))) == 4
+        @test SampleProgram.make_shape(Box, 2).width == 2 && SampleProgram.make_any(Box, 3) isa Box
+        shelves = SampleProgram.ShelfWall(SampleProgram.Drawer(1, 1), SampleProgram.Drawer(2, "a"), SampleProgram.OpenDrawer(3), SampleProgram.Drawer(4, 'a'))
+        @test SampleProgram.get_wall_key(shelves) == 5
+        couple = SampleProgram.Couple(1, "a")
+        @test couple.first_part == 1 && couple isa SampleProgram.Couple{Int, String} && !SampleProgram.has_text_first(couple)
+        @test SampleProgram.has_text_first(SampleProgram.Couple(1, "a"; is_swapped = true))
+        @test SampleProgram.Tile(1, Box(2)) isa SampleProgram.Tile{Int, Box} && SampleProgram.Tile(1, nothing) isa SampleProgram.Tile{Any, SampleProgram.Shape}
+        @test SampleProgram.Tile("a", Box(2)) isa SampleProgram.Tile{String, Box} && SampleProgram.Tile("a", Box(2)).shape.width == 2
+    end
+
+    @testset "own properties and an own comparison" begin
+        gauge = SampleProgram.Gauge([3, 4])
+        @test SampleProgram.get_gauge_level(gauge) == 3
+        @test SampleProgram.count_twice!(SampleProgram.Tally(1, 0)) == (5, 10, 2)
+        @test propertynames(SampleProgram.Tally(1, 0)) == (:count, :double) && hasproperty(SampleProgram.Tally(1, 0), :double)
+        @test SampleProgram.compare_shapes(SampleProgram.Shape[Box(1), Box(1)]) && !SampleProgram.compare_shapes(SampleProgram.Shape[Box(1), Box(2)])
+        @test SampleProgram.Wrapped(1) == SampleProgram.Wrapped(1.0) && SampleProgram.Wrapped("a") != SampleProgram.Wrapped(1)
+        @test SampleProgram.Wrapped(SampleProgram.Wrapped("a")) == SampleProgram.Wrapped(SampleProgram.Wrapped("a"))
     end
 
     @testset "lists" begin
@@ -204,10 +235,29 @@ function test_forms()
         @test SampleProgram.add_in_tasks([1, 2]) == (3, 6)
         @test SampleProgram.read_with_lock(ReentrantLock(), number -> number + 1) == (2, false)
         @test SampleProgram.pass_values() == (nothing, 1, "a")
+        @test SampleProgram.run_work_line() == (3, [1, 2, 3], Int[], false, 3, -1, false, true)
         @test SampleProgram.start_later(Task(() -> 5))
         @test SampleProgram.use_sections() == ("a/b/", "", "")
         @test SampleProgram.has_waiting_calls()
         @test SampleProgram.give_turn!(SampleProgram.Turn("a", 0), "b") == "ab"
+    end
+
+    @testset "tuples with parts of open types" begin
+        @test SampleProgram.round_corners(Any[(1.2, 2.7), (3, 4)]) == [(1, 3), (3, 4)]
+        @test SampleProgram.split_points(Any[(1, 9), (4, 2), (3, 7)]) == ([(1, 2, 4, 9)], [(1, 9), (3, 7)])
+        @test SampleProgram.make_box_move(3, (1, 2), nothing).offset == (2, 1)
+        @test SampleProgram.find_best_rank([(2, 5), (1, 7), (1, 3), (3, 1)]) == 3 && SampleProgram.find_best_rank([]) == 0
+        @test SampleProgram.add_note!(SampleProgram.PlaceNotes(), 2, "a") == 2
+    end
+
+    @testset "the parts and the bits of numbers" begin
+        @test SampleProgram.add_square_sum(1) == 31
+        @test SampleProgram.set_part!(zeros(Int32, 4), 2, (Int32(7), Int32(8))) == [0, 7, 8, 0] && SampleProgram.set_part!(zeros(Int32, 2), 1, Int32(5)) == [5, 5]
+        @test_throws DimensionMismatch SampleProgram.set_part!(zeros(Int32, 4), 2, (Int32(7), Int32(8), Int32(9)))
+        @test SampleProgram.measure_line(3.0, 4.0) == (5.0, (0.052335956242943835, 0.9986295347545738), true) && SampleProgram.measure_line(90.0, 0.5) == (90.00138887817232, (1.0, 0.0), false)
+        @test SampleProgram.scale_bits(0x80, UInt64(0x00ff0000)) == 0x00800000 && SampleProgram.scale_bits(0xff, UInt64(0x7c00)) == 0x7c00
+        @test SampleProgram.get_wide_edge(Int32(3), Int32(9)) === 6 && SampleProgram.join_second_parts(Any[("a", [1, 2]), ("b", [3])]) == [1, 2, 3] && SampleProgram.get_outer_side(4, 1, 8, 5) == 7
+        @test SampleProgram.drop_repeats!(["a", "b", "a"]) == ["a", "b"]
     end
 
     @testset "conversions" begin
@@ -232,6 +282,219 @@ function test_forms()
         @test SampleProgram.repeat_twice() == "aabbb"
     end
 
+    @testset "folds" begin
+        @test SampleProgram.hash_fields(SampleProgram.Label(3, "a"), UInt(7)) == hash("a", hash(3, UInt(7)))
+        chain = SampleProgram.make_chain(Any[1, "b"])
+        @test chain.head === 1 && chain.rest.head == "b" && chain.rest.rest isa SampleProgram.ChainEnd
+        @test SampleProgram.make_chain(Any[]) isa SampleProgram.ChainEnd
+        built = SampleProgram.build_chain([1, 2])
+        @test built.head === 1 && built.rest.head === 2 && built.rest.rest isa SampleProgram.ChainEnd
+        @test SampleProgram.join_backwards(["a", "b", "c"]) == "cba"
+        labels = [SampleProgram.Label(size, "a") for size in (1, 2, 3)]
+        sizes = SampleProgram.list_sizes(["ab", "", "abc"])
+        @test length(sizes) == 2 && sizes["size of ab"] == 2 && sizes["size of abc"] == 3
+        letters = SampleProgram.count_letters(["ab", "c", "ab"])
+        @test length(letters) == 2 && letters["ab"] === 2
+        @test SampleProgram.add_sizes(labels) === 15 && SampleProgram.get_most(labels) === 3 && SampleProgram.get_most_of([5, 7, 6]) === 7
+        @test SampleProgram.join_texts(["a", "b"]) == "/a/b"
+        @test SampleProgram.add_mark("a") == "<a" && SampleProgram.show_short(Any[1, "a"]) == "Any[1, \"a\"]"
+    end
+
+    @testset "a type as an argument" begin
+        @test SampleProgram.check_shelves(Any[String, Union{Nothing, Int}, Any]) == Any["each", "none", "each", "none", "last", "each"]
+        types = Any[SampleProgram.Box, Int]
+        @test SampleProgram.describe_type(types[1]) == (SampleProgram.Box, 1, :Box) && SampleProgram.describe_type(types[2]) == (Int, 0, :Int64)
+        @test SampleProgram.make_type_list(Any, 1) == Any[1] && SampleProgram.name_type(Int, 2) == (2, Int)
+    end
+    @testset "a type that only the run knows, as a function" begin
+        records = Any[SampleProgram.Note("a", 2), SampleProgram.Bundle{SampleProgram.Box}("b"), SampleProgram.Bundle{Int}(3)]
+        copies = Any[SampleProgram.copy_record(record) for record in records]
+        @test copies == records && copies[2] isa SampleProgram.Bundle{SampleProgram.Box, String} && copies[3] isa SampleProgram.Bundle{Int, Int}
+        @test SampleProgram.fill_holder(SampleProgram.Holder, 1) isa SampleProgram.Holder{Any} && SampleProgram.fill_holder(SampleProgram.Holder, "a") isa SampleProgram.Holder{String}
+    end
+    @testset "questions for a method, and functions of the language as values" begin
+        records = Any[SampleProgram.Note("a", 2), SampleProgram.Bundle{Int}("b")]
+        @test [SampleProgram.find_record_part(record, 1) for record in records] == ["a", "no parts"] && SampleProgram.find_record_part(records[1], "x") == "no parts"
+        crowd = SampleProgram.Crowd(Any["a", 4])
+        @test Any[SampleProgram.find_indexed_item(items, 2) for items in Any[crowd, [1, 2], records[1], ("a", "b"), :a]] == Any[4, 2, nothing, "b", nothing]
+        @test [SampleProgram.has_written_form(value) for value in Any[records[1], records[2], 3, "a", [1], nothing, :a]] == Bool[false, false, true, true, true, true, true]
+        @test SampleProgram.list_texts([1, 20]) == ["1", "20"] && SampleProgram.get_second(["a", "b"]) == "b"
+        @test SampleProgram.make_new_value(SampleProgram.ChainEnd) isa SampleProgram.ChainEnd
+        @test SampleProgram.double_length(3) == SampleProgram.Length{Int}(6, "mm")
+    end
+    @testset "a constructor with the name of an abstract type or of a constant" begin
+        @test SampleProgram.make_wide_shape(2).width === 4
+        @test SampleProgram.pack_twice("a").second === 2 && SampleProgram.pack_twice([1, 2, 3]).second === 3
+    end
+    @testset "a limit with a type variable of its own" begin
+        pages = SampleProgram.list_pages(SampleProgram.TagHolder[SampleProgram.TagHolder{Int}(SampleProgram.PlainTag(3))])
+        @test pages isa Vector{SampleProgram.Page{SampleProgram.PlainTag{Int}}} && pages[1].tag.value === 3
+    end
+    @testset "ranges" begin
+        @test length(SampleProgram.list_numbers(3)[1]) === 3 && SampleProgram.list_numbers(3)[1][3] === 3 && SampleProgram.list_numbers(3)[2][1] === 3
+    end
+    @testset "branches that give values of two types, and a tuple without items" begin
+        @test SampleProgram.count_chosen([4, 5], true) === 4 && SampleProgram.count_chosen([4, 5], false) === 3
+        @test SampleProgram.count_by_branch("bc", true) === 3 && SampleProgram.count_by_branch("bc", false) === 13 && SampleProgram.count_by_branch("abc", false) === 2.0
+        @test SampleProgram.has_no_arguments() && !SampleProgram.has_no_arguments(1) && !SampleProgram.has_no_arguments(; size = 1)
+    end
+    @testset "a loop from the last value on, a part of a list, and a list of the same type" begin
+        @test SampleProgram.join_backwards_in_loop([1, 2, 3]) == "321" && SampleProgram.join_backwards_in_loop(["a"]) == "a"
+        @test SampleProgram.find_in_part([5, 1, 2, 3, 4], 1, 5) === 3 && SampleProgram.find_in_part([5, 1], 1, 2) === nothing
+        @test SampleProgram.list_from_last([1, 2, 3]) == Any[3, 2, 1]
+        @test SampleProgram.fill_similar([1], Any[2, 3]) isa Vector{Int} && SampleProgram.fill_similar([1], Any[2, 3]) == [2, 3]
+        @test SampleProgram.collect_shapes(Box(1), Box(2)) isa Vector{Box} && length(SampleProgram.collect_shapes(Box(1), Square(2))) === 2
+    end
+    @testset "tuples with names from a macro, and a function that gives one value" begin
+        @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && length(SampleProgram.make_no_corner()) === 0
+        @test SampleProgram.list_answers([1, 2]) == Any[false, false]
+    end
+    @testset "a method that gives its arguments to a function of the language" begin
+        @test SampleProgram.change_crowd("a") == "a33a"
+        @test SampleProgram.get_last_member(SampleProgram.Crowd(Any["a", 4])) === 4
+        @test SampleProgram.list_members(SampleProgram.Team([1, 2])) == [1, 2] && SampleProgram.write_item_type(SampleProgram.list_members(SampleProgram.Team([SampleProgram.Box(1)]))) == "Box"
+        @test SampleProgram.list_members(SampleProgram.Crowd(Any["a", 4])) == Any["a", 4]
+        @test SampleProgram.has_only_numbers(Any[1, 2]) && !SampleProgram.has_only_numbers(Any[1, "a"])
+    end
+    @testset "a value that selects a method" begin
+        @test SampleProgram.get_color(Val(:dark)) == "gray" && SampleProgram.find_color(:dark) == "gray"
+        @test SampleProgram.find_color(3) == "blue" && SampleProgram.find_color(:light) == "black" && SampleProgram.print_choice(Val(:dark), 2) == "dark2"
+        @test SampleProgram.is_named_type(SampleProgram.Holder) && SampleProgram.is_named_type(SampleProgram.Holder{Int}) && !SampleProgram.is_named_type(3)
+        @test SampleProgram.has_choice(1) && !SampleProgram.has_choice("a")
+    end
+    @testset "a type without its braces" begin
+        @test SampleProgram.is_same_family(SampleProgram.Holder{Int}(1), SampleProgram.Holder{String}("a")) && !SampleProgram.is_same_family(1, "a")
+        @test SampleProgram.get_family(SampleProgram.Holder{Int}(1)) === SampleProgram.Holder && SampleProgram.get_family(SampleProgram.Note("a", 1)) === SampleProgram.Note
+        @test SampleProgram.get_stem(SampleProgram.Holder{Int}) === SampleProgram.Holder && SampleProgram.get_stem(SampleProgram.Holder) === SampleProgram.Holder
+    end
+    @testset "functions for lists and pairs" begin
+        @test SampleProgram.make_typed_table(Symbol, :a => 1, :b => 2)[:b] == 2
+        boxes = Dict(3 => (1, 2, 3, 4))
+        @test SampleProgram.find_moved_box(boxes, 3, (10, 20)) === (11, 22, 13, 24) && SampleProgram.find_moved_box(boxes, 4, (10, 20)) === nothing
+        @test SampleProgram.find_last_large([1, 5, 7, 2], 4) === 3 && SampleProgram.find_last_large([1], 4) === nothing
+        @test SampleProgram.put_at([1, 3], 2, 2) == [1, 2, 3] && SampleProgram.drop_at([1, 2, 3], 2) == [1, 3]
+        @test SampleProgram.sort_down([1, 3, 2]) == ([3, 2, 1], [2, 3, 1], (1, 3)) && SampleProgram.get_sides(1 => "a") == ("a", 1)
+        @test SampleProgram.copy_open([1, 2]) == (Any[1, 2], Any[1, 2])
+        @test SampleProgram.get_least([SampleProgram.Note("a", 4), SampleProgram.Note("b", 2)]) === 2
+        @test SampleProgram.has_plain_fields(SampleProgram.Note("a", 2)) && !SampleProgram.has_plain_fields(SampleProgram.Holder{Any}(SampleProgram.draw_later("a")))
+        @test SampleProgram.has_plain_fields(Any[1, "a" => 2.5]) && !SampleProgram.has_plain_fields(Dict{String, Any}("b" => SampleProgram.draw_later("a")))
+        @test SampleProgram.has_plain_fields(SampleProgram.make_new_value) && !SampleProgram.has_plain_fields(SampleProgram.draw_later("a"))
+        @test haskey(SampleProgram.make_table(2, :a), (:a, 1)) && length(SampleProgram.make_table([1], "a")) === 2
+        @test sprint(SampleProgram.show_size, 3) == "size 3" && SampleProgram.show_size(IOBuffer(), nothing) === true
+    end
+    @testset "tuples whose types only the run knows" begin
+        area = SampleProgram.Area([(0, 0, 4, 4), (9, 9, 10, 10)])
+        @test SampleProgram.take_box!(area, (1, 1, 2, 2)) == 2 && SampleProgram.take_box!(area, (8, 8, 12, 12)) == 2 && SampleProgram.take_box!(area, (20, 0, 21, 1)) == 3
+        @test area.boxes == [(0, 0, 4, 4), (8, 8, 12, 12), (20, 0, 21, 1)]
+        @test SampleProgram.name_box((1, 2, 3, 4), :small).corners === (1, 2, 3, 4)
+        @test SampleProgram.add_moved_boxes!([(0, 0, 1, 1)], Any[(1, 2, 3, 4), nothing], (1, 1)) == [(0, 0, 1, 1), (2, 3, 4, 5)]
+        @test SampleProgram.count_both_sides((1, 2, 3, 4), 7) === 5
+    end
+    @testset "two lists together, and calls with a point" begin
+        @test SampleProgram.has_same_letters("Mono", "Mono") && !SampleProgram.has_same_letters("Mono", "Mone") && SampleProgram.has_same_letters("dé", "dé")
+        @test SampleProgram.has_same_items([1, 2], (1, 2)) && !SampleProgram.has_same_items(Any[1, "a"], [1, 2]) && SampleProgram.count_own_places([1, 5, 3]) == 2
+        @test SampleProgram.run_steps(["a", "b"]) == ["first", "a", "b", "last"]
+        @test SampleProgram.add_products([1, 2, 3], (4, 5)) == 14 + 26 && SampleProgram.add_products(Any[1.5], [2]) == 29.0
+        @test SampleProgram.find_long_texts(["a", "abc", "ab", "abcd"], 2) == [2, 4]
+        @test SampleProgram.compute_outer_sides([(3, 0, 5, 0), (1, 0, 4, 0)]) === (1, 5) && SampleProgram.find_most_letters(["a", "", "abc"]) == 3
+        @test_throws ArgumentError SampleProgram.compute_outer_sides(NTuple{4, Int}[])
+        @test SampleProgram.list_kinds(Any[1, "a", 2]) == [true, false]
+        @test SampleProgram.subtract_sides((5, 1), (2, 3)) === (3, 0) && SampleProgram.has_sides((0, 2)) === (false, true)
+        @test SampleProgram.measure_texts(["a", "abc"]) == [1, 3]
+    end
+    @testset "functions for the parts of a list" begin
+        @test SampleProgram.has_part(Any[1, nothing], 2) && !SampleProgram.has_part(Any[1, nothing], 3)
+        @test SampleProgram.find_name((:a, :b), :b) == 2 && SampleProgram.find_name([:a, :b], :c) === nothing
+        @test SampleProgram.drop_value([1, 2, 1], 1) == [2] && SampleProgram.count_missing(Any[nothing, 1, nothing]) == 2
+        @test SampleProgram.is_blank(" \t") && !SampleProgram.is_blank(" a") && SampleProgram.get_high_byte(0x1234) === 0x0012
+        @test SampleProgram.drop_first((1, 2.5, "a")) === (2.5, "a") && SampleProgram.change_part((1, 2, 3), 2) === (1, 0, 3)
+        @test SampleProgram.keep_small([1, 5, 2], 3) === (1, 2) && SampleProgram.make_tuple((1, "a")) === (1, "a") && SampleProgram.make_tuple(Int[]) === ()
+        @test SampleProgram.put_first!([3], (1, 2)) == [1, 2, 3] && SampleProgram.find_largest([1, 3, 3]) == 2
+        @test SampleProgram.make_two_slots() === (5, 1)
+    end
+    @testset "lists as arguments" begin
+        @test SampleProgram.count_others(1) === (1, 0) && SampleProgram.count_others("a", 2, "b") == ("a", 2)
+        @test SampleProgram.count_all([4, 5, 6]) === (4, 2) && SampleProgram.count_twice([4, 5], "x") == ("x", 4)
+        @test SampleProgram.put_between([1, 2], "a") == Any[1, 2, "a", 1, 2]
+        @test SampleProgram.count_halves([2, 4, 6]) === (1.0, 2)
+    end
+    @testset "keywords from a value" begin
+        @test SampleProgram.draw_title("a") == "a 20 black" && SampleProgram.draw_title("a"; color = "red", size = 3) == "a 3 red"
+        @test SampleProgram.draw_known("a"; color = "red") == "a 1 red" && SampleProgram.draw_known("a"; size = 7) == "a 7 black"
+        @test SampleProgram.draw_later("a"; size = 5)() == "a 5 black"
+        @test SampleProgram.name_options(; width = 3) === (kind = "title", width = 3)
+    end
+    @testset "local functions and closures" begin
+        @test SampleProgram.label_twice("x") == ("xax1", "xabc2", "xab7")
+        @test SampleProgram.get_shares(5) === (2, 5, 50)
+        @test SampleProgram.measure_kinds(Any[4, "ab", "xyz", 2.5], Dict("ab" => 7)) == ([4, 7, 3, -1, 0], 3, 100)
+        @test SampleProgram.get_outer_kind(1) == ("a number first", true, "only a")
+    end
+    @testset "sets, joined lists, pairs and digits" begin
+        @test SampleProgram.collect_even_sides([SampleProgram.Box(2), SampleProgram.Box(3), SampleProgram.Box(2)]) == Set([2])
+        @test SampleProgram.collect_numbers(Any[1, "a", 2]) == Set([1, 2]) && SampleProgram.collect_kinds(Any[1, "a", 2]) == Set(["number", "text"])
+        @test typeof(SampleProgram.collect_even_sides(SampleProgram.Box[])) === Set{Int}
+        @test SampleProgram.join_sides(1, [5, 6]) == [1, 5, 6, 2, 5] && SampleProgram.join_others([5], 6) == [5, 6]
+        @test typeof(SampleProgram.join_sides(1, [5])) === Vector{Int}
+        @test SampleProgram.list_option_pairs((width = 3, name = "a")) == ["width=3", "name=a"] && SampleProgram.list_option_pairs((;)) == String[]
+        @test SampleProgram.sum_counts(Dict{String, Int}("ab" => 3, "c" => 5)) == 11
+        @test SampleProgram.write_digits(255) == ("00ff", "11111111", "255") && SampleProgram.write_digits(-10) == ("-000a", "-1010", "-010")
+        @test SampleProgram.write_digits(0x0a) == ("000a", "1010", "010") && SampleProgram.write_digits(typemin(Int))[1] == "-8000000000000000"
+    end
+    @testset "a text many times, and a field with an open name" begin
+        @test SampleProgram.indent_text("a", 2) == "    a" && SampleProgram.indent_text("a", 0) == "a"
+        @test SampleProgram.underline_text("ab") == "ab==" && SampleProgram.repeat_mark(3) == "<<<"
+        @test SampleProgram.read_field(SampleProgram.Box(4), :width) == 4
+        counter = SampleProgram.Counter(1, Int[]); SampleProgram.write_field!(counter, :count, 5)
+        @test SampleProgram.read_field(counter, :count) == 5
+    end
+    @testset "a type, keywords, a place and a rule as one value" begin
+        @test SampleProgram.change_record(SampleProgram.Note("a", 2), value -> value isa Int ? value + 1 : value) === SampleProgram.Note("a", 3)
+        @test SampleProgram.write_options(size = 3, name = "a") == "sized size=3;name=a;" && SampleProgram.write_options() == ""
+        @test occursin("SampleForms.jl:", SampleProgram.write_place())
+        @test SampleProgram.write_open_name(SampleProgram.get_mark) == "get_mark" && SampleProgram.write_open_name(SampleProgram.Box) == "Box"
+        @test SampleProgram.has_kind_text(:number) && !SampleProgram.has_kind_text(:text) && SampleProgram.has_type_text(SampleProgram.Box(1)) && !SampleProgram.has_type_text(1)
+        @test SampleProgram.write_kinds([:a, :b], Dict(:c => 4)) == "a, b a-2 4" && SampleProgram.write_short([1.5, 2.0]) == "[1.5, 2.0]"
+        @test SampleProgram.describe_part(Any["a", Any[1, "b"], 2.5]) == "(a + (1 + b) + 2.5)"
+        @test SampleProgram.measure_steps(3) == 3110
+        @test SampleProgram.make_open_record(true, value -> value + 1) === SampleProgram.Note("ab", 3) && SampleProgram.make_open_record(false, value -> value) === SampleProgram.Note("ab", 2)
+        @test SampleProgram.read_named_part(SampleProgram.Box(5), SampleProgram.FieldName(:width)) == 5 && SampleProgram.read_named_part(SampleProgram.Box(5), SampleProgram.FieldName(:other)) === nothing
+        @test SampleProgram.is_blank_part(['a', ' ', ' '], 2, 3) && !SampleProgram.is_blank_part(['a', ' ', ' '], 1, 3) && SampleProgram.drop_up_to(["a", "b", "c"], 1) == ["b", "c"]
+        @test sprint(SampleProgram.write_marked, "a") == "<a>"
+        @test SampleProgram.measure_ends(3, true) == 3 && SampleProgram.measure_ends(0, true) == 0 && SampleProgram.measure_ends(3, false) == 1
+        @test SampleProgram.get_place_line(SampleProgram.CodePlace(nothing, 4)) == 4
+        @test SampleProgram.join_open_texts("ab", SubString("abcd", 3, 4)) == ("<abcd>", "abcd")
+    end
+    @testset "the count of a new array, and a constructor with a list" begin
+        @test SampleProgram.list_open_items((1, "a")) == Any[1, "a"] && isempty(SampleProgram.list_open_items(Int[]))
+        @test SampleProgram.make_tint((25, 50, 75), 0.5) == SampleProgram.Tint(0.25, 0.5, 0.75, 0.5)
+        @test SampleProgram.make_tint([25, 50], 0.5) == SampleProgram.Tint(0.25, 0.5, 0.5, 1.0)
+        @test SampleProgram.join_tint((0.25, 0.75)) == SampleProgram.Tint(0.5, 0.25, 0.75, 1.0)
+    end
+    @testset "an empty reference and an own collection" begin
+        @test SampleProgram.find_last_text(Any["a", 1, "b", 2]) == "b" && SampleProgram.find_last_text(Any[1]) == "none"
+        @test SampleProgram.collect_members(1) == Any[1, "b"]
+        @test SampleProgram.find_place_item(7, 1) == 7 && SampleProgram.find_place_item(7, 2) === nothing && SampleProgram.find_place_item(:a, 1) == "no items"
+    end
+    @testset "two open texts and an early function" begin
+        @test SampleProgram.join_open("ab", SubString("abc", 3, 3)) == "abc"
+        @test SampleProgram.read_joined_number("1", SubString("a2", 2, 2)) === 12 && SampleProgram.read_joined_number("1", ".5") === 1.5
+        @test SampleProgram.read_joined_number("", "") === nothing && SampleProgram.read_joined_number("1", "a") === nothing
+        @test SampleProgram.write_letters("baé") == (6, "b<a>é")
+        @test SampleProgram.measure_early("abc") == 3 && SampleProgram.measure_early(Any["ab", Any["c"]]) == 3
+        @test SampleProgram.Crate{Int}().items isa Vector{Int} && SampleProgram.Crate().items isa Vector{Any}
+        pairs = SampleProgram.list_shape_pairs((SampleProgram.Box => 1, SampleProgram.Slot => "a"))
+        @test typeof(pairs) === Vector{Pair{Type, Any}} && pairs[1].first === SampleProgram.Box && pairs[2].second == "a"
+    end
+    @testset "a list with two structs, and a dictionary of tuples" begin
+        @test SampleProgram.count_by_name(Any["a", 1, "a"]) == [2, 1, 2]
+        @test length(SampleProgram.list_two_records("a", 2)) == 2 && SampleProgram.list_two_records("a", 2)[2] === SampleProgram.Envelope(2) && SampleProgram.list_two_notes("a", 2)[2].size == 3
+        @test SampleProgram.write_item_type(SampleProgram.list_mixed_values(Any[1, 2])) == "Box" && SampleProgram.write_item_type(SampleProgram.list_mixed_values(Any[1, "a"])) == "Any"
+    end
+    @testset "the order of tuples" begin
+        @test SampleProgram.is_rank_after(2, "a", (1, "b")) && SampleProgram.is_rank_after(1, "b", (1, "a"))
+        @test !SampleProgram.is_rank_after(1, "a", (1, "a")) && !SampleProgram.is_rank_after(1, "a", (2, "a"))
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end
@@ -239,6 +502,7 @@ function test_forms()
     @testset "definitions of a macro" begin
         @test SampleProgram.use_lamp() == (true, true, true)
         @test SampleProgram.double_square(3) == 18
+        @test (SampleProgram.get_lower_limit(), SampleProgram.get_upper_limit()) == (3, 8)
         @test SampleProgram.count_versions(3) == 4
     end
 end

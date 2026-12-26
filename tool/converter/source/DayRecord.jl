@@ -8,7 +8,8 @@ What a run found about one definition.
 - `kind`, `name`, `area`: the kind, the name with the arguments, and the row of the report for its file.
 - `hash`: the hash of its Julia code without the comments.
 - `is_accepted`: whether neither the table nor Giulia has a reason against it.
-- `can_run`: `yes`, `no`, or `perhaps` when only the upper limit of the count has it.
+- `can_run`: `yes`, `no`, or `perhaps` when only the upper limit of the count has it. It is `unknown` when Giulia did not
+  get the program, and then `is_accepted` says only what the table finds.
 - `reasons`: the reasons against it.
 """
 struct DefinitionRow
@@ -21,6 +22,9 @@ struct DefinitionRow
     can_run::String
     reasons::String
 end
+
+"Whether Giulia got the program that the row is from."
+is_measured(row::DefinitionRow) = row.can_run != "unknown"
 
 "What a run found. `day` is its date, and the three versions are those of the program, of Giulia and of Julia."
 struct DayRecord
@@ -43,9 +47,9 @@ function make_definition_rows(program::ConvertedProgram, answer::GiuliaAnswer)
         verdict = get(answer.verdicts, index, nothing)
         reasons = sort!([get_reason_text(reason) for reason in keys(states.reasons[index])])
         is_accepted(converted) && verdict !== nothing && verdict.outcome === :refused && push!(reasons, verdict.message)
-        can_run = index in states.lower ? "yes" : index in states.upper ? "perhaps" : "no"
+        can_run = !has_verdicts(answer) ? "unknown" : index in states.lower ? "yes" : index in states.upper ? "perhaps" : "no"
         push!(rows, DefinitionRow(something(program.part, ""), string(definition.kind), name,
-            rules.area_of(relpath(definition.file, rules.root)), compute_definition_hash(definition), index in states.good, can_run, join(reasons, "; ")))
+            rules.area_of(get_source_path(rules, definition.file)), compute_definition_hash(definition), index in states.good, can_run, join(reasons, "; ")))
     end
     return rows
 end

@@ -3,19 +3,20 @@
 function write_tuple!(c::Conversion, items)
     is_named = any(item -> get_head(item) in (:(=), :parameters, :kw), items)
     if !is_named
-        is_list(item) = get_head(item) === :...
-        values = write_values!(c, [is_list(item) ? item.args[1] : item for item in items])
-        texts = [string(text, is_list(item) ? "..." : "") for (item, text) in zip(items, values)]
+        texts = write_elements!(c, items; is_tuple = true)
         return length(texts) == 1 ? string("(", texts[1], ",)") : string("(", join(texts, ", "), ")")
     end
     parts = [part for item in items for part in (get_head(item) === :parameters ? item.args : (item,))]
     split = map(split_keyword, parts)
     for (part, (name, _)) in zip(parts, split)
-        name === nothing && add_reason!(c, get_head(part) === :... ? :keyword_splat : :named_tuple)
+        name === nothing && get_head(part) !== :... && add_reason!(c, :named_tuple)
     end
     texts = write_values!(c, last.(split))
     names = [name === nothing ? "a" : make_plain_name(name) for (name, _) in split]
     isempty(parts) && return "(;)"
+    if any(part -> get_head(part) === :..., parts)
+        return string("(; ", join((get_head(part) === :... ? string(text, "...") : string(name, " = ", text) for (part, name, text) in zip(parts, names, texts)), ", "), ")")
+    end
     return string("(", join((string(name, " = ", text) for (name, text) in zip(names, texts)), ", "), length(parts) == 1 ? ",)" : ")")
 end
 
@@ -90,4 +91,88 @@ function write_tuple_type!(c::Conversion, value)
     end
     parts = [part isa Core.TypeofVararg ? string("Vararg{", write_type_value!(c, part.T), "}") : write_type_value!(c, part) for part in value.parameters]
     return string("Tuple{", join(parts, ","), "}")
+end
+
+"""
+The arguments of a call of `callee`, which is a function or a struct of the program. An argument that must be a tuple with one
+exact type names it, such as `box::Tuple{Int,Int}`, because Giulia selects no method by the types in a tuple that only
+the run knows. The code of a tuple shows its type, and so does the signature. After a message of Giulia, the code of a tuple also names its type.
+All methods for this count of values have the same type at this place, so each other value is
+a fault in Julia too: a `MethodError`, where Giulia gives a `TypeError`.
+"""
+function name_tuple_types(c::Conversion, callee, arguments)
+    is_value(argument) = !(argument isa LineNumberNode || get_head(argument) in (:parameters, :kw))
+    can_be_open(argument) = argument isa Union{Symbol, Expr} && !(get_head(argument) in (:(::), :->)) && !(argument in c.tuple_arguments) && (get_head(argument) !== :tuple || :exact_tuples in c.forms)
+    any(argument -> is_value(argument) && can_be_open(argument), arguments) && !any(argument -> get_head(argument) === :..., arguments) || return arguments
+    types = find_tuple_types(callee, count(is_value, arguments))
+    any(!isnothing, types) || return arguments
+    place = 0
+    return map(arguments) do argument
+        is_value(argument) || return argument
+        place += 1
+        return types[place] !== nothing && can_be_open(argument) ? Expr(:(::), argument, types[place]) : argument
+    end
+end
+
+"""
+The arguments of `push!(list, items...)`. An item that a message of Giulia named gets the type of the list, as in
+`push!(list, band::Tuple{Int,Int})`. The message calls the code of a tuple "the value".
+"""
+function name_item_types(c::Conversion, arguments)
+    forms = filter(!isnothing, [match(ITEM_FORM, string(form)) for form in c.forms])
+    isempty(forms) && return arguments
+    return map(enumerate(arguments)) do (place, argument)
+        place == 1 && return argument
+        for form in forms
+            type = find_julia_type(c.names, form[1])
+            is_named = get_head(argument) === :tuple ? form[2] == "the value" && length(argument.args) == fieldcount(type) : argument isa Symbol && get(c.locals, argument, nothing) == form[2]
+            is_named && return Expr(:(::), argument, type)
+        end
+        return argument
+    end
+end
+
+"""
+The arguments of the constructor `callee`. An empty dictionary, set or list of another type than that of the field, such as
+`Dict{Int,Int}()` for a field `Dict{Int,Any}`, gets the type of the field, because the constructor of Julia converts it.
+"""
+function name_empty_values(c::Conversion, callee, arguments)
+    callee isa DataType && isstructtype(callee) && is_own_thing(c.names, (parentmodule(callee), nameof(callee))) || return arguments
+    length(arguments) == fieldcount(callee) && !any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) || return arguments
+    any(method -> Any[Base.unwrap_unionall(method.sig).parameters[2:end]...] == Any[fieldtypes(callee)...], Base.invokelatest(methods, callee)) || return arguments
+    return map(arguments, fieldtypes(callee)) do argument, field
+        get_head(argument) in (:call, :ref) && length(argument.args) == 1 && names_type(c, argument.args[1]) && isconcretetype(field) && field <: Union{Dict, Set, Vector} || return argument
+        type = compute_type(c, argument.args[1])
+        argument.head === :ref && (type = Vector{type})
+        type isa DataType && type !== field && type.name === field.name || return argument
+        return field <: Vector ? Expr(:ref, eltype(field)) : Expr(:call, field)
+    end
+end
+
+"Whether a tuple type names the type of each value."
+is_exact_tuple(type) = type isa DataType && type <: Tuple && isconcretetype(type)
+
+"For each place of a call with `count` values, the exact tuple type that each method of `callee` has there, or `nothing`."
+function find_tuple_types(callee, count::Int)
+    lists = Any[]
+    for method in Base.invokelatest(methods, callee)
+        types = find_place_types(method, count)
+        types === nothing || push!(lists, types)
+    end
+    if callee isa DataType && isstructtype(callee) && count == fieldcount(callee) && length(lists) == 2
+        # The two constructors that Julia makes for each struct: one takes the types of the fields, and one converts each value.
+        fields = Any[fieldtypes(callee)...]
+        fields in lists && fill(Any, count) in lists && (lists = Any[fields])
+    end
+    return Any[!isempty(lists) && is_exact_tuple(lists[1][place]) && all(types -> types[place] === lists[1][place], lists) ? lists[1][place] : nothing for place in 1:count]
+end
+
+"The types that a method has for the places of a call with `count` values, or `nothing` when it takes another count."
+function find_place_types(method::Method, count::Int)
+    types = Any[Base.unwrap_unionall(method.sig).parameters[2:end]...]
+    if !isempty(types) && Base.isvarargtype(types[end])
+        rest = pop!(types)
+        append!(types, fill(Base.unwrapva(rest), max(count - length(types), 0)))
+    end
+    return length(types) == count ? types : nothing
 end

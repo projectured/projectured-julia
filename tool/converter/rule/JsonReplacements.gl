@@ -1,0 +1,10 @@
+# The replacements that name a part of the JSON domain. documentation/guide/converter-guide.md says how to write one.
+
+# replaces ProjecturedPlatform.DomainModule.make_insertion_document(::Type{T}) hash 80c751a0a901576e
+# TEMPORARY until Giulia can call a type parameter whose value only the run knows. An empty place of a JSON document takes this insertion document.
+function make_insertion_document(::Type{T}) where {T}
+    if T <: JsonInsertion
+        return JsonInsertion()
+    end
+    error("make_insertion_document: the window of the JSON editor makes only an insertion document of JSON")
+end

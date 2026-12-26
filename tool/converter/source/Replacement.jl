@@ -20,11 +20,24 @@
 #     # adds SampleProgram._OPEN_SECTIONS
 #     # Giulia has no store of a task.
 #     const _OPEN_SECTIONS = ScopedValue{Union{Nothing, Vector{String}}}(nothing)
+#
+# An added method has its arguments behind its name. The rules of the program define its function
+# without a method, so each other definition can name it:
+#
+#     # adds SampleProgram.make_typed_slot(::Type{Slot}, ::Type{V}, value)
+#     # Giulia has no call of a type that only the run knows.
+#     function make_typed_slot(::Type{Slot}, ::Type{V}, value) where {V}
+#         return Slot{V}(value)
+#     end
+
+# Giulia has no `methods`. So `VALUE_NAMES(find_shape)` in a text stands for the list of the symbols
+# `name` for which the function `find_shape` of the same module has a method with the argument
+# `::Val{name}`. The converter asks Julia for them, so the list is never old.
 
 """
 A replacement. `definition` names the Julia definition that it replaces, as
-`get_definition_name` gives it, or the constant that it adds. `hash` is empty for an added
-constant.
+`get_definition_name` gives it, or the constant or the method that it adds. `hash` is empty for
+an added definition.
 """
 struct Replacement
     definition::String
@@ -35,7 +48,7 @@ struct Replacement
     line::Int
 end
 
-"Whether the replacement is a constant that the Julia program does not have."
+"Whether the replacement is a constant or a method that the Julia program does not have."
 is_added(replacement::Replacement) = isempty(replacement.hash)
 get_place(replacement::Replacement) = string(basename(replacement.file), ":", replacement.line)
 
@@ -60,8 +73,8 @@ function read_replacements(files::Vector{String})
         for (position, start) in enumerate(starts)
             stop = position == length(starts) ? length(lines) : starts[position+1] - 1
             place = string(basename(file), ":", start)
-            head = something(match(r"^# replaces (.+) hash (\S+)$", lines[start]), match(r"^# adds (\S+)()$", lines[start]), Some(nothing))
-            head === nothing && error(place, ": write `# replaces <definition> hash <hash>` or `# adds <constant>`")
+            head = something(match(r"^# replaces (.+) hash (\S+)$", lines[start]), match(r"^# adds (.+)()$", lines[start]), Some(nothing))
+            head === nothing && error(place, ": write `# replaces <definition> hash <hash>` or `# adds <definition>`")
             first_line = something(findfirst(line -> !startswith(line, "#"), lines[start+1:stop]), stop - start + 1) + start
             reason = join([strip(line[2:end]) for line in lines[start+1:first_line-1]], " ")
             text = strip(join(lines[first_line:stop], "\n"))
@@ -94,6 +107,23 @@ print_plain(x) = get_head(x) === :kw ? string(print_plain(x.args[1]), " = ", pri
 
 remove_lines(x) = x isa Expr ? Expr(x.head, Any[remove_lines(part) for part in x.args if !(part isa LineNumberNode)]...) : x
 
+"The text of a replacement for a definition of the module `owner`, with a list in the place of each `VALUE_NAMES(function)`."
+fill_value_names(owner::Module, text::String) = replace(text, r"\bVALUE_NAMES\((\w+!?)\)" => part -> begin
+    listed = find_value_names(Base.invokelatest(getglobal, owner, Symbol(chop(part, head = 12, tail = 1))))
+    string("Symbol[", join((string(":", name) for name in listed), ", "), "]")
+end)
+
+"The symbols `name` for which the function `value` has a method whose first argument has the type `Val{name}`, in the order of their letters."
+function find_value_names(value)
+    names = Symbol[]
+    for method in Base.invokelatest(methods, value)
+        types = Base.unwrap_unionall(method.sig).parameters
+        type = length(types) > 1 ? types[2] : nothing
+        type isa DataType && type <: Val && type.parameters[1] isa Symbol && push!(names, type.parameters[1])
+    end
+    return sort!(unique!(names))
+end
+
 "The hash of a definition without its comments, its docstrings and the places of its lines."
 compute_definition_hash(definition::Definition) = bytes2hex(sha256(sprint(print_code, definition.form)))[1:16]
 
@@ -117,20 +147,24 @@ function print_code(io::IO, x)
 end
 
 """
-The definitions of the added constants. Each one has the module of a definition of the program, and a
-value that `use_replacement` puts its text in place of. So the constant gets its name in Giulia
+The added definitions. Each one has the module of a definition of the program, and a value or a
+body that `use_replacement` puts its text in place of. So the definition gets its name in Giulia
 as each other one does.
 """
 function make_added_definitions(definitions::Vector{Definition}, replacements::Vector{Replacement})
     owners = Dict(join(filter(!=(:Main), fullname(owner)), ".") => owner for owner in unique(definition.owner for definition in definitions))
     added = Definition[]
     for replacement in filter(is_added, replacements)
-        path, name = match(r"^(?:(.*)\.)?([^.]+)$", replacement.definition)
+        path, name, arguments = match(r"^(?:([^(]*)\.)?([^.(]+)(\(.*)?$", replacement.definition)
         owner = get(owners, path, nothing)
         owner === nothing && continue
-        isdefined(owner, Symbol(name)) && error(get_place(replacement), ": the program has ", replacement.definition, " already")
-        form = Expr(:const, Expr(:(=), Symbol(name), nothing))
-        push!(added, Definition(:constant, owner, replacement.file, replacement.line, form, form, nothing))
+        kind = arguments === nothing ? :constant : :method
+        is_there = isdefined(owner, Symbol(name))
+        kind === :constant && is_there && error(get_place(replacement), ": the program has ", replacement.definition, " already")
+        kind === :method && !(is_there && isempty(methods(getglobal(owner, Symbol(name))))) &&
+            error(get_place(replacement), ": the rules must define the function ", path, ".", name, " without a method")
+        form = kind === :constant ? Expr(:const, Expr(:(=), Symbol(name), nothing)) : Expr(:function, Meta.parse(string(name, arguments)), Expr(:block, nothing))
+        push!(added, Definition(kind, owner, replacement.file, replacement.line, form, form, kind === :method ? ADDED : nothing))
     end
     return added
 end

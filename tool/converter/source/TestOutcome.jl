@@ -55,8 +55,8 @@ end
 
 can_giulia_run(row::TestRow) = row.giulia != "waits"
 
-"What Giulia says about a form that its plans give and that it does not have yet."
-const MISSING_FORM_MESSAGE = " is not in the language yet"
+"What Giulia says about a form that its plans give and that it does not have yet, and what a method says whose body only stops."
+const MISSING_FORM_MESSAGES = r" is not in the language yet|, which the language does not call yet |the program has no text for "
 
 "The name of the function in the text of a used method, such as `get_width(Any)` or `select get_width(Any)`."
 const USED_FUNCTION = r"^(?:(?:boxed|forms|open|select) )?([\w!]+)"
@@ -71,7 +71,7 @@ function can take a more general method, which gives another result or calls its
 end. So a test that used one of them waits too.
 """
 function get_giulia_outcome(problem, gaps = Set{String}())
-    problem["outcome"] == "stopped" && occursin(MISSING_FORM_MESSAGE, get(problem, "reason", "")) && return "waits"
+    problem["outcome"] == "stopped" && occursin(MISSING_FORM_MESSAGES, get(problem, "reason", "")) && return "waits"
     return find_used_gap(problem, gaps) === nothing ? problem["outcome"] : "waits"
 end
 

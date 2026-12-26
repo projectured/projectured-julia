@@ -12,8 +12,27 @@ const COMPOUND_OPERATORS = Dict{Symbol, Symbol}(Symbol(operator, "=") => Symbol(
 
 "Give a value its goal: a `return`, an assignment, or nothing."
 function write_goal!(c::Conversion, text::String, goal::Goal)
-    goal === nothing || write_line!(c, goal === :return ? string("return ", text) : string(goal, " = ", text))
+    goal === nothing || write_line!(c, goal === :return ? string("return ", text) : string(goal, " = ", goal in c.open_goals ? string("open_value(", text, ")") : text))
     return nothing
+end
+
+"""
+Write the lines of `x`, which give the variable `name` its first value. When a later value has
+another type, as in `items = is_open ? Any[] : Int[]`, each of the lines gives an open type.
+"""
+function write_first_value!(c::Conversion, x, name::String)
+    is_open = open_name!(c, name)
+    is_open && push!(c.open_goals, name)
+    write_statement!(c, x, name)
+    is_open && delete!(c.open_goals, name)
+    return nothing
+end
+
+"Whether the variable needs an open type, because Giulia refused the definition without it. This is true for the first value only."
+function open_name!(c::Conversion, name::String)
+    make_open_form(name) in c.forms && !(name in c.opened_names) && has_support(c, "open_value") || return false
+    push!(c.opened_names, name)
+    return true
 end
 
 function write_block!(c::Conversion, x, goal::Goal)
@@ -30,10 +49,19 @@ needs_lines(x) = get_head(x) in (:if, :elseif, :let, :try, :for, :while, :return
     get_head(x) === :block && (parts = filter(part -> !(part isa LineNumberNode), x.args); length(parts) > 1 || any(needs_lines, parts)) ||
     is_local_function(x)
 
+"The change `list[place] = value` of a call `setindex!(list, value, place)` whose value nothing uses, or the same code. Giulia has no call of `setindex!`."
+function write_index_change(c::Conversion, x::Expr)
+    x.head === :call && length(x.args) >= 4 && has_meaning(c, x.args[1], setindex!) && all(is_simple, x.args[3:end]) || return x
+    return Expr(:(=), Expr(:ref, x.args[2], x.args[4:end]...), x.args[3])
+end
+
 function write_statement!(c::Conversion, x, goal::Goal)
     x isa LineNumberNode && return nothing
+    x = choose_system_part(c, x)
     x isa Expr || return goal === nothing ? (write_value!(c, x); nothing) : write_goal!(c, write_value!(c, x), goal)
     is_test_mark(x) && return write_test_mark!(c, x, goal)
+    x = join_type_tests(c, x)
+    goal === nothing && (x = write_index_change(c, x))
     head, items = x.head, x.args
     if is_local_function(x)
         write_local_function!(c, x)
@@ -43,7 +71,7 @@ function write_statement!(c::Conversion, x, goal::Goal)
     elseif head === :if || head === :elseif
         write_branches!(c, x, goal, "if")
         write_line!(c, "end")
-    elseif (head === :&& || head === :||) && (goal === nothing || needs_lines(items[2]) || is_effect(c, items[2]))
+    elseif (head === :&& || head === :||) && (goal === nothing || needs_lines(items[2]) || is_effect(c, items[2]) || :open_call in c.forms)
         condition = write_value!(c, items[1])
         write_line!(c, string("if ", head === :&& ? condition : string("!", condition)))
         write_block!(c, items[2], goal)
@@ -82,6 +110,9 @@ function write_statement!(c::Conversion, x, goal::Goal)
         write_goal!(c, "nothing", goal)
     elseif head === :const
         write_statement!(c, items[1], goal)
+    elseif head === :.= && make_point_assignment(c, items...) !== nothing
+        write_line!(c, write_value!(c, make_point_assignment(c, items...)))
+        write_goal!(c, "nothing", goal)
     elseif startswith(string(head), ".") && endswith(string(head), "=")
         write_value!(c, x)
         write_line!(c, "f.(items)")
@@ -106,7 +137,7 @@ function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
         return nothing
     end
     if goal === nothing && x.head === :call && length(x.args) == 3 && is_push(c, x)
-        return write_line!(c, string("push!(", write_arguments!(c, x.args[2:end]), ")"))
+        return write_line!(c, string("push!(", write_arguments!(c, name_item_types(c, x.args[2:end])), ")"))
     end
     text = write_value!(c, x)
     goal === nothing || return write_goal!(c, text, goal)
@@ -144,7 +175,7 @@ is_push(c::Conversion, x) = (meaning = find_global(c, x.args[1]); meaning !== no
 is_effect(c::Conversion, x) = get_head(x) in (:&&, :||) ? is_effect(c, x.args[2]) : get_head(x) === :call && (name = x.args[1]; name isa Symbol && endswith(string(name), "!") && name !== :! || is_throw(c, x))
 
 function write_items!(c::Conversion, items, goal::Goal)
-    parts = filter(part -> !(part isa LineNumberNode), items)
+    parts = join_local_methods(c, filter(part -> !(part isa LineNumberNode), items))
     isempty(parts) && return write_goal!(c, "nothing", goal)
     for (index, part) in enumerate(parts)
         foreach(name -> write_line!(c, string(c.locals[name], " = nothing")), get(c.late_names, part, ()))
@@ -157,33 +188,70 @@ end
 
 """
 The branches of an `if`, without its `end`. The lines that the condition of an `elseif` needs
-stand in an `else`, because they run only when no branch before it does.
+stand in an `else`, because they run only when no branch before it does. `own_names` has the
+variables that each branch has for itself, as [`find_branch_names`](@ref) gives them.
 """
-function write_branches!(c::Conversion, x::Expr, goal::Goal, word::String)
+function write_branches!(c::Conversion, x::Expr, goal::Goal, word::String, own_names = find_branch_names(c, x))
     condition, lines = capture_lines!(() -> write_value!(c, x.args[1]), c)
     if word == "elseif" && !isempty(lines)
         write_line!(c, "else")
         append!(c.lines, indent_lines(lines))
         c.depth += 1
         write_line!(c, string("if ", condition))
-        write_other_branches!(c, x, goal)
+        write_other_branches!(c, x, goal, own_names)
         write_line!(c, "end")
         c.depth -= 1
         return nothing
     end
     append!(c.lines, lines)
     write_line!(c, string(word, " ", condition))
-    return write_other_branches!(c, x, goal)
+    return write_other_branches!(c, x, goal, own_names)
 end
 
-function write_other_branches!(c::Conversion, x::Expr, goal::Goal)
-    write_block!(c, x.args[2], goal)
-    length(x.args) == 3 && get_head(x.args[3]) === :elseif && return write_branches!(c, x.args[3], goal, "elseif")
+function write_other_branches!(c::Conversion, x::Expr, goal::Goal, own_names::Dict{Symbol, Bool})
+    write_branch!(c, x.args[2], goal, own_names)
+    length(x.args) == 3 && get_head(x.args[3]) === :elseif && return write_branches!(c, x.args[3], goal, "elseif", own_names)
     length(x.args) == 3 || goal !== nothing || return nothing
     write_line!(c, "else")
-    write_block!(c, length(x.args) == 3 ? x.args[3] : nothing, goal)
+    write_branch!(c, length(x.args) == 3 ? x.args[3] : nothing, goal, own_names)
     return nothing
 end
+
+"Write one branch. A variable of `own_names` keeps its name in the first branch that has it, and gets another one in each later branch."
+function write_branch!(c::Conversion, x, goal::Goal, own_names::Dict{Symbol, Bool})
+    before = c.locals
+    c.locals = copy(before)
+    for name in sort!(filter(name -> mentions_name(x, (name,)), collect(keys(own_names))))
+        own_names[name] && add_variable!(c, name, :let)
+        own_names[name] = true
+    end
+    write_block!(c, x, goal)
+    c.locals = before
+    return nothing
+end
+
+"""
+The variables that can have another name in each branch of the `if` statement `x`: only the branches name them, and
+each such branch gives them a value without a closure. The converter makes use of it for a variable with
+the form of [`make_branch_form`](@ref), so `dest` is `dest_2` in the second branch, and each of the two has
+an exact type. The value of an entry says whether a branch has the name already.
+"""
+function find_branch_names(c::Conversion, x::Expr)
+    isempty(c.forms) && return Dict{Symbol, Bool}()
+    branches = get_branches(x)
+    names = unique!(reduce(vcat, (find_scope_names(branch).assigned for branch in branches)))
+    return Dict{Symbol, Bool}(name => false for name in names if haskey(c.locals, name) && make_branch_form(c.locals[name]) in c.forms &&
+        has_own_branches(c, branches, name))
+end
+
+function has_own_branches(c::Conversion, branches::Vector{Any}, name::Symbol)
+    users = filter(branch -> mentions_name(branch, (name,)), branches)
+    return length(users) > 1 && all(branch -> name in find_scope_names(branch).assigned && !has_closure_write(branch, name), users) &&
+        sum(branch -> count_name(branch, name), users) == count_name(c.code, name)
+end
+
+"The code of each branch of an `if`, also of those behind an `elseif`."
+get_branches(x::Expr) = length(x.args) < 3 ? Any[x.args[2]] : Any[x.args[2]; get_head(x.args[3]) === :elseif ? get_branches(x.args[3]) : Any[x.args[3]]]
 
 "A condition that needs lines runs them before each pass, so the loop leaves with a `break`."
 function write_while!(c::Conversion, condition, body)
@@ -220,7 +288,12 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
     if target isa Symbol
         is_unused_name(target) && return write_statement!(c, value, goal)
         name = write_target_name!(c, target)
-        needs_lines(value) && !is_local_function(value) ? write_statement!(c, value, name) : write_line!(c, string(name, " = ", write_value!(c, value)))
+        if needs_lines(value) && !is_local_function(value)
+            write_first_value!(c, value, name)
+        else
+            open_name!(c, name) && (value = Expr(:support, "open_value", value))
+            write_line!(c, string(name, " = ", write_value!(c, value)))
+        end
         return write_goal!(c, name, goal)
     end
     head = get_head(target)
@@ -232,7 +305,7 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         add_reason!(c, :other_form, "a type with parameters as a local name")
         return write_goal!(c, "nothing", goal)
     elseif head === :tuple || head === :parameters
-        text = write_value!(c, value)
+        text = write_value!(c, write_out_rule(target, value))
         goal === nothing || is_simple(value) || (text = keep_value!(c, text))
         write_parts!(c, target, text)
         return write_goal!(c, text, goal)
@@ -352,22 +425,38 @@ end
 """
 A `try` that gives a variable its value. In Giulia, a variable that gets its first value inside
 a `try` has none after it. So the `try` stands in a closure, which gives the value back.
+A `return` inside the `try` gives a `ReturnedValue` back, and the method returns what it holds.
 """
 function write_try_value!(c::Conversion, x::Expr, goal::String)
-    if has_jump_out(x)
+    has_return = has_jump_out(x, (:return,))
+    if has_jump_out(x, (:break, :continue)) || has_return && !has_support(c, "ReturnedValue")
         add_reason!(c, :try_in_value)
         return write_try!(c, x.args, goal)
     end
-    write_line!(c, string(goal, " = ", keep_value!(c, write_closure!(c, Expr(:function, Expr(:tuple), Expr(:block, x)))), "()"))
-    return nothing
+    call = string(keep_value!(c, write_closure!(c, Expr(:function, Expr(:tuple), Expr(:block, mark_returns(x))))), "()")
+    has_return || return write_line!(c, string(goal, " = ", call))
+    value = keep_value!(c, call)
+    write_line!(c, string("if ", value, " isa ReturnedValue"))
+    write_line!(c, string("    return ", value, ".value"))
+    write_line!(c, "end")
+    return write_line!(c, string(goal, " = ", value))
 end
 
-"Whether `x` has a jump out of it. The jump of a loop inside stays there, and so does the `return` of a closure."
-function has_jump_out(x, is_loop::Bool = false)
-    x isa Expr && !is_closure(x) && !is_local_function(x) && !(x.head in (:quote, :inert)) || return false
-    x.head === :return && return true
-    x.head in (:break, :continue) && return !is_loop
-    return any(part -> has_jump_out(part, is_loop || x.head in (:for, :while)), x.args)
+"Whether `x` is code with jumps of its own: no closure, no function and no quoted code."
+has_own_jumps(x) = x isa Expr && !is_closure(x) && !is_local_function(x) && !(x.head in (:quote, :inert))
+
+"Whether `x` has a jump out of it, of the kinds in `heads`. The jump of a loop inside stays there, and so does the `return` of a closure."
+function has_jump_out(x, heads = (:return, :break, :continue), is_loop::Bool = false)
+    has_own_jumps(x) || return false
+    x.head in heads && (x.head === :return || !is_loop) && return true
+    return any(part -> has_jump_out(part, heads, is_loop || x.head in (:for, :while)), x.args)
+end
+
+"The code `x`, in which each `return` out of it gives a `ReturnedValue`."
+function mark_returns(x)
+    has_own_jumps(x) || return x
+    parts = map(mark_returns, x.args)
+    return x.head === :return ? Expr(:return, Expr(:support, "ReturnedValue", isempty(parts) ? nothing : only(parts))) : Expr(x.head, parts...)
 end
 
 "The variables of a `let` are new ones, and each value can read the variables before it."

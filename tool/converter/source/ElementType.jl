@@ -30,12 +30,19 @@ end
 """
 The type of the values of `generator`, the code of a list from a rule in a method of the program, or
 `nothing` when Julia does not know the method or finds another count of lists in the method and in
-the line.
+the line. For the code of a constant, Julia makes the list again.
 """
 function find_element_type(names::ProgramNames, generator::Expr)
     haskey(names.element_types, generator) && return names.element_types[generator]
     definition = get(names.generator_methods, generator, nothing)
     definition === nothing && return nothing
+    if definition.kind === :constant
+        return names.element_types[generator] = try
+            eltype(Base.invokelatest(Core.eval, definition.owner, Expr(:comprehension, generator)))
+        catch
+            nothing                                     # the rule uses a variable of the code around it
+        end
+    end
     written = collect_generators!(Pair{Int, Expr}[], definition.form, definition.line)
     known = find_generator_types(definition)
     if length(known) == length(written)
@@ -50,10 +57,10 @@ function find_element_type(names::ProgramNames, generator::Expr)
     return names.element_types[generator]
 end
 
-"Write down the method of each list from a rule."
+"Write down the method or the constant of each list from a rule."
 function collect_generator_methods!(names::ProgramNames, definitions::Vector{Definition})
     for definition in definitions
-        definition.kind === :method || continue
+        definition.kind in (:method, :constant) || continue
         foreach(((_, code),) -> names.generator_methods[code] = definition, collect_generators!(Pair{Int, Expr}[], definition.form, definition.line))
     end
     return nothing
@@ -137,4 +144,25 @@ end
 function is_closure_type(type)
     plain = Base.unwrap_unionall(type)
     return plain isa DataType && plain <: Function && plain !== Union{} && occursin(r"^#.*#", string(plain.name.name))
+end
+
+"Whether a type has the type of a closure of Julia in it, which the converted text can not name."
+has_closure_type(type) = is_closure_type(type)
+has_closure_type(type::Union) = has_closure_type(type.a) || has_closure_type(type.b)
+has_closure_type(type::UnionAll) = has_closure_type(type.var.ub) || has_closure_type(type.body)
+has_closure_type(type::DataType) = is_closure_type(type) || any(has_closure_type, type.parameters)
+
+"""
+The type of a list for values of the type `value`, which holds each of them. A limit in Giulia
+names no other variable of its type, so `Box{S} where {T,S<:Cell{T}}` gives `Box{<:Cell}`. This is
+a little wider, so it is only for a list that then gets the type of the values that it has.
+"""
+function widen_limits(value)
+    value isa UnionAll || return value
+    own = find_own_variables(value); plain = Base.unwrap_unionall(value)
+    any(variable -> any(other -> Base.has_typevar(other.ub, variable), own), own) || return value
+    bind(type, variables) = foldr((variable, inner) -> Base.has_typevar(inner, variable) ? UnionAll(variable, inner) : inner, variables; init = type)
+    wide = Dict(variable => TypeVar(variable.name, bind(variable.ub, own)) for variable in own)
+    result = bind(plain.name.wrapper{Any[part isa TypeVar ? get(wide, part, part) : part for part in plain.parameters]...}, TypeVar[wide[variable] for variable in own])
+    return !any(variable -> Base.has_typevar(result, variable), own) && value <: result ? result : value
 end

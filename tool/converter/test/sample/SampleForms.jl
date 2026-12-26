@@ -80,6 +80,7 @@ only_part(a::Int) = (a,)
 "Tuples with any number of parts."
 count_parts(numbers::Tuple{Vararg{Int}}, parts::Tuple) = length(numbers) * 10 + length(parts)
 take_reader() = getindex
+take_writer() = setindex!
 pack_parts(numbers::Vector{Int}) = Tuple(numbers)
 
 "A list in a tuple gives its items, in the order of the tuple."
@@ -211,6 +212,28 @@ function find_divisor(x::Int, y::Int)
     return value + 1
 end
 
+function read_count(text::String, other)
+    count = try
+        parse(Int, text)
+    catch
+        return other
+    end
+    return count + 1
+end
+
+function find_reading(texts::Vector{String})
+    for text in texts
+        reading = try
+            text == "" && return
+            parse(Int, text)
+        catch
+            0
+        end
+        reading > 0 && return reading
+    end
+    return -1
+end
+
 function shadow_let(x::Int)
     y = let x = x + 1, z = x
         y = x + z
@@ -337,6 +360,73 @@ mutable struct LateValue{T}
     LateValue{T}() where {T} = new{T}()
 end
 
+"Shelves of four kinds. The head of this struct has two lines in the files of Giulia, and its limits have braces of their own."
+struct ShelfWall{FirstShelf <: Shelf{Int}, SecondShelf <: Shelf{String}, ThirdShelf <: Shelf{Any}, LastShelf <: Shelf}
+    first_shelf::FirstShelf
+    second_shelf::SecondShelf
+    third_shelf::ThirdShelf
+    last_shelf::LastShelf
+end
+
+get_wall_key(wall::ShelfWall) = wall.first_shelf.key + wall.last_shelf.key
+
+"Two parts whose types become the types of the struct. The constructor makes the struct in two places."
+struct Couple{A, B}
+    first_part::A
+    last_part::B
+    function Couple(first_part, last_part; is_swapped::Bool = false)
+        is_swapped && return new{typeof(last_part), typeof(first_part)}(last_part, first_part)
+        return new{typeof(first_part), typeof(last_part)}(first_part, last_part)
+    end
+end
+
+has_text_first(couple) = couple isa Couple{String}
+
+"A key with a label. The constructor gives a value of one of three types."
+struct Tile{A, B <: Shape}
+    key::A
+    shape::B
+    function Tile(key, shape)
+        key isa Int && shape isa Box && return new{Int, Box}(key, shape)
+        shape === nothing && return new{Any, Shape}(key, Box(0))
+        return new{typeof(key), typeof(shape)}(key, shape)
+    end
+end
+
+# ── own properties and an own comparison ──
+
+"A count with an own `setproperty!`, which also counts the writes, and with a property that is no field."
+mutable struct Tally
+    count::Int
+    writes::Int
+end
+
+function Base.setproperty!(tally::Tally, name::Symbol, value)
+    setfield!(tally, :writes, getfield(tally, :writes) + 1)
+    return setfield!(tally, name, value)
+end
+
+Base.getproperty(tally::Tally, name::Symbol) = name === :double ? 2 * getfield(tally, :count) : getfield(tally, name)
+
+Base.propertynames(::Tally) = (:count, :double)
+
+function count_twice!(tally::Tally)
+    tally.count = 4
+    tally.count += 1
+    return (tally.count, tally.double, tally.writes)
+end
+
+"Whether two shapes of one type have equal fields. Here `T` is always the type of `a`."
+have_equal_fields(a::T, b::T) where {T <: Shape} = all(place -> getfield(a, place) == getfield(b, place), 1:fieldcount(T))
+compare_shapes(shapes) = typeof(shapes[1]) === typeof(shapes[2]) && have_equal_fields(shapes[1], shapes[2])
+
+"A value of any type. Two of them are equal when their values are equal."
+struct Wrapped
+    value::Any
+end
+
+Base.:(==)(a::Wrapped, b::Wrapped) = a.value == b.value
+
 # ── questions about types and fields, and prints ──
 
 "An entry that its maker fills later. Giulia has a field without a value in a struct that can change."
@@ -400,6 +490,42 @@ function use_lamp()
     lamp.state = LampState(5)
     return (is_on, second_state === lamp_off, press_switch!(lamp) === lamp_broken)
 end
+
+"Defines a function that reads a hidden constant."
+macro define_limit(name, limit)
+    hidden = gensym(:limit)
+    return esc(:(const $hidden = $limit; $name() = $hidden))
+end
+
+@define_limit get_lower_limit 3
+@define_limit get_upper_limit 8
+
+"Defines a function that goes through a list from its last place on. The names of Julia in it have a module."
+macro define_reversal(name)
+    return quote
+        function $(esc(name))(items)
+            kept = Any[]
+            for place in length(items):-1:1
+                push!(kept, items[place])
+            end
+            return kept
+        end
+    end
+end
+
+@define_reversal list_from_last
+
+"The text for a sign, which a macro asks. A program can add a sign at each place of its load."
+get_sign_text(::Val) = "none"
+
+"The text that `get_sign_text` gives for the sign `name` when the program loads this line."
+macro sign_text(name)
+    return get_sign_text(Val(name))
+end
+
+get_early_sign() = @sign_text star
+get_sign_text(::Val{:star}) = "star"
+get_late_sign() = @sign_text star
 
 "Defines a function with a docstring, and a method of `apply_power` by the type of this function."
 macro define_power(name, power)
@@ -520,6 +646,13 @@ check_count(count::Int) = (@assert count == 1; "one")
 const RATIO = 2.5
 const LETTER = 'q'
 const BELL = '\a'
+const SMALL_BOX = Box(3)
+const WIDE_LABEL = Label(SMALL_BOX.width + 1, "wide")
+const RUN_NAME = gensym(:run)
+
+get_small_width() = SMALL_BOX.width
+is_small_box(box) = box === SMALL_BOX
+get_wide_label() = WIDE_LABEL
 get_constants() = (RATIO * 2, LETTER)
 
 # ── sets ──
@@ -575,6 +708,47 @@ end
 
 "With one thread, this is the task that `@async` makes."
 start_on_thread(value::Int) = fetch(Threads.@spawn value + 1)::Int
+
+"The work that waits for one task: numbers in a channel, a mark for each start, and the last number of each task."
+struct WorkLine
+    numbers::Channel{Int}
+    state::Threads.Atomic{Int}
+    has_work::Threads.Atomic{Bool}
+    last_numbers::WeakKeyDict{Task, Int}
+end
+WorkLine(size) = WorkLine(Channel{Int}(size), Threads.Atomic{Int}(0), Threads.Atomic{Bool}(false), WeakKeyDict{Task, Int}())
+
+function add_work!(line::WorkLine, number::Int)
+    put!(line.numbers, number)
+    return Threads.atomic_xchg!(line.has_work, true)
+end
+
+"Take the numbers that wait. Only the first call with a state of 0 starts."
+function do_work!(line::WorkLine)
+    Threads.atomic_cas!(line.state, 0, 1) == 0 || return Int[]
+    done = Int[]
+    for _ in 1:Base.n_avail(line.numbers)
+        push!(done, take!(line.numbers))
+    end
+    line.last_numbers[current_task()] = length(done)
+    line.has_work[] = false
+    return done
+end
+
+function run_work_line()
+    line = WorkLine(2)
+    producer = @async foreach(number -> add_work!(line, number), 1:3)
+    yield()
+    waiting = Base.n_avail(line.numbers)
+    done = do_work!(line)
+    wait(producer)
+    second = do_work!(line)
+    line.state[] = 0
+    count = get(line.last_numbers, current_task(), 0)
+    close(line.numbers)
+    is_closed = try add_work!(line, 4); false catch exception; exception isa InvalidStateException end
+    return (waiting, done, second, line.has_work[], count, get(line.last_numbers, producer, -1), haskey(line.last_numbers, producer), is_closed)
+end
 
 "A field that each task reads and writes at once."
 mutable struct Turn
@@ -685,6 +859,541 @@ end
 repeat_twice() = string(repeat_letter("a"), repeat_letter("b"; length = 3))
 get_empty_type() = Union{}
 
+get_stored_type(T) = T
+get_stored_type(::Type{Label}) = Texts
+get_changed_type() = get_stored_type(Label)
+get_kept_type() = get_stored_type(Box)
+get_run_type(value) = get_stored_type(typeof(value))
+
+# ── folds ──
+
+abstract type Chain end
+struct ChainEnd <: Chain end
+struct ChainLink <: Chain
+    head::Any
+    rest::Chain
+end
+
+"The hash of all fields."
+hash_fields(value::T, seed::UInt) where {T} = foldl((sum, place) -> hash(getfield(value, place), sum), 1:fieldcount(T); init = seed)
+make_chain(items) = foldr(ChainLink, items; init = ChainEnd())
+
+function build_chain(items)
+    count = 0
+    chain = ChainEnd()
+    while count < length(items)
+        chain = ChainLink(items[end - count], chain)
+        count = count + 1
+    end
+    return chain
+end
+add_sizes(items) = sum(item.size for item in items if item.size > 1; init = 10)
+get_most(items) = maximum(item -> item.size, items; init = 0)
+get_most_of(sizes) = maximum(sizes; init = 1)
+join_texts(texts) = reduce((text, other) -> string(text, "/", other), texts; init = "")
+list_sizes(texts) = Dict{String, Any}(string("size of ", text) => length(text) for text in texts if text != "")
+count_letters(texts::Vector{String}) = Dict(text => length(text) for text in texts)
+get_mark() = "<"
+add_mark(text::String) = get_mark() * text
+show_short(items) = repr(items; context = :limit => true)
+join_backwards(items) = foldr((item, text) -> string(text, item), items, init = "")
+
+# ── a type as an argument ──
+
+holds_type(value, type::Type) = value isa type
+check_shelf(shelf::Shelf{T}, ::Type{D}) where {T, D} = T <: D ? "each" : holds_type(shelf.last_item, D) ? "last" : "none"
+describe_type(::Type{T}) where {T} = (T, fieldcount(T), nameof(T))
+make_type_list(::Type{T}, item) where {T} = push!(T[], item)
+name_type(::Type{T}, type::Int) where {T} = (type, T)
+
+function check_shelves(types)
+    shelves = Any[Drawer(1, "a"), put_item!(OpenDrawer(2), nothing)]
+    return Any[check_shelf(shelf, type) for shelf in shelves for type in types]
+end
+
+# ── a type that only the run knows, as a function ──
+
+abstract type Record end
+
+struct Note <: Record
+    text::String
+    size::Int
+end
+
+struct Bundle{K, V} <: Record
+    name::V
+    Bundle{K}(name) where {K} = new{K, typeof(name)}(name)
+end
+
+"A copy of a record. Its type is called with the values of its fields."
+function copy_record(record::Record)
+    type = typeof(record)
+    values = Any[getfield(record, name) for name in fieldnames(type)]
+    base = Base.typename(type).wrapper
+    return (record isa Bundle ? base{type.parameters[1]} : base)(values...)
+end
+
+"A record whose fields have the values that `change` gives."
+function change_record(record::Record, change)
+    type = typeof(record)
+    return type((change(getfield(record, name)) for name in fieldnames(type))...)
+end
+
+make_filled(kind::Type, type::Type, value) = kind{type}(value)
+fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)
+
+make_new_value(::Type{T}) where {T} = T()
+
+# ── values that a function takes as one value ──
+
+"The keywords of a call as one value."
+write_options(; options...) = write_option_list(options)
+function write_option_list(options)
+    text = haskey(options, :size) ? "sized " : ""
+    for (name, value) in options
+        text = string(text, name, "=", value, ";")
+    end
+    return text
+end
+
+"Gives the place of its call."
+macro get_place()
+    return QuoteNode(__source__)
+end
+describe_place(place) = string(place.file, ":", place.line)
+write_place() = describe_place(@get_place)
+
+write_open_name(value) = string(nameof(value))
+get_kind_text(::Val{:number}) = "a number"
+has_kind_text(kind::Symbol) = hasmethod(get_kind_text, Tuple{Val{kind}})
+get_type_text(::Type{Box}) = "a box"
+has_type_text(value) = hasmethod(get_type_text, Tuple{Type{typeof(value)}})
+write_kinds(kinds::Vector{Symbol}, counts::Dict{Symbol, Int}) = string(join(kinds, ", "), " ", join((:a, 2), "-"), " ", last(first(counts)))
+write_short(values) = sprint(show, values; context = :compact => true)
+describe_part(parts::Vector{Any}) = string("(", join((describe_part(part) for part in parts), " + "), ")")
+describe_part(part) = part
+function measure_steps(count::Int)
+    rule = place -> 10 * measure_step(place)
+    measure_step(place) = place == 0 ? count : rule(place - 1) + 1
+    return rule(2)
+end
+"A record of one of two types, from two values. The function `change` gets a value too."
+function make_open_record(is_note::Bool, change)
+    type = is_note ? Note : get_type_without_text(Note)
+    return type("ab", change(2))
+end
+get_type_without_text(type)::DataType = type
+read_named_part(holder, note) = hasfield(typeof(holder), note.text) ? getfield(holder, note.text) : nothing
+struct FieldName
+    text::Any
+end
+is_blank_part(letters::Vector{Char}, first::Int, last::Int) = all(isspace, @view letters[first:last])
+drop_up_to(items::Vector{String}, first) = items[(first + 1):end]
+function write_marked(io::IO, text::String)
+    write(io, "<", text, ">")
+    return nothing
+end
+function measure_ends(count::Int, has_ends::Bool)
+    ends = has_ends ? find_ends(count) : nothing
+    has_ends && ends === nothing && return 0
+    return has_ends ? ends.stop - ends.start : 1
+end
+find_ends(count::Int) = count == 0 ? nothing : (start = count, stop = 2 * count)
+"A function that gets its methods from another package."
+function measure_from_outside end
+measure_known(items::Vector{Int}) = isempty(items) ? 0 : measure_from_outside(items)
+"A place in the program, which can have a module."
+struct CodePlace
+    owner::Union{Module, Nothing}
+    line::Int
+end
+get_place_line(place::CodePlace) = place.owner === nothing ? place.line : 0
+join_open_texts(first::AbstractString, second::AbstractString) = ("<" * first * second * ">", first * second)
+
+# ── questions for a method, and functions of the language as values ──
+
+get_record_part(note::Note, place::Int, default) = place == 1 ? note.text : default
+find_record_part(record, place) = applicable(get_record_part, record, place, "none") ? get_record_part(record, place, "none") : "no parts"
+"The item at a place of a list, or `nothing` for a value that is no list."
+function find_indexed_item(items, place::Int)
+    applicable(length, items) && return 1 <= place <= length(items) ? items[place] : nothing
+    return applicable(getindex, items, place) ? items[place] : nothing
+end
+has_written_form(value) = which(show, Tuple{IO, typeof(value)}).sig !== Tuple{typeof(show), IO, Any}
+apply_to_all(action, items) = [action(item) for item in items]
+list_texts(items::Vector{Int}) = apply_to_all(string, items)
+find_item(find, items, place) = find(items, place)
+get_second(items) = find_item(getindex, items, 2)
+
+"Whether each field of a value has a value that is a number, a text or a function that captures nothing."
+function has_plain_fields(value)
+    value isa Union{String, Module, Number} && return true
+    value isa Function && return Base.issingletontype(typeof(value))
+    value isa Union{AbstractArray, AbstractDict, Pair} && return all(part -> has_plain_fields(part), value)
+    return all(place -> !isdefined(value, place) || has_plain_fields(getfield(value, place)), 1:nfields(value))
+end
+
+is_same_family(first, second) = Base.typename(typeof(first)) === Base.typename(typeof(second))
+get_family(value) = Base.typename(typeof(value)).wrapper
+get_stem(type) = type isa DataType ? type.name.wrapper : type
+
+make_table(size, name) = Dict{Any, Any}((name, 1) => (; size, name), "b" => size)
+
+get_color(::Val) = "black"
+get_color(::Val{:dark}) = "gray"
+get_color(::Val{3}) = "blue"
+print_choice(::Val{K}, size::Int) where {K} = string(K, size)
+find_color(name) = get_color(Val(name))
+is_named_type(type) = (type isa DataType || type isa UnionAll) && nameof(type) === :Holder
+has_choice(size) = hasmethod(print_choice, Tuple{Val{:dark}, typeof(size)})
+
+struct Pack{A, B}
+    first::A
+    second::B
+end
+const NumberPack = Pack{<:Any, Int}
+NumberPack(items::Vector) = Pack{Any, Int}(items[1], length(items))
+NumberPack(first) = NumberPack(Any[first, first])
+pack_twice(value) = NumberPack(value)
+make_wide_shape(width::Int) = Shape(2 * width)
+
+abstract type Tag{T} end
+struct PlainTag{T} <: Tag{T}
+    value::T
+end
+struct Page{S}
+    tag::S
+end
+struct TagHolder{T}
+    tag::Tag{T}
+end
+list_pages(holders::Vector{TagHolder}) = [Page(holder.tag) for holder in holders]
+
+function join_backwards_in_loop(items)
+    text = ""
+    for item in Iterators.reverse(items)
+        text = string(text, item)
+    end
+    return text
+end
+find_in_part(sizes::Vector{Int}, first::Int, last::Int) = findfirst(size -> size > 2, view(sizes, (first + 1):last))
+list_numbers(count::Int) = (1:count, count:-1:1)
+
+"The two branches give lists of two types, for a variable and for an argument."
+function count_chosen(items, is_open::Bool)
+    chosen = is_open ? Any[item for item in items] : Int[item for item in items]
+    return length(chosen) + length(is_open ? Any["a", 1] : Int[1])
+end
+
+"Each branch has a variable of another type with one name, and no code outside of the branches names it."
+function count_by_branch(text::String, is_short::Bool)
+    if is_short
+        part = length(text)
+        return part + 1
+    elseif text == "abc"
+        part = length(text) / 2
+        return part + 0.5
+    else
+        part = string(text, "!")
+        return length(part) + 10
+    end
+end
+
+has_no_arguments(items...; options...) = isempty(items) && isempty((; options...))
+collect_shapes(shapes::Shape...) = collect(shapes)
+function fill_similar(items::AbstractVector, copies::Vector{Any})
+    list = similar(items, length(copies))
+    for place in eachindex(copies)
+        list[place] = copies[place]
+    end
+    return list
+end
+
+make_corner(x) = NamedTuple{(:x, :y)}((x, 1))
+make_no_corner() = NamedTuple{()}(())
+
+"A tuple with one name. The macro puts the type of the tuple itself into the code."
+macro make_named(name, value)
+    return :($(NamedTuple{(name,)})(($(esc(value)),)))
+end
+
+make_left_corner(x) = @make_named left x
+
+list_answers(items) = apply_to_all(Returns(false), items)
+
+# A macro writes such methods for each function of a list.
+struct Crowd
+    members::Vector{Any}
+end
+Base.length(crowd::Crowd, items...; options...) = length(getfield(crowd, :members), items...; options...)
+Base.getindex(crowd::Crowd, items...; options...) = getindex(getfield(crowd, :members), items...; options...)
+Base.setindex!(crowd::Crowd, items...; options...) = (setindex!(getfield(crowd, :members), items...; options...); crowd)
+Base.push!(crowd::Crowd, items...; options...) = (push!(getfield(crowd, :members), items...; options...); crowd)
+Base.pop!(crowd::Crowd, items...; options...) = pop!(getfield(crowd, :members), items...; options...)
+Base.iterate(crowd::Crowd, items...; options...) = iterate(getfield(crowd, :members), items...; options...)
+Base.lastindex(crowd::Crowd) = length(crowd)
+get_last_member(crowd::Crowd) = crowd[lastindex(crowd)]
+has_only_numbers(items::Vector{Any}) = all(place -> items[place] isa Int, eachindex(items))
+function change_crowd(first)
+    crowd = Crowd(Any[first, "b"])
+    push!(crowd, 3)
+    crowd[2] = length(crowd)
+    last = pop!(crowd)
+    texts = String[]
+    for member in crowd
+        push!(texts, string(member))
+    end
+    return string(texts[1], texts[2], last, crowd[1])
+end
+
+# A list of its own with a type for its members.
+struct Team{T}
+    members::Vector{T}
+end
+Base.length(team::Team) = length(team.members)
+Base.iterate(team::Team, state = 1) = iterate(team.members, state)
+Base.eltype(::Type{<:Team{T}}) where {T} = T
+list_members(team) = collect(team)
+
+struct Length{T}
+    size::T
+    unit::String
+end
+(::Type{Length{Int}})(size::Int) = Length{Int}(size, "mm")
+double_length(size::Int) = Length{Int}(2 * size)
+
+# ── functions for lists and pairs ──
+
+find_last_large(sizes::Vector{Int}, limit::Int) = findlast(size -> size > limit, sizes)
+put_at(items::Vector{Int}, place::Int, item::Int) = insert!(copy(items), place, item)
+drop_at(items::Vector{Int}, place::Int) = deleteat!(copy(items), place)
+sort_down(items::Vector{Int}) = (sort(items; rev = true), sortperm(items; by = item -> -item), minmax(items[1], items[2]))
+get_sides(pair::Pair) = (last(pair), first(pair))
+copy_open(items) = (Vector{Any}(items), collect(Any, items))
+get_least(records) = minimum(record.size for record in records)
+print_size(io::IO, size::Int) = print(io, "size ", size)
+show_size(io::IO, size) = size === nothing || print_size(io, size)
+
+# ── tuples whose types only the run knows ──
+
+"Boxes with the places of two corners."
+struct Area
+    boxes::Vector{NTuple{4, Int}}
+end
+"The corners of one box, and a name."
+struct NamedBox
+    corners::NTuple{4, Int}
+    name::Symbol
+end
+
+is_inside(inner::NTuple{4, Int}, outer::NTuple{4, Int}) = outer[1] <= inner[1] && outer[2] <= inner[2] && outer[3] >= inner[3] && outer[4] >= inner[4]
+move_box(box::NTuple{4, Int}, offset::NTuple{2, Int}) = (box[1] + offset[1], box[2] + offset[2], box[3] + offset[1], box[4] + offset[2])
+count_sides(box::NTuple{4, Int}) = 4
+count_sides(size::Int) = 1
+
+"Adds a box that no other box of the area holds, and removes the boxes inside of it."
+function take_box!(area::Area, box::NTuple{4, Int})
+    any(other -> is_inside(box, other), area.boxes) && return length(area.boxes)
+    filter!(other -> !is_inside(other, box), area.boxes)
+    push!(area.boxes, box)
+    return length(area.boxes)
+end
+function find_moved_box(boxes::Dict{Int, NTuple{4, Int}}, number::Int, offset)
+    box = get(boxes, number, nothing)
+    return box === nothing ? nothing : move_box(box, offset)
+end
+name_box(corners, name) = NamedBox(corners, name)
+count_both_sides(box::NTuple{4, Int}, size::Int) = count_sides(box) + count_sides(size)
+
+# ── two lists together, and calls with a point ──
+
+"Two texts go through the loop together, letter by letter."
+function has_same_letters(text::AbstractString, other::AbstractString)
+    for (letter, another) in zip(text, other)
+        letter == another || return false
+    end
+    return true
+end
+has_same_items(items, others) = all(item === other for (item, other) in zip(items, others))
+count_own_places(items) = count(((place, item),) -> place == item, enumerate(items))
+add_moved_boxes!(boxes::Vector{NTuple{4, Int}}, others, offset) = append!(boxes, (move_box(box, offset) for box in others if box !== nothing))
+"Runs a list of steps, one of them for each name."
+function run_steps(names)
+    done = String[]
+    for step in (() -> push!(done, "first"), (() -> push!(done, name) for name in names)..., () -> push!(done, "last"))
+        step()
+    end
+    return done
+end
+
+"The products of two lists, and the numbers with their places."
+function add_products(items, others)
+    total = 0
+    for (item, other) in zip(items, others)
+        total += item * other
+    end
+    for (index, (left, right)) in enumerate([(1, 2), (3, 4)])
+        total += index * left * right
+    end
+    for (index, place) in enumerate(eachindex(items))
+        index == place || return -1
+    end
+    return total
+end
+
+"The places of the texts that are longer than `size`."
+find_long_texts(texts::Vector{String}, size::Int) = [index for (index, text) in enumerate(texts) if length(text) > size]
+
+"The least left side and the greatest right side of boxes with four numbers."
+compute_outer_sides(boxes::Vector{NTuple{4, Int}}) = (minimum(left for (left, _, _, _) in boxes), maximum(box[3] for box in boxes))
+find_most_letters(texts) = maximum(length(text) for text in texts if !isempty(text))
+list_kinds(items) = unique(item isa Int for item in items)
+
+subtract_sides(left::NTuple{2, Int}, right::NTuple{2, Int}) = max.(0, left .- right)
+has_sides(sides) = sides .> 0
+measure_texts(texts::Vector{String}) = length.(texts)
+
+# ── tuples whose parts have types that only the run knows ──
+
+round_corners(corners) = Tuple{Int, Int}[(round(Int, corner[1]), round(Int, corner[2])) for corner in corners]
+
+"The rectangle around the points, and the points that are above its middle."
+function split_points(points::Vector)
+    frames = NTuple{4, Int}[]
+    above = Tuple{Int, Int}[]
+    frame = (minimum(point[1] for point in points), minimum(point[2] for point in points), maximum(point[1] for point in points), maximum(point[2] for point in points))
+    push!(frames, frame)
+    for point in points
+        point[2] > div(frame[2] + frame[4], 2) && push!(above, (point[1], point[2]))
+    end
+    return frames, above
+end
+
+struct BoxMove
+    offset::NTuple{2, Int}
+    guard::Any
+end
+make_box_move(x::Int, origin, guard) = BoxMove((x - origin[1], x - origin[2]), guard)
+
+"The place of the smallest rank. The first part of a rank decides, and then the second one."
+function find_best_rank(ranks)
+    found, found_rank = 0, (0, 0)
+    for (place, rank) in enumerate(ranks)
+        own_rank = (rank[1] == 1 ? 0 : 1, rank[2])
+        if found == 0 || own_rank < found_rank
+            found, found_rank = place, own_rank
+        end
+    end
+    return found
+end
+
+"The constructor gets a dictionary of another type than the field, and Julia converts it."
+struct PlaceNotes
+    places::Dict{Int, Any}
+    names::Vector{Any}
+end
+PlaceNotes() = PlaceNotes(Dict{Int, Int}(), String[])
+add_note!(notes::PlaceNotes, place::Int, note) = (notes.places[place] = note; push!(notes.names, note); length(notes.places) + length(notes.names))
+
+# ── numbers ──
+
+const SQUARE_MOVE = BoxMove((2, sum([number * number for number in 1:4])), nothing)
+add_square_sum(number::Int) = number + SQUARE_MOVE.offset[2]
+
+make_typed_table(::Type{K}, pairs::Pair...) where {K} = Dict{K,Int}(pairs...)
+set_part!(numbers::Vector{Int32}, start::Int, values) = (numbers[start:start+1] .= values; numbers)
+measure_line(x::Float64, y::Float64) = (hypot(x, y), sincosd(x), isinteger(y))
+scale_bits(value::UInt8, mask::UInt64) = (UInt64(value) * ((UInt64(1) << count_ones(mask)) - 1) ÷ 0xff) << trailing_zeros(mask)
+get_wide_edge(a::Int32, b::Int32) = max(0, max(a, b) - min(a, b))
+join_second_parts(pairs::Vector) = reduce(vcat, (pair[2] for pair in pairs); init = Int[])
+get_outer_side(a::Int, b::Int, c::Int, d::Int) = max(a, b, c, d) - min(a, b, c, d)
+drop_repeats!(texts::Vector{String}) = unique!(texts)
+
+find_name(names, name::Symbol) = findfirst(==(name), names)
+get_part_or(parts, place::Int, other) = place <= length(parts) ? parts[place] : other
+"Whether a list has a part at a place. The part can be `nothing`."
+has_part(parts, place::Int) = get_part_or(parts, place, missing) !== missing && !ismissing(get_part_or(parts, place, missing))
+is_equal_to_missing(value) = isequal(value, missing)
+drop_value(items::Vector{Int}, value::Int) = filter!(!=(value), copy(items))
+count_missing(items) = count(isnothing, items)
+is_blank(text::String) = all(isspace, text)
+has_control_sign(text::String) = any(iscntrl, text)
+get_high_byte(number::UInt16) = number >> 8
+drop_first(values::Tuple) = Base.tail(values)
+change_part(values::NTuple{3, Int}, place::Int) = Base.setindex(values, 0, place)
+keep_small(values, limit::Int) = Tuple(value for value in values if value < limit)
+make_tuple(items) = Tuple(items)
+put_first!(items::Vector{Int}, others) = prepend!(items, others)
+find_largest(items::Vector{Int}) = argmax(items)
+
+"Each part of the target gets a box of its own."
+function make_two_slots()
+    left, right = (Ref{Int}(1) for _ in 1:2)
+    left[] = 5
+    return (left[], right[])
+end
+
+# ── lists as arguments ──
+
+count_others(first, others...) = (first, length(others))
+count_all(items) = count_others(items...)
+count_twice(items, value) = count_others(value, items..., items...)
+put_between(items, value) = Any[items..., value, items...]
+count_halves(sizes::Vector{Int}) = count_others((size / 2 for size in sizes)...)
+draw_text(text::String; size::Int = 12, color::String = "black") = string(text, " ", size, " ", color)
+draw_title(text::String; size::Int = 20, options...) = draw_text(text; size, options...)
+draw_known(text::String; options...) = haskey(options, :size) ? draw_text(text; options...) : draw_text(text; size = 1, options...)
+draw_later(text::String; options...) = () -> draw_text(text; options...)
+name_options(; options...) = (; kind = "title", options...)
+list_options(; options...) = [name for (name, value) in options]
+
+# ── local functions and closures ──
+
+"A closure and a local function whose last values have a default value."
+make_label_maker(start) = (name, ending = start, count::Int = length(ending)) -> string(start, name, ending, count)
+label_twice(start) = (make = make_label_maker(start); (make("a"), make("a", "bc"), make("a", "b", 7)))
+function get_shares(total::Int)
+    get_share(part, whole = total, scale::Int = 10) = scale * part ÷ whole
+    return get_share(1), get_share(1, 2), get_share(1, 2, 100)
+end
+
+"A local function with a method for each kind of value. One method calls the other one, and the order of the methods has no effect."
+function measure_kinds(values, lengths::Dict{String, Int})
+    measure(value) = -1
+    function measure(place::Int)
+        place > length(values) && return 0
+        value = values[place]
+        value isa Int && return value
+        measure(value)
+    end
+    measure(text::AbstractString) = get(lengths, text, length(text))
+    measure(value::Integer) = 100
+    return [measure(place) for place in 1:(length(values) + 1)], measure("abc"), measure(0x01)
+end
+function get_outer_kind(value)
+    kind(::Int, ::Any) = "a number first"
+    kind(::Nothing, text::String) = string("only ", text)
+    return kind(value, 1.5), try kind(nothing, 2.5) catch exception; exception isa MethodError end, kind(nothing, "a")
+end
+
+"No method of `kind` is the most exact one for a number and a text, so no function can stand for both."
+function get_unclear_kind(value)
+    kind(::Int, other) = "a number first"
+    kind(other, ::String) = "a text last"
+    return kind(value, 1.5)
+end
+
+# ── sets, joined lists, pairs and digits ──
+
+collect_even_sides(boxes::Vector{Box}) = Set(box.width for box in boxes if iseven(box.width))
+collect_numbers(items) = Set{Int}(item for item in items if item isa Int)
+collect_kinds(items) = Set(item isa Int ? "number" : "text" for item in items)
+join_sides(first::Int, others::Vector{Int}) = [first; others; first + 1; others[1:1]]
+join_others(others::Vector{Int}, last::Int) = [others; last]
+list_option_pairs(options::NamedTuple) = [string(name, "=", value) for (name, value) in pairs(options)]
+sum_counts(counts::Dict{String, Int}) = sum(length(name) * count for (name, count) in pairs(counts))
+write_digits(number) = (string(number; base = 16, pad = 4), string(number, base = 2), string(number; pad = 3))
+
 # ── sessions ──
 
 "Runs each text of a session, and prints it with its value. A text that starts with `#` has none."
@@ -701,6 +1410,118 @@ function print_session(io::IO, layer::Module, texts::Vector{String})
 end
 
 get_first_field(value) = getfield(value, 1)
+list_first_fields(value, count::Int) = Any[getfield(value, place) for place in 1:count]
+
+indent_text(text::String, depth::Int) = "  " ^ depth * text
+underline_text(text::String) = string(text, '=' ^ length(text))
+repeat_mark(count::Int) = get_mark() ^ count
+
+"The name of the field has an open type."
+read_field(value, name) = getproperty(value, name)
+write_field!(value, name, part) = setproperty!(value, name, part)
+
+"The order of two tuples whose types are not equal."
+is_rank_after(size, name, other) = (size, name) > other
+
+"The count of the new array has an open type."
+function list_open_items(items)
+    result = Vector{Any}(undef, length(items))
+    for (place, item) in enumerate(items)
+        result[place] = item
+    end
+    return result
+end
+
+"A colour. Its cover has a value when the call gives none."
+struct Tint
+    red::Float64
+    green::Float64
+    blue::Float64
+    cover::Float64
+end
+Tint(red, green, blue) = Tint(red, green, blue, 1.0)
+"Only the run knows how many values the list has."
+make_tint(bytes, cover) = Tint((byte / 100 for byte in bytes)..., cover)
+join_tint(parts) = Tint(0.5, parts...)
+
+"A reference without a value, until a text comes."
+function find_last_text(items)
+    found = Ref{Any}()
+    found[] = "none"
+    for item in items
+        item isa String && (found[] = item)
+    end
+    return found[]
+end
+
+"The members of a collection of the program, and a number as a collection with one item."
+collect_members(first) = collect(Crowd(Any[first, "b"]))
+find_place_item(items, place::Int) = hasmethod(get, Tuple{typeof(items), Int, Nothing}) ? get(items, place, nothing) : "no items"
+
+"A dictionary whose values are tuples with names. The key has an open type."
+function count_by_name(items)
+    entries = Dict{Any, NamedTuple}()
+    for item in items
+        entry = get!(() -> (name = item, count = 0), entries, item)
+        entries[item] = (name = item, count = entry.count + 1)
+    end
+    return [entries[item].count for item in items]
+end
+
+"One text from two texts whose types are open."
+join_open(left::AbstractString, right::AbstractString) = left * right
+
+"The number that two texts have together, or `nothing`."
+function read_joined_number(left::AbstractString, right::AbstractString)
+    text = join_open(left, right)
+    isempty(text) && return nothing
+    return something(tryparse(Int, text), tryparse(Float64, text), Some(nothing))
+end
+
+"A call of `write` with a character, and one with three values."
+function write_letters(letters::String)
+    io = IOBuffer()
+    count = 0
+    for letter in letters
+        letter == 'a' ? (count += write(io, "<", string(letter), ">")) : (count += write(io, letter))
+    end
+    return (count, String(take!(io)))
+end
+
+"The closure `measure` reads a local function that stands behind it."
+function measure_early(texts)
+    measure = text -> get_size(text)
+    function get_size(text)
+        return text isa Vector ? sum(Int[get_size(part) for part in text]; init = 0) : length(text)
+    end
+    return measure(texts)
+end
+
+"The call names the type of the items."
+struct Crate{T, S}
+    items::Vector{T}
+    size::S
+end
+Crate{T}() where {T} = Crate{T, Int}(T[], 0)
+Crate() = Crate{Any}()
+
+"Each pair gets the types of the list."
+list_shape_pairs(pairs) = collect(Pair{Type, Any}, pairs)
+
+"A list with two structs, and a list from a rule whose values have two types."
+list_two_records(name, size) = [Note(name, size), Envelope(size)]
+list_two_notes(name, size) = [Note(name, size), Note(name, size + 1)]
+list_mixed_values(items) = [item isa Int ? Box(item) : Note(item, 1) for item in items]
+"The type that a list has for its items."
+write_item_type(items) = string(nameof(eltype(items)))
+
+"Only the run knows the type `kind`, and the code in front of the call handles each value that comes."
+function build_shape(kind::Type, side)
+    kind === Box && return Box(side)
+    return kind(side)
+end
+
+find_field_place(value, name::Symbol) = Base.fieldindex(typeof(value), name, false)
 
 get_side(box::Box) = box.width
 get_side(::Slot) = stop_first("a slot has no side")
