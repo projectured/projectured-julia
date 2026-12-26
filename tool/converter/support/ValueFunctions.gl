@@ -80,7 +80,7 @@ function multiply_or_join(left::A, right::B) where {A, B}
     return left * right
 end
 
-function multiply_or_join(left::String, right::String)::String
+function multiply_or_join(left::AbstractString, right::AbstractString)::String
     return string(left, right)
 end
 

@@ -14,6 +14,7 @@ function add_editor_functions()
     for name in (:has_length, :has_index)
         Core.eval(ProjecturedKernel.SelectionModule, Expr(:function, name))
     end
+    Core.eval(ProjecturedKernel.EditorModule, Expr(:function, :has_backend_output))
     return nothing
 end
 
@@ -21,7 +22,8 @@ end
 make_method_questions() = [
     MethodQuestion(ProjecturedKernel.DocumentModule, :has_own_show, show, [IO, nothing], Tuple{IO, Any}),
     MethodQuestion(ProjecturedKernel.SelectionModule, :has_length, length, [nothing]),
-    MethodQuestion(ProjecturedKernel.SelectionModule, :has_index, getindex, [nothing, nothing])]
+    MethodQuestion(ProjecturedKernel.SelectionModule, :has_index, getindex, [nothing, nothing]),
+    MethodQuestion(ProjecturedKernel.EditorModule, :has_backend_output, ProjecturedKernel.EditorModule.get_backend_output, [nothing])]
 
 """
 The number of the type parameters of a document that its schema has. A copy keeps them, as `_apply_schema_parameters` of the

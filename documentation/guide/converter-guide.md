@@ -98,9 +98,16 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `f(::Type{T}) where {T} = g(T)`, where `T` is a value | `f(type::Type{T})`, and `type` in the place of `T`. Both are always the same type. Giulia takes the argument also where only the run knows the type. |
 | `f(items...)`, `[items..., x]`, `items...` as the last argument of a method, and `f(; options...)` | The same text. The checker of Giulia decides, and its message has the reason `splat`, `keyword_splat` or `variable_arguments`. |
 | `Base.length(box::Box, items...; options...) = length(box.parts, items...; options...)`, and the same for the other functions of a list | `Base.length(box::Box) = length(box.parts)`. The method gets the count of arguments that the function takes in Giulia, and no keywords. The checker refuses a call with another count. |
-| a method with `options...` that uses `options` in a closure, or in `haskey`, `get`, `keys`, `isempty`, `length` or `options[name]` | The line `temporary_1 = (; options...)` at the start of the method, and `temporary_1` in each use. A loop over `options` has no form: Julia gives pairs there, and Giulia gives values. |
+| a method with `options...` that uses `options` in a closure, or in `haskey`, `get`, `keys`, `isempty`, `length` or `options[name]` | The line `temporary_1 = (; options...)` at the start of the method, and `temporary_1` in each use. |
+| a method with `options...` that has a loop over `options`, or gives `options` as one argument to a function | The line `temporary_1 = list_keywords((; options...))` at the start of the method. This support function gives a `KeywordPairs`, whose loop gives a pair for each keyword, as in Julia. A loop over a tuple with names gives only the values. |
 | `foldl(f, items; init = start)`, and `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value | A loop that changes one variable, as Julia computes them. The rule of a closure or of a generator stands in the loop itself. |
-| `repr(value; context = :limit => true)` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))` |
+| `repr(value; context = :limit => true)`, and the same for `sprint` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))` |
+| `join((describe(part) for part in parts), " + ")` | `join` of a list with the text `string(describe(part))` of each part, because `join` prints each value in this way |
+| `nameof(value)`, where only the run knows whether `value` is a function or a type | `get_name_of(value)` of the support functions, with one method for a function and one for a type |
+| `hasmethod(f, Tuple{Val{kind}})`, where `kind` is a variable | `temporary_1 = Val(kind)`, and then `hasmethod(f, Tuple{typeof(temporary_1)})`. |
+| `hasmethod(f, Tuple{Type{typeof(value)}})` | `has_backend_output(typeof(value))`, an added function that the rules name for `f`. See [Questions for a method](#questions-for-a-method). |
+| `T(values...)`, where only the run knows the type `T` | `make_from_values(T, list)`. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
+| the place of a macro call, which a macro gives to a check | `LineNumberNode(12, Symbol("source/File.jl"))`, a struct of the support functions. The path starts at the root folder of the program. |
 | `all(place -> is_good(place), 1:count)` | The closure gets the type of the numbers, as in `(place::Int) -> is_good(place)`. |
 | `fieldcount(T)` in a method `f(a::T, b::T) where {T}` | `fieldcount(typeof(a))`, when each use of `T` in the signature is the plain type of an argument. Then both are the same type in Julia. |
 | `Base.fieldindex(T, name, false)` | `find_field_index(T, name)` of the support functions. |
@@ -429,6 +436,21 @@ The converter takes the tests and each definition that they reach by the names i
 a reached function stays out when one of its arguments has a type whose values no code of
 the part can make.
 
+A name can reach much more than a run calls. A window with a JSON document reaches 18,900 definitions, because each
+step of the editor can name many functions. So a part can also have a `run_list`, which names [a list of
+methods](#count-the-methods-of-one-use) that its tests run in Julia. Then each other method of the part keeps its head
+and gets a body that only stops with the name of the method:
+
+```
+function save_document!(editor::Editor)
+    error("the list of the methods that run does not have ProjecturedKernel.EditorModule.save_document!(editor::Editor)")
+end
+```
+
+The part needs nothing that only such a method uses, so Giulia checks 4,400 definitions of the window. When a run calls a method that
+the list does not have, the test stops with this name. Then write the list again. The part `json` of
+[JsonWindowRules.jl](../../tool/converter/rule/JsonWindowRules.jl) is an example, and this file has the two commands that write its list.
+
 A test function of Julia becomes one test of Giulia or more:
 
 - `@test check` becomes an `if` with an error, and `@test_throws` becomes a `try`.
@@ -559,8 +581,11 @@ end
 
 The rules name the function, the type and the count of the type parameters that a copy keeps:
 `list_constructor = ListConstructor(module, :make_from_values, Document, count_schema_parameters)`. A replacement
-calls the function in the place of `base(arguments...)`. The report counts these methods in a row of their own,
-because the Julia program does not have them.
+calls the function in the place of `base(arguments...)`. The converter writes the call itself for `T(values...)`, when Giulia says that
+only the run knows `T`. The report counts these methods in a row of their own, because the Julia program does not have them.
+
+The type in the rules can be a union. For the editor it has the documents, the events and the gestures, because a wrapper
+moves an event with a call of its type: `typeof(event)(fields...)`.
 
 A cell with another type has the same problem, as in `K{V}(value)`. The function `make_typed_cell(K, V, value)` has
 one method for each of the three types of a cell. These are added methods in the file with the replacements.
@@ -701,7 +726,8 @@ the same results in both languages. Each test set there has the name of its meth
 person chose. When Giulia accepts more methods of the list, give them a test set in this file.
 
 The code that a macro makes keeps the lines of the code that the macro quotes. So a line of quoted code does not
-show that its method ran, and the tool counts a method only by its other lines.
+show that its method ran, and the tool counts a method only by its other lines. The first line of a method is no proof too,
+because a load of the program from its source runs it. The tool counts it only for a method in one line.
 
 A changed argument gives a method another name, and the list then has a name without a method. This makes no
 run red, and the day report shows these names. To write the list again:

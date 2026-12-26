@@ -143,6 +143,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^this array needs a value of an exact type" => :open_list,
     r"^`\.\.\.` in a tuple needs a tuple or an array" => :splat_in_tuple,
     r"^the name of a field needs a value of an exact type" => :open_field_name,
+    r"^`\*` needs a value of an exact type, .* gives AbstractString;" => :text_operation,
     r"needs a value of an exact type" => :open_operation,
     r"^the result of " => :open_result,
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
@@ -172,13 +173,17 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
-    :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call)
+    :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call)
 
 "The form in which each branch of a conditional has a variable of its own for the variable `name`."
 make_branch_form(name) = Symbol("a variable in each branch for ", name)
 
 "The form in which the first value of the variable `name` has an open type."
 make_open_form(name) = Symbol("open the variable ", name)
+
+"The form in which the variable `name` has an open value from the start of the method, because a closure names it before its first value."
+make_early_form(name) = Symbol("start the variable ", name)
+const EARLY_FORM = r"^start the variable (.+)$"
 
 "The form in which `item`, a variable or the code of a tuple, has the type `type` where a list takes it."
 make_item_form(type, item) = Symbol("a list of ", type, " takes ", item)

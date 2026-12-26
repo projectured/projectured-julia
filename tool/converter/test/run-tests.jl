@@ -225,6 +225,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The texts of the calls that take a type, keywords, a place and a rule as one value.
         @test occursin("    temporary_1 = list_keywords((; options...))\n    return write_option_list(temporary_1)\n", get_sample(:write_options).text) && occursin("LineNumberNode(", get_sample(:write_place).text)
         @test occursin("    temporary_1 = Val(kind)\n    return hasmethod(get_kind_text, Tuple{typeof(temporary_1)})\n", get_sample(:has_kind_text).text)
+        @test occursin("    return has_text_of_type(typeof(value))\n", get_sample(:has_type_text).text)
         @test occursin("push!(temporary_1, change(getfield(record, name)))", convert_definition(SAMPLE.names, get_sample(:change_record).definition, Set([:type_call])).text)
         @test occursin("    return make_from_list(temporary_2, temporary_1)\n", convert_definition(SAMPLE.names, get_sample(:change_record).definition, Set([:type_call])).text)
         @test occursin("get_name_of(value)", convert_definition(SAMPLE.names, get_sample(:write_open_name).definition, Set([:open_name])).text) && occursin("nameof(value)", get_sample(:write_open_name).text)

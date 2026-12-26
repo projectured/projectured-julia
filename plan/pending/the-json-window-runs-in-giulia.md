@@ -350,3 +350,30 @@ The causes of `_is_same_family` and `make_json_screen` are a reading of the text
 
 **Fault 168:** the profile of a function that prints and gives `nothing` is empty. The smallest program is
 `probe/json-picture/EmptyProfile.gl` in the worktree `giulia-json-picture` of Giulia. Nobody repairs it before the JSON editor.
+
+## 12. The report of step 5
+
+**The program.** [JsonWindow.jl](../../tool/converter/rule/JsonWindow.jl) opens the JSON example in the smallest window, with the driver `dummy` and the renderer in memory.
+It reads [JsonWindowInputs.txt](../../tool/converter/rule/JsonWindowInputs.txt), which has 1,000 random inputs: 302 clicks, 397 keys, 206 letters, 69 turns of the
+wheel and 26 new sizes. Each input goes through the queue of SDL, as from a real window. A new window opens for each 25 inputs, because one letter can put a number in the
+place of the whole document, and the next inputs then test very little. The tests compare one number of all documents and pictures of the run:
+
+- `test_first_picture`: the document and the picture of a window without inputs.
+- `test_window_inputs`: the documents after each input and the pictures after each fifth input. In Julia, the run has 112 different documents and 166 different pictures.
+
+**In Julia**, two runs give the same numbers, and so does a run that loads the packages from their source.
+
+**Only the methods that run.** The names in the program reach 18,906 definitions, and one answer of Giulia for them needs more than 4 minutes. So
+the part has a list of the 4,311 methods that the two tests run in Julia ([JsonWindowMethods.txt](../../tool/converter/rule/JsonWindowMethods.txt)). Each other method
+keeps its head, and its body only stops with its name. Giulia then checks 4,364 definitions. This is a decision of the assistant.
+
+**Faults of the editor.** 7 of 10 start numbers for the random inputs reach a `SelectionMismatchException` in Julia, in each case after a selection with Shift. The inputs of the
+tests reach none of them, and this plan repairs none:
+
+| What the user does | The selection that has no place |
+|---|---|
+| a selection with Shift in a value that is no text, and then a click | `JsonBool.value::Bool[5]`, `JsonBool.value::Bool{5:4}`, `JsonNumber.value::Int64[2]` |
+| Shift with the right arrow in an empty key or in an empty number | `JsonObjectEntry.key::String[1]`, `JsonNumber.value::Nothing{0:17}` |
+| Shift with Tab or with the arrow up, and then a click on an empty text | `JsonString.value::String{3:5}` |
+
+The test program has no fault barrier, so it stops there. The editor of a user records the fault and goes on.

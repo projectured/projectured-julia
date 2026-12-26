@@ -444,9 +444,11 @@ function test_forms()
         @test SampleProgram.write_options(size = 3, name = "a") == "sized size=3;name=a;" && SampleProgram.write_options() == ""
         @test occursin("SampleForms.jl:", SampleProgram.write_place())
         @test SampleProgram.write_open_name(SampleProgram.get_mark) == "get_mark" && SampleProgram.write_open_name(SampleProgram.Box) == "Box"
-        @test SampleProgram.has_kind_text(:number) && !SampleProgram.has_kind_text(:text)
+        @test SampleProgram.has_kind_text(:number) && !SampleProgram.has_kind_text(:text) && SampleProgram.has_type_text(SampleProgram.Box(1)) && !SampleProgram.has_type_text(1)
         @test SampleProgram.write_kinds([:a, :b], Dict(:c => 4)) == "a, b a-2 4" && SampleProgram.write_short([1.5, 2.0]) == "[1.5, 2.0]"
         @test SampleProgram.describe_part(Any["a", Any[1, "b"], 2.5]) == "(a + (1 + b) + 2.5)"
+        @test SampleProgram.measure_steps(3) == 3110
+        @test SampleProgram.join_open_texts("ab", SubString("abcd", 3)) == ("<abcd>", "abcd")
     end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT

@@ -381,6 +381,7 @@ function write_method!(c::Conversion, form::Expr, thing)
         head_place = length(c.lines)
         append!(c.lines, indent_lines(start))
         foreach(name -> name_keyword_list!(c, body, name), find_keyword_lists(signature))
+        write_early_names!(c)
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
         is_test = thing !== nothing && haskey(c.names.tests, thing)
         is_test && thing in c.names.foreign_tests && write_line!(c, "    declares(outside_effect)")
@@ -425,6 +426,19 @@ function count_forwarded_arguments(c::Conversion, signature, body, thing)
     left = LANGUAGE_COUNTS[value] == 0 ? keywords : [list.args[1]; keywords]
     mentions_name(new_body, left) && return signature, body
     return Expr(:call, signature.args[1], arguments[1:end-1]..., names...), new_body
+end
+
+"""
+Give each variable with the form of [`make_early_form`](@ref) a value at the start of the method. In Julia, a closure can name
+a variable that gets its value later, such as a local function behind it. Giulia needs a value at the place of the closure.
+"""
+function write_early_names!(c::Conversion)
+    has_support(c, "open_value") || return nothing
+    for form in sort!(collect(c.forms); by = string)
+        name = match(EARLY_FORM, string(form))
+        name === nothing || write_line!(c, string("    ", name[1], " = open_value(nothing)"))
+    end
+    return nothing
 end
 
 "The names of the keywords such as `options...`, which take each other keyword of a call."

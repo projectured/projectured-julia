@@ -137,7 +137,10 @@ function join_methods(c::Conversion, name::Symbol, methods)
     return Expr(:function, Expr(:call, name, values...), Expr(:block, selection))
 end
 
-"A function inside a method is a closure with a name. It has one method in Giulia. One that calls itself needs a result type."
+"""
+A function inside a method is a closure with a name. It has one method in Giulia. One that calls itself needs a result type.
+When a closure names it before this place, the function gets another name, and the variable takes it here.
+"""
 function write_local_function!(c::Conversion, x::Expr)
     signature = x.args[1]
     check_closure_form!(c, signature, true)
@@ -149,8 +152,11 @@ function write_local_function!(c::Conversion, x::Expr)
     texts, lines = write_closure_parts!(c, signature, x.args[2])
     while get_head(signature) === :where; signature = signature.args[1]; end
     result = get_head(signature) === :(::) ? string("::", write_type!(c, signature.args[2])) : mentions_name(x.args[2], (name,)) ? "::Any" : ""
+    is_early = make_early_form(text) in c.forms
+    is_early && (variable = text; text = make_temporary!(c))
     write_line!(c, string("function ", text, "(", join(texts, ", "), ")", result))
     append!(c.lines, lines)
     write_line!(c, "end")
+    is_early && write_line!(c, string(variable, " = ", text))
     return nothing
 end

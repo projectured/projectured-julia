@@ -964,10 +964,18 @@ write_place() = describe_place(@get_place)
 write_open_name(value) = string(nameof(value))
 get_kind_text(::Val{:number}) = "a number"
 has_kind_text(kind::Symbol) = hasmethod(get_kind_text, Tuple{Val{kind}})
+get_type_text(::Type{Box}) = "a box"
+has_type_text(value) = hasmethod(get_type_text, Tuple{Type{typeof(value)}})
 write_kinds(kinds::Vector{Symbol}, counts::Dict{Symbol, Int}) = string(join(kinds, ", "), " ", join((:a, 2), "-"), " ", last(first(counts)))
 write_short(values) = sprint(show, values; context = :compact => true)
 describe_part(parts::Vector{Any}) = string("(", join((describe_part(part) for part in parts), " + "), ")")
 describe_part(part) = part
+function measure_steps(count::Int)
+    rule = place -> 10 * measure_step(place)
+    measure_step(place) = place == 0 ? count : rule(place - 1) + 1
+    return rule(2)
+end
+join_open_texts(first::AbstractString, second::AbstractString) = ("<" * first * second * ">", first * second)
 
 # ── questions for a method, and functions of the language as values ──
 

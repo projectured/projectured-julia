@@ -248,16 +248,18 @@ a written result type. The form of a struct is the form of its constructors. The
 when there is no other form. A message about a variable with values of two types names the variable,
 so each such variable has forms of its own, and so has each tuple that does not fit into its list.
 Such a variable gets one of its own in each branch when the code permits it, because its type stays
-exact then. Else, or when the message comes again, it gets an open type.
+exact then. Else, or when the message comes again, it gets an open type. A variable that a closure
+names before its first value starts with the method.
 """
 function write_other_form!(program::ConvertedProgram, index::Int, message::String)
     old = program.definitions[index]
     form = get(ANSWER_FORMS, find_message_kind(message), :none)
     variable = form === :open_start ? match(r"^(\S+) is .+, .+ gives ", message) : nothing
+    early = form === :early_name ? match(r"^a path reads (\S+) before ", message) : nothing
     item = match(TUPLE_ITEM_MESSAGE, message)
     (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct))) && return false
     choices = variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
-        item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
+        early !== nothing ? ((form, make_early_form(early[1])),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
     for forms in choices
         issubset(forms, old.forms) && continue
         new = convert_definition(program.names, old.definition, union(old.forms, forms))

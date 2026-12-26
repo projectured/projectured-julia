@@ -1041,8 +1041,15 @@ is_pair(x) = get_head(x) === :call && length(x.args) == 3 && x.args[1] in (:(=>)
 """
 `hasmethod` asks for a method of a function of the program or of the library, with the types in the text. The type
 `Val{name}` of a variable `name` is the type of the value `Val(name)`.
+
+Giulia does not ask for a type whose name only the run knows, as in `Type{typeof(value)}`. The rules of the program can name a
+function for this question ([`MethodQuestion.jl`](MethodQuestion.jl)), which gets the type `typeof(value)` itself.
 """
 function write_method_question!(c::Conversion, callee, types)
+    is_type_of_value(type) = get_head(type) === :curly && length(type.args) == 2 && has_meaning(c, type.args[1], Type) && get_head(type.args[2]) === :call && has_meaning(c, type.args[2].args[1], typeof)
+    meaning = find_global(c, callee)
+    question = meaning === nothing || !all(is_type_of_value, types) ? nothing : find_method_question(c.names, meaning.value, length(types))
+    question === nothing || return write_value!(c, Expr(:call, GlobalRef(question.owner, question.name), [type.args[2] for type in types]...))
     name = write_asked_function!(c, callee)
     is_open_selector(type) = get_head(type) === :curly && length(type.args) == 2 && has_meaning(c, type.args[1], Val) && type.args[2] isa Symbol && haskey(c.locals, type.args[2])
     texts = [is_open_selector(type) ? string("typeof(", keep_value!(c, write_value!(c, Expr(:call, type.args...))), ")") :

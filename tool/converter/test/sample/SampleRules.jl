@@ -5,7 +5,7 @@ include(joinpath(@__DIR__, "SampleProgram.jl"))
 include(joinpath(@__DIR__, "SampleTest.jl"))
 
 # The functions that the converter adds to the program. Julia has them without a method.
-for name in (:make_from_list, :make_typed_holder, :has_length, :has_index, :has_own_show)
+for name in (:make_from_list, :make_typed_holder, :has_length, :has_index, :has_text_of_type, :has_own_show)
     Core.eval(SampleProgram, Expr(:function, name))
 end
 
@@ -21,7 +21,7 @@ make_sample_rules(root::String; has_one_thread = false) = ProgramRules("the samp
     method_lists = Dict("two boxes" => joinpath(root, "SampleList.txt")), type_functions = Function[SampleProgram.get_stored_type],
     list_constructor = ListConstructor(SampleProgram, :make_from_list, SampleProgram.Record, count_record_parameters),
     method_questions = [MethodQuestion(SampleProgram, :has_length, length, [nothing]), MethodQuestion(SampleProgram, :has_index, getindex, [nothing, nothing]),
-        MethodQuestion(SampleProgram, :has_own_show, show, [IO, nothing], Tuple{IO, Any})],
+        MethodQuestion(SampleProgram, :has_text_of_type, SampleProgram.get_type_text, [nothing]), MethodQuestion(SampleProgram, :has_own_show, show, [IO, nothing], Tuple{IO, Any})],
     macro_questions = Function[SampleProgram.get_sign_text])
 
 make_sample_rules(@__DIR__)
