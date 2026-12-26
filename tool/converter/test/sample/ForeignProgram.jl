@@ -228,6 +228,10 @@ get_corner_key(place::Int) = CORNER_KEYS[place]
 "Whether two uses of the constant give one list. A constant that each use computes gives two lists."
 is_same_label_list() = CORNER_LABELS.items === CORNER_LABELS.items && CORNER_NAMES.items === CORNER_NAMES.items
 is_same_key_list() = CORNER_KEYS.items === CORNER_KEYS.items
+"A list that the program changes. The rules let the start of the program make it."
+const CORNER_VISITS = String[]
+visit_corner!(place::Int) = (push!(CORNER_VISITS, get_corner_label(place)); length(CORNER_VISITS))
+rename_visit!(place::Int, name::String) = (CORNER_VISITS[place] = name; nothing)
 
 "A function that a run of the program starts with, and that is no test."
 function start_labels(place::Int)
