@@ -2131,6 +2131,7 @@ converter leaves its own ones out. The next move of the commit brings the rule f
   | `length(MarkdownTableRow)` | 3,169 | the circle above |
 
   The next one stops 148. Each call of `isless` or `length` with a value of an open type can select these methods, so an error in one of them stops all these callers. Giulia names only the first way, so a repair can show another one behind it.
+  The branch has a rule for each of the two: the converter writes `cmp(a, b) < 0` for `isless(a, b)` of two tuples, and the result types of the circle in one round. The proof for the whole editor comes with the next count.
 - The graph said 28,247 for these two branches of Giulia. The count with Giulia gives 102 more. It also has the rules for the tests of the kernel, which the graph did not have.
 
 **The next causes in the order**, each with the methods that it frees at its place:
