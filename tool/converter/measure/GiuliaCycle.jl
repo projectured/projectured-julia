@@ -9,12 +9,16 @@ function read_cycle_states(change::CycleChange, texts, base, only_giulia)
     return [read_definitions(read_giulia_text(find_folder(state), only_giulia)) for state in ["before"; string.(1:length(CYCLE_STEPS))]]
 end
 
+"The seconds between two edits of an agent, in the run that shows the memory of a real cycle."
+const AGENT_PAUSE = 3
+
 "What the cycle of one agent used, with the times until it brought its work into `main`, which is no part of the cycle."
 struct GiuliaCycleCounts
     cycle::CycleCounts
     merge_seconds::Float64
     work::String
     memory_parts::String
+    paused_memory::Float64
 end
 
 "The first error that the edit made, or the first test that it broke, as the agent reads it."
@@ -29,9 +33,10 @@ end
 
 """
 Do the cycle of one agent in the branch `change.name`, which starts from `main`. The steps have the definitions `states`. Tests that fail in `main` before the
-work can fail in the end, and no other test. With `counts_memory`, the memory is read again and again, and this read makes each step slower.
+work can fail in the end, and no other test. With `counts_memory`, the memory is read again and again, and this read makes each step slower. A `pause` is the
+time in seconds before each edit, in which an agent reads and writes. It is no part of the times, and `paused_memory` is the largest memory at the end of one.
 """
-function run_giulia_cycle(store::GiuliaStore, change::CycleChange, states; counts_memory = false)
+function run_giulia_cycle(store::GiuliaStore, change::CycleChange, states; counts_memory = false, pause = 0)
     branch, start = change.name, ask_store(store, ["test", "main", "--all"])
     known_failures = read_test_results(start).failed
     place = ask_store(store, ["branch", branch, "main"]; counts_memory)
@@ -42,8 +47,12 @@ function run_giulia_cycle(store::GiuliaStore, change::CycleChange, states; count
         used.memory > memory && ((memory, memory_parts) = (used.memory, "$name: $(used.memory_parts)"))
     end
     keep!("a new place for the work", place)
-    number, known_errors = find_program_number(store, branch), Set{String}()
+    number, known_errors, paused_memory = find_program_number(store, branch), Set{String}(), 0.0
     for (step, name) in enumerate(CYCLE_STEPS)
+        if pause > 0
+            sleep(pause)
+            paused_memory = max(paused_memory, compute_family_memory(getpid(store.server)))
+        end
         used = edit_branch(store, branch, number, states[step], states[step+1]; counts_memory)
         number = get_program_number(used)
         found, used = find_fault(store, branch, used, known_errors, known_failures)
@@ -58,7 +67,7 @@ function run_giulia_cycle(store::GiuliaStore, change::CycleChange, states; count
     keep!("before the land, until every test has a known result", tests)
     merged = ask_store(store, ["merge", branch, "main"])
     haskey(merged.answer, "conflicts") && error("the work of $(change.name) does not go into `main`: $(first(string(merged.answer["conflicts"]), 500))")
-    return GiuliaCycleCounts(CycleCounts(parts, processor_parts, memory, 0.0, fault), merged.seconds, join(work, "; "), memory_parts)
+    return GiuliaCycleCounts(CycleCounts(parts, processor_parts, memory, 0.0, fault), merged.seconds, join(work, "; "), memory_parts, paused_memory)
 end
 
 "The rows of the store around the work: its size, and the size of the file with the newest changes."
@@ -78,25 +87,30 @@ end
 
 """
 One agent after the other. Each one gets a new store with the state before its change, so that the store does not know the code of its work. It does its
-cycle two times: the first one reads the memory, and the second one in another new store gives the times.
+cycle three times, each time in another new store: the first two read the memory, without a pause and with one, and the last one gives the times.
 """
 function measure_cycles(giulia, folder, changes, states, label, cores)
     rows = TableRow[]
     for (change, change_states) in zip(changes, states)
         path, with_memory, before_parts = joinpath(folder, "store-$(change.name)"), nothing, ""
-        for counts_memory in (true, false)
+        with_pause = nothing
+        for (counts_memory, pause) in ((true, 0), (true, AGENT_PAUSE), (false, 0))
             rm(path; recursive = true, force = true)
             store, _ = start_store(giulia, path; cores)
             try
                 load_program(store, giulia, format_definitions(first(change_states)))
                 before = compute_store_sizes(store)
-                counts_memory && (before_parts = describe_family_memory(read_family_memory(getpid(store.server))))
-                counts = run_giulia_cycle(store, change, change_states; counts_memory)
+                counts_memory && pause == 0 && (before_parts = describe_family_memory(read_family_memory(getpid(store.server))))
+                counts = run_giulia_cycle(store, change, change_states; counts_memory, pause)
+                pause > 0 && (with_pause = counts; continue)
                 counts_memory && (with_memory = counts; continue)
                 cycle = CycleCounts(counts.cycle.parts, counts.cycle.processor_parts, with_memory.cycle.memory, 0.0, counts.cycle.fault)
-                added = make_giulia_cycle_rows(GiuliaCycleCounts(cycle, counts.merge_seconds, counts.work, with_memory.memory_parts), change.name, label, cores)
+                added = make_giulia_cycle_rows(GiuliaCycleCounts(cycle, counts.merge_seconds, counts.work, with_memory.memory_parts, 0.0), change.name, label, cores)
                 group = first(added).group
                 append!(rows, [added; TextRow(group, "the parts of the memory directly before the work", label, before_parts);
+                    MeasuredRow(group, "the largest memory of all processes, with a pause of $AGENT_PAUSE s before each edit", "bytes", label, [with_pause.cycle.memory]);
+                    TextRow(group, "the parts of this memory", label, with_pause.memory_parts);
+                    MeasuredRow(group, "the memory between two edits, at the end of a pause", "bytes", label, [with_pause.paused_memory]);
                     make_store_rows(group, label, before, compute_store_sizes(store))])
             finally
                 stop_store!(store)
