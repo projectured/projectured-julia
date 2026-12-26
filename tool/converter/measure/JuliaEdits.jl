@@ -30,7 +30,7 @@ end
 
 "The new field of the cell: in the struct, and in its two constructors."
 const FIELD_CHANGES = ["    dependents::Union{Nothing,Vector{WeakRef}}\n" => "    dependents::Union{Nothing,Vector{WeakRef}}\n    edit_NUMBER::Int\n",
-    "new{T}(value, nothing, _VALID(), false, false, UInt32(0), nothing, nothing)" => "new{T}(value, nothing, _VALID(), false, false, UInt32(0), nothing, nothing, NUMBER)",
+    "new{T}(value, nothing, _VALID(), false, false, false, UInt32(0), nothing, nothing)" => "new{T}(value, nothing, _VALID(), false, false, false, UInt32(0), nothing, nothing, NUMBER)",
     "        c.dependents = nothing\n        return c\n" => "        c.dependents = nothing\n        c.edit_NUMBER = NUMBER\n        return c\n"]
 
 "The first line of a method in the converted text. Behind the head `head`, the converter can write the type of the result."
