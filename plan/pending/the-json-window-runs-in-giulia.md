@@ -97,7 +97,7 @@ numbers, size, compilation speed, peak memory in compile, runtime, running speed
   atomic values).
   *Done when* 1,000 random keys, clicks, turns of the wheel and new sizes give the same document and the same pixels as
   in Julia. After that, a real window opens on the desktop, but only with the word of the user.
-- [ ] **Step 6: the JSON editor as an executable.** *Needs step 5.* The user approved its start on 2026-12-26 at 01:37, with no real window: "yes, I approve all
+- [x] **Step 6: the JSON editor as an executable** (2026-12-26, section 13). *Needs step 5.* The user approved its start on 2026-12-26 at 01:37, with no real window: "yes, I approve all
   of them for this night". The same answer approves the land and the push of the branch when all checks pass.
   `giulia build` makes one file from the converted editor of step 5, with no new function: the file opens the JSON example of step 5.
   The fonts come with the file, so it finds them on another computer too.
@@ -289,8 +289,8 @@ a computation at each use. The user approved this on 2026-12-26 at 01:13: "yes, 
 23 constants with a computed value stay functions. The way back: when Giulia has constants with a computed value, the line `start_constants` in
 [EditorSettings.jl](../../tool/converter/rule/EditorSettings.jl) and [StartConstant.jl](../../tool/converter/source/StartConstant.jl) go away.
 
-**The way back for the temporary replacements.** Each of them has `TEMPORARY` and its reason in [WindowReplacements.gl](../../tool/converter/rule/WindowReplacements.gl) or
-[JsonReplacements.gl](../../tool/converter/rule/JsonReplacements.gl). When Giulia has the form, delete the replacement and convert the program again: the Julia code then has its own text.
+**The way back for the temporary replacements.** Each of them has `TEMPORARY` and its reason in [WindowReplacements.gl](../../tool/converter/rule/WindowReplacements.gl),
+[JsonReplacements.gl](../../tool/converter/rule/JsonReplacements.gl) or [EditorReplacements.gl](../../tool/converter/rule/EditorReplacements.gl). When Giulia has the form, delete the replacement and convert the program again: the Julia code then has its own text.
 The random inputs of step 5 say whether the result stays.
 
 The replacements that the cells and the documents need belong to the plan of the key press.
@@ -364,7 +364,7 @@ The causes of `_is_same_family` and `make_json_screen` are a reading of the text
 ## 12. The report of step 5
 
 **The result.** The converted JSON editor opens its window and takes all 1,000 random inputs. After each input it has the same document as in Julia, and each fifth picture
-has the same pixels. The proof is from 2026-12-26, 06:22, with json-window 4c34ccb52 and Giulia cac7b0f92. The converter made the whole program from nothing, and no
+has the same pixels. The proof is from 2026-12-26, 07:11, with json-window d0d2a171b and Giulia cac7b0f92. The converter made the whole program from nothing, and no
 text was changed by hand.
 
 | | Count |
@@ -375,7 +375,7 @@ text was changed by hand.
 | lines of the run that are equal to Julia | 1,040 of 1,040 |
 
 The run calls none of the 14 methods. They compute colors in OKLCH, read a color from a text, make a matrix of cells or belong to a pane.
-A complete run needs 17 minutes and 6.6 GB: 3 minutes for the conversion, 12 for the questions to Giulia, and 2 for the tests and the executable.
+A complete run needs 17 minutes and 7.1 GB with 2 cores: 3 minutes for the conversion, 12 for the questions to Giulia, and 2 for the tests and the executable.
 
 **The program.** [JsonWindow.jl](../../tool/converter/rule/JsonWindow.jl) opens the JSON example in the smallest window, with the driver `dummy` and the renderer in memory.
 It reads [JsonWindowInputs.txt](../../tool/converter/rule/JsonWindowInputs.txt), which has 1,000 random inputs: 302 clicks, 397 keys, 206 letters, 69 turns of the
@@ -417,3 +417,24 @@ tests reach none of them, and this plan repairs none:
 | Shift with Tab or with the arrow up, and then a click on an empty text | `JsonString.value::String{3:5}` |
 
 The test program has no fault barrier, so it stops there. The editor of a user records the fault and goes on.
+
+## 13. The report of step 6
+
+**The result.** `giulia build` makes one executable from the converted editor of step 5. It takes all 1,000 inputs and writes the same 1,040 lines as Julia, with the documents and
+the pictures. This is from 2026-12-26, 07:14, with json-window d0d2a171b and Giulia cac7b0f92, with the driver `dummy` and no real window.
+
+**The fonts.** They stand beside the program, in `share/projectured/font`, as in the editor of Julia. Two runs show that it finds them on another computer too. In both, the
+folder of the fonts in the checkout is empty for the program:
+
+| The run | The result |
+|---|---|
+| with the fonts beside the program | 1,040 of 1,040 lines are equal to Julia |
+| without them | it stops: `The font file "…/UbuntuMono-B.ttf" is not installed.` |
+
+[json-window-tests.jl](../../tool/converter/rule/json-window-tests.jl) has the first run too. It needs the program `bwrap`, and it does not work inside `julia-worktree run`, which uses `bwrap` itself. There the
+test skips this one check, and a run outside of it does the check.
+
+**The search for the fonts was the last fault.** Julia never calls `font_search_path` when the checkout has the fonts, so the list of the methods that run did not have it, and
+the executable stopped. The run for the list now also looks for a font that is not at its place.
+
+**What the other computer needs.** The program opens these libraries by name: SDL2, SDL2_ttf, `libX11.so.6`, `libEGL.so.1`, `libGL.so.1` and `libm.so.6`. They do not come with it.
