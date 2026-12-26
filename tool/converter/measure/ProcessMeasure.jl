@@ -48,10 +48,23 @@ read_largest_memory(process_id::Integer) = 1024 * parse(Float64, match(r"VmHWM:\
 "The memory of the process and its children together. Memory that two of them share counts one time."
 compute_family_memory(process_id) = sum(get(read_memory_fields(child), "Pss", 0.0) for child in find_children(process_id); init = 0.0)
 
-"The first `count` processors that this process can use."
+"The numbers in a list of the kernel, such as `0-3,8`."
+read_number_list(text) = reduce(vcat, [length(ends) == 1 ? [ends[1]] : collect(ends[1]:ends[2]) for ends in (parse.(Int, split(part, "-")) for part in split(strip(text), ","))])
+
+"""
+One processor of each core that this process has alone: no other job can use a processor of the same core. Work on the second thread of a core makes the
+program on the first one up to 90 % slower, and work on other cores does not change it.
+"""
+function find_own_processors()
+    allowed = read_number_list(match(r"Cpus_allowed_list:\s+(\S+)", read("/proc/self/status", String))[1])
+    find_threads(processor) = read_number_list(read("/sys/devices/system/cpu/cpu$processor/topology/thread_siblings_list", String))
+    return filter(processor -> processor == minimum(find_threads(processor)) && issubset(find_threads(processor), allowed), allowed), allowed
+end
+
+"The `count` processors for a measure: cores that this process has alone, if it has enough of them."
 function find_processors(count::Integer)
-    text = match(r"Cpus_allowed_list:\s+(\S+)", read("/proc/self/status", String))[1]
-    processors = reduce(vcat, [length(ends) == 1 ? [ends[1]] : collect(ends[1]:ends[2]) for ends in (parse.(Int, split(part, "-")) for part in split(text, ","))])
+    own, allowed = find_own_processors()
+    processors = length(own) >= count ? own : allowed
     length(processors) >= count || error("this job has $(length(processors)) processors, and the measure needs $count")
     return first(processors, count)
 end
@@ -91,7 +104,8 @@ function start_program(command::Cmd, input::AbstractString; log = devnull)
     run(`mkfifo $request_path`)
     requests = open(request_path, "r+")
     start = time_ns()
-    process = open(pipeline(wrap_command(command, `$(command.exec) $input $request_path`); stderr = log, append = log isa AbstractString))
+    words = `taskset -c $(join(find_processors(1), ",")) $(command.exec) $input $request_path`
+    process = open(pipeline(wrap_command(command, words); stderr = log, append = log isa AbstractString))
     readline(process) == "started" || error("the program did not start: $command")
     to_line = (time_ns() - start) / 1e9
     readline(process) == "ready" || error("the program made no picture: $command")

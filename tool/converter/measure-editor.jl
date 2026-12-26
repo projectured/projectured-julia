@@ -8,7 +8,8 @@
 #
 # --part=counts       the sizes, the memory of the run, the source, and the processor time without input. Other work on the computer does not change
 #                     them. This part builds the executables, so it runs first.
-# --part=times        all other rows. They need a quiet computer.
+# --part=times        all other rows. The job of this part needs all threads of its cores: `lscpu -e` shows which processors share a core. Other
+#                     jobs on other cores can run.
 #                     Without `--part`, both parts run.
 # --groups=<names>    some groups of the times, as `Compile,Tests`. The table has the rows of all groups that ran in the folder.
 #                     Compile: the package on many processors and in an open session. OneCore: the package and the executables on one processor.
@@ -100,7 +101,7 @@ function measure_new_builds(program, tools, way, way_label, count, cores)
     return make_count_rows("Compile", "the executable from nothing, $(describe_cores(cores))", way_label, found)
 end
 
-"The rows of one program that need no quiet computer. It leaves the executables in the folder of the program."
+"The rows of one program that other work on the computer does not change. It leaves the executables in the folder of the program."
 function measure_counts(program, tools, label, work, options)
     (; counts, ways, cores) = options
     package_label, input, log = "$label, package", get_input_file(program), get_log_file(program)
@@ -119,7 +120,7 @@ end
 
 const TIME_GROUPS = ["Compile", "OneCore", "Build", "Tests", "Run"]
 
-"The rows of one program in one group of the times. They need a quiet computer. The program is compiled before and after."
+"The rows of one program in one group of the times. The program is compiled before and after."
 function measure_times(program, tools, label, edits, group, options)
     (; counts, ways, cores, is_control) = options
     package_label, input, log = "$label, package", get_input_file(program), get_log_file(program)
@@ -188,6 +189,8 @@ function main()
         ways = filter(pair -> string(pair[1]) in split(read_option("ways", "builder,stripped,juliac,trim"), ","), EXECUTABLE_WAYS),
         cores = parse(Int, read_option("cores", "8")), has_session = !("--no-session" in ARGS), is_control = false, part = read_option("part", "all"))
     options.part in ("all", "counts", "times") && issubset(options.groups, TIME_GROUPS) || error("no part or no group of the command has this name")
+    options.part == "counts" || "--quick" in ARGS || length(find_own_processors()[1]) >= options.cores ||
+        error("the times need $(options.cores) cores with all their threads, so that no other job can use them")
     text, only_one = read_option("text", nothing), read_option("program", nothing)
     texts = Any["original" => nothing]
     text === nothing || push!(texts, "converted" => abspath(text))
