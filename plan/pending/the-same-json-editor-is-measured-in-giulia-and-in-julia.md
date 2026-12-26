@@ -358,7 +358,8 @@ What a reader must know about these rows:
 - **The load of the library** in Giulia needs 70 s from a checkout with its history, and 0.5 s from a repository with one commit. `load` takes each commit of the history as a program. This is a finding, and nobody repairs it yet.
 - **The compile in Julia** makes machine code only for what the workload uses. The tests reach 1,119 of the 13,311 functions of the program, and Giulia makes machine code for all of them.
 
-**The sizes in Julia** are those of the older text fdd758088132e729, with 55,543 lines, one build each:
+**The sizes in Julia** for the final text are 148 MB for the smallest executable with its image, 317 MB for its folder, 177 MB for the folder without the compiler of Julia, and 65 MB for the archive. They are equal
+to those of the older text fdd758088132e729, with 55,543 lines. The table has one build of the older text for each way:
 
 | Way | Executable with its image | Folder | Folder without the compiler of Julia | Archive |
 |---|---|---|---|---|
