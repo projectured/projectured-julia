@@ -77,6 +77,8 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :open_text => ReasonRow("a text from a value with an open type", "A, step 4"),
     :open_operation => ReasonRow("an operation that Giulia does not have for a value with an open type", "no plan"),
     :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
+    :tuple_order => ReasonRow("`<` of two tuples", "A, step 5"),
+    :open_field_name => ReasonRow("the name of a field that is a value with an open type", "D"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
     :converted_value => ReasonRow("a value that does not fit the type of its place", "no plan"),
@@ -132,6 +134,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^only a tuple or an array gives its parts, " => :open_parts,
     r"^this array needs a value of an exact type" => :open_list,
     r"^`\.\.\.` in a tuple needs a tuple or an array" => :splat_in_tuple,
+    r"^the name of a field needs a value of an exact type" => :open_field_name,
     r"needs a value of an exact type" => :open_operation,
     r"^the result of " => :open_result,
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
@@ -148,14 +151,16 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"`(rethrow|catch_backtrace)\(\)` is only in a `catch` block$" => :outside_catch,
     r"^`getfield` finds a field by its name" => :field_by_name,
     r"^field \S+ needs " => :converted_value,
-    r"^`[*^]` needs .*, it gets String" => :text_operation,
+    r"^`[*^]` needs .*, it gets (String|Char)" => :text_operation,
+    r"^`<` needs two numbers, it gets Tuple" => :tuple_order,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
 const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
-    :open_loop => :exact_range, :open_zip => :exact_lists, :type_of_variable => :open_start, :text_operation => :open_product)
+    :open_loop => :exact_range, :open_zip => :exact_lists, :type_of_variable => :open_start, :text_operation => :open_product,
+    :tuple_order => :compared_tuples, :open_field_name => :exact_field_name)
 
 "The form in which the first value of the variable `name` has an open type."
 make_open_form(name) = Symbol("open the variable ", name)

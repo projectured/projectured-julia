@@ -537,6 +537,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test isequal(sorted, getglobal(Base, name)(items; options...)) && isequal(items, before)
         end
         @test [call(:multiply_or_join, left, right) for (left, right) in ((2, 3), (2, 1.5), ("a", "b"))] == Any[2 * 3, 2 * 1.5, "a" * "b"]
+        @test [call(:raise_or_repeat, left, right) for (left, right) in ((2, 3), (2, 1.5), ("ab", 2), ("a", 0), ('b', 3))] == Any[2 ^ 3, 2 ^ 1.5, "ab" ^ 2, "a" ^ 0, 'b' ^ 3]
+        for (left, right) in ((1, 2), (2.5, 1), ((1, 2), (1, 3)), ((1, 2), (1, 2)), ((2,), (1, 5)), ((1,), (1, 5)), ((1, 5), (1,)), ((), (1,)), ((1, (2, 3)), (1, (2, 4))), ((0, 1, 200), (0, 0, 300)))
+            @test call(:is_before, left, right) === (left < right) && call(:is_before, right, left) === (right < left)
+        end
         @test [call(:make_number_list, first, last) for (first, last) in ((1, 4), (3, 3), (4, 1), (-2, 1))] == [collect(1:4), [3], Int[], collect(-2:1)]
         join_parts(type, parts...) = (list = type[]; foreach(part -> call(:append_part!, list, part), parts); list)
         @test isequal(join_parts(Int, [1, 2], 3, Int[]), Int[[1, 2]; 3; Int[]]) && isequal(join_parts(Any, Any[1, "a"], "bc", nothing), Any[Any[1, "a"]; "bc"; nothing])

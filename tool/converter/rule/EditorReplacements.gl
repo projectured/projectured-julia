@@ -241,6 +241,20 @@ function make_schema_type(base, ::Type{MFile{T}})::Type where {T<:FileFormat}
     return File{T}
 end
 
+# replaces ProjecturedKernel.ProjectionModule._with_path_cells(node, cells::NamedTuple) hash c8e30dcf2dfa67ec
+# TEMPORARY until Giulia has a call of a type that only the run knows. `make_from_values` makes the node.
+function _with_path_cells(node, cells::NamedTuple)
+    arguments = Any[]
+    for name in fieldnames(typeof(node))
+        if haskey(cells, name)
+            push!(arguments, cells[name])
+        else
+            push!(arguments, getfield(node, name))
+        end
+    end
+    return make_from_values(typeof(node), arguments)
+end
+
 # replaces ProjecturedKernel.DocumentModule.copy_document_fields(policy::CopyPolicy, document::Document; replacements...) hash 9bd5950a22840b79
 # TEMPORARY until Giulia has a call of a type that only the run knows. The converter writes a method of `make_from_values` for each document, which keeps the type parameters of the schema.
 function copy_document_fields(policy::CopyPolicy, document::Document; replacements...)

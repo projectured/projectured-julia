@@ -1,7 +1,7 @@
 # The methods that only stop. Giulia checks a program before it runs, so one definition that is not there
 # blocks each test that can reach it, also when no run of the test calls it. For a run of a program, each
-# such method can get a body that stops with an error, and the error names the method. The report still
-# counts the method as refused.
+# such method can get a body that stops with an error, and the error names the method. A constant gets the
+# value that Julia computed. The report still counts the method as refused.
 
 "The form of a method whose body only stops, because Giulia does not take its own body."
 const STOPPING_BODY = :stopping_body
@@ -18,8 +18,17 @@ function write_stopping_method(program::ConvertedProgram, index::Int)
     return ConvertedDefinition(definition, new.thing, new.counts, new.text, new.reasons, new.needs, new.forms)
 end
 
-"Give the definition `index` a body that only stops, and write down the `verdict` about its own body. The result is `false` when it has no such text."
+"""
+Give the definition `index` a body that only stops, and write down the `verdict` about its own body. A constant
+gets the value that Julia computed. The result is `false` when the definition has no such text.
+"""
 function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::Int, verdict::GiuliaVerdict)
+    stored = STORED_VALUE in program.definitions[index].forms ? nothing : write_stored_value(program, index)
+    if stored !== nothing
+        program.definitions[index] = stored
+        answer.stored_values[index] = [verdict.message]
+        return true
+    end
     stopping = write_stopping_method(program, index)
     stopping === nothing && return false
     program.definitions[index] = stopping
@@ -27,7 +36,7 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
     return true
 end
 
-"Give each method that the converter refuses a body that only stops."
+"Give each method that the converter refuses a body that only stops, and each such constant the value that Julia computed."
 function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
     for (index, converted) in enumerate(program.definitions)
         is_accepted(converted) || stop_method!(answer, program, index, GiuliaVerdict(:refused, join(sort!([get_reason_text(reason) for reason in keys(converted.reasons)]), "; ")))

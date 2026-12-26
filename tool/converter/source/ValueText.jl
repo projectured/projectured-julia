@@ -909,6 +909,14 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("!", write_operand!(c, arguments[1]))
     elseif value === (-) && length(arguments) == 1
         return string("(-", write_operand!(c, arguments[1]), ")")
+    elseif value === (^) && length(arguments) == 2 && !has_splat && (arguments[1] isa Char || gives_text(c, arguments[1]))
+        return write_value!(c, Expr(:call, GlobalRef(Base, :repeat), arguments...))
+    elseif value === (^) && :open_product in c.forms && length(arguments) == 2 && !has_splat
+        return write_value!(c, Expr(:support, "raise_or_repeat", arguments...))
+    elseif value === (<) && :compared_tuples in c.forms && length(arguments) == 2 && !has_splat
+        return write_value!(c, Expr(:support, "is_before", arguments...))
+    elseif value in (getproperty, setproperty!) && :exact_field_name in c.forms && length(arguments) == (value === getproperty ? 2 : 3) && !has_splat && !(arguments[2] isa QuoteNode) && get_head(arguments[2]) !== :(::)
+        return write_value!(c, Expr(:call, x.args[1], arguments[1], Expr(:(::), arguments[2], GlobalRef(Core, :Symbol)), arguments[3:end]...))
     elseif value === (*) && :open_product in c.forms && length(arguments) >= 2 && !has_splat && !any(argument -> gives_text(c, argument), arguments)
         return write_value!(c, foldl((left, right) -> Expr(:support, "multiply_or_join", left, right), arguments))
     elseif value === (*) && length(arguments) >= 2 && !has_splat && any(argument -> gives_text(c, argument), arguments)
