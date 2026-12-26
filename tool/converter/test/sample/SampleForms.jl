@@ -1432,6 +1432,65 @@ Tint(red, green, blue) = Tint(red, green, blue, 1.0)
 make_tint(bytes, cover) = Tint((byte / 100 for byte in bytes)..., cover)
 join_tint(parts) = Tint(0.5, parts...)
 
+"A list with two structs, and a list from a rule whose values have two types."
+list_two_records(name, size) = [Note(name, size), Envelope(size)]
+list_two_notes(name, size) = [Note(name, size), Note(name, size + 1)]
+list_mixed_values(items) = [item isa Int ? Box(item) : Note(item, 1) for item in items]
+"The type that a list has for its items."
+write_item_type(items) = string(nameof(eltype(items)))
+
+"A reference without a value, until a text comes."
+function find_last_text(items)
+    found = Ref{Any}()
+    found[] = "none"
+    for item in items
+        item isa String && (found[] = item)
+    end
+    return found[]
+end
+
+"The members of a collection of the program, and a number as a collection with one item."
+collect_members(first) = collect(Crowd(Any[first, "b"]))
+find_place_item(items, place::Int) = hasmethod(get, Tuple{typeof(items), Int, Nothing}) ? get(items, place, nothing) : "no items"
+
+"A dictionary whose values are tuples with names. The key has an open type."
+function count_by_name(items)
+    entries = Dict{Any, NamedTuple}()
+    for item in items
+        entry = get!(() -> (name = item, count = 0), entries, item)
+        entries[item] = (name = item, count = entry.count + 1)
+    end
+    return [entries[item].count for item in items]
+end
+
+"One text from two texts whose types are open."
+join_open(left::AbstractString, right::AbstractString) = left * right
+
+"A call of `write` with a character, and one with three values."
+function write_letters(letters)
+    io = IOBuffer()
+    count = 0
+    for letter in letters
+        letter == 'a' ? (count += write(io, "<", string(letter), ">")) : (count += write(io, letter))
+    end
+    return (count, String(take!(io)))
+end
+
+"The closure `measure` reads a local function that stands behind it."
+function measure_early(texts)
+    measure = text -> get_size(text)
+    function get_size(text)
+        return text isa Vector ? sum(Int[measure(part) for part in text]; init = 0) : length(text)
+    end
+    return measure(texts)
+end
+
+"Only the run knows the type `kind`, and the code in front of the call handles each value that comes."
+function build_shape(kind::Type, side)
+    kind === Box && return Box(side)
+    return kind(side)
+end
+
 find_field_place(value, name::Symbol) = Base.fieldindex(typeof(value), name, false)
 
 get_side(box::Box) = box.width

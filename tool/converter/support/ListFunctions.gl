@@ -74,9 +74,9 @@ function collect(::Type{Pair{A, B}}, items::I)::Vector{Pair{A, B}} where {A, B, 
     return list
 end
 
-# A tuple. The list has the nearest type above the types of all values, as in Julia. When the values
-# have one family and some types in their braces are equal, Julia keeps these types, and this list does not.
-function collect(items::Tuple)::Any
+# The nearest type above the types of all values, as in Julia. When the values have one family and
+# some types in their braces are equal, Julia keeps these types, and this list does not.
+function collect_shared(items)::Any
     types = Any[]
     for item in items
         if item !== nothing
@@ -86,7 +86,7 @@ function collect(items::Tuple)::Any
     if length(types) == 0
         return collect(Nothing, items)
     end
-    shared = types[1]
+    shared = types[1]::Type
     for type in types
         shared = find_shared_type(shared, type)
     end
@@ -94,6 +94,10 @@ function collect(items::Tuple)::Any
         return make_optional_list(shared, items)
     end
     return collect(shared, items)
+end
+
+function collect(items::Tuple)::Any
+    return collect_shared(items)
 end
 
 # The nearest type above two types. For two types of one family, it is the family without its braces.
@@ -142,6 +146,14 @@ function get(items::A, place::Int, default) where {A<:AbstractVector}
         return default
     end
     return items[place]
+end
+
+# A number is a collection with one item in Julia, and code can ask for this method with `hasmethod`.
+function get(number::Real, place::Int, default)::Any
+    if place == 1
+        return number
+    end
+    return default
 end
 
 function get(items::Tuple, place::Int, default)
@@ -249,20 +261,28 @@ function vcat(first::Vector{T}, rest::S)::Vector{T} where {T, S}
     return items
 end
 
-# A list from a rule has the type of its values, and only the run knows it here. An empty list keeps the type that the inference of Julia found.
+# A list from a rule has the type of its values, and only the run knows it here. When the values have
+# two types, it is the nearest type above them. An empty list keeps the type that the inference of Julia
+# found, and so does a list of tuples, because a tuple gives no type for a new list in Giulia.
 function narrow_list(items::Vector{T})::Any where {T}
     if length(items) == 0
         return items
     end
-    return narrow_to_first(items, items[1])
+    first = items[1]
+    if first isa Tuple || first isa NamedTuple
+        return items
+    end
+    for item in items
+        if typeof(item) !== typeof(first)
+            return collect_shared(items)
+        end
+    end
+    return narrow_to_first(items, first)
 end
 
 function narrow_to_first(items::Vector{T}, first::S)::Vector{S} where {T, S}
     narrow = S[]
     for item in items
-        if !(item isa S)
-            error("a list from a rule has values of two types")
-        end
         push!(narrow, item)
     end
     return narrow

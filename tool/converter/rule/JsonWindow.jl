@@ -161,7 +161,9 @@ The start of the executable: write the texts of `run_json_windows`, one on each 
 A person can compare the output with that of Julia.
 """
 function print_json_windows(arguments::Vector{String})
-    foreach(println, run_json_windows(parse(Int, arguments[1])))
+    for text in run_json_windows(parse(Int, arguments[1]))
+        println(text)
+    end
     return 0
 end
 

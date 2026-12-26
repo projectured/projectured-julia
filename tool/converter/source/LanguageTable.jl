@@ -81,6 +81,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :open_operation => ReasonRow("an operation that Giulia does not have for a value with an open type", "no plan"),
     :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
     :open_field_name => ReasonRow("the name of a field that is a value with an open type", "D"),
+    :character_output => ReasonRow("a character that `write` gets", "A, step 5"),
     :tuple_order => ReasonRow("a comparison of two tuples with `<` or `>`", "operations"),
     :open_name => ReasonRow("`nameof` of a value with an open type", "operations"),
     :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
@@ -124,7 +125,7 @@ get_reason_text(reason::Reason) =
 const TUPLE_ITEM_MESSAGE = r"^this array needs (Tuple\{\S*\}), (\S+|the value) gives Tuple\{"
 
 "The message about a call of a type that only the run knows, with the name of the variable that has the type."
-const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType)\b"
+const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType|UnionAll)\b"
 
 "The message about the part of a tuple with names, when the value can also be `nothing`, with the name of the part."
 const OPEN_PART_MESSAGE = r"^a value of Union\{.*NamedTuple.* can be no struct with a field (\S+); "
@@ -135,6 +136,7 @@ values. Each row has the form of the message and the kind of the reason.
 """
 const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^there is no function or struct get_type_without_braces$" => :type_parameter,
+    r"^there is no write\(\w+, Char\);" => :character_output,
     r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
@@ -186,7 +188,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
-    :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call)
+    :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output)
 
 "The form in which each branch of a conditional has a variable of its own for the variable `name`."
 make_branch_form(name) = Symbol("a variable in each branch for ", name)

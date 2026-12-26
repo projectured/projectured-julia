@@ -150,3 +150,14 @@ function map(change::F, items::AbstractVector)::Vector where {F}
     end
     return narrow_list(values)
 end
+
+function join(numbers::Vector{Int}, delimiter::String)::String
+    io = IOBuffer()
+    for place in 1:length(numbers)
+        if place > 1
+            print(io, delimiter)
+        end
+        print(io, string(numbers[place]))
+    end
+    return String(take!(io))
+end

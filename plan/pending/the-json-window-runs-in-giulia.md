@@ -270,7 +270,7 @@ reports a replacement whose Julia code changed. The user sees this list before t
 | `_refuse_key_focus!` | It gives macOS a function of Julia, and Giulia has no `@cfunction`. | nothing on Linux, where it does nothing in Julia too |
 | `wake_backend!` | An event of SDL is a struct of 7 numbers in Giulia. | nothing |
 | `record_paint_fault!` | Giulia gives the waiting calls only inside of a `catch`. | The record of a fault has no calls between the paint and the place that threw. |
-| `font_search_path` | Giulia has neither `ENV` nor the folder of Julia. | It finds a font only at its path in the checkout. |
+| `font_search_path` | Giulia has neither `ENV` nor the folder of Julia. It asks the library of C for `PROJECTURED_FONT_DIR` and for the file of the program. | nothing on Linux; it finds the fonts in `share/projectured/font` beside the folder of the executable, as the editor of Julia does |
 | `make_glyph_cursor_pixels` | Giulia has no matrix. | The pointer shows an arrow where the editor asks for an open or a closed hand. |
 | `_read_x11_monitors` | The first window starts no process, so it does not ask `xrandr`. | SDL says which displays there are. |
 | `_detect_display_density!` | The first window reads no `ENV` and does not ask `xrdb`. | The first window measures the density itself. |
@@ -279,12 +279,20 @@ reports a replacement whose Julia code changed. The user sees this list before t
 | `compute_relative_luminance` | TEMPORARY. The library of Giulia 34d4f2231 has no `^` of two `Float64` values. It calls `pow` of the library of C. Another session has `^` ready on the branch `float-power`, and this replacement goes away with it. | nothing that a test saw; the last bit of `pow` can differ |
 | `map_event_position` | TEMPORARY. Giulia has no `convert` to a type that only the run knows. | nothing; each position of an event is an `Int` |
 | `_constrain_field` | Giulia makes no tuple with a name that only the run knows. | A pattern of a gesture can only constrain `char`, `key` or `button`. The editor has no other pattern, and another name gives an error. |
+| `_make_limit` | TEMPORARY. Giulia has no call of a type parameter whose value only the run knows. | nothing; a limit is an `Int` or a `Float64` |
+| `make_insertion_document` | TEMPORARY, the same. | An empty place takes only an insertion document of JSON. Another kind gives an error. |
+| `_scan_atomic!` | TEMPORARY. Giulia gives no names of the fields of a struct without its braces. It takes them from the type of the value. | nothing |
+| `_compute_frame_part_measures` | TEMPORARY. Giulia has no pair with a tuple whose type only the run knows. | nothing; it takes exactly six counts |
 | `_copy_unlinked_list_node` | Giulia has no `invoke` of a method with `Type{<:AbstractCell}`. It calls the added function `copy_fields_by_kind`, which has the body of `copy_document` for a document. | nothing |
 
 **One temporary form that is no replacement.** The start of the program computes the two font tables `_FONT_FACES` and `_FONT_FACE_PATHS` one time, in place of
 a computation at each use. The user approved this on 2026-12-26 at 01:13: "yes, compute the font tables one time at the start". It is only for these two tables. The other
 23 constants with a computed value stay functions. The way back: when Giulia has constants with a computed value, the line `start_constants` in
 [EditorSettings.jl](../../tool/converter/rule/EditorSettings.jl) and [StartConstant.jl](../../tool/converter/source/StartConstant.jl) go away.
+
+**The way back for the temporary replacements.** Each of them has `TEMPORARY` and its reason in [WindowReplacements.gl](../../tool/converter/rule/WindowReplacements.gl) or
+[JsonReplacements.gl](../../tool/converter/rule/JsonReplacements.gl). When Giulia has the form, delete the replacement and convert the program again: the Julia code then has its own text.
+The random inputs of step 5 say whether the result stays.
 
 The replacements that the cells and the documents need belong to the plan of the key press.
 

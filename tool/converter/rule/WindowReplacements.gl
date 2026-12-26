@@ -121,3 +121,54 @@ function map_event_position(event::Union{Event, Gesture}, move)::Any
     end
     return make_from_values(type, values)
 end
+
+# replaces ProjecturedKernel.GestureModule._make_limit(::Type{T}, limit::Real) hash 553a3701b32437fa
+# TEMPORARY until Giulia can call a type parameter whose value only the run knows. A limit is an `Int` or a `Float64`.
+function _make_limit(::Type{T}, limit::Real)::Real where {T}
+    if T === Int
+        return Int(limit)
+    end
+    return Float64(limit)
+end
+
+# replaces ProjecturedKernel.ProjectionModule._scan_atomic!(p, doc, out) hash 2364fccd06c189ea
+# TEMPORARY until Giulia gives the names of the fields of a struct without its braces. This one takes them from the type of the value.
+function _scan_atomic!(p, doc, out)
+    intype = _dtype(doc)
+    outtype = _dtype(out)
+    bound_field = nothing
+    bound_type = nothing
+    value_field = nothing
+    value_checkpoint = nothing
+    retype = nothing
+    for fname in fieldnames(typeof(out))
+        val = peek(getfield(out, fname))
+        if (val isa Bound)
+            bound_field = val.input
+            bound_type = val.type
+            value_field = fname
+            value_checkpoint = typeof(val.render)
+            retype = val.retype
+            setproperty!(out, fname, val.render)
+        elseif (val isa Union{Collection,Project})
+            error("ProjectionTemplate: node markers are not yet supported (leaf-only)")
+        end
+    end
+    return AtomicWiring(intype, outtype, bound_field, bound_type, value_field, value_checkpoint, retype)
+end
+
+# replaces ProjecturedKernel.EditorModule._compute_frame_part_measures(stages::_FrameStages) hash d919cbecdc885f47
+# TEMPORARY until Giulia has a pair with a tuple whose type only the run knows. The Julia text subtracts with `max.(0, whole .- part)`, and here each of the six counts has a term, so the type of the tuple is exact.
+function _compute_frame_part_measures(stages::_FrameStages)
+    seconds(part) = stages.part_seconds[_get_measured_part_index(part)]
+    counts(part) = stages.part_counts[_get_measured_part_index(part)]
+    subtract(whole::NTuple{6,Int}, part::NTuple{6,Int}) = (max(0, whole[1] - part[1]), max(0, whole[2] - part[2]),
+        max(0, whole[3] - part[3]), max(0, whole[4] - part[4]), max(0, whole[5] - part[5]), max(0, whole[6] - part[6]))
+    reader = (max(0.0, seconds(:read) - seconds(:input)), subtract(counts(:read), counts(:input)))
+    print = (max(0.0, seconds(:print) - seconds(:paint)), subtract(counts(:print), counts(:paint)))
+    part_seconds = (:feed => seconds(:feed), :report => seconds(:report), :input => seconds(:input), :reader => first(reader),
+        :evaluate => seconds(:evaluate), :print => first(print), :paint => seconds(:paint))
+    part_counts = (:feed => counts(:feed), :report => counts(:report), :input => counts(:input), :reader => last(reader),
+        :evaluate => counts(:evaluate), :print => last(print), :paint => counts(:paint))
+    return (part_seconds, part_counts)
+end

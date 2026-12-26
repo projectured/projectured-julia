@@ -126,6 +126,15 @@ function is_before(one::String, other::String)::Bool
     return ncodeunits(one) < ncodeunits(other)
 end
 
+# `write(io, value)`, when only the types of the values say whether the value is a character.
+function write_open_value(io::A, value::B)::Int where {A, B}
+    return write(io, value)
+end
+
+function write_open_value(io::A, letter::Char)::Int where {A}
+    return write(io, string(letter))
+end
+
 # `Bool(value)`. The result type converts a number, and only 0 and 1 have a value of `Bool`.
 function convert_to_bool(value)::Bool
     return value
