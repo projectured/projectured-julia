@@ -42,7 +42,8 @@ end
 """
 The lines of the source that show that a definition ran. The code that a macro makes keeps the
 lines of the code that the macro quotes, so a line of quoted code runs at each use of the macro.
-Such a line counts only when the definition has no other one.
+Such a line counts only when the definition has no other one. The line that starts the definition counts only for a
+method in one line, because a load of the program runs it too.
 """
 function find_code_lines(definition::Definition)
     lines, quoted_lines = Set{Int}(definition.line), Set{Int}()
@@ -55,7 +56,8 @@ function find_code_lines(definition::Definition)
         return nothing
     end
     visit(definition.written, false)
-    return issubset(lines, quoted_lines) ? lines : setdiff(lines, quoted_lines)
+    issubset(lines, quoted_lines) || setdiff!(lines, quoted_lines)
+    return length(lines) > 1 ? delete!(lines, definition.line) : lines
 end
 
 """

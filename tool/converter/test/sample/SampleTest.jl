@@ -439,6 +439,15 @@ function test_forms()
         counter = SampleProgram.Counter(1, Int[]); SampleProgram.write_field!(counter, :count, 5)
         @test SampleProgram.read_field(counter, :count) == 5
     end
+    @testset "a type, keywords, a place and a rule as one value" begin
+        @test SampleProgram.change_record(SampleProgram.Note("a", 2), value -> value isa Int ? value + 1 : value) === SampleProgram.Note("a", 3)
+        @test SampleProgram.write_options(size = 3, name = "a") == "sized size=3;name=a;" && SampleProgram.write_options() == ""
+        @test occursin("SampleForms.jl:", SampleProgram.write_place())
+        @test SampleProgram.write_open_name(SampleProgram.get_mark) == "get_mark" && SampleProgram.write_open_name(SampleProgram.Box) == "Box"
+        @test SampleProgram.has_kind_text(:number) && !SampleProgram.has_kind_text(:text)
+        @test SampleProgram.write_kinds([:a, :b], Dict(:c => 4)) == "a, b a-2 4" && SampleProgram.write_short([1.5, 2.0]) == "[1.5, 2.0]"
+        @test SampleProgram.describe_part(Any["a", Any[1, "b"], 2.5]) == "(a + (1 + b) + 2.5)"
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end

@@ -80,6 +80,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
         converted[index] = convert_definition(names, test.definition)
     end
     program = ConvertedProgram(names, converted, reader.failures, part_name, uses)
+    part_name === nothing || part.run_list === nothing || stop_idle_methods!(program, read_method_list(rules.method_lists[part.run_list]))
     chosen = part_name === nothing ? converted : converted[find_test_part(program, part.tests)]
     return ConvertedProgram(names, chosen, [reader.failures; find_lost_names(names, converted, chosen)], part_name, uses)
 end
@@ -433,7 +434,8 @@ find_keyword_lists(signature) = Symbol[argument.args[1] for part in signature.ar
 """
 A keyword such as `options...` stands only behind a `;` in Giulia, and not in a closure. For each
 other use, the method starts with a tuple with names that has the keywords. A loop over `options`
-in Julia gives pairs, and one over a tuple with names gives values, so such a use has no form.
+in Julia gives pairs, and one over a tuple with names gives values. So a loop, or a call that gets
+`options` as one value, takes a value of the support type `KeywordPairs`, which gives the pairs.
 """
 function name_keyword_list!(c::Conversion, body, name::Symbol)
     is_direct(x) = get_head(x) === :parameters && Expr(:..., name) in x.args
@@ -451,11 +453,12 @@ function name_keyword_list!(c::Conversion, body, name::Symbol)
         return :other in uses ? :other : :tuple in uses ? :tuple : :direct in uses ? :direct : :none
     end
     use = find_use(body, false)
-    use === :other && add_reason!(c, :keyword_splat)
-    if use === :tuple
-        text = c.locals[name]
+    has_pairs = use === :other && has_support(c, "list_keywords") && !has_part(is_direct, body)
+    use === :other && !has_pairs && add_reason!(c, :keyword_splat)
+    if use === :tuple || has_pairs
+        text = string("(; ", c.locals[name], "...)")
         c.locals[name] = make_temporary!(c)
-        write_line!(c, string("    ", c.locals[name], " = (; ", text, "...)"))
+        write_line!(c, string("    ", c.locals[name], " = ", has_pairs ? string("list_keywords(", text, ")") : text))
     end
     return nothing
 end

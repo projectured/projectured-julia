@@ -129,10 +129,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # A macro has the answers of the place where the program loads it, and each method is there again after the reader.
         @test occursin("return \"none\"", get_sample(:get_early_sign).text) && occursin("return \"star\"", get_sample(:get_late_sign).text) && SampleProgram.get_sign_text(Val(:star)) == "star"
         @test occursin("return (x = x, y = 1)\n", get_sample(:make_corner).text) && occursin("return (left = x,)\n", get_sample(:make_left_corner).text) && occursin("apply_to_all(Returns(false), items)", get_sample(:list_answers).text)
-        # A keyword list in a closure or in a question stands in a tuple with names, and a loop over it has no form.
+        # A keyword list in a closure or in a question stands in a tuple with names. A loop over it takes a value of the support type, and the small library has none.
         @test occursin("options...)\n    temporary_1 = (; options...)\n", get_sample(:draw_known).text) && occursin("haskey(temporary_1, :size)", get_sample(:draw_known).text)
         @test occursin("    temporary_1 = (; options...)\n    return (() -> draw_text(text; temporary_1...))\n", get_sample(:draw_later).text)
-        @test occursin("return (; kind = \"title\", options...)\n", get_sample(:name_options).text) && get_kinds(get_sample(:list_options)) == [:keyword_splat]
+        @test occursin("return (; kind = \"title\", options...)\n", get_sample(:name_options).text)
+        @test occursin("    temporary_1 = list_keywords((; options...))\n", get_sample(:list_options).text)
         @test compute_method_slot("function count_others(first, others::Int...)") == "count_others(Any,Vararg{Int})" && compute_method_slot("function list(items...)") == "list(Vararg{Any})"
         @test is_accepted(get_sample(:measure_scaled))
         @test get_sample(:measure_scaled).definition.line == 27         # the line of the method, and not of its docstring
@@ -218,9 +219,15 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The tests of the part run in both languages, so they compare the results. Here are the texts of a few forms.
         refused = [converted.thing[2] for converted in COUNTED_FORMS.definitions if !is_accepted(converted)]
         # The small library has no dictionary, no set, no pair, no range, no `minimum`, no `haskey`, no `reverse`, no `findfirst`, no `lastindex`, no `eachindex` and no task.
-        @test refused == [:run_work_line, :convert, :list_sizes, :count_letters, :has_plain_fields, :make_table, :join_backwards_in_loop, :find_in_part, :list_numbers, :lastindex, :get_last_member, :has_only_numbers, :get_sides, :get_least, :take_box!, :find_moved_box, :add_moved_boxes!, :compute_outer_sides, :split_points, :PlaceNotes, :PlaceNotes, :make_typed_table, :set_part!, :drop_value,
+        @test refused == [:run_work_line, :convert, :list_sizes, :count_letters, :write_kinds, :write_short, :has_plain_fields, :make_table, :join_backwards_in_loop, :find_in_part, :list_numbers, :lastindex, :get_last_member, :has_only_numbers, :get_sides, :get_least, :take_box!, :find_moved_box, :add_moved_boxes!, :compute_outer_sides, :split_points, :PlaceNotes, :PlaceNotes, :make_typed_table, :set_part!, :drop_value,
             :measure_kinds, :collect_even_sides, :collect_numbers, :collect_kinds, :join_sides, :sum_counts, :indent_text, :underline_text, :print_shape_session,
-            :test_forms_functions_for_lists_and_pairs, :test_forms_local_functions_and_closures, :test_forms_sets_joined_lists_pairs_and_digits]
+            :test_forms_functions_for_lists_and_pairs, :test_forms_local_functions_and_closures, :test_forms_sets_joined_lists_pairs_and_digits, :test_forms_a_type_keywords_a_place_and_a_rule_as_one_value]
+        # The texts of the calls that take a type, keywords, a place and a rule as one value.
+        @test occursin("    temporary_1 = list_keywords((; options...))\n    return write_option_list(temporary_1)\n", get_sample(:write_options).text) && occursin("LineNumberNode(", get_sample(:write_place).text)
+        @test occursin("    temporary_1 = Val(kind)\n    return hasmethod(get_kind_text, Tuple{typeof(temporary_1)})\n", get_sample(:has_kind_text).text)
+        @test occursin("push!(temporary_1, change(getfield(record, name)))", convert_definition(SAMPLE.names, get_sample(:change_record).definition, Set([:type_call])).text)
+        @test occursin("    return make_from_list(temporary_2, temporary_1)\n", convert_definition(SAMPLE.names, get_sample(:change_record).definition, Set([:type_call])).text)
+        @test occursin("get_name_of(value)", convert_definition(SAMPLE.names, get_sample(:write_open_name).definition, Set([:open_name])).text) && occursin("nameof(value)", get_sample(:write_open_name).text)
         # A range is a value only in a library that has the type `UnitRange`.
         with_ranges = deepcopy(SMALL_LIBRARY); with_ranges.types["UnitRange"] = 1
         texts = Dict(converted.thing[2] => converted.text for converted in convert_program(SAMPLE_RULES, with_ranges, "forms").definitions if converted.thing !== nothing)
@@ -627,7 +634,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             write(joinpath(folder, "numbers"), "")
             write(joinpath(folder, "list.gl"), "function sum₁(items::Vector{Int})::Int\n    return 0\nend\n")
             library = add_support_files!(read_library_files(folder), SUPPORT_FOLDER)
-            @test !("sum" in library.support_names) && "count" in library.support_names && !occursin("function sum(", get_support_text(library))
+            @test !("sum" in library.support_names) && "count" in library.support_names && !occursin("function sum(items::Vector{Int})", get_support_text(library))
+            @test occursin("function sum(items::Vector{Any})", get_support_text(library))       # a list with other values has its own method
             # The types of a method decide.
             write(joinpath(folder, "list.gl"), "function floor₁(::Type{Int}, number::Float64)::Int\n    return 0\nend\n\nfunction filter₂(test::P, items::Vector{E})::Vector{E} where {P, E}\n    return items\nend\n")
             library = add_support_files!(read_library_files(folder), SUPPORT_FOLDER); text = get_support_text(library)
@@ -979,7 +987,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 388 | 340 | 87.6 % |", report)
+        @test occursin("| methods that a person wrote | 400 | 351 | 87.8 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
@@ -1079,13 +1087,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 388 && count_day(first_day, "").accepted == 340
+        @test count_day(first_day, "").methods == 400 && count_day(first_day, "").accepted == 351
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 388 | 388 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 400 | 400 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -1103,17 +1111,17 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 338 (87.1 %) | 340 (87.6 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 349 (87.2 %) | 351 (87.8 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
     @testset "the lists of methods" begin
-        # The coverage file has the paths of another folder. One line of each of two methods ran, and one method did not run.
+        # The coverage file has the paths of another folder. One line of each of two methods ran, and one method did not run. A load runs the first line of a method with more lines too.
         area, size, mixed = get_sample(:get_area, COUNTED_SAMPLE), get_sample(:get_label_size, COUNTED_SAMPLE), get_sample(:get_mixed, COUNTED_SAMPLE)
         mktempdir() do folder
             coverage = joinpath(folder, "run.info")
             write(coverage, string("SF:/another/folder/", relpath(area.definition.file, SAMPLE_RULES.root), "\nDA:", area.definition.line, ",2\nDA:", mixed.definition.line, ",0\nend_of_record\n",
-                "SF:/another/folder/", relpath(size.definition.file, SAMPLE_RULES.root), "\nDA:", size.definition.line, ",1\nend_of_record\n",
+                "SF:/another/folder/", relpath(size.definition.file, SAMPLE_RULES.root), "\nDA:", size.definition.line + 2, ",1\nend_of_record\n",
                 "SF:/another/folder/OtherProgram.jl\nDA:", mixed.definition.line, ",5\nend_of_record\n"))
             names = find_run_methods(COUNTED_SAMPLE, coverage)
             @test sort(names) == ["SampleProgram.get_area(box::Box)", "SampleProgram.get_label_size(label::Label)"]
@@ -1122,8 +1130,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test read_method_list(list) == names
             # The code that a macro makes runs with the lines of the quoted code, so only another line shows that the method ran.
             adder = get_sample(:make_adder, COUNTED_SAMPLE).definition
-            @test sort!(collect(find_code_lines(adder))) == adder.line .+ [0, 1, 2, 6]
-            for (place, count) in (0 => 1, 1 => 1, 3 => 0, 4 => 0, 6 => 1)
+            @test sort!(collect(find_code_lines(adder))) == adder.line .+ [1, 2, 6]
+            for (place, count) in (0 => 0, 1 => 1, 3 => 0, 4 => 0, 6 => 1)
                 write(coverage, string("SF:/another/folder/", relpath(adder.file, SAMPLE_RULES.root), "\nDA:", adder.line + place, ",1\nend_of_record\n"))
                 @test length(find_run_methods(COUNTED_SAMPLE, coverage)) == count
             end
@@ -1187,7 +1195,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (39, 39, 254, 254)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (40, 40, 260, 260)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)

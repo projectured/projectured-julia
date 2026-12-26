@@ -10,22 +10,25 @@ definition that they reach.
   does not have them in its own list.
 - `julia_tests`: the names of the test functions that ask about Julia itself. The converter does not
   take them, and the report names them.
+- `run_list`: the name of a list in `method_lists` of the rules, or `nothing`. With a list, each other method of the
+  part only stops, as [`StoppingMethod.jl`](StoppingMethod.jl) says. So Giulia checks only what the runs of the list need.
 """
 struct ProgramPart
     tests::Vector{Symbol}
     packages::Vector{Module}
     entries::Vector{String}
     julia_tests::Vector{Symbol}
+    run_list::Union{String, Nothing}
 end
 
-ProgramPart(tests, packages, entries; julia_tests = Symbol[]) = ProgramPart(tests, packages, entries, julia_tests)
+ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing) = ProgramPart(tests, packages, entries, julia_tests, run_list)
 
 """
 The function of a program that makes a value of a struct from a list, for
 [`ListConstructor.jl`](ListConstructor.jl).
 
 - `owner`, `name`: the function. The rules define it without a method, because the program does not have it.
-- `supertype`: each struct of the program below this type gets a method.
+- `supertype`: each struct of the program below this type gets a method. A union stands for more than one type.
 - `count_parameters`: gives the number of the type parameters that the constructors of a struct
   take in braces. They are the first ones in the head of the struct.
 """

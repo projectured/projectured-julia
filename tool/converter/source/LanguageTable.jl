@@ -80,6 +80,8 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
     :open_field_name => ReasonRow("the name of a field that is a value with an open type", "D"),
     :tuple_order => ReasonRow("a comparison of two tuples with `<`", "operations"),
+    :open_name => ReasonRow("`nameof` of a value with an open type", "operations"),
+    :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
@@ -159,6 +161,8 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^field \S+ needs " => :converted_value,
     r"^`[*^]` needs .*, it gets (String|Char)" => :text_operation,
     r"^`<` needs two numbers, it gets Tuple" => :tuple_order,
+    r"^`nameof` needs a type, " => :open_name,
+    r"^a call needs a function, \S+ gives (Type|DataType)" => :type_call,
     TUPLE_ITEM_MESSAGE => :tuple_in_list,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
@@ -168,7 +172,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
-    :open_field_name => :exact_field_name)
+    :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call)
 
 "The form in which each branch of a conditional has a variable of its own for the variable `name`."
 make_branch_form(name) = Symbol("a variable in each branch for ", name)

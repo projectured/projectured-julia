@@ -164,7 +164,7 @@ end
 
 """
 The types of the arguments of the method whose head goes on with `text` behind its name. A type parameter counts as
-its limit. A type has no types in braces here, but `Type{Int}` keeps the type that it names.
+its limit. A type has no types in braces here, but `Type{Int}` and `Vector{Int}` keep the type that they name.
 """
 function read_argument_types(text::AbstractString)
     limits = Dict{String, String}()
@@ -179,7 +179,7 @@ function read_argument_types(text::AbstractString)
         type = get(limits, type, type)
         union = match(r"^Union\{(.*)\}$", type)
         return map(union === nothing ? [type] : split_types(union[1])) do part
-            named = match(r"^Type\{([^<{]+)\}$", part)
+            named = match(r"^(?:Type|Vector)\{([^<{]+)\}$", part)
             named === nothing || haskey(limits, named[1]) ? String(match(r"^[^{]*", part).match) : String(part)
         end
     end
@@ -187,5 +187,8 @@ end
 
 "Whether a method with the types `old` takes each value that a method with the types `new` takes."
 takes_types(old, new) = length(old) == length(new) && all(zip(old, new)) do (wide, narrow)
-    all(name -> any(other -> other == "Any" || other == name || other == "AbstractVector" && name == "Vector" || other == "Type" && startswith(name, "Type{"), wide), narrow)
+    all(narrow) do name
+        plain = first(split(name, '{'))
+        return any(other -> other in ("Any", name, plain) || other == "AbstractVector" && plain == "Vector", wide)
+    end
 end

@@ -1,7 +1,7 @@
 # The JSON window runs in Giulia
 
-Status: APPROVED by the user on 2026-12-25, with the seven proposals of section 5. Steps 1, 2 and 4 are done on the local
-branch `json-window`. The code of step 3 is done too, and its new count comes next. A land and a push need their own word of the user.
+Status: APPROVED by the user on 2026-12-25, with the seven proposals of section 5. Steps 1 to 4 are done on the local
+branch `json-window`, and step 5 is at work.
 
 ## 1. The goal
 
@@ -85,7 +85,7 @@ numbers, size, compilation speed, peak memory in compile, runtime, running speed
   enumerations as numbers.
   *Done when* a small Julia program opens a window, draws, sends one event of each kind through the queue of SDL and reads
   it. The converted program must give the same bytes and the same events.
-- [ ] **Step 3: the methods of the backend that only wait for C.** *Needs step 2.*
+- [x] **Step 3: the methods of the backend that only wait for C** (2026-12-26, section 9). *Needs step 2.*
   These are the 25 methods, and the replacements for the counters of time and memory, for `methods` and `which`, for the
   log lines, and for the six constants that change.
   *Done when* Giulia accepts them, and a new count replaces the tables of section 2.
@@ -234,7 +234,18 @@ its replacement gets the names from the converter. `_is_hashed_faithfully` and t
 **Functions of Julia** that the library does not have yet: `round(x; digits)`, `~`, `zeros`, `fill`, `isfinite`, `filter` of a list, `floor(Int32, x)`,
 `ceil(Int32, x)` and `typemax(UInt32)`. A test compares each one with Julia. The rounding is equal for 3,000,000 random numbers.
 
-COUNT_HERE
+**The new count** (2026-12-26, json-window e32fd0f9d, Giulia 6c73b2d24 from section 11). The smallest window has 634 methods that the key press does not have. The list of
+section 2 had 622, before the merge with newer sources of the editor.
+
+| | Before, 2026-12-25 | Now |
+|---|---:|---:|
+| methods that only the window needs | 622 | 634 |
+| the table of the converter accepts | not counted | 619 |
+| Giulia takes them | 379 | 610 |
+| refused | 243 | 24 |
+
+One more method has no answer. Of the 24, four read the colors of the system with `ENV` and processes, which the first window does not do (section 5). Four belong to the workload for the precompile of Julia,
+which no user of the window calls. The other 16 wait for small forms of the converter, such as `append!` with one element, `first` of a dictionary and `join` of symbols.
 
 **Decisions of the assistant in this step:**
 

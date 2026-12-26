@@ -2,15 +2,21 @@
 # blocks each test that can reach it, also when no run of the test calls it. For a run of a program, each
 # such method can get a body that stops with an error, and the error names the method. A constant gets the
 # value that Julia computed. The report still counts the method as refused.
+#
+# A part of a program can also have a list of the methods that its runs call in Julia. Then each other method
+# of the part has such a body too, and the part does not reach what only this method needs.
 
 "The form of a method whose body only stops, because Giulia does not take its own body."
 const STOPPING_BODY = :stopping_body
 
-"The definition `index` with a body that only stops, or `nothing` when it is no method, a test, or a method whose head Giulia does not take."
-function write_stopping_method(program::ConvertedProgram, index::Int)
+"""
+The definition `index` with a body that only stops, or `nothing` when it is no method, a test, a function that starts the
+program, or a method whose head Giulia does not take. The error has the text `cause` and then the name of the method.
+"""
+function write_stopping_method(program::ConvertedProgram, index::Int, cause::String = "the program has no text for ")
     names = program.names; old = program.definitions[index]; definition = old.definition
-    definition.kind === :method && old.thing !== nothing && !(STOPPING_BODY in old.forms) && !haskey(names.tests, old.thing) || return nothing
-    text = string("the program has no text for ", get_definition_name(names, definition, old.thing))
+    definition.kind === :method && old.thing !== nothing && !(STOPPING_BODY in old.forms) && !haskey(names.tests, old.thing) && !(old.thing in names.starts) || return nothing
+    text = string(cause, get_definition_name(names, definition, old.thing))
     body = Expr(:block, Expr(:call, GlobalRef(Base, :error), text))
     form = Expr(definition.form.head, definition.form.args[1], body)
     new = convert_definition(names, Definition(definition.kind, definition.owner, definition.file, definition.line, definition.written, form, definition.macro_name), Set([:result_type, STOPPING_BODY]))
@@ -40,6 +46,20 @@ end
 function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
     for (index, converted) in enumerate(program.definitions)
         is_accepted(converted) || stop_method!(answer, program, index, GiuliaVerdict(:refused, join(sort!([get_reason_text(reason) for reason in keys(converted.reasons)]), "; ")))
+    end
+    return nothing
+end
+
+"""
+Give each method that a person wrote and that is not in the list `run_methods` a body that only stops. The error of such
+a body says that the list does not have the method, so a run that calls it shows what the list lacks.
+"""
+function stop_idle_methods!(program::ConvertedProgram, run_methods::Vector{String})
+    in_list = Set(run_methods)
+    for (index, name) in collect_definition_names(program)
+        name in in_list && continue
+        stopping = write_stopping_method(program, index, "the list of the methods that run does not have ")
+        stopping === nothing || (program.definitions[index] = stopping)
     end
     return nothing
 end

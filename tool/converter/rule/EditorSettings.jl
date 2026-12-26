@@ -29,6 +29,7 @@ editor does. `make_schema_type` has a method for each document with such a param
 """
 function count_schema_parameters(type)
     documents = ProjecturedKernel.DocumentModule
+    type <: documents.Document || return 0                          # an event or a gesture
     documents.get_document_family(type) === type && return 0        # a document without a schema
     count = length(Base.unwrap_unionall(type).parameters)
     type === documents.get_document_native_type(type) || (count -= fieldcount(type))
@@ -53,7 +54,8 @@ function make_editor_rules(name::String, modules, entries, find_area; replacemen
         has_one_thread = true, # all tasks of a program run on one thread in Giulia
         foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
         type_functions = Function[documents._get_cell_layout_value_type],
-        list_constructor = ListConstructor(documents, :make_from_values, documents.Document, count_schema_parameters),
+        # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
+        list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture}, count_schema_parameters),
         method_questions = make_method_questions(),
         fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, ProjecturedPlatform.StyleModule.TablePalette, Vector{ProjecturedKernel.GestureBindingModule.GestureBinding}],
         # Each search for a font reads these two lists, and one draw of the JSON example searches about 1,000 times.

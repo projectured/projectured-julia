@@ -141,6 +141,48 @@ function flip_bits(bits::T)::T where {T}
     return T(0) - bits - T(1)
 end
 
+# `nameof(value)` of a value with an open type, which is a function or a type.
+function get_name_of(value::Function)::Symbol
+    return Symbol(string(value))
+end
+
+function get_name_of(value::Type)::Symbol
+    return nameof(value)
+end
+
+# The keywords `options...` of a method as one value, in the order of the call. A loop gives a pair of the name and the value for each one, as `Base.Pairs` does.
+struct KeywordPairs <: AbstractDict{Symbol, Any}
+    names::Vector{Symbol}
+    values::Vector{Any}
+end
+
+function list_keywords(options::NamedTuple)::KeywordPairs
+    names = Symbol[]
+    values = Any[]
+    for name in keys(options)
+        push!(names, name)
+        push!(values, getfield(options, name))
+    end
+    return KeywordPairs(names, values)
+end
+
+function Base.length(options::KeywordPairs)::Int
+    return length(options.names)
+end
+
+function Base.iterate(options::KeywordPairs, place::Int = 1)
+    if place > length(options.names)
+        return nothing
+    end
+    return (options.names[place] => options.values[place], place + 1)
+end
+
+# The place of a macro call in the source. A macro gives it to a check, whose error names it.
+struct LineNumberNode
+    line::Int
+    file::Union{Symbol, Nothing}
+end
+
 # `Returns(value)`: the function that gives this value for each argument. A call of a value has no keywords in Giulia.
 # No empty line stands between the two definitions, so the converter takes them as one.
 struct Returns{T} <: Function

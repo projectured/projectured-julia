@@ -253,6 +253,9 @@ function find_global(c::Conversion, x)
     return nothing
 end
 
+"Whether `test` is true for a piece of code or for a part of it."
+has_part(test, x) = test(x) || x isa Expr && any(part -> has_part(test, part), x.args)
+
 mentions_name(x, names) = x isa Symbol ? x in names : x isa Expr && any(part -> mentions_name(part, names), x.args)
 
 "The count of the places of the name `name` in the code `x`."

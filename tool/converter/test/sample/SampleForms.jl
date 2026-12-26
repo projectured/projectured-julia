@@ -931,10 +931,43 @@ function copy_record(record::Record)
     return (record isa Bundle ? base{type.parameters[1]} : base)(values...)
 end
 
+"A record whose fields have the values that `change` gives."
+function change_record(record::Record, change)
+    type = typeof(record)
+    return type((change(getfield(record, name)) for name in fieldnames(type))...)
+end
+
 make_filled(kind::Type, type::Type, value) = kind{type}(value)
 fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)
 
 make_new_value(::Type{T}) where {T} = T()
+
+# ── values that a function takes as one value ──
+
+"The keywords of a call as one value."
+write_options(; options...) = write_option_list(options)
+function write_option_list(options)
+    text = haskey(options, :size) ? "sized " : ""
+    for (name, value) in options
+        text = string(text, name, "=", value, ";")
+    end
+    return text
+end
+
+"Gives the place of its call."
+macro get_place()
+    return QuoteNode(__source__)
+end
+describe_place(place) = string(place.file, ":", place.line)
+write_place() = describe_place(@get_place)
+
+write_open_name(value) = string(nameof(value))
+get_kind_text(::Val{:number}) = "a number"
+has_kind_text(kind::Symbol) = hasmethod(get_kind_text, Tuple{Val{kind}})
+write_kinds(kinds::Vector{Symbol}, counts::Dict{Symbol, Int}) = string(join(kinds, ", "), " ", join((:a, 2), "-"), " ", last(first(counts)))
+write_short(values) = sprint(show, values; context = :compact => true)
+describe_part(parts::Vector{Any}) = string("(", join((describe_part(part) for part in parts), " + "), ")")
+describe_part(part) = part
 
 # ── questions for a method, and functions of the language as values ──
 

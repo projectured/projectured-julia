@@ -106,6 +106,9 @@ function write_character!(c::Conversion, letter::Char)
 end
 
 function write_quoted!(c::Conversion, value)
+    # A place in the source, which a macro of the program gives to a check.
+    value isa LineNumberNode && has_support(c, "LineNumberNode") &&
+        return write_value!(c, Expr(:support, "LineNumberNode", value.line, QuoteNode(Symbol(get_source_path(c.names.rules, string(value.file))))))
     value isa Symbol || return value isa Union{Expr, QuoteNode, LineNumberNode} ? (add_reason!(c, :code_as_value); ":(a + b)") : write_literal!(c, value)
     text = string(value)
     occursin(r"^[A-Za-z_][A-Za-z0-9_]*!?$", text) && !(value in (:end, :begin, :if, :for, :function, :let, :struct, :while, :do, :try, :return, :module, :quote,
@@ -736,8 +739,20 @@ function write_new_type!(c::Conversion, x)
     return meaning !== nothing && meaning.value === typeof ? write_value!(c, x) : write_type!(c, x)
 end
 
-"The call of a value that is no function with a name, such as `action(x)` or `cell.compute(x)`."
+"""
+The text of a call of a value, such as a function in a variable or a type. A type that only the run knows makes its
+value with the constructor function of the rules ([`ListConstructor.jl`](ListConstructor.jl)), when the call has a list
+as in `T(values...)`. The method can call other values too, and most calls of a function have no list.
+"""
 function write_value_call!(c::Conversion, callee, arguments)
+    constructor = c.names.rules.list_constructor
+    if :type_call in c.forms && constructor !== nothing && any(argument -> get_head(argument) === :..., arguments) && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
+        is_list = length(arguments) == 1 && get_head(arguments[1]) === :...
+        items = is_list ? arguments[1].args[1] : nothing
+        list = !is_list ? Expr(:ref, :Any, arguments...) : Expr(:typed_comprehension, GlobalRef(Core, :Any), get_head(items) === :generator ? items :
+            (item = find_free_name(:item, items, ()); Expr(:generator, item, Expr(:(=), item, items))))
+        return write_value!(c, Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list))
+    end
     any(argument -> get_head(argument) in (:parameters, :kw), arguments) && add_reason!(c, :call_of_value)
     return write_arguments!(c, arguments; callee)
 end
@@ -817,9 +832,9 @@ function write_fold(c::Conversion, combine, items, start, is_from_right::Bool)
     return Expr(:let, bindings, Expr(:block, Expr(:while, Expr(:call, >, place, 0), step), result))
 end
 
-"The argument `context = :limit => true` of a `repr` with an `IOContext`, which Giulia needs there. Julia makes the same one from the pair."
-function write_repr_context(argument)
-    get_head(argument) === :parameters && return Expr(:parameters, map(write_repr_context, argument.args)...)
+"The argument `context = :limit => true` of a `repr` or a `sprint` with an `IOContext`, which Giulia needs there. Julia makes the same one from the pair."
+function write_output_context(argument)
+    get_head(argument) === :parameters && return Expr(:parameters, map(write_output_context, argument.args)...)
     get_head(argument) === :kw && argument.args[1] === :context && is_pair(argument.args[2]) || return argument
     return Expr(:kw, :context, Expr(:call, IOContext, Expr(:call, IOBuffer), argument.args[2]))
 end
@@ -850,6 +865,12 @@ end
 "Whether `x` is the rule `value for item in items`, with one loop and no condition."
 is_simple_generator(x) = get_head(x) === :generator && length(x.args) == 2 && get_head(x.args[2]) === :(=)
 
+"The rule in a `join(value for item in items, \", \")` as a list of texts, as `join` prints each value. The type of the values is then no question."
+function write_joined_texts(c::Conversion, x)
+    get_head(x) === :generator && find_element_type(c.names, x) !== String || return x
+    return Expr(:typed_comprehension, GlobalRef(Core, :String), Expr(:generator, Expr(:call, GlobalRef(Base, :string), x.args[1]), x.args[2:end]...))
+end
+
 "Whether a method of the library takes this count of values."
 takes_values(c::Conversion, thing, count::Int) =
     (found = get(c.names.library.functions, string(thing[2]), nothing); found !== nothing && count in found.counts)
@@ -864,6 +885,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     meaning.value in READING_FUNCTIONS && (arguments = map(argument -> copy_view(c, argument), arguments))
     value, thing = meaning.value, meaning.thing
     has_splat = any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
+    value === join && !has_splat && !isempty(arguments) && (arguments = Any[write_joined_texts(c, arguments[1]); arguments[2:end]])
     if value in ITERATING_FUNCTIONS && !has_splat && !isempty(arguments)
         has_generator = get_head(arguments[end]) === :generator
         if value in (any, all) && length(arguments) == 1 && is_simple_generator(arguments[1])
@@ -884,7 +906,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     fold === nothing || return write_value!(c, fold)
     list_call = write_list_call!(c, value, arguments)
     list_call === nothing || return list_call
-    value === repr && (arguments = map(write_repr_context, arguments))
+    value in (repr, sprint) && (arguments = map(write_output_context, arguments))
     if value in (===, !==, ==, !=) && length(arguments) == 2 && all(part -> is_typename_call(c, part), arguments)
         left, right = map(part -> write_plain_type!(c, part.args[2]), arguments)
         return string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")")
@@ -896,6 +918,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string(Base.invokelatest(value))
     elseif value === round && length(arguments) == 2 && has_support(c, "round_to_digits") && is_digits_option(arguments)
         return write_value!(c, Expr(:support, "round_to_digits", arguments[2], arguments[1].args[1].args[2]))
+    elseif value === nameof && :open_name in c.forms && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
+        return write_value!(c, Expr(:support, "get_name_of", arguments[1]))
     elseif value === string && has_support(c, "write_in_base") && (number = find_number_options(arguments)) !== nothing
         return write_value!(c, Expr(:support, "write_in_base", number...))
     elseif value === (~) && length(arguments) == 1 && !has_splat && has_support(c, "flip_bits")
@@ -1014,10 +1038,15 @@ write_push!(c::Conversion, list::String, values) = foreach(value -> write_line!(
 
 is_pair(x) = get_head(x) === :call && length(x.args) == 3 && x.args[1] in (:(=>), GlobalRef(Base, :(=>)))
 
-"`hasmethod` asks for a method of a function of the program or of the library, with the types in the text."
+"""
+`hasmethod` asks for a method of a function of the program or of the library, with the types in the text. The type
+`Val{name}` of a variable `name` is the type of the value `Val(name)`.
+"""
 function write_method_question!(c::Conversion, callee, types)
     name = write_asked_function!(c, callee)
-    texts = [get_head(type) === :call ? write_value!(c, type) : write_type!(c, type) for type in types]
+    is_open_selector(type) = get_head(type) === :curly && length(type.args) == 2 && has_meaning(c, type.args[1], Val) && type.args[2] isa Symbol && haskey(c.locals, type.args[2])
+    texts = [is_open_selector(type) ? string("typeof(", keep_value!(c, write_value!(c, Expr(:call, type.args...))), ")") :
+        get_head(type) === :call ? write_value!(c, type) : write_type!(c, type) for type in types]
     return string("hasmethod(", name, ", Tuple{", join(texts, ", "), "})")
 end
 
