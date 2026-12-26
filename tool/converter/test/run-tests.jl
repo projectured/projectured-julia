@@ -999,7 +999,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test find_message_kind("`IOBuffer(text)`: `IOBuffer` takes no value yet; write `IOBuffer()` and then `write(io, text)`") === :library_type
         @test find_message_kind("the selection of setindex!(Atomic{#1}, #1) for a value of the type Any is not in the language yet: a later part of step 4 of a plan gives it") === :open_type_parameter
         @test find_message_kind("the value gives Tuple{Shape,Vector{Int}}, which is never a Tuple{Any,Vector{Any}}") === :converted_value
-        @test find_message_kind("write `object[index]` for `getindex`, and `object[index] = value` for `setindex!`") === :other_form
+        @test find_message_kind("`setindex!(get_shape(x), get_shape(…`: write `object[index]` for `getindex`, and `object[index] = value` for `setindex!`") === :other_form
         @test find_message_kind("another message") === nothing
         # An abstract type stands for a missing struct, and it has no fields. So the message says only that the struct is not there.
         says_missing(message) = occursin(NEED_MESSAGES, message)
