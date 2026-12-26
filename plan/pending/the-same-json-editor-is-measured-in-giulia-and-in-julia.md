@@ -346,7 +346,7 @@ Each row ran one time, or 3 to 10 times for a start, a key and an edit of an ope
 | one full draw, with the walk | 12.5 ms | 12.5 ms | 3.9 ms, the package | 3.2 | 1 | **no** |
 | one full draw without the walk | 10.3 ms | 10.1 ms | 3.7 ms, the package | 2.8 | 1 | **no** |
 | 1,000 keys, instructions, with the walks | 64.5 G | 65.3 G | 10.2 G, the package | 6.3 | 1 | **no** |
-| 1,000 keys without the walks, instructions | 9.2 G | 9.2 G | 3.6 G, the package | 2.6 | 1 | **no** |
+| 1,000 keys without the walks, instructions | 9.0 G | | 3.7 G, the package | 2.5 | 1 | **no** |
 | memory after the first picture | 51 MB | 51 MB | 185 MB | 0.27 | 1 | yes |
 | the largest memory of the run | 271 MB | 272 MB | 224 MB | 1.2 | 1 | **no** |
 
@@ -373,13 +373,15 @@ The first three rows are the middle of two runs with fixed addresses in memory (
 | one key press without the walk | 0.49 ms | 0.43 ms | 0.48 ms | 0.45 ms | 0.23 ms |
 | one full draw without the walk | 9.9 ms | 9.5 ms | 8.4 ms | 8.1 ms | 3.7 ms |
 | the walk alone | 2.57 ms | 0.59 ms | 2.45 ms | 0.58 ms | 0.26 ms |
-| 1,000 keys without the walks, instructions, fixed addresses | 9.18 G | 8.80 G | 9.71 G | 9.29 G | 3.56 G, and 3.91 G with the text of "Field" |
-| the same, the addresses of each run, the least and the most of eight | 9.14, 9.48 G | 8.55, 9.03 G | 9.43, 9.98 G | 9.13, 9.41 G | |
+| 1,000 keys without the walks, instructions, fixed addresses | 8.99 G | 8.83 G | 9.56 G | 9.30 G | 3.66 G, and 3.69 G with the text of "Field" |
+| the same with the first form of this row, the addresses of each run, the least and the most of eight | 9.14, 9.48 G | 8.55, 9.03 G | 9.43, 9.98 G | 9.13, 9.41 G | |
 | the first key after the start, with the walk | 4.2 ms | 1.7 ms | 4.3 ms | 1.9 ms | 1.2 ms |
 | start to the first picture | 53 ms | 51 ms | 34 ms | 32 ms | 76 ms |
 
-- **The field read makes a draw 15 % faster, and leaves a key as it is.** An earlier run gave 0.53 ms for a key, and this was noise. The keys need about 5 % more instructions with this text in Giulia, and 10 % more in Julia. So the
-  text has more work for a key, and the part of Giulia alone is not the cause.
+- **The field read makes a draw 15 % faster, and leaves the time of a key as it is.** An earlier run gave 0.53 ms for a key, and this was noise. In Giulia the keys need about 5 % more instructions with this text, and in Julia the same
+  number. The cause is not known. "Giulia converter 2" repaired one part of it: `collect` of a file that only Giulia gets had no result type. Its own count, with other addresses, gives 3 % less for the new text.
+- **The walk behind each key.** The first form of this row took walks of one picture away from keys that change the picture. So the row rose when the walk got cheaper: 9.71 G for "Field", and 3.91 G for the same text in Julia.
+  From these numbers I first concluded that the text has more work for a key, and this was wrong. Now each key has one more walk directly behind it. The walk is 6.3 G of the 10.0 G of Julia, and 55.6 G of the 64.6 G of Giulia.
 - **The addresses of a run change its instructions by up to 6 %**, as eight runs of each program show. "Giulia type parameters" found one cause, a small table of types that uses addresses. So a comparison of two versions needs fixed addresses.
 
 **The sizes in Julia** for the final text are 148 MB for the smallest executable with its image, 317 MB for its folder, 177 MB for the folder without the compiler of Julia, and 65 MB for the archive. They are equal

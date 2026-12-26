@@ -54,7 +54,7 @@ An agent gets a new place for its work, makes a real commit of the editor with o
   again. The larger change also changes two structs and leaves errors, so Giulia checks 1,450 functions again and looks for each function that can not run.
 - **The memory is a peak.** The process that holds the program gives most of it back after one second without a request: 1,458 MB become 399 MB. With 3 s before each edit, the peak was
   2,170 MB, and 748 MB stayed between two edits. In Julia, no process stays between two edits.
-- **One run is not exact.** The run with the pauses needed 7.5 s for the smaller change, without the pauses.
+- **One run is not exact.** In a second run, the smaller change needed 7.5 s in place of 10.2 s.
 
 **Two agents at the same time**, one change each, with 4 cores for each agent:
 
@@ -112,7 +112,7 @@ Giulia makes machine code for all 13,311 functions of the program. Julia makes i
 | --- | --- | --- | --- |
 | one key press, the middle one of 1,000 | 0.49 ms | 0.23 ms | 2.1 |
 | one full draw | 9.9 ms | 3.7 ms | 2.7 |
-| 1,000 keys, instructions | 9.2 G | 3.6 G | 2.6 |
+| 1,000 keys, instructions | 9.0 G | 3.7 G | 2.5 |
 
 A cell computes its value only when something reads it, so the measure reads the whole picture after each key. These rows are without the time of this read. The main cause of the difference is that
 the code of Giulia finds types, fields and methods in the run, 289,000 times in one draw. Julia makes code for the exact types of the arguments, and does it 40,000 times.
