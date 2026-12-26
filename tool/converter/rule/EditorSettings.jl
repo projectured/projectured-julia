@@ -58,18 +58,18 @@ function make_kernel_rules(name::String, modules, entries, find_area; replacemen
         # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
         list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture}, count_schema_parameters),
         method_questions = make_method_questions(),
-        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, Vector{ProjecturedKernel.GestureBindingModule.GestureBinding}, fixed_types...],
+        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, Vector{ProjecturedKernel.GestureBindingModule.GestureBinding}, fixed_types...],
         # Each frame reads the names of its measures.
         start_constants = [make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES), start_constants...],
         macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type], options...)
 end
 
 "The rules of a program with the kernel and the platform of the editor, with the arguments of `make_kernel_rules`."
-function make_editor_rules(name::String, modules, entries, find_area; options...)
+function make_editor_rules(name::String, modules, entries, find_area; start_constants = [], options...)
     styles = ProjecturedPlatform.StyleModule
     return make_kernel_rules(name, modules, entries, find_area;
         foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
         fixed_types = Type[styles.TablePalette],
         # Each search for a font reads these two lists, and one draw of the JSON example searches about 1,000 times.
-        start_constants = [make_start_constant(styles, :_FONT_FACES), make_start_constant(styles, :_FONT_FACE_PATHS)], options...)
+        start_constants = [make_start_constant(styles, :_FONT_FACES), make_start_constant(styles, :_FONT_FACE_PATHS), start_constants...], options...)
 end
