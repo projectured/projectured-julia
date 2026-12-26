@@ -1,0 +1,19 @@
+diff --git a/source/platform/projection/higherorder/ReferenceDispatching.jl b/source/platform/projection/higherorder/ReferenceDispatching.jl
+index 4901950b1..a055a10e3 100644
+--- a/source/platform/projection/higherorder/ReferenceDispatching.jl
++++ b/source/platform/projection/higherorder/ReferenceDispatching.jl
+@@ -57,7 +57,13 @@ ReferenceDispatchingProjection(default, pairs::Pair...) =
+     ReferenceDispatchingProjection(default, collect(Pair{Any, Projection}, pairs), nothing, false, nothing)
+ 
+ ReferenceDispatchingProjection(f::Function; reads_context::Bool = false, applies = nothing, default = nothing) =
+-    ReferenceDispatchingProjection(default, Pair{Any, Projection}[], f, reads_context, applies)
++    _make_reference_dispatching(default, f, reads_context, applies)
++
++# A dispatch by a function has no pair.
++function _make_reference_dispatching(default, f, reads_context, applies)
++    dispatch = Pair{Any, Projection}[]
++    return ReferenceDispatchingProjection(default, dispatch, f, reads_context, applies)
++end
+ 
+ # ── Projection interface ──────────────────────────────────────────────────
+ 

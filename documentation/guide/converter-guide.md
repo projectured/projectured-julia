@@ -921,6 +921,29 @@ does not take the whole program yet. Four things differ:
 draws again. It prints the times, the number of the values in the picture, the text of the document, and a number computed from all plain values of
 the picture. Two runs with the same number have the same picture.
 
+## Compare the program with Julia
+
+Three commands measure the program "key press", two in Julia and one in Giulia. The plan
+[the same JSON editor is measured in Giulia and in Julia](../../plan/pending/the-same-json-editor-is-measured-in-giulia-and-in-julia.md)
+says what each number means and why.
+
+```bash
+julia --startup-file=no tool/converter/measure-editor.jl <folder> --text=<folder of the converted text> --quick
+julia --startup-file=no tool/converter/measure-cycle.jl <folder> --texts=<folder of the texts of each state>
+julia --startup-file=no tool/converter/measure-giulia.jl <folder> --giulia=../giulia/giulia --text=<folder of the converted text> --julia=<rows.tsv of the first command>
+```
+
+The first one measures the size, the compile, the start, the speed, the memory and the tests, for the converted text and for the original packages. It writes no
+number when the two give another document or another picture. The second one measures the cycle of an agent: a new place for the work, a real commit of the editor
+that comes with one mistake, its repair, three small rounds, and all tests at the end. The third one does the same edits, tests and cycles in Giulia, and writes
+the table with both languages. It sends the definitions that changed, as an agent does. The head of each file names the options.
+
+Run each command in a job of 12 GB with 8 processors. The server of Giulia looks for free memory when little memory of the job is left, so a smaller limit
+changes its times. Each table names the limit.
+
+Each result after a change comes from a new process, because only a new process always gives the result of the changed text. The rows of an open session with Revise
+stand in the table "Without a guarantee".
+
 ## Use it for another program
 
 The folder `source/` is the general program, and it names no program that it reads. The

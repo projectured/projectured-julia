@@ -1,0 +1,13 @@
+diff --git a/source/kernel/selection/SelectionDefaults.jl b/source/kernel/selection/SelectionDefaults.jl
+index 43317c478..3b394c626 100644
+--- a/source/kernel/selection/SelectionDefaults.jl
++++ b/source/kernel/selection/SelectionDefaults.jl
+@@ -212,7 +212,7 @@ end
+ # suffix into the matching child's selection, descending one navigation step per
+ # level.
+ function _set_selection_walk!(document, path)
+-    hasfield(typeof(document), :selection) && _write_selection_field!(document)
++    hasfield(typeof(document), :selection) && _write_selection_field!(document, path)
+     path isa ConcreteReference || return
+     # Descend into the routed child and write the remaining tail there.
+     child = _selection_child(document, path)

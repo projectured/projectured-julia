@@ -1,0 +1,20 @@
+diff --git a/source/kernel/cell/ReactiveCell.jl b/source/kernel/cell/ReactiveCell.jl
+index b2ac6c1d4..38e79a8a5 100644
+--- a/source/kernel/cell/ReactiveCell.jl
++++ b/source/kernel/cell/ReactiveCell.jl
+@@ -149,8 +149,13 @@ end
+ @inline function _record_dependency!(@nospecialize(observer::ReactiveCell), @nospecialize(c::ReactiveCell))
+     deps = _get_dependencies!(observer)
+     n = length(deps)
+-    n > 0 && (@inbounds deps[n]).cell === c && return nothing
+-    push!(deps, _Dependency(c, _register_dependent!(c, observer)))
++    if n > 0
++        # A second read in a row needs no entry.
++        last_read = @inbounds deps[n]
++        last_read.cell === c && return nothing
++    end
++    place = _register_dependent!(c, observer)
++    push!(deps, _Dependency(c, place))
+     nothing
+ end
+ 

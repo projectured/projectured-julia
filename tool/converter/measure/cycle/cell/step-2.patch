@@ -1,0 +1,13 @@
+diff --git a/source/kernel/cell/ReactiveCell.jl b/source/kernel/cell/ReactiveCell.jl
+index c7209f08d..b2ac6c1d4 100644
+--- a/source/kernel/cell/ReactiveCell.jl
++++ b/source/kernel/cell/ReactiveCell.jl
+@@ -799,7 +799,7 @@ function _detach_upstream!(c::ReactiveCell)
+     deps = c.dependencies
+     deps === nothing && return
+     for dependency in deps
+-        _remove_dependent!(dependency.cell::ReactiveCell, c)
++        _remove_dependent!(dependency.cell::ReactiveCell, dependency.place, c)
+     end
+     empty!(deps)
+ end
