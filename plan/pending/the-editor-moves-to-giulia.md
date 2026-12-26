@@ -1740,7 +1740,7 @@ again, and the tests of the key press say whether Giulia runs it.
 | `copy_document_fields`, `copy_fields_by_kind`, `_with_path_cells`, and the generated `make_from_values` | a call of a type that only the run knows (step 4.5 of the plan of the types) |
 | `make_typed_list` (3 methods), `_wrap_list_value`, `_wrap_list_value_of`, `_wrap_list_value_of_kind` | the same |
 | `make_typed_cell` (3 methods), `_wrap_placeholder`, `copy_document` of a cell and of a `CellVector` | a type `K{V}` whose name `K` only the run knows |
-| `_apply_schema_parameters` and `make_schema_type` (5 methods) | way A or way B of the comparison below |
+| `_apply_schema_parameters` and `make_schema_type` (5 methods) | way B of the comparison below, which is on a branch |
 | `_scan_atomic!` | the names of the fields of a type without its braces: `fieldnames(Page)` for `Page{T}` |
 | `_admit_constructed_value!`, `_convert_losslessly` | a `convert` to a type that only the run knows |
 | `get_stored_value` | a `map` whose result has such a type |
