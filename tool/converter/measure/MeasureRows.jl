@@ -196,6 +196,10 @@ The rows of the speed. The first 1,000 keys of each process do not count.
 A key and a draw end with a walk that reads each cell of the picture, because a cell computes only when something reads it. A second walk has nothing to
 compute, so its time is the cost of the walk alone. The rows "without the walk" take the middle walk of ten from each of the ten keys before them.
 The second walk has warmer caches than the first one, so these rows are a little too large.
+
+The instructions of a walk depend on the picture, and each key changes it. So the count has one more walk directly behind each key, and a second run has two. The
+difference of the two runs is the work of one walk of each picture. The addresses of a process change its instructions by some percent, so `setarch -R` gives each
+run the same addresses.
 """
 function measure_speed(command::Cmd, input, label, counts; log)
     keys = read_key_lines(input)
@@ -220,8 +224,10 @@ function measure_speed(command::Cmd, input, label, counts; log)
         end
     end
     requests = tempname()
-    count_work(request) = (write(requests, "press 1000\n$request\nstop\n"); run_counted(wrap_command(command, `$(command.exec) $input $requests /dev/null`); cores = 1, log))
-    few, many, walked = count_work("press 0"), count_work("press 10000"), count_work("walk 10000")
+    count_work(lines) = (write(requests, "press 1000\n", lines, "stop\n"); run_counted(wrap_command(command, `setarch -R $(command.exec) $input $requests /dev/null`); cores = 1, log))
+    few, many = count_work("press 0\n"), count_work("press 10000\n")
+    one_walk, two_walks = count_work("press 1\nwalk 1\n"^1000), count_work("press 1\nwalk 1\nwalk 1\n"^1000)
+    walks_of_keys = two_walks.instructions - one_walk.instructions
     rm(requests)
     row(name, unit, values) = MeasuredRow("Speed", name, unit, label, values)
     return TableRow[row("one key press, the middle one", "s", all_keys),
@@ -234,7 +240,7 @@ function measure_speed(command::Cmd, input, label, counts; log)
         row("one key press without the walk", "s", own_keys), row("one full draw without the walk", "s", own_draws),
         row("1,000 keys, processor time", "s", [(many.processor_seconds - few.processor_seconds) / 10]),
         row("1,000 keys, instructions", "instructions", [(many.instructions - few.instructions) / 10]),
-        row("1,000 keys without the walks, instructions", "instructions", [(many.instructions - walked.instructions) / 10])]
+        row("1,000 keys without the walks, instructions", "instructions", [one_walk.instructions - few.instructions - 2 * walks_of_keys])]
 end
 
 "The code that counts the source of the program: its packages outside of the standard library, its files, their lines, and its methods."
