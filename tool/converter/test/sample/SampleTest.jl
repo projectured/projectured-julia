@@ -498,6 +498,9 @@ function test_forms()
     @testset "the order of tuples" begin
         @test SampleProgram.is_rank_after(2, "a", (1, "b")) && SampleProgram.is_rank_after(1, "b", (1, "a"))
         @test !SampleProgram.is_rank_after(1, "a", (1, "a")) && !SampleProgram.is_rank_after(1, "a", (2, "a"))
+        spring, autumn, winter = SampleProgram.ReleaseMonth(2025, 3), SampleProgram.ReleaseMonth(2025, 11), SampleProgram.ReleaseMonth(2026, 1)
+        @test SampleProgram.is_released_before(spring, autumn) && SampleProgram.is_released_before(autumn, winter)
+        @test !SampleProgram.is_released_before(autumn, spring) && !SampleProgram.is_released_before(winter, autumn) && !SampleProgram.is_released_before(spring, spring)
     end
     @testset "jumps, marks and signs" begin
         @test SampleProgram.add_readings(["1", "a", "20", "stop", "300"]) == 21 && SampleProgram.add_readings(["2#"]) == 0

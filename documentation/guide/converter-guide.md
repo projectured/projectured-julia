@@ -210,6 +210,7 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `*` needs a value of an exact type, name gives AbstractString | `multiply_or_join(a, b)`, as in the line before. |
 | `<` or `>` needs two numbers, it gets two tuples | `is_before(a, b)`, whose methods compare the parts of two tuples, two numbers or two texts. `a > b` is `is_before(b, a)`. |
 | `>` needs a value of an exact type, for `(size, name) > other` | The same call of `is_before`, because a tuple stands on one side. |
+| `isless` needs two numbers or two characters, it gets two tuples | `(cmp((a.year, a.month), (b.year, b.month)) < 0)`, because `cmp` of the library of Giulia compares any two values. The converter writes it without the question when both values stand as tuples in the call. TEMPORARY until `isless` of Giulia takes tuples. |
 | `a path reads visit before it has a value`, for a local function that another closure names before its definition | `visit = open_value(nothing)` at the start of the method. The local function has the name `visit_2`, and `visit = visit_2` follows its definition. |
 | `an index needs Int, slots gives Vector{Int}` | `get_items_at(list, slots)` of the support functions: a new list with the items at these places. TEMPORARY until Giulia takes a list of places as an index. |
 | `a call needs a function, type gives DataType` | `make_from_values(type, list)` for the calls of the variable `type`. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
