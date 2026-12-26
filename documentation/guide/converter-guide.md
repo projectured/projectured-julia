@@ -526,7 +526,7 @@ keys, letters, clicks, turns of the wheel and new sizes. [JsonWindowEvents.jl](.
 events, which are what a person can do: each key with each modifier, letters, selections, clicks, drags and turns of the wheel, each at different
 places of the document. Each event gets a window of its own. Each input goes through the queue of SDL. The window has the driver `dummy` and the
 renderer in memory, so the run needs no screen. The daily run has this test too. This command runs it in Julia and in Giulia. It takes about
-WINDOW_TEST_MINUTES minutes and 5 GB:
+12 minutes and 6 GB with 4 cores:
 
 ```bash
 julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia ../json-window-program

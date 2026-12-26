@@ -46,16 +46,24 @@ inputs is down, so the move gets `held_buttons`. Without them the move ends each
 function run_input_frames!(editor::Editor, number::Int, held_buttons::Int = 0)
     for part in 0:1
         wait_for_input(editor.backend, editor.devices, 0.0)
-        run_measured_frame!(editor, (2 * number + part) * 0.05)
-        hold_buttons!(editor.backend, held_buttons)
+        run_input_frame!(editor, (2 * number + part) * 0.05, held_buttons)
     end
     for _ in 1:WAITING_FRAME_LIMIT
         has_waiting_input(editor.backend) || return nothing
-        editor.backend.pending_motion === nothing || sleep(0.005)               # the backend holds the last place of the mouse for 0.03 s
-        run_measured_frame!(editor, (2 * number + 1) * 0.05)
-        hold_buttons!(editor.backend, held_buttons)
+        run_input_frame!(editor, (2 * number + 1) * 0.05, held_buttons)
     end
     error("an input waits after ", WAITING_FRAME_LIMIT, " frames")
+end
+
+"""
+Run one frame at the time `seconds` of the editor. The backend holds a move of the mouse until 0.03 s of the clock of the computer passed since the
+last one. The time of the last one is 0 here, so each move comes at once, and the result does not depend on that clock.
+"""
+function run_input_frame!(editor::Editor, seconds::Float64, held_buttons::Int)
+    editor.backend.last_hover_motion = 0.0
+    run_measured_frame!(editor, seconds)
+    hold_buttons!(editor.backend, held_buttons)
+    return nothing
 end
 
 function hold_buttons!(backend::SdlBackend, held_buttons::Int)

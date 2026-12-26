@@ -1589,6 +1589,13 @@ Another method can stand behind each of the six. The events do not cover a new v
 paste, and a function that only the library of Giulia lacks. The other methods of the list belong to the settings, the themes, the filters of a table,
 the images, and the read and write of files.
 
+**The same script on 2026-12-26: no event stops.** 122 events make an operation and 409 make none, with Giulia 655f5f9b4 and 6,887 definitions. The forms of the key press and of the window gave the six
+methods a text: on `main` fcc77d4bf, 519 events worked and 12 stopped, all with Page Up or Page Down (`_read_page_key`). Three of the 409 are a pressed mouse button without a release. This program makes no
+such event itself, so it does not have the methods for it.
+
+A person uses the window and not this program. The window has the comparison of 4,052 keys and clicks, and each one gives the document, the caret and the picture of the real editor
+([each-key-and-click-works-in-the-json-window.md](each-key-and-click-works-in-the-json-window.md)).
+
 **A function that only Giulia lacked.** The program of the comparison also removes characters. There the first backspace stopped, because Giulia has
 no `collect` for the list of cells. The tests press only one letter, so they did not find it. Now a support function has `collect` for each value that a
 `for` takes, and `hash`, `vcat` and `filter` of a list of cells have their own text again. With it, 1,000 keys give the document and the picture of Julia (measured by the
