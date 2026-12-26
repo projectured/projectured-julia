@@ -170,17 +170,20 @@ The definitions of all packages of the program, and what the reader could not re
 
 The reader goes through the files in the order of the load, and the packages are loaded already. So a
 macro could ask a function for an answer that the program gives only later in its load. The reader hides
-the methods of the `macro_questions` first, and gives each one back at its definition.
+the methods of the `macro_questions` first, and gives each one back at its definition. A method of a
+package that is loaded and is no part of the program stays.
 """
 function read_program_definitions(rules::ProgramRules)
     reader = DefinitionReader(rules, Definition[], String[], Dict())
-    counts = [length(methods(asked)) for asked in rules.macro_questions]
-    foreach(asked -> foreach(Base.delete_method, methods(asked)), rules.macro_questions)
+    find_own_methods(asked) = filter(method -> is_own_module(rules, method.module), collect(methods(asked)))
+    counts = [length(find_own_methods(asked)) for asked in rules.macro_questions]
+    foreach(asked -> foreach(Base.delete_method, find_own_methods(asked)), rules.macro_questions)
     for (package, entry) in zip(rules.packages, rules.entries)
         read_file!(reader, parentmodule(package), entry)
     end
     for (asked, count) in zip(rules.macro_questions, counts)
-        length(methods(asked)) == count || error("the program defines ", length(methods(asked)), " of the ", count, " methods of ", asked)
+        found = length(find_own_methods(asked))
+        found == count || error("the program defines ", found, " of the ", count, " methods of ", asked)
     end
     return reader
 end
