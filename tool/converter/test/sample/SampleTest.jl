@@ -526,6 +526,10 @@ function test_forms()
         @test SampleProgram.list_mixed_literals() == (["cut it", nothing, "sort"], Any[1, "a"], [:a, nothing])
         @test SampleProgram.list_mixed_literals()[1] isa Vector{Union{Nothing, String}} && SampleProgram.list_mixed_literals()[2] isa Vector{Any}
     end
+    @testset "a union with a type that Giulia does not have" begin
+        @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
+        @test SampleProgram.describe_query("near") == "the text near"
+    end
     @testset "exact types for open values" begin
         @test SampleProgram.name_couples() == "onetwo" && SampleProgram.TWO_COUPLES isa Tuple{SampleProgram.Couple{Int, String}, SampleProgram.Couple{Int, String}}
         @test SampleProgram.shrink_box(3).width == 1
