@@ -315,6 +315,14 @@ start_constants = [make_start_constant(ShapeModule, :CORNER_NAMES)]
 it can reach, also one that it does not use. So name only a constant that a measure shows. This works too for a constant that Giulia can not
 compute, whose function gives the value of Julia as written data.
 
+The field also takes a list or a table that the program changes, such as `const STEPS = String[]`, which a test fills and then reads. The
+guard for a changed constant above does not hold for such a name, because the constant has one value during a run. The converter checks only
+that the code computes a value of the same type once more. Two limits:
+
+- **Each test starts with a new value.** It does not see what a test before it wrote. So a test that needs the change of another test
+  has another result in Giulia.
+- **A change outside of the `with` is lost, and nothing says so.** This needs a run that starts at no test and at no start function of a part.
+
 ### Calls of C
 
 Julia converts each argument of a `ccall` or an `@ccall` to its type in C. Giulia takes only a value that has this
