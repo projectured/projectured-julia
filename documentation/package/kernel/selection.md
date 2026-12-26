@@ -298,7 +298,7 @@ are elements or characters.
 
 | Type | `selection` meaning |
 |---|---|
-| `JsonNull` / `JsonBool` / `JsonNumber` / `JsonString` | Path within this primitive — typically `.value + {k}` for cursor at offset `k` in the value |
+| `JsonNull` / `JsonBool` / `JsonNumber` / `JsonString` | Path within this primitive — typically `.value + {k}` for cursor at offset `k` in the value, and `.value + {s:e}` for a selected part of its text |
 | `JsonArray` | `[i] + <child path>` — into element `i` (1-based) |
 | `JsonObjectEntry` | `.key + {k}` (cursor in key) or `.value + <child path>` |
 | `JsonObject` | `[i] + <entry path>` — into entry `i` (1-based) |
