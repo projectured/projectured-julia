@@ -2,6 +2,6 @@
 
 # adds ProjecturedKernel.DocumentModule.make_typed_list(list_type, items)
 # TEMPORARY until Giulia has a call of a type that only the run knows. The platform defines each type of a list field, so the kernel alone has none, and no run calls this method.
-function make_typed_list(list_type, items)
+function make_typed_list(list_type, items)::Any
     error("the program has no type of a list field")
 end
