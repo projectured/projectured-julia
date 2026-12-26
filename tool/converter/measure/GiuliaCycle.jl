@@ -14,6 +14,7 @@ struct GiuliaCycleCounts
     cycle::CycleCounts
     merge_seconds::Float64
     work::String
+    memory_parts::String
 end
 
 "The first error that the edit made, or the first test that it broke, as the agent reads it."
@@ -28,14 +29,18 @@ end
 
 """
 Do the cycle of one agent in the branch `change.name`, which starts from `main`. The steps have the definitions `states`. Tests that fail in `main` before the
-work can fail in the end, and no other test.
+work can fail in the end, and no other test. With `counts_memory`, the memory is read again and again, and this read makes each step slower.
 """
-function run_giulia_cycle(store::GiuliaStore, change::CycleChange, states; counts_memory = true)
+function run_giulia_cycle(store::GiuliaStore, change::CycleChange, states; counts_memory = false)
     branch, start = change.name, ask_store(store, ["test", "main", "--all"])
     known_failures = read_test_results(start).failed
     place = ask_store(store, ["branch", branch, "main"]; counts_memory)
-    parts, processor_parts, memory, fault, work = Pair{String,Float64}[], Pair{String,Float64}[], 0.0, "", String[]
-    keep!(name, used) = (push!(parts, name => used.seconds); push!(processor_parts, name => used.processor_seconds); memory = max(memory, used.memory))
+    parts, processor_parts, memory, memory_parts, fault, work = Pair{String,Float64}[], Pair{String,Float64}[], 0.0, "", "", String[]
+    function keep!(name, used)
+        push!(parts, name => used.seconds)
+        push!(processor_parts, name => used.processor_seconds)
+        used.memory > memory && ((memory, memory_parts) = (used.memory, "$name: $(used.memory_parts)"))
+    end
     keep!("a new place for the work", place)
     number, known_errors = find_program_number(store, branch), Set{String}()
     for (step, name) in enumerate(CYCLE_STEPS)
@@ -53,7 +58,7 @@ function run_giulia_cycle(store::GiuliaStore, change::CycleChange, states; count
     keep!("before the land, until every test has a known result", tests)
     merged = ask_store(store, ["merge", branch, "main"])
     haskey(merged.answer, "conflicts") && error("the work of $(change.name) does not go into `main`: $(first(string(merged.answer["conflicts"]), 500))")
-    return GiuliaCycleCounts(CycleCounts(parts, processor_parts, memory, 0.0, fault), merged.seconds, join(work, "; "))
+    return GiuliaCycleCounts(CycleCounts(parts, processor_parts, memory, 0.0, fault), merged.seconds, join(work, "; "), memory_parts)
 end
 
 "The rows of the store around the work: its size, and the size of the file with the newest changes."
@@ -66,23 +71,36 @@ make_store_rows(group, label, before, after) = TableRow[MeasuredRow(group, "the 
 function make_giulia_cycle_rows(counts::GiuliaCycleCounts, name, label, cores)
     rows = filter(row -> row.name != "the disk of the place at the end", make_cycle_rows(counts.cycle, name, label, cores))
     group = first(rows).group
-    return append!(rows, [MeasuredRow(group, "the merge into `main`, which is no part of the cycle", "s", label, [counts.merge_seconds]), TextRow(group, "the work of the server in each step", label, counts.work)])
+    append!(rows, [MeasuredRow(group, "the merge into `main`, which is no part of the cycle", "s", label, [counts.merge_seconds]), TextRow(group, "the work of the server in each step", label, counts.work)])
+    isempty(counts.memory_parts) || push!(rows, TextRow(group, "the parts of the largest memory", label, counts.memory_parts))
+    return rows
 end
 
-"One agent after the other. Each one gets a new store with the state before its change, so that the store does not know the code of its work."
+"""
+One agent after the other. Each one gets a new store with the state before its change, so that the store does not know the code of its work. It does its
+cycle two times: the first one reads the memory, and the second one in another new store gives the times.
+"""
 function measure_cycles(giulia, folder, changes, states, label, cores)
     rows = TableRow[]
     for (change, change_states) in zip(changes, states)
-        path = joinpath(folder, "store-$(change.name)")
-        rm(path; recursive = true, force = true)
-        store, _ = start_store(giulia, path; cores)
-        try
-            load_program(store, giulia, format_definitions(first(change_states)))
-            before = compute_store_sizes(store)
-            added = make_giulia_cycle_rows(run_giulia_cycle(store, change, change_states), change.name, label, cores)
-            append!(rows, [added; make_store_rows(first(added).group, label, before, compute_store_sizes(store))])
-        finally
-            stop_store!(store)
+        path, with_memory, at_rest = joinpath(folder, "store-$(change.name)"), nothing, ""
+        for counts_memory in (true, false)
+            rm(path; recursive = true, force = true)
+            store, _ = start_store(giulia, path; cores)
+            try
+                load_program(store, giulia, format_definitions(first(change_states)))
+                before = compute_store_sizes(store)
+                counts_memory && (at_rest = describe_family_memory(read_family_memory(getpid(store.server))))
+                counts = run_giulia_cycle(store, change, change_states; counts_memory)
+                counts_memory && (with_memory = counts; continue)
+                cycle = CycleCounts(counts.cycle.parts, counts.cycle.processor_parts, with_memory.cycle.memory, 0.0, counts.cycle.fault)
+                added = make_giulia_cycle_rows(GiuliaCycleCounts(cycle, counts.merge_seconds, counts.work, with_memory.memory_parts), change.name, label, cores)
+                group = first(added).group
+                append!(rows, [added; TextRow(group, "the parts of the memory at rest, before the work", label, at_rest);
+                    make_store_rows(group, label, before, compute_store_sizes(store))])
+            finally
+                stop_store!(store)
+            end
         end
         rm(path; recursive = true)
     end
@@ -109,19 +127,22 @@ function measure_cycles_together(giulia, folder, changes, states, today, label, 
     store, _ = start_store(giulia, path; cores)
     try
         load_program(store, giulia, format_definitions(take_changes_back(today, states)))
-        before, is_done, memory, used, start = compute_store_sizes(store), Ref(false), Ref(0.0), read_job_seconds(), time_ns()
+        before, is_done, used, start = compute_store_sizes(store), Ref(false), read_job_seconds(), time_ns()
+        memory, memory_parts = Ref(0.0), Ref("")
         watch = @async while !is_done[]
-            memory[] = max(memory[], compute_family_memory(getpid(store.server)))
-            sleep(0.1)
+            family = read_family_memory(getpid(store.server))
+            found = sum(part -> part.all, family; init = 0.0)
+            found > memory[] && ((memory[], memory_parts[]) = (found, describe_family_memory(family)))
+            sleep(0.2)
         end
-        found = fetch.([@async run_giulia_cycle(store, change, change_states; counts_memory = false) for (change, change_states) in zip(changes, states)])
+        found = fetch.([@async run_giulia_cycle(store, change, change_states) for (change, change_states) in zip(changes, states)])
         seconds, processor_seconds = (time_ns() - start) / 1e9, read_job_seconds() - used
         is_done[] = true
         wait(watch)
         results = read_test_results(ask_store(store, ["test", "main", "--all"]))
         group = "$(length(changes)) agents at the same time, $(describe_cores(cores)) together"
         rows = TableRow[MeasuredRow(group, "until the last one is done", "s", label, [seconds]), MeasuredRow(group, "processor time of all", "s", label, [processor_seconds]),
-            MeasuredRow(group, "the largest memory of all processes", "bytes", label, [memory[]]),
+            MeasuredRow(group, "the largest memory of all processes", "bytes", label, [memory[]]), TextRow(group, "the parts of the largest memory", label, memory_parts[]),
             TextRow(group, "the tests of `main` with the work of all", label, "$(results.passed) pass, $(length(results.failed)) do not")]
         append!(rows, make_store_rows(group, label, before, compute_store_sizes(store)))
         others = ", beside $(length(changes) - 1) others"

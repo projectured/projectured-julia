@@ -44,8 +44,27 @@ end
 "The largest memory that a process had so far, in bytes."
 read_largest_memory(process_id::Integer) = 1024 * parse(Float64, match(r"VmHWM:\s+(\d+)", read("/proc/$process_id/status", String))[1])
 
+"""
+The memory of the process and of each of its children, in bytes. Memory that some processes share counts one time: each one gets an equal part of it. The
+other number is the memory that a process has alone.
+"""
+function read_family_memory(process_id::Integer)
+    found = [read_memory_fields(child) for child in find_children(process_id)]
+    return [(all = fields["Pss"], own = fields["Private_Clean"] + fields["Private_Dirty"]) for fields in found if haskey(fields, "Pss")]
+end
+
 "The memory of the process and its children together. Memory that two of them share counts one time."
-compute_family_memory(process_id) = sum(get(read_memory_fields(child), "Pss", 0.0) for child in find_children(process_id); init = 0.0)
+compute_family_memory(process_id) = sum(memory -> memory.all, read_family_memory(process_id); init = 0.0)
+
+"The parts of the memory of a family of processes, in words. The first process of the family is the server."
+function describe_family_memory(family)
+    isempty(family) && return "no process"
+    write_size(bytes) = "$(round(Int, bytes / 2^20)) MB"
+    server, children = first(family), family[2:end]
+    largest = join((write_size(memory.own) for memory in first(sort(children; by = memory -> -memory.own), 8)), ", ")
+    return "$(write_size(sum(memory -> memory.all, family))) in $(length(family)) processes: the server has $(write_size(server.own)) alone, the $(length(children)) others have " *
+        "$(write_size(sum(memory -> memory.own, children; init = 0.0))) alone, the largest ones $largest, and $(write_size(sum(memory -> memory.all - memory.own, family))) are shared"
+end
 
 "The numbers in a list of the kernel, such as `0-3,8`."
 read_number_list(text) = reduce(vcat, [length(ends) == 1 ? [ends[1]] : collect(ends[1]:ends[2]) for ends in (parse.(Int, split(part, "-")) for part in split(strip(text), ","))])
@@ -71,20 +90,25 @@ end
 "The words `words`, with the variables and the folder of `command`."
 wrap_command(command::Cmd, words::Cmd) = Cmd(words; env = command.env === nothing ? copy(ENV) : command.env, dir = command.dir)
 
-"Run `command` on `cores` processors to its end, and give what it used. It writes its output to the file `log`."
+"""
+Run `command` on `cores` processors to its end, and give what it used. It writes its output to the file `log`. The read of the memory stops a process for a
+moment, so it comes only five times in a second.
+"""
 function run_counted(command::Cmd; cores::Integer, log::AbstractString)
     counts = tempname()
     wrapped = wrap_command(command, `perf stat -x, -o $counts -e instructions:u,task-clock -- taskset -c $(join(find_processors(cores), ",")) $(command.exec)`)
-    memory, start = 0.0, time_ns()
+    memory, start = Ref(0.0), time_ns()
     process = run(pipeline(wrapped; stdin = devnull, stdout = log, stderr = log, append = true); wait = false)
-    while process_running(process)
-        memory = max(memory, compute_family_memory(getpid(process)))
-        sleep(0.02)
+    watch = @async while process_running(process)
+        memory[] = max(memory[], compute_family_memory(getpid(process)))
+        sleep(0.2)
     end
+    wait(process)
     seconds = (time_ns() - start) / 1e9
+    wait(watch)
     values = Dict(split(line, ',')[3] => parse(Float64, split(line, ',')[1]) for line in eachline(counts) if count(==(','), line) > 3)
     rm(counts)
-    used = ProcessCounts(seconds, values["task-clock"] / 1e3, values["instructions:u"], memory)
+    used = ProcessCounts(seconds, values["task-clock"] / 1e3, values["instructions:u"], memory[])
     success(process) || throw(FailedCommand(log, used))
     return used
 end

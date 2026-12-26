@@ -5,7 +5,8 @@ function make_request_rows(group, name, label, counts::Vector{RequestCounts})
     rows = TableRow[MeasuredRow(group, "$name, time", "s", label, [count.seconds for count in counts]),
         MeasuredRow(group, "$name, processor time", "s", label, [count.processor_seconds for count in counts])]
     memory = filter(>(0), [count.memory for count in counts])
-    isempty(memory) || push!(rows, MeasuredRow(group, "$name, largest memory", "bytes", label, memory))
+    isempty(memory) || append!(rows, [MeasuredRow(group, "$name, largest memory", "bytes", label, memory),
+        TextRow(group, "$name, the parts of the largest memory", label, argmax(count -> count.memory, counts).memory_parts)])
     return rows
 end
 
@@ -38,7 +39,7 @@ function measure_edits(store::GiuliaStore, text::String, label, rounds, cores)
             number = get_program_number(edit_branch(store, "main", get_program_number(answer), edited, definitions))
         end
         # The times of the first round have the reads of the memory in them.
-        clean(counts) = [RequestCounts(count.answer, count.seconds, count.processor_seconds, first(counts).memory) for count in counts[2:end]]
+        clean(counts) = [RequestCounts(count.answer, count.seconds, count.processor_seconds, first(counts).memory, first(counts).memory_parts) for count in counts[2:end]]
         append!(rows, make_request_rows("Tests", "$(edit.name), until $EVERY_TEST, $where_text", label, clean(edits)))
         append!(rows, [MeasuredRow("Tests", "$(edit.name), the tests that run each time, $where_text, time", "s", label, [count.seconds for count in repeats[2:end]]),
             TextRow("Tests", "$(edit.name), the work of the server", label, "$(describe_work(last(edits))); $(length(get(last(repeats).answer, "ran", []))) tests run each time")])

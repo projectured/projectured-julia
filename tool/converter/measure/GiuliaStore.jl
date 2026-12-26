@@ -40,12 +40,16 @@ function read_job_seconds()
     return parse(Float64, used) / 1e6 - read_processor_seconds(getpid())
 end
 
-"What one request gave, and what it used. The memory is that of the server with all its processes, in bytes, or 0 when nobody asked for it."
+"""
+What one request gave, and what it used. The memory is that of the server with all its processes at its largest moment, in bytes, or 0 when nobody asked for
+it. `memory_parts` says in words which processes had it.
+"""
 struct RequestCounts
     answer::Dict{String, Any}
     seconds::Float64
     processor_seconds::Float64
     memory::Float64
+    memory_parts::String
 end
 
 """
@@ -55,10 +59,12 @@ again while the request runs. This read stops the processes of the server for a 
 function ask_store(store::GiuliaStore, words::Vector{String}; input::AbstractString = "", counts_memory = false)
     input_path, answer_path = tempname(), tempname()
     write(input_path, input)
-    memory, before, start = 0.0, read_job_seconds(), time_ns()
+    memory, family, before, start = 0.0, [], read_job_seconds(), time_ns()
     client = run(pipeline(ignorestatus(`$(joinpath(store.folder, "giulia")) $words`); stdin = input_path, stdout = answer_path, stderr = store.log, append = false); wait = false)
     while counts_memory && process_running(client)
-        memory = max(memory, compute_family_memory(getpid(store.server)))
+        found = read_family_memory(getpid(store.server))
+        used = sum(part -> part.all, found; init = 0.0)
+        used > memory && ((memory, family) = (used, found))
         sleep(0.02)
     end
     wait(client)
@@ -70,11 +76,14 @@ function ask_store(store::GiuliaStore, words::Vector{String}; input::AbstractStr
     haskey(answer, "error") && error("the request `giulia $(join(words, ' '))` gives the error: $(first(string(answer["error"]), 2000))")
     # An edit that the reader of Giulia refuses has errors and no program, and the branch keeps its program.
     first(words) in ("set", "delete", "load") && !haskey(answer, "program") && error("Giulia does not take the text: $(first(string(answer), 2000))")
-    return RequestCounts(answer, seconds, processor_seconds, memory)
+    return RequestCounts(answer, seconds, processor_seconds, memory, describe_family_memory(family))
 end
 
 "What requests that run one after the other used together. The answer is that of the last one."
-join_counts(counts::RequestCounts...) = RequestCounts(last(counts).answer, sum(count -> count.seconds, counts), sum(count -> count.processor_seconds, counts), maximum(count -> count.memory, counts))
+function join_counts(counts::RequestCounts...)
+    largest = argmax(count -> count.memory, counts)
+    return RequestCounts(last(counts).answer, sum(count -> count.seconds, counts), sum(count -> count.processor_seconds, counts), largest.memory, largest.memory_parts)
+end
 
 get_program_number(counts::RequestCounts) = string(counts.answer["program"])
 
