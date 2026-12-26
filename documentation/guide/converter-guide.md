@@ -178,6 +178,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `invoke(area, Tuple{Shape}, box; scale)`, with keywords | `invoke(area, Tuple{Shape}, box; scale = scale)` |
 | a control character in a text, such as `"\e[2K"` | The sign with its number, `"\x1b[2K"`. A text with the character 0 is a call, such as `string("end", Char(0))`. |
 | `f(box, ::Int = 0) = …`, a default value of an argument without a name | `f(box, unused::Int = 0)` |
+| `a ∉ items`, and `in(items)` as a function | `!(a in items)`, and `item -> item in items` |
+| `sort(items; alg = MergeSort)`, and the same for `sort!` and `sortperm` | The call without `alg`. The sort of Giulia always keeps the places of two equal items, as `MergeSort` does. |
 | `String(['a', 'b'])` | `string('a', 'b')` |
 | `Symbol('a')` | `Symbol(string('a'))` |
 | `String(bytes)` for a new list of bytes | `String(copy(bytes))` |

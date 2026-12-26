@@ -1577,6 +1577,14 @@ measure_first(box::Box = find_shared_box(:shared)) = box.width
 "Arguments without a name that have default values."
 count_corners(::Box, ::Int = 0, _ = "none") = 4
 
+"Short forms of a question for the items of a list, and a sort with the name of its method."
+is_other_kind(kind::Symbol) = kind ∉ (:box, :label)
+keep_known!(items::Vector{Int}, known::Vector{Int}) = filter!(in(known), items)
+sort_by_width!(boxes::Vector{Box}) = sort!(boxes; by = box -> box.width, alg = MergeSort)
+
+"An operator that a library can have as a function with methods."
+join_rules(outer, inner) = outer ∘ inner
+
 "The first method has a hidden name, so no call finds it. The second one is a method of `get_corner_name`."
 macro define_corner_name(type)
     return quote

@@ -154,7 +154,7 @@ function split(text::AbstractString)::Vector{String}
 end
 
 # The place of the letter in the bytes of the text, as the index of a text.
-function findfirst(test::F, text::String)::Union{Nothing, Int} where {F}
+function findfirst(test::F, text::String)::Union{Nothing, Int} where {F<:Function}
     place = 1
     for letter in text
         if test(letter)

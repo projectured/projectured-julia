@@ -90,7 +90,7 @@ Whether the function `value` of Julia, with this name, takes methods of a progra
 library of Giulia writes its own methods of such a function as `function Base.eachindex(…)`.
 """
 takes_own_methods(names::ProgramNames, value, name::Symbol) = value in OWN_METHOD_FUNCTIONS ||
-    value isa Function && Base.isidentifier(name) && Base.isexported(Base, name) && getglobal(Base, name) === value &&
+    value isa Function && (Base.isidentifier(name) || Base.isoperator(name)) && Base.isexported(Base, name) && getglobal(Base, name) === value &&
     any(startswith(string(name, "(")), names.library.operations)
 
 "The name of a type of Julia that the library of Giulia has too, with as many type parameters, or `nothing`."
@@ -368,9 +368,6 @@ find_list_name(plain::DataType) = plain.name.wrapper === Array && plain.paramete
 
 "Whether a type is the type of one function, such as `typeof(sum)`. Julia gives it a name with a `#`."
 is_function_type(type::DataType) = type <: Function && Base.issingletontype(type) && type.name.name === Symbol("#", nameof(type.instance))
-
-"Whether a type is the type of a closure, such as `typeof(x -> x + 1)`. Julia gives it a name with a `#`, and no code can name it."
-is_closure_type(type) = type isa DataType && type <: Function && !is_function_type(type) && startswith(string(type.name.name), '#')
 
 "The type variables that the type itself has in front, as `T` in `Vector{T} where T`."
 find_own_variables(value) = (found = TypeVar[]; while value isa UnionAll; push!(found, value.var); value = value.body; end; found)

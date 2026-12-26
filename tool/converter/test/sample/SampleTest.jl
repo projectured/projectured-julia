@@ -508,6 +508,11 @@ function test_forms()
         @test SampleProgram.count_corners(SampleProgram.Box(1)) == 4 && SampleProgram.count_corners(SampleProgram.Box(1), 2, "a") == 4
         @test SampleProgram.get_corner_name(SampleProgram.Box(1)) == "corner"
     end
+    @testset "short questions and a sort with a method" begin
+        @test SampleProgram.is_other_kind(:tile) && !SampleProgram.is_other_kind(:box)
+        @test SampleProgram.keep_known!([1, 2, 3, 2], [2, 5]) == [2, 2]
+        @test [box.width for box in SampleProgram.sort_by_width!([SampleProgram.Box(3), SampleProgram.Box(1), SampleProgram.Box(2)])] == [1, 2, 3]
+    end
     @testset "exact types for open values" begin
         @test SampleProgram.name_couples() == "onetwo" && SampleProgram.TWO_COUPLES isa Tuple{SampleProgram.Couple{Int, String}, SampleProgram.Couple{Int, String}}
         @test SampleProgram.shrink_box(3).width == 1

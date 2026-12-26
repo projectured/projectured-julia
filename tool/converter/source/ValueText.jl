@@ -964,6 +964,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     value, thing = meaning.value, meaning.thing
     has_splat = any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
     value === join && !has_splat && !isempty(arguments) && (arguments = Any[write_joined_texts(c, arguments[1]); arguments[2:end]])
+    value in (sort, sort!, sortperm) && (arguments = drop_sort_method(c, arguments))
     if value in ITERATING_FUNCTIONS && !has_splat && !isempty(arguments)
         has_generator = get_head(arguments[end]) === :generator
         if value in (any, all) && length(arguments) == 1 && is_simple_generator(arguments[1])
@@ -1024,6 +1025,11 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("(", value_text, " isa ", names_type(c, type) ? write_type!(c, type) : write_value!(c, type), ")")
     elseif value === (!) && length(arguments) == 1
         return string("!", write_operand!(c, arguments[1]))
+    elseif value === (∉) && length(arguments) == 2 && !has_splat
+        return write_value!(c, Expr(:call, GlobalRef(Base, :!), Expr(:call, GlobalRef(Base, :in), arguments...)))
+    elseif value === in && length(arguments) == 1 && arguments[1] isa Symbol
+        item = gensym("item")
+        return write_value!(c, Expr(:->, item, Expr(:call, GlobalRef(Base, :in), item, arguments[1])))
     elseif value === (-) && length(arguments) == 1
         return string("(-", write_operand!(c, arguments[1]), ")")
     elseif value in (<, >) && length(arguments) == 2 && !has_splat && (:tuple_order in c.forms || :open_call in c.forms && any(argument -> get_head(argument) === :tuple, arguments))
@@ -1073,6 +1079,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return list
     elseif haskey(GIULIA_FUNCTIONS, value) || takes_own_methods(c.names, value, thing[2])
         value === repr || !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || add_reason!(c, :library_function, string(thing[2], " with keywords"))
+        Base.isoperator(thing[2]) && length(arguments) == 2 && !has_splat && return string("(", join(write_values!(c, arguments), string(" ", thing[2], " ")), ")")
         return string(get(GIULIA_FUNCTIONS, value, thing[2]), "(", write_arguments!(c, arguments), ")")
     end
     is_library_function(c.names, meaning) ? add_library_need!(c, meaning, arguments) : add_library_reason!(c, thing)
@@ -1095,6 +1102,13 @@ function simplify_iterated(c::Conversion, x, is_function::Bool)
         return any(part -> part isa Union{Symbol, GlobalRef, Expr}, x.args) ? Expr(:ref, GlobalRef(Core, :Any), x.args...) : Expr(:vect, x.args...)
     head === :generator && return Expr(:hidden_list, Expr(:comprehension, x))
     return something(make_joined_list(c, x), x)
+end
+
+"The arguments of a sort without `alg = MergeSort`. The sort of Giulia always keeps the places of two equal items, as `MergeSort` does."
+function drop_sort_method(c::Conversion, arguments)
+    is_kept(x) = !(get_head(x) === :kw && x.args[1] === :alg && has_meaning(c, x.args[2], MergeSort))
+    keep_others(x) = get_head(x) === :parameters ? Expr(:parameters, filter(is_kept, x.args)...) : x
+    return filter(x -> is_kept(x) && x != Expr(:parameters), map(keep_others, arguments))
 end
 
 """
