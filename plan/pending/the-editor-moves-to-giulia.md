@@ -2036,6 +2036,40 @@ The causes stand in 2,062 definitions. 25 of them stop 100 methods or more each.
 Steps 1 to 3 are small and need no decision about the language but one: the form for a tuple with a computed name. Step 8 is late because each place needs a decision. It gives the most tests of all steps, so these decisions
 can start early.
 
+### Step 1: the rules of the converter
+
+**The rules are written (2026-12-26).** The owner agreed to step 1. The converter now refuses 1,612 definitions of the editor and not 1,746. By the graph of the calls, 27,974 methods can run and not 27,765, so step 1 frees 209.
+The next count with Giulia must show it, because a definition that gets a text for the first time can have errors of its own.
+
+| Rule | Definitions | Methods that it frees alone |
+|---|---:|---:|
+| A constant with a value of an open type: after the message of Giulia, the value gets the type that Julia knows (cause 14) | 60 | 123 |
+| A default value of an open type: after the message, the value gets the written type of its argument (cause 20) | 16 | 28 |
+| `invoke` with keywords | 36 | 26 |
+| Each message of a definition can ask for another form, not only the first one, and the type of a closure is `Function` | 2 | 7 |
+| A control character in a text | 9 | 6 |
+| `@compile_ahead` has no text, because it belongs to the build | 58 | 3 |
+| `NamedTuple()` is `(;)` | 3 | 3 |
+| A `break` and a `continue` out of a `try` that gives a value | 4 | 2 |
+| `missing` in `something` and `get` | 3 | 2 |
+| A default value of an argument without a name | 1 | 1 |
+| The methods of a function with a hidden name of a macro have no text | 28 | they leave the count |
+
+**Seven methods of `MarkdownListItem` need no rule.** They call themselves, and Giulia said so for the first time in the last round. One more round repairs them, and they are 7 of the 209 methods. So the next count needs six or seven rounds.
+
+The table above expected 28,008 methods. The difference of 34 has two parts: the 28 methods with a hidden name leave the count, and 6 definitions have a name that Julia can not find.
+
+**The converter still refuses these 6 definitions, because they show faults of the editor.** A rule would hide the faults:
+
+- `WorkspaceFileList.jl:69`: `get_session_workspace_file_list()` throws an `UndefVarError` for `find_evaluation_editor`.
+- `DatabaseInstanceToDbCatalog.jl:87`: `OdbcModule` has no `set_output_path_computations!`.
+- `FileFormat.jl:64`: `File(; filename = "a")` throws an `UndefVarError` for `F`. A macro makes 4 methods of it.
+
+One more fault does not stop the converter. `@_printer_only` in `WidgetToGraphics.jl:9248` writes its names without `esc`, so its 28 methods for 7 widgets are methods of functions with a hidden name. No call finds them, in Julia too.
+
+**The memory of the rounds, for fault 188.** Each round gave the whole program to a new store with one `set`. The process of Giulia had 2,790, 2,876, 2,904 and 2,868 MB at the end of rounds 2 to 5.
+The converter had 4.1 to 4.2 GB, so both together need a job of 10 GB.
+
 ### Which parts and which tests come first
 
 The table has the methods that a person wrote and that can run, in the order of the first table. It leaves out the 110 declarations of SDL, which can all run.

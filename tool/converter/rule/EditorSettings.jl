@@ -61,7 +61,9 @@ function make_kernel_rules(name::String, modules, entries, find_area; replacemen
         fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, Vector{ProjecturedKernel.GestureBindingModule.GestureBinding}, fixed_types...],
         # Each frame reads the names of its measures.
         start_constants = [make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES), start_constants...],
-        macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type], options...)
+        macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type],
+        # It makes the compiled files of a package.
+        build_macros = [Symbol("@compile_ahead")], options...)
 end
 
 "The rules of a program with the kernel and the platform of the editor, with the arguments of `make_kernel_rules`."

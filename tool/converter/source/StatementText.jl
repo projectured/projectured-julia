@@ -425,22 +425,27 @@ end
 """
 A `try` that gives a variable its value. In Giulia, a variable that gets its first value inside
 a `try` has none after it. So the `try` stands in a closure, which gives the value back.
-A `return` inside the `try` gives a `ReturnedValue` back, and the method returns what it holds.
+A jump out of the `try` gives a mark of `JUMP_MARKS` back, and the method makes the jump when it gets the mark.
 """
 function write_try_value!(c::Conversion, x::Expr, goal::String)
-    has_return = has_jump_out(x, (:return,))
-    if has_jump_out(x, (:break, :continue)) || has_return && !has_support(c, "ReturnedValue")
+    jumps = filter(jump -> has_jump_out(x, (jump,)), [:return, :break, :continue])
+    if !all(jump -> has_support(c, JUMP_MARKS[jump]), jumps)
         add_reason!(c, :try_in_value)
         return write_try!(c, x.args, goal)
     end
-    call = string(keep_value!(c, write_closure!(c, Expr(:function, Expr(:tuple), Expr(:block, mark_returns(x))))), "()")
-    has_return || return write_line!(c, string(goal, " = ", call))
+    call = string(keep_value!(c, write_closure!(c, Expr(:function, Expr(:tuple), Expr(:block, mark_jumps(x))))), "()")
+    isempty(jumps) && return write_line!(c, string(goal, " = ", call))
     value = keep_value!(c, call)
-    write_line!(c, string("if ", value, " isa ReturnedValue"))
-    write_line!(c, string("    return ", value, ".value"))
-    write_line!(c, "end")
+    for jump in jumps
+        write_line!(c, string("if ", value, " isa ", JUMP_MARKS[jump]))
+        write_line!(c, jump === :return ? string("    return ", value, ".value") : string("    ", jump))
+        write_line!(c, "end")
+    end
     return write_line!(c, string(goal, " = ", value))
 end
+
+"The type of the value that a closure gives back for a jump out of its code. That of a `return` holds the value of the method."
+const JUMP_MARKS = Dict(:return => "ReturnedValue", :break => "LoopBreak", :continue => "LoopContinue")
 
 "Whether `x` is code with jumps of its own: no closure, no function and no quoted code."
 has_own_jumps(x) = x isa Expr && !is_closure(x) && !is_local_function(x) && !(x.head in (:quote, :inert))
@@ -452,11 +457,12 @@ function has_jump_out(x, heads = (:return, :break, :continue), is_loop::Bool = f
     return any(part -> has_jump_out(part, heads, is_loop || x.head in (:for, :while)), x.args)
 end
 
-"The code `x`, in which each `return` out of it gives a `ReturnedValue`."
-function mark_returns(x)
+"The code `x`, in which each jump out of it gives a mark of `JUMP_MARKS`. A `break` and a `continue` of a loop inside stay."
+function mark_jumps(x, is_loop::Bool = false)
     has_own_jumps(x) || return x
-    parts = map(mark_returns, x.args)
-    return x.head === :return ? Expr(:return, Expr(:support, "ReturnedValue", isempty(parts) ? nothing : only(parts))) : Expr(x.head, parts...)
+    x.head in (:break, :continue) && return is_loop ? x : Expr(:return, Expr(:support, JUMP_MARKS[x.head]))
+    parts = map(part -> mark_jumps(part, is_loop || x.head in (:for, :while)), x.args)
+    return x.head === :return ? Expr(:return, Expr(:support, JUMP_MARKS[:return], isempty(parts) ? nothing : only(parts))) : Expr(x.head, parts...)
 end
 
 "The variables of a `let` are new ones, and each value can read the variables before it."

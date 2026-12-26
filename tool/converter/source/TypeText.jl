@@ -90,7 +90,7 @@ Whether the function `value` of Julia, with this name, takes methods of a progra
 library of Giulia writes its own methods of such a function as `function Base.eachindex(…)`.
 """
 takes_own_methods(names::ProgramNames, value, name::Symbol) = value in OWN_METHOD_FUNCTIONS ||
-    value isa Function && Base.isidentifier(name) && Base.isexported(Base, name) && getglobal(Base, name) === value &&
+    value isa Function && (Base.isidentifier(name) || Base.isoperator(name)) && Base.isexported(Base, name) && getglobal(Base, name) === value &&
     any(startswith(string(name, "(")), names.library.operations)
 
 "The name of a type of Julia that the library of Giulia has too, with as many type parameters, or `nothing`."
@@ -336,6 +336,7 @@ function write_type_value!(c::Conversion, value)
     plain isa DataType && plain.name.wrapper === Val && return write_selector_type!(c, only(plain.parameters), find_own_variables(value))
     # `Union{Nothing, Box{T}} where T` has the same values as `Union{Nothing, Box}`.
     plain isa Union && return write_type_value!(c, Union{(Base.rewrap_unionall(part, value) for part in Base.uniontypes(plain))...})
+    is_closure_type(plain) && return "Function"
     thing = (plain.name.module, plain.name.name)
     if value isa DataType && value <: Function && (is_function_type(value) || find_meaning(c.names, thing...).kind !== :type)
         add_reason!(c, :function_as_value)                                # the type of one function has no name

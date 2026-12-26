@@ -90,10 +90,23 @@ write_float(x::Float64) = x < 0 || signbit(x) ? string("(", x, ")") : string(x)
 
 const TEXT_SIGNS = Dict('\n' => "\\n", '\t' => "\\t", '\r' => "\\r", '\\' => "\\\\", '"' => "\\\"", '$' => "\\\$")
 
+"The text of a string. Giulia has no sign for the character with the number 0, so a string with it is a call."
 function write_text!(c::Conversion, text::String)
-    isvalid(text) && !any(letter -> iscntrl(letter) && !haskey(TEXT_SIGNS, letter), text) || add_reason!(c, :other_form, "a text with a control character")
-    return string('"', join(get(TEXT_SIGNS, letter, isvalid(letter) && !iscntrl(letter) ? letter : '?') for letter in text), '"')
+    parts = split(text, '\0')
+    length(parts) == 1 && return string('"', write_letters!(c, text), '"')
+    texts = [isempty(part) ? "" : string('"', write_letters!(c, part), '"') for part in parts]
+    pieces = [piece for (place, part) in enumerate(texts) for piece in (place == 1 ? (part,) : ("Char(0)", part)) if !isempty(piece)]
+    return string("string(", join(pieces, ", "), ")")
 end
+
+"The letters of a string between its quotes. A control character has the sign with its number."
+function write_letters!(c::Conversion, text::AbstractString)
+    isvalid(text) && !('\0' in text) || add_reason!(c, :other_form, "a text that Giulia can not write")
+    return join(get(() -> has_sign(letter) ? letter : write_numbered_letter(letter), TEXT_SIGNS, letter) for letter in text)
+end
+
+"The sign of a control character with its number, such as `\\x1b`, or `?` for bytes that are no character."
+write_numbered_letter(letter::Char) = !isvalid(letter) ? "?" : letter < '\x80' ? string("\\x", string(UInt32(letter); base = 16, pad = 2)) : string("\\u", string(UInt32(letter); base = 16, pad = 4))
 
 "Whether a text can show the character `letter`."
 has_sign(letter::Char) = haskey(TEXT_SIGNS, letter) || isvalid(letter) && !iscntrl(letter)
@@ -316,7 +329,7 @@ function write_interpolation!(c::Conversion, items)
         text = write_value!(c, item)
         return occursin('\n', text) ? keep_value!(c, text) : text
     end
-    parts = map(item -> is_text(item) ? chop(write_text!(c, item); head = 1, tail = 1) : string("\$(", popfirst!(values), ")"), items)
+    parts = map(item -> is_text(item) ? write_letters!(c, item) : string("\$(", popfirst!(values), ")"), items)
     return string('"', join(parts), '"')
 end
 
@@ -633,11 +646,13 @@ function write_call!(c::Conversion, x::Expr)::String
     if meaning.value === Base.invokelatest
         values = filter(!is_options, arguments)
         return write_value!(c, Expr(:call, values[1], filter(is_options, arguments)..., values[2:end]...))
-    elseif meaning.value === invoke && length(arguments) >= 2 && !is_options(arguments[1]) && get_head(arguments[2]) === :curly
-        return write_invoke!(c, arguments[1], arguments[2].args[2:end], arguments[3:end])
+    elseif meaning.value === invoke
+        # The keywords after the `;` stand before the other arguments in the code of Julia.
+        values = filter(!is_options, arguments)
+        length(values) >= 2 && get_head(values[2]) === :curly && return write_invoke!(c, values[1], values[2].args[2:end], [filter(is_options, arguments); values[3:end]])
     end
     # `missing == 1` is `missing` in Julia. The support type has no such methods, so only the program itself and `===` can take the value.
-    if kind === :function && !is_own_thing(c.names, thing) && !(meaning.value in (===, !==, ismissing)) && any(argument -> has_meaning(c, argument, missing), arguments)
+    if kind === :function && !is_own_thing(c.names, thing) && !(meaning.value in MARK_FUNCTIONS) && any(argument -> has_meaning(c, argument, missing), arguments)
         add_reason!(c, :other_form, "a function of Julia with `missing`")
     end
     if meaning.value === getindex && !isempty(arguments) && all(argument -> !(get_head(argument) in (:parameters, :kw, :...)), arguments)
@@ -742,9 +757,10 @@ end
 
 """
 The code `(; a = x)` for `NamedTuple{(:a,)}((x,))`, which a macro writes, or `nothing` for a call where the names or the values do not stand in the code.
-A macro can also put the type itself into its code.
+A macro can also put the type itself into its code. The code for `NamedTuple()` is `(;)`.
 """
 function find_named_parts(c::Conversion, callee, arguments)
+    isempty(arguments) && has_meaning(c, callee, NamedTuple) && return Expr(:tuple, Expr(:parameters))
     length(arguments) == 1 || return nothing
     is_written(x) = get_head(x) === :tuple && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args)
     names = nothing
@@ -948,6 +964,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     value, thing = meaning.value, meaning.thing
     has_splat = any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
     value === join && !has_splat && !isempty(arguments) && (arguments = Any[write_joined_texts(c, arguments[1]); arguments[2:end]])
+    value in (sort, sort!, sortperm) && (arguments = drop_sort_method(c, arguments))
     if value in ITERATING_FUNCTIONS && !has_splat && !isempty(arguments)
         has_generator = get_head(arguments[end]) === :generator
         if value in (any, all) && length(arguments) == 1 && is_simple_generator(arguments[1])
@@ -1008,6 +1025,11 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("(", value_text, " isa ", names_type(c, type) ? write_type!(c, type) : write_value!(c, type), ")")
     elseif value === (!) && length(arguments) == 1
         return string("!", write_operand!(c, arguments[1]))
+    elseif value === (∉) && length(arguments) == 2 && !has_splat
+        return write_value!(c, Expr(:call, GlobalRef(Base, :!), Expr(:call, GlobalRef(Base, :in), arguments...)))
+    elseif value === in && length(arguments) == 1 && arguments[1] isa Symbol
+        item = gensym("item")
+        return write_value!(c, Expr(:->, item, Expr(:call, GlobalRef(Base, :in), item, arguments[1])))
     elseif value === (-) && length(arguments) == 1
         return string("(-", write_operand!(c, arguments[1]), ")")
     elseif value in (<, >) && length(arguments) == 2 && !has_splat && (:tuple_order in c.forms || :open_call in c.forms && any(argument -> get_head(argument) === :tuple, arguments))
@@ -1057,6 +1079,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return list
     elseif haskey(GIULIA_FUNCTIONS, value) || takes_own_methods(c.names, value, thing[2])
         value === repr || !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || add_reason!(c, :library_function, string(thing[2], " with keywords"))
+        Base.isoperator(thing[2]) && length(arguments) == 2 && !has_splat && return string("(", join(write_values!(c, arguments), string(" ", thing[2], " ")), ")")
         return string(get(GIULIA_FUNCTIONS, value, thing[2]), "(", write_arguments!(c, arguments), ")")
     end
     is_library_function(c.names, meaning) ? add_library_need!(c, meaning, arguments) : add_library_reason!(c, thing)
@@ -1079,6 +1102,13 @@ function simplify_iterated(c::Conversion, x, is_function::Bool)
         return any(part -> part isa Union{Symbol, GlobalRef, Expr}, x.args) ? Expr(:ref, GlobalRef(Core, :Any), x.args...) : Expr(:vect, x.args...)
     head === :generator && return Expr(:hidden_list, Expr(:comprehension, x))
     return something(make_joined_list(c, x), x)
+end
+
+"The arguments of a sort without `alg = MergeSort`. The sort of Giulia always keeps the places of two equal items, as `MergeSort` does."
+function drop_sort_method(c::Conversion, arguments)
+    is_kept(x) = !(get_head(x) === :kw && x.args[1] === :alg && has_meaning(c, x.args[2], MergeSort))
+    keep_others(x) = get_head(x) === :parameters ? Expr(:parameters, filter(is_kept, x.args)...) : x
+    return filter(x -> is_kept(x) && x != Expr(:parameters), map(keep_others, arguments))
 end
 
 """

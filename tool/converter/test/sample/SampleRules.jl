@@ -22,6 +22,6 @@ make_sample_rules(root::String; has_one_thread = false) = ProgramRules("the samp
     list_constructor = ListConstructor(SampleProgram, :make_from_list, SampleProgram.Record, count_record_parameters),
     method_questions = [MethodQuestion(SampleProgram, :has_length, length, [nothing]), MethodQuestion(SampleProgram, :has_index, getindex, [nothing, nothing]),
         MethodQuestion(SampleProgram, :has_text_of_type, SampleProgram.get_type_text, [nothing]), MethodQuestion(SampleProgram, :has_own_show, show, [IO, nothing], Tuple{IO, Any})],
-    macro_questions = Function[SampleProgram.get_sign_text])
+    macro_questions = Function[SampleProgram.get_sign_text], build_macros = [Symbol("@build_ahead")])
 
 make_sample_rules(@__DIR__)

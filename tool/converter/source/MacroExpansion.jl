@@ -37,15 +37,26 @@ function expand_macros(rules::ProgramRules, owner::Module, form)
     expanded = try
         Base.invokelatest(macroexpand, owner, marked)
     catch
-        return replace_macro_calls(marked)
+        return remove_hints(expand_each_macro(owner, marked))
     end
     return remove_hints(expanded)
 end
 
 has_macro_call(x) = x isa Expr && (x.head === :macrocall || x.head !== :quote && any(has_macro_call, x.args))
 
-replace_macro_calls(x) = !(x isa Expr) ? x : x.head === :macrocall ? Expr(:call, UnexpandedMacro(get_macro_name(x.args[1]))) :
-                         Expr(x.head, map(replace_macro_calls, x.args)...)
+"""
+The form in which each macro call expands alone, with a mark for each one that throws. The test of a macro can have a
+call that must throw, and the other macros of the same function still expand.
+"""
+function expand_each_macro(owner::Module, x)
+    x isa Expr && x.head !== :quote || return x
+    x.head === :macrocall || return Expr(x.head, map(part -> expand_each_macro(owner, part), x.args)...)
+    return try
+        Base.invokelatest(macroexpand, owner, x)
+    catch
+        Expr(:call, UnexpandedMacro(get_macro_name(x.args[1])))
+    end
+end
 
 function mark_library_macros(rules::ProgramRules, owner::Module, x)
     x isa Expr || return x
@@ -54,7 +65,8 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         name = get_macro_name(x.args[1])
         arguments = Any[mark_library_macros(rules, owner, argument) for argument in x.args[3:end]]
         is_own_macro(rules, owner, x.args[1]) && return Expr(:macrocall, x.args[1], x.args[2], arguments...)
-        name in HINT_MACROS && !isempty(arguments) && return arguments[end]
+        # `@doc name` is the documentation of `name`, and `@doc text definition` is the definition.
+        name in HINT_MACROS && length(arguments) > (name === Symbol("@doc")) && return arguments[end]
         name === Symbol("@raw_str") && return arguments[1]
         # `@async value` is a task with a function without arguments, and `@lock` is a `try` with a `finally`.
         name === Symbol("@async") && length(arguments) == 1 && !has_interpolation(arguments[1]) &&

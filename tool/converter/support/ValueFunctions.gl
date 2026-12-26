@@ -221,6 +221,14 @@ struct ReturnedValue
     value::Any
 end
 
+# The mark of a `break` inside a `try` that gives a variable its value.
+struct LoopBreak
+end
+
+# The mark of a `continue` inside such a `try`.
+struct LoopContinue
+end
+
 # Giulia never throws it. A program can name it, and it can throw it.
 struct OutOfMemoryError <: Exception
 end
