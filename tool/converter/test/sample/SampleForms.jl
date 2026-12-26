@@ -1382,6 +1382,14 @@ function measure_early(texts)
     return measure(texts)
 end
 
+"The call names the type of the items."
+struct Crate{T, S}
+    items::Vector{T}
+    size::S
+end
+Crate{T}() where {T} = Crate{T, Int}(T[], 0)
+Crate() = Crate{Any}()
+
 "Each pair gets the types of the list."
 list_shape_pairs(pairs) = collect(Pair{Type, Any}, pairs)
 

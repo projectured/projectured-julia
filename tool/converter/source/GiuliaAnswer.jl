@@ -278,7 +278,7 @@ value whose type the program defines needs a method of the program, and so does 
 own `getproperty` reads. A message about them says that Giulia did not get this method.
 """
 function misses_definition(program::ConvertedProgram, message::String)
-    occursin(LANGUAGE_NAMES, message) && return false
+    (occursin(LANGUAGE_NAMES, message) || occursin(CHARACTER_MESSAGE, message)) && return false
     occursin(NEED_MESSAGES, message) && return find_library_gap(program, message) === nothing
     index = match(r"^an index needs a value of an exact type, .* gives (\S+); ", message)
     field = match(r"^(.+) has no field \S+$", message)

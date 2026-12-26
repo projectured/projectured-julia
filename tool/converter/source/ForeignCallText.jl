@@ -275,11 +275,11 @@ function collect_foreign_names!(found::Set{Symbol}, x)
 end
 
 """
-The tests of the program that can reach a call of C, or a write to its memory. A test in Giulia must say that it has such
-an effect. A call counts for each method with the count of its values, because the converter does not know the types.
+The tests of the program that can reach a call of C, a write to its memory, or a file that a call of `open` opens. A test in
+Giulia must say that it has such an effect. A call counts for each method with the count of its values, because the converter does not know the types.
 """
 function find_foreign_tests(names::ProgramNames, converted::Vector{ConvertedDefinition})
-    counts = find_callers(converted, definition -> occursin(r"\b(ccall|unsafe_store!|load_from_array)\(", definition.text))
+    counts = find_callers(converted, definition -> occursin(r"\b(ccall|unsafe_store!|load_from_array|open)\(", definition.text))
     return [thing for thing in keys(names.tests) if haskey(counts, thing)]
 end
 

@@ -329,6 +329,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("\n    get_size = open_value(nothing)\n    measure = ", early) && occursin("\n    get_size = function (text)\n", early)
         @test occursin("\n    function get_size(text)::Any\n", get_sample(:measure_early).text) && find_message_kind("a path reads get_size before it has a value") === :closure_before_value
         @test occursin("return open_value(kind)(side)\n", write_with_form(:build_shape, :type_call)) && occursin("return kind(side)\n", get_sample(:build_shape).text)
+        # The type `T` of the result of `Crate{T}()` comes from the call.
+        crates = [convert_definition(SAMPLE.names, SAMPLE.definitions[index].definition, Set([:result_type])).text for index in find_indices(:Crate) if SAMPLE.definitions[index].definition.kind === :method]
+        @test startswith(crates[1], "function Crate{T}()::Crate{<:Any,Int} where {T}\n") && startswith(crates[2], "function Crate()::Crate{Any,Int}\n")
         @test find_message_kind("a call needs a function, kind gives Type") === :type_call
         @test has_result_type(:(f(x)::Int)) && has_result_type(:(f(x::T)::T where {T})) && !has_result_type(:(f(x::Int))) && !has_result_type(:(f(x::T) where {T}))
         @test occursin("(count + add_counts(add_counts(write(io, \"<\"), write(io, string(letter))), write(io, \">\")))", get_sample(:write_letters).text) && occursin("(count + write(io, letter))", get_sample(:write_letters).text)
@@ -1015,7 +1018,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 398 | 349 | 87.7 % |", report)
+        @test occursin("| methods that a person wrote | 400 | 351 | 87.8 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
@@ -1115,13 +1118,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 398 && count_day(first_day, "").accepted == 349
+        @test count_day(first_day, "").methods == 400 && count_day(first_day, "").accepted == 351
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 398 | 398 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 400 | 400 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -1139,7 +1142,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 347 (87.2 %) | 349 (87.7 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 349 (87.2 %) | 351 (87.8 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -1223,7 +1226,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (42, 42, 263, 263)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (42, 42, 264, 264)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)

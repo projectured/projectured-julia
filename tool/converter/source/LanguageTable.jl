@@ -119,6 +119,9 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
 get_reason_text(reason::Reason) =
     isempty(reason.detail) ? REASON_ROWS[reason.kind].text : string(REASON_ROWS[reason.kind].text, ": `", reason.detail, "`")
 
+"The message about a character that `write` gets. It asks for another form, and not for a method of the program."
+const CHARACTER_MESSAGE = r"^there is no write\(\w+, Char\);"
+
 "The message about a tuple that does not fit into its list, with the type of the list and the name of the tuple."
 const TUPLE_ITEM_MESSAGE = r"^this array needs (Tuple\{\S*\}), (\S+|the value) gives Tuple\{"
 
@@ -128,7 +131,7 @@ values. Each row has the form of the message and the kind of the reason.
 """
 const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^there is no function or struct get_type_without_braces$" => :type_parameter,
-    r"^there is no write\(\w+, Char\);" => :character_output,
+    CHARACTER_MESSAGE => :character_output,
     r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,

@@ -449,6 +449,7 @@ function test_forms()
         @test SampleProgram.join_open("ab", SubString("abc", 3, 3)) == "abc"
         @test SampleProgram.write_letters("baé") == (6, "b<a>é")
         @test SampleProgram.measure_early("abc") == 3 && SampleProgram.measure_early(Any["ab", Any["c"]]) == 3
+        @test SampleProgram.Crate{Int}().items isa Vector{Int} && SampleProgram.Crate().items isa Vector{Any}
         pairs = SampleProgram.list_shape_pairs((SampleProgram.Box => 1, SampleProgram.Slot => "a"))
         @test typeof(pairs) === Vector{Pair{Type, Any}} && pairs[1].first === SampleProgram.Box && pairs[2].second == "a"
     end

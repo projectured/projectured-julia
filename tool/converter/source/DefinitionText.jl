@@ -509,9 +509,12 @@ function write_missing_result!(c::Conversion, thing, signature, body)
         argument = get_head(argument) === :kw ? argument.args[1] : argument
         get_head(argument) === :... ? Vararg{Any} : get_head(argument) === :(::) ? something(compute_type(c, argument.args[end]), Any) : Any
     end
-    all_values = foldr(UnionAll, collect(values(c.type_variables)); init = Tuple{types...})
     value = find_meaning(c.names, thing...).value
-    type = Base.invokelatest(Base.infer_return_type, value, all_values)
+    callee = get_head(signature.args[1]) === :curly ? compute_type(c, signature.args[1]) : nothing
+    all_values = foldr(UnionAll, collect(values(c.type_variables)); init = callee === nothing ? Tuple{types...} : Tuple{Type{callee}, types...})
+    # In `Box{T}(size)`, the type `T` of the result comes from the call, so Julia gets the whole signature.
+    type = callee === nothing ? Base.invokelatest(Base.infer_return_type, value, all_values) :
+        Union{map(last, Base.invokelatest(Base.code_typed_by_type, all_values; optimize = false))...}
     trial = Conversion(c.names, c.owner)
     text = type === Union{} ? "Any" : write_type_value!(trial, type)
     if !isempty(trial.reasons)
