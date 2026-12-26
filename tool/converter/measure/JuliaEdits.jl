@@ -60,11 +60,11 @@ end
 "The code of an open session. It takes a line for each edit, and answers with the time of the revision, and with the time of the first key press or of all tests behind it."
 const SESSION_CODE = """
     using Revise, $PROGRAM_NAME
-    request_path, input, work = ARGS
+    request_path, input, work = ARGS[1:3]
     requests = tempname(); write(requests, "times 1\\nstop\\n")
     $RUN_TESTS_CODE
     # A test can print, and the command reads only the lines of this session.
-    run_work() = redirect_stdout(work == "tests" ? run_tests : () -> Base.invokelatest($PROGRAM_NAME.run_program, [input, requests, "/dev/null"]), devnull)
+    run_work() = redirect_stdout(work == "tests" ? () -> run_tests(ARGS[4:end]) : () -> Base.invokelatest($PROGRAM_NAME.run_program, [input, requests, "/dev/null"]), devnull)
     run_work(); run_work()
     println("ready")
     lines = open(request_path)
@@ -81,8 +81,8 @@ const SESSION_CODE = """
     """
 
 """
-Give `action` an open session with Revise, as a function that waits for the edit that the command saved, and as the process id. `work` is `key` for the
-first draw and one key, or `tests` for all tests. The time starts when the file is saved.
+Give `action` an open session with Revise, as a function that waits for the edit that the command saved, and as the process id. `work` is `["key"]` for the
+first draw and one key, `["tests"]` for all tests, or `["tests"]` with the names of some of them. The time starts when the file is saved.
 """
 function with_session(action, program::JuliaProgram, tools::JuliaTools, first_edit, work)
     revise = joinpath(tools.folder, "revise")
@@ -117,7 +117,7 @@ measure_revisions(revise_once, edit::SourceEdit, counts, first_number) = map(1:c
 end
 
 "The rows of an open session with Revise. The session stays open for all edits, as a person works."
-measure_session(program::JuliaProgram, tools::JuliaTools, edits, label, counts) = with_session(program, tools, first(edits), "key") do revise_once, process_id
+measure_session(program::JuliaProgram, tools::JuliaTools, edits, label, counts) = with_session(program, tools, first(edits), ["key"]) do revise_once, process_id
     rows = TableRow[]
     for (index, edit) in enumerate(edits)
         found = measure_revisions(revise_once, edit, counts, 1000 + 100 * index)
