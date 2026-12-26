@@ -2038,7 +2038,7 @@ can start early.
 
 ### Step 1: the rules of the converter
 
-**The rules are written (2026-12-26).** The owner agreed to step 1. The converter now refuses 1,612 definitions of the editor and not 1,746. By the graph of the calls, 27,974 methods can run and not 27,765, so step 1 frees 209.
+**The rules are written (2026-12-26).** The owner agreed to step 1. The converter now refuses 1,605 definitions of the editor and not 1,746. By the graph of the calls, 27,982 methods can run and not 27,765, so step 1 frees 217.
 The next count with Giulia must show it, because a definition that gets a text for the first time can have errors of its own.
 
 | Rule | Definitions | Methods that it frees alone |
@@ -2053,11 +2053,12 @@ The next count with Giulia must show it, because a definition that gets a text f
 | A `break` and a `continue` out of a `try` that gives a value | 4 | 2 |
 | `missing` in `something` and `get` | 3 | 2 |
 | A default value of an argument without a name | 1 | 1 |
+| `alg = MergeSort` in a sort goes, because the sort of Giulia keeps the places of equal items too, and `a ∉ b` is `!(a in b)` | 7 | 8 |
 | The methods of a function with a hidden name of a macro have no text | 28 | they leave the count |
 
-**Seven methods of `MarkdownListItem` need no rule.** They call themselves, and Giulia said so for the first time in the last round. One more round repairs them, and they are 7 of the 209 methods. So the next count needs six or seven rounds.
+**Seven methods of `MarkdownListItem` need no rule.** They call themselves, and Giulia said so for the first time in the last round. One more round repairs them, and they are 7 of the 217 methods. So the next count needs six or seven rounds.
 
-The table above expected 28,008 methods. The difference of 34 has two parts: the 28 methods with a hidden name leave the count, and 6 definitions have a name that Julia can not find.
+The table above expected 28,008 methods. The first ten rows of rules give 27,974. The difference of 34 has two parts: the 28 methods with a hidden name leave the count, and 6 definitions have a name that Julia can not find.
 
 **The converter still refuses these 6 definitions, because they show faults of the editor.** A rule would hide the faults:
 
@@ -2066,6 +2067,26 @@ The table above expected 28,008 methods. The difference of 34 has two parts: the
 - `FileFormat.jl:64`: `File(; filename = "a")` throws an `UndefVarError` for `F`. A macro makes 4 methods of it.
 
 One more fault does not stop the converter. `@_printer_only` in `WidgetToGraphics.jl:9248` writes its names without `esc`, so its 28 methods for 7 widgets are methods of functions with a hidden name. No call finds them, in Julia too.
+
+**Four more rules came from the work beside this one:**
+
+- Each macro expands alone, so only the call that throws gets a mark. `@doc name` as a value is a gap, and no definition with a wrong name.
+- A support function goes also when the library has it as an operator, with a list of arguments, or for the two types of texts.
+- The converter refuses a change of a constant that is a function, such as `push!(TABLE, item)` and `TABLE[1] = item`, because the next use makes a new table. No code of the editor does this today.
+- A part of a text becomes a `String` at a place that takes only a `String`: `tryparse(Int, String(strip(text)))`. The converter writes this form only for the place and the value that the message of Giulia names.
+
+**What two branches of Giulia free after step 1.** These numbers come from the graph too:
+
+| Branch of Giulia | Methods that can run |
+|---|---:|
+| step 1 alone | 27,982 |
+| `small-functions`, the functions for texts and lists | 28,224 |
+| the same, and the branch after it, in which 30 functions of the library take a part of a text | 28,247 |
+| the same, and `computed-names`, a tuple whose names only the run knows | 28,614 |
+
+The branch after `small-functions` has a reason. The new `strip` gives a part of a text, as in Julia, and `startswith`, `lowercase` and 28 other functions of the library refuse this part. 31 definitions of the editor have such a use, by a search of
+their texts. So the fixed commit of Giulia (`tool/converter/giulia-commit`) must move past `small-functions` only together with that branch. Until then, the converter has a `strip` of its own, which gives a `String`. The rule for `computed-names` is not written yet,
+because the forms of the converter must fit the fixed commit.
 
 **The memory of the rounds, for fault 188.** Each round gave the whole program to a new store with one `set`. The process of Giulia had 2,790, 2,876, 2,904 and 2,868 MB at the end of rounds 2 to 5.
 The converter had 4.1 to 4.2 GB, so both together need a job of 10 GB.
