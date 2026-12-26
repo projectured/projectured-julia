@@ -1144,6 +1144,15 @@ function change_crowd(first)
     return string(texts[1], texts[2], last, crowd[1])
 end
 
+# A list of its own with a type for its members.
+struct Team{T}
+    members::Vector{T}
+end
+Base.length(team::Team) = length(team.members)
+Base.iterate(team::Team, state = 1) = iterate(team.members, state)
+Base.eltype(::Type{<:Team{T}}) where {T} = T
+list_members(team) = collect(team)
+
 struct Length{T}
     size::T
     unit::String
@@ -1399,6 +1408,7 @@ function print_session(io::IO, layer::Module, texts::Vector{String})
 end
 
 get_first_field(value) = getfield(value, 1)
+list_first_fields(value, count::Int) = Any[getfield(value, place) for place in 1:count]
 
 indent_text(text::String, depth::Int) = "  " ^ depth * text
 underline_text(text::String) = string(text, '=' ^ length(text))

@@ -43,7 +43,6 @@ The work has these steps, one fragment or more for each:
   the methods that can run, compare the answer with the table, and write the report.
 - [`ListConstructor.jl`](ListConstructor.jl) — the methods that make a value of a struct from a
   list, which the Julia program does not have.
-- [`OwnCollection.jl`](OwnCollection.jl) — the method of `collect` for each collection of a program
 - [`MethodQuestion.jl`](MethodQuestion.jl) — the methods that answer whether a function of Julia has a
   method for some values.
 - [`ThingNumber.jl`](ThingNumber.jl) and [`StoreProgram.jl`](StoreProgram.jl) — give each
@@ -84,7 +83,6 @@ include("TestCheck.jl")
 include("Replacement.jl")
 include("ComputedConstant.jl")
 include("ListConstructor.jl")
-include("OwnCollection.jl")
 include("MethodQuestion.jl")
 include("DefinitionText.jl")
 include("ForeignCallText.jl")

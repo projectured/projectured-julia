@@ -113,7 +113,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `all(place -> is_good(place), 1:count)` | The closure gets the type of the numbers, as in `(place::Int) -> is_good(place)`. |
 | `fieldcount(T)` in a method `f(a::T, b::T) where {T}` | `fieldcount(typeof(a))`, when each use of `T` in the signature is the plain type of an argument. Then both are the same type in Julia. |
 | `Base.fieldindex(T, name, false)` | `find_field_index(T, name)` of the support functions. |
-| `getfield(value, place)` and `isdefined(value, place)`, where `place` is a number of the text or of a range | `get_field_at(value, place)` and `is_field_defined_at(value, place)` of the support functions. Giulia finds a field by its name. |
+| `getfield(value, place)` and `isdefined(value, place)`, where `place` is a number of the text or of a range | `get_field_at(value, place)` and `is_field_defined_at(value, place)` of the support functions. |
 | `nfields(value)` | `fieldcount(typeof(value))` |
 | `Base.issingletontype(typeof(value))` | `is_single_value(value)` of the support functions. For a closure with a number or another value without references, the run stops with an error, because Giulia does not give the parts of a closure. |
 | `value isa A || value isa B` | `value isa Union{A,B}`, because the checker of Giulia then knows the type of `value` behind the test. |
@@ -155,7 +155,6 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `Vector{T}(items)` | `collect(T, items)` |
 | `[Note(name, size), Envelope(size)]`, a list of calls that make two structs | `collect_shared((Note(name, size), Envelope(size)))`, which gives the list the nearest type above both structs. The inference of Julia says which struct a function makes. |
 | `Pair{Symbol,Any}[:size => 1]`, and a rule with such a type | `Pair{Symbol,Any}(:size, 1)` for each pair, because Giulia does not convert a pair. |
-| `collect(crowd)` for a struct of the program with a method of `iterate` | A method `collect(items::Crowd)`, which the converter writes for each such struct ([OwnCollection.jl](../../tool/converter/source/OwnCollection.jl)). As in Julia, `eltype` gives the type of the values. |
 | `Ref{Any}()`, which has no value until the first write | `Ref{Any}(nothing)`. One difference: a read before the first write gives `nothing`, and Julia throws an `UndefRefError`. |
 | `get(7, 1, default)`: a number as a collection with one item | A support function. A program can also ask for it with `hasmethod`, so a missing one changes a result with no message. |
 | a variable that gets a value of another type in each branch of an `if` | A variable of its own in each branch, `part` and `part_2`, when only the branches name it. Each of them keeps an exact type. The converter writes it only after Giulia refused the method, and only for the variable that the message names. |
@@ -521,6 +520,18 @@ julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/conve
   fifth one also has a number of the picture. Each line must be equal to that of Julia.
 - The executable runs one more time with an empty folder in the place of the fonts of the checkout. So a computer without the checkout finds the
   fonts too.
+
+The last check needs the program `bwrap`, and one `bwrap` does not work inside another one. So the test skips it inside `julia-worktree run`, and the
+summary then has 1 in the column `Broken`. Run this check by hand, outside of `julia-worktree run`. In a worktree, the folder of the fonts is
+`~/.cache/julia-work/projectured-julia/asset/font`, because the program has this path in it.
+
+```bash
+export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
+export LD_LIBRARY_PATH=$(julia --project=environment/all -e 'using SimpleDirectMediaLayer; print(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])')
+program=$(realpath ../json-window-program/bin/json-window); fonts=$(realpath asset/font); empty=$(mktemp -d)
+bwrap --dev-bind / / --bind $empty $fonts $program 1000 > with-hidden-fonts.txt
+$program 1000 | cmp - with-hidden-fonts.txt && echo "The program finds its own fonts."
+```
 
 The executable opens the libraries of the system, such as `libSDL2-2.0.so.0` and `libSDL2_ttf-2.0.so.0`, by their names. So these libraries must
 be on the other computer.

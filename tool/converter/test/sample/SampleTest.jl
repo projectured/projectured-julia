@@ -147,6 +147,9 @@ function test_forms()
     @testset "other forms" begin
         @test SampleProgram.push_all!([5], 7) == 6
         @test SampleProgram.get_first_field(Label(3, "a")) == 3 && SampleProgram.get_first_field(Texts(["b"])) == ["b"]
+        @test SampleProgram.list_first_fields(Label(3, "a"), 2) == Any[3, "a"] && SampleProgram.list_first_fields((1, "b"), 2) == Any[1, "b"] && SampleProgram.list_first_fields((x = 1, y = "c"), 2) == Any[1, "c"]
+        @test_throws BoundsError SampleProgram.list_first_fields(Label(3, "a"), 3)
+        @test_throws BoundsError SampleProgram.list_first_fields((1, "b"), 3)
         @test SampleProgram.find_field_place(Label(3, "a"), :other) == 0
         @test SampleProgram.find_field_place(Texts(["b"]), fieldnames(Texts)[1]) == 1 && SampleProgram.find_field_place(Label(3, "a"), fieldnames(Label)[2]) == 2
         @test SampleProgram.get_changed_type() === Texts && SampleProgram.get_kept_type() === Box && SampleProgram.get_run_type(Box(1)) === Box
@@ -348,6 +351,8 @@ function test_forms()
     @testset "a method that gives its arguments to a function of the language" begin
         @test SampleProgram.change_crowd("a") == "a33a"
         @test SampleProgram.get_last_member(SampleProgram.Crowd(Any["a", 4])) === 4
+        @test SampleProgram.list_members(SampleProgram.Team([1, 2])) == [1, 2] && SampleProgram.write_item_type(SampleProgram.list_members(SampleProgram.Team([SampleProgram.Box(1)]))) == "Box"
+        @test SampleProgram.list_members(SampleProgram.Crowd(Any["a", 4])) == Any["a", 4]
         @test SampleProgram.has_only_numbers(Any[1, 2]) && !SampleProgram.has_only_numbers(Any[1, "a"])
     end
     @testset "a value that selects a method" begin

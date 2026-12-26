@@ -397,7 +397,7 @@ keeps its head, and its body only stops with its name. Giulia then checks 4,404 
 **New rules of the converter.** [The guide](../../documentation/guide/converter-guide.md) has each of them in its table:
 
 - A list with calls of two different structs is `collect_shared((a, b))`, and `narrow_list` gives a list the nearest type above its values.
-- A struct of the program that `iterate` takes gets a method of `collect`.
+- `collect` takes each value that a `for` takes, also a struct of the program with its own `iterate`.
 - A dictionary whose keys or values have the open type `Tuple` or `NamedTuple` has `Any` in this place.
 - `Ref{Any}()` starts with `nothing`.
 - `write(io, value)` with a variable is `write_open_value(io, value)`, because a `Char` has no method of `write`.
