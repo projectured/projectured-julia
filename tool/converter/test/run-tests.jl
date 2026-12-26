@@ -351,6 +351,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         library = add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER)
         push!(library.operations, read_operation_slot("function Base.:(∘)(outer::O, inner::I)::ComposedFunction{O,I} where {O, I}"))
         @test "∘(Any,Any)" in library.operations
+        # A list of pairs goes to `Dict` as it is when the library has a method for a tuple.
+        library.types["Dict"] = 2; push!(library.names, "Dict")
+        form = :(make_typed_table(pairs::Pair...) = Dict(pairs...))
+        write_table() = convert_definition(convert_program(SAMPLE_RULES, library, "forms").names, Definition(:method, SampleProgram, "", 1, form, form, nothing)).text
+        @test occursin("return Dict(pairs...)\n", write_table())
+        ConverterModule.add_library_method!(get!(ConverterModule.LibraryFunction, library.functions, "Dict"), "(entries::T) where {T<:Tuple}")
+        @test occursin("return Dict(pairs)\n", write_table())
         # Giulia has two types of texts, so a method for both of them takes each `AbstractString`.
         @test takes_types([["String", "SubString{String}"]], [["AbstractString"]]) && !takes_types([["String"]], [["AbstractString"]])
         joined = only(converted for converted in convert_program(SAMPLE_RULES, library).definitions if converted.thing == (SampleProgram, :join_rules))
