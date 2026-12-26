@@ -1,0 +1,193 @@
+# The same JSON editor is measured in Giulia and in Julia
+
+Status: APPROVED by the user on 2026-12-25, with the choices of section 6. Step 1 starts. A land of code and a push of code need their own word of the user.
+
+## 1. The goal
+
+The user, 2026-12-25: "I'd like to extend the plans to build, run and compare the numbers for the same json editor, all kinds of
+numbers, between giulia and Julia. Executable size, compilation, Startup, memory, test speed, etc." And: "It should be apples to apples".
+
+**The problem.** The numbers of today do not answer how good Giulia is for the editor. The programs in `measure/` of Giulia are small. The first numbers of
+the editor in Julia come from the original packages, and the numbers in Giulia will come from the converted text. These are two different
+programs, so a difference can come from the program and not from the language.
+
+**The result of this plan** is one command that builds one program in both languages, runs it with the same input, checks that both
+do the same work, and writes one table.
+
+This plan measures. It makes nothing faster. It belongs to step 4 of [the editor moves to Giulia](the-editor-moves-to-giulia.md), and it holds the table
+that step 6 of the plan `the-json-window-runs-in-giulia` asks for.
+
+## 2. Apples to apples
+
+**The main rule: one text, two compilers.** The converter writes the JSON editor as one text. Giulia compiles this text, and Julia
+compiles the same bytes. The command compares the hash of the two before it measures.
+
+| What | It is equal in both, because |
+|---|---|
+| the program | The text is the same. If a rule of the converter leaves work out, both programs leave it out. |
+| the forms that only one language has | A small support file for each language defines them. The table names the size of both files, and each function in them that does work. |
+| the input | One file holds the document, the keys, the clicks and the new sizes. Both programs read it. |
+| the work | After the run, the document and each printed result or picture must be equal. **If one byte differs, the command writes no number.** |
+| the checks of the language | An index outside of an array is an error in both. No check is off in one of them. |
+| the optimization | Each language uses the level that it uses for a release. The table names the level and the version of LLVM. |
+| the processor | Both make code for the processor of this computer. The files that a person gets are built a second time for each x86-64 processor. |
+| the cores | The program runs on one thread, and its garbage collector too. Each compile runs one time with 1 core and one time with 8 cores. |
+| the ready parts | A compile "from nothing" starts with an empty store in Giulia and an empty depot in Julia. The library of the language itself is ready in both: the seed in Giulia, the system image in Julia. |
+| the names for a debugger | Each file is built with them and without them, in both languages. |
+| the libraries of C and the fonts | Both use the same files of SDL. The table counts them apart, because they are equal. |
+| the computer | It is quiet, and the runs of the two languages take turns. |
+| Julia | One Julia for each number: the installed one, 1.14.0-beta2 with 37 commits of our own. Each table names it, because it is not the official build. |
+
+**Julia gets its best form.** A comparison with a slow way of Julia says nothing. So:
+
+- The text is a package in Julia, and the file with the input is its precompile workload. Then the first key press compiles as little as possible.
+- For an edit, Julia has an open session with Revise, and also a new process. The table has both.
+- For the executable, the command tries the three ways of section 4, and the smallest one that passes the check of the work counts.
+
+**The original packages are a control, not a side of the comparison.** The command also measures the original packages of the editor in Julia with the same
+input. If the converted text needs more than 10 % more time in Julia than the original packages, the converter made the program slower, and Giulia
+would look too good. Then the table names the cause. These numbers stand in a table of their own.
+
+## 3. The two programs
+
+| | Program | What it does | It waits for |
+|---|---|---|---|
+| K | **key press** | It opens the JSON example, prints it, takes the keys and prints the result again. It has no window. | the key press in Giulia |
+| W | **window** | It opens the JSON example in its window, with the driver `dummy` of SDL. It takes the keys, the clicks and the new sizes, and draws each picture into memory. | steps 5 and 6 of the plan of the window |
+
+Program K comes first, so the numbers do not wait for the window. A real window on the desktop opens only with the word of the user.
+
+## 4. The numbers
+
+Each row has Giulia, Julia, and Giulia divided by Julia. A row that is worse than Julia stays in the table, with its cause.
+
+**Size**
+
+| Number | What it measures |
+|---|---|
+| the executable | the bytes of the file; for Julia, the smallest of the three ways below |
+| the folder that a person gets | all files that the program needs on another computer, without SDL and the fonts, and with them |
+| the archive | the same folder, compressed |
+| the parts of the file | machine code, data, names |
+| the disk of the development | the store of Giulia; the depot of Julia for this program |
+
+The three ways in Julia: a system image with the package builder of the editor, `juliac` with the whole library, and `juliac --trim`. The last one gives the
+smallest file, but it probably refuses the editor: [static-compilation-guide.md](../../documentation/guide/static-compilation-guide.md) names the reason. One try shows it, and
+the plan changes no source to make it pass.
+
+**Compile**
+
+| Number | What it measures |
+|---|---|
+| from nothing | the time, the processor time and the largest memory of all processes together, until the program can run |
+| the executable from nothing | the same three, until the file is there |
+| after an edit of one small function | the same three, until the program can run |
+| after an edit of a function that most others reach | the same three |
+| after a new field in a struct | the same three |
+| the executable after an edit of one function | the same three |
+| the compile that is left for the run | the number of functions that compile while the program runs, and their time |
+
+**Start**
+
+| Number | What it measures |
+|---|---|
+| to the first line of the program | the time and the instructions |
+| to the first picture | the time, one time with the files in the memory of the system, and one time when the system must read them from the disk |
+| the first key press after the start | the time |
+
+**Speed**
+
+| Number | What it measures |
+|---|---|
+| one key press | the time: the middle one, the slowest one of 100, and the slowest one of 1,000 |
+| one click, one move of the caret, one turn of the wheel | the same |
+| one full draw | the same |
+| 1,000 keys | the processor time and the instructions |
+| the longest stop | the longest time that the garbage collector stops the program |
+| no input | the processor time in 60 s |
+
+**Memory of the run**
+
+| Number | What it measures |
+|---|---|
+| after the first picture | the memory that the process has alone, and all of its memory |
+| after 1,000 keys, and after 100,000 keys | the same, which shows if the memory grows |
+| the largest memory | of the whole run |
+| what one key press makes | the bytes of new values |
+
+**Tests**
+
+| Number | What it measures |
+|---|---|
+| all tests, first run | the time with the compile |
+| all tests again | the time with nothing to compile, and with no kept result |
+| from an edit to its test results | the time until the results of the tests that the edit can change are there |
+| the largest memory | of the tests |
+
+**How a number is made.** A compile runs 5 times, a start 30 times, and a key press 1,000 times. The table has the middle value, the smallest and
+the largest. Two runs of the whole command must agree within 5 % for a time and within 1 % for a size, or the row names the range.
+
+## 5. The steps
+
+The plan has five steps. The number of steps is fixed.
+
+- [ ] **Step 1: the Julia side of program K, and the command.** *Needs* the converted text of the key press in a form that Julia can run. It needs nothing of Giulia.
+  The file with the input, the package around the text, the control with the original packages, the three ways to an executable, and the
+  command with its table.
+  *Done when* one command fills each row of section 4 for Julia, and two runs agree as section 4 says.
+- [ ] **Step 2: the Giulia side of program K.** *Needs* step 1, and the whole key press in Giulia.
+  *Done when* the document and the printed result are equal after 1,000 random keys, and each row has both numbers.
+- [ ] **Step 3: program W in both.** *Needs* step 2, and step 6 of the plan of the window, which builds the executable.
+  *Done when* each picture is equal after 1,000 random keys, clicks and new sizes, and each row has both numbers.
+- [ ] **Step 4: larger documents.** *Needs* step 3. JSON documents with 10 kB, 100 kB and 1 MB, for the rows of the start, the speed and the memory.
+  *Done when* the table shows how each of these numbers grows with the document, in both languages.
+- [ ] **Step 5: the record and the causes.** *Needs* step 3. The table goes into this repository, and the job of each day runs the command and
+  names each row that got more than 5 % worse. For each row where Giulia is worse than Julia, the plan names the cause and proposes a repair.
+  *Done when* the job ran on three days, and the user has the list of the causes with one proposal for each.
+
+After step 1 and after each later step, the user gets the table. A repair of a cause is not in this plan. It needs its own word.
+
+## 6. The choices
+
+| | Proposal | Rejected |
+|---|---|---|
+| 1 | **Both languages compile the same converted text.** | Giulia with the converted text and Julia with the original packages: two different programs. |
+| 2 | **The original packages are a control in a table of their own.** | Leave them out: then nobody sees if the converter made the program slow for Julia. |
+| 3 | **No number without equal work.** The command checks the document and the pictures first. | A number with a note: a program that does less work looks faster. |
+| 4 | **The smallest executable that Julia can make counts.** | Only the usual build, which has a whole Julia in it. That makes the difference larger than it has to be. |
+| 5 | **Program K comes before program W.** | Wait for the window: the first numbers then come much later. |
+| 6 | **The command lives in this repository, in `tool/converter`,** and takes the path of `giulia` as an option. | The repository of Giulia: it does not have the packages of the editor. |
+| 7 | **The installed Julia,** with its commits named in the table. The user decided on 2026-12-25 that no other Julia is downloaded. | The official build of the same version: it is not on this computer. |
+
+## 7. Not in this plan
+
+- No work that makes Giulia or the editor faster.
+- No new function of the editor, such as a file name as an argument or a save.
+- No other domain than JSON, and no other system than Linux on x86-64.
+- No comparison of the work of an agent. The README of Giulia has one.
+
+## 8. Risks
+
+- **The text of the converter can be bad for Julia.** One large text compiles on one core in Julia, and the original packages compile beside each other. The processor time and the
+  control show this.
+- **Giulia keeps the results of tests.** A second run then costs almost nothing. So the row "all tests again" runs them with `--again`, and the table names the kept form apart.
+- **A build of Julia can need much memory.** A plain build of the whole editor went past 20 GB. The JSON editor is smaller, but each build runs alone with a limit.
+- **A number under load is wrong.** The command writes the load beside each run, and a run over the limit does not count.
+
+## 9. First numbers
+
+These numbers are only for the control: the original packages of `main` 1b2580205, on 2026-12-25, with the installed Julia, 2 cores and no recorded calls. One run each, on a
+computer that was not quiet. The work is the character `x` in a text of the JSON example. No pixel is painted.
+
+| Number | Julia, original packages |
+|---|---|
+| compile of the four packages Precompile, Kernel, Platform and JSON | 16.0 s, largest process 770 MB |
+| the images of these packages | 73.6 MB |
+| load in a new process | 160 ms |
+| first draw, in the first and in the second process | 8.6 s and 2.4 s |
+| first key press, in the first and in the second process | 1.35 s and 0.38 s |
+| later draw of a new document | 4.7 to 4.9 ms |
+| later key press | 0.13 to 0.17 ms |
+| largest memory, in the first and in the second process | 607 MB and 555 MB |
+
+The compile does not have the 14 packages below these four.
