@@ -1691,7 +1691,7 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **A constructor whose exact type has no text** gets the name of its struct as its result type.
 - [x] **A constant with a computed value**, such as `const color_default = _color(1, 1, 1)`, is a function without arguments, when two computations give the same value. The owner approved this on 2026-12-25.
 - [x] **A gesture table, a color palette and each other table that never changes** is a function without arguments too. The rules name their types, because Julia can not prove for a table that nothing changes it. The owner approved this on 2026-12-25, with this order: the computation when Giulia can run it, the value that Julia computed only when it can not, and the report names each such table with the definitions that are missing. In the kernel, the platform and JSON these are 72 constants, and each one gives the same content again: 35 gesture tables, 4 palettes, 14 other tables and 19 lists. Julia compares two closures by their code and their captured values. 31 of the 72 have a text for the stored value; the others hold closures.
-- [x] **`_apply_schema_parameters`** calls the added function `make_schema_type`, which has five short methods in place of a type whose number of parameters only the run knows. The owner approved them on 2026-12-25 as a **temporary** form. For 8,256 types of all 1,376 document structs, they give the answer of Julia. The converter stops at a third kind of document with a type parameter of its own.
+- [x] **The type of a document without its cells**, such as `CellVector{Int}`, comes from `get_document_layout_type`. `@document` writes its methods, and the converter converts them as each other method. "The type of a document without its cells" below has the decision.
 - [x] **A macro that asks the program** gets the answers of its place in the load. `@document` asks two functions about the type of a field, and the converter expands it after the load. So the list `CellVector` had other field types than in Julia, and its constructor called itself without end. The rules name these functions in `macro_questions`. Among the 92 documents of the key press, only the list had this fault.
 - [x] **A constant that is a function** has its exact result type, because a computation can call a function whose result has an open type in Giulia.
 - [x] **The whole key press** is a program, [EditorKeyPress.jl](../../tool/converter/rule/EditorKeyPress.jl). It opens the JSON example, presses one key and draws again, and it has the test `test_key_press`. It reaches 5,578 definitions, and the 127 tests reach 2,134. No part of the rules names it yet, because the daily run then needs more memory: that is a decision for the comparison of [the same JSON editor in both languages](the-same-json-editor-is-measured-in-giulia-and-in-julia.md).
@@ -1700,8 +1700,7 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [ ] **The converter compares the code of a macro with the method that Julia has.** This would find each macro like `@document` without a person who looks for it. It is a proposal of the assistant.
 - [x] **Only the methods of the program are hidden while the converter reads it.** A test package that is loaded beside the editor can give a function of the editor one more method, as `DocumentMacroTest.jl` does for
   `is_collection_field_type`. The converter counted this method too and stopped the daily report. Now it asks only for the methods of the modules of the program.
-- [x] **A document of a test package with a type parameter of its own** gets no `make_from_values`. A copy of it in Giulia stops, and it never gives a type without the parameter. Before, the rules stopped at the
-  document `DmParametricNative` of the kernel tests, so the part `cells` had no report. Such a document of the editor itself still stops the converter.
+- [x] **A document of a test package with a type parameter of its own** gets its `make_from_values` as each other document, because `count_schema_parameters` has no list of the documents with such a parameter.
 - [x] **Two tuples with `<` or `>`** are `is_before(a, b)`, also when a part has an open type. The function compares numbers, texts and tuples, part by part.
 - [x] **The name of a field with an open type**, `getproperty(value, name)`, is `getproperty(value, name::Symbol)`.
 - [x] **The count of a new array with an open type** is `Int[count][1]`, because an element of a list has the type of the list.
@@ -1718,7 +1717,7 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **A support function for a list of numbers** stays beside a function of the library for a list of texts, such as `join`. Before, the converter compared the types without their braces and left it out.
 - [x] **A test that can reach a call of `open`** has `declares(outside_effect)`, as a test that reaches C.
 - [x] **A call of a type that only the run knows** is `open_value(type)(…)`, only in the text of a program that can stop. Giulia takes this text, and the run stops at the call. So a method can run on each other path, as `map_operation_backward` for a template does. The report of each day does not use this form, because it must not count such a method as accepted.
-- [ ] **Replace the five temporary methods of `make_schema_type`.** The owner wants the correct form later. "The comparison for `_apply_schema_parameters`" below has both ways.
+- [x] **Replace the five temporary methods of `make_schema_type`.** The replacement and its methods are gone (2026-12-26). "The type of a document without its cells" below has both ways and the result.
 - [ ] **Remove the other temporary replacements** when Giulia has what they stand for. "The temporary replacements" below has all of them.
 
 These points are proposals of the assistant:
@@ -1730,8 +1729,8 @@ These points are proposals of the assistant:
 
 ### The temporary replacements
 
-The word `TEMPORARY` marks each one in [EditorReplacements.gl](../../tool/converter/rule/EditorReplacements.gl) and
-[FileReplacements.gl](../../tool/converter/rule/FileReplacements.gl), and its reason names the missing part. These files have 44 entries: 33 with the
+The word `TEMPORARY` marks each one in [EditorReplacements.gl](../../tool/converter/rule/EditorReplacements.gl), and its reason
+names the missing part. This file has 38 entries: 27 with the
 mark and 11 without it. [WindowReplacements.gl](../../tool/converter/rule/WindowReplacements.gl) has 6 more for the window. **The way back is the same for each one:** delete the entry. The converter then converts the definition of Julia
 again, and the tests of the key press say whether Giulia runs it.
 
@@ -1740,7 +1739,6 @@ again, and the tests of the key press say whether Giulia runs it.
 | `copy_document_fields`, `copy_fields_by_kind`, `_with_path_cells`, and the generated `make_from_values` | a call of a type that only the run knows (step 4.5 of the plan of the types) |
 | `make_typed_list` (3 methods), `_wrap_list_value`, `_wrap_list_value_of`, `_wrap_list_value_of_kind` | the same |
 | `make_typed_cell` (3 methods), `_wrap_placeholder`, `copy_document` of a cell and of a `CellVector` | a type `K{V}` whose name `K` only the run knows |
-| `_apply_schema_parameters` and `make_schema_type` (5 methods) | way B of the comparison below, which is on a branch |
 | `_scan_atomic!` | the names of the fields of a type without its braces: `fieldnames(Page)` for `Page{T}` |
 | `_admit_constructed_value!`, `_convert_losslessly` | a `convert` to a type that only the run knows |
 | `get_stored_value` | a `map` whose result has such a type |
@@ -1763,49 +1761,49 @@ does not take.
 preferences. One prints a walkthrough, because Giulia has no `eval`. Two give the walk over the fields of a document a name, because Giulia has no
 `invoke` with `Type{<:AbstractCell}`. One is `wake_backend!`, because an event of SDL is a struct of numbers in Giulia.
 
-### The comparison for `_apply_schema_parameters`
+### The type of a document without its cells
 
-> **Decision of the owner (2026-12-26, 10:44): way B.** It is built on a branch, and its land needs a word of the owner. The five methods of `make_schema_type`
-> stay until way B is on `main`.
+> **Decision of the owner (2026-12-26, 10:44): way B.** `@document` writes the answer. It is built on the branch `document-layout-type`, and its land
+> needs a word of the owner.
 
 **The problem.** A document can have a type parameter of its own, such as `T` in `CellVector{T}`. Its cell layout has one more parameter for each
-field, so the type of a list is `CellVector{Int, Cell, Cell, Cell}`. A copy must keep `Int` and give the cells new types. So the editor asks for the type without the cells:
+field, so the type of a list is `CellVector{Int, Cell, Cell, Cell}`. A copy must keep `Int` and give the cells new types. So the editor asks for the type without
+the cells. Before, a function counted the parameters:
 
 ```julia
 copy_document(list)                                  # needs CellVector{Int}, to call it with the new cells
-_apply_schema_parameters(CellVector, typeof(list))   # now: count the parameters, then CellVector{Tuple(T.parameters)[1:1]...}
+_apply_schema_parameters(CellVector, typeof(list))   # counted the parameters, then CellVector{Tuple(T.parameters)[1:1]...}
 ```
 
-Giulia has no type whose number of parameters only the run knows. Five short methods stand in place of this one, and they name the two
-documents with a parameter that the editor has, `CellVector{T}` and `File{F}`. Their results are right today. But a third document of this kind stops the converter, until a
-person writes two more methods by hand. After the move, each such document needs its two methods too, and nothing in the macro reminds the person.
+Giulia has no type whose number of parameters only the run knows. Five short methods of the converter stood in place of this function, and they named the two
+documents with a parameter that the editor has, `CellVector{T}` and `File{F}`. A third document of this kind stopped the converter.
 
 **Way A: Giulia gets such a type.** The text `base{items...}` is then a type, where only the run knows `base` and `items`. Step 4.5 of
 "a call selects its method when the program runs" has a type in a variable with written braces, such as `K{T}(value)`. No step of a plan has a list in the braces.
 
-**Way B: `@document` writes the answer.** The macro knows the parameters of a document. It writes one method for each layout, and only for a document with a parameter:
+**Way B: `@document` writes the answer.** The macro knows the parameters of a document. It writes two methods for each layout, and only for a document with a parameter:
 
 ```julia
-get_open_layout(::Type{T}) where {T} = Base.typename(T).wrapper          # the default, for each other document
-get_open_layout(::Type{<:CellVector{T}}) where {T} = CellVector{T}       # written by the macro
+get_document_layout_type(::Type{T}) where {T} = Base.typename(T).wrapper                 # the default, for each other document
+get_document_layout_type(::Type{<:CellVector{T}}) where {T} = CellVector{T}              # written by the macro: the same layout
+get_document_schema_type(::Type{<:MCellVector{T}}) where {T} = CellVector{T}             # written by the macro: the cell layout
 ```
 
 | | Way A | Way B |
 |---|---|---|
-| What changes | the language: the reader, the checker, the run process, the list `T.parameters` as a value, and the documents of the language | the editor: `DocumentMacro.jl`, `DocumentCopy.jl`, `DocumentDefaults.jl` and the interface of the document slice. None of them is sealed. |
-| Size, as an estimate | more than 300 new lines in about 16 files. The nearest step that is done, `new{typeof(a), T}(a, b)`, has 278 new lines in 16 files, and there the text gives the number of the parameters. | about 40 lines with the tests, and 13 lines go away |
-| Methods in the editor | none | three for each document with a parameter, so six. |
-| Cost in Julia, for one question | as now: 66 ns for a text, 591 ns and 304 bytes for a list | 4 ns for a text and 5 ns for a list, without memory |
-| Cost in Giulia | not measured. The checker can not know such a type before the run. | none. Giulia has the form already, because the five methods use it. |
+| What changes | the language: the reader, the checker, the run process, the list `T.parameters` as a value, and the documents of the language | the editor: `DocumentMacro.jl`, `DocumentCopy.jl`, `DocumentDefaults.jl`, the interface and the module head of the document slice. None of them is sealed. |
+| Size | more than 300 new lines in about 16 files, as an estimate. The nearest step that is done, `new{typeof(a), T}(a, b)`, has 278 new lines in 16 files, and there the text gives the number of the parameters. | built: 64 new lines in the source with the docstring and the comments, and 22 lines go away. The tests have 56 new lines. |
+| Methods in the editor | none | four for each document with a parameter, so eight |
 | Other places that it helps | none. No other type in the editor has a list in its braces. | none in Giulia. In Julia, a copy no longer needs the order and the number of the type parameters of a layout. |
-| What goes away in the converter | the replacement, the five methods and the check for a third document | the same |
 
-- **The speed of a key press does not decide.** One key press asks four times, and never for a document with a parameter.
-- **Neither way makes `make_from_values` unnecessary.** The copy then calls the type with a list of values, `base(arguments...)`. This is step 4.5 of the plan of Giulia for types, and both ways need it.
-- **The numbers of Julia** are the best of 20 rounds with 100,000 questions, one core, Julia 1.14, beside other work. For way B, the two methods above stood in a script, and they gave the same types as the editor for a text and for a list. A file is not tested. The tests of the documents must show the rest when a person builds it.
-- **The risk of way B:** `Union{}` fits each of these methods, so the question needs its own method for `Union{}`, as the four other questions about a layout have.
+**The result of way B:**
 
-**The assistant recommends way B.** It is the smaller change, it makes the copy simpler in both languages, and way A helps no other place in the editor.
+- **The types are the same.** For 5,754 concrete types of all 1,918 layouts, the old function and the new questions give equal answers. These are all packages of the editor with the documents of the kernel tests.
+- **A copy keeps its time in Julia.** A copy of a text needs about 140 ns, of a list with one item 560 ns, of a list with 100 items 16 µs, and of a file 600 ns, with both codes. The old code under a second name differs from itself by as much. Julia computed the old function already when it compiled the copy.
+- **The question alone is faster**, where only the run knows the type: 29 ns for a text (before: 70), 43 ns for a list (before: 600) and 39 ns for a file (before: 910). All times are the least of many rounds, one core, Julia 1.14, beside other work.
+- **The kernel has no document with a parameter**, so its precompile gets no method more. One `@document` with a parameter needs about 4 ms to define. The two questions add less than 0.6 ms, which is near the noise of the measure.
+- **`Union{}` fits each of these methods**, so both questions have a method for it that throws, as the four other questions about a layout.
+- **`make_from_values` stays.** The copy calls the type with a list of values, `base(arguments...)`. This is step 4.5 of the plan of Giulia for types, and way A needs it too.
 
 ### The function `in` of a tuple
 
