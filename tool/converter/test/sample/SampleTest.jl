@@ -546,6 +546,12 @@ function test_forms()
         @test_throws BoundsError SampleProgram.take_names(["near", "far"], [1, 3])
         @test SampleProgram.round_number(2.346; digits = 2) == 2.35 && SampleProgram.round_number(2.346) == 2.3
     end
+    @testset "own methods of a conversion, and a dictionary of pairs" begin
+        @test SampleProgram.make_label("ab").size == 2 && SampleProgram.make_label("ab").text == "ab"
+        @test SampleProgram.convert_part(Any[1.5, 2], 1) === 2.0 && SampleProgram.convert_part(Any[SampleProgram.make_label("a"), "abc"], 1).size == 3
+        @test_throws MethodError SampleProgram.convert_part(Any[1, "a"], 1)
+        @test SampleProgram.name_size(:medium) == "M" && SampleProgram.name_size(:huge) == "?"
+    end
     @testset "a number that several tasks change" begin
         line = SampleProgram.WorkLine(1)
         @test SampleProgram.change_state!(line, 2) == 0 && SampleProgram.change_state!(line, 3) == 2

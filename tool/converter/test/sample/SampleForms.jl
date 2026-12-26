@@ -848,6 +848,10 @@ get_real(number) = convert(Float64, number)
 get_shapes(shapes) = convert(Vector{Shape}, shapes)
 Base.convert(::Type{Label}, text::String) = Label(length(text), text)
 make_label(text::String) = convert(Label, text)
+convert_part(parts::Vector{Any}, place::Int) = convert(typeof(parts[place]), parts[place + 1])
+
+"The word for a size."
+name_size(size::Symbol) = get(Dict(:small => "S", :medium => "M", :large => "L"), size, "?")
 
 "The call of a `Scale` has no name, and Giulia has no `sizeof`. So the method has a replacement."
 struct Scale

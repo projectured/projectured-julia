@@ -818,6 +818,8 @@ types in braces, the inference of Julia must know them, and only a rule has this
 function write_dictionary(c::Conversion, type, callee, arguments)
     type isa Type && type <: Union{Dict, IdDict} && !isempty(arguments) || return nothing
     type isa DataType && all(is_pair, arguments) && return write_filled_dictionary(callee, arguments)
+    # Without the types in braces, Giulia takes them from a list of the pairs.
+    type === Dict && length(arguments) > 1 && all(is_pair, arguments) && return Expr(:call, callee, Expr(:vect, arguments...))
     # Giulia does not find a type parameter of the method in `Dict{K,V}(pairs...)`. A part that is no pair is an error in both forms.
     type isa DataType && type <: Dict && length(arguments) == 1 && get_head(arguments[1]) === :... && return Expr(:call, callee, arguments[1].args[1])
     length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return nothing
@@ -1162,6 +1164,9 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value === convert && length(arguments) == 2 && !has_splat && names_type(c, arguments[1]) && !has_own_conversion(c, arguments[1])
         # The element of a list with a type gets this type, as `convert` gives it.
         return string(write_type!(c, arguments[1]), "[", write_value!(c, arguments[2]), "][1]")
+    elseif value === convert && length(arguments) == 2 && !has_splat && has_support(c, "convert_value")
+        add_need!(c, thing, 2)
+        return write_value!(c, Expr(:support, "convert_value", arguments...))
     elseif value in (parse, tryparse) && length(arguments) == 2 && !has_splat && make_whole_text(c, arguments[2], thing[2]) !== arguments[2]
         return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), arguments[1], make_whole_text(c, arguments[2], thing[2])))
     elseif value in (parse, tryparse) && :open_call in c.forms && length(arguments) == 2 && !has_splat && find_open_parse(c, value, arguments[1]) !== nothing
@@ -1320,7 +1325,7 @@ names_type(c::Conversion, x) = is_type_name(c, x) || !mentions_name(x, keys(c.lo
 
 """
 Whether the program has its own method of `convert` for the type that `x` names. A list of Giulia does
-not call it. A type parameter without a limit stands for each type, so it has none: for a type with a
+not call it, and `convert_value` does. A type parameter without a limit stands for each type, so it has none: for a type with a
 method of its own, the program throws the `MethodError` of `convert`.
 """
 function has_own_conversion(c::Conversion, x)

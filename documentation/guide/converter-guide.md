@@ -82,7 +82,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | a loop whose condition needs lines | `while true` with a `break` |
 | an enumeration, such as `@enum State off on` | A struct `State` with the field `number`, and a function for each value. So a use of `on` is the call `on()`. |
 | `(::typeof(f))(value) = …` | A method of `f`. |
-| `convert(T, value)` | `T[value][1]`, because an element of a list gets the type of the list. When the program has its own `convert` for the type, the converter refuses the call. |
+| `convert(T, value)` | `T[value][1]`, because an element of a list gets the type of the list. When the program has its own `convert` for the type, or when only the run knows the type, the text is `convert_value(T, value)`. The program gives its own methods to this function of the support files. Giulia does not call them at a place where Julia converts without a call, such as a field. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
 | `NamedTuple{(:x, :y)}((a, b))`, which a macro writes | `(x = a, y = b)`. The names and the values must stand in the code. `NamedTuple()` is `(;)`. |
 | `Returns(value)` | The struct `Returns` of the support code, whose call gives the value. It takes no keywords, because a call of a value has none in Giulia. |
