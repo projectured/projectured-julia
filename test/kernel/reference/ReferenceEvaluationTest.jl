@@ -99,6 +99,14 @@ function test_reference_evaluation()
         @test evaluate_reference_step(ElementReferenceStep(3), Any[1, 2], :none) === :none
         @test evaluate_reference_step(ElementReferenceStep(3), "héé", :none) == 'é'
         @test evaluate_reference_step(ElementReferenceStep(4), "héé", :none) === :none
+        # A number and a `Bool` count the characters of their text, as a string does.
+        @test evaluate_reference_step(ElementReferenceStep(1), 120, :none) == '1'
+        @test evaluate_reference_step(ElementReferenceStep(3), 120, :none) == '0'
+        @test evaluate_reference_step(ElementReferenceStep(4), 120, :none) === :none
+        @test evaluate_reference_step(ElementReferenceStep(4), 12.5, :none) == '5'
+        @test evaluate_reference_step(ElementReferenceStep(4), true, :none) == 'e'
+        @test evaluate_reference_step(ElementReferenceStep(5), true, :none) === :none
+        @test evaluate_reference_step(PositionReferenceStep(3), 120, :none) == Position(3)
         @test evaluate_reference_step(PositionReferenceStep(9), Any[1, 2], :none) == Position(9)
         @test evaluate_reference_step(EvaluationToyStep(), root, :none) === root
         # The form with no default is for a place that must exist.

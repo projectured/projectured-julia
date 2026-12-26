@@ -533,6 +533,24 @@ end
     @test !(_paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system) isa ReplaceRangeOperation)
     @test number.value == 472
 
+    # A part of a number is copied as its characters, and a paste replaces it.
+    number = PrimitiveNumber(120)
+    (slice, p, iomap) = text_slice(number, value_step, RangeReferenceStep(1, 2))
+    apply!(slice, read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iomap).operation)
+    @test read_os_clipboard(system) == "2"
+    @test number.value === 120 && ends(number) == (1, 2)
+    buf[] = "75"
+    apply!(slice, _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system))
+    @test number.value === 1750
+    @test ends(number) == (3, 3)
+    # A part of a `Bool` is copied too. Its value is no text, so a paste leaves it.
+    flag = PrimitiveBool(true)
+    (slice, p, iomap) = text_slice(flag, value_step, RangeReferenceStep(1, 3))
+    apply!(slice, read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iomap).operation)
+    @test read_os_clipboard(system) == "ru"
+    @test _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system) === nothing
+    @test flag.value === true && ends(flag) == (1, 3)
+
     # A string with no line break drops the ones the text ends with; a string
     # that holds one keeps them.
     buf[] = "X\n"
