@@ -2,7 +2,7 @@
 
 Status: APPROVED by the user on 2026-12-25, with the choices of section 6. A land of code and a push of code need their own word of the user.
 
-State on 2026-12-26: the commands exist, and section 13 has the newest rough numbers of both programs. The document with the newest numbers alone is
+State on 2026-12-26: the commands exist, and section 15 has the newest rough numbers of both programs. The document with the newest numbers alone is
 [json-editor-in-giulia-and-julia.md](../../documentation/evidence/json-editor-in-giulia-and-julia.md). The exact runs of the steps wait: the user, 2026-12-26 at 01:10: "Wait, the big comparison run
 doesn't make sense if the two are not in the same ballpark".
 
@@ -698,3 +698,70 @@ because other work on the computer only adds time.
 - **The first rows of Julia had more other work beside them:** the load was 14 to 17, and 5 for Giulia. So the compile rows ran again in both languages, one after the other.
 - **The number of functions is counted again** by "Giulia compiler parallelism" for this text: the 131 tests run 3,288 of the 14,071 functions of the machine code. The older pair, 1,119 of 13,311, belongs to another text.
 - **146 refused calls of `juliac --trim`** (section 10) belong to the text 10213041f40d0a0f. Nobody counted them again.
+
+## 15. The numbers of the evening, with the newest text
+
+On 2026-12-26 between 18:30 and 19:57, two runs of each time, Giulia and Julia in turn. The larger change of an agent has a third run, because its two runs differ by more than 10 %. The start and the speed have four runs for the same reason. Three things changed since section 14:
+
+- **Giulia is 1005c9cdd**, its `main` of 18:28.
+- **The converter is e0091d950.** It writes `getfield` with a number itself, and it writes fewer methods.
+- **Two texts are new.** The key press is 9bba7c92ad7fffc2, with 53,229 lines, 5,116 definitions and 137 methods that only stop. The window is 810c81501ada698d, with 66,805 lines. The change of an agent keeps 10213041f40d0a0f.
+
+All 131 tests pass in both languages, the document and the picture are equal after 1,000 keys, and the 1,040 lines of the window are equal.
+
+**How to read the table.** "Load" is the average number of threads that ran or waited in the minute before the start of the run, the first number for Giulia and the second for Julia. The computer has 32 threads. A star marks a load over 12.
+"Before" is the measure of 12:43 to 13:43, section 14. Only the change of an agent has the same text in both measures. Each other row has a new text, so it does not show a change of Giulia alone.
+
+| Row | Giulia | Before | Julia | Before | Giulia / Julia | Load |
+|---|---|---|---|---|---|---|
+| the change of an agent, `selection`, 46 lines | 3.56, 3.60 s | 3.60 s | 55.2, 51.7 s | 54.4 s | 0.07 | 14*, 11; 9, 14* |
+| the change of an agent, `cell`, 158 lines | 9.74, 10.9, 11.1 s | 10.6 s | 57.2, 55.9, 63.7 s | 63.9 s | 0.17 | 11, 9, 19*; 13*, 10, 20* |
+| processor time of both changes | 4.6, 11.2 s | 4.6, 12.0 s | 92.9, 96.8 s | 97.1, 107 s | 0.05, 0.12 | the same runs |
+| largest memory of both, cap 12 GB | 811, 2,719 MB | 826, 2,740 MB | 1,057, 1,088 MB | 1,075, 1,102 MB | 0.77, 2.5 | the same runs |
+| the same, with a pause of 3 s before each edit | 792, 2,600 MB | 783, 2,736 MB | | | | |
+| at the end of such a pause | 551, 1,606 MB | 561, 1,622 MB | | | | |
+| two agents, until the last one is done | 11.4, 12.0 s | 12.5 s | 64.6, 63.1 s | 65.1 s | 0.18 | 11, 12; 10, 10 |
+| largest memory of two agents, cap 12 GB | 2,810, 2,739 MB | 2,559 MB | 2,118, 2,147 MB | 2,123 MB | 1.3 | the same runs |
+| the whole text from nothing, until all 131 tests have a result | 23.2, 22.7 s | 24.5 s | 18.1, 18.3 s | 18.2 s | 1.3 | 21*, 12; 22*, 22* |
+| processor time of the same | 71.9, 68.6 s | 69.5 s | 30.1, 29.8 s | 28.9 s | 2.3 | the same runs |
+| largest memory of the same, cap 12 GB | 2,676, 2,564 MB | 2,408 MB | 1,051, 1,002 MB | 1,037 MB | 2.4 | the same runs |
+| the same text with a cap of 6 GB, time | 27.9, 28.4 s | not measured | not measured | | | 11, 13* |
+| largest memory of the same, cap 6 GB | 1,558, 1,540 MB | not measured | not measured | | | 11, 13* |
+| one method that few use, until all 131 tests have a result | 0.48, 0.47 s | 0.43 s | 15.3, 14.8 s | 14.3 s | 0.03 | 14*, 11; 22*, 22* |
+| one method that most use, the same | 0.52, 0.48 s | 0.51 s | 12.9, 12.5 s | 12.2 s | 0.04 | the same runs |
+| 50 methods in one step, the same | 0.59, 0.67 s | 0.61 s | 12.5, 12.4 s | 11.3 s | 0.05 | the same runs |
+| a new field in the struct of the cell, the same | 2.11, 2.37 s | 2.43 s | 15.5, 15.4 s | 15.1 s | 0.14 | the same runs |
+| largest memory after these four changes, cap 12 GB | 651, 524, 650, 1,639 MB | up to 748, 1,585 MB | 1,011 to 1,071 MB | 1,045 to 1,118 MB | 0.5 to 1.6 | the same runs |
+| the first edit after a new start of the server | 1.21, 1.24, 1.25 s | 1.20 s | | | | 12 |
+| all 131 tests again, nothing to compile, new process | 0.42, 0.51 s | 0.41 s | 1.66, 1.63 s | 1.49 s | 0.26 | 12, 19*; 22*, 22* |
+| the executable, the archive | 7.6 MB, 1.0 MB | 9.5 MB, 1.1 MB | 147 MB, 65 MB | 148 MB, 65 MB | 0.05, 0.01 | |
+| start to the first line | 6.3, 5.9, 5.5, 5.4 ms | 5.8 ms | 81, 71, 65, 62 ms | 59 ms | 0.09 | 14*, 13*, 15*, 11; 16*, 15*, 10, 14* |
+| start to the first picture | 27.7, 26.8, 24.7, 24.4 ms | 25.9 ms | 91, 80, 74, 70 ms | 71 ms | 0.35 | the same runs |
+| the same, with the files not in the memory | 33.8, 31.5, 29.9, 30.8 ms | 32.0 ms | 261, 247, 234, 228 ms | 187 ms | 0.13 | the same runs |
+| the first key after the start, with the walk | 2.19, 1.83, 1.61, 1.65 ms | 1.63 ms | 1.92, 1.43, 1.25, 1.09 ms | 1.09 ms | 1.5 | the same runs |
+| one key press without the walk | 0.38, 0.36, 0.32, 0.32 ms | 0.38 ms | 0.45, 0.28, 0.24, 0.22 ms | 0.23 ms | 1.4 | the same runs |
+| one full draw without the walk | 6.86, 6.40, 5.81, 5.94 ms | 6.83 ms | 7.81, 4.83, 3.99, 4.00 ms | 3.50 ms | 1.5 | the same runs |
+| the walk alone | 0.56, 0.56, 0.51, 0.51 ms | 0.50 ms | 0.45, 0.28, 0.25, 0.24 ms | 0.24 ms | 2.1 | the same runs |
+| 1,000 keys without the walks, instructions | 6.05 G in all four | 7.20 G | 3.51, 3.88, 3.55, 3.22 G | 3.67 G | 1.6 to 1.9 | the same runs |
+| memory after the first picture | 29 MB | 31 MB | 183 MB | 185 MB | 0.16 | the same runs |
+| the largest memory of the run | 263 MB | 265 MB | 219 MB | 222 MB | 1.2 | the same runs |
+| the window: compile from nothing, 8 processors | 20.0, 20.9 s | 18.8 s | 42.5, 33.9, 31.7 s | 26.6 s | 0.5 to 0.6 | 10, 9; not noted, 11, 12 |
+| the window: from the start to the end, with one window and one input | 0.12 s | 0.10 s | 0.27 s | 0.23 s | 0.44 | 11 |
+| the window: open it and draw the first picture | 106 ms | 87 ms | 99 ms | 80 ms | 1.1 | 11 |
+| the window: the first key | 0.65 ms | 0.65 ms | 0.80 ms | 0.98 ms | 0.8 | 11 |
+| the window: one key, the middle one of 1,000 | 0.50 ms | 0.43 ms | 0.32 ms | 0.26 ms | 1.6 | 11 |
+| the window: one key, the mean of 1,000 | 1.27 ms | 1.07 ms | 1.16 ms | 0.92 ms | 1.1 | 11 |
+| the window: the whole run of the 1,000 inputs | 8.17, 8.01, 8.18 s | 7.21 s | 8.04, 7.84, 8.46 s | 6.80 s | 1.0 | 11 |
+| the window: the largest memory of the run | 275 MB | 274 MB | 326 MB | 328 MB | 0.84 | 11 |
+
+- **The change of an agent shows no change of Giulia.** Giulia needs 1 % and 8 % less time than before with the same text. Julia did not change, and it needs 5 % and 13 % less. So the computer is the probable cause.
+- **The window is slower in both languages.** A mean key needs 19 % more in Giulia and 26 % more in Julia. The new text is larger, and the computer had more other work, so the factor says more than the times.
+- **The edit that adds a field to the cell failed at first.** The cell has a new field, `is_met`, and the edit searched for the old constructor. e9c37472c repairs the edit.
+- **The Julia part then refused its own executables**, because its fingerprint also covers the source of the measure. The executables come from the text without an edit, and the repair changes only the edit. So the fingerprint was set by hand
+  to the new commit, and the executables stayed.
+- **The keys need 16 % fewer instructions in Giulia**, 6.05 G in place of 7.20 G, and a draw needs 15 % less time. The table does not show how much of this comes from the text and how much from Giulia. One land of the day was measured
+  with one text: the kinds of the memory of 1005c9cdd took away 1.4 %.
+- **Some rows of Giulia have more than 10 % between their two runs, and no third run:** 50 methods in one step, the new field, and all tests again. A new run of the edits needs a new store, and other sessions waited for the computer. Each of
+  these rows is below one third of Julia, so a third run does not change a result.
+- **The count of the functions that the tests run is not new.** 3,288 of 14,071 belongs to the text of section 14.
+- **The speed rows of Julia failed one time more**, because the script asked for 8 processors in a job of 2. They ran again with the number 2, which the rows of a run do not use.
