@@ -1,0 +1,288 @@
+diff --git a/source/platform/fault/FaultLogOverlay.jl b/source/platform/fault/FaultLogOverlay.jl
+index 0b5eef264..ff0c311c3 100644
+--- a/source/platform/fault/FaultLogOverlay.jl
++++ b/source/platform/fault/FaultLogOverlay.jl
+@@ -73,9 +73,9 @@ printer takes it from the available size of the printer context, which the
+ window level sets. Without one the panel stays at the top left.
+ """
+ struct FaultLogOverlayProjection <: Projection
+-    inner::Any
++    inner::Projection
+     log::FaultLog
+-    content::Any
++    content::Projection
+     anchor::Symbol
+     margin::Int
+     padding::Int
+diff --git a/source/platform/fault/FaultSafeMode.jl b/source/platform/fault/FaultSafeMode.jl
+index 480cc55c2..55623ba1e 100644
+--- a/source/platform/fault/FaultSafeMode.jl
++++ b/source/platform/fault/FaultSafeMode.jl
+@@ -22,7 +22,7 @@ The editor reaches it through `make_safe_mode_projection`, not by name.
+ """
+ struct FaultSafeModeProjection <: Projection
+     log::FaultLog
+-    content::Any
++    content::Projection
+ end
+ 
+ FaultSafeModeProjection(; log::FaultLog, content) = FaultSafeModeProjection(log, content)
+diff --git a/source/platform/fileformat/FileToContent.jl b/source/platform/fileformat/FileToContent.jl
+index 9c95009ba..308d2094a 100644
+--- a/source/platform/fileformat/FileToContent.jl
++++ b/source/platform/fileformat/FileToContent.jl
+@@ -23,7 +23,7 @@ for; any other content, such as one that an opener wrapped in a document of its
+ own, prints through the recursion.
+ """
+ struct FileToContent <: Projection
+-    content::Any
++    content::Union{Nothing, Projection}
+     accepts::Any
+ end
+ 
+diff --git a/source/platform/gesturehelp/CommandPaletteDecorator.jl b/source/platform/gesturehelp/CommandPaletteDecorator.jl
+index 8bc51ff17..7ec99f3e3 100644
+--- a/source/platform/gesturehelp/CommandPaletteDecorator.jl
++++ b/source/platform/gesturehelp/CommandPaletteDecorator.jl
+@@ -58,7 +58,7 @@ list. The list opens in the context menu window, so the editor needs the
+ `context_menu` wrapper, which `build_editor` has by default.
+ """
+ struct CommandPaletteDecoratorProjection <: Projection
+-    inner::Any
++    inner::Projection
+ end
+ 
+ CommandPaletteDecoratorProjection(; inner) = CommandPaletteDecoratorProjection(inner)
+diff --git a/source/platform/gesturehelp/GestureHelpDecorator.jl b/source/platform/gesturehelp/GestureHelpDecorator.jl
+index 80ead7ba2..b915a65ea 100644
+--- a/source/platform/gesturehelp/GestureHelpDecorator.jl
++++ b/source/platform/gesturehelp/GestureHelpDecorator.jl
+@@ -71,7 +71,7 @@ window of id `id` carrying the collected `GestureMap`. Pass a shared `state` to
+ keep the toggle stable when the decorator is rebuilt each frame.
+ """
+ struct GestureHelpDecoratorProjection <: Projection
+-    inner::Any
++    inner::Projection
+     state::GestureHelpState
+     id::Symbol
+     title::String
+diff --git a/source/platform/gesturelog/GestureLogOverlay.jl b/source/platform/gesturelog/GestureLogOverlay.jl
+index 9875e1f25..eab68d162 100644
+--- a/source/platform/gesturelog/GestureLogOverlay.jl
++++ b/source/platform/gesturelog/GestureLogOverlay.jl
+@@ -67,9 +67,9 @@ window level sets. Without an available size the panel stays at the top left
+ corner.
+ """
+ struct GestureLogOverlayProjection <: Projection
+-    inner::Any
++    inner::Projection
+     log::GestureLog
+-    content::Any
++    content::Projection
+     anchor::Symbol
+     margin::Int
+     padding::Int
+diff --git a/source/platform/gesturelog/GestureLogRecording.jl b/source/platform/gesturelog/GestureLogRecording.jl
+index b041e3b73..c61869bb4 100644
+--- a/source/platform/gesturelog/GestureLogRecording.jl
++++ b/source/platform/gesturelog/GestureLogRecording.jl
+@@ -32,7 +32,7 @@ of the wheel, or a key that types no character ends the run, also when the
+ filter keeps no entry of it, so the text typed after it is an entry of its own.
+ """
+ struct GestureLogRecordingProjection <: Projection
+-    inner::Any
++    inner::Projection
+     log::GestureLog
+     filter::Any
+     fold_typing::Bool
+diff --git a/source/platform/projection/higherorder/Chaining.jl b/source/platform/projection/higherorder/Chaining.jl
+index caaaced13..6ec691c7f 100644
+--- a/source/platform/projection/higherorder/Chaining.jl
++++ b/source/platform/projection/higherorder/Chaining.jl
+@@ -47,11 +47,11 @@ source propagate through each layer only when (and as far as) needed.
+     sdl_texts = print_document(seq, json_doc)
+ """
+ struct ChainingProjection <: Projection
+-    projections::Vector{Any}
+-    ChainingProjection(projections::Vector{Any}) = new(projections)
++    projections::Vector{Projection}
++    ChainingProjection(projections::AbstractVector) = new(projections)
+ end
+ 
+-ChainingProjection(ps...) = ChainingProjection(collect(Any, ps))
++ChainingProjection(ps...) = ChainingProjection(collect(ps, Projection))
+ 
+ """
+     print_document(seq::ChainingProjection, recursion, input, ctx) -> output
+diff --git a/source/platform/projection/higherorder/FaultCatching.jl b/source/platform/projection/higherorder/FaultCatching.jl
+index e7617718a..0fbf3e5f7 100644
+--- a/source/platform/projection/higherorder/FaultCatching.jl
++++ b/source/platform/projection/higherorder/FaultCatching.jl
+@@ -76,8 +76,8 @@ request to quit.
+ See also `FaultReport`, `FaultLog` and the kernel's `FaultStore`.
+ """
+ struct FaultCatchingProjection <: Projection
+-    inner::Any
+-    substitute::Any
++    inner::Projection
++    substitute::Union{Nothing, Projection}
+ end
+ 
+ FaultCatchingProjection(; inner, substitute = nothing) =
+diff --git a/source/platform/projection/higherorder/Nesting.jl b/source/platform/projection/higherorder/Nesting.jl
+index f799248df..2dd5ac5d1 100644
+--- a/source/platform/projection/higherorder/Nesting.jl
++++ b/source/platform/projection/higherorder/Nesting.jl
+@@ -40,14 +40,14 @@ a dispatch table that sends a document back into the outer recursion.
+                               Any          => NestingProjection())
+ """
+ struct NestingProjection <: Projection
+-    elements::Vector{Any}
++    elements::Vector{Projection}
+     recursion::Any
+ end
+ 
+ NestingProjection(first_elem::Projection, rest...; recursion=nothing) =
+-    NestingProjection(Any[first_elem, rest...], recursion)
++    NestingProjection(Projection[first_elem, rest...], recursion)
+ 
+-NestingProjection(; recursion=nothing) = NestingProjection(Any[], recursion)
++NestingProjection(; recursion=nothing) = NestingProjection(Projection[], recursion)
+ 
+ function print_document(np::NestingProjection, recursion, input, ctx::PrinterContext)
+     effective = np.recursion !== nothing ? np.recursion : recursion
+diff --git a/source/platform/projection/higherorder/PredicateDispatching.jl b/source/platform/projection/higherorder/PredicateDispatching.jl
+index 08c7f82af..2fec27c5d 100644
+--- a/source/platform/projection/higherorder/PredicateDispatching.jl
++++ b/source/platform/projection/higherorder/PredicateDispatching.jl
+@@ -22,11 +22,11 @@ projection associated with the first predicate that returns `true`.
+     result = print_document(pdp, node)  # dispatches on node.kind
+ """
+ struct PredicateDispatchingProjection <: Projection
+-    dispatch::Vector{Pair{Any, Any}}
++    dispatch::Vector{Pair{Any, Projection}}
+ end
+ 
+ PredicateDispatchingProjection(pairs::Pair...) =
+-    PredicateDispatchingProjection(collect(Pair{Any, Any}, pairs))
++    PredicateDispatchingProjection(collect(Pair{Any, Projection}, pairs))
+ 
+ """
+     print_document(pdp::PredicateDispatchingProjection, recursion, input, ctx) -> output
+diff --git a/source/platform/projection/higherorder/Recursive.jl b/source/platform/projection/higherorder/Recursive.jl
+index 72e911394..495f8107d 100644
+--- a/source/platform/projection/higherorder/Recursive.jl
++++ b/source/platform/projection/higherorder/Recursive.jl
+@@ -25,7 +25,7 @@ back through this same wrapper.
+     result = print_document(rp, json_doc)
+ """
+ struct RecursiveProjection <: Projection
+-    child::Any
++    child::Projection
+ end
+ 
+ function print_document(rp::RecursiveProjection, recursion, input, ctx::PrinterContext)
+diff --git a/source/platform/projection/higherorder/ReferenceDispatching.jl b/source/platform/projection/higherorder/ReferenceDispatching.jl
+index e0e91ab2a..4901950b1 100644
+--- a/source/platform/projection/higherorder/ReferenceDispatching.jl
++++ b/source/platform/projection/higherorder/ReferenceDispatching.jl
+@@ -46,18 +46,18 @@ own, so a position where nothing can change costs nothing.
+     end)
+ """
+ struct ReferenceDispatchingProjection <: Projection
+-    default::Any
+-    dispatch::Vector{Pair{Any, Any}}
++    default::Union{Nothing, Projection}
++    dispatch::Vector{Pair{Any, Projection}}
+     cases::Any
+     reads_context::Bool
+     applies::Any          # `nothing`, or `context -> Bool`: whether the choice can change
+ end
+ 
+ ReferenceDispatchingProjection(default, pairs::Pair...) =
+-    ReferenceDispatchingProjection(default, collect(Pair{Any, Any}, pairs), nothing, false, nothing)
++    ReferenceDispatchingProjection(default, collect(Pair{Any, Projection}, pairs), nothing, false, nothing)
+ 
+ ReferenceDispatchingProjection(f::Function; reads_context::Bool = false, applies = nothing, default = nothing) =
+-    ReferenceDispatchingProjection(default, Pair{Any, Any}[], f, reads_context, applies)
++    ReferenceDispatchingProjection(default, Pair{Any, Projection}[], f, reads_context, applies)
+ 
+ # ── Projection interface ──────────────────────────────────────────────────
+ 
+diff --git a/source/platform/projection/higherorder/Switching.jl b/source/platform/projection/higherorder/Switching.jl
+index 8d2ea063e..95f7dce73 100644
+--- a/source/platform/projection/higherorder/Switching.jl
++++ b/source/platform/projection/higherorder/Switching.jl
+@@ -38,12 +38,12 @@ call, so the active branch can be changed at any time by writing to the cell:
+     result = print_document(ap, xml_doc)    # uses XmlToSyntax
+ """
+ struct SwitchingProjection <: Projection
+-    projections::Vector{Any}
++    projections::Vector{Projection}
+     index::Cell
+-    SwitchingProjection(projections::Vector{Any}, index::Cell) = new(projections, index)
++    SwitchingProjection(projections::AbstractVector, index::Cell) = new(projections, index)
+ end
+ 
+-SwitchingProjection(projections::Vector{Any}, index::Int=1) =
++SwitchingProjection(projections::AbstractVector, index::Int=1) =
+     SwitchingProjection(projections, Cell(index))
+ 
+ """
+diff --git a/source/platform/projection/higherorder/TypeDispatching.jl b/source/platform/projection/higherorder/TypeDispatching.jl
+index 3d28de875..e38989350 100644
+--- a/source/platform/projection/higherorder/TypeDispatching.jl
++++ b/source/platform/projection/higherorder/TypeDispatching.jl
+@@ -23,11 +23,11 @@ an abstract type, or a `Union` such as `Union{JsonNull,JsonBool}`.
+     result = print_document(tdp, some_json_doc)  # uses JsonToSyntax
+ """
+ struct TypeDispatchingProjection <: Projection
+-    dispatch::Vector{Pair{Type, Any}}
++    dispatch::Vector{Pair{Type, Projection}}
+ end
+ 
+ TypeDispatchingProjection(pairs::Pair...) =
+-    TypeDispatchingProjection(collect(Pair{Type, Any}, pairs))
++    TypeDispatchingProjection(collect(Pair{Type, Projection}, pairs))
+ 
+ """
+     print_document(tdp::TypeDispatchingProjection, recursion, input, ctx) -> output
+diff --git a/source/platform/projection/higherorder/Viewing.jl b/source/platform/projection/higherorder/Viewing.jl
+index e899c0c75..a7492b26f 100644
+--- a/source/platform/projection/higherorder/Viewing.jl
++++ b/source/platform/projection/higherorder/Viewing.jl
+@@ -526,7 +526,7 @@ operation from the next stage goes back through the readers of the content print
+ because a path of the view is the path of its content.
+ """
+ struct ViewingProjection <: Projection
+-    content::Any
++    content::Projection
+ end
+ 
+ """
+diff --git a/source/platform/projection/higherorder/WindowInputUnwrapping.jl b/source/platform/projection/higherorder/WindowInputUnwrapping.jl
+index 2e1d5610f..a8e551be7 100644
+--- a/source/platform/projection/higherorder/WindowInputUnwrapping.jl
++++ b/source/platform/projection/higherorder/WindowInputUnwrapping.jl
+@@ -35,7 +35,7 @@ before `inner`'s reader sees it. Printing and reference mapping are transparent
+ passthroughs to `inner`.
+ """
+ struct WindowInputUnwrappingProjection <: Projection
+-    inner::Any
++    inner::Projection
+ end
+ 
+ WindowInputUnwrappingProjection(; inner) = WindowInputUnwrappingProjection(inner)
+diff --git a/source/platform/screen/WindowManaging.jl b/source/platform/screen/WindowManaging.jl
+index 75b5e04de..e3e2ad991 100644
+--- a/source/platform/screen/WindowManaging.jl
++++ b/source/platform/screen/WindowManaging.jl
+@@ -25,7 +25,7 @@ Wraps `inner` (a projection over `ScreenDocument`, typically
+ the reader side.
+ """
+ struct WindowManagingProjection <: Projection
+-    inner::Any
++    inner::Projection
+ end
+ 
+ WindowManagingProjection(; inner) = WindowManagingProjection(inner)

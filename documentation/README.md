@@ -29,12 +29,12 @@ Beside the chain:
 ```
 guide/         how to do a task: set up, debug, test, add a domain, compile
 package/       the guide of each slice
+evidence/      the numbers that a measurement gave
 presentation/  the slide decks
 ```
 
-Three more folders of this structure are **not** here, because there is nothing
-yet to put in them. `evidence/` holds a risk register and the numbers measured
-against a predecessor; `study/` holds experiments that are not decisions;
+Two more folders of this structure are **not** here, because there is nothing
+yet to put in them. `study/` holds experiments that are not decisions;
 `history/` holds how the chain came to be. Until then the history is
 [plan/done/](../plan/done/), one plan per step.
 
@@ -95,6 +95,7 @@ In the order of the chain. The kind is the one in the document's header.
 | [build-guide.md](guide/build-guide.md) | procedure | How do I build a native binary, and what does it need to run elsewhere? |
 | [release-guide.md](guide/release-guide.md) | procedure | How do I release the packages to the registry, check the release as a new user, and publish it? |
 | [static-compilation-guide.md](guide/static-compilation-guide.md) | procedure | How do I get a `juliac --trim` binary out of this repository? |
+| [json-editor-in-giulia-and-julia.md](evidence/json-editor-in-giulia-and-julia.md) | evidence | How do the size, the compile, the tests, the speed and the memory of one JSON editor compare in Giulia and in Julia? |
 | [presentation/README.md](presentation/README.md) | reference | Which slide decks exist, and how do I render one? |
 
 ## The header
@@ -121,8 +122,9 @@ folder's own [README.md](presentation/README.md) carries the header and says wha
 | design | What is each part, in the settled form? |
 | reference | Where is what, and how is it used? |
 | procedure | How do I do this task? |
+| evidence | Which numbers did a measurement give, and under which conditions? |
 
-`evidence`, `study` and `history` are three more kinds, which no document here
+`study` and `history` are two more kinds, which no document here
 carries yet. Add one when the folder that holds it arrives.
 
 **For** says who reads the document: `user`, `developer`, or `user, developer`.

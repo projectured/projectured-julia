@@ -1,0 +1,16 @@
+diff --git a/source/kernel/selection/SelectionDefaults.jl b/source/kernel/selection/SelectionDefaults.jl
+index 3b394c626..373b11d63 100644
+--- a/source/kernel/selection/SelectionDefaults.jl
++++ b/source/kernel/selection/SelectionDefaults.jl
+@@ -197,7 +197,10 @@ function _write_selection_field!(document, path)
+     field = getfield(document, :selection)
+     if field isa AbstractCell
+         field[] = path
+-    elseif ismutable(document)
++        return nothing
++    end
++    # The plain field takes a write only for another path.
++    if ismutable(document) && field !== path
+         setfield!(document, :selection, path)
+     end
+     nothing
