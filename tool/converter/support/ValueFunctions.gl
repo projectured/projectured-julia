@@ -280,6 +280,14 @@ function isspace(character::Char)::Bool
     return character == '\u1680' || '\u2000' <= character && character <= '\u200a' || character == '\u2028' || character == '\u2029' || character == '\u202f' || character == '\u205f' || character == '\u3000'
 end
 
+# `fetch(value)` for a task or `nothing`. In Julia, `fetch` gives back each value that is no task.
+function fetch_value(value)::Any
+    if value isa Task
+        return fetch(value)
+    end
+    return value
+end
+
 # The text without the spaces at its two ends.
 function strip(text::AbstractString)::String
     letters = String(text)

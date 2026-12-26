@@ -1612,6 +1612,34 @@ add_side_name!(name::String) = (push!(SIDE_NAMES, SideName(name, 3)); nothing)
 drop_side_names!(name::String) = filter!(side -> side.name != name, SIDE_NAMES)
 change_side_name!(name::String) = (SIDE_NAMES[1] = SideName(name, 1); nothing)
 
+"The only method of this function throws, and two functions use its value. Another program can add a method that gives one."
+find_marker(kind, item) = error("no marker for ", kind)
+function use_marker(kind, item, limit::Int)
+    limit > 1 && return item
+    marker = find_marker(kind, item)
+    return marker === nothing ? item : marker
+end
+name_marker(kind) = string("the marker ", find_marker(kind, 1))
+
+"The names of the fields have an open type."
+function count_set_fields(value, names)
+    count = 0
+    for name in names
+        isdefined(value, name) && (count += 1)
+    end
+    return count
+end
+
+"A task that can be missing. `fetch` gives `nothing` back, and `wait` has no method for it."
+struct LateWork
+    task::Union{Nothing, Task}
+end
+fetch_work(work::LateWork) = fetch(work.task)
+finish_work(work::LateWork) = (wait(work.task); istaskdone(work.task::Task))
+
+"Lists of literals whose types have no common concrete type."
+list_mixed_literals() = (["cut it", nothing, "sort"], [1, "a"], [:a, nothing])
+
 "An operator that a library can have as a function with methods."
 join_rules(outer, inner) = outer ∘ inner
 

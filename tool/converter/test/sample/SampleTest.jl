@@ -516,6 +516,16 @@ function test_forms()
         @test SampleProgram.copy_side_name!(SampleProgram.SideName[], 1) == 1
         @test [box.width for box in SampleProgram.sort_by_width!([SampleProgram.Box(3), SampleProgram.Box(1), SampleProgram.Box(2)])] == [1, 2, 3]
     end
+    @testset "a function that only throws, open names, a missing task and mixed literals" begin
+        @test SampleProgram.use_marker(:line, 4, 2) == 4
+        @test_throws ErrorException SampleProgram.use_marker(:line, 4, 1)
+        @test_throws ErrorException SampleProgram.name_marker(:line)
+        @test SampleProgram.count_set_fields(Label(1, "a"), Any[:size, :text, :other]) == 2
+        @test SampleProgram.fetch_work(SampleProgram.LateWork(nothing)) === nothing && SampleProgram.fetch_work(SampleProgram.LateWork(@async 5)) == 5
+        @test SampleProgram.finish_work(SampleProgram.LateWork(@async 5))
+        @test SampleProgram.list_mixed_literals() == (["cut it", nothing, "sort"], Any[1, "a"], [:a, nothing])
+        @test SampleProgram.list_mixed_literals()[1] isa Vector{Union{Nothing, String}} && SampleProgram.list_mixed_literals()[2] isa Vector{Any}
+    end
     @testset "exact types for open values" begin
         @test SampleProgram.name_couples() == "onetwo" && SampleProgram.TWO_COUPLES isa Tuple{SampleProgram.Couple{Int, String}, SampleProgram.Couple{Int, String}}
         @test SampleProgram.shrink_box(3).width == 1

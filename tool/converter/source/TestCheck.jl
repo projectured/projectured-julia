@@ -172,6 +172,16 @@ function open_index_targets(c::Conversion, x)
     return Expr(x.head, parts...)
 end
 
+"""
+The body of a test with `return true` for each `return` of the test itself. A test of Giulia gives a `Bool`, and a test of Julia that
+ends early passes. The code without a `return` stays the same object, because the converter finds a list from a rule by its code.
+"""
+function make_test_returns(x)
+    has_return(x) || return x
+    x.head === :return || return Expr(x.head, map(make_test_returns, x.args)...)
+    return isempty(x.args) || x.args[1] === nothing ? Expr(:return, true) : Expr(:block, x.args[1], Expr(:return, true))
+end
+
 "A test set that stays in its function. Its variables are its own in Julia, as those of a `let`."
 function write_test_set!(c::Conversion, x::Expr)
     _, body = read_test_set(x)
