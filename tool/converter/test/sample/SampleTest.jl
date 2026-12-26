@@ -350,7 +350,7 @@ function test_forms()
         @test SampleProgram.collect_shapes(Box(1), Box(2)) isa Vector{Box} && length(SampleProgram.collect_shapes(Box(1), Square(2))) === 2
     end
     @testset "tuples with names from a macro, and a function that gives one value" begin
-        @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && length(SampleProgram.make_no_corner()) === 0
+        @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && SampleProgram.make_no_corner(true) === SampleProgram.make_no_corner(false) === (;)
         @test SampleProgram.list_answers([1, 2]) == Any[false, false]
     end
     @testset "a method that gives its arguments to a function of the language" begin
@@ -498,6 +498,28 @@ function test_forms()
     @testset "the order of tuples" begin
         @test SampleProgram.is_rank_after(2, "a", (1, "b")) && SampleProgram.is_rank_after(1, "b", (1, "a"))
         @test !SampleProgram.is_rank_after(1, "a", (1, "a")) && !SampleProgram.is_rank_after(1, "a", (2, "a"))
+    end
+    @testset "jumps, marks and signs" begin
+        @test SampleProgram.add_readings(["1", "a", "20", "stop", "300"]) == 21 && SampleProgram.add_readings(["2#"]) == 0
+        @test SampleProgram.name_scaled(SampleProgram.Box(2); factor = 3) == "a shape times 3 with width 2"
+        @test SampleProgram.has_mark(nothing) && !SampleProgram.has_mark(1)
+        @test map(ncodeunits, SampleProgram.list_signs("a")) == (4, 4, 4, 4, 4) && SampleProgram.list_signs("a")[4] == string("a", Char(0), "b", Char(0))
+        @test SampleProgram.list_signs("b")[1] == string(Char(27), "[2K") && SampleProgram.list_signs("b")[2] == string(Char(127), Char(133), "a")
+        @test SampleProgram.count_corners(SampleProgram.Box(1)) == 4 && SampleProgram.count_corners(SampleProgram.Box(1), 2, "a") == 4
+        @test SampleProgram.get_corner_name(SampleProgram.Box(1)) == "corner"
+    end
+    @testset "short questions and a sort with a method" begin
+        @test SampleProgram.is_other_kind(:tile) && !SampleProgram.is_other_kind(:box)
+        @test SampleProgram.keep_known!([1, 2, 3, 2], [2, 5]) == [2, 2]
+        @test SampleProgram.read_point_text("7,seven") == (7, ["7", "7", "7", "seven"], :seven, Label(1, "seven"), false)
+        @test SampleProgram.find_first_word("one two") == "one" && SampleProgram.get_side_name(2) == "bottom"
+        @test SampleProgram.copy_side_name!(SampleProgram.SideName[], 1) == 1
+        @test [box.width for box in SampleProgram.sort_by_width!([SampleProgram.Box(3), SampleProgram.Box(1), SampleProgram.Box(2)])] == [1, 2, 3]
+    end
+    @testset "exact types for open values" begin
+        @test SampleProgram.name_couples() == "onetwo" && SampleProgram.TWO_COUPLES isa Tuple{SampleProgram.Couple{Int, String}, SampleProgram.Couple{Int, String}}
+        @test SampleProgram.shrink_box(3).width == 1
+        @test SampleProgram.measure_default(2) == 12 && SampleProgram.measure_default(2; box = SampleProgram.Box(1)) == 2 && SampleProgram.measure_first() == 6
     end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT

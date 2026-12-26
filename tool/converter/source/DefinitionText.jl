@@ -330,6 +330,19 @@ function find_free_name(name::Symbol, x, names)
     return first(Iterators.filter(is_free, (Symbol(name, number) for number in Iterators.countfrom(2))))
 end
 
+"The signature with a name for each argument that has a default value and no name, as in `f(::Int = 0)`. Giulia takes such an argument only with a name."
+function name_default_arguments(signature, form::Expr)
+    names = Symbol[]
+    arguments = map(signature.args) do argument
+        named = get_head(argument) === :kw ? argument.args[1] : nothing
+        is_typed = get_head(named) === :(::)
+        (is_typed ? is_unnamed(named) : named isa Symbol && is_unused_name(named)) || return argument
+        push!(names, find_free_name(:unused, form, names))
+        return Expr(:kw, is_typed ? Expr(:(::), last(names), named.args[end]) : last(names), argument.args[2])
+    end
+    return Expr(signature.head, arguments...)
+end
+
 """
 The head of a method with a name for each argument `::T` whose type `T` is `Type{D}` with a type
 parameter `D`, and these names. The body then can use the argument in the place of `D`.
@@ -383,7 +396,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     body = length(form.args) == 2 ? form.args[2] : nothing
     callee = signature.args[1] = find_constructed_type(signature.args[1])
     signature, body = count_forwarded_arguments(c, signature, body, thing)
-    signature, type_names = name_type_arguments(c, signature, form)
+    signature, type_names = name_type_arguments(c, name_default_arguments(signature, form), form)
     names = find_argument_names(signature)
     get_head(callee) === :(::) && append!(names, find_names_of_argument(callee))
     c.shared_names = find_shared_names(form)
@@ -623,9 +636,11 @@ function write_argument!(c::Conversion, argument)::String
     argument isa Symbol && return is_unused_name(argument) ? "::Any" : c.locals[argument]
     head = get_head(argument)
     if head === :kw || head === :(=)
-        named = argument.args[1]
-        get_head(named) === :(::) && is_unnamed(named) && add_reason!(c, :other_form, "a default value of an argument without a name")
-        return string(write_argument!(c, named), " = ", write_default!(c, argument.args[2]))
+        named, value = argument.args[1], argument.args[2]
+        text = write_argument!(c, named)
+        # A function without a written result type gives a value of an open type, and a written type tests it as the call in Julia does.
+        get_head(named) === :(::) && make_default_form(get(c.locals, named.args[1], "")) in c.forms && (value = Expr(:(::), value, named.args[end]))
+        return string(text, " = ", write_default!(c, value))
     elseif head === :...
         return string(write_argument!(c, argument.args[1]), "...")
     elseif head === :(::)
@@ -705,8 +720,8 @@ function write_field!(c::Conversion, field)
     return nothing
 end
 
-"Whether a constant of Giulia can have the written value `value`. A character without a sign needs a call, and a constant takes no call."
-is_plain_constant(value) = value isa Union{Bool, Int64, Float64, String} || value isa Char && has_sign(value)
+"Whether a constant of Giulia can have the written value `value`. A character without a sign needs a call, also in a text, and a constant takes no call."
+is_plain_constant(value) = value isa Union{Bool, Int64, Float64} || value isa String && !('\0' in value) || value isa Char && has_sign(value)
 
 function write_constant!(c::Conversion, form::Expr, thing)
     value = find_constant_value(form)
@@ -716,6 +731,7 @@ function write_constant!(c::Conversion, form::Expr, thing)
         value = add_start_read(c.names, thing, value)
         # The code can call a function whose result has an open type in Giulia. The value has an exact type, so the result gets it.
         type = typeof(find_meaning(c.names, thing...).value)
+        EXACT_VALUE in c.forms && (value = Expr(:(::), value, type))
         call = Expr(:call, thing[2])
         write_method!(c, Expr(:function, can_name_types(c.names, Tuple{type}) ? Expr(:(::), call, type) : call, value), thing)
     elseif thing !== nothing && find_meaning(c.names, thing...).value isa ScopedValue

@@ -90,10 +90,23 @@ write_float(x::Float64) = x < 0 || signbit(x) ? string("(", x, ")") : string(x)
 
 const TEXT_SIGNS = Dict('\n' => "\\n", '\t' => "\\t", '\r' => "\\r", '\\' => "\\\\", '"' => "\\\"", '$' => "\\\$")
 
+"The text of a string. Giulia has no sign for the character with the number 0, so a string with it is a call."
 function write_text!(c::Conversion, text::String)
-    isvalid(text) && !any(letter -> iscntrl(letter) && !haskey(TEXT_SIGNS, letter), text) || add_reason!(c, :other_form, "a text with a control character")
-    return string('"', join(get(TEXT_SIGNS, letter, isvalid(letter) && !iscntrl(letter) ? letter : '?') for letter in text), '"')
+    parts = split(text, '\0')
+    length(parts) == 1 && return string('"', write_letters!(c, text), '"')
+    texts = [isempty(part) ? "" : string('"', write_letters!(c, part), '"') for part in parts]
+    pieces = [piece for (place, part) in enumerate(texts) for piece in (place == 1 ? (part,) : ("Char(0)", part)) if !isempty(piece)]
+    return string("string(", join(pieces, ", "), ")")
 end
+
+"The letters of a string between its quotes. A control character has the sign with its number."
+function write_letters!(c::Conversion, text::AbstractString)
+    isvalid(text) && !('\0' in text) || add_reason!(c, :other_form, "a text that Giulia can not write")
+    return join(get(() -> has_sign(letter) ? letter : write_numbered_letter(letter), TEXT_SIGNS, letter) for letter in text)
+end
+
+"The sign of a control character with its number, such as `\\x1b`, or `?` for bytes that are no character."
+write_numbered_letter(letter::Char) = !isvalid(letter) ? "?" : letter < '\x80' ? string("\\x", string(UInt32(letter); base = 16, pad = 2)) : string("\\u", string(UInt32(letter); base = 16, pad = 4))
 
 "Whether a text can show the character `letter`."
 has_sign(letter::Char) = haskey(TEXT_SIGNS, letter) || isvalid(letter) && !iscntrl(letter)
@@ -316,7 +329,7 @@ function write_interpolation!(c::Conversion, items)
         text = write_value!(c, item)
         return occursin('\n', text) ? keep_value!(c, text) : text
     end
-    parts = map(item -> is_text(item) ? chop(write_text!(c, item); head = 1, tail = 1) : string("\$(", popfirst!(values), ")"), items)
+    parts = map(item -> is_text(item) ? write_letters!(c, item) : string("\$(", popfirst!(values), ")"), items)
     return string('"', join(parts), '"')
 end
 
@@ -364,7 +377,8 @@ function write_index!(c::Conversion, x::Expr)
     is_parameter = target isa Symbol && haskey(c.typed_arguments, target)
     if is_parameter || meaning !== nothing && meaning.kind in (:type, :type_value) || get_head(target) === :curly
         text = write_type!(c, target)
-        return string(text, "[", join(write_elements!(c, Any[fit_pair(c, target, item) for item in indices]), ", "), "]")
+        fit_item(item) = has_meaning(c, target, String) ? make_whole_text(c, item, "this array") : fit_pair(c, target, item)
+        return string(text, "[", join(write_elements!(c, Any[fit_item(item) for item in indices]), ", "), "]")
     end
     isempty(indices) && return string(write_value!(c, target), "[]")
     texts, lines = capture_lines!(c) do
@@ -487,7 +501,7 @@ function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
     is_exact = is_hidden || x.head === :typed_comprehension || isconcretetype(type)
     (is_known && (is_exact || has_support(c, "narrow_list"))) || return write_missing_comprehension!(c, x)
     list = make_variable!(c)
-    fit_value(value) = x.head === :typed_comprehension ? fit_pair(c, x.args[1], value) : value
+    fit_value(value) = x.head !== :typed_comprehension ? value : has_meaning(c, x.args[1], String) ? make_whole_text(c, value, "this array") : fit_pair(c, x.args[1], value)
     body = write_generator_loop(value -> Expr(:call, GlobalRef(Base, :push!), list, fit_value(value)), generator)
     body === nothing && return write_missing_comprehension!(c, x)
     write_line!(c, string(c.locals[list], " = ", element, "[]"))
@@ -502,6 +516,52 @@ the pair when it goes into the list, and Giulia has no `convert` for a pair.
 function fit_pair(c::Conversion, type, x)
     is_typed = get_head(type) === :curly && length(type.args) == 3 && has_meaning(c, type.args[1], Pair)
     return is_typed && is_pair(x) ? Expr(:call, type, x.args[2:3]...) : x
+end
+
+"""
+The code `String(x)` for a value `x` that a message of Giulia named at the place `place`, or `x` for each other value. Julia changes a part
+of a text into a `String` at a place such as `tryparse(Int, strip(text))` and `lines[1] = strip(text)`, and Giulia does not. The message
+gives a variable and a call their name, and it calls a part such as `parts[1]` "the value". [`make_text_form`](@ref) has the places.
+"""
+function make_whole_text(c::Conversion, x, place)
+    head = get_head(x)
+    meaning = head === :call ? find_global(c, x.args[1]) : nothing
+    name = x isa Symbol ? get(c.locals, x, "") : head in (:ref, :.) ? "the value" : meaning === nothing ? "" :
+        is_own_thing(c.names, meaning.thing) ? get_name(c.names, meaning.thing) : string(meaning.thing[2])
+    return !isempty(name) && make_text_form(name, place) in c.forms ? Expr(:call, GlobalRef(Core, :String), x) : x
+end
+
+"The arguments of a call with [`make_whole_text`](@ref) for each value."
+make_whole_texts(c::Conversion, arguments, place) =
+    Any[get_head(x) === :kw ? Expr(:kw, x.args[1], make_whole_text(c, x.args[2], place)) : make_whole_text(c, x, place) for x in arguments]
+
+"The place of [`make_text_form`](@ref) for the arguments of the constructor `callee`, or `nothing` for another function."
+function find_text_place(c::Conversion, callee)
+    meaning = find_global(c, get_head(callee) === :curly ? callee.args[1] : callee)
+    meaning !== nothing && meaning.kind in (:type, :type_value) || return nothing
+    return meaning.value === Symbol ? "Symbol" : is_own_thing(c.names, meaning.thing) ? "a field" : nothing
+end
+
+"""
+Refuse a change of the place `x`, such as `TABLE`, `TABLE[1]` or `TABLE[1].name`, when `TABLE` is a constant that is a function in
+Giulia. Each use of such a constant makes a new value, so the change has no effect there.
+"""
+function check_changed_place!(c::Conversion, x)
+    meaning = find_global(c, x)
+    if meaning !== nothing
+        meaning.thing in c.names.computed_constants && add_reason!(c, :changed_constant, meaning.thing[2])
+    elseif get_head(x) in (:ref, :.)
+        check_changed_place!(c, x.args[1])
+    end
+    return nothing
+end
+
+"The same for the value that a call changes: a function whose name ends with `!` changes its first value, or the one behind a rule."
+function check_changed_value!(c::Conversion, callee, arguments)
+    values = filter(x -> !(get_head(x) in (:parameters, :kw)), arguments)
+    place = any(value -> has_meaning(c, callee, value), (filter!, map!)) ? 2 : 1
+    endswith(string(callee), '!') && length(values) >= place && check_changed_place!(c, values[place])
+    return nothing
 end
 
 "The generator with the value, inside those of `value for a in x for b in y`."
@@ -598,6 +658,9 @@ function write_call!(c::Conversion, x::Expr)::String
     callee === :ccall && return add_form!(c, :c_call, "@ccall f()::Cint", detail = "ccall")
     callee === :new && !haskey(c.locals, :new) && return write_new!(c, "new", arguments)
     get_head(callee) === :curly && callee.args[1] === :new && return write_new!(c, string("new{", join((write_new_type!(c, part) for part in callee.args[2:end]), ","), "}"), arguments)
+    check_changed_value!(c, callee, arguments)
+    place = find_text_place(c, callee)
+    place === nothing || (arguments = make_whole_texts(c, arguments, place))
     named = find_named_parts(c, callee, arguments)
     named === nothing || return write_value!(c, named)
     counted = :counted_call in c.forms ? make_counted_call(c, callee, arguments) : nothing
@@ -633,11 +696,13 @@ function write_call!(c::Conversion, x::Expr)::String
     if meaning.value === Base.invokelatest
         values = filter(!is_options, arguments)
         return write_value!(c, Expr(:call, values[1], filter(is_options, arguments)..., values[2:end]...))
-    elseif meaning.value === invoke && length(arguments) >= 2 && !is_options(arguments[1]) && get_head(arguments[2]) === :curly
-        return write_invoke!(c, arguments[1], arguments[2].args[2:end], arguments[3:end])
+    elseif meaning.value === invoke
+        # The keywords after the `;` stand before the other arguments in the code of Julia.
+        values = filter(!is_options, arguments)
+        length(values) >= 2 && get_head(values[2]) === :curly && return write_invoke!(c, values[1], values[2].args[2:end], [filter(is_options, arguments); values[3:end]])
     end
     # `missing == 1` is `missing` in Julia. The support type has no such methods, so only the program itself and `===` can take the value.
-    if kind === :function && !is_own_thing(c.names, thing) && !(meaning.value in (===, !==, ismissing)) && any(argument -> has_meaning(c, argument, missing), arguments)
+    if kind === :function && !is_own_thing(c.names, thing) && !(meaning.value in MARK_FUNCTIONS) && any(argument -> has_meaning(c, argument, missing), arguments)
         add_reason!(c, :other_form, "a function of Julia with `missing`")
     end
     if meaning.value === getindex && !isempty(arguments) && all(argument -> !(get_head(argument) in (:parameters, :kw, :...)), arguments)
@@ -742,9 +807,10 @@ end
 
 """
 The code `(; a = x)` for `NamedTuple{(:a,)}((x,))`, which a macro writes, or `nothing` for a call where the names or the values do not stand in the code.
-A macro can also put the type itself into its code.
+A macro can also put the type itself into its code. The code for `NamedTuple()` is `(;)`.
 """
 function find_named_parts(c::Conversion, callee, arguments)
+    isempty(arguments) && has_meaning(c, callee, NamedTuple) && return Expr(:tuple, Expr(:parameters))
     length(arguments) == 1 || return nothing
     is_written(x) = get_head(x) === :tuple && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args)
     names = nothing
@@ -786,7 +852,7 @@ end
 function write_new!(c::Conversion, name::String, arguments)
     any(argument -> get_head(argument) === :..., arguments) && add_reason!(c, :splat)
     count_values(arguments) in (-1, c.field_count) || c.can_leave_fields || add_reason!(c, :field_without_value)
-    return string(name, "(", write_arguments!(c, arguments), ")")
+    return string(name, "(", write_arguments!(c, make_whole_texts(c, arguments, "a field")), ")")
 end
 
 "The text of a type in the braces of `new{...}`. Giulia also takes the type of a variable there, as `typeof(value)`."
@@ -948,6 +1014,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     value, thing = meaning.value, meaning.thing
     has_splat = any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
     value === join && !has_splat && !isempty(arguments) && (arguments = Any[write_joined_texts(c, arguments[1]); arguments[2:end]])
+    value in (sort, sort!, sortperm) && (arguments = drop_sort_method(c, arguments))
     if value in ITERATING_FUNCTIONS && !has_splat && !isempty(arguments)
         has_generator = get_head(arguments[end]) === :generator
         if value in (any, all) && length(arguments) == 1 && is_simple_generator(arguments[1])
@@ -1008,6 +1075,11 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("(", value_text, " isa ", names_type(c, type) ? write_type!(c, type) : write_value!(c, type), ")")
     elseif value === (!) && length(arguments) == 1
         return string("!", write_operand!(c, arguments[1]))
+    elseif value === (∉) && length(arguments) == 2 && !has_splat
+        return write_value!(c, Expr(:call, GlobalRef(Base, :!), Expr(:call, GlobalRef(Base, :in), arguments...)))
+    elseif value === in && length(arguments) == 1 && arguments[1] isa Symbol
+        item = gensym("item")
+        return write_value!(c, Expr(:->, item, Expr(:call, GlobalRef(Base, :in), item, arguments[1])))
     elseif value === (-) && length(arguments) == 1
         return string("(-", write_operand!(c, arguments[1]), ")")
     elseif value in (<, >) && length(arguments) == 2 && !has_splat && (:tuple_order in c.forms || :open_call in c.forms && any(argument -> get_head(argument) === :tuple, arguments))
@@ -1033,6 +1105,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value === convert && length(arguments) == 2 && !has_splat && names_type(c, arguments[1]) && !has_own_conversion(c, arguments[1])
         # The element of a list with a type gets this type, as `convert` gives it.
         return string(write_type!(c, arguments[1]), "[", write_value!(c, arguments[2]), "][1]")
+    elseif value in (parse, tryparse) && length(arguments) == 2 && !has_splat && make_whole_text(c, arguments[2], thing[2]) !== arguments[2]
+        return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), arguments[1], make_whole_text(c, arguments[2], thing[2])))
     elseif value in (parse, tryparse) && :open_call in c.forms && length(arguments) == 2 && !has_splat && find_open_parse(c, value, arguments[1]) !== nothing
         return string(find_open_parse(c, value, arguments[1]), "(", write_value!(c, arguments[2]), ")")
     elseif value === error && length(arguments) != 1
@@ -1057,6 +1131,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return list
     elseif haskey(GIULIA_FUNCTIONS, value) || takes_own_methods(c.names, value, thing[2])
         value === repr || !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || add_reason!(c, :library_function, string(thing[2], " with keywords"))
+        Base.isoperator(thing[2]) && length(arguments) == 2 && !has_splat && return string("(", join(write_values!(c, arguments), string(" ", thing[2], " ")), ")")
         return string(get(GIULIA_FUNCTIONS, value, thing[2]), "(", write_arguments!(c, arguments), ")")
     end
     is_library_function(c.names, meaning) ? add_library_need!(c, meaning, arguments) : add_library_reason!(c, thing)
@@ -1079,6 +1154,13 @@ function simplify_iterated(c::Conversion, x, is_function::Bool)
         return any(part -> part isa Union{Symbol, GlobalRef, Expr}, x.args) ? Expr(:ref, GlobalRef(Core, :Any), x.args...) : Expr(:vect, x.args...)
     head === :generator && return Expr(:hidden_list, Expr(:comprehension, x))
     return something(make_joined_list(c, x), x)
+end
+
+"The arguments of a sort without `alg = MergeSort`. The sort of Giulia always keeps the places of two equal items, as `MergeSort` does."
+function drop_sort_method(c::Conversion, arguments)
+    is_kept(x) = !(get_head(x) === :kw && x.args[1] === :alg && has_meaning(c, x.args[2], MergeSort))
+    keep_others(x) = get_head(x) === :parameters ? Expr(:parameters, filter(is_kept, x.args)...) : x
+    return filter(x -> is_kept(x) && x != Expr(:parameters), map(keep_others, arguments))
 end
 
 """

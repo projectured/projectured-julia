@@ -1116,7 +1116,7 @@ function fill_similar(items::AbstractVector, copies::Vector{Any})
 end
 
 make_corner(x) = NamedTuple{(:x, :y)}((x, 1))
-make_no_corner() = NamedTuple{()}(())
+make_no_corner(has_type) = has_type ? NamedTuple{()}(()) : NamedTuple()
 
 "A tuple with one name. The macro puts the type of the tuple itself into the code."
 macro make_named(name, value)
@@ -1528,6 +1528,107 @@ function build_shape(kind::Type, side)
 end
 
 find_field_place(value, name::Symbol) = Base.fieldindex(typeof(value), name, false)
+
+"The jumps of a loop out of a `try` that gives a variable its value. The jumps of the loop inside stay there."
+function add_readings(texts::Vector{String})
+    total = 0
+    for text in texts
+        number = try
+            text == "stop" && break
+            for letter in text
+                letter == '1' && continue
+                letter == '#' && break
+            end
+            parse(Int, text)
+        catch
+            continue
+        end
+        total += number
+    end
+    return total
+end
+
+"The method of a wider type, with a keyword."
+name_scaled(::Shape; factor = 1) = string("a shape times ", factor)
+name_scaled(box::Box; factor = 1) = string(invoke(name_scaled, Tuple{Shape}, box; factor), " with width ", box.width)
+
+"A function of the library can give `missing` back."
+has_mark(value) = ismissing(something(value, missing))
+
+"Control characters in a constant and in texts, also the one with the number 0."
+const CLEAR_LINE = "\e[2K"
+const TEXT_END = "end\0"
+list_signs(name::String) = (CLEAR_LINE, "\x7f\u0085a", "\e1$name\a", "a\0b\0", TEXT_END)
+
+"Two constants whose constructor gives a value of an open type in Giulia."
+const NUMBER_COUPLE = Couple(1, "one")
+const TWO_COUPLES = (NUMBER_COUPLE, Couple("two", 2; is_swapped = true))
+name_couples() = string(NUMBER_COUPLE.last_part, TWO_COUPLES[2].last_part)
+
+"The two functions call each other, and the first one gives a closure. So Giulia needs a type for its result."
+make_shrinker(size::Int) = () -> size > 1 ? shrink_box(size - 1) : Box(size)
+shrink_box(size::Int) = make_shrinker(size)()
+
+"A default value whose function gives a value of an open type in Giulia."
+find_shared_box(name) = name === :shared ? Box(6) : nothing
+measure_default(factor::Int; box::Box = find_shared_box(:shared)) = factor * box.width
+measure_first(box::Box = find_shared_box(:shared)) = box.width
+
+"Arguments without a name that have default values."
+count_corners(::Box, ::Int = 0, _ = "none") = 4
+
+"Short forms of a question for the items of a list, and a sort with the name of its method."
+is_other_kind(kind::Symbol) = kind ∉ (:box, :label)
+keep_known!(items::Vector{Int}, known::Vector{Int}) = filter!(in(known), items)
+sort_by_width!(boxes::Vector{Box}) = sort!(boxes; by = box -> box.width, alg = MergeSort)
+
+"Places that take only a `String` in Giulia. Julia changes a part of a text into a `String` there."
+function read_point_text(text::String)
+    parts = split(text, ',')
+    number = tryparse(Int, parts[1])
+    names = String[parts[2]]
+    push!(names, parts[1])
+    names[1] = parts[1]
+    for part in parts
+        push!(names, part)
+    end
+    return (number, names, Symbol(parts[2]), Label(1, parts[2]), isempty(parts[2]))
+end
+
+function find_first_word(text::String)::String
+    parts = split(text, ' ')
+    return parts[1]
+end
+
+"A constant list, which is a function in Giulia. A method that changes it has no text, because the change has no effect there."
+struct SideName
+    name::String
+    place::Int
+end
+const SIDE_NAMES = SideName[SideName("top", 1), SideName("bottom", 2)]
+get_side_name(place::Int) = SIDE_NAMES[place].name
+copy_side_name!(names::Vector{SideName}, place::Int) = (push!(names, SIDE_NAMES[place]); length(names))
+add_side_name!(name::String) = (push!(SIDE_NAMES, SideName(name, 3)); nothing)
+drop_side_names!(name::String) = filter!(side -> side.name != name, SIDE_NAMES)
+change_side_name!(name::String) = (SIDE_NAMES[1] = SideName(name, 1); nothing)
+
+"An operator that a library can have as a function with methods."
+join_rules(outer, inner) = outer ∘ inner
+
+"The first method has a hidden name, so no call finds it. The second one is a method of `get_corner_name`."
+macro define_corner_name(type)
+    return quote
+        get_corner_count(::$(esc(type))) = 4
+        $(esc(:get_corner_name))(::$(esc(type))) = "corner"
+    end
+end
+@define_corner_name Box
+
+"Only the build of a package needs the code of this macro."
+macro build_ahead()
+    return esc(:(get_build_time() = time()))
+end
+@build_ahead
 
 get_side(box::Box) = box.width
 get_side(::Slot) = stop_first("a slot has no side")

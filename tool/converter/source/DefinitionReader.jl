@@ -93,6 +93,8 @@ What the converter must know about one program.
   `make_start_constant`, as in [`StartConstant.jl`](StartConstant.jl).
 - `macro_questions`: the functions of the program that a macro asks while it expands, and that get methods
   while the program loads. A macro in a file before such a method does not know its answer.
+- `build_macros`: the macros of the program whose code only the build of the packages runs. The program in Giulia has
+  no such code.
 - `whole_program_limit`: why the run of a day does not give the whole program to Giulia, or `nothing` when it does.
   With a limit, the run counts only what the converter has a text for, and Giulia gets each part.
 """
@@ -115,15 +117,16 @@ struct ProgramRules
     fixed_types::Vector{Type}
     macro_questions::Vector{Function}
     start_constants::Vector{Tuple{Module, Symbol}}
+    build_macros::Vector{Symbol}
     whole_program_limit::Union{String, Nothing}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], whole_program_limit = nothing) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types, macro_questions, start_constants, whole_program_limit)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], build_macros = Symbol[], whole_program_limit = nothing) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types, macro_questions, start_constants, build_macros, whole_program_limit)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.whole_program_limit)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.build_macros, rules.whole_program_limit)
 
 "The path of a file relative to the folder of the program. The file of a package with declarations of C is in a folder `declaration`."
 get_source_path(rules::ProgramRules, file::String) = startswith(file, rules.root) ? relpath(file, rules.root) : joinpath("declaration", basename(file))
@@ -312,6 +315,7 @@ function read_macro_call!(reader::DefinitionReader, owner::Module, path::String,
         push!(reader.definitions, Definition(:other, owner, path, line, form, expand_macros(reader.rules, owner, form), macro_name))
         return nothing
     end
+    name in reader.rules.build_macros && return nothing
     expanded = try
         Base.invokelatest(macroexpand, owner, form)
     catch exception
@@ -319,8 +323,35 @@ function read_macro_call!(reader::DefinitionReader, owner::Module, path::String,
         push!(reader.definitions, Definition(:other, owner, path, line, form, Expr(:call, UnexpandedMacro(name)), something(macro_name, name)))
         return nothing
     end
-    read_form!(reader, owner, path, use_loaded_names!(reader, owner, remove_hints(expanded)), something(macro_name, name), line)
+    read_form!(reader, owner, path, use_loaded_names!(reader, owner, remove_hidden_methods(remove_hints(expanded))), something(macro_name, name), line)
     return nothing
+end
+
+"The name that Julia gives to a function that a macro defines without `esc`, such as `#12#read_gesture`."
+const HIDDEN_FUNCTION_NAME = r"^#\d+#.+$"
+
+"""
+The expanded form of a macro without the methods that no code can call: those of a function with a hidden name that
+the rest of the form does not use. Each expansion gives such a function another name, so only the same form can name it.
+"""
+function remove_hidden_methods(form)
+    methods = find_hidden_methods(form)
+    names = Set(name for (name, _) in methods)
+    used = filter(name -> count_name(form, name) > count(method -> method[1] === name, methods), names)
+    hidden = Set{Any}(definition for (name, definition) in methods if !(name in used))
+    remove(x) = get_head(x) in (:block, :toplevel) ? Expr(x.head, Any[remove(part) for part in x.args if !(part in hidden)]...) : x
+    return isempty(hidden) ? form : remove(form)
+end
+
+"The methods of functions with a hidden name in the statements of `form`, each with this name."
+function find_hidden_methods(form)
+    get_head(form) in (:block, :toplevel) && return mapreduce(find_hidden_methods, vcat, form.args; init = Tuple{Symbol, Any}[])
+    is_short_method(form) || get_head(form) === :function || return Tuple{Symbol, Any}[]
+    callee = form.args[1]
+    while get_head(callee) in (:where, :(::), :call)
+        callee = callee.args[1]
+    end
+    return callee isa Symbol && occursin(HIDDEN_FUNCTION_NAME, string(callee)) ? Tuple{Symbol, Any}[(callee, form)] : Tuple{Symbol, Any}[]
 end
 
 "The name before the number in a name that `gensym` made, such as `table` of `##table#12`."

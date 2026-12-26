@@ -56,7 +56,7 @@ read_giulia_library(giulia_file::String) = add_support_files!(read_library_files
 const SUPPORT_FOLDER = joinpath(@__DIR__, "..", "support")
 
 "The start of a method of a function of the language."
-const OPERATION_HEAD = r"^function Base\.([^\s(]+)\("
+const OPERATION_HEAD = r"^function Base\.(?|:\(([^)]+)\)|([^\s(:]+))\("
 
 "The slot of the method of a function of the language that starts with `line`, such as `in(Any,Vector{Any})`. A type parameter counts as its limit, and as `Any` inside of braces."
 function read_operation_slot(line::AbstractString)
@@ -141,12 +141,16 @@ function count_type_parameters(text::AbstractString)
     return found
 end
 
+"The count of the values that a call can give to an argument with `...`. No call of a program writes more of them."
+const LONGEST_LIST = 100
+
 "Add the method whose head goes on with `text` behind its name. The line `function name end` has no method."
 function add_library_method!(found::LibraryFunction, text::AbstractString)
     startswith(text, "(") || return found
     positional, named = split_signature(text[2:end])
-    most = length(positional)
-    union!(found.counts, most-count(contains(" = "), positional):most)
+    has_list = !isempty(positional) && endswith(last(positional), "...")
+    most = length(positional) - has_list
+    union!(found.counts, most-count(contains(" = "), positional):most + (has_list ? LONGEST_LIST : 0))
     foreach(keyword -> push!(found.keywords, match(r"^\w+!?", keyword).match), named)
     push!(found.arguments, read_argument_types(text))
     return found
@@ -176,7 +180,9 @@ function read_argument_types(text::AbstractString)
     return map(split_signature(text[2:end])[1]) do argument
         type = first(split(argument, " = "))
         type = occursin("::", type) ? strip(last(split(type, "::"; limit = 2))) : "Any"
-        type = get(limits, type, type)
+        while haskey(limits, type)
+            type = limits[type]
+        end
         union = match(r"^Union\{(.*)\}$", type)
         return map(union === nothing ? [type] : split_types(union[1])) do part
             named = match(r"^(?:Type|Vector)\{([^<{]+)\}$", part)
@@ -185,10 +191,14 @@ function read_argument_types(text::AbstractString)
     end
 end
 
+"The types of the texts of Giulia."
+const TEXT_TYPES = ["String", "SubString{String}"]
+
 "Whether a method with the types `old` takes each value that a method with the types `new` takes."
 takes_types(old, new) = length(old) == length(new) && all(zip(old, new)) do (wide, narrow)
     all(narrow) do name
         plain = first(split(name, '{'))
+        name == "AbstractString" && issubset(TEXT_TYPES, wide) && return true
         return any(other -> other in ("Any", name, plain) || other == "AbstractVector" && plain == "Vector", wide)
     end
 end

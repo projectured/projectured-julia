@@ -58,6 +58,7 @@ end
 function write_statement!(c::Conversion, x, goal::Goal)
     x isa LineNumberNode && return nothing
     x = choose_system_part(c, x)
+    goal === :return && (x = make_whole_text(c, x, "the result"))
     x isa Expr || return goal === nothing ? (write_value!(c, x); nothing) : write_goal!(c, write_value!(c, x), goal)
     is_test_mark(x) && return write_test_mark!(c, x, goal)
     x = join_type_tests(c, x)
@@ -111,9 +112,11 @@ function write_statement!(c::Conversion, x, goal::Goal)
     elseif head === :const
         write_statement!(c, items[1], goal)
     elseif head === :.= && make_point_assignment(c, items...) !== nothing
+        check_changed_place!(c, items[1])
         write_line!(c, write_value!(c, make_point_assignment(c, items...)))
         write_goal!(c, "nothing", goal)
     elseif startswith(string(head), ".") && endswith(string(head), "=")
+        check_changed_place!(c, items[1])
         write_value!(c, x)
         write_line!(c, "f.(items)")
         write_goal!(c, "nothing", goal)
@@ -137,6 +140,7 @@ function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
         return nothing
     end
     if goal === nothing && x.head === :call && length(x.args) == 3 && is_push(c, x)
+        check_changed_place!(c, x.args[2])
         return write_line!(c, string("push!(", write_arguments!(c, name_item_types(c, x.args[2:end])), ")"))
     end
     text = write_value!(c, x)
@@ -288,6 +292,7 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
     if target isa Symbol
         is_unused_name(target) && return write_statement!(c, value, goal)
         name = write_target_name!(c, target)
+        value = make_whole_text(c, value, name)
         if needs_lines(value) && !is_local_function(value)
             write_first_value!(c, value, name)
         else
@@ -310,6 +315,8 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         write_parts!(c, target, text)
         return write_goal!(c, text, goal)
     end
+    check_changed_place!(c, target)
+    value = make_whole_text(c, value, head === :. ? "a field" : "the element")
     # The goal and the place use the value, so it gets a variable when it is no simple one.
     write_part!(item) = (text = write_value!(c, item); item === value && goal !== nothing && !is_simple(value) ? keep_value!(c, text) : text)
     if head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && find_global(c, target) === nothing
@@ -425,22 +432,27 @@ end
 """
 A `try` that gives a variable its value. In Giulia, a variable that gets its first value inside
 a `try` has none after it. So the `try` stands in a closure, which gives the value back.
-A `return` inside the `try` gives a `ReturnedValue` back, and the method returns what it holds.
+A jump out of the `try` gives a mark of `JUMP_MARKS` back, and the method makes the jump when it gets the mark.
 """
 function write_try_value!(c::Conversion, x::Expr, goal::String)
-    has_return = has_jump_out(x, (:return,))
-    if has_jump_out(x, (:break, :continue)) || has_return && !has_support(c, "ReturnedValue")
+    jumps = filter(jump -> has_jump_out(x, (jump,)), [:return, :break, :continue])
+    if !all(jump -> has_support(c, JUMP_MARKS[jump]), jumps)
         add_reason!(c, :try_in_value)
         return write_try!(c, x.args, goal)
     end
-    call = string(keep_value!(c, write_closure!(c, Expr(:function, Expr(:tuple), Expr(:block, mark_returns(x))))), "()")
-    has_return || return write_line!(c, string(goal, " = ", call))
+    call = string(keep_value!(c, write_closure!(c, Expr(:function, Expr(:tuple), Expr(:block, mark_jumps(x))))), "()")
+    isempty(jumps) && return write_line!(c, string(goal, " = ", call))
     value = keep_value!(c, call)
-    write_line!(c, string("if ", value, " isa ReturnedValue"))
-    write_line!(c, string("    return ", value, ".value"))
-    write_line!(c, "end")
+    for jump in jumps
+        write_line!(c, string("if ", value, " isa ", JUMP_MARKS[jump]))
+        write_line!(c, jump === :return ? string("    return ", value, ".value") : string("    ", jump))
+        write_line!(c, "end")
+    end
     return write_line!(c, string(goal, " = ", value))
 end
+
+"The type of the value that a closure gives back for a jump out of its code. That of a `return` holds the value of the method."
+const JUMP_MARKS = Dict(:return => "ReturnedValue", :break => "LoopBreak", :continue => "LoopContinue")
 
 "Whether `x` is code with jumps of its own: no closure, no function and no quoted code."
 has_own_jumps(x) = x isa Expr && !is_closure(x) && !is_local_function(x) && !(x.head in (:quote, :inert))
@@ -452,11 +464,12 @@ function has_jump_out(x, heads = (:return, :break, :continue), is_loop::Bool = f
     return any(part -> has_jump_out(part, heads, is_loop || x.head in (:for, :while)), x.args)
 end
 
-"The code `x`, in which each `return` out of it gives a `ReturnedValue`."
-function mark_returns(x)
+"The code `x`, in which each jump out of it gives a mark of `JUMP_MARKS`. A `break` and a `continue` of a loop inside stay."
+function mark_jumps(x, is_loop::Bool = false)
     has_own_jumps(x) || return x
-    parts = map(mark_returns, x.args)
-    return x.head === :return ? Expr(:return, Expr(:support, "ReturnedValue", isempty(parts) ? nothing : only(parts))) : Expr(x.head, parts...)
+    x.head in (:break, :continue) && return is_loop ? x : Expr(:return, Expr(:support, JUMP_MARKS[x.head]))
+    parts = map(part -> mark_jumps(part, is_loop || x.head in (:for, :while)), x.args)
+    return x.head === :return ? Expr(:return, Expr(:support, JUMP_MARKS[:return], isempty(parts) ? nothing : only(parts))) : Expr(x.head, parts...)
 end
 
 "The variables of a `let` are new ones, and each value can read the variables before it."

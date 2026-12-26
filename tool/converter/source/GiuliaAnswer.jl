@@ -60,6 +60,14 @@ has_verdicts(answer::GiuliaAnswer) = !isempty(answer.verdicts)
 "The version of Giulia that the checkout with the file `giulia_file` has."
 read_giulia_version(giulia_file::String) = readchomp(`git -C $(dirname(giulia_file)) rev-parse --short HEAD`)
 
+"The file with the commit of Giulia that the table fits and that the daily run uses."
+const FIXED_COMMIT_FILE = joinpath(@__DIR__, "..", "giulia-commit")
+
+"The first line of a run with Giulia. It says whether the version is the fixed commit, because a run with another one proves nothing for the daily run."
+function describe_giulia_version(version::AbstractString, fixed::AbstractString = readchomp(FIXED_COMMIT_FILE))
+    return string("Giulia ", version, startswith(fixed, version) ? ", the fixed commit" : string(", which is not the fixed commit ", first(fixed, length(version))))
+end
+
 """
 Give the program to a new store of Giulia. `giulia_file` is the file `giulia` that a
 checkout of Giulia builds in its root folder.
@@ -250,7 +258,7 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
 end
 
 """
-Convert each definition of `refused` again whose first message asks for another form. The result has
+Convert each definition of `refused` again that has a message that asks for another form. The result has
 the definitions that changed. One answer can name many variables of a definition, so a definition that
 changes gets the forms of all its messages at the same time.
 
@@ -259,8 +267,7 @@ all methods of such a circle that are in `sent` get a written result type at the
 """
 function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refused::Set{Int}, messages)
     definitions = program.definitions
-    changed = filter(index -> write_other_form!(program, index, first(messages[index])), refused)
-    foreach(index -> foreach(message -> write_other_form!(program, index, message), messages[index][2:end]), changed)
+    changed = filter(index -> count(message -> write_other_form!(program, index, message), messages[index]) > 0, refused)
     circles = Dict(definitions[index].thing => first(messages[index]) for index in refused if find_message_kind(first(messages[index])) === :result_type)
     for index in sent
         thing = definitions[index].thing
@@ -275,21 +282,20 @@ a written result type. The form of a struct is the form of its constructors. The
 when there is no other form. A message about a variable with values of two types names the variable,
 so each such variable has forms of its own, and so has each tuple that does not fit into its list.
 Such a variable gets one of its own in each branch when the code permits it, because its type stays
-exact then. Else, or when the message comes again, it gets an open type. A variable that a closure
-names before its first value, a variable with a type that the method calls, and a part of a value
-have forms with their names too.
+exact then. Else, or when the message comes again, it gets an open type. The forms of `NAMED_FORMS`
+have the name of a variable, a part, an argument or a function too. A constant has only the form with
+an exact value.
 """
 function write_other_form!(program::ConvertedProgram, index::Int, message::String)
     old = program.definitions[index]
-    form = get(ANSWER_FORMS, find_message_kind(message), :none)
+    is_constant = old.definition.kind === :constant
+    form = !is_constant ? get(ANSWER_FORMS, find_message_kind(message), :none) : find_message_kind(message) === :open_result ? EXACT_VALUE : :none
     variable = form === :open_start ? match(r"^(\S+) is .+, .+ gives ", message) : nothing
-    named = form === :early_name ? match(r"^a path reads (\S+) before ", message) : form === :type_call ? match(TYPE_CALL_MESSAGE, message) :
-        form === :open_part ? match(OPEN_PART_MESSAGE, message) : nothing
-    make_named_form = form === :early_name ? make_early_form : form === :type_call ? make_type_call_form : make_part_form
+    named = haskey(NAMED_FORMS, form) ? match(NAMED_FORMS[form][1], message) : nothing
     item = match(TUPLE_ITEM_MESSAGE, message)
-    (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct))) && return false
+    (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct, :constant))) && return false
     choices = variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
-        named !== nothing ? ((form, make_named_form(named[1])),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
+        named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
     for forms in choices
         issubset(forms, old.forms) && continue
         new = convert_definition(program.names, old.definition, union(old.forms, forms))
