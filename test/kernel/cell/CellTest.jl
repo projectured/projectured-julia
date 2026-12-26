@@ -510,6 +510,21 @@ end
     @test long[] == sum(1:40) + 41
 end
 
+@testset "a run of many reads leaves no mark in a cell, also after an exception" begin
+    cells = [Cell(i) for i in 1:50]
+    total = Cell(@computation sum(cell[] for cell in [cells; cells]))
+    @test total[] == 2 * sum(1:50)
+    @test [dependency.cell for dependency in total.dependencies] == cells
+    @test all(cell -> length(cell.dependents) == 1 && !cell.is_met, cells)
+    cells[50][] = 0
+    @test total[] == 2 * sum(1:49)
+
+    # The last entry is no reactive cell, so the function throws after the marks.
+    push!(total.dependencies, CellModule._Dependency(ImmutableCell(1), 1))
+    @test_throws TypeError CellModule._remove_repeated_dependencies!(total)
+    @test !any(cell -> cell.is_met, cells)
+end
+
 @testset "a reader detaches from a cell of many readers with no scan" begin
     # A reader keeps its place in the readers of each cell that it reads, so a
     # thousand readers compute again as fast beside a hundred thousand readers of
