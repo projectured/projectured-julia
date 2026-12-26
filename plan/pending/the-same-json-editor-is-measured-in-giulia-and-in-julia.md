@@ -513,26 +513,34 @@ Giulia, the cause is not proven).
 
 ## 12. The window
 
-Program W, the editor in its window, one run for each row on 2026-12-26. The session "Giulia projectured" made the text. It has 49,427 lines, and its hash starts with e70e68e5b2c24df0. The program takes 1,000 keys, clicks
+Program W, the editor in its window, one run for each row on 2026-12-26. The session "Giulia projectured" made the text. It has 49,465 lines, its hash starts with 390b931d23f188fd, and it has the faster read of a field. The program takes 1,000 keys, clicks
 and new sizes through the queue of SDL, with a new window for each 25 of them. It draws into memory with the driver `dummy`. It writes 1,040 lines about the document and the pixels. These lines are equal in the original
 packages and in the text in Julia, byte for byte.
 
 | Row | Giulia | Julia |
 |---|---|---|
-| compile from nothing, 8 processors | 19.0 s, processor 58.1 s | 34.4 s, processor 61.6 s |
-| the largest memory of the job of this compile | 2.8 GB | 1.7 GB |
-| from the start to the end, with one window and one input | 0.13 s | 0.24 s |
-| open the window and draw the first picture | 119 ms | 79 ms |
-| the first key | 1.40 ms | 0.79 ms |
-| one key, the middle one of 1,000 | 1.09 ms | 0.30 ms |
-| 40 new windows, in the run of the 1,000 inputs | 4.33 s | 2.99 s |
-| the 1,000 inputs, without the windows and the checks | 3.24 s | 2.38 s |
-| the largest memory of the run | 281 MB | 326 MB |
-| the slowest key | 14.0 ms | 22.6 ms |
-| the whole run of the 1,000 inputs | 8.9 s | 7.2 s |
-| the largest memory with one window | 81 MB | 286 MB |
+| compile from nothing, 8 processors | 19.4 s | 27.4 to 38.2 s in four runs |
+| processor time of the same | 58.3 s | 53 to 64 s |
+| the largest memory of the job of this compile, with the text before | 2.8 GB | 1.7 GB |
+| from the start to the end, with one window and one input | 0.106 s | 0.24 s |
+| open the window and draw the first picture | 90 ms | 77 ms |
+| the first key | 1.36 ms | 0.77 ms |
+| one key, the middle one of 1,000 | 1.02 ms | 0.27 ms |
+| one key, the mean of 1,000 | 1.70 ms | 0.92 ms |
+| 40 new windows, in the run of the 1,000 inputs | 3.44 s | 2.84 s |
+| the 1,000 inputs, without the windows and the checks | 3.25 s | 2.33 s |
+| the whole run of the 1,000 inputs | 8.0 s | 7.1 s |
+| the largest memory of the run | 281 MB | 321 MB |
+| the largest memory with one window | 76 MB | 285 MB |
 | the executable, without the library of SDL | 8.8 MB | not built |
 | the archive of the executable | 1.1 MB | not built |
 
+- **The compile of Julia varies.** The four runs needed 27.4, 32.3, 34.4 and 38.2 s: two of them with this text, and one with each of the two texts before it. A fifth run needed 54.5 s and 84 s of processor time. Other work
+  disturbed it, so the table does not have it.
+- **The middle key hides a part of the work.** A few keys paint much more than the others, so the table also has the mean.
+- **One known cause makes a key slow.** `_FRAME_PART_MEASUREMENT_NAMES` is a constant in the editor and a function in the converted text, so each frame makes this table again, in both languages. "Giulia projectured" found it. In its
+  trial with one table for the whole run, on an older text, the middle key needed 0.46 ms in Giulia and 0.28 ms in Julia. No branch has this repair.
+- **Without the faster read of a field** (the text e70e68e5b2c24df0), Giulia needed 119 ms for the first picture, 4.33 s for the 40 windows and 1.09 ms for the middle key.
+
 The checks walk through each byte of 240 pictures. They need 1.5 s in Giulia and 1.8 s in Julia, and only the row of the whole run has them. "Giulia projectured" measured Giulia 1633555c4, and this session measured Julia, each one in its own job.
-The compile of Julia runs the 1,000 inputs one time, because Julia finds out in this way what to compile. This run alone needs about 7 s. The text does not have the faster read of a field yet. The version of this measure is a script, and not the command of the plan. So step 3 of the plan is still open.
+The compile of Julia runs the 1,000 inputs one time, because Julia finds out in this way what to compile. This run alone needs about 7 s. The version of this measure is a script, and not the command of the plan. So step 3 of the plan is still open.
