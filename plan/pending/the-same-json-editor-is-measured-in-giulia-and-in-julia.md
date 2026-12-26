@@ -130,6 +130,8 @@ the plan changes no source to make it pass.
 | one move of the caret | the same |
 | one click, one turn of the wheel | the same; **only program W**, because program K has no window |
 | one full draw | the same |
+| one walk through the picture | A cell computes only when something reads it, so a key and a draw end with a walk that reads each cell of the picture. The paint of the window does this work in program W. A second walk with nothing to compute gives the cost of the walk alone |
+| one key press and one full draw without the walk | the time with the walk, less the middle one of ten second walks behind it |
 | 1,000 keys | the processor time and the instructions |
 | the longest stop | the longest time that the garbage collector stops the program |
 | no input | the processor time in 60 s |

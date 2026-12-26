@@ -190,10 +190,15 @@ function measure_memory(command::Cmd, input, label, counts; log)
         MeasuredRow("Speed", "no input for $(counts.idle_seconds) s, processor time", "s", label, [idle])]
 end
 
-"The rows of the speed. The first 1,000 keys of each process do not count."
+"""
+The rows of the speed. The first 1,000 keys of each process do not count.
+
+A key and a draw end with a walk that reads each cell of the picture, because a cell computes only when something reads it. A second walk has nothing to
+compute, so its time is the cost of the walk alone. The rows "without the walk" take the middle walk of ten from each of the ten keys before them.
+"""
 function measure_speed(command::Cmd, input, label, counts; log)
     keys = read_key_lines(input)
-    typed, moved, all_keys, draws = Float64[], Float64[], Float64[], Float64[]
+    typed, moved, all_keys, draws, walks, own_keys, own_draws = [Float64[] for _ in 1:7]
     for _ in 1:counts.runs
         with_program(command, input; log) do program
             ask(program, "press $(length(keys))")
@@ -202,11 +207,20 @@ function measure_speed(command::Cmd, input, label, counts; log)
             append!(typed, times[startswith.(keys, "press ")])
             append!(moved, times[in.(keys, Ref(("down left", "down right")))])
             append!(draws, ask_times(program, "draw 100"))
+            for _ in 1:length(keys)÷10
+                times, walk = ask_times(program, "times 10"), ask_times(program, "walk 10")
+                append!(walks, walk)
+                append!(own_keys, times .- median(walk))
+            end
+            for _ in 1:10
+                times, walk = ask_times(program, "draw 10"), ask_times(program, "walk 10")
+                append!(own_draws, times .- median(walk))
+            end
         end
     end
     requests = tempname()
-    count_keys(repeats) = (write(requests, "press $(repeats * 1000)\nstop\n"); run_counted(wrap_command(command, `$(command.exec) $input $requests /dev/null`); cores = 1, log))
-    few, many = count_keys(1), count_keys(11)
+    count_work(request) = (write(requests, "press 1000\n$request\nstop\n"); run_counted(wrap_command(command, `$(command.exec) $input $requests /dev/null`); cores = 1, log))
+    few, many, walked = count_work("press 0"), count_work("press 10000"), count_work("walk 10000")
     rm(requests)
     row(name, unit, values) = MeasuredRow("Speed", name, unit, label, values)
     return TableRow[row("one key press, the middle one", "s", all_keys),
@@ -215,8 +229,11 @@ function measure_speed(command::Cmd, input, label, counts; log)
         row("one typed character", "s", typed), row("one move of the caret", "s", moved),
         TextRow("Speed", "one click", label, "only program W"), TextRow("Speed", "one turn of the wheel", label, "only program W"),
         row("one full draw", "s", draws),
+        row("one walk through the picture, nothing to compute", "s", walks),
+        row("one key press without the walk", "s", own_keys), row("one full draw without the walk", "s", own_draws),
         row("1,000 keys, processor time", "s", [(many.processor_seconds - few.processor_seconds) / 10]),
-        row("1,000 keys, instructions", "instructions", [(many.instructions - few.instructions) / 10])]
+        row("1,000 keys, instructions", "instructions", [(many.instructions - few.instructions) / 10]),
+        row("1,000 keys without the walks, instructions", "instructions", [(many.instructions - walked.instructions) / 10])]
 end
 
 "The code that counts the source of the program: its packages outside of the standard library, its files, their lines, and its methods."

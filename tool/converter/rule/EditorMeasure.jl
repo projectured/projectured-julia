@@ -6,6 +6,7 @@
 #     press <count>    gives the document the next keys of the list, which starts again at its end: `pressed <count> <nanoseconds>`
 #     times <count>    does the same, and answers with the nanoseconds of each key: `times <nanoseconds>...`
 #     draw <count>     prints the whole document again each time: `times <nanoseconds>...`
+#     walk <count>     reads each cell of the picture again, when none has something to compute: `times <nanoseconds>...`
 #     write <file>     writes the document and the picture as text into a file: `written`
 #     facts            the memory that the language counts: the answer of the function that the caller gives
 #     stop             ends the program, as the end of the input does
@@ -182,12 +183,14 @@ function run_editor_measure(path::String, request_path::String, answer_path::Str
             end
             println(answers, "pressed ", count, " ", Int(time_ns() - start))
             place += count
-        elseif request == "times" || request == "draw"
+        elseif request == "times" || request == "draw" || request == "walk"
             times = zeros(Int, parse(Int, words[2]))
             for index in 1:length(times)
                 start = time_ns()
                 if request == "draw"
                     draw_whole!(host, projection)
+                elseif request == "walk"
+                    read_all_cells(host.iomap.output)
                 else
                     take_key!(host, projection, keys[mod1(place + index, length(keys))])
                 end

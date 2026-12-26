@@ -29,8 +29,10 @@ function make_number_pairs(where_text::AbstractString)
     add!("all tests again, nothing to compile", 1.0, "Tests", "all tests, first run, the program is compiled, $where_text, time", package, "all tests again, nothing to compile, $where_text, time", "Giulia")
     for (group, name) in ["Size" => "the executable, with its image", "Size" => "the folder that a person gets", "Size" => "the archive", "Start" => "to the first line of the program",
         "Start" => "to the first picture, files in the memory", "Start" => "to the first picture, files on the disk", "Start" => "the first key press after the start",
-        "Speed" => "one key press, the middle one", "Speed" => "one key press, the slowest one of 100", "Speed" => "one full draw", "Speed" => "1,000 keys, processor time",
-        "Speed" => "1,000 keys, instructions", "Speed" => "the longest stop of the garbage collector in 10,000 keys", "Memory of the run" => "after the first picture, all",
+        "Speed" => "one key press, the middle one", "Speed" => "one key press, the slowest one of 100", "Speed" => "one full draw",
+        "Speed" => "one walk through the picture, nothing to compute", "Speed" => "one key press without the walk", "Speed" => "one full draw without the walk",
+        "Speed" => "1,000 keys, processor time",
+        "Speed" => "1,000 keys, instructions", "Speed" => "1,000 keys without the walks, instructions", "Speed" => "the longest stop of the garbage collector in 10,000 keys", "Memory of the run" => "after the first picture, all",
         "Memory of the run" => "the largest memory", "Memory of the run" => "new values of one key press"]
         add!(name, 1.0, group, name, file, name, built)
     end
