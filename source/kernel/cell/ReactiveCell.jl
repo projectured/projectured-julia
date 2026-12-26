@@ -95,6 +95,10 @@ mutable struct ReactiveCell{T} <: AbstractCell{T}
     # Whether the provisional value asks again: the last computation read a cell
     # that asks again, or marked itself so. It fits beside `is_provisional`.
     is_asking_again::Bool
+    # Whether the end of a run met this cell already in the dependencies of the run.
+    # It is `false` outside of `_remove_repeated_dependencies!`. It fits beside
+    # `is_asking_again`.
+    is_met::Bool
     # The length of `dependents` after its last sweep of collected readers.
     swept_length::UInt32
     # The cells that the last computation read, in the order of the first read of
@@ -107,7 +111,7 @@ mutable struct ReactiveCell{T} <: AbstractCell{T}
     dependents::Union{Nothing, Vector{WeakRef}}
 
     ReactiveCell{T}(value) where {T} =
-        new{T}(value, nothing, _VALID, false, false, UInt32(0), nothing, nothing)
+        new{T}(value, nothing, _VALID, false, false, false, UInt32(0), nothing, nothing)
     # With a `Computation`, `value` holds `nothing` when `T` admits it, as after
     # `set_cell_computation!`. For another `T`, `value` stays undefined, because the
     # field can not hold a placeholder. An invalid cell makes `_recompute!` assign
@@ -119,6 +123,7 @@ mutable struct ReactiveCell{T} <: AbstractCell{T}
         c.state = _INVALID
         c.is_provisional = false
         c.is_asking_again = false
+        c.is_met = false
         c.swept_length = UInt32(0)
         c.dependencies = nothing
         c.dependents = nothing
@@ -155,7 +160,7 @@ end
 end
 
 # The count of dependencies up to which the end of a run finds a repeat by a scan,
-# and past which it finds it with a set.
+# and past which it finds it with a mark in each cell.
 const _DEPENDENCY_SCAN_LIMIT = 32
 
 # Keep the first of each cell in the dependencies of `c`, in their order, and
@@ -181,17 +186,26 @@ function _remove_repeated_dependencies!(@nospecialize(c::ReactiveCell))
             end
         end
     else
-        seen = Base.IdSet{AbstractCell}()
-        @inbounds for i in eachindex(deps)
-            d = deps[i]
-            if d.cell in seen
-                repeats === nothing && (repeats = _Dependency[])
-                push!(repeats, d)
-                continue
+        # The marks go away also after an exception: a cell that keeps its mark is a
+        # repeat for the next run that reads it, and that run then does not see its
+        # writes. So a cell is in the kept part before it gets its mark.
+        try
+            @inbounds for i in eachindex(deps)
+                d = deps[i]
+                cell = d.cell::ReactiveCell
+                if cell.is_met
+                    repeats === nothing && (repeats = _Dependency[])
+                    push!(repeats, d)
+                else
+                    kept += 1
+                    deps[kept] = d
+                    cell.is_met = true
+                end
             end
-            push!(seen, d.cell)
-            kept += 1
-            deps[kept] = d
+        finally
+            @inbounds for i in 1:kept
+                (deps[i].cell::ReactiveCell).is_met = false
+            end
         end
     end
     resize!(deps, kept)
