@@ -180,7 +180,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             @test all(test -> test.julia == "passed", record.tests)
             @test occursin("So 2 lines such as `@warn` in 2 accepted definitions write nothing.", read(joinpath(folder, "report.md"), String))
             @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", read(joinpath(folder, "report-calls.md"), String))
-            @test counts.tests == counts.same == 17 && counts.checks == counts.same_checks == 49
+            @test counts.tests == counts.same == 19 && counts.checks == counts.same_checks == 52
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end
