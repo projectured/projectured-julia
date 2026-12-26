@@ -37,12 +37,15 @@ end
 
 is_plain_value(value) = value isa Union{Number, Bool, Char, String, Nothing}
 
-"The constants that change or that the start computes, for each start of a run that can reach them, in the order of their names."
+"""
+The constants that change or that the start computes, for each start of a run that can reach them, in the order of their names.
+A constant that the start computes can get its text later, as a value of Julia (`StoredValue.jl`), so its definition counts here in each case.
+"""
 function find_reached_constants(names::ProgramNames, converted::Vector{ConvertedDefinition})
     reached = Dict{Thing, Vector{Thing}}()
-    constants = union(keys(names.first_values), keys(list_start_values(names)))
-    for constant in sort!(collect(constants); by = thing -> get_name(names, thing))
-        counts = find_callers(converted, definition -> Need(constant, -1) in definition.needs)
+    start_values = list_start_values(names)
+    for constant in sort!(collect(union(keys(names.first_values), keys(start_values))); by = thing -> get_name(names, thing))
+        counts = find_callers(converted, definition -> Need(constant, -1) in definition.needs; later_things = names.rules.start_constants)
         for test in union(keys(names.tests), names.starts)
             haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), constant)
         end

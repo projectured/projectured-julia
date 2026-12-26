@@ -21,7 +21,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     @testset "the text" begin
         # The small library of the tests has no `AbstractDict`, no `haskey` and no `size`.
         refused = unique(converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && !is_accepted(converted))
-        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey, :size)), refused) == [:print_number, :read_own_memory, :LAST_BYTES, :read_levels]
+        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey, :size)), refused) == [:print_number, :read_own_memory, :LAST_BYTES, :CORNER_KEYS, :read_levels]
         @test find_foreign(:compute_power).text == """
             function compute_power(base::T, exponent::T2) where {T, T2}
                 return ccall((:pow, LIBRARY_libm_so_6), Float64, (Float64, Float64), Float64(base), Float64(exponent))
@@ -97,9 +97,11 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     @testset "constants that the start computes" begin
         @test find_foreign(:CORNER_NAMES_AT_START).text == "const CORNER_NAMES_AT_START = ScopedValue{Union{Nothing,FixedList{String}}}(nothing)"
         @test startswith(find_foreign(:CORNER_LABELS).text, "function CORNER_LABELS()::FixedList{String}\n    value_at_start = CORNER_LABELS_AT_START[]\n")
-        scope = "    return with(CORNER_LABELS_AT_START => CORNER_LABELS(), CORNER_NAMES_AT_START => CORNER_NAMES()) do\n"
-        @test startswith(find_foreign(:test_process_state_constants_that_the_start_computes, FOREIGN_PART).text, "function test_process_state_constants_that_the_start_computes()\n$scope")
-        @test startswith(find_foreign(:start_labels, FOREIGN_PART).text, "function start_labels(place::Int)\n$scope")
+        scope = "CORNER_LABELS_AT_START => CORNER_LABELS(), CORNER_NAMES_AT_START => CORNER_NAMES()) do\n"
+        @test startswith(find_foreign(:start_labels, FOREIGN_PART).text, "function start_labels(place::Int)\n    return with($scope")
+        # The converter has no text for one of the constants yet, and the test still gives it its value.
+        @test !is_accepted(find_foreign(:CORNER_KEYS)) && find_foreign(:CORNER_KEYS_AT_START).text == "const CORNER_KEYS_AT_START = ScopedValue{Union{Nothing,FixedList{String}}}(nothing)"
+        @test startswith(find_foreign(:test_process_state_constants_that_the_start_computes, FOREIGN_PART).text, "function test_process_state_constants_that_the_start_computes()\n    return with(CORNER_KEYS_AT_START => CORNER_KEYS(), $scope")
         @test !occursin("with(", find_foreign(:start_labels).text)          # only a part has a start function
     end
 
@@ -114,7 +116,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test make_value_code(Dict{Symbol, Any}(:low => (1, "a"))).args[2].args[3] == :((1, "a"))
         # Only a constant of a fixed type gets this text, and only when each part of its value has a code. The small library has no dictionary.
         texts = write_stored_values(FOREIGN_CALLS)
-        @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(vcat([:SIDE_LENGTHS, :LEVEL_MARKS, :CORNER_NAMES, :CORNER_LABELS], isempty(ARGS) ? Symbol[] : [:CORNER_COUNTS]))
+        @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(vcat([:SIDE_LENGTHS, :LEVEL_MARKS, :CORNER_NAMES, :CORNER_LABELS, :CORNER_KEYS], isempty(ARGS) ? Symbol[] : [:CORNER_COUNTS]))
         text = only(stored.text for stored in values(texts) if stored.thing[2] === :LEVEL_MARKS)
         @test occursin("LevelMark(0.14285714285714285, \"low\", (1, :level), nothing)", text) && !occursin("read_levels", text) && startswith(text, "function LEVEL_MARKS()::")
         # The report names the constant with the definitions that Giulia does not take.
@@ -174,7 +176,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             @test all(test -> test.julia == "passed", record.tests)
             @test occursin("So 2 lines such as `@warn` in 2 accepted definitions write nothing.", read(joinpath(folder, "report.md"), String))
             @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", read(joinpath(folder, "report-calls.md"), String))
-            @test counts.tests == counts.same == 17 && counts.checks == counts.same_checks == 48
+            @test counts.tests == counts.same == 17 && counts.checks == counts.same_checks == 49
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end

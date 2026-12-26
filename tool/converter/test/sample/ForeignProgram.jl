@@ -218,12 +218,16 @@ const SIDE_LENGTHS = FixedList{Int}([3, 4, 5])
 add_side_places() = (total = 0; for (index, side) in pairs(SIDE_LENGTHS); total += index * side; end; total)
 count_all_corners() = (total = 0; for (_, count) in CORNER_COUNTS; total += count; end; total)
 
-"The rules let the start of the program compute these two lists. The second one needs the first one."
+"The rules let the start of the program compute these three lists. The second one and the third one need the first one."
 const CORNER_NAMES = FixedList{String}(["top", "left", "right"])
 const CORNER_LABELS = FixedList{String}([string("corner ", name) for name in CORNER_NAMES])
 get_corner_label(place::Int) = CORNER_LABELS[place]
+"The converter has no text for this rule with two loops, so the constant gets the value of Julia."
+const CORNER_KEYS = FixedList{String}(vec([string(name, " ", place) for place in 1:2, name in CORNER_NAMES]))
+get_corner_key(place::Int) = CORNER_KEYS[place]
 "Whether two uses of the constant give one list. A constant that each use computes gives two lists."
 is_same_label_list() = CORNER_LABELS.items === CORNER_LABELS.items && CORNER_NAMES.items === CORNER_NAMES.items
+is_same_key_list() = CORNER_KEYS.items === CORNER_KEYS.items
 
 "A function that a run of the program starts with, and that is no test."
 function start_labels(place::Int)

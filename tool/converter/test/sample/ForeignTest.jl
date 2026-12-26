@@ -62,6 +62,7 @@ function test_process_state()
     @testset "constants that the start computes" begin
         @test ForeignProgram.is_same_label_list() && ForeignProgram.get_corner_label(2) == "corner left"
         @test ForeignProgram.start_labels(3) == "corner right"
+        @test ForeignProgram.is_same_key_list() && ForeignProgram.get_corner_key(6) == "right 2"
     end
 
     @testset "questions to Julia" begin

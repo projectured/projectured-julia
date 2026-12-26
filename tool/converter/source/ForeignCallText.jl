@@ -283,9 +283,12 @@ function find_foreign_tests(names::ProgramNames, converted::Vector{ConvertedDefi
     return [thing for thing in keys(names.tests) if haskey(counts, thing)]
 end
 
-"The things of the accepted definitions that `is_start` chooses, and of those that can call one of them, with the counts of the values that these methods take."
-function find_callers(converted::Vector{ConvertedDefinition}, is_start)
-    accepted = filter(definition -> definition.thing !== nothing && is_accepted(definition), converted)
+"""
+The things of the accepted definitions that `is_start` chooses, and of those that can call one of them, with the counts of the
+values that these methods take. A definition of `later_things` counts as accepted, because its text comes after this search.
+"""
+function find_callers(converted::Vector{ConvertedDefinition}, is_start; later_things = ())
+    accepted = filter(definition -> definition.thing !== nothing && (is_accepted(definition) || definition.thing in later_things), converted)
     reached = filter(is_start, accepted)
     counts = Dict{Thing, Set{Int}}(); waiting = setdiff(accepted, reached)
     while !isempty(reached)
