@@ -651,7 +651,7 @@ gh workflow run converter.yml                       # start a run now
 | File | What it has |
 |---|---|
 | `day-report.md` | what needs a person, the counts, and what changed since the run before |
-| `report.md`, `report-cells.md` | the reports about the whole program and about each part |
+| `report.md`, `report-cells.md`, `report-thin chain.md`, `report-key press.md` | the reports about the whole program and about each part |
 | `list-thin-chain.md` | the report about the methods of a [list](#count-the-methods-of-one-use) |
 | `day-record.tsv` | a row for each definition and for each test; the next run reads it |
 
@@ -660,6 +660,22 @@ The day report has three counts for the whole program and for each part:
 1. the methods that Giulia accepts;
 2. the methods that can run;
 3. the tests that give the result of Julia. Only a part has tests.
+
+**Giulia does not get the whole editor yet.** One process of Giulia can have 4 GB, and the first check of the whole editor
+needs more. So `whole_program_limit` in [EditorRules.jl](../../tool/converter/rule/EditorRules.jl) has the reason, and the
+run differs in three points:
+
+- For the whole program, the day report says how many methods the converter has a text for. The count of Giulia is "not
+  measured", with the reason. `report.md` says the same in its first lines.
+- The list of the changed definitions has a table for each part. The table of the whole program has only what the converter finds.
+- A method of a [list](#count-the-methods-of-one-use) has what a part found about it. The report names the methods that no part has.
+
+When Giulia can check the whole editor, remove the line `whole_program_limit` from the rules.
+
+**A part can have methods that only stop.** Giulia checks each method that a test can reach, also one that no run calls. The
+parts `thin chain` and `key press` have `stops = true`. A method that Giulia does not take then has a body that stops with its name, and the
+test of a whole key press can run. The report still counts such a method as refused, with its own reason. A test that
+calls one waits.
 
 **The tests run in both languages.** Julia runs the test functions as they are, and the converter
 records the outcome of each test set. Giulia runs the tests of the converted program. A test that
@@ -685,7 +701,7 @@ code": it shows a change of Giulia or of the converter. That is not always a fau
 new reasons in a method when it knows more about the program.
 
 To make a day report on your machine, give the command a folder, and the folder of an older run. It
-needs about 20 minutes, two cores and 12 GB of memory:
+needs about 20 minutes, two cores and 10 GB of memory:
 
 ```bash
 julia --project=environment/all tool/converter/write-day.jl \
