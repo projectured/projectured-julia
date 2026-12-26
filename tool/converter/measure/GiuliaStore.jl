@@ -133,13 +133,13 @@ function compare_definitions(before::Vector{TextDefinition}, after::Vector{TextD
     return (changed = filter(part -> !((part.name, part.text) in old_texts), after), removed = filter(part -> !(part.name in new_names), before))
 end
 
-"The text that an agent sends for some definitions. The line `# group` says where a new one goes."
+"The text that an agent sends for some definitions. The line `# group` says where a new one goes, and a text has each group one time."
 function format_definitions(parts::Vector{TextDefinition})
-    stream, group = IOBuffer(), ""
-    for part in parts
-        part.group == group || println(stream, "# group ", part.group, "\n")
-        group = part.group
-        println(stream, part.text, "\n")
+    stream = IOBuffer()
+    # The definitions without a group stand in front of the first line `# group`.
+    for group in sort!(unique(part.group for part in parts); by = !isempty)
+        isempty(group) || println(stream, "# group ", group, "\n")
+        foreach(part -> println(stream, part.text, "\n"), filter(part -> part.group == group, parts))
     end
     return String(take!(stream))
 end
