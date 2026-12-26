@@ -54,7 +54,8 @@ end
 
 """
 Send the request `words` with the text `input` to the server, and give its answer and what it used. With `counts_memory`, the memory is read again and
-again while the request runs. This read stops the processes of the server for a moment, so a short request gives its time in another run.
+again while the request runs, at most 50 times in a second and after some seconds only 5 times. This read stops the processes of the server for a moment, so a
+short request gives its time in another run.
 """
 function ask_store(store::GiuliaStore, words::Vector{String}; input::AbstractString = "", counts_memory = false)
     input_path, answer_path = tempname(), tempname()
@@ -65,7 +66,7 @@ function ask_store(store::GiuliaStore, words::Vector{String}; input::AbstractStr
         found = read_family_memory(getpid(store.server))
         used = sum(part -> part.all, found; init = 0.0)
         used > memory && ((memory, family) = (used, found))
-        sleep(0.02)
+        sleep(clamp((time_ns() - start) / 1e9 / 20, 0.02, 0.2))
     end
     wait(client)
     seconds = (time_ns() - start) / 1e9
