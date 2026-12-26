@@ -17,30 +17,31 @@ end
 
 """
 The rows of the four edits. One request sends the changed definitions. The server compiles them, runs each test that the edit reaches and each test that can see
-the outside, and answers with the errors and the results. Each other test keeps its result, so then every test has a known result. After each edit, a request
-that does not count runs all tests, and it must find the same results. The first round of an edit reads the memory, and the later rounds give the times.
+the outside, and answers with the errors and the results. Each other test keeps its result, so then every test has a known result. A second request runs only
+the tests that can see the outside, which shows their part of the time. A third request, which does not count, runs all tests, and it must find the same
+results. The first round of an edit reads the memory, and the later rounds give the times.
 """
 function measure_edits(store::GiuliaStore, text::String, label, rounds, cores)
     where_text, definitions, rows = describe_cores(cores), read_definitions(text), TableRow[]
     expected, number = read_test_results(ask_store(store, ["test", "main", "--all"])), find_program_number(store, "main")
     for (index, edit) in enumerate(make_text_edits(text))
-        edits, checks = RequestCounts[], RequestCounts[]
+        edits, repeats = RequestCounts[], RequestCounts[]
         for round in 0:rounds
             edited = read_definitions(apply_edit!(Dict("" => text), edit, 100 * index + round)[""])
             counts_memory = round == 0
             answer = edit_branch(store, "main", number, definitions, edited; counts_memory)
+            push!(repeats, ask_store(store, ["test", "main", "--all"]))
             tests = ask_store(store, ["test", "main", "--again", "--all"])
             read_test_results(tests) == expected && isempty(tests.answer["changed"]) ||
                 error("after the edit `$(edit.name)`, the tests give $(read_test_results(tests)), and not $expected; changed: $(tests.answer["changed"])")
             push!(edits, answer)
-            push!(checks, tests)
             number = get_program_number(edit_branch(store, "main", get_program_number(answer), edited, definitions))
         end
         # The times of the first round have the reads of the memory in them.
         clean(counts) = [RequestCounts(count.answer, count.seconds, count.processor_seconds, first(counts).memory) for count in counts[2:end]]
         append!(rows, make_request_rows("Tests", "$(edit.name), until $EVERY_TEST, $where_text", label, clean(edits)))
-        push!(rows, MeasuredRow("Tests", "$(edit.name), all tests run again behind it, $where_text, time", "s", label, [count.seconds for count in checks[2:end]]))
-        push!(rows, TextRow("Tests", "$(edit.name), the work of the server", label, describe_work(last(edits))))
+        append!(rows, [MeasuredRow("Tests", "$(edit.name), the tests that run each time, $where_text, time", "s", label, [count.seconds for count in repeats[2:end]]),
+            TextRow("Tests", "$(edit.name), the work of the server", label, "$(describe_work(last(edits))); $(length(get(last(repeats).answer, "ran", []))) tests run each time")])
     end
     return rows
 end
@@ -55,17 +56,23 @@ end
 
 """
 The rows of the first program: the whole text goes into a new store that has the library of the language, and all tests run. The library is ready before, as
-that of Julia is. Its load and the first start, which compiles the server of the store, have rows of their own.
+that of Julia is. Its load and the first start, which compiles the server of the store, have rows of their own. The guide for an agent loads the library from
+the checkout, with each commit of its history, so this load has a row too.
 """
 function measure_whole_text(giulia, folder, text::String, label, cores)
     rm(folder; recursive = true, force = true)
     store, seconds = start_store(giulia, folder; cores)
-    used = try load_program(store, giulia, text; counts_memory = true) finally stop_store!(store) end
-    size = compute_store_sizes(store).all
+    used, size, history = try
+        loaded = load_program(store, giulia, text; counts_memory = true)
+        loaded, compute_store_sizes(store).all, ask_store(store, ["load", joinpath(dirname(giulia), "library"), "library-history"])
+    finally
+        stop_store!(store)
+    end
     rm(folder; recursive = true)
     where_text = describe_cores(cores)
     return [make_request_rows("Compile", "from nothing, $where_text", label, [used.program]);
-        make_request_rows("Compile", "from nothing, only the library of the language, $where_text", label, [used.library]);
+        make_request_rows("Compile", "the library of the language, from a repository with one commit, $where_text", label, [used.library]);
+        make_request_rows("Compile", "the library of the language, from the checkout with its history, $where_text", label, [history]);
         TableRow[MeasuredRow("Compile", "the first start of a new store, which compiles the server", "s", label, [seconds]),
             MeasuredRow("Size", "the store of the program", "bytes", label, [Float64(size)]),
             MeasuredRow("Compile", "the errors of the program", "", label, [Float64(length(read_errors(used.program)))])]]
