@@ -16,7 +16,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults, make_added_definitions,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     ADDED, find_giulia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
-    convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need, Conversion, write_type_value!, write_supertype!, make_program_names,
+    convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, restore_stopped_methods!, write_stopping_method, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need, Conversion, write_type_value!, write_supertype!, make_program_names,
     send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_type_call_form, make_part_form, make_early_form, read_operation_slot,
     find_element_type, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names
 
@@ -476,10 +476,15 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             wrong, caller = only(find_indices(:get_number, program)), only(find_indices(:double_number, program)); old_text = program.definitions[caller].text
             entries = join((string("{\"slot\": \"", compute_slot(program.definitions[index]), "\", \"line\": 1, \"message\": \"`*` needs two numbers\"}") for index in (caller, wrong)), ", ")
             write(joinpath(folder, "answer-1"), "{\"program\": 1, \"errors\": [$entries]}")
-            answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+            answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[]); written = copy(program.definitions)
             kept, _ = judge_definitions!(answer, program, sent, sent, command; keeps_refused = false, stops = true)
             @test kept == sort(sent) && program.definitions[caller].text == old_text && answer.stopping_methods == Dict(wrong => GiuliaVerdict(:refused, "`*` needs two numbers"))
             @test endswith(program.definitions[wrong].text, "::Int\n    error(\"the program has no text for SampleProgram.get_number(values::Vector{Any})\")\nend")
+            # After the last question, the refused method gets its own body one more time. A method that the converter itself refuses keeps the other body.
+            table = only(find_indices(:count_even, program)); answer.stopping_methods[table] = GiuliaVerdict(:refused, "no text")
+            stopping = write_stopping_method(program, table); written[table] = stopping; program.definitions[table] = stopping
+            @test restore_stopped_methods!(answer, program, written) == [wrong] && program.definitions[wrong] === written[wrong] && !(:stopping_body in written[wrong].forms)
+            @test program.definitions[table] === stopping && collect(keys(answer.stopping_methods)) == [table]
         end
         # A method that the converter refuses gets the same body. A test keeps its own one, and so does a method whose head has no form.
         program = convert_program(SAMPLE_RULES, LIBRARY); answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])

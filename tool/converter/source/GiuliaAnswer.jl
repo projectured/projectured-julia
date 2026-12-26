@@ -126,10 +126,14 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
     can_send(converted) = !isempty(converted.text) && converted.definition.kind !== :other &&
         !any(reason -> reason.kind === :method_of_abstract_type, keys(converted.reasons))
     accepted = [index for (index, converted) in enumerate(program.definitions) if can_send(converted) && is_accepted(converted)]
+    written = copy(program.definitions)
     kept, stand_ins = judge_definitions!(answer, program, accepted, accepted, command; keeps_refused = false, stops)
     stored = store_missing_values!(answer, program, kept, command)
     if !isempty(stored)
         kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), sort!(union(kept, stored)), command; keeps_refused = false, stops)
+    end
+    if !isempty(restore_stopped_methods!(answer, program, written))
+        kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), kept, command; keeps_refused = false, stops)
     end
     append!(answer.kept, kept)
     merge!(verdicts, answer.stopping_methods)
@@ -185,7 +189,7 @@ text again without it. Without `keeps_refused`, it also does so for a definition
 checker refuses. When the message asks for another form, the text has this form the next time. A
 refused definition that needs such a changed one, also through others, waits for the next answer.
 With `stops`, a refused method gets a body that only stops, and an error about a definition that is not there refuses a method too.
-From the round after `WAITING_ROUNDS` no definition waits, so the rounds end.
+From the round after `WAITING_ROUNDS` no definition waits, so the rounds end. `judge_program!` then gives each stopped method its text one more time.
 """
 function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, command::String; keeps_refused::Bool, stops::Bool = false)
     judged = Set(judged); verdicts = result.verdicts

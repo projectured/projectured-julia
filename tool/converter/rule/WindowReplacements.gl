@@ -119,32 +119,6 @@ function _make_limit(::Type{T}, limit::Real)::Real where {T}
     return Float64(limit)
 end
 
-# replaces ProjecturedKernel.ProjectionModule._scan_atomic!(p, doc, out) hash 2364fccd06c189ea
-# TEMPORARY until Giulia gives the names of the fields of a struct without its braces. This one takes them from the type of the value.
-function _scan_atomic!(p, doc, out)
-    intype = _dtype(doc)
-    outtype = _dtype(out)
-    bound_field = nothing
-    bound_type = nothing
-    value_field = nothing
-    value_checkpoint = nothing
-    retype = nothing
-    for fname in fieldnames(typeof(out))
-        val = peek(getfield(out, fname))
-        if (val isa Bound)
-            bound_field = val.input
-            bound_type = val.type
-            value_field = fname
-            value_checkpoint = typeof(val.render)
-            retype = val.retype
-            setproperty!(out, fname, val.render)
-        elseif (val isa Union{Collection,Project})
-            error("ProjectionTemplate: node markers are not yet supported (leaf-only)")
-        end
-    end
-    return AtomicWiring(intype, outtype, bound_field, bound_type, value_field, value_checkpoint, retype)
-end
-
 # replaces ProjecturedKernel.EditorModule._compute_frame_part_measures(stages::_FrameStages) hash d919cbecdc885f47
 # TEMPORARY until Giulia has a pair with a tuple whose type only the run knows. The Julia text subtracts with `max.(0, whole .- part)`, and here each of the six counts has a term, so the type of the tuple is exact.
 function _compute_frame_part_measures(stages::_FrameStages)

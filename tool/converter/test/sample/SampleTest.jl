@@ -462,11 +462,10 @@ function test_forms()
         @test SampleProgram.make_tint([25, 50], 0.5) == SampleProgram.Tint(0.25, 0.5, 0.5, 1.0)
         @test SampleProgram.join_tint((0.25, 0.75)) == SampleProgram.Tint(0.5, 0.25, 0.75, 1.0)
     end
-    @testset "an empty reference, an own collection and a dictionary of tuples" begin
+    @testset "an empty reference and an own collection" begin
         @test SampleProgram.find_last_text(Any["a", 1, "b", 2]) == "b" && SampleProgram.find_last_text(Any[1]) == "none"
         @test SampleProgram.collect_members(1) == Any[1, "b"]
         @test SampleProgram.find_place_item(7, 1) == 7 && SampleProgram.find_place_item(7, 2) === nothing && SampleProgram.find_place_item(:a, 1) == "no items"
-        @test SampleProgram.count_by_name(Any["a", 1, "a"]) == [2, 1, 2]
     end
     @testset "two open texts and an early function" begin
         @test SampleProgram.join_open("ab", SubString("abc", 3, 3)) == "abc"
@@ -478,7 +477,8 @@ function test_forms()
         pairs = SampleProgram.list_shape_pairs((SampleProgram.Box => 1, SampleProgram.Slot => "a"))
         @test typeof(pairs) === Vector{Pair{Type, Any}} && pairs[1].first === SampleProgram.Box && pairs[2].second == "a"
     end
-    @testset "a list with two structs" begin
+    @testset "a list with two structs, and a dictionary of tuples" begin
+        @test SampleProgram.count_by_name(Any["a", 1, "a"]) == [2, 1, 2]
         @test length(SampleProgram.list_two_records("a", 2)) == 2 && SampleProgram.list_two_records("a", 2)[2] === SampleProgram.Envelope(2) && SampleProgram.list_two_notes("a", 2)[2].size == 3
         @test SampleProgram.write_item_type(SampleProgram.list_mixed_values(Any[1, 2])) == "Box" && SampleProgram.write_item_type(SampleProgram.list_mixed_values(Any[1, "a"])) == "Any"
     end

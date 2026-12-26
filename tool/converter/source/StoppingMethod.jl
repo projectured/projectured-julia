@@ -43,6 +43,20 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
     return true
 end
 
+"""
+Give each method that only stops because of an answer of Giulia its text of `written` again, and give the indices of these methods.
+A call of a method with an error has no complete type, so a message about a correct caller can come from this error. After the last
+question such an error is gone, and the next answer shows which methods Giulia really refuses.
+"""
+function restore_stopped_methods!(answer::GiuliaAnswer, program::ConvertedProgram, written::Vector{ConvertedDefinition})
+    restored = sort!([index for index in keys(answer.stopping_methods) if !(STOPPING_BODY in written[index].forms)])
+    for index in restored
+        program.definitions[index] = written[index]
+        delete!(answer.stopping_methods, index)
+    end
+    return restored
+end
+
 "Give each method that the converter refuses a body that only stops, each such constant the value that Julia computed, and each function without a method one that stops."
 function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
     stop_empty_functions!(program)
