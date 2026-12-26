@@ -284,10 +284,16 @@ reports a replacement whose Julia code changed. The user sees this list before t
 | `_compute_frame_part_measures` | TEMPORARY. Giulia has no pair with a tuple whose type only the run knows. | nothing; it takes exactly six counts |
 | `_copy_unlinked_list_node` | Giulia has no `invoke` of a method with `Type{<:AbstractCell}`. It calls the added function `copy_fields_by_kind`, which has the body of `copy_document` for a document. | nothing |
 
-**One temporary form that is no replacement.** The start of the program computes the two font tables `_FONT_FACES` and `_FONT_FACE_PATHS` one time, in place of
-a computation at each use. The user approved this on 2026-12-26 at 01:13: "yes, compute the font tables one time at the start". It is only for these two tables. The other
-23 constants with a computed value stay functions. The way back: when Giulia has constants with a computed value, the line `start_constants` in
-[EditorSettings.jl](../../tool/converter/rule/EditorSettings.jl) and [StartConstant.jl](../../tool/converter/source/StartConstant.jl) go away.
+**One temporary form that is no replacement.** The start of the program computes three tables one time, in place of a computation at each use. It is only for these three. The other
+constants with a computed value stay functions.
+
+| Table | The word of the user on 2026-12-26 | What it saves |
+|---|---|---|
+| `_FONT_FACES` and `_FONT_FACE_PATHS`, the fonts and their files | 01:13: "yes, compute the font tables one time at the start" | 5.1 ms of 13.9 ms for a later draw |
+| `_FRAME_PART_MEASUREMENT_NAMES`, the names of the measures of a frame | 08:37: "Yes to all questions". The fourth one was: "Shall the program make one more table only at its start? A mean key in the window then needs 1.1 ms in place of 1.7 ms." | 0.6 ms of 1.7 ms for a mean key |
+
+The way back: when Giulia has constants with a computed value, the line `start_constants` in [EditorSettings.jl](../../tool/converter/rule/EditorSettings.jl) and
+[StartConstant.jl](../../tool/converter/source/StartConstant.jl) go away.
 
 **The way back for the temporary replacements.** Each of them has `TEMPORARY` and its reason in [WindowReplacements.gl](../../tool/converter/rule/WindowReplacements.gl),
 [JsonReplacements.gl](../../tool/converter/rule/JsonReplacements.gl) or [EditorReplacements.gl](../../tool/converter/rule/EditorReplacements.gl). When Giulia has the form, delete the replacement and convert the program again: the Julia code then has its own text.
@@ -468,8 +474,7 @@ run needs 6 to 9 minutes now, because each question sends only what changed.
 | read the key and find its operation | 0.32 ms | 0.34 ms |
 
 `_FRAME_PART_MEASUREMENT_NAMES` is a constant in the editor and a function in the converted text, so each frame makes it again. In a trial, the start of the program made it one
-time. A key then needs 1.11 ms (mean) and 0.46 ms (middle) in Giulia. This is one more name in the line `start_constants`, but the user approved this line only for the two font tables
-(section 10). So it waits for the word of the user.
+time. A key then needs 1.11 ms (mean) and 0.46 ms (middle) in Giulia. The user approved this at 08:37, so the start of the program makes this table too (section 10).
 
 ## 14. The forms that Giulia does not have yet
 
