@@ -134,6 +134,21 @@ the plan changes no source to make it pass.
 **How a number is made.** A compile runs 5 times, a start 30 times, and a key press 1,000 times. A build of an executable runs 2 times with 8 cores and one time with 1 core (approved by the user on 2026-12-26), because five of each would need many hours. The table has the middle value, the smallest and
 the largest. Two runs of the whole command must agree within 5 % for a time and within 1 % for a size, or the row names the range.
 
+**A rough table comes first** (a decision of the user, 2026-12-26 at 01:10). The words of the user: "Wait, the big comparison run doesn't make sense if the two are not in the
+same ballpark". So no complete run starts before a new word of the user. The rough table has each row one time, with few rounds, in 10 to 15 minutes for one language, on 2 to
+4 processors beside the other jobs. Its aim is the factor between Giulia and Julia, and a range such as "3 to 4 times" is enough. Its rows:
+
+- the time and the largest memory to compile the whole text
+- the time after a change of one method
+- the start until the first picture
+- one key press, and one full draw
+- the memory while the program runs
+- the size of the smallest executable of each language
+- all tests one time
+
+Both languages take the same converted text. A row that one language can not do yet stays out, with the reason. In Julia, the command makes this table with
+`--program=converted --quick --ways= --cores=4`. The parts of the command for the exact runs stay as they are.
+
 ## 5. The steps
 
 The plan has five steps. The number of steps is fixed.
