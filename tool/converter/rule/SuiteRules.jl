@@ -6,9 +6,12 @@
 
 include(joinpath(@__DIR__, "EditorSettings.jl"))
 
-"The names of the test functions in a suite, also of those in a suite inside of it."
+"""
+The names of the test functions in a suite, also of those in a suite inside of it. A part that calls a test with an argument is a function
+without a name. The program does not have it, because the converter finds a test by its name.
+"""
 find_test_functions(suite::ProjecturedKernelTest.TestSuite) = reduce(vcat, [find_test_functions(entry) for entry in suite.entries]; init = Symbol[])
-find_test_functions(part::ProjecturedKernelTest.TestPart) = [nameof(part.run)]
+find_test_functions(part::ProjecturedKernelTest.TestPart) = startswith(string(nameof(part.run)), "#") ? Symbol[] : [nameof(part.run)]
 
 "The part of the report for a file: `kernel/cell` for `source/kernel/cell/ReactiveCell.jl`, and `package` for the first file of a package."
 function find_suite_area(path::String)
