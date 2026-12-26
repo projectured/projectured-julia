@@ -64,7 +64,7 @@ function build_executable(program::JuliaProgram, tools::JuliaTools, way::Symbol;
     end
     command = `$(Base.julia_cmd()[1]) --startup-file=no --project=$project -e $code`
     command = addenv(command, "JULIA_DEPOT_PATH" => "$(joinpath(program.folder, "depot")):$(get_tool_depot(tools)):$KEPT_DEPOT:", "JULIA_LOAD_PATH" => nothing,
-        "JULIA_PKG_OFFLINE" => "true", "JULIA_NUM_PRECOMPILE_TASKS" => string(cores), "JULIA_IMAGE_THREADS" => string(cores))
+        "JULIA_PKG_OFFLINE" => "true", "JULIA_NUM_PRECOMPILE_TASKS" => nothing, "JULIA_IMAGE_THREADS" => nothing)
     return run_counted(command; cores, log = joinpath(program.folder, "build-$way.txt"))
 end
 

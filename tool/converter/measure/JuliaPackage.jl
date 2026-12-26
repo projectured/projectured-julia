@@ -8,13 +8,16 @@ const KEPT_DEPOT = joinpath(homedir(), ".julia")
 
 """
 A program of Julia that the command measures. `text` is the folder of the converted text. Without it, the program is the control: the original packages of
-`source`, a checkout of this repository.
+`source`, a checkout of this repository. `tests` is then the folder of the converted text whose tests the control also runs, or nothing.
 """
 struct JuliaProgram
     folder::String
     source::String
     text::Union{Nothing, String}
+    tests::Union{Nothing, String}
 end
+
+JuliaProgram(folder, source, text) = JuliaProgram(folder, source, text, text)
 
 "The file of the converted text that both languages compile."
 get_text_file(folder::AbstractString) = joinpath(folder, "program.gl")
@@ -78,6 +81,7 @@ function write_package!(program::JuliaProgram)
         dependencies["Test"] = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
         foreach(name -> cp(joinpath(rule, name), joinpath(package, "src", name)), ["EditorKeyPress.jl", "EditorMeasure.jl"])
         body = "using ProjecturedKernel, ProjecturedPlatform, ProjecturedJSON\ninclude(\"EditorKeyPress.jl\")\ninclude(\"EditorMeasure.jl\")\nusing .EditorMeasure: run_editor_measure\n"
+        program.tests === nothing || (body *= "include(\"RecordedTests.jl\")\n")
     else
         # Only Julia needs the files `head.jl` and `tail.jl`. Only Giulia needs `only-giulia.gl`: the functions that Julia has itself.
         foreach(name -> cp(joinpath(program.text, name), joinpath(package, "src", name)), ["head.jl", "tail.jl"])
@@ -89,6 +93,8 @@ function write_package!(program::JuliaProgram)
     write(joinpath(package, "src", "$PROGRAM_NAME.jl"), "module $PROGRAM_NAME\n$(body)include(\"JuliaSupport.jl\")\nend\n")
     open(io -> TOML.print(io, project), joinpath(package, "Project.toml"), "w")
     run_julia(program, `-e 'using Pkg; Pkg.resolve()'`)
+    program.text === nothing && program.tests !== nothing &&
+        run_julia(program, `$(joinpath(measure, "write-recorded-tests.jl")) $(get_text_file(program.tests)) $(joinpath(package, "src", "RecordedTests.jl"))`)
     return nothing
 end
 
@@ -104,11 +110,14 @@ function empty_depot!(program::JuliaProgram; keeps_base = false)
     return depot
 end
 
-"Julia with the package of the program, on one thread, and with a garbage collector of one thread."
-function make_julia_command(program::JuliaProgram, arguments::Cmd; compile_cores::Integer = 2)
+"""
+Julia with the package of the program, on one thread, and with a garbage collector of one thread. A compile uses all processors that the command gives it:
+without a number in the environment, Julia compiles packages beside each other and shares the processors between them and the parts of an image.
+"""
+function make_julia_command(program::JuliaProgram, arguments::Cmd)
     command = `$(Base.julia_cmd()[1]) --startup-file=no --threads=1,0 --gcthreads=1 --project=$(get_package_folder(program)) $arguments`
     return addenv(command, "JULIA_DEPOT_PATH" => joinpath(program.folder, "depot") * ":", "JULIA_LOAD_PATH" => nothing, "JULIA_PKG_OFFLINE" => "true",
-        "JULIA_PKG_PRECOMPILE_AUTO" => "0", "JULIA_NUM_PRECOMPILE_TASKS" => string(compile_cores), "JULIA_IMAGE_THREADS" => string(compile_cores))
+        "JULIA_PKG_PRECOMPILE_AUTO" => "0", "JULIA_NUM_PRECOMPILE_TASKS" => nothing, "JULIA_IMAGE_THREADS" => nothing)
 end
 
 run_julia(program::JuliaProgram, arguments::Cmd) =
@@ -119,4 +128,4 @@ make_package_command(program::JuliaProgram) = make_julia_command(program, `-e "u
 
 "Compile the package and all packages below it, and load it."
 compile_package(program::JuliaProgram; cores::Integer) =
-    run_counted(make_julia_command(program, `-e "using $PROGRAM_NAME"`; compile_cores = cores); cores, log = get_log_file(program))
+    run_counted(make_julia_command(program, `-e "using $PROGRAM_NAME"`); cores, log = get_log_file(program))

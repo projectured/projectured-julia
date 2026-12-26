@@ -8,18 +8,18 @@
 #
 # --part=counts       the sizes, the memory of the run, the source, and the processor time without input. Other work on the computer does not change
 #                     them. This part builds the executables, so it runs first.
-# --part=times        all other rows. The job of this part needs all threads of its cores: `lscpu -e` shows which processors share a core. The groups
-#                     OneCore and Run need 2 cores, and the others need the number of `--cores`. Other jobs on other cores can run.
+# --part=times        all other rows. The job of this part needs all threads of its cores: `lscpu -e` shows which processors share a core. The group
+#                     Run needs 2 cores, and the others need the number of `--cores`. Other jobs on other cores can run.
 #                     Without `--part`, both parts run.
 # --groups=<names>    some groups of the times, as `Compile,Tests`. The table has the rows of all groups that ran in the folder.
-#                     Compile: the package on many processors and in an open session. OneCore: the package and the executables on one processor.
-#                     Build: the executables on many processors. Tests: the tests of the text. Run: the start and the keys.
+#                     Compile: the package in a new process and in an open session. Build: the executables. Tests: the tests of the text. Run: the start and the keys.
 # --text=<folder>     the converted text of the editor: `program.gl` for both languages, `head.jl` and `tail.jl` only for Julia, and `only-giulia.gl` only
 #                     for Giulia. The command then measures it, and the original packages as the control. The control has only the rows that show if
-#                     the converted text is slower: the compile from nothing, the package, and the first way to an executable.
+#                     the converted text is slower: the compile from nothing, the package, the first way to an executable, and the tests of the converted
+#                     text after an edit. The better one of the two programs counts for Julia.
 # --program=<name>    only `converted` or only `original`, with all rows. Nothing then compares the work of the two programs.
 # --ways=<names>      some of the ways to an executable: builder, stripped, juliac, trim
-# --cores=<number>    the processors of a compile on many of them. Without it, 8.
+# --cores=<number>    the processors of each compile. Without it, 8.
 # --quick             one run for most numbers, to test the command. Its numbers are no result.
 # --no-session        no open session with Revise
 # --compare=<file>    the `rows.tsv` of another run. The command then names each number that does not agree with it.
@@ -66,7 +66,7 @@ function build_executables(program, tools, ways, label, work, cores)
         catch failed
             failed isa FailedCommand || rethrow()
             rm(get_bundle_folder(program, way); recursive = true, force = true)
-            push!(rows, MissingRow("Compile", "the executable from nothing", "$label, $name", describe_failure(failed)))
+            push!(rows, TextRow("Compile", "the executable from nothing", "$label, $name", describe_failure(failed)))
             continue
         end
         read_work(`$(get_executable(program, way))`, program) == work || error("the executable of $name gives another document or another picture")
@@ -124,7 +124,7 @@ function measure_counts(program, tools, label, work, options)
     return rows
 end
 
-const TIME_GROUPS = ["Compile", "OneCore", "Build", "Tests", "Run"]
+const TIME_GROUPS = ["Compile", "Build", "Tests", "Run"]
 
 "The rows of one program in one group of the times. The program is compiled before and after."
 function measure_times(program, tools, label, edits, group, options)
@@ -132,18 +132,13 @@ function measure_times(program, tools, label, edits, group, options)
     package_label, input, log = "$label, package", get_input_file(program), get_log_file(program)
     rows = TableRow[]
     if group == "Compile"
-        append!(rows, measure_compile(program, edits, package_label, counts, cores))
+        append!(rows, measure_compile(program, is_control ? SourceEdit[] : edits, package_label, counts, cores))
         is_control || append!(rows, measure_left_compile(program, package_label))
-        options.has_session && append!(rows, measure_session(program, tools, edits, package_label, counts))
-    elseif group == "OneCore" && !is_control
-        # One edit is enough to show how much of the work runs beside each other. A build needs long, so it runs one time.
-        append!(rows, measure_compile(program, first(edits, 1), package_label, counts, 1))
-        foreach(((way, name),) -> way in TIMED_WAYS && append!(rows, measure_new_builds(program, tools, way, "$label, $name", 1, 1)), ways)
+        options.has_session && !is_control && append!(rows, measure_session(program, tools, edits, package_label, counts))
     elseif group == "Build"
-        append!(rows, measure_builds(program, tools, ways, label, edits, counts, cores))
+        append!(rows, measure_builds(program, tools, ways, label, is_control ? SourceEdit[] : edits, counts, cores))
     elseif group == "Tests"
-        append!(rows, program.text === nothing ? TableRow[MissingRow("Tests", "the tests that pass", package_label, "the packages do not have these tests")] :
-            measure_tests(program, tools, edits, package_label, counts, cores; options.has_session))
+        append!(rows, measure_tests(program, tools, edits, package_label, counts, cores; options.has_session))
     elseif group == "Run"
         commands = Any[(package_label, make_package_command(program), nothing)]
         foreach(((way, name),) -> push!(commands, ("$label, $name", `$(get_executable(program, way))`, get_bundle_folder(program, way))), ways)
@@ -177,7 +172,7 @@ function measure_program(add!, program, tools, label, expected_work, options)
         add!(() -> measure_counts(program, tools, label, work, options), "counts")
     end
     options.part == "counts" && return work
-    edits = options.is_control ? SourceEdit[] : make_edits(program)
+    edits = make_edits(program)
     foreach(group -> add!(() -> measure_times(program, tools, label, edits, group, options), group), options.groups)
     return work
 end
@@ -195,11 +190,12 @@ function main()
         ways = filter(pair -> string(pair[1]) in split(read_option("ways", "builder,stripped,juliac,trim"), ","), EXECUTABLE_WAYS),
         cores = parse(Int, read_option("cores", "8")), has_session = !("--no-session" in ARGS), is_control = false, part = read_option("part", "all"))
     options.part in ("all", "counts", "times") && issubset(options.groups, TIME_GROUPS) || error("no part or no group of the command has this name")
-    # The program and its measure need one core each in the groups OneCore and Run.
-    needed = issubset(options.groups, ["OneCore", "Run"]) ? 2 : options.cores
+    # The program and its measure need one core each in the group Run.
+    needed = options.groups == ["Run"] ? 2 : options.cores
     options.part == "counts" || "--quick" in ARGS || length(find_own_processors()[1]) >= needed ||
         error("these times need $needed cores with all their threads, so that no other job can use them")
     text, only_one = read_option("text", nothing), read_option("program", nothing)
+    tests = text === nothing ? nothing : abspath(text)
     texts = Any["original" => nothing]
     text === nothing || push!(texts, "converted" => abspath(text))
     only_one === nothing || filter!(((name, _),) -> name == only_one, texts)
@@ -227,11 +223,11 @@ function main()
     expected_work = nothing
     # The control runs first, so a converted text that does other work ends the command before its long measures.
     for (name, text) in texts
-        program = JuliaProgram(joinpath(folder, name), SOURCE, text)
+        program = JuliaProgram(joinpath(folder, name), SOURCE, text, tests)
         mkpath(program.folder)
         write(get_log_file(program), "")
         is_control = name == "original" && length(texts) > 1
-        expected_work = measure_program(add!, program, tools, name, expected_work, is_control ? merge(options, (; is_control, ways = first(options.ways, 1), has_session = false)) : options)
+        expected_work = measure_program(add!, program, tools, name, expected_work, is_control ? merge(options, (; is_control, ways = first(options.ways, 1))) : options)
     end
     small = JuliaProgram(joinpath(folder, "small"), SOURCE, nothing)
     mkpath(small.folder)
@@ -264,6 +260,7 @@ function write_table_file(path, rows, text, runs, has_control)
         println(stream, "- The processor: ", Sys.cpu_info()[1].model, ", ", Sys.CPU_THREADS, " hardware threads, with the code for this processor.")
         foreach(run -> println(stream, "- The part ", run, "."), runs)
         "--quick" in ARGS && println(stream, "- This is a quick run. Its numbers are no result.")
+        has_control && write_better_table(stream, rows, "converted", "original")
         write_table(stream, rows, setdiff(labels, controls))
         isempty(controls) || println(stream, "\n# The control: the original packages of the editor")
         write_table(stream, rows, controls)

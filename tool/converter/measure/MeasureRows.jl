@@ -97,8 +97,8 @@ function measure_folder_without_compiler(program::JuliaProgram, way::Symbol, lab
     same = try read_work(`$(executables[2])`, program) == work catch; false end
     times = same ? [median(with_program(live -> ask_times(live, "times 1000"), `$executable`, get_input_file(program); log = get_log_file(program))) for executable in executables] : Float64[]
     rm(copied; recursive = true)
-    same || return TableRow[MissingRow("Size", name, label, "the run needs the compiler")]
-    times[2] < 1.5 * times[1] || return TableRow[MissingRow("Size", name, label, "a key press is $(round(times[2] / times[1]; digits = 1)) times slower without it")]
+    same || return TableRow[TextRow("Size", name, label, "the run needs the compiler")]
+    times[2] < 1.5 * times[1] || return TableRow[TextRow("Size", name, label, "a key press is $(round(times[2] / times[1]; digits = 1)) times slower without it")]
     return TableRow[MeasuredRow("Size", name, "bytes", label, [size])]
 end
 
@@ -208,7 +208,7 @@ function measure_speed(command::Cmd, input, label, counts; log)
         row("one key press, the slowest one of 100", "s", compute_slowest(all_keys, 100)),
         row("one key press, the slowest one of 1,000", "s", compute_slowest(all_keys, 1000)),
         row("one typed character", "s", typed), row("one move of the caret", "s", moved),
-        MissingRow("Speed", "one click", label, "only program W"), MissingRow("Speed", "one turn of the wheel", label, "only program W"),
+        TextRow("Speed", "one click", label, "only program W"), TextRow("Speed", "one turn of the wheel", label, "only program W"),
         row("one full draw", "s", draws),
         row("1,000 keys, processor time", "s", [(many.processor_seconds - few.processor_seconds) / 10]),
         row("1,000 keys, instructions", "instructions", [(many.instructions - few.instructions) / 10])]
@@ -242,7 +242,7 @@ function measure_small_sizes(program::JuliaProgram, tools::JuliaTools, ways, cor
         used = try build_executable(program, tools, way; cores) catch failed
             failed isa FailedCommand || rethrow()
             rm(get_bundle_folder(program, way); recursive = true, force = true)
-            push!(rows, MissingRow("The smallest program", "the executable, with its image", label, describe_failure(failed)))
+            push!(rows, TextRow("The smallest program", "the executable, with its image", label, describe_failure(failed)))
             continue
         end
         row(name, unit, value) = MeasuredRow("The smallest program", name, unit, label, [Float64(value)])

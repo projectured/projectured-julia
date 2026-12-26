@@ -11,22 +11,22 @@ struct MeasuredRow
     values::Vector{Float64}
 end
 
-"A number that a language or a program does not have, with the reason."
-struct MissingRow
+"A row with a text in place of a number: the reason why a program does not have the number, or an answer in words."
+struct TextRow
     group::String
     name::String
     program::String
-    reason::String
+    text::String
 end
 
-const TableRow = Union{MeasuredRow, MissingRow}
+const TableRow = Union{MeasuredRow, TextRow}
 
 "Write the rows into a file. Its first line is the text `head`."
 function write_rows(path::AbstractString, rows::Vector{TableRow}, head::AbstractString)
     open(path, "w") do stream
         println(stream, "# ", head)
         for row in rows
-            row isa MissingRow ? println(stream, join(["missing", row.group, row.name, row.program, row.reason], '\t')) :
+            row isa TextRow ? println(stream, join(["text", row.group, row.name, row.program, row.text], '\t')) :
                 println(stream, join(["measured", row.group, row.name, row.unit, row.program, join(row.values, ' ')], '\t'))
         end
     end
@@ -37,7 +37,7 @@ function read_rows(path::AbstractString)
     rows = TableRow[]
     for line in Iterators.drop(eachline(path), 1)
         fields = String.(split(line, '\t'))
-        push!(rows, fields[1] == "missing" ? MissingRow(fields[2:5]...) : MeasuredRow(fields[2:5]..., parse.(Float64, split(fields[6]))))
+        push!(rows, fields[1] == "text" ? TextRow(fields[2:5]...) : MeasuredRow(fields[2:5]..., parse.(Float64, split(fields[6]))))
     end
     return rows
 end
@@ -64,10 +64,29 @@ function write_table(stream::IO, all_rows::Vector{TableRow}, programs::Vector{St
         for name in unique(row.name for row in rows if row.group == group)
             cells = map(programs) do program
                 found = findfirst(row -> row.group == group && row.name == name && row.program == program, rows)
-                found === nothing ? "" : rows[found] isa MissingRow ? rows[found].reason : format_values(rows[found])
+                found === nothing ? "" : rows[found] isa TextRow ? rows[found].text : format_values(rows[found])
             end
             println(stream, "| ", name, " | ", join(cells, " | "), " |")
         end
+    end
+    return nothing
+end
+
+"""
+Write one table with the compiles and the tests that the programs `first_name` and `second_name` both have: the elapsed time of the better one, its processor
+time, its name, and the elapsed time of the other one. The better one counts for Julia.
+"""
+function write_better_table(stream::IO, rows::Vector{TableRow}, first_name::AbstractString, second_name::AbstractString)
+    find_row(group, name, program) = (found = findfirst(row -> row isa MeasuredRow && (row.group, row.name, row.program) == (group, name, program), rows); found === nothing ? nothing : rows[found])
+    println(stream, "\n## The better one of the two forms\n\n| Number | Time | Processor time | The better form | The time of the other form |\n|---|---|---|---|---|")
+    for row in rows
+        row isa MeasuredRow && row.group in ("Compile", "Tests") && startswith(row.program, first_name) && endswith(row.name, ", time") || continue
+        other = find_row(row.group, row.name, replace(row.program, first_name => second_name; count = 1))
+        other === nothing && continue
+        better, worse = median(row.values) <= median(other.values) ? (row, other) : (other, row)
+        name, way = chopsuffix(row.name, ", time"), split(row.program, ", "; limit = 2)[2]
+        println(stream, "| ", name, way == "package" ? "" : ", $way", " | ", format_values(better), " | ", format_values(find_row(better.group, "$name, processor time", better.program)), " | ",
+            better === row ? first_name : second_name, " | ", format_values(worse), " |")
     end
     return nothing
 end
