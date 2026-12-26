@@ -115,6 +115,9 @@ Decision 4 of the Giulia plan "a program becomes an executable" stays: an execut
   - **The events ran with the strict policy of a test,** which ends at the first fault. Only the policy of a person computes the inverse of each edit before it, so no run called these methods. All 4,052 events run with the policy of a person now, and their lines did not change.
   - **The scale of the screen** came into this step from step 4: the program reads `PROJECTURED_DISPLAY_DENSITY`, and then `Xft.dpi` with libX11.
   - **The new check:** the sessions run in Julia and in Giulia in an X server without a screen (`xvfb`), in memory, with the graphics driver, and with a scale of 2. The first session has three equal faults, and a method that only stops in Giulia.
+  - **The program of this repair in the system with only the library of C:** by hand on 2026-12-27, the sessions, all 1,000 inputs and all 4,052 events are equal to those of the same program outside of it. The test itself leaves this system out here, because `bwrap` does not work
+    inside `julia-worktree run`. So the first green run at GitHub is the first one that tests it.
+  - **The full test passes with two builds of Giulia:** b375e5c95, and 19dfe50c1, which is the next pin.
   - `xrandr` stays out: the program asks SDL for the monitors. When SDL shows several monitors as one, a menu can open on another one.
 
   *A known limit: what can still end the window.* The policy for the faults takes each exception, but not these ends, because no `catch` in Giulia takes them:
