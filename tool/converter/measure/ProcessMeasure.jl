@@ -56,14 +56,13 @@ end
 "The memory of the process and its children together. Memory that two of them share counts one time."
 compute_family_memory(process_id) = sum(memory -> memory.all, read_family_memory(process_id); init = 0.0)
 
-"The parts of the memory of a family of processes, in words. The first process of the family is the server."
+"The parts of the memory of a family of processes, in words: what each of them has alone, the largest ones first, and what they share."
 function describe_family_memory(family)
     isempty(family) && return "no process"
     write_size(bytes) = "$(round(Int, bytes / 2^20)) MB"
-    server, children = first(family), family[2:end]
-    largest = join((write_size(memory.own) for memory in first(sort(children; by = memory -> -memory.own), 8)), ", ")
-    return "$(write_size(sum(memory -> memory.all, family))) in $(length(family)) processes: the server has $(write_size(server.own)) alone, the $(length(children)) others have " *
-        "$(write_size(sum(memory -> memory.own, children; init = 0.0))) alone, the largest ones $largest, and $(write_size(sum(memory -> memory.all - memory.own, family))) are shared"
+    alone = join((write_size(memory.own) for memory in first(sort(family; by = memory -> -memory.own), 8)), ", ")
+    return "$(length(family)) processes with $(write_size(sum(memory -> memory.all, family))): alone they have $alone, and " *
+        "$(write_size(sum(memory -> memory.all - memory.own, family))) are shared"
 end
 
 "The numbers in a list of the kernel, such as `0-3,8`."

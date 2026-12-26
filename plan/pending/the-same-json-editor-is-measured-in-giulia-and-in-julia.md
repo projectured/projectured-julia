@@ -305,6 +305,7 @@ program, the first run with the compiled program, and a run again in the same pr
 Each row ran one time, or 3 to 10 times for a start, a key and an edit of an open session. These numbers show only the factor.
 
 - **One text.** The converted text of the key press has 55,812 lines and 4,852 methods, and its hash starts with 10213041f40d0a0f. The converter at c09ba4d77 made it. Both languages compile these bytes.
+  The rows of the start, the speed and the memory of the run use a second text, 5bc63bd72b737025. It differs only in three lines: the measure has one more request, `walk`.
 - **What the methods do.** 852 of the 4,852 methods run in the key press and its tests. 182 only stop in Giulia, because a form of Julia has no translation yet. None of the 182 is among the 852.
 - **The work is equal.** All 131 tests pass in both languages. The document and the picture are equal, byte for byte, after 500 and after 1,000 keys.
 - **One function was added for this.** At key 17, the first backspace, the program in Giulia stopped: no method of `collect` fits a list of cells. The file that only Giulia gets has this method now, so its
@@ -315,7 +316,7 @@ Each row ran one time, or 3 to 10 times for a start, a key and an edit of an ope
       return collect(Any, items)
   end
   ```
-- **Two commits of Giulia.** cac7b0f92 is its `main`. 5e7a86fc0 is the next entry. It does not land yet, because a ring of functions without result types is two times slower there.
+- **Two commits of Giulia.** cac7b0f92 is its `main`. 72a6dff01 is the next entry, which is not on `main`.
 - **Julia** is 1.14.0-beta2.37 of this computer, `-O2` for the package, with code for this processor. "The package" starts Julia and loads the compiled package. It has no build of an executable.
 - **The computer.** 8 processors for each compile and 12 GB for each job, on 2026-12-26 between 05:38 and 06:16, beside the other jobs, with a load of 5 to 14. One processor for a run.
 
@@ -328,18 +329,26 @@ Each row ran one time, or 3 to 10 times for a start, a key and an edit of an ope
 | largest memory after these four changes | 2,108, 961, 1,434, 2,126 MB | 2,028, 950, 1,354, 2,071 MB | 1,046 to 1,079 MB | 0.9 to 2.0 | 1 | **no** |
 | all 131 tests again, nothing to compile, new process | 0.74 s | 0.76 s | 1.71 s | 0.43 | 1 | yes |
 | all 131 tests again in a process that stays open | 0.74 s | 0.76 s | 29 ms | 25 | 1 | **no** |
-| start to the first line | 5.7 ms | 5.7 ms | 128 ms, the package | 0.04 | 1 | yes |
-| start to the first picture | 51 ms | 53 ms | 141 ms, the package | 0.36 | 1 | yes |
-| the first key after the start | 4.1 ms | 4.0 ms | 1.3 ms, the package | 3.1 | 1 | **no** |
-| one key press, the middle one of 1,000 | 3.05 ms | 2.76 ms | 0.49 ms, the package | 6.2 | 1 | **no** |
-| one key press, the slowest one of 100 | 6.5 ms | 6.1 ms | 1.7 ms, the package | 3.9 | 1 | **no** |
-| one full draw | 12.0 ms | 12.0 ms | 4.1 ms, the package | 2.9 | 1 | **no** |
-| 1,000 keys, instructions | 66.2 G | 59.8 G | 9.6 G, the package | 6.9 | 1 | **no** |
-| memory after the first picture | 51 MB | 50 MB | 246 MB, the package | 0.21 | 1 | yes |
-| the largest memory of the run | 271 MB | 272 MB | 269 MB, the package | 1.01 | 1 | **no**, by 1 % |
+| start to the first line | 5.4 ms | 5.3 ms | 122 ms, the package | 0.04 | 1 | yes |
+| start to the first picture | 55 ms | 53 ms | 134 ms, the package | 0.41 | 1 | yes |
+| the first key after the start | 4.3 ms | 4.2 ms | 1.2 ms, the package | 3.7 | 1 | **no** |
+| one key press, the middle one of 1,000, with the walk | 3.13 ms | 3.08 ms | 0.49 ms, the package | 6.4 | 1 | **no** |
+| the walk alone | 2.42 ms | 2.49 ms | 0.26 ms, the package | 9.3 | 1 | **no** |
+| one key press without the walk | 0.49 ms | 0.48 ms | 0.23 ms, the package | 2.1 | 1 | **no** |
+| one key press, the slowest one of 100, with the walk | 7.0 ms | 6.6 ms | 1.6 ms, the package | 4.5 | 1 | **no** |
+| one full draw, with the walk | 12.5 ms | 12.5 ms | 3.9 ms, the package | 3.2 | 1 | **no** |
+| one full draw without the walk | 10.1 ms | 10.3 ms | 3.7 ms, the package | 2.7 | 1 | **no** |
+| 1,000 keys, instructions, with the walks | 65.3 G | 64.5 G | 10.2 G, the package | 6.4 | 1 | **no** |
+| 1,000 keys without the walks, instructions | 9.2 G | 9.2 G | 3.6 G, the package | 2.6 | 1 | **no** |
+| memory after the first picture | 51 MB | 51 MB | 246 MB, the package | 0.21 | 1 | yes |
+| the largest memory of the run | 272 MB | 271 MB | 269 MB, the package | 1.01 | 1 | **no**, by 1 % |
 
 What a reader must know about these rows:
 
+- **The walk is a part of the measure, and not of the editor.** A cell computes only when something reads it. So a key and a draw end with a walk that reads each cell of the picture. In the window the paint
+  does this work. A second walk has nothing to compute, and its time is the row "the walk alone". The rows "without the walk" take the middle walk of ten from each of the ten keys before them. A second
+  walk has warmer caches, so these rows are a little too large in both languages. "Giulia type parameters" found that the walk hides the speed of the editor. The cause of the slow walk is the
+  table of `IdSet`: it uses the numbers of `objectid` without a mix. A repair exists on a branch.
 - **The small changes in Giulia run 125 of the 131 tests each time**, because these tests declare an outside effect. They need 0.48 to 0.61 s of the time in the first two rows, and 0.7 s after the 50 methods.
   So the change itself is a small part of the time. The number of the functions that compile is 1, 2, 52 and 73.
 - **The open process.** Giulia runs each test in a new process, and Julia runs all of them in one. So the row "a process that stays open" compares two forms with different protection.
