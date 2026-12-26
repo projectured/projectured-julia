@@ -1765,8 +1765,8 @@ preferences. One prints a walkthrough, because Giulia has no `eval`. Two give th
 
 ### The comparison for `_apply_schema_parameters`
 
-> **Status (2026-12-26):** the comparison is ready, and nothing is built. The owner decides between way A and way B. The five methods of `make_schema_type`
-> stay until then.
+> **Decision of the owner (2026-12-26, 10:44): way B.** It is built on a branch, and its land needs a word of the owner. The five methods of `make_schema_type`
+> stay until way B is on `main`.
 
 **The problem.** A document can have a type parameter of its own, such as `T` in `CellVector{T}`. Its cell layout has one more parameter for each
 field, so the type of a list is `CellVector{Int, Cell, Cell, Cell}`. A copy must keep `Int` and give the cells new types. So the editor asks for the type without the cells:
