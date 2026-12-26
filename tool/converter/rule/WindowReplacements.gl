@@ -149,3 +149,9 @@ function _camel_words(s::AbstractString)::String
     end
     return lowercase(words)
 end
+
+# replaces ProjecturedPlatform.WidgetModule.OpenContextMenuOperation(layers, source, point, placement) hash 2884ecf0cd1b16f5
+# Giulia converts no value of an open type to the type of a field. Each caller gives values of these types.
+function OpenContextMenuOperation(layers, source, point, placement)
+    return OpenContextMenuOperation(layers::Vector{Tuple{String,Document,Int}}, source::Reference, point::Union{Nothing,Tuple{Int,Int}}, placement, false)
+end

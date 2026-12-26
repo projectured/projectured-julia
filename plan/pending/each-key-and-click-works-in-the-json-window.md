@@ -39,3 +39,21 @@ the program: Page Up, Page Down, Ctrl+A, Ctrl+. and Ctrl+Space, and a letter wit
   make it with the same code. The line of an event starts with its inputs, so a difference in the list is a difference in the comparison too.
 - **Each event gets a new window.** So the result does not depend on the events before it, a run can take each n-th event, and many processes can share the work.
 - **A fault of the editor is a result too.** Some events end in a fault in the real editor. Then the text has the name of the fault, and it must be equal in both languages.
+- **Frames run until no input waits.** Two frames for each input are not always enough: the answer about the colours of the system, an update of the display or a held move of the mouse can take a frame, and that
+  depends on the load of the computer. In 1 of 400 runs the release of a drag had no frame. The frames after the second one have its time, so the time of the editor does not depend on their count.
+- **The mouse of SDL stands at the place of the event, and the held buttons come from the program.** After a frame that changed the window, the backend asks SDL for the mouse and gives the editor a move. An
+  event in the queue does not change what SDL answers: the place was 0, 0 and no button was down, and such a move ends a drag. `SDL_WarpMouseInWindow` sets the place. SDL has no public function that holds a
+  button down, so the program writes the held buttons into the move that waits (`hold_buttons!`).
+- **An event that differs runs one more time alone.** The time between two clicks comes from the clock of the computer. With 0.35 s between them, a double click is two single ones. So a slow computer can change
+  such an event, and only a difference that stays counts.
+- **A list of types needs no constructor.** Giulia can not ask which types a program has, so the converter writes the list of the kinds for the Insert menu (`TYPE_NAMES`). The first form of it brought the
+  constructors of all 130 document types into the program: 6,757 definitions in place of 4,571. Now the list needs only the types (`TYPE_ONLY`).
+
+## Faults of the editor that the events found
+
+Giulia gives the same result for each of them. This plan changes no source of the editor.
+
+- **The SDL window drops each letter that is not ASCII**, such as `é`. `sdl_to_keypress` in [SdlBackend.jl](../../source/backend/sdl/SdlBackend.jl) puts the bytes of the text into a `UInt8[...]`. The bytes have the
+  type `Cchar`, which is `Int8` here, so a byte above 127 throws an `InexactError`. The `catch` of the function gives `nothing`, and the letter is lost.
+- **A selection with Shift in a number or in a Boolean value throws `SelectionMismatchException`** in `_matched_selection` of
+  [SelectionDefaults.jl](../../source/kernel/selection/SelectionDefaults.jl). Click into the number `100` of the example and press Shift+Right. A drag inside the number does the same.

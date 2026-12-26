@@ -8,6 +8,9 @@
 # arguments can have a value. A type of the program has a value only when some code of the
 # part names the type. So a method with an argument of another type stays out, until the
 # part reaches this type.
+#
+# The type of an argument, the type of a field and a type in a list of types make no value. For
+# them alone the part takes the definition of the type, but no method that makes or takes a value of it.
 
 """
 The definitions that the tests `tests` reach, by their places in the program. `tests` are the
@@ -29,25 +32,49 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
     end
     found_names = Set(get_test_name(program.names, definitions[index].thing) for index in roots)
     issubset(tests, found_names) || error("the program has no test with the name ", join(setdiff(tests, found_names), ", "))
-    part = Set(roots); reached = Set{Thing}(); signatures = Dict{Int, Any}()
+    # `named` has each thing that the part names, and `reached` those that can have a value too. `without_value` has the
+    # structs of the part that have none, so nothing calls the constructors inside them.
+    part = Set(roots); reached = Set{Thing}(); named = Set{Thing}(); without_value = Set{Int}(); signatures = Dict{Int, Any}()
     get_signature(index) = get!(() -> compute_signature_type(definitions[index].definition), signatures, index)
-    can_run(index) = definitions[index].definition.kind !== :method || can_have_value(program.names, get_signature(index), reached)
+    can_run(index) = definitions[index].definition.kind !== :method || can_have_value(program.names, get_signature(index), reached; named)
     waiting = copy(roots)
     while true
         while !isempty(waiting)
-            for need in definitions[pop!(waiting)].needs
-                need.thing in reached && continue
-                push!(reached, need.thing)
+            index = pop!(waiting)
+            for need in definitions[index].needs
+                push!(named, need.thing)
+                need.count == TYPE_ONLY || index in without_value || need.thing in reached || add_with_types_above!(reached, program.names, need.thing)
             end
         end
         for thing in reached, index in get(by_thing, thing, ())
+            index in without_value && (delete!(without_value, index); push!(waiting, index))
             index in part || !can_run(index) || (push!(part, index); push!(waiting, index))
+        end
+        for thing in named, index in get(by_thing, thing, ())
+            kind = definitions[index].definition.kind
+            (index in part || kind === :method) && continue
+            push!(part, index); push!(waiting, index)
+            kind === :struct && push!(without_value, index)
         end
         for index in without_name
             index in part || !names_own_type(program.names, get_signature(index)) || !can_run(index) || (push!(part, index); push!(waiting, index))
         end
         isempty(waiting) && return sort!(collect(part))
     end
+end
+
+"Add a thing to `reached`, and for a type also each type of the program above it, because a value of the type is a value of these types too."
+function add_with_types_above!(reached::Set{Thing}, names::ProgramNames, thing::Thing)
+    push!(reached, thing)
+    meaning = find_meaning(names, thing...)
+    meaning.kind in (:type, :type_value) || return nothing
+    type = Base.unwrap_unionall(meaning.value)
+    while type isa DataType && type !== Any
+        type = Base.unwrap_unionall(supertype(type))
+        above = (type.name.module, type.name.name)
+        is_own_thing(names, above) && push!(reached, above)
+    end
+    return nothing
 end
 
 "The functions in the list `tests` of a part that are no tests, such as the start function of a program."
@@ -80,20 +107,23 @@ function compute_signature_type(definition::Definition)
     end
 end
 
-"Whether a value of a type can exist, when only the types `reached` of the program have values."
-function can_have_value(names::ProgramNames, type, reached::Set{Thing}, depth::Int = 0)
-    type isa TypeVar && return depth > 8 || can_have_value(names, type.ub, reached, depth + 1)
+"""
+Whether a value of a type can exist, when only the types `reached` of the program have values. A type is a value too, and the
+program has it when it names the type, so `Type{Box}` asks for `Box` in `named`.
+"""
+function can_have_value(names::ProgramNames, type, reached::Set{Thing}, depth::Int = 0; named::Set{Thing} = reached)
+    type isa TypeVar && return depth > 8 || can_have_value(names, type.ub, reached, depth + 1; named)
     type isa Core.TypeofVararg && return true
     type isa Type || return true
     plain = Base.unwrap_unionall(type)
-    plain isa Union && return any(member -> can_have_value(names, member, reached, depth), Base.uniontypes(plain))
+    plain isa Union && return any(member -> can_have_value(names, member, reached, depth; named), Base.uniontypes(plain))
     inside = find_type_inside(plain)
-    inside === nothing || return can_have_value(names, inside, reached, depth + 1)
+    inside === nothing || return can_have_value(names, inside, named, depth + 1)
     plain isa DataType || return true
     is_address_type(plain) && return true                      # an address comes from C, and needs no value of its target
     thing = (plain.name.module, plain.name.name)
     is_own_thing(names, thing) && !(thing in reached) && return false
-    return all(parameter -> can_have_value(names, parameter, reached, depth + 1), plain.parameters)
+    return all(parameter -> can_have_value(names, parameter, reached, depth + 1; named), plain.parameters)
 end
 
 "Whether a type names a type of the program."

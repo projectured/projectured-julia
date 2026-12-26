@@ -358,7 +358,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     set_field_count!(c, thing)
     while get_head(signature) in (:where, :(::))
         if signature.head === :where
-            append!(parameters, write_type_parameters!(c, signature.args[2:end]))
+            append!(parameters, name_types_only!(() -> write_type_parameters!(c, signature.args[2:end]), c))
         else
             length(signature.args) == 2 && signature.args[1] isa Expr || break
             result_type = signature.args[2]
@@ -615,7 +615,7 @@ function write_argument!(c::Conversion, argument)::String
     elseif head === :...
         return string(write_argument!(c, argument.args[1]), "...")
     elseif head === :(::)
-        type = write_type!(c, argument.args[end])
+        type = name_types_only!(() -> write_type!(c, argument.args[end]), c)
         is_unnamed(argument) && return string("::", type)
         name = argument.args[1]
         startswith(type, "Tuple{") && name isa Symbol && is_exact_tuple(compute_type(c, argument.args[2])) && push!(c.tuple_arguments, name)
@@ -661,11 +661,11 @@ function write_supertype!(c::Conversion, form)
 end
 
 function write_abstract_type!(c::Conversion, form::Expr, thing)
-    write_line!(c, string("abstract type ", write_type_head!(c, form.args[1], thing), " end"))
+    write_line!(c, string("abstract type ", name_types_only!(() -> write_type_head!(c, form.args[1], thing), c), " end"))
 end
 
 function write_struct!(c::Conversion, form::Expr, thing)
-    write_line!(c, string(form.args[1] ? "mutable struct " : "struct ", write_type_head!(c, form.args[2], thing)))
+    write_line!(c, string(form.args[1] ? "mutable struct " : "struct ", name_types_only!(() -> write_type_head!(c, form.args[2], thing), c)))
     c.depth += 1
     inner = Any[]
     collect_field(field) = get_head(field) === :block ? foreach(collect_field, field.args) :
@@ -682,7 +682,7 @@ end
 function write_field!(c::Conversion, field)
     while get_head(field) in (:const, :atomic); field = field.args[1]; end
     field isa Symbol && return write_line!(c, string(make_plain_name(field), "::Any"))
-    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), "::", write_type!(c, field.args[2])))
+    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), "::", name_types_only!(() -> write_type!(c, field.args[2]), c)))
     if get_head(field) === :call && field.args[1] isa LibraryMacro
         add_reason!(c, get(MACRO_REASONS, field.args[1].name, :library_macro), field.args[1].name)
         return write_field!(c, field.args[end])

@@ -9,14 +9,17 @@ const Thing = Tuple{Module, Symbol}
 
 """
 What a definition needs from the program. `count` is the count of the values of a call,
-`TYPE_ONLY` for a type in a list of types, and -1 for each other use.
+`TYPE_ONLY` for a type in a place that makes no value of it, and -1 for each other use.
 """
 struct Need
     thing::Thing
     count::Int
 end
 
-"The `count` of a need for a type that makes no value of it. Such a need does not reach the methods that make a value."
+"""
+The `count` of a need for a type that makes no value of it: the type of an argument, the type of a field, and a type in a
+list of types. Such a need does not reach the methods that make a value.
+"""
 const TYPE_ONLY = -2
 
 "What a global name means. `kind` is `:function`, `:type`, `:type_value`, `:constant`, `:global`, `:module` or `:unknown`."
@@ -228,6 +231,18 @@ Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}(); code = not
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
     (reason = Reason(kind, string(detail)); c.reasons[reason] = get(c.reasons, reason, 0) + 1; nothing)
 add_need!(c::Conversion, thing::Thing, count::Int = -1) = (push!(c.needs, Need(thing, count)); nothing)
+
+"Run `write`, which writes types in a place that makes no value of them. A function such as `f` in `typeof(f)` keeps its need."
+function name_types_only!(write, c::Conversion)
+    needs = copy(c.needs)
+    empty!(c.needs)
+    result = write()
+    is_type(thing) = find_meaning(c.names, thing...).kind in (:type, :type_value)
+    union!(needs, [need.count == -1 && is_type(need.thing) ? Need(need.thing, TYPE_ONLY) : need for need in c.needs])
+    union!(empty!(c.needs), needs)
+    return result
+end
+
 write_line!(c::Conversion, text) = (push!(c.lines, string("    "^c.depth, text)); nothing)
 make_temporary!(c::Conversion) = string("temporary_", c.temporary_count += 1)
 

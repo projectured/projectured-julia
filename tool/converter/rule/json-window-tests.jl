@@ -62,7 +62,16 @@ function find_event_differences(file::String)
     success(process) || error("the executable stops after ", countlines(output), " of ", length(expected), " events")
     lines = readlines(output)
     length(lines) == length(expected) || error("the executable gives ", length(lines), " lines for ", length(expected), " events")
-    return [(julia = one, giulia = other) for (one, other) in zip(expected, lines) if one != other]
+    places = findall(expected .!= lines)
+    # The time between two clicks comes from the clock, so a slow computer can make two clicks of a double click. So each of these events runs one more time alone.
+    rows = [(julia = run_event(place), giulia = readchomp(`$file $place $(length(expected))`)) for place in places[1:min(end, 20)]]
+    return length(places) > 20 ? rows : filter(row -> row.julia != row.giulia, rows)
+end
+
+function run_event(place::Int)
+    texts = String[]
+    JsonWindow.run_json_events(text -> push!(texts, text), place, length(JsonWindow.list_events()))
+    return only(texts)
 end
 
 "The command that runs `command` in a view of the files in which the fonts of the checkout are not there. It needs the program `bwrap`, and a system can refuse such a view, for example inside another one."

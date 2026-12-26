@@ -1067,7 +1067,8 @@ end
 
 """
 An argument of a function that only goes through a list. A range, a tuple and a generator give a
-list with the same values. A `getindex` that takes each value is a closure.
+list with the same values. A `getindex` that takes each value is a closure. Giulia stops at the list
+`[a, b]` when `a` and `b` have an open type and values of different types, so only literals stand in such a list.
 """
 function simplify_iterated(c::Conversion, x, is_function::Bool)
     if is_function
@@ -1076,7 +1077,8 @@ function simplify_iterated(c::Conversion, x, is_function::Bool)
     end
     head = get_head(x)
     head === :call && is_colon(c, x.args[1]) && length(x.args) == 3 && has_support(c, "make_number_list") && return Expr(:support, "make_number_list", x.args[2:end]...)
-    head === :tuple && !isempty(x.args) && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args) && return Expr(:vect, x.args...)
+    head === :tuple && !isempty(x.args) && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args) &&
+        return any(part -> part isa Union{Symbol, GlobalRef, Expr}, x.args) ? Expr(:ref, GlobalRef(Core, :Any), x.args...) : Expr(:vect, x.args...)
     head === :generator && return Expr(:hidden_list, Expr(:comprehension, x))
     return something(make_joined_list(c, x), x)
 end
