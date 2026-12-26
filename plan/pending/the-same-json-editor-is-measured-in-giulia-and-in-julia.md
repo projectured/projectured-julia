@@ -299,41 +299,101 @@ program, the first run with the compiled program, and a run again in the same pr
 
 ## 10. The rough table
 
-**The Julia side**, measured on 2026-12-26 from 01:11 to 01:19. Each row ran one time, or 3 to 10 times for a start and an edit. These numbers show only the factor.
+Each row ran one time, or 3 to 10 times for a start, a key and an edit of an open session. These numbers show only the factor.
 
-- The text: the converted text of 9fed773f9 (hash aa2b30130ee083fc) with the measure module behind it, which I changed by hand. The whole text has 55,543 lines and the hash
-  fdd758088132e729.
+- The text: the converted text of 9fed773f9 with the measure module of this branch behind it. It has 55,543 lines and the hash fdd758088132e729.
 - Julia 1.14.0-beta2.37 of this computer, `-O2` for the package and `-O3` for the executable, code for this processor.
-- 4 processors for a compile and 1 for a run, beside the other jobs, with a load of 8 to 10.
+- 8 processors for each compile, on 2026-12-26 between 01:39 and EXECUTABLES_END, beside the other jobs, with a load of 6 to 10. One processor for a run.
+- "Julia" is the same converted text as in Giulia. "Julia today" is the original packages, as a person uses them now.
 
-| Row | Julia | Giulia | Target | Holds |
-|---|---|---|---|---|
-| compile the whole text, time | 20 s | | 1 | open |
-| compile the whole text, largest memory | 1,220 MB | | 1 | open |
-| after a change of one method, until the program can run: open session with Revise | 1.2 s | | 0.1 | open |
-| after a change of one method, until the program can run: new process | 17 s | | 0.1 | open |
-| after a change of one method, until the results of the 2 tests that reach it: open session with Revise | 1.1 s | | 0.1 | open |
-| after a change of one method, until the results of the 2 tests that reach it: new process | 26 s, 2 processors | | 0.1 | open |
-| after a change of a method that most others reach, until the first draw and key: open session | 5.2 s | | 0.1 | open |
-| start to the first picture: package | 140 ms | | 1 | open |
-| start to the first picture: executable | 82 ms | | 1 | open |
-| one key press, the middle one of 1,000 | 0.51 ms | | 1 | open |
-| one full draw | 4.6 ms | | 1 | open |
-| the largest memory of the run: package | 264 MB | | 1 | open |
-| the largest memory of the run: executable | 214 MB | | 1 | open |
-| the smallest executable of the editor, with its image | 148 MB | | 1 | open |
-| the folder of this executable without the compiler of Julia | 176 MB | | 1 | open |
-| the smallest program, `juliac --trim` | 1.1 MB | | 1 | open |
-| the smallest program, the package builder | 112 MB | | 1 | open |
-| all 129 tests one time, the program is compiled | 1.4 s | | 1 | open |
-| all 129 tests again, nothing to compile | 25 ms | | 1 | open |
+| Row | Julia | Processor time | Julia today | Giulia | Target | Holds |
+|---|---|---|---|---|---|---|
+| one method that few use, until all 129 tests have a known result | 15.4 s | 27.6 s | 23.0 s | | 0.1 | open |
+| one method that most use, the same | 12.0 s | 24.1 s | 23.9 s | | 0.1 | open |
+| 50 methods of the cells and the references in one step, the same | 12.4 s | 24.6 s | 25.9 s | | 0.1 | open |
+| a new field in the struct of the cell, the same | 15.7 s | 27.7 s | 26.4 s | | 0.1 | open |
+| compile the whole text | 13.6 s | 25.0 s | 28.7 s | | 1 | open |
+| the whole text from nothing, until all 129 tests have a known result | 18.7 s | 30.4 s | 31.2 s | | 1 | open |
+| the largest memory of a compile | 1,000 MB | | 1,078 MB | | 1 | open |
+EXECUTABLE_ROWS
+| start to the first picture: package | 140 ms | | | | 1 | open |
+| start to the first picture: executable | 82 ms | | | | 1 | open |
+| one key press, the middle one of 1,000 | 0.51 ms | | | | 1 | open |
+| one full draw | 4.6 ms | | | | 1 | open |
+| the largest memory of the run: package | 264 MB | | 340 MB | | 1 | open |
+| the largest memory of the run: executable | 214 MB | | | | 1 | open |
+| the smallest executable of the editor, with its image | 148 MB | | 271 MB | | 1 | open |
+| the folder of this executable without the compiler of Julia | 176 MB | | | | 1 | open |
+| the smallest program, `juliac --trim` | 1.1 MB | | | | 1 | open |
+| the smallest program, the package builder | 112 MB | | | | 1 | open |
+| all 129 tests again, nothing to compile | 28 ms | | 21 ms | | 1 | open |
+
+**Without a guarantee.** An open session with Revise, from the save of the file until all 129 tests have a result:
+
+| Row | Julia | Julia today | The session and a new process agree |
+|---|---|---|---|
+| one method that few use | 0.05 s, the first edit of a session 0.7 s | 0.04 s, the first edit of a session 4.4 s | yes |
+| one method that most use | 2.1 s | 4.6 s | yes |
+| 50 methods in one step | 4.2 s | 8.4 s | yes |
+| a new field in the struct of the cell | 9.2 s | 30 s | **NO**: in the session 6 of the 129 tests fail with the converted text and 75 with the original packages, and the program stops with a `MethodError`. In a new process all pass |
 
 What a reader must know about these rows:
 
-- **The changed method** is `_text_insert`. I let it fail always, and 2 of the 129 tests failed: `test_key_press_one_key_press` and `test_key_press_the_measure`. So a
-  person can name these two. The other changed method is the read of a `ReactiveCell`, and 46 of the 129 tests reach it.
-- **The converted text is one file of 55,543 lines**, and Revise reads the whole file after each change. With the original packages in 593 files, the same change needed 0.6 s
-  in an open session. So the open session is about two times faster for a program in many files.
+- **The methods.** The first one is `_text_insert`, and 2 of the 129 tests reach it. The second one is the read of a `ReactiveCell`, and 46 tests reach it. The list of the 50 methods
+  stands in `tool/converter/measure/large-edit-methods.tsv`.
+- **A person can name the tests.** In a new process this saves almost nothing: 21.8 s for the two tests of `_text_insert` in place of 23.0 s for all tests, with the original packages. The compile
+  is the largest part.
+- **The program has only 129 short tests.** For a whole editor the tests count more. All parts of the editor needed 70 to 72 minutes as a sum on 2026-09-25, by the testing guide.
 - **The compile in Julia** makes machine code only for what the workload uses: the start, 1,000 keys and 2 full draws. The other functions compile when they run.
-- `juliac --trim` refuses the original packages: 90 calls whose method it does not know before the run. I did not try it with the converted text yet.
-- `juliac` without `--trim` has no number for the converted text yet. For the original packages, its folder was larger than that of the package builder.
+- **`juliac --trim` refuses the editor**: 146 calls of the converted text whose method it does not know before the run, and 90 calls of the original packages. I tried each one time.
+
+## 11. The cycle of an agent
+
+The user, 2026-12-26 at 01:34: "Be realistic and try to measure for the agentic development cycle". The form is a proposal of the coordinator of the Giulia sessions.
+
+**The size of a real change.** The coordinator counted 573 commits on `main` since 2026-11-01 that change the kernel, the platform or the JSON domain. The middle one has 65 lines in 2 files, a
+quarter has more than 151 lines, and a tenth more than 305.
+
+**Cycle A: one agent with 8 processors.** Its number is the sum of these parts, with each part beside it, and the largest memory of all processes:
+
+1. a new place for the work, until the first edit is possible, and its disk
+2. the change arrives with one mistake, until the agent can read the error
+3. the repaired change, until the tests that reach it have a result
+4. three more rounds of 5 to 13 lines, each like part 3
+5. before the land, until every test has a known result
+
+**The changes are real commits.** The command starts from the text of today without this one commit, and replays it. The commit must go back cleanly, its methods must stand in the converted
+text, and tests must reach it. Four commits fit:
+
+| Name | Commit | Size | What it changes | Tests that reach it |
+|---|---|---|---|---|
+| selection | 20a53c189 | 46 lines, 1 file | how a selection is read and written | 4 |
+| cell | 00d0f77e0 | 158 lines, 1 file | 10 methods and the struct of the cell | 47 |
+| template | f3e382e85 | 35 lines, 1 file | the printer of the projection templates, and a struct | 4 |
+| projection | c548956c9 | 64 lines, 18 files | the types of the fields of the wrapper projections | 2 |
+
+The largest one has 158 lines. No commit near 300 lines fits: git can not take it back, or its state before has a table in a constant, which Giulia does not take, or its methods are
+not in the text. The mistake is a call with a wrong argument, and the rounds are small changes that keep each result. The patches stand in `tool/converter/measure/cycle`.
+
+**Cycle A in Julia with the original packages**, "Julia as a person uses it today", one time each on 2026-12-26:
+
+| Part | selection | cell | template | projection |
+|---|---|---|---|---|
+| **the whole cycle** | **103 s** | **107 s** | **103 s** | **93 s** |
+| processor time | 154 s | 159 s | 154 s | 136 s |
+| a new place | 0.07 s | 0.06 s | 0.06 s | 0.06 s |
+| the error of the mistake | 12.9 s | 16.4 s | 14.0 s | 10.8 s |
+| the repaired change | 22.4 s | 23.3 s | 21.7 s | 19.1 s |
+| the three rounds | 21.7, 21.1, 21.8 s | 22.5, 22.1, 20.9 s | 21.5, 21.4, 21.6 s | 19.7, 20.0, 20.1 s |
+| all tests at the end | 2.9 s | 2.2 s | 3.1 s | 3.2 s |
+| the largest memory | 1,101 MB | 1,107 MB | 1,102 MB | 1,083 MB |
+| the disk of the place | 221 MB | 221 MB | 221 MB | 209 MB |
+
+- **The place** has its own copy of the sources, and hard links to the compiled files. Each process of the place sees it at the path of the kept files, so they are valid there. The worktree tool
+  of this repository works in the same way: a place of the whole editor needed 0.5 s and 184 MB.
+- **The mistake stops the compile.** The compile ahead of the package runs the program, so the error comes before a test starts. A mistake in a method that neither the program nor a test uses
+  gives no error in Julia.
+- **The converted text** in Julia needs one text for each state. An estimate for the whole cycle is 55 to 60 s, from the rows of section 10. It is not measured.
+
+**Cycle B: four agents at the same time** with 16 processors together, each with another one of the four changes. Its numbers are the time until the last one is done, the largest memory and the
+disk. In Julia each agent has its own place. In Giulia all four work in one store.
