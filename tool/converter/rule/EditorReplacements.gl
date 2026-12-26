@@ -557,3 +557,24 @@ function _get_fault_count_bucket(count::Integer)::Int
     end
     return bucket
 end
+
+# replaces ProjecturedKernel.GestureModule._make_limit(::Type{T}, limit::Real) hash 553a3701b32437fa
+# TEMPORARY until Giulia has a call of a type that only the run knows. For a number, `convert` gives the same value as the call of the type.
+function _make_limit(::Type{T}, limit::Real)::T where {T}
+    return T[limit][1]
+end
+
+# replaces ProjecturedKernel.EditorModule._make_pinned_task(f, thread::Int) hash e7df78f894d8e3f5
+# A program of Giulia has one thread, so each task stays on it.
+function _make_pinned_task(f, thread::Int)
+    if thread != 1
+        error("The task could not be pinned to thread $thread.")
+    end
+    return Task(() -> f())
+end
+
+# replaces ProjecturedKernel.EditorModule._make_code_unit_task(function_, pool::Symbol) hash 90c3f6dcead0f005
+# A program of Giulia has one thread, so each pool has this thread.
+function _make_code_unit_task(function_, pool::Symbol)
+    return Task(() -> function_())
+end
