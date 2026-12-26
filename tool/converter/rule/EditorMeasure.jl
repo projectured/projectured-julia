@@ -162,7 +162,8 @@ function run_editor_measure(path::String, request_path::String, answer_path::Str
     lines = readlines(path)
     document, next = read_document(lines, 1)
     lines[next] == KEYS_LINE || error("the line behind the document is not ", KEYS_LINE)
-    keys = [read_key(line) for line in lines[next+1:end]]
+    keys = Union{KeyPress, KeyDown}[]
+    foreach(line -> push!(keys, read_key(line)), lines[next+1:end])
     projection = make_example_projection()
     host = open_document(document, projection)
     println(answers, "ready")
