@@ -549,7 +549,7 @@ Giulia. Each use of such a constant makes a new value, so the change has no effe
 function check_changed_place!(c::Conversion, x)
     meaning = find_global(c, x)
     if meaning !== nothing
-        meaning.thing in c.names.computed_constants && add_reason!(c, :computed_constant, string("a change of ", meaning.thing[2]))
+        meaning.thing in c.names.computed_constants && add_reason!(c, :changed_constant, meaning.thing[2])
     elseif get_head(x) in (:ref, :.)
         check_changed_place!(c, x.args[1])
     end

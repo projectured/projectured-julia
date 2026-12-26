@@ -70,6 +70,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :weak_reference => ReasonRow("a weak reference", "C, step 4"),
     :scoped_value => ReasonRow("a scoped value in another form than `with(NAME => value)` and `NAME[]`", "the converter"),
     :computed_constant => ReasonRow("a constant with a computed value", "no plan"),
+    :changed_constant => ReasonRow("a change of a constant that is a function in Giulia", "the converter"),
     :closure_before_value => ReasonRow("a closure that reads a variable before it has a value", "another form"),
     :global_state => ReasonRow("a global variable", "a rule of Giulia"),
     :open_loop => ReasonRow("a loop over a value with an open type", "C, step 4"),
