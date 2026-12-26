@@ -365,8 +365,9 @@ for each child, and a click walks one for each part under the pointer.
 - An element step reads `get(document, index, default)`: an array, a tuple and a
   dictionary answer it in Base, and a projectured collection type with elements by
   number has its own `Base.get`, which knows its end. A document with no such `get` has
-  no element by number. A string counts characters, and a cursor always reaches its
-  `Position`.
+  no element by number. A string counts characters. A number and a `Bool` count the
+  characters of their text, which is the text that an edit splices, so a part of `120`
+  is a place as a part of `"120"` is. A cursor always reaches its `Position`.
 - The form with no default, `evaluate_reference_step(step, document)`, throws
   `ReferenceNotReachedException` on a miss; it is for a place that must exist.
 - A step kind with no method throws a `MethodError` in every walk: that is a fault of
