@@ -112,6 +112,16 @@ const STATE_CODE = """
     end
     """
 
+"The state of a new process with the edit `edit`, as `describe_state` writes it. The process reads the changed text, so this state is right."
+function describe_new_process(program::JuliaProgram, edit::SourceEdit, number::Integer; cores::Integer)
+    path = tempname()
+    code = "using $PROGRAM_NAME\n$RUN_TESTS_CODE\n$STATE_CODE\nwrite(ARGS[1], describe_state(ARGS[2], ARGS[3]))"
+    with_edit(() -> run_counted(make_julia_command(program, `-e $code -- $path $(get_input_file(program)) $number`); cores, log = get_log_file(program)), edit, number)
+    text = read(path, String)
+    rm(path)
+    return text
+end
+
 """
 The code of an open session. The line `revise` asks for the next edit, and the answer has the time of the revision, and the time of the first key press or of
 all tests behind it. The line `describe <number>` asks for the state of the session with the edit `number`.

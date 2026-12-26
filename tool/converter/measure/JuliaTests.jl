@@ -41,16 +41,6 @@ function run_tests(program::JuliaProgram; cores::Integer, rounds::Integer = 1, c
     return (; used, times = parse.(Float64, split(lines[1])) ./ 1e9, passed = parse(Int, lines[2]), faults = lines[3:end])
 end
 
-"The state of a new process with the edit `edit`, as `describe_state` writes it. The process reads the changed text, so this state is right."
-function describe_new_process(program::JuliaProgram, edit::SourceEdit, number::Integer; cores::Integer)
-    path = tempname()
-    code = "using $PROGRAM_NAME\n$RUN_TESTS_CODE\n$STATE_CODE\nwrite(ARGS[1], describe_state(ARGS[2], ARGS[3]))"
-    with_edit(() -> run_counted(make_julia_command(program, `-e $code -- $path $(get_input_file(program)) $number`); cores, log = get_log_file(program)), edit, number)
-    text = read(path, String)
-    rm(path)
-    return text
-end
-
 const EVERY_TEST = "every test has a known result"
 
 """
