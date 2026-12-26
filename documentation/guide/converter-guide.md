@@ -104,7 +104,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | a method with `options...` that has a loop over `options`, or gives `options` as one argument to a function | The line `temporary_1 = list_keywords((; options...))` at the start of the method. This support function gives a `KeywordPairs`, whose loop gives a pair for each keyword, as in Julia. A loop over a tuple with names gives only the values. |
 | `foldl(f, items; init = start)`, and `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value | A loop that changes one variable, as Julia computes them. The rule of a closure or of a generator stands in the loop itself. |
 | `repr(value; context = :limit => true)`, and the same for `sprint` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))` |
-| `join((describe(part) for part in parts), " + ")` | `join` of a list with the text `string(describe(part))` of each part, because `join` prints each value in this way |
+| `join((describe(part) for part in parts), " + ")` | `join` of a list with the text `string(describe(part))` of each part, because `join` prints each value in this way. A rule whose values are texts fills the list with them. |
+| `only(part for part in parts if is_good(part))` | `only` of a list that a loop fills |
 | `nameof(value)`, where only the run knows whether `value` is a function or a type | `get_name_of(value)` of the support functions, with one method for a function and one for a type |
 | `hasmethod(f, Tuple{Val{kind}})`, where `kind` is a variable | `temporary_1 = Val(kind)`, and then `hasmethod(f, Tuple{typeof(temporary_1)})`. |
 | `hasmethod(f, Tuple{Type{typeof(value)}})` | `has_backend_output(typeof(value))`, an added function that the rules name for `f`. See [Questions for a method](#questions-for-a-method). |

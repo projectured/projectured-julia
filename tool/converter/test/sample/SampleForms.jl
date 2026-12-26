@@ -1648,6 +1648,10 @@ describe_query(query::AbstractString) = string("the text ", query)
 describe_query(query::Union{AbstractString, Regex}) = "a regular expression"
 is_expression(query::Union{AbstractString, Regex}) = query isa Regex
 
+"Julia knows that each value of these rules is a text. The first rule has a condition."
+join_long_names(names::Vector{String}, least::Int) = string(join((name for name in names if length(name) >= least), "+"), " ", join((string(name, "!") for name in names), ", "))
+find_long_name(names::Vector{String}, least::Int) = only(name for name in names if length(name) >= least)
+
 "An operator that a library can have as a function with methods."
 join_rules(outer, inner) = outer ∘ inner
 
