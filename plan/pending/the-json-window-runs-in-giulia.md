@@ -443,23 +443,21 @@ the executable stopped. The run for the list now also looks for a font that is n
 run needs 6 to 9 minutes now, because each question sends only what changed.
 
 **The rough numbers.** Both languages compile the same converted text. The compiles had 8 cores and the runs one processor, 2026-12-26, other jobs on the other cores. "Giulia" is 1633555c4 with
-`build --small`, and "Julia" is 1.14.0-beta2.37 with a package that is compiled ahead. The rows with a star are one run of the session "Giuia optimization" with a text of an hour before.
+`build --small`, and "Julia" is 1.14.0-beta2.37 with a package that is compiled ahead. The session "Giuia optimization" measured the side of Julia.
 
 | | Giulia | Julia |
 |---|---:|---:|
-| compile of the whole program | 19.4 s | 32.3 s * |
+| compile of the whole program | 19.4 s | 27 to 38 s |
 | the executable after it | 16.0 s | not measured |
 | size of the executable, without SDL | 8.8 MB | not measured |
 | the same as an archive | 1.1 MB | not measured |
-| a process with one window and one input | 0.11 s, 76 MB | 0.24 s, 285 MB * |
-| a process with all 1,000 inputs | 8.0 s, 281 MB | 7.1 s, 325 MB * |
-| - open 40 windows | 3.4 s | 2.9 s |
-| - take 1,000 inputs | 3.3 s | 2.4 s |
-| - check the documents and 240 pictures, which only the test needs | 1.5 s | 1.5 s |
-| one key with its picture, the mean of 1,001 | 1.70 ms | 0.97 ms |
-| one key with its picture, the middle one | 1.02 ms | 0.32 ms |
-
-The rows of Julia without a star are my own runs in a process that was warm, so they have no compile in them.
+| a process with one window and one input | 0.11 s, 76 MB | 0.24 s, 285 MB |
+| a process with all 1,000 inputs | 8.0 s, 281 MB | 7.1 s, 321 MB |
+| - open 40 windows | 3.4 s | 2.8 s |
+| - take 1,000 inputs | 3.3 s | 2.3 s |
+| - check the documents and 240 pictures, which only the test needs | 1.5 s | 1.5 to 1.8 s |
+| one key with its picture, the mean of 1,001 | 1.70 ms | 0.92 ms |
+| one key with its picture, the middle one | 1.02 ms | 0.27 ms |
 
 **Where the time of a key goes**, from the profile of 1,000 keys. A share times the time of the run gives a rough number for each key:
 
@@ -715,4 +713,4 @@ end
 | fill the dictionary one time, `make_names` | 2.4 µs | 1.3 µs |
 
 So the fill with known types is fast, and the copy is 15 times slower than the fill. The profile of `run_copies` has all its time in `merge!` of two dictionaries. This method first makes a list
-of all pairs, and then gives each pair to `setindex!`, `hash` and `take_key` in the form for open types. Of the time, 86 % is in the machine for such calls ("machine" in the profile).
+of all pairs, and then gives each pair to `setindex!`, `hash` and `take_key` in the form for open types. Of the time, 86 % is in functions of the machine and not in the code of the methods.
