@@ -547,9 +547,16 @@ end
 The code `String(x)` for a value `x` that a message of Giulia named at the place `place`, or `x` for each other value. Julia changes a part
 of a text into a `String` at a place such as `tryparse(Int, strip(text))` and `lines[1] = strip(text)`, and Giulia does not. The message
 gives a variable and a call their name, and it calls a part such as `parts[1]` "the value". [`make_text_form`](@ref) has the places.
+For a conditional, the message names the value of one of its branches.
 """
 function make_whole_text(c::Conversion, x, place)
     head = get_head(x)
+    if head in (:if, :elseif, :block) && !isempty(x.args)
+        # The values of a conditional stand behind its condition, and the value of a block is its last part.
+        first_place = head === :block ? lastindex(x.args) : 2
+        parts = Any[index < first_place ? part : make_whole_text(c, part, place) for (index, part) in enumerate(x.args)]
+        return all(((old, new),) -> old === new, zip(x.args, parts)) ? x : Expr(head, parts...)
+    end
     meaning = head === :call ? find_global(c, x.args[1]) : nothing
     name = x isa Symbol ? get(c.locals, x, "") : head in (:ref, :.) ? "the value" : meaning === nothing ? "" :
         is_own_thing(c.names, meaning.thing) ? get_name(c.names, meaning.thing) : string(meaning.thing[2])

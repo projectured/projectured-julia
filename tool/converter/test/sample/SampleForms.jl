@@ -1595,6 +1595,11 @@ function read_point_text(text::String)
     return (number, names, Symbol(parts[2]), Label(1, parts[2]), isempty(parts[2]))
 end
 
+function find_last_word(text::String)
+    word = isempty(text) ? "" : last(split(text, ' '))
+    return word * "."
+end
+
 function find_first_word(text::String)::String
     parts = split(text, ' ')
     return parts[1]
