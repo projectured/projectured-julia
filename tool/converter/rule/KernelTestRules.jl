@@ -15,6 +15,6 @@ let names = ["ProjecturedKernel"], test_names = ["ProjecturedKernelExample", "Pr
     find_area(path) = (parts = splitpath(path); length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[1])
     tests = setdiff(find_test_functions(ProjecturedKernelTest.test_kernel), [:test_cell_world_age])
     make_kernel_rules("the tests of the kernel", get_editor_modules(names), get_editor_entries(names), find_area;
-        branch = "kernel", replacements = ["EditorReplacements.gl"],
+        branch = "kernel", replacements = ["EditorReplacements.gl", "KernelReplacements.gl"],
         parts = Dict("kernel tests" => ProgramPart(tests, get_editor_modules(test_names), get_editor_entries(test_names); julia_tests = [:test_cell_world_age], stops = true)))
 end
