@@ -87,6 +87,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
     :open_part => ReasonRow("a part of a value that is a tuple with names or `nothing`", "another form"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
+    :text_part => ReasonRow("a part of a text at a place that takes only a `String`", "the converter"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
     :converted_value => ReasonRow("a value that does not fit the type of its place", "no plan"),
@@ -138,12 +139,19 @@ const OPEN_PART_MESSAGE = r"^a value of Union\{.*NamedTuple.* can be no struct w
 const DEFAULT_MESSAGE = r"^the (?:argument|keyword) (\S+) needs \S+, .+ gives "
 
 """
+The message about a part of a text at a place that takes only a `String`, with the place and with the value. The value is the
+name of a variable, the name of the function that a call calls, or `the value`.
+"""
+const TEXT_PART_MESSAGE = r"^(.+?) (?:needs|is) String, (the value|[^\s({]+).* gives SubString\{String\}$"
+
+"""
 The reasons that Giulia finds and the table does not. Most of them need the types of all
 values. Each row has the form of the message and the kind of the reason.
 """
 const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^there is no function or struct get_type_without_braces$" => :type_parameter,
     CHARACTER_MESSAGE => :character_output,
+    TEXT_PART_MESSAGE => :text_part,
     r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
@@ -181,7 +189,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`getfield` finds a field by its name" => :field_by_name,
     r"^field \S+ needs |^the value gives .*, which is never a " => :converted_value,
     r"`: write `object\[index\]` for `getindex`, " => :other_form,
-    r"^`[*^]` needs .*, it gets (String|Char)" => :text_operation,
+    r"^`[*^]` needs .*, it gets (String|SubString|Char)" => :text_operation,
     r"^`[<>]` needs two numbers, it gets Tuple" => :tuple_order,
     r"^`nameof` needs a type, " => :open_name,
     TYPE_CALL_MESSAGE => :type_call,
@@ -197,10 +205,17 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
-    :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value)
+    :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
+    :text_part => :whole_text)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")
+
+"""
+The form in which the value with the name `value` becomes a `String` at the place `place`, which takes no part of a text. The place is
+the name of a function or of a variable, `this array`, `the element`, `a field` or `the result`.
+"""
+make_text_form(value, place) = Symbol("a `String` of ", value, " for ", place)
 
 "The form of a constant with a computed value in which the value gets the type of the constant."
 const EXACT_VALUE = :exact_value
@@ -221,6 +236,15 @@ make_part_form(name) = Symbol("open the value for its part ", name)
 "The form in which the variable `name` has an open value from the start of the method, because a closure names it before its first value."
 make_early_form(name) = Symbol("start the variable ", name)
 const EARLY_FORM = r"^start the variable (.+)$"
+
+"The text form that the message `found` asks for."
+read_text_form(found::RegexMatch) = make_text_form(found[2], startswith(found[1], "field ") ? "a field" : startswith(found[1], "the result of ") ? "the result" : found[1])
+
+"The forms that have the name of a variable, of a part, of an argument or of a function. Each one has the message with this name, and the function that makes the form from the match."
+const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
+    :early_name => (r"^a path reads (\S+) before ", found -> make_early_form(found[1])), :type_call => (TYPE_CALL_MESSAGE, found -> make_type_call_form(found[1])),
+    :open_part => (OPEN_PART_MESSAGE, found -> make_part_form(found[1])), :default_value => (DEFAULT_MESSAGE, found -> make_default_form(found[1])),
+    :whole_text => (TEXT_PART_MESSAGE, read_text_form))
 
 "The form in which `item`, a variable or the code of a tuple, has the type `type` where a list takes it."
 make_item_form(type, item) = Symbol("a list of ", type, " takes ", item)

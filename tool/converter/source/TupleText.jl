@@ -116,9 +116,12 @@ end
 
 """
 The arguments of `push!(list, items...)`. An item that a message of Giulia named gets the type of the list, as in
-`push!(list, band::Tuple{Int,Int})`. The message calls the code of a tuple "the value".
+`push!(list, band::Tuple{Int,Int})`. The message calls the code of a tuple "the value". A part of a text becomes a `String`,
+but not in a list that the converter makes, which has the type of the part.
 """
 function name_item_types(c::Conversion, arguments)
+    is_made = arguments[1] isa Symbol && startswith(get(c.locals, arguments[1], ""), "temporary_")
+    is_made || (arguments = Any[arguments[1]; make_whole_texts(c, arguments[2:end], "this array")])
     forms = filter(!isnothing, [match(ITEM_FORM, string(form)) for form in c.forms])
     isempty(forms) && return arguments
     return map(enumerate(arguments)) do (place, argument)

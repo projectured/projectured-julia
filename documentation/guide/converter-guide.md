@@ -211,6 +211,7 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `the name of a field needs a value of an exact type` | `getproperty(value, name::Symbol)`, and the same for `getfield`, `hasfield` and `setproperty!`. |
 | `the count of a new array needs a value of an exact type` | `Vector{Any}(undef, Int[count][1])`. |
 | `Tint() needs the keyword red`, for the call of a constructor with a list, such as `Tint(parts..., 1.0)` | A call for each count of values that a method of `Tint` in Julia takes, such as `Tint(list[1], list[2], 1.0)` when the list has two values. Another count stops with an error, but it is no `MethodError`. |
+| `tryparse needs String, strip(…) gives SubString{String}`, and the same for `parse`, `Symbol`, an element of a list, a field, a variable and a result | `tryparse(Int, String(strip(text)))`. Julia takes a part of a text there, or it changes the part into a `String`. Only the place and the value that the message names get this form. |
 | `there is no write(IOBuffer, Char)` | `write_open_value(io, letter)`, whose methods write a character as a text, and each other value as `write` does. A variable gets this call without the question. |
 | `this array needs Tuple{Int,Int}, band gives Tuple{Any,Any}` | `push!(list, band::Tuple{Int,Int})`, with the type and the variable of the message. A tuple in the code also gets the type. |
 | `only the run knows whether Move(Tuple{Any,Any}) fits Move(Tuple{Int,Int})` | `Move((x, y)::Tuple{Int,Int})`, because all methods for this count of values have this type there. |
@@ -240,6 +241,10 @@ types in the field `fixed_types`: no code of the program changes a value of thes
 constant of such a type, the converter computes the value a second time, and both must have the same content. The
 function then makes a new table at each use, which costs time. Two closures have the same content when they have the same
 code and captured the same values.
+
+A change of such a table has no effect in Giulia, because the next use makes a new table. So the converter refuses a definition
+that changes one, for example with `push!(TABLE, item)`, `filter!(test, TABLE)`, `TABLE[1] = item` or `TABLE[1].name = "a"`. The reason
+names the constant. **The limit:** a function that changes its argument and has a name without `!` stays hidden, as in `add(TABLE)`.
 
 The function has a written result type, which is the exact type of the value. A computation can call a function whose result
 has an open type in Giulia, so without the written type each use of the table has an open type too.
