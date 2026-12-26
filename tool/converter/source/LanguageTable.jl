@@ -348,8 +348,8 @@ const ITERATING_FUNCTIONS = Set{Any}([foreach, collect, sum, all, any, count])
 "The functions of Julia that only compare a value with a mark such as `missing`, or give it back."
 const MARK_FUNCTIONS = Set{Any}([===, !==, ismissing, something, get])
 
-"The functions of Julia that only read the values of a list."
-const READING_FUNCTIONS = Set{Any}([findfirst, findlast, sum, all, any, count])
+"The functions of Julia that only read the values of a list. `append!` reads the list that it adds."
+const READING_FUNCTIONS = Set{Any}([findfirst, findlast, sum, all, any, count, join, maximum, minimum, searchsortedfirst, searchsortedlast, append!])
 
 "The functions of Julia that belong to a feature with a plan of its own."
 const FUNCTION_REASONS = Dict{Symbol, Symbol}()

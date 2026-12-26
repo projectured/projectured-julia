@@ -657,6 +657,13 @@ function make_first_something(c::Conversion, arguments)
         Expr(:if, Expr(:call, :(===), variable, nothing), make_first_something(c, arguments[2:end]), something_call(variable)))
 end
 
+"The code of `@elapsed code`: the code between two questions for the time. The value is a number of seconds."
+function make_timed_code(c::Conversion, code)
+    start = make_variable!(c)
+    nanoseconds = Expr(:call, GlobalRef(Base, :-), Expr(:call, GlobalRef(Base, :time_ns)), start)
+    return Expr(:block, Expr(:(=), start, Expr(:call, GlobalRef(Base, :time_ns))), code, Expr(:call, GlobalRef(Base, :/), Expr(:call, GlobalRef(Core, :Float64), nanoseconds), 1.0e9))
+end
+
 function write_call!(c::Conversion, x::Expr)::String
     callee = x.args[1]
     arguments = Any[argument for argument in x.args[2:end] if !(argument isa LineNumberNode)]
@@ -677,6 +684,7 @@ function write_call!(c::Conversion, x::Expr)::String
             return write_assertion!(c, arguments[1], length(arguments) == 2 ? arguments[2] : nothing)
         end
         callee.name === Symbol("@something") && !isempty(arguments) && return write_value!(c, make_first_something(c, arguments))
+        callee.name === Symbol("@elapsed") && length(arguments) == 1 && return write_value!(c, make_timed_code(c, arguments[1]))
         callee.name in LOG_MACROS && return "nothing"
         kind = get(MACRO_REASONS, callee.name, :library_macro)
         add_reason!(c, kind, callee.name)

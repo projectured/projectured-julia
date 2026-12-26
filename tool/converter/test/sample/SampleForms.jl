@@ -994,6 +994,9 @@ struct FieldName
     text::Any
 end
 is_blank_part(letters::Vector{Char}, first::Int, last::Int) = all(isspace, @view letters[first:last])
+
+"The names from `first` to `last` as one text."
+join_part(names::Vector{String}, first::Int, last::Int) = join(@view(names[first:last]), ' ')
 drop_up_to(items::Vector{String}, first) = items[(first + 1):end]
 function write_marked(io::IO, text::String)
     write(io, "<", text, ">")

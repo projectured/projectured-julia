@@ -533,11 +533,17 @@ function test_forms()
     @testset "one text and one value from a rule" begin
         @test SampleProgram.join_long_names(["near", "far", "nearest"], 4) == "near+nearest near!, far!, nearest!" && SampleProgram.join_long_names(String[], 4) == " "
         @test SampleProgram.find_long_name(["near", "far", "nearest"], 5) == "nearest"
+        @test SampleProgram.join_part(["near", "far", "nearest"], 2, 3) == "far nearest"
         @test_throws ArgumentError SampleProgram.find_long_name(["near", "far"], 5)
     end
     @testset "words in the text of an exception" begin
         @test_throws "no marker for" SampleProgram.name_marker(:line)
         @test_throws "for line" SampleProgram.name_marker(:line)
+    end
+    @testset "the time of some code" begin
+        seconds = @elapsed name = SampleProgram.find_long_name(["near", "far away"], 5)
+        @test name == "far away" && 0.0 <= seconds < 60.0
+        @test (@elapsed SampleProgram.find_long_name(["near", "far away"], 5)) < 60.0
     end
     @testset "exact types for open values" begin
         @test SampleProgram.name_couples() == "onetwo" && SampleProgram.TWO_COUPLES isa Tuple{SampleProgram.Couple{Int, String}, SampleProgram.Couple{Int, String}}

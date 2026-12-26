@@ -398,6 +398,7 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 | `is_available()` of a package with a library of C, such as `Xorg_libX11_jll` | The answer that Julia gives on the machine of the converter |
 | `@assert condition text` | An `if` that throws an `AssertionError` with the text |
 | `@something first second` | An `if` that computes `second` only when `first` is `nothing` |
+| `@elapsed code` | The code between two calls of `time_ns`, and the difference in seconds |
 
 [JuliaProcess.jl](../../tool/converter/source/JuliaProcess.jl) has these rules.
 
