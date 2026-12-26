@@ -574,7 +574,8 @@ julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/conve
   the fault when the editor throws one. Each line must be equal to that of Julia, also the name of a fault. An event that differs runs one more
   time alone, because the time between two clicks comes from the clock of the computer.
 - The executable gets all 1,000 inputs. It writes one line for each input and one for each of the 40 windows. A line has the document, and each
-  fifth one also has a number of the picture. Each line must be equal to that of Julia.
+  fifth one also has a number of the picture. Each line must be equal to that of Julia. No click stands within 10 pixels of the one before, because
+  two clicks at one place are a double click only when the computer is fast enough.
 - The executable runs one more time with an empty folder in the place of the fonts of the checkout. So a computer without the checkout finds the
   fonts too.
 
