@@ -52,8 +52,12 @@ function main()
             MeasuredRow(group, "the sum of the largest memories", "bytes", label, [sum(counts.memory for counts in found)]),
             MeasuredRow(group, "the disk of the places", "bytes", label, [sum(counts.disk for counts in found)])])
     end
-    write_rows(joinpath(folder, "rows.tsv"), rows, "the cycle of an agent")
-    open(stream -> write_table(stream, rows, [label]), joinpath(folder, "table.md"), "w")
+    head = "the cycle of an agent, $(describe_memory_limit())"
+    write_rows(joinpath(folder, "rows.tsv"), rows, head)
+    open(joinpath(folder, "table.md"), "w") do stream
+        println(stream, "- ", uppercasefirst(head), ".")
+        write_table(stream, rows, [label])
+    end
     println(read(joinpath(folder, "table.md"), String))
     return nothing
 end

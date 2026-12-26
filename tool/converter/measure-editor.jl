@@ -217,7 +217,7 @@ function main()
         append!(part.rows, rows)
         part.minutes[] += (time_ns() - start) / 60e9
         append!(part.loads, [load, Sys.loadavg()[1]])
-        write_rows(get_part_file(folder, name), part.rows, "$name: $(round(part.minutes[]; digits = 1)) minutes, the load was $(join(round.(part.loads; digits = 1), ", "))")
+        write_rows(get_part_file(folder, name), part.rows, "$name: $(round(part.minutes[]; digits = 1)) minutes, the load was $(join(round.(part.loads; digits = 1), ", ")), $(describe_memory_limit())")
         return nothing
     end
     expected_work = nothing

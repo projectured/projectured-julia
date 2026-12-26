@@ -9,6 +9,9 @@ const QUICK_COUNTS = (compiles = 1, builds = 1, starts = 3, runs = 1, memory_run
 
 describe_cores(count::Integer) = "$count core$(count == 1 ? "" : "s")"
 
+"The memory that this process and its children can use together: the limit of the job, or the memory of the computer."
+describe_memory_limit() = "the memory limit was $(round(Sys.total_memory() / 2^30; digits = 1)) GB"
+
 compute_folder_size(folder) = sum(lstat(joinpath(path, name)).size for (path, _, names) in walkdir(folder) for name in names; init = 0)
 
 "The rows for a compile: the time, the processor time, the instructions, and the largest memory of all processes together."
