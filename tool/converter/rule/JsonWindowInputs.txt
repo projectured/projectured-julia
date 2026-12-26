@@ -1,0 +1,1001 @@
+# The inputs of JsonWindow.jl, one on each line. The file write-json-window-inputs.jl makes them.
+key 13 1
+wheel -3 253 331
+letter 55
+key 1073741904 0
+size 886 654
+click 172 167
+click 248 192
+key 1073741906 0
+letter 123
+key 127 256
+letter 98
+key 8 64
+key 13 0
+key 1073741898 1
+letter 52
+key 1073741898 256
+click 106 365
+letter 120
+click 54 316
+letter 45
+letter 99
+key 1073741905 0
+click 244 249
+key 1073741906 0
+click 115 94
+key 1073741901 0
+key 1073741904 0
+click 28 336
+key 127 0
+key 1073741905 0
+click 157 308
+key 8 1
+key 27 0
+key 27 256
+click 244 309
+letter 58
+letter 54
+key 1073741901 0
+letter 51
+letter 51
+letter 48
+key 13 256
+letter 57
+key 27 0
+letter 97
+letter 91
+key 127 0
+letter 58
+wheel -2 287 339
+click 61 288
+key 13 0
+key 1073741901 64
+click 237 225
+click 33 344
+click 179 334
+letter 98
+click 161 127
+key 1073741898 0
+key 1073741905 0
+letter 54
+letter 123
+letter 32
+letter 46
+key 8 0
+key 9 0
+key 1073741903 0
+key 13 0
+wheel -3 378 65
+click 205 5
+key 27 256
+key 1073741901 1
+wheel -2 306 167
+key 1073741904 256
+letter 56
+key 1073741905 256
+click 54 12
+key 127 0
+wheel 2 136 304
+letter 32
+wheel -1 296 6
+click 121 84
+letter 48
+key 127 256
+click 54 238
+key 8 0
+click 250 348
+key 1073741903 1
+key 1073741905 1
+key 1073741898 256
+key 127 0
+key 1073741906 0
+wheel -2 314 48
+wheel 3 180 230
+letter 46
+click 45 175
+letter 34
+letter 46
+click 22 298
+letter 116
+letter 99
+letter 116
+key 27 64
+click 66 285
+key 8 1
+key 1073741904 1
+click 5 36
+key 127 256
+click 78 134
+letter 52
+click 77 376
+click 47 71
+key 8 0
+click 51 364
+wheel 0 16 102
+click 236 374
+click 245 169
+click 32 137
+key 1073741903 0
+letter 55
+key 13 0
+click 121 7
+key 8 256
+letter 53
+key 9 0
+key 9 0
+click 43 363
+key 1073741901 64
+key 8 0
+key 27 0
+key 1073741906 0
+key 1073741901 64
+click 182 257
+key 127 64
+key 127 0
+click 116 191
+click 239 42
+key 1073741906 1
+key 127 256
+wheel -1 149 256
+click 163 376
+size 399 544
+letter 34
+click 199 116
+key 1073741903 256
+key 1073741901 0
+letter 120
+key 1073741905 64
+wheel -1 142 204
+click 52 155
+wheel -3 31 164
+key 9 0
+wheel 2 363 148
+key 1073741898 1
+click 69 247
+key 1073741903 0
+wheel 1 10 238
+letter 49
+letter 120
+click 19 229
+click 55 378
+key 1073741905 0
+letter 44
+wheel 2 37 335
+size 510 529
+key 1073741903 256
+click 231 2
+key 1073741904 256
+click 2 196
+key 1073741904 256
+key 1073741898 0
+click 205 277
+key 1073741905 1
+letter 52
+letter 120
+click 192 372
+letter 48
+key 1073741898 0
+click 144 243
+key 9 1
+click 39 337
+click 93 191
+click 233 71
+key 127 0
+size 413 540
+letter 52
+click 85 69
+key 1073741905 1
+key 1073741905 0
+key 13 1
+wheel 3 312 309
+key 27 0
+letter 56
+key 13 0
+key 1073741904 0
+click 89 225
+click 39 32
+letter 123
+click 70 34
+wheel -1 230 276
+letter 52
+key 1073741906 0
+key 127 256
+key 8 0
+wheel 3 399 284
+key 8 0
+key 1073741903 256
+key 1073741905 0
+click 22 42
+key 9 256
+letter 45
+key 8 64
+click 211 261
+key 1073741905 256
+click 29 341
+click 75 226
+letter 51
+letter 32
+letter 123
+key 1073741903 1
+key 1073741901 256
+key 1073741906 0
+click 198 365
+wheel -3 215 82
+key 1073741905 1
+key 1073741901 0
+wheel -3 390 280
+click 98 350
+letter 121
+key 1073741898 0
+key 1073741905 64
+key 1073741901 0
+key 27 0
+letter 55
+click 20 350
+click 167 8
+click 11 45
+key 1073741905 0
+key 9 256
+key 27 0
+click 87 38
+key 1073741905 0
+click 221 284
+letter 57
+click 216 371
+click 93 369
+click 69 319
+click 181 122
+key 1073741905 64
+key 1073741903 1
+key 1073741905 64
+key 1073741906 0
+letter 56
+key 9 0
+size 458 610
+key 1073741904 0
+wheel 0 252 85
+letter 97
+wheel 1 370 209
+letter 102
+click 132 34
+wheel 0 154 176
+key 127 0
+key 9 0
+click 26 114
+click 41 163
+letter 52
+key 13 0
+key 1073741904 64
+key 9 0
+click 94 78
+size 643 357
+click 223 323
+click 29 304
+click 25 189
+key 1073741898 64
+key 1073741904 0
+click 116 28
+click 64 228
+click 175 158
+wheel 0 315 50
+key 8 1
+click 124 308
+click 78 347
+wheel 0 243 41
+key 13 0
+click 183 69
+click 201 65
+click 176 183
+letter 110
+key 1073741898 0
+key 1073741903 256
+key 9 0
+letter 57
+key 1073741901 0
+letter 120
+key 13 64
+click 6 356
+click 123 164
+letter 56
+letter 120
+click 237 34
+key 1073741903 0
+click 122 85
+click 71 151
+key 127 64
+wheel -3 188 336
+letter 122
+key 1073741905 0
+click 181 280
+size 809 534
+key 13 0
+click 135 232
+key 1073741898 0
+key 8 64
+letter 99
+key 13 0
+click 250 71
+key 1073741903 0
+wheel -1 285 269
+letter 44
+click 162 255
+key 1073741904 64
+click 48 170
+click 34 161
+letter 99
+click 154 295
+letter 122
+letter 110
+key 8 0
+size 375 540
+letter 97
+key 9 256
+click 146 116
+click 108 196
+key 1073741904 0
+letter 91
+click 149 328
+letter 44
+click 6 317
+letter 102
+key 1073741901 0
+click 59 185
+wheel -3 329 29
+click 51 350
+letter 98
+click 102 201
+letter 99
+click 184 220
+click 55 207
+size 646 627
+letter 122
+key 1073741904 0
+key 9 0
+click 161 273
+letter 116
+click 13 83
+wheel -2 227 197
+letter 46
+key 1073741905 0
+key 1073741898 1
+key 27 0
+click 258 14
+key 1073741906 0
+wheel 2 300 67
+click 213 94
+key 1073741898 0
+key 127 64
+wheel -1 50 266
+click 178 321
+key 1073741904 0
+key 127 64
+wheel 1 178 133
+wheel 0 25 2
+key 1073741904 0
+key 1073741898 0
+click 101 100
+key 1073741901 0
+click 177 175
+letter 102
+key 1073741905 1
+click 67 305
+click 244 112
+click 93 141
+click 162 8
+letter 55
+key 1073741901 0
+letter 45
+key 1073741903 0
+click 183 44
+wheel -3 285 231
+key 1073741898 0
+key 1073741898 0
+click 0 289
+click 157 335
+key 1073741903 64
+wheel 0 351 280
+letter 97
+key 1073741906 0
+click 108 59
+click 31 22
+letter 49
+key 127 0
+letter 91
+key 1073741906 0
+letter 52
+click 161 322
+key 13 1
+letter 46
+click 196 35
+click 163 329
+key 1073741906 0
+key 9 256
+letter 55
+letter 123
+key 1073741901 0
+key 1073741906 1
+key 1073741898 1
+key 1073741905 64
+click 102 35
+key 1073741898 64
+key 1073741903 1
+click 259 247
+click 135 113
+letter 54
+click 18 115
+click 119 67
+wheel -2 305 332
+letter 34
+click 44 275
+key 1073741905 0
+click 72 180
+key 27 64
+key 1073741904 0
+key 9 0
+key 27 0
+letter 51
+key 1073741904 0
+click 153 6
+letter 51
+letter 32
+click 237 309
+wheel -2 140 344
+click 163 369
+letter 97
+click 106 290
+letter 50
+click 10 44
+key 1073741904 0
+click 225 373
+key 1073741903 1
+letter 57
+letter 97
+click 11 367
+key 127 0
+letter 122
+click 118 150
+click 21 370
+click 117 365
+key 1073741904 0
+key 1073741901 64
+key 1073741905 1
+click 190 25
+click 257 221
+key 1073741904 256
+letter 102
+letter 120
+click 199 116
+key 127 0
+click 113 60
+key 1073741901 0
+key 127 0
+click 234 136
+key 1073741901 256
+letter 44
+click 156 85
+key 1073741898 0
+key 1073741905 64
+letter 51
+letter 120
+letter 91
+wheel 3 255 312
+key 1073741898 0
+key 9 0
+key 127 0
+key 1073741898 0
+click 190 174
+key 1073741904 0
+letter 55
+size 744 655
+key 8 0
+letter 55
+letter 123
+wheel 3 138 194
+letter 102
+key 1073741905 0
+letter 45
+key 8 256
+letter 54
+key 1073741898 0
+click 230 153
+click 43 326
+letter 48
+click 53 207
+letter 123
+key 1073741906 0
+size 712 567
+size 812 327
+click 153 248
+wheel -1 4 263
+click 245 225
+key 8 0
+key 1073741903 0
+key 8 0
+size 366 398
+wheel -1 324 326
+wheel -1 46 107
+click 110 306
+click 8 95
+click 244 45
+key 1073741905 64
+click 67 256
+letter 49
+letter 91
+letter 55
+click 17 266
+letter 56
+key 27 0
+click 14 99
+key 1073741903 0
+key 1073741905 256
+click 115 140
+key 13 0
+key 1073741901 256
+key 1073741905 0
+key 8 1
+letter 91
+click 115 253
+wheel 2 355 167
+click 27 143
+key 1073741901 0
+click 72 296
+key 1073741903 0
+click 174 286
+key 27 0
+key 1073741905 1
+click 117 101
+click 121 273
+key 1073741901 256
+click 115 40
+key 8 64
+letter 55
+key 8 0
+letter 58
+key 13 0
+letter 99
+click 27 338
+key 1073741906 0
+wheel 3 263 81
+key 1073741905 0
+click 116 40
+key 1073741901 0
+key 1073741906 64
+key 9 0
+wheel 0 7 288
+click 102 219
+key 1073741905 0
+click 8 173
+click 87 291
+key 1073741904 64
+key 1073741898 1
+click 19 95
+key 127 0
+key 1073741906 0
+key 1073741904 1
+key 1073741905 0
+key 1073741905 1
+key 27 64
+key 1073741898 64
+letter 50
+click 160 305
+key 1073741903 1
+click 167 378
+letter 58
+click 158 243
+key 127 0
+key 27 0
+key 1073741905 1
+letter 98
+letter 45
+wheel 1 291 216
+click 37 187
+click 1 223
+click 159 350
+click 167 62
+key 27 0
+key 1073741903 0
+wheel 1 4 72
+key 1073741905 0
+letter 57
+key 1073741903 0
+key 27 1
+letter 48
+letter 110
+key 127 0
+key 1073741904 0
+letter 123
+key 127 0
+letter 32
+key 13 1
+click 132 354
+key 27 0
+click 205 240
+key 9 0
+letter 53
+click 32 350
+key 1073741901 0
+key 1073741901 0
+key 1073741905 0
+key 13 0
+key 1073741898 256
+letter 123
+letter 46
+click 5 229
+letter 48
+click 147 328
+letter 32
+click 6 48
+click 234 172
+key 1073741904 256
+key 1073741901 0
+letter 44
+key 1073741904 0
+click 33 137
+key 1073741904 0
+key 1073741905 0
+key 1073741906 0
+letter 51
+click 31 139
+wheel -1 206 327
+key 8 1
+key 9 0
+click 115 194
+click 155 54
+click 21 353
+click 162 153
+key 1073741905 0
+key 1073741904 0
+key 127 0
+click 216 235
+key 1073741903 0
+letter 34
+key 1073741906 0
+key 1073741904 0
+click 226 131
+click 53 130
+key 9 0
+key 1073741901 0
+click 114 374
+key 1073741898 1
+click 238 280
+key 1073741906 64
+key 1073741901 0
+letter 57
+key 1073741901 0
+letter 121
+key 13 64
+click 44 65
+click 93 52
+letter 32
+letter 55
+click 235 64
+size 804 628
+key 1073741906 0
+letter 98
+click 169 110
+size 777 630
+key 1073741905 64
+key 1073741903 0
+size 389 557
+key 8 0
+key 1073741903 1
+key 1073741901 0
+click 226 364
+key 1073741905 1
+key 1073741904 64
+letter 57
+wheel -3 146 381
+size 611 211
+click 172 243
+click 259 202
+key 8 0
+click 40 20
+click 150 162
+wheel 2 195 324
+wheel -2 216 236
+click 254 133
+click 226 347
+letter 110
+click 199 13
+click 181 305
+key 1073741901 0
+key 1073741906 0
+key 27 0
+letter 102
+click 164 148
+key 27 256
+click 190 199
+letter 55
+key 27 0
+key 13 256
+key 1073741904 1
+letter 56
+click 193 331
+size 571 399
+key 1073741906 1
+click 217 9
+key 1073741906 0
+size 810 500
+key 27 0
+letter 48
+click 47 352
+key 27 1
+click 202 211
+click 43 115
+click 18 375
+click 234 62
+key 8 1
+click 169 199
+click 52 230
+click 167 246
+click 6 6
+letter 121
+letter 91
+letter 46
+letter 54
+click 73 212
+click 101 183
+key 9 256
+key 1073741903 64
+click 193 302
+key 127 0
+wheel 1 361 73
+key 1073741901 64
+key 13 0
+click 145 71
+key 1073741903 0
+click 29 309
+key 127 0
+wheel 2 179 311
+click 73 136
+click 106 314
+click 161 329
+letter 99
+key 27 0
+click 150 259
+key 1073741906 0
+key 13 0
+letter 91
+letter 48
+key 1073741905 256
+key 1073741905 0
+key 1073741898 0
+click 116 89
+key 127 0
+click 22 125
+key 9 0
+letter 122
+click 223 253
+click 109 194
+letter 91
+click 210 135
+click 183 117
+click 248 61
+click 73 234
+key 9 0
+click 100 149
+letter 32
+click 23 202
+letter 50
+click 198 277
+key 1073741901 0
+letter 121
+key 1073741901 0
+key 1073741901 256
+letter 98
+wheel -3 219 93
+key 127 0
+key 1073741898 0
+letter 123
+letter 32
+key 1073741905 0
+key 13 0
+key 1073741905 256
+letter 53
+click 104 40
+letter 48
+key 1073741906 64
+click 169 2
+key 1073741904 0
+click 219 137
+click 194 233
+letter 49
+key 1073741898 0
+key 27 1
+key 1073741903 0
+key 1073741904 64
+wheel -2 94 144
+key 1073741901 0
+key 1073741901 0
+key 1073741898 256
+key 27 256
+click 166 184
+key 1073741898 64
+click 230 66
+key 9 64
+key 1073741904 0
+key 27 0
+letter 44
+letter 52
+key 127 0
+click 145 180
+key 1073741901 0
+letter 45
+key 8 0
+letter 110
+wheel 1 215 159
+click 66 241
+letter 122
+click 193 281
+letter 45
+key 1073741898 0
+click 83 339
+key 1073741898 0
+letter 55
+key 9 0
+key 1073741904 0
+click 157 106
+key 1073741906 0
+key 1073741903 0
+click 184 262
+click 120 304
+key 27 0
+key 8 0
+key 1073741903 64
+key 1073741901 0
+click 85 2
+wheel 0 323 374
+key 1073741898 0
+letter 32
+click 206 361
+letter 97
+key 1073741901 256
+click 204 67
+key 1073741904 1
+letter 58
+key 1073741904 0
+letter 98
+key 13 256
+key 27 0
+wheel 3 157 163
+size 476 565
+wheel 0 326 176
+wheel -1 108 327
+key 9 0
+key 127 0
+letter 121
+click 153 149
+click 233 259
+letter 121
+key 13 0
+click 226 338
+letter 57
+click 258 79
+click 142 107
+click 78 294
+key 9 256
+size 844 517
+key 1073741905 0
+click 147 288
+size 647 439
+letter 116
+key 1073741905 0
+click 208 59
+click 207 227
+click 42 223
+key 1073741905 256
+key 1073741906 0
+letter 116
+letter 110
+click 104 121
+click 79 123
+letter 52
+key 9 0
+key 127 1
+wheel -2 67 173
+click 99 293
+click 179 240
+key 1073741901 0
+key 127 256
+click 133 293
+key 1073741903 1
+click 255 172
+key 1073741905 1
+key 1073741906 0
+click 49 144
+key 8 0
+letter 46
+key 127 0
+click 36 193
+key 1073741905 256
+wheel -1 91 236
+key 8 0
+letter 34
+letter 123
+letter 54
+letter 32
+click 156 299
+key 13 0
+click 172 19
+key 1073741906 256
+size 606 302
+key 127 256
+letter 52
+click 258 103
+key 27 1
+click 68 141
+size 631 663
+key 1073741905 0
+click 191 301
+click 31 19
+key 1073741898 0
+wheel -1 399 379
+click 41 121
+key 13 256
+key 1073741898 0
+wheel 1 17 363
+letter 48
+key 8 0
+key 1073741898 1
+key 1073741905 256
+size 380 259
+key 1073741905 0
+key 1073741903 256
+click 40 167
+letter 54
+key 1073741898 64
+click 109 131
+letter 120
+click 22 253
+key 1073741903 0
+letter 57
+wheel -1 26 335
+key 1073741906 0
+letter 49
+key 1073741903 64
+key 127 0
+key 1073741904 0
+key 127 256
+click 135 255
+letter 98
+click 257 139
+click 125 342
+key 1073741904 64
+key 1073741898 1
+key 1073741901 64
+key 1073741898 0
+size 645 681
+wheel 1 215 334
+key 8 0
+click 39 102
+letter 58
+click 82 192
+letter 34
+letter 54
+key 1073741901 0
+click 19 72
+click 20 42
+click 169 11
+key 127 0
+wheel 1 357 149
+letter 49
+click 71 16
+letter 102
+key 1073741901 0
+click 70 212
+click 182 35
+click 53 76
+letter 102
+wheel 2 148 84
+letter 45
+click 114 46
+wheel -2 132 4
+letter 50
+letter 44
+letter 32
+click 130 259
+letter 102
+key 127 0
+letter 91
+click 56 323

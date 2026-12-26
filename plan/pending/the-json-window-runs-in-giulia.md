@@ -97,7 +97,8 @@ numbers, size, compilation speed, peak memory in compile, runtime, running speed
   atomic values).
   *Done when* 1,000 random keys, clicks, turns of the wheel and new sizes give the same document and the same pixels as
   in Julia. After that, a real window opens on the desktop, but only with the word of the user.
-- [ ] **Step 6: the JSON editor as an executable.** *Needs step 5.* It starts only with the word of the user.
+- [ ] **Step 6: the JSON editor as an executable.** *Needs step 5.* The user approved its start on 2026-12-26 at 01:37, with no real window: "yes, I approve all
+  of them for this night". The same answer approves the land and the push of the branch when all checks pass.
   `giulia build` makes one file from the converted editor of step 5, with no new function: the file opens the JSON example of step 5.
   The fonts come with the file, so it finds them on another computer too.
   *Done when* the random keys, clicks and new sizes of step 5 give the same document and the same pixels in the executable as in Julia. A
