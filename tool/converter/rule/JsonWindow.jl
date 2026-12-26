@@ -14,7 +14,7 @@ using ProjecturedJSON.JsonModule: JsonArray, JsonBool, JsonInsertion, JsonNull, 
 using ProjecturedKernel.BackendModule: quit_backend!, wait_for_input
 using ProjecturedKernel.DocumentModule: get_wrapped_document
 using ProjecturedKernel.EditorModule: Editor, build_editor, run_measured_frame!
-using ProjecturedSDL.SdlModule: SdlBackend
+using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources
 using SimpleDirectMediaLayer.LibSDL2
 
 const EXAMPLE_FOLDER = joinpath(@__DIR__, "..", "..", "..", "example", "domain", "json")
@@ -78,7 +78,7 @@ function push_input_line(editor::Editor, line::String)
     words = split(line, ' ')
     kind = words[1]
     numbers = [parse(Int, words[place]) for place in 2:length(words)]
-    window = only(values(editor.backend.windows))
+    window = only(values(editor.backend.windows))::SdlWindowResources
     if kind == "click"
         push_button(window.sdl_id, true, numbers[1], numbers[2])
         push_button(window.sdl_id, false, numbers[1], numbers[2])
@@ -114,7 +114,7 @@ find_json_document(editor::Editor) = get_wrapped_document(editor.document).windo
 
 "The bytes of the window, four for each pixel."
 function read_window_pixels(editor::Editor)
-    renderer = only(values(editor.backend.windows)).renderer
+    renderer = (only(values(editor.backend.windows))::SdlWindowResources).renderer
     width, height = Ref{Cint}(0), Ref{Cint}(0)
     SDL_GetRendererOutputSize(renderer, width, height)
     bytes = [0x00 for _ in 1:4*Int(width[])*Int(height[])]
