@@ -421,6 +421,27 @@ text, and tests must reach it. Four commits fit:
 The largest one has 158 lines. No commit near 300 lines fits: git can not take it back, or its state before has a table in a constant, which Giulia does not take, or its methods are
 not in the text. The mistake is a call with a wrong argument, and the rounds are small changes that keep each result. The patches stand in `tool/converter/measure/cycle`.
 
+**Cycle A with the same text in both languages**, one time each on 2026-12-26 between 06:47 and 07:00, 8 processors, 12 GB, beside other work. "Next" is 72a6dff01, which is not on `main`.
+
+| Part | selection: Giulia main | next | Julia | cell: Giulia main | next | Julia |
+|---|---|---|---|---|---|---|
+| **the whole cycle** | **11.8 s** | **10.2 s** | **54.4 s** | **23.0 s** | **13.0 s** | **63.9 s** |
+| processor time | 13.4 s | 11.7 s | 97.1 s | 24.2 s | 14.2 s | 107 s |
+| a new place | 4 ms | 5 ms | 7 ms | 4 ms | 3 ms | 5 ms |
+| the mistake, until its error is there | 2.5 s | 3.2 s | 3.3 s | **17.0 s** | **7.8 s** | 6.8 s |
+| the repaired change, until its tests have a result | 5.8 s | 3.7 s | 12.6 s | 2.9 s | 2.0 s | 13.7 s |
+| the three rounds | 1.5, 0.7, 0.8 s | 1.5, 0.6, 0.8 s | 10.4, 10.6, 12.3 s | 1.1, 0.6, 0.8 s | 1.2, 0.6, 0.8 s | 16.9, 12.5, 11.3 s |
+| all tests at the end | 0.5 s | 0.6 s | 5.2 s | 0.5 s | 0.6 s | 2.7 s |
+| the largest memory | 2,646 MB | 3,041 MB | 1,075 MB | 2,592 MB | 2,286 MB | 1,102 MB |
+
+- **The factor of the whole cycle**, `main` divided by Julia, is 0.22 for `selection` and 0.36 for `cell`. The next entry has 0.19 and 0.20. The proposal of 0.1 does not hold.
+- **The first edit in a new branch is the slow part.** For `cell`, Giulia is slower there than Julia. The edit is one `set` with 12 definitions, two of them structs, and one `delete`. The rounds behind it hold 0.1.
+  "Giulia cells test" found one cause: a new branch has no process that holds its program, so its first edit reads the program again. A repair is in work.
+- **The memory at rest**, before the first edit, is 1.5 GB on `main`, and nearly all of it belongs to the process that holds the program.
+- **The two languages stop at the mistake in another way.** Giulia names the call that has no method, before a test runs. In Julia the compile ahead runs the program and stops at the call.
+- **The times come from a run of their own.** A read of the memory stops a process for a moment. So Giulia does the cycle two times in new stores, one time for the memory and one time for the times. In Julia the read comes five
+  times in a second. An earlier run with 50 reads in a second gave the same times: 11.6 s and 54.9 s for `selection`.
+
 **Cycle A in Julia with the original packages**, "Julia as a person uses it today", one time each on 2026-12-26:
 
 | Part | selection | cell | template | projection |
@@ -439,7 +460,6 @@ not in the text. The mistake is a call with a wrong argument, and the rounds are
   of this repository works in the same way: a place of the whole editor needed 0.5 s and 184 MB.
 - **The mistake stops the compile.** The compile ahead of the package runs the program, so the error comes before a test starts. A mistake in a method that neither the program nor a test uses
   gives no error in Julia.
-- **The converted text** in Julia needs one text for each state. An estimate for the whole cycle is 55 to 60 s, from the rows of section 10. It is not measured.
 
 **Cycle B: four agents at the same time** with 16 processors together, each with another one of the four changes. Its numbers are the time until the last one is done, the largest memory and the
 disk. In Julia each agent has its own place. In Giulia all four work in one store.
