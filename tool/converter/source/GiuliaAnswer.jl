@@ -271,9 +271,17 @@ function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refuse
     circles = Dict(definitions[index].thing => first(messages[index]) for index in refused if find_message_kind(first(messages[index])) === :result_type)
     for index in sent
         thing = definitions[index].thing
-        haskey(circles, thing) && any(need -> need.thing == thing, definitions[index].needs) && write_other_form!(program, index, circles[thing]) && push!(changed, index)
+        haskey(circles, thing) && calls_own_function(definitions[index]) && write_other_form!(program, index, circles[thing]) && push!(changed, index)
     end
     return changed
+end
+
+"Whether a method calls the function that it belongs to. The needs name only the functions of the program, so the code says it for a function of a library, such as `==`."
+function calls_own_function(converted::ConvertedDefinition)
+    thing, form = converted.thing, converted.definition.form
+    any(need -> need.thing == thing, converted.needs) && return true
+    names_function(part) = part === thing[2] || part isa GlobalRef && part.name === thing[2]
+    return converted.definition.kind === :method && form isa Expr && has_part(names_function, form.args[end])
 end
 
 """

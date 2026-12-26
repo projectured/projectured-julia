@@ -65,6 +65,18 @@ function test_process_state()
         @test ForeignProgram.is_same_key_list() && ForeignProgram.get_corner_key(6) == "right 2"
     end
 
+    @testset "a list that the program fills" begin
+        empty!(ForeignProgram.CORNER_VISITS)
+        @test ForeignProgram.visit_corner!(1) == 1 && ForeignProgram.visit_corner!(3) == 2
+        ForeignProgram.rename_visit!(2, "the last one")
+        @test ForeignProgram.CORNER_VISITS == ["corner top", "the last one"]
+    end
+
+    @testset "the same list in another test" begin
+        empty!(ForeignProgram.CORNER_VISITS)
+        @test ForeignProgram.visit_corner!(2) == 1 && ForeignProgram.CORNER_VISITS == ["corner left"]
+    end
+
     @testset "questions to Julia" begin
         @test ForeignProgram.measure_work(() -> 3) === (3, true, nothing) && !ForeignProgram.is_compiling()
         @test ForeignProgram.name_system() == "Linux"

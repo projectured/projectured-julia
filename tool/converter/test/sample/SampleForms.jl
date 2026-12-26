@@ -729,6 +729,12 @@ function add_work!(line::WorkLine, number::Int)
     return Threads.atomic_xchg!(line.has_work, true)
 end
 
+"Add to the state, and give the state before."
+change_state!(line::WorkLine, step::Int) = Threads.atomic_add!(line.state, step)
+
+"The threads of a group, without the one of the caller."
+find_other_threads(pool::Symbol) = [thread for thread in Threads.threadpooltids(pool) if thread != Threads.threadid()]
+
 "Take the numbers that wait. Only the first call with a state of 0 starts."
 function do_work!(line::WorkLine)
     Threads.atomic_cas!(line.state, 0, 1) == 0 || return Int[]
@@ -994,6 +1000,15 @@ struct FieldName
     text::Any
 end
 is_blank_part(letters::Vector{Char}, first::Int, last::Int) = all(isspace, @view letters[first:last])
+
+"The names at these places, in the order of the places."
+take_names(names::Vector{String}, places::Vector{Int}) = names[places]
+
+"The number with this count of digits."
+round_number(number::Float64; digits::Integer = 1) = round(number; digits)
+
+"The names from `first` to `last` as one text."
+join_part(names::Vector{String}, first::Int, last::Int) = join(@view(names[first:last]), ' ')
 drop_up_to(items::Vector{String}, first) = items[(first + 1):end]
 function write_marked(io::IO, text::String)
     write(io, "<", text, ">")
@@ -1429,6 +1444,17 @@ write_field!(value, name, part) = setproperty!(value, name, part)
 "The order of two tuples whose types are not equal."
 is_rank_after(size, name, other) = (size, name) > other
 
+"A struct with an order of its own, which compares two tuples."
+struct ReleaseMonth
+    year::Int
+    month::Int
+end
+
+Base.isless(a::ReleaseMonth, b::ReleaseMonth) = isless((a.year, a.month), (b.year, b.month))
+
+"Whether the first release comes before the second one."
+is_released_before(one::ReleaseMonth, other::ReleaseMonth) = isless(one, other)
+
 "The count of the new array has an open type."
 function list_open_items(items)
     result = Vector{Any}(undef, length(items))
@@ -1595,6 +1621,11 @@ function read_point_text(text::String)
     return (number, names, Symbol(parts[2]), Label(1, parts[2]), isempty(parts[2]))
 end
 
+function find_last_word(text::String)
+    word = isempty(text) ? "" : last(split(text, ' '))
+    return word * "."
+end
+
 function find_first_word(text::String)::String
     parts = split(text, ' ')
     return parts[1]
@@ -1611,6 +1642,46 @@ copy_side_name!(names::Vector{SideName}, place::Int) = (push!(names, SIDE_NAMES[
 add_side_name!(name::String) = (push!(SIDE_NAMES, SideName(name, 3)); nothing)
 drop_side_names!(name::String) = filter!(side -> side.name != name, SIDE_NAMES)
 change_side_name!(name::String) = (SIDE_NAMES[1] = SideName(name, 1); nothing)
+
+"The only method of this function throws, and two functions use its value. Another program can add a method that gives one."
+find_marker(kind, item) = error("no marker for ", kind)
+function use_marker(kind, item, limit::Int)
+    limit > 1 && return item
+    marker = find_marker(kind, item)
+    return marker === nothing ? item : marker
+end
+name_marker(kind) = string("the marker ", find_marker(kind, 1))
+
+"The names of the fields have an open type."
+function count_set_fields(value, names)
+    count = 0
+    for name in names
+        isdefined(value, name) && (count += 1)
+    end
+    return count
+end
+
+"A task that can be missing. `fetch` gives `nothing` back, and `wait` has no method for it."
+struct LateWork
+    task::Union{Nothing, Task}
+end
+fetch_work(work::LateWork) = fetch(work.task)
+finish_work(work::LateWork) = (wait(work.task); istaskdone(work.task::Task))
+
+"Lists of literals whose types have no common concrete type."
+list_mixed_literals() = (["cut it", nothing, "sort"], [1, "a"], [:a, nothing])
+
+"A search with a test, or with a text or a regular expression. Giulia has no regular expression."
+count_matches(items::Vector{String}, test) = count(test, items)
+count_matches(items::Vector{String}, query::Union{AbstractString, Regex}) = count_matches(items, item -> occursin(query, item))
+"Without `Regex`, the second method would have the signature of the first one."
+describe_query(query::AbstractString) = string("the text ", query)
+describe_query(query::Union{AbstractString, Regex}) = "a regular expression"
+is_expression(query::Union{AbstractString, Regex}) = query isa Regex
+
+"Julia knows that each value of these rules is a text. The first rule has a condition."
+join_long_names(names::Vector{String}, least::Int) = string(join((name for name in names if length(name) >= least), "+"), " ", join((string(name, "!") for name in names), ", "))
+find_long_name(names::Vector{String}, least::Int) = only(name for name in names if length(name) >= least)
 
 "An operator that a library can have as a function with methods."
 join_rules(outer, inner) = outer ∘ inner

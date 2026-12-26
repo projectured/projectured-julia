@@ -7,6 +7,9 @@
 # `NAMES()` gives this value, and computes a new one when there is none. Each test that can reach the constant runs in
 # `with(NAMES_AT_START => NAMES()) do`, as for the constants of `ChangingConstant.jl`. The start function of a
 # program does the same.
+#
+# The value can also be a list that the tests fill, as in `const STEPS = String[]`. Each test starts with a new list, so
+# it does not see what a test before it wrote. A change in a run without this `with` changes a value that nothing keeps.
 
 "The name of the scoped value that holds the value of the constant `name`."
 get_start_name(name::Symbol) = Symbol(name, "_AT_START")

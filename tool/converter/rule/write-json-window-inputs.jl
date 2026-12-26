@@ -17,11 +17,24 @@ const STATE = Ref(2027)
 draw_number!(limit::Int) = (STATE[] = (STATE[] * 1103515245 + 12345) % 2147483648; (STATE[] >> 8) % limit)
 draw_item!(items) = items[1 + draw_number!(length(items))]
 
+# The place of the last click. Two clicks at one place within 0.3 s are a double click, so a slow computer would give another picture than a fast one.
+const LAST_CLICK = Ref((-100, -100))
+
+"The place of the next click, at least 10 pixels from the last one."
+function draw_click_place!()
+    x, y = draw_number!(260), draw_number!(380)
+    if abs(x - LAST_CLICK[][1]) < 10 && abs(y - LAST_CLICK[][2]) < 10
+        x = x < 130 ? x + 20 : x - 20
+    end
+    LAST_CLICK[] = (x, y)
+    return (x, y)
+end
+
 function make_input_line()
     kind = draw_number!(100)
     kind < 20 && return string("letter ", Int(draw_item!(LETTERS)))
     kind < 60 && return string("key ", draw_item!(KEYS)[2], " ", draw_item!(MODIFIERS))
-    kind < 90 && return string("click ", draw_number!(260), " ", draw_number!(380))
+    kind < 90 && return string("click ", join(draw_click_place!(), " "))
     kind < 97 && return string("wheel ", draw_number!(7) - 3, " ", draw_number!(400), " ", draw_number!(400))
     return string("size ", 300 + draw_number!(600), " ", 200 + draw_number!(500))
 end

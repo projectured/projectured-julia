@@ -190,6 +190,17 @@ function write_library_value!(c::Conversion, meaning::Meaning)
     return make_plain_name(meaning.thing[2])
 end
 
+"""
+The type that the first value of a call of the function `value` gets, because a message of Giulia says that the value can be `nothing`
+too, or `nothing` without such a message. Julia throws for `nothing` when the function has no method for it, and so does the written type.
+"""
+function find_present_type(c::Conversion, value, name::Symbol)
+    forms = filter(!isnothing, [match(PRESENT_FORM, string(form)) for form in c.forms])
+    place = findfirst(form -> form[2] == string(name), forms)
+    (place === nothing || Base.invokelatest(hasmethod, value, Tuple{Nothing})) && return nothing
+    return find_julia_type(c.names, forms[place][1])
+end
+
 add_library_reason!(c::Conversion, thing::Thing) =
     (kind = get(FUNCTION_REASONS, thing[2], :library_function); add_reason!(c, kind, get_label(thing)))
 
@@ -199,9 +210,12 @@ function find_open_parse(c::Conversion, value, type)
     return has_support(c, name) ? name : nothing
 end
 
-"Whether the arguments of `round` are a keyword `digits`, which the parser puts first, and one value."
-is_digits_option(arguments) = get_head(arguments[1]) === :parameters && length(arguments[1].args) == 1 &&
-    get_head(arguments[1].args[1]) === :kw && arguments[1].args[1].args[1] === :digits && !(get_head(arguments[2]) in (:kw, :...))
+"The value of the keyword `digits` in the call `round(value; digits = 2)` or `round(value; digits)`, or `nothing` for another call. The parser puts the keyword first."
+function find_digits_option(arguments)
+    get_head(arguments[1]) === :parameters && length(arguments[1].args) == 1 && !(get_head(arguments[2]) in (:kw, :...)) || return nothing
+    option = arguments[1].args[1]
+    return option === :digits ? option : get_head(option) === :kw && option.args[1] === :digits ? option.args[2] : nothing
+end
 
 """
 The number, the base and the count of digits of `string(number; base = 16, pad = 2)`, or `nothing` for another call. The
@@ -389,6 +403,9 @@ function write_index!(c::Conversion, x::Expr)
     # The lines stand in front of the statement, where `end` means nothing.
     isempty(lines) || !any(index -> mentions_name(index, (:end,)), indices) || add_reason!(c, :end_in_index)
     append!(c.lines, lines)
+    if length(texts) == 2 && has_support(c, "get_items_at") && !mentions_name(indices[1], (:end, :begin)) && make_places_form(texts[2]) in c.forms
+        return string("get_items_at(", texts[1], ", ", texts[2], ")")
+    end
     return string(texts[1], "[", join(texts[2:end], ", "), "]")
 end
 
@@ -426,9 +443,23 @@ The list `[first, last]`. A variable that a closure can change has an open type 
 list gets the type of its values when the program runs.
 """
 function write_list!(c::Conversion, items)
+    type = find_literal_type(c, items)
+    type === nothing || return string(write_type_value!(c, type), "[", join(write_elements!(c, items), ", "), "]")
     has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
     is_open = :open_list in c.forms && all(item -> item isa Symbol && haskey(c.locals, item), items) && has_support(c, "make_value_list")
     return string(is_open ? "make_value_list(Any[" : "[", join(write_elements!(c, items), ", "), is_open ? "])" : "]")
+end
+
+"""
+The type that Julia gives the elements of a list of literals with more than one type, such as `Union{Nothing,String}` for
+`["a", nothing]`. The result is `nothing` for each other list, and for a list whose literals become one kind of numbers.
+"""
+function find_literal_type(c::Conversion, items)
+    is_nothing(item) = item === nothing || has_meaning(c, item, nothing)
+    all(item -> item isa Union{Number, String, Char} || item isa QuoteNode && item.value isa Symbol || is_nothing(item), items) || return nothing
+    values = Any[is_nothing(item) ? nothing : item isa QuoteNode ? item.value : item for item in items]
+    type = eltype([values...])
+    return isempty(items) || isconcretetype(type) ? nothing : type
 end
 
 """
@@ -522,9 +553,16 @@ end
 The code `String(x)` for a value `x` that a message of Giulia named at the place `place`, or `x` for each other value. Julia changes a part
 of a text into a `String` at a place such as `tryparse(Int, strip(text))` and `lines[1] = strip(text)`, and Giulia does not. The message
 gives a variable and a call their name, and it calls a part such as `parts[1]` "the value". [`make_text_form`](@ref) has the places.
+For a conditional, the message names the value of one of its branches.
 """
 function make_whole_text(c::Conversion, x, place)
     head = get_head(x)
+    if head in (:if, :elseif, :block) && !isempty(x.args)
+        # The values of a conditional stand behind its condition, and the value of a block is its last part.
+        first_place = head === :block ? lastindex(x.args) : 2
+        parts = Any[index < first_place ? part : make_whole_text(c, part, place) for (index, part) in enumerate(x.args)]
+        return all(((old, new),) -> old === new, zip(x.args, parts)) ? x : Expr(head, parts...)
+    end
     meaning = head === :call ? find_global(c, x.args[1]) : nothing
     name = x isa Symbol ? get(c.locals, x, "") : head in (:ref, :.) ? "the value" : meaning === nothing ? "" :
         is_own_thing(c.names, meaning.thing) ? get_name(c.names, meaning.thing) : string(meaning.thing[2])
@@ -544,12 +582,13 @@ end
 
 """
 Refuse a change of the place `x`, such as `TABLE`, `TABLE[1]` or `TABLE[1].name`, when `TABLE` is a constant that is a function in
-Giulia. Each use of such a constant makes a new value, so the change has no effect there.
+Giulia. Each use of such a constant makes a new value, so the change has no effect there. A constant that the start
+computes has one value during a run, so its change stays.
 """
 function check_changed_place!(c::Conversion, x)
     meaning = find_global(c, x)
     if meaning !== nothing
-        meaning.thing in c.names.computed_constants && add_reason!(c, :changed_constant, meaning.thing[2])
+        meaning.thing in c.names.computed_constants && !(meaning.thing in c.names.rules.start_constants) && add_reason!(c, :changed_constant, meaning.thing[2])
     elseif get_head(x) in (:ref, :.)
         check_changed_place!(c, x.args[1])
     end
@@ -624,6 +663,13 @@ function make_first_something(c::Conversion, arguments)
         Expr(:if, Expr(:call, :(===), variable, nothing), make_first_something(c, arguments[2:end]), something_call(variable)))
 end
 
+"The code of `@elapsed code`: the code between two questions for the time. The value is a number of seconds."
+function make_timed_code(c::Conversion, code)
+    start = make_variable!(c)
+    nanoseconds = Expr(:call, GlobalRef(Base, :-), Expr(:call, GlobalRef(Base, :time_ns)), start)
+    return Expr(:block, Expr(:(=), start, Expr(:call, GlobalRef(Base, :time_ns))), code, Expr(:call, GlobalRef(Base, :/), Expr(:call, GlobalRef(Core, :Float64), nanoseconds), 1.0e9))
+end
+
 function write_call!(c::Conversion, x::Expr)::String
     callee = x.args[1]
     arguments = Any[argument for argument in x.args[2:end] if !(argument isa LineNumberNode)]
@@ -644,6 +690,7 @@ function write_call!(c::Conversion, x::Expr)::String
             return write_assertion!(c, arguments[1], length(arguments) == 2 ? arguments[2] : nothing)
         end
         callee.name === Symbol("@something") && !isempty(arguments) && return write_value!(c, make_first_something(c, arguments))
+        callee.name === Symbol("@elapsed") && length(arguments) == 1 && return write_value!(c, make_timed_code(c, arguments[1]))
         callee.name in LOG_MACROS && return "nothing"
         kind = get(MACRO_REASONS, callee.name, :library_macro)
         add_reason!(c, kind, callee.name)
@@ -992,7 +1039,8 @@ is_simple_generator(x) = get_head(x) === :generator && length(x.args) == 2 && ge
 
 "The rule in a `join(value for item in items, \", \")` as a list of texts, as `join` prints each value. The type of the values is then no question."
 function write_joined_texts(c::Conversion, x)
-    get_head(x) === :generator && find_element_type(c.names, x) !== String || return x
+    get_head(x) === :generator || return x
+    find_element_type(c.names, x) === String && return Expr(:hidden_list, Expr(:comprehension, x))
     return Expr(:typed_comprehension, GlobalRef(Core, :String), Expr(:generator, Expr(:call, GlobalRef(Base, :string), x.args[1]), x.args[2:end]...))
 end
 
@@ -1046,13 +1094,22 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         left, right = map(part -> write_plain_type!(c, part.args[2]), arguments)
         return string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")")
     end
+    if c.names.rules.has_one_thread && value === Threads.threadid && isempty(arguments)
+        return "1"
+    elseif c.names.rules.has_one_thread && value === Threads.threadpooltids && length(arguments) == 1 && !has_splat && has_support(c, "get_pool_threads")
+        return write_value!(c, Expr(:support, "get_pool_threads", arguments[1]))
+    end
     answer = find_process_answer(c, value, arguments)
     if answer !== nothing
         return answer
     elseif is_library_question(value, thing) && isempty(arguments)
         return string(Base.invokelatest(value))
-    elseif value === round && length(arguments) == 2 && has_support(c, "round_to_digits") && is_digits_option(arguments)
-        return write_value!(c, Expr(:support, "round_to_digits", arguments[2], arguments[1].args[1].args[2]))
+    elseif value === round && length(arguments) == 2 && has_support(c, "round_to_digits") && find_digits_option(arguments) !== nothing
+        return write_value!(c, Expr(:support, "round_to_digits", arguments[2], find_digits_option(arguments)))
+    elseif value === fetch && length(arguments) == 1 && !has_splat && make_present_form("Task", "fetch") in c.forms && has_support(c, "fetch_value")
+        return write_value!(c, Expr(:support, "fetch_value", arguments[1]))
+    elseif !has_splat && !isempty(arguments) && get_head(arguments[1]) !== :(::) && (type = find_present_type(c, value, thing[2])) !== nothing
+        return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), Expr(:(::), arguments[1], type), arguments[2:end]...))
     elseif value === nameof && :open_name in c.forms && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
         return write_value!(c, Expr(:support, "get_name_of", arguments[1]))
     elseif value === string && has_support(c, "write_in_base") && (number = find_number_options(arguments)) !== nothing
@@ -1087,11 +1144,14 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         # `a > b` is `b < a`, and `a` has its value first.
         left = gensym("left")
         return write_value!(c, Expr(:let, Expr(:(=), left, arguments[1]), Expr(:block, Expr(:support, "is_before", arguments[2], left))))
+    elseif value === isless && length(arguments) == 2 && all(argument -> get_head(argument) === :tuple, arguments) && takes_values(c, (:Base, :cmp), 2)
+        # `isless` of Giulia compares numbers and characters, and its `cmp` compares any two values in the same order.
+        return string("(", write_value!(c, Expr(:call, GlobalRef(Base, :cmp), arguments...)), " < 0)")
     elseif value === (^) && length(arguments) == 2 && !has_splat && (arguments[1] isa Char || gives_text(c, arguments[1]))
         return write_value!(c, Expr(:call, GlobalRef(Base, :repeat), arguments...))
     elseif value === (^) && :open_product in c.forms && length(arguments) == 2 && !has_splat
         return write_value!(c, Expr(:support, "raise_or_repeat", arguments...))
-    elseif value in (getproperty, getfield, hasfield, setproperty!) && :exact_field_name in c.forms && length(arguments) == (value === setproperty! ? 3 : 2) && !has_splat && !(arguments[2] isa Union{QuoteNode, Int}) && get_head(arguments[2]) !== :(::)
+    elseif value in (getproperty, getfield, hasfield, isdefined, setproperty!) && :exact_field_name in c.forms && length(arguments) == (value === setproperty! ? 3 : 2) && !has_splat && !(arguments[2] isa Union{QuoteNode, Int}) && get_head(arguments[2]) !== :(::)
         return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:(::), arguments[2], GlobalRef(Core, :Symbol)), arguments[3:end]...))
     elseif value === (*) && :open_product in c.forms && length(arguments) >= 2 && !has_splat && !any(argument -> gives_text(c, argument), arguments)
         return write_value!(c, foldl((left, right) -> Expr(:support, "multiply_or_join", left, right), arguments))

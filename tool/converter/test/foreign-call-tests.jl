@@ -103,6 +103,11 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test !is_accepted(find_foreign(:CORNER_KEYS)) && find_foreign(:CORNER_KEYS_AT_START).text == "const CORNER_KEYS_AT_START = ScopedValue{Union{Nothing,FixedList{String}}}(nothing)"
         @test startswith(find_foreign(:test_process_state_constants_that_the_start_computes, FOREIGN_PART).text, "function test_process_state_constants_that_the_start_computes()\n    return with(CORNER_KEYS_AT_START => CORNER_KEYS(), $scope")
         @test !occursin("with(", find_foreign(:start_labels).text)          # only a part has a start function
+        # The program changes this list. The guard for a changed constant does not hold for it, and each test starts with a new one.
+        @test find_foreign(:CORNER_VISITS_AT_START).text == "const CORNER_VISITS_AT_START = ScopedValue{Union{Nothing,Vector{String}}}(nothing)"
+        @test !any(reason -> reason.kind === :changed_constant, keys(find_foreign(:visit_corner!).reasons)) && isempty(find_foreign(:rename_visit!).reasons)
+        # The small library has no `empty!`, so this test has no text without Giulia.
+        isempty(ARGS) || @test occursin("CORNER_VISITS_AT_START => CORNER_VISITS()) do\n", find_foreign(:test_process_state_a_list_that_the_program_fills, FOREIGN_PART).text)
     end
 
     @testset "constants with the value of Julia" begin
@@ -176,7 +181,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             @test all(test -> test.julia == "passed", record.tests)
             @test occursin("So 2 lines such as `@warn` in 2 accepted definitions write nothing.", read(joinpath(folder, "report.md"), String))
             @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", read(joinpath(folder, "report-calls.md"), String))
-            @test counts.tests == counts.same == 17 && counts.checks == counts.same_checks == 49
+            @test counts.tests == counts.same == 19 && counts.checks == counts.same_checks == 52
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end
