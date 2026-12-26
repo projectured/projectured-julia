@@ -2099,12 +2099,46 @@ Now it does, and the method gets `String(first(split(text, '\n')))`. No test run
 | the same, and the branch after it, in which 30 functions of the library take a part of a text | 28,247 |
 | the same, and `computed-names`, a tuple whose names only the run knows | 28,614 |
 
-The branch after `small-functions` has a reason. The new `strip` gives a part of a text, as in Julia, and `startswith`, `lowercase` and 28 other functions of the library refuse this part. 31 definitions of the editor have such a use, by a search of
-their texts. So the fixed commit of Giulia (`tool/converter/giulia-commit`) must move past `small-functions` only together with that branch, `parts-of-texts`. Until then, the converter has a `strip` of its own, which gives a `String`.
+The branch after `small-functions` has a reason. The new `strip` gives a part of a text, as in Julia, and `startswith`, `lowercase` and 28 other functions of the library refused this part. 31 definitions of the editor have such a use, by a search of
+their texts. So the fixed commit moved past `small-functions` together with `parts-of-texts`.
 
-**The next move of the fixed commit** goes to the first commit of the `main` of Giulia that has `small-functions`, `parts-of-texts` and `libraries-beside-executable`. The JSON editor needs the third one for the folder of its libraries. When `computed-names`
-is there too, the same step brings its rule, because the forms of the converter must fit the fixed commit. After the move, one run gives the whole editor to Giulia in six or seven rounds, and its count replaces the numbers of the graph. The job needs at most 10 GB and
-about 30 minutes on one core. Giulia repaired fault 188 in its commit 29b22f797, so one store can take all rounds: three `set` requests of the whole program needed 251 s, 88 s and 33 s there.
+**The fixed commit of Giulia is 19dfe50c1** (2026-12-26). It has `small-functions`, `parts-of-texts` and `libraries-beside-executable`, which the JSON editor needs for the folder of its libraries, and the repair of fault 188. The library now has 20 functions of the support files, so the
+converter leaves its own ones out. The next move of the commit brings the rule for `computed-names`, when that branch is on `main` of Giulia.
+
+### The second count
+
+**The whole editor with Giulia 19dfe50c1** (2026-12-26, the rules of the converter up to a2258c3e3, seven rounds, each in a new store). The last round changed no form.
+
+| | First count | Second count |
+|---|---:|---:|
+| Definitions that Giulia gets | 36,356 | 36,618 |
+| Definitions with no text | 1,739 | 1,383 |
+| Definitions with an error of Giulia | 1,158 | 928 |
+| Both together, each one time | 2,893 | 2,307 |
+| Methods that can run when one method is enough for a call that selects at run time | 27,765 | 28,349 |
+| Definitions that can run by the strict rule of Giulia | 14,119 | 14,108 |
+
+- **512 definitions are better.** The functions for texts stopped 230 definitions and stop 83 now, the functions for lists 231 and 147. These numbers count each name one time, so the next table has a few more.
+- **Four causes have no definition now**: a constant with fixed documents (60 before), `invoke` (36), `!isempty` (17), and a keyword with a type that gets a value of an open type (16).
+- **Ten definitions have an error that they did not have before.** Six are a circle of the methods of `MarkdownHeading`. The converter writes their result types in one round since 2d937e0b3, which came after this count. Three call a function that has no text.
+  The last one calls `last(list, count::Integer)`.
+- **The strict rule shows no progress.** A call that can select a method with an error stops its function, and a few such calls stop most of the editor. So this number stays until the last of these errors goes.
+- The graph said 28,247 for these two branches of Giulia. The count with Giulia gives 102 more. It also has the rules for the tests of the kernel, which the graph did not have.
+
+**The next causes in the order**, each with the methods that it frees at its place:
+
+| | Cause | Next | Definitions |
+|---:|---|---:|---:|
+| 1 | a tuple with a name that only the run knows (`computed-names`) | 380 | 8 |
+| 2 | code of Julia as a value | 288 | 299 |
+| 3 | programs of the system, their streams and the environment | 197 | 146 |
+| 4 | functions for lists | 195 | 149 |
+| 5 | regular expressions | 180 | 143 |
+| 6 | functions for texts | 148 | 86 |
+| 7 | functions for numbers | 168 | 58 |
+| 8 | matrices and own types of arrays | 236 | 48 |
+
+The job needed 40 minutes on one core beside other work, and 8.9 GB at most.
 
 **The memory of the rounds, for fault 188.** Each round gave the whole program to a new store with one `set`. The process of Giulia had 2,790, 2,876, 2,904 and 2,868 MB at the end of rounds 2 to 5.
 The converter had 4.1 to 4.2 GB, so both together need a job of 10 GB.
