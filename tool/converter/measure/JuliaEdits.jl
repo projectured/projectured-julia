@@ -33,10 +33,14 @@ function make_edits(program::JuliaProgram)
             SourceEdit(EDIT_NAMES.field, [make_field_change(key_press), make_change(key_press, HOST_CALL, EDITED_HOST_CALL),
                 make_change(joinpath(package, "EditorMeasure.jl"), HOST_CALL, EDITED_HOST_CALL)])]
     end
-    text = joinpath(package, "program.jl")
-    return [SourceEdit(EDIT_NAMES.small, [make_line_change(text, small_head, SMALL_EDIT_LINE)]),
-        SourceEdit(EDIT_NAMES.reached, [make_line_change(text, "function Base.getindex(c::ReactiveCell{T})::T where {T}", REACHED_EDIT_LINE)]),
-        SourceEdit(EDIT_NAMES.field, [make_field_change(text), make_change(text, HOST_CALL, EDITED_HOST_CALL; times = 2)])]
+    find_part(text) = only(filter(file -> contains(read(file, String), text), readdir(joinpath(package, "text"); join = true)))
+    reached_head, field_text = "function Base.getindex(c::ReactiveCell{T})::T where {T}", "mutable struct KeyPressHost\n"
+    call_files = filter(file -> contains(read(file, String), HOST_CALL), readdir(joinpath(package, "text"); join = true))
+    call_changes = [make_change(file, HOST_CALL, EDITED_HOST_CALL; times = count(HOST_CALL, read(file, String))) for file in call_files]
+    sum(change -> change.times, call_changes) == 2 || error("the text does not make the host of the key press at two places")
+    return [SourceEdit(EDIT_NAMES.small, [make_line_change(find_part(small_head * "\n"), small_head, SMALL_EDIT_LINE)]),
+        SourceEdit(EDIT_NAMES.reached, [make_line_change(find_part(reached_head * "\n"), reached_head, REACHED_EDIT_LINE)]),
+        SourceEdit(EDIT_NAMES.field, [make_field_change(find_part(field_text)); call_changes])]
 end
 
 "Put the edit with the number `number` into the source, run `action`, and put the source back."
@@ -81,7 +85,8 @@ const SESSION_CODE = """
     """
 
 """
-Give `action` an open session with Revise, as a function that waits for the edit that the command saved, and as the process id. `work` is `["key"]` for the
+Give `action` an open session with Revise: a function that waits for the edit that the command saved, the process id, and what the first edit of the session
+used. The first edit also compiles functions of Revise, so it has a row of its own. `work` is `["key"]` for the
 first draw and one key, `["tests"]` for all tests, or `["tests"]` with the names of some of them. The time starts when the file is saved.
 """
 function with_session(action, program::JuliaProgram, tools::JuliaTools, first_edit, work)
@@ -101,9 +106,9 @@ function with_session(action, program::JuliaProgram, tools::JuliaTools, first_ed
         length(words) == 3 || error("the session with Revise did not take the edit, see $(get_log_file(program))")
         return (seconds = parse(Float64, words[2]) / 1e9, total = (time_ns() - start) / 1e9, processor = read_processor_seconds(process_id) - before)
     end
-    # The first edit also compiles functions of Revise, so it does not count.
-    with_edit(revise_once, first_edit, 1000); revise_once()
-    answer = action(revise_once, process_id)
+    first_answer = with_edit(revise_once, first_edit, 1000)
+    revise_once()
+    answer = action(revise_once, process_id, first_answer)
     println(requests, "stop"); flush(requests)
     wait(process); close(requests); rm(request_path)
     return answer
@@ -117,8 +122,8 @@ measure_revisions(revise_once, edit::SourceEdit, counts, first_number) = map(1:c
 end
 
 "The rows of an open session with Revise. The session stays open for all edits, as a person works."
-measure_session(program::JuliaProgram, tools::JuliaTools, edits, label, counts) = with_session(program, tools, first(edits), ["key"]) do revise_once, process_id
-    rows = TableRow[]
+measure_session(program::JuliaProgram, tools::JuliaTools, edits, label, counts) = with_session(program, tools, first(edits), ["key"]) do revise_once, process_id, first_answer
+    rows = TableRow[MeasuredRow("Compile", "$(first(edits).name), the first edit of an open session, with the first draw and key behind it", "s", label, [first_answer.total])]
     for (index, edit) in enumerate(edits)
         found = measure_revisions(revise_once, edit, counts, 1000 + 100 * index)
         append!(rows, [MeasuredRow("Compile", "$(edit.name), open session, until the edit is in", "s", label, [answer.seconds for answer in found]),

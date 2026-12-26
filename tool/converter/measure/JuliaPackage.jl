@@ -26,6 +26,30 @@ get_log_file(program::JuliaProgram) = joinpath(program.folder, "log.txt")
 "The packages of the editor below JSON, with their folders."
 const EDITOR_PACKAGES = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedJSON", "ProjecturedPrecompile"]
 
+name_text_part(number::Integer) = joinpath("text", "part-$(lpad(number, 3, '0')).jl")
+
+"The lines of one file of the converted text in Julia. The packages of the editor have about as many in a file."
+const PART_LINES = 300
+
+"""
+Split the converted text into parts of about `PART_LINES` lines. The parts one after the other are the text, byte for byte, and each definition is whole. A
+person works with many files, and an open session reads a changed file as a whole, so one large file would make each change slow.
+"""
+function split_text(text::String)
+    parts, part_start, place, lines = SubString{String}[], 1, 1, 0
+    while place <= ncodeunits(text)
+        _, next = Meta.parse(text, place)
+        lines += count(==('\n'), SubString(text, place, prevind(text, next)))
+        place = next
+        if lines >= PART_LINES || place > ncodeunits(text)
+            push!(parts, SubString(text, part_start, prevind(text, place)))
+            part_start, lines = place, 0
+        end
+    end
+    join(parts) == text || error("the parts are not the converted text")
+    return parts
+end
+
 "Write the package of the program. An edit of the command changes only this copy, and never the checkout."
 function write_package!(program::JuliaProgram)
     package = get_package_folder(program)
@@ -56,9 +80,11 @@ function write_package!(program::JuliaProgram)
         body = "using ProjecturedKernel, ProjecturedPlatform, ProjecturedJSON\ninclude(\"EditorKeyPress.jl\")\ninclude(\"EditorMeasure.jl\")\nusing .EditorMeasure: run_editor_measure\n"
     else
         # Only Julia needs the files `head.jl` and `tail.jl`. Only Giulia needs `only-giulia.gl`: the functions that Julia has itself.
-        cp(get_text_file(program.text), joinpath(package, "src", "program.jl"))
         foreach(name -> cp(joinpath(program.text, name), joinpath(package, "src", name)), ["head.jl", "tail.jl"])
-        body = "include(\"head.jl\")\ninclude(\"program.jl\")\ninclude(\"tail.jl\")\n"
+        parts = split_text(read(get_text_file(program.text), String))
+        mkpath(joinpath(package, "src", "text"))
+        foreach(((number, part),) -> write(joinpath(package, "src", name_text_part(number)), part), enumerate(parts))
+        body = join("include(\"$name\")\n" for name in ["head.jl"; name_text_part.(eachindex(parts)); "tail.jl"])
     end
     write(joinpath(package, "src", "$PROGRAM_NAME.jl"), "module $PROGRAM_NAME\n$(body)include(\"JuliaSupport.jl\")\nend\n")
     open(io -> TOML.print(io, project), joinpath(package, "Project.toml"), "w")

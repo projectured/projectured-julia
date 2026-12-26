@@ -31,8 +31,6 @@ const TESTS_CODE = """
     write(ARGS[1], join([join(times, ' '); string(found[1]); found[2]], '\\n'))
     """
 
-make_trusted_row(name, label, seconds) = MeasuredRow("Tests", "$name, until an answer that a person can trust", "s", label, seconds)
-
 "Run all tests or the tests `chosen` in a new process, `rounds` times. Give what the process used, the seconds of each round, the number of the tests that pass, and the faults."
 function run_tests(program::JuliaProgram; cores::Integer, rounds::Integer = 1, chosen = String[])
     path = tempname()
@@ -42,44 +40,43 @@ function run_tests(program::JuliaProgram; cores::Integer, rounds::Integer = 1, c
     return (; used, times = parse.(Float64, split(lines[1])) ./ 1e9, passed = parse(Int, lines[2]), faults = lines[3:end])
 end
 
+"The rows of an edit in an open session: all tests, or the tests `chosen` that a person names."
+measure_session_tests(program, tools, edits, label, counts, what, chosen) = with_session(program, tools, first(edits), ["tests"; chosen]) do revise_once, process_id, first_answer
+    rows = TableRow[MeasuredRow("Tests", "$(first(edits).name), until $what, the first edit of an open session", "s", label, [first_answer.total])]
+    for (index, edit) in enumerate(edits)
+        answers = measure_revisions(revise_once, edit, counts, 3000 + 100 * index)
+        push!(rows, MeasuredRow("Tests", "$(edit.name), until $what, open session", "s", label, [answer.total for answer in answers]))
+    end
+    return push!(rows, MeasuredRow("Tests", "the open session after all edits, until $what, largest memory", "bytes", label, [read_largest_memory(process_id)]))
+end
+
 """
-The rows of the tests. After an edit, one row has the time until the results of all tests, and one row has the time until an answer that a person can trust.
-Julia does not know which tests an edit can change, so it needs all of them for both. The tests compile when they run, as in each package of Julia: no
-compile ahead has them.
+The rows of the tests. After an edit, Julia does not know which tests the edit can change. So every test has a known result only when all tests ran. A person
+can also name the tests that reach the changed function, and those rows are shorter. The tests compile when they run, as in each package of Julia: no compile
+ahead has them.
 """
 function measure_tests(program::JuliaProgram, tools::JuliaTools, edits, label, counts, cores; has_session)
-    where_text = describe_cores(cores)
+    where_text, changed = describe_cores(cores), edits[1:2]
+    every, named = "every test has a known result", "the $(length(SMALL_EDIT_TESTS)) tests that a person names have a result"
+    rows = TableRow[]
+    has_session && append!(rows, measure_session_tests(program, tools, changed, label, counts, every, String[]))
+    has_session && append!(rows, measure_session_tests(program, tools, changed, label, counts, named, SMALL_EDIT_TESTS))
+    for (index, edit) in enumerate(changed), (what, chosen) in [every => String[], named => SMALL_EDIT_TESTS]
+        found = map(1:counts.compiles) do number
+            answer = with_edit(() -> run_tests(program; cores, chosen), edit, 2000 + 200 * index + 100 * isempty(chosen) + number)
+            isempty(answer.faults) || error("a test fails after an edit: $(answer.faults)")
+            return answer.used
+        end
+        append!(rows, make_count_rows("Tests", "$(edit.name), until $what, new process, $where_text", label, found))
+    end
     from_nothing = map(1:counts.compiles) do _
         empty_depot!(program; keeps_base = true)
-        run_tests(program; cores)
+        run_tests(program; cores).used
     end
+    append!(rows, make_count_rows("Tests", "all tests, first run, with the compile of the program, $where_text", label, from_nothing))
+    append!(rows, make_count_rows("Tests", "all tests, first run, the program is compiled, $where_text", label, [run_tests(program; cores).used for _ in 1:counts.compiles]))
     repeated = run_tests(program; cores, rounds = 1 + 4 * counts.compiles)
     foreach(fault -> println("a test fails in $label: ", fault), repeated.faults)
-    rows = [make_count_rows("Tests", "all tests, first run, with the compile of the program, $where_text", label, [found.used for found in from_nothing]);
-        make_count_rows("Tests", "all tests, first run, the program is compiled, $where_text", label, [run_tests(program; cores).used for _ in 1:counts.compiles]);
-        TableRow[MeasuredRow("Tests", "all tests again in the same process", "s", label, repeated.times[2:end]),
-            MeasuredRow("Tests", "the tests that pass", "", label, [Float64(repeated.passed)]), MeasuredRow("Tests", "the tests that fail", "", label, [Float64(length(repeated.faults))])]]
-    for (index, edit) in enumerate(edits[1:2])
-        found = map(number -> with_edit(() -> run_tests(program; cores).used, edit, 2000 + 100 * index + number), 1:counts.compiles)
-        append!(rows, make_count_rows("Tests", "$(edit.name), until the results of all tests, new process, $where_text", label, found))
-        push!(rows, make_trusted_row("$(edit.name), new process, $where_text", label, [count.seconds for count in found]))
-    end
-    small = first(edits)
-    named = "$(small.name), until the results of the $(length(SMALL_EDIT_TESTS)) tests that reach it"
-    found = map(1:counts.compiles) do number
-        answer = with_edit(() -> run_tests(program; cores, chosen = SMALL_EDIT_TESTS), small, 2900 + number)
-        answer.passed == length(SMALL_EDIT_TESTS) || error("the tests of the small edit do not pass: $(answer.faults)")
-        return answer.used
-    end
-    append!(rows, make_count_rows("Tests", "$named, new process, $where_text", label, found))
-    compile_package(program; cores)
-    has_session || return rows
-    seconds = with_session((revise_once, _) -> [answer.total for answer in measure_revisions(revise_once, small, counts, 3900)], program, tools, small, ["tests"; SMALL_EDIT_TESTS])
-    push!(rows, MeasuredRow("Tests", "$named, open session", "s", label, seconds))
-    return append!(rows, with_session(program, tools, small, ["tests"]) do revise_once, process_id
-        found = [edit.name => measure_revisions(revise_once, edit, counts, 3000 + 100 * index) for (index, edit) in enumerate(edits[1:2])]
-        return TableRow[[MeasuredRow("Tests", "$name, until the results of all tests, open session", "s", label, [answer.total for answer in answers]) for (name, answers) in found];
-            [make_trusted_row("$name, open session", label, [answer.total for answer in answers]) for (name, answers) in found];
-            MeasuredRow("Tests", "the open session after all edits, largest memory", "bytes", label, [read_largest_memory(process_id)])]
-    end)
+    return append!(rows, [MeasuredRow("Tests", "all tests again in the same process", "s", label, repeated.times[2:end]),
+        MeasuredRow("Tests", "the tests that pass", "", label, [Float64(repeated.passed)]), MeasuredRow("Tests", "the tests that fail", "", label, [Float64(length(repeated.faults))])])
 end
