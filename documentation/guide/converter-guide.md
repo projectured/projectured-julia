@@ -173,7 +173,6 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `const SIDES = FixedList([f(item) for item in items])` | A function with a loop that fills a list. The inference does not read the code of a constant, so the converter makes the list one time in Julia and takes the type of its values. |
 | `append!(list, (f(item) for item in items))`, and the same for `prepend!` | A loop that fills a list, and the call with this list. |
 | `all(isspace, @view text[first:last])`, and the same with `view(text, first:last)` | `text[first:last]`, only as an argument of a function that reads the values. The copy has the same values. |
-| `eachindex(parts)` of a tuple | The same call. The support functions have a method that gives `1:length(parts)`. TEMPORARY until Giulia has this method. |
 | `write(io, "<", text, ">")` | A call of `write` for each value. `add_counts` of the support functions adds their results. |
 | `list[1:3] .= values` | `write_point_values!(list, 1:3, values)` of the support functions. The converter refuses each other assignment with a point. |
 | `hypot`, `sincosd`, `isinteger`, `count_ones` and other functions for numbers | The functions of [NumberFunctions.gl](../../tool/converter/support/NumberFunctions.gl). They have the steps of Julia, so each bit of the result is the same. |
