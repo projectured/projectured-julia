@@ -1,5 +1,5 @@
 using ProjecturedKernel.BackendModule: initialize_backend!, quit_backend!
-using ProjecturedKernel.CellModule: @computation, Cell, set_cell_computation!
+using ProjecturedKernel.CellModule: @computation, AbstractCell, Cell, set_cell_computation!
 using ProjecturedPlatform.CollectionModule: CellVector, ListNode, make_mapped_list
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsRect,
     GraphicsText, GraphicsViewport, layout_vertical
@@ -32,10 +32,27 @@ function read_pixels(off)
     copy(unsafe_wrap(Array, Ptr{UInt8}(surface.pixels), Int(surface.pitch) * Int(surface.h)))
 end
 
+# Read every field of every graphic that `value` holds, as a layout can do before a
+# paint. A read computes each stale cell again, so no cell shows a change after it.
+function read_every_cell(value, seen = Base.IdSet{Any}())
+    if value isa Union{CellVector, Vector}
+        foreach(element -> read_every_cell(element, seen), value)
+    elseif value isa Union{ListNode, GraphicsCanvas, GraphicsViewport, GraphicsText, GraphicsRect, GraphicsCircle} && !(value in seen)
+        push!(seen, value)
+        for name in fieldnames(typeof(value))
+            field = getfield(value, name)
+            read_every_cell(field isa AbstractCell ? field[] : field, seen)
+        end
+    end
+    nothing
+end
+
 # Paint `canvas` by the rectangles of the dirty walk into one renderer, and in full
 # into another: once before the changes, and once after each of them. Answer the
-# frames whose pixels differ; frame 1 is the paint before the changes.
-function find_differing_frames(canvas, changes; supersample = 1, density = 1)
+# frames whose pixels differ; frame 1 is the paint before the changes. `canvas` can
+# also be a cell that holds the canvas of the window. With `reads_before`, a read of
+# every cell comes between a change and its paint.
+function find_differing_frames(canvas, changes; supersample = 1, density = 1, reads_before = false)
     partial = SDL.open_offscreen_renderer(width, height; supersample, density)
     full = SDL.open_offscreen_renderer(width, height; supersample, density)
     differing = Int[]
@@ -43,8 +60,10 @@ function find_differing_frames(canvas, changes; supersample = 1, density = 1)
         state = SDL.make_offscreen_paint_state(partial)
         for (frame, change!) in enumerate(Any[() -> nothing; changes])
             change!()
-            SDL.render_offscreen_changes!(partial, state, canvas; background)
-            SDL._render_canvas_offscreen!(full, canvas, width, height, background)
+            shown = canvas isa Cell ? canvas[] : canvas
+            reads_before && read_every_cell(shown)
+            SDL.render_offscreen_changes!(partial, state, shown; background)
+            SDL._render_canvas_offscreen!(full, shown, width, height, background)
             read_pixels(partial) == read_pixels(full) || push!(differing, frame)
         end
     finally
@@ -245,6 +264,58 @@ end
     # these rows back from the head, so it meets row -93 first and row -99 last.
     head, number_of = make_numbered_list(-200:10)
     @test find_drawn_rows(head, number_of, 1600) == collect(-93:-1:-99)
+end
+
+@testset "a change after which something reads every cell before the paint" begin
+    make_line(text, k) = GraphicsText(text, 4, (k - 1) * 16; font, measure, color = black)
+    make_vector(texts) = Any[make_line(text, k) for (k, text) in enumerate(texts)]
+    make_nodes(texts) = first(link_nodes!([ListNode(line) for line in make_vector(texts)]))
+    function make_computed_canvas(make_elements, texts)
+        canvas = GraphicsCanvas(make_elements(texts[]); layout = layout_vertical, overlapping = false)
+        set_cell_computation!(getfield(canvas, :elements), () -> make_elements(texts[]))
+        canvas
+    end
+    # A window of `make_content` for the first of `values`, and the frames of the others.
+    function find_differing_values(make_content, values; reads_before)
+        cell = Cell(first(values))
+        canvas = GraphicsCanvas(Any[make_content(cell)]; w = width, h = height)
+        find_differing_frames(canvas, make_writes(cell, values[2:end]); reads_before)
+    end
+    long, short = ["line $k" for k in 1:10], ["one"]
+    lists = [long, short, ["one", "two", "three"], short, long]
+    words = ["a long line", "one", "three"]
+    for reads_before in (false, true)
+        # The whole list of lines gets other lines: a list of nodes, a vector, and one
+        # in place of the other.
+        @test isempty(find_differing_values(cell -> make_computed_canvas(make_nodes, cell), lists; reads_before))
+        @test isempty(find_differing_values(cell -> make_computed_canvas(make_vector, cell), lists; reads_before))
+        @test isempty(find_differing_values(lists; reads_before) do cell
+            make_computed_canvas(texts -> length(texts) == 3 ? make_vector(texts) : make_nodes(texts), cell)
+        end)
+        # The text and the place of one graphic, in a canvas and in a node.
+        @test isempty(find_differing_values(cell -> GraphicsText(() -> cell[], 4, 0; font, measure, color = black), words; reads_before))
+        @test isempty(find_differing_values(cell -> GraphicsText("word", 4, () -> cell[]; font, measure, color = black), [0, 100, 30]; reads_before))
+        @test isempty(find_differing_values(words; reads_before) do cell
+            node = make_nodes(long)
+            node.next.value = GraphicsText(() -> cell[], 4, 16; font, measure, color = black)
+            GraphicsCanvas(node; layout = layout_vertical, overlapping = false)
+        end)
+        # Another graphic as the value of a node.
+        @test isempty(find_differing_values(words; reads_before) do cell
+            node = make_nodes(long)
+            set_cell_computation!(getfield(node.next, :value), () -> make_line(cell[], 2))
+            GraphicsCanvas(node; layout = layout_vertical, overlapping = false)
+        end)
+        # Another canvas as the content of a viewport, and as that of the window.
+        @test isempty(find_differing_values(words; reads_before) do cell
+            viewport = GraphicsViewport(0, 0, 200, 200, GraphicsCanvas(make_vector(long)))
+            set_cell_computation!(getfield(viewport, :content), () -> GraphicsCanvas(Any[make_line(cell[], 1)]))
+            viewport
+        end)
+        window = Cell(GraphicsCanvas(make_vector(long)))
+        @test isempty(find_differing_frames(window, [() -> (window[] = GraphicsCanvas(make_vector(texts))) for texts in (short, long)];
+                                            reads_before))
+    end
 end
 
 @testset "a scroll under and over other graphics" begin
@@ -874,12 +945,13 @@ end
 
 @testset "random scenes of panes that scroll" begin
     # Each scene is made again for each setting, because its changes write its cells.
-    find_differing_scenes(settings) =
+    find_differing_scenes(settings; reads_before = false) =
         [(; seed, supersample, density, frames)
          for seed in 1:40, (supersample, density) in settings
-         for frames in (find_differing_frames(make_random_scene(seed)...; supersample, density),)
+         for frames in (find_differing_frames(make_random_scene(seed)...; supersample, density, reads_before),)
          if !isempty(frames)]
     @test isempty(find_differing_scenes(scroll_settings))
+    @test isempty(find_differing_scenes(scroll_settings[1:1]; reads_before = true))
 end
 
 # A lazy list of `count` rows of random kinds and heights, as a layout prints the
@@ -1006,12 +1078,13 @@ end
 
 @testset "random scenes of lazy lists that scroll far from their heads" begin
     # Each scene is made again for each setting, because its changes write its cells.
-    find_differing_list_scenes(settings) =
+    find_differing_list_scenes(settings; reads_before = false) =
         [(; seed, supersample, density, frames)
          for seed in 1:40, (supersample, density) in settings
-         for frames in (find_differing_frames(make_random_list_scene(seed)...; supersample, density),)
+         for frames in (find_differing_frames(make_random_list_scene(seed)...; supersample, density, reads_before),)
          if !isempty(frames)]
     @test isempty(find_differing_list_scenes(scroll_settings))
+    @test isempty(find_differing_list_scenes(scroll_settings[1:1]; reads_before = true))
 end
 end
 end
