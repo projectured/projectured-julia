@@ -8,7 +8,7 @@ import SimpleDirectMediaLayer
 
 "Define the functions that the converter adds to the editor. Julia has them without a method."
 function add_editor_functions()
-    for name in (:make_from_values, :make_typed_cell, :make_schema_type, :make_typed_list, :copy_fields_by_kind, :has_own_show)
+    for name in (:make_from_values, :make_typed_cell, :make_typed_list, :copy_fields_by_kind, :has_own_show)
         Core.eval(ProjecturedKernel.DocumentModule, Expr(:function, name))
     end
     for name in (:has_length, :has_index)
@@ -26,20 +26,15 @@ make_method_questions() = [
     MethodQuestion(ProjecturedKernel.EditorModule, :has_backend_output, ProjecturedKernel.EditorModule.get_backend_output, [nothing])]
 
 """
-The number of the type parameters of a document that its schema has. A copy keeps them, as `_apply_schema_parameters` of the
-editor does. `make_schema_type` has a method for each document with such a parameter, so another one is an error here. A
-document of a test package gives `nothing` in place of the error: it gets no `make_from_values`, so a copy of it stops the run.
+The number of the type parameters of a document that its schema has. A copy keeps them, so `make_from_values` takes them from
+the type. The cell layout has one more type parameter for each field after them.
 """
 function count_schema_parameters(type)
     documents = ProjecturedKernel.DocumentModule
     type <: documents.Document || return 0                          # an event or a gesture
     documents.get_document_family(type) === type && return 0        # a document without a schema
     count = length(Base.unwrap_unionall(type).parameters)
-    type === documents.get_document_native_type(type) || (count -= fieldcount(type))
-    lists, files = ProjecturedPlatform.CollectionModule, ProjecturedPlatform.SerializationModule
-    (count == 0 || type in (lists.CellVector, lists.MCellVector, files.File, files.MFile)) && return count
-    endswith(string(nameof(Base.moduleroot(parentmodule(type)))), "Test") && return nothing
-    error(type, " has a type parameter of its own, so `make_schema_type` needs a method for it")
+    return type === documents.get_document_native_type(type) ? count : count - fieldcount(type)
 end
 
 get_editor_modules(names) = Module[getglobal(Main, Symbol(name)) for name in names]

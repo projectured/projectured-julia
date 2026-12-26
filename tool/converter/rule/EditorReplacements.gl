@@ -205,30 +205,6 @@ function _has_own_show(value)
     return has_own_show(value)
 end
 
-# replaces ProjecturedKernel.DocumentModule._apply_schema_parameters(base, T::DataType) hash a7819cc8daa4fceb
-# TEMPORARY until Giulia has a type whose number of type parameters only the run knows, or the editor gives the type of a document without its cells itself. Only a list and a file have a type parameter of their own, and `count_schema_parameters` of the rules stops at another such document.
-function _apply_schema_parameters(base, T::Type)::Type
-    return make_schema_type(base, T)
-end
-
-# adds ProjecturedKernel.DocumentModule.make_schema_type(base, ::Type)
-# TEMPORARY, for `_apply_schema_parameters`: a document without a type parameter of its own.
-function make_schema_type(base, ::Type)::Type
-    return base
-end
-
-# adds ProjecturedKernel.DocumentModule.make_schema_type(base, ::Type{<:CellVector{T}})
-# TEMPORARY, for `_apply_schema_parameters`: a list keeps the type of its items.
-function make_schema_type(base, ::Type{<:CellVector{T}})::Type where {T}
-    return CellVector{T}
-end
-
-# adds ProjecturedKernel.DocumentModule.make_schema_type(base, ::Type{MCellVector{T}})
-# TEMPORARY, for `_apply_schema_parameters`: the plain layout of a list keeps the type of its items.
-function make_schema_type(base, ::Type{MCellVector{T}})::Type where {T}
-    return CellVector{T}
-end
-
 # replaces ProjecturedKernel.ProjectionModule._scan_atomic!(p, doc, out) hash 2364fccd06c189ea
 # TEMPORARY until Giulia gives the names of the fields of a type without its braces, such as `TextString`. The names come from the type of the value, and they are the same.
 function _scan_atomic!(p, doc, out)
@@ -269,7 +245,7 @@ function _with_path_cells(node, cells::NamedTuple)
     return make_from_values(typeof(node), arguments)
 end
 
-# replaces ProjecturedKernel.DocumentModule.copy_document_fields(policy::CopyPolicy, document::Document; replacements...) hash 9bd5950a22840b79
+# replaces ProjecturedKernel.DocumentModule.copy_document_fields(policy::CopyPolicy, document::Document; replacements...) hash 4a6f23cce8df81f4
 # TEMPORARY until Giulia has a call of a type that only the run knows. The converter writes a method of `make_from_values` for each document, which keeps the type parameters of the schema.
 function copy_document_fields(policy::CopyPolicy, document::Document; replacements...)::Any
     changes = (; replacements...)
