@@ -449,20 +449,20 @@ the executable stopped. The run for the list now also looks for a font that is n
 run needs 6 to 9 minutes now, because each question sends only what changed.
 
 **The rough numbers.** Both languages compile the same converted text. The compiles had 8 cores and the runs one processor, 2026-12-26, other jobs on the other cores. "Giulia" is 1633555c4 with
-`build --small`, and "Julia" is 1.14.0-beta2.37 with a package that is compiled ahead. The rows of Giulia and the two rows of a key are from the text f3a0d5f4 of d37ba61ac. The session
-"Giuia optimization" measured the other rows of Julia with the text 390b931d, which makes the third table of section 10 again for each frame.
+`build --small`, and "Julia" is 1.14.0-beta2.37 with a package that is compiled ahead. All rows are from the text f3a0d5f4 of d37ba61ac. The session "Giuia optimization" measured the rows of Julia
+without the two rows of a key.
 
 | | Giulia | Julia |
 |---|---:|---:|
-| compile of the whole program | 19.7 s | 27 to 38 s |
+| compile of the whole program | 19.7 s | 26 to 35 s |
 | the executable after it | 15.5 s | not measured |
 | size of the executable, without SDL | 8.8 MB | not measured |
 | the same as an archive | 1.1 MB | not measured |
-| a process with one window and one input | 0.11 s, 75 MB | 0.24 s, 285 MB |
-| a process with all 1,000 inputs | 7.2 s, 280 MB | 7.1 s, 321 MB |
+| a process with one window and one input | 0.11 s, 75 MB | 0.23 s, 292 MB |
+| a process with all 1,000 inputs | 7.2 s, 280 MB | 6.7 s, 337 MB |
 | - open 40 windows | 3.4 s | 2.8 s |
-| - take 1,000 inputs | 2.5 s | 2.3 s |
-| - check the documents and 240 pictures, which only the test needs | 1.5 s | 1.5 to 1.8 s |
+| - take 1,000 inputs | 2.5 s | 2.1 s |
+| - check the documents and 240 pictures, which only the test needs | 1.5 s | 1.7 s |
 | one key with its picture, the mean of 1,001 | 1.06 ms | 0.84 ms |
 | one key with its picture, the middle one | 0.44 ms | 0.25 ms |
 
