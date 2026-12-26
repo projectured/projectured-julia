@@ -517,20 +517,20 @@ end
 
 Build a `KeyPress` with `modifiers` at the time `time` from an `SDL_TEXTINPUT`
 event. Returns `nothing` if the event carries no text.
-`SDL_TEXTINPUT` provides a null-terminated UTF-8 string in `evt.text.text`
-(a `NTuple{32,Cchar}`). `Cchar` is signed on most machines, so each byte of a
-letter that is not ASCII is negative there, and `% UInt8` gives the byte.
+`SDL_TEXTINPUT` provides a null-terminated UTF-8 string in `evt.text.text`. Its
+bytes are `Cchar`, which has a sign on most machines, so a byte of a letter that
+is not ASCII is negative there.
 """
 function sdl_to_keypress(evt; modifiers::ModifierKeys,
                          time::Real)::Union{KeyPress,Nothing}
-    text_bytes = evt.text.text  # NTuple{32,Cchar}
+    text_bytes = evt.text.text::NTuple{32,Cchar}
     len = 0
     for b in text_bytes
         b == 0x00 && break
         len += 1
     end
     len == 0 && return nothing
-    text = String(UInt8[text_bytes[i] % UInt8 for i in 1:len])
+    text = String(UInt8[reinterpret(UInt8, text_bytes[i]) for i in 1:len])
     KeyPress(first(text), text, modifiers; time)
 end
 
