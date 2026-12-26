@@ -74,21 +74,6 @@ function _refuse_key_focus!(win::Ptr{Nothing})::Nothing
     return nothing
 end
 
-# replaces ProjecturedKernel.GestureModule._constrain_field(name::Symbol, value) hash 56ac12b760a50c80
-# Giulia makes no tuple with a name that only the run knows. The patterns of the editor constrain one of these three fields.
-function _constrain_field(name::Symbol, value)::NamedTuple
-    if value === nothing
-        return (;)
-    elseif name === :char
-        return (char = value,)
-    elseif name === :key
-        return (key = value,)
-    elseif name === :button
-        return (button = value,)
-    end
-    error(string("_constrain_field: no pattern constrains the field ", name))
-end
-
 # replaces ProjecturedPlatform.GraphicsModule.map_event_position(event::Union{Event, Gesture}, move) hash e21ff14acb061f3d
 # TEMPORARY until Giulia has a `convert` to a type that only the run knows. Each position of an event or a gesture is an `Int`.
 function map_event_position(event::Union{Event, Gesture}, move)::Any
