@@ -372,6 +372,7 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 | `Sys.isapple()`, `Sys.iswindows()`, `Sys.islinux()`, `Sys.isunix()`, `Sys.isbsd()` | The answer of the machine of the converter. The part of an `&&` or an `||` that this system does not run stays out. So the text belongs to one kind of system. |
 | `is_available()` of a package with a library of C, such as `Xorg_libX11_jll` | The answer that Julia gives on the machine of the converter |
 | `@assert condition text` | An `if` that throws an `AssertionError` with the text |
+| `@something first second` | An `if` that computes `second` only when `first` is `nothing` |
 
 [JuliaProcess.jl](../../tool/converter/source/JuliaProcess.jl) has these rules.
 
@@ -596,6 +597,9 @@ const _OPEN_SECTIONS = ScopedValue{Union{Nothing,Tuple{Task,Vector{String}}}}(no
 
 Giulia has no `methods` too. So `VALUE_NAMES(find_shape)` in the text of a replacement stands for the list of the symbols `name` for which the
 function `find_shape` of the same module has a method with the argument `::Val{name}`. The converter asks Julia for them in each run.
+
+Giulia lists no types of a program. So `TYPE_NAMES(find_shape_types, SampleProgram.Shape)` stands for the list of the types that the function
+`find_shape_types` of the same module gives in Julia for the type `Shape`. The path of the type starts with its package.
 
 The run stops with an error when the Julia program has a constant with this name. In Giulia, a `do` block gives a
 value only with `return`, also in the text of a replacement.

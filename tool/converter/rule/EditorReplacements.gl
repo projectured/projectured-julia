@@ -503,3 +503,40 @@ function _wrap_list_value_of_kind(K, list_type, value)
     end
     return value
 end
+
+# replaces ProjecturedPlatform.TextModule._read_page_key(p::_TextLayoutProjection, iomap::_TextLayoutIoMap, row, char::Int, ends, step::Int) hash 7e91238fa9c45ed0
+# TEMPORARY until the converter gives a tuple with a part of an open type the type of its field. The distance that the caret moves is an `Int`, and its last line here says so.
+function _read_page_key(p::Union{TextBlockToGraphicsCanvas,TextToGraphics}, iomap::Union{TextBlockToGraphicsCanvasIoMap,TextToGraphicsIoMap}, row, char::Int, ends, step::Int)
+    page = iomap.visible_height
+    if !(page isa Real && page > 0)
+        return nothing
+    end
+    styled, places = (iomap.input, iomap.places)
+    x = _seg_cursor_x(row, char, p.measure)
+    caret = _find_caret_at_point(p, iomap, x, max(0, row.y + div(row.height, 2) + step * round(Int, page)))
+    if caret === nothing
+        return nothing
+    end
+    flat = get_flat_caret(styled, caret, places)
+    if flat === nothing
+        return nothing
+    end
+    current = _text_flat_span(styled, flat, places)
+    if current === nothing
+        return nothing
+    end
+    found = _find_caret_coordinate(styled, _get_line_segments(places, current.span[1]), current, places)
+    if found === nothing
+        return nothing
+    end
+    move = found.coordinate.y - row.y
+    if move == 0
+        return nothing
+    end
+    if ends === nothing
+        selection = make_flat_caret_reference(flat)
+    else
+        selection = _make_flat_selection_reference(ends.anchor, flat)
+    end
+    return KeepPointOperation(ReplaceSelectionOperation(selection), (0, Int(move)))
+end

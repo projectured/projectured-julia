@@ -9,12 +9,15 @@ const Thing = Tuple{Module, Symbol}
 
 """
 What a definition needs from the program. `count` is the count of the values of a call,
-and -1 for each other use.
+`TYPE_ONLY` for a type in a list of types, and -1 for each other use.
 """
 struct Need
     thing::Thing
     count::Int
 end
+
+"The `count` of a need for a type that makes no value of it. Such a need does not reach the methods that make a value."
+const TYPE_ONLY = -2
 
 "What a global name means. `kind` is `:function`, `:type`, `:type_value`, `:constant`, `:global`, `:module` or `:unknown`."
 struct Meaning

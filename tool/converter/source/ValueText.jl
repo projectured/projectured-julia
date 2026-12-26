@@ -555,6 +555,15 @@ function write_range!(c::Conversion, parts)
     return join(map(write_end, parts, write_values!(c, parts)), ":")
 end
 
+"The code of `@something a b`: the first value that is not `nothing`. It computes a value only when each one before it is `nothing`."
+function make_first_something(c::Conversion, arguments)
+    something_call(value) = Expr(:call, GlobalRef(Base, :something), value)
+    length(arguments) == 1 && return something_call(arguments[1])
+    variable = make_variable!(c)
+    return Expr(:block, Expr(:(=), variable, arguments[1]),
+        Expr(:if, Expr(:call, :(===), variable, nothing), make_first_something(c, arguments[2:end]), something_call(variable)))
+end
+
 function write_call!(c::Conversion, x::Expr)::String
     callee = x.args[1]
     arguments = Any[argument for argument in x.args[2:end] if !(argument isa LineNumberNode)]
@@ -574,6 +583,7 @@ function write_call!(c::Conversion, x::Expr)::String
         if callee.name === Symbol("@assert") && length(arguments) in 1:2 && has_support(c, "AssertionError")
             return write_assertion!(c, arguments[1], length(arguments) == 2 ? arguments[2] : nothing)
         end
+        callee.name === Symbol("@something") && !isempty(arguments) && return write_value!(c, make_first_something(c, arguments))
         callee.name in LOG_MACROS && return "nothing"
         kind = get(MACRO_REASONS, callee.name, :library_macro)
         add_reason!(c, kind, callee.name)

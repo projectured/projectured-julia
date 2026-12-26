@@ -4,14 +4,15 @@
 #
 # Without <giulia>, the tests of the program run in Julia only. With it, they also run in Giulia. Then Giulia builds the executable
 # `bin/json-window`, which finds its fonts in `share/projectured/font` beside its folder. The executable gets the 1,000 inputs of
-# `JsonWindowInputs.txt`, and each line of its output must be equal to that of Julia. With <folder>, the executable stays there.
+# `JsonWindowInputs.txt`, and then each key and click of `JsonWindowEvents.jl`, and each line of its output must be equal to that of Julia.
+# With <folder>, the executable stays there.
 #
 # The window has the driver `dummy` and the renderer that draws into memory, so it needs no screen and no graphics card.
 
 ENV["SDL_VIDEODRIVER"] = "dummy"
 ENV["SDL_RENDER_DRIVER"] = "software"
 
-using Test
+using Logging, Test
 include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
 using .ConverterModule: ask_command, ask_giulia, compare_test_outcomes, put_program_into_store, run_giulia_server
@@ -49,13 +50,32 @@ function run_window_tests(giulia_file::String, folder::String)
     end
 end
 
+"""
+Send each key and click of `JsonWindowEvents.jl` to the executable `file` and to the editor in Julia, beside each other. The result has the two lines
+of each event that gives another document, another caret, another picture or another fault.
+"""
+function find_event_differences(file::String)
+    output = tempname()
+    process = run(pipeline(`$file 1 1`; stdout = output); wait = false)
+    expected = String[]
+    JsonWindow.run_json_events(text -> push!(expected, text), 1, 1)
+    success(process) || error("the executable stops after ", countlines(output), " of ", length(expected), " events")
+    lines = readlines(output)
+    length(lines) == length(expected) || error("the executable gives ", length(lines), " lines for ", length(expected), " events")
+    return [(julia = one, giulia = other) for (one, other) in zip(expected, lines) if one != other]
+end
+
 "The command that runs `command` in a view of the files in which the fonts of the checkout are not there. It needs the program `bwrap`, and a system can refuse such a view, for example inside another one."
 hide_checkout_fonts(command::Cmd, empty_folder::String) = `bwrap --dev-bind / / --bind $empty_folder $FONT_FOLDER $command`
+
+# The editor writes a line for each operation, and the events have some ten thousand operations.
+Logging.disable_logging(Logging.Info)
 
 @testset "the JSON editor in its window" begin
     @testset "in Julia" begin
         JsonWindowTest.test_first_picture()
         JsonWindowTest.test_window_inputs()
+        JsonWindowTest.test_key_and_click_events()
     end
 
     isempty(ARGS) || withenv("LD_LIBRARY_PATH" => LIBRARY_FOLDERS) do
@@ -63,7 +83,12 @@ hide_checkout_fonts(command::Cmd, empty_folder::String) = `bwrap --dev-bind / / 
         @testset "in both languages" begin
             rows = run_window_tests(abspath(ARGS[1]), folder)
             foreach(row -> println(row.name, ": Julia ", row.julia, ", Giulia ", row.giulia, " ", first(row.fault, 2000)), rows)
-            @test length(rows) == 2 && all(row -> row.julia == "passed" && row.giulia == "passed", rows)
+            @test length(rows) == 3 && all(row -> row.julia == "passed" && row.giulia == "passed", rows)
+        end
+        @testset "each key and click" begin
+            differences = find_event_differences(joinpath(folder, "bin", "json-window"))
+            foreach(row -> println("Julia:  ", row.julia, "\nGiulia: ", row.giulia), first(differences, 20))
+            @test isempty(differences)
         end
         @testset "the executable with $INPUT_COUNT inputs" begin
             expected = JsonWindow.run_json_windows(INPUT_COUNT)

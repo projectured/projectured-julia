@@ -33,6 +33,9 @@
 # Giulia has no `methods`. So `VALUE_NAMES(find_shape)` in a text stands for the list of the symbols
 # `name` for which the function `find_shape` of the same module has a method with the argument
 # `::Val{name}`. The converter asks Julia for them, so the list is never old.
+#
+# Giulia lists no types of a program too. So `TYPE_NAMES(find_shape_types, SampleProgram.Shape)` stands for
+# the list of the types that the function `find_shape_types` of the same module gives in Julia for this type.
 
 """
 A replacement. `definition` names the Julia definition that it replaces, as
@@ -111,6 +114,17 @@ remove_lines(x) = x isa Expr ? Expr(x.head, Any[remove_lines(part) for part in x
 fill_value_names(owner::Module, text::String) = replace(text, r"\bVALUE_NAMES\((\w+!?)\)" => part -> begin
     listed = find_value_names(Base.invokelatest(getglobal, owner, Symbol(chop(part, head = 12, tail = 1))))
     string("Symbol[", join((string(":", name) for name in listed), ", "), "]")
+end)
+
+"The mark in a replacement that stands for the types that a function gives for a type."
+const TYPE_NAMES_MARK = r"\bTYPE_NAMES\((\w+), ([\w.]+)\)"
+
+"The text of a replacement for a definition of the module `owner`, with a list in the place of each `TYPE_NAMES(function, type)`."
+fill_type_names(names::ProgramNames, owner::Module, text::String) = replace(text, TYPE_NAMES_MARK => part -> begin
+    asked, path = match(r"\((\w+), ([\w.]+)\)", part)
+    type = foldl((place, name) -> Base.invokelatest(getglobal, place, Symbol(name)), eachsplit(path, '.'); init = Main)
+    types = Base.invokelatest(Base.invokelatest(getglobal, owner, Symbol(asked)), type)
+    string("Type[", join((get_name(names, (parentmodule(listed), nameof(listed))) for listed in types), ", "), "]")
 end)
 
 "The symbols `name` for which the function `value` has a method whose first argument has the type `Val{name}`, in the order of their letters."

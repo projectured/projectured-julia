@@ -134,3 +134,18 @@ function _compute_frame_part_measures(stages::_FrameStages)
         :evaluate => counts(:evaluate), :print => last(print), :paint => counts(:paint))
     return (part_seconds, part_counts)
 end
+
+# replaces ProjecturedPlatform.DomainModule._camel_words(s::AbstractString) hash a86567509b74a029
+# Giulia has no regular expression. A space goes between a small letter or a digit and the capital letter behind it.
+function _camel_words(s::AbstractString)::String
+    words = ""
+    is_small = false
+    for letter in String(s)
+        if is_small && 'A' <= letter && letter <= 'Z'
+            words = string(words, ' ')
+        end
+        words = string(words, letter)
+        is_small = 'a' <= letter && letter <= 'z' || '0' <= letter && letter <= '9'
+    end
+    return lowercase(words)
+end
