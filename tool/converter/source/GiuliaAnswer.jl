@@ -64,7 +64,7 @@ read_giulia_version(giulia_file::String) = readchomp(`git -C $(dirname(giulia_fi
 const FIXED_COMMIT_FILE = joinpath(@__DIR__, "..", "giulia-commit")
 
 "The first line of a run with Giulia. It says whether the version is the fixed commit, because a run with another one proves nothing for the daily run."
-function describe_giulia_version(version::String, fixed::String = readchomp(FIXED_COMMIT_FILE))
+function describe_giulia_version(version::AbstractString, fixed::AbstractString = readchomp(FIXED_COMMIT_FILE))
     return string("Giulia ", version, startswith(fixed, version) ? ", the fixed commit" : string(", which is not the fixed commit ", first(fixed, length(version))))
 end
 
