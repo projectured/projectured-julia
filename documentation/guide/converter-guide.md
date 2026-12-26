@@ -562,8 +562,7 @@ graph with both texts. To run one graph again, give its seed two times, as in `â
 
 Some definitions need another form in Giulia, for example a definition that reads the
 preferences of Julia. Put this form into a file with replacements. The kernel and the platform have
-[EditorReplacements.gl](../../tool/converter/rule/EditorReplacements.gl), the documents of files have
-[FileReplacements.gl](../../tool/converter/rule/FileReplacements.gl), and the window has
+[EditorReplacements.gl](../../tool/converter/rule/EditorReplacements.gl), and the window has
 [WindowReplacements.gl](../../tool/converter/rule/WindowReplacements.gl):
 
 ```
@@ -646,8 +645,7 @@ The rules name the function, the type and the count of the type parameters that 
 `list_constructor = ListConstructor(module, :make_from_values, Document, count_schema_parameters)`. A replacement
 calls the function in the place of `base(arguments...)`. The converter writes the call itself for `T(values...)`, when Giulia says that
 only the run knows `T`. The report counts these methods in a row of their own, because the Julia program does not have them. When the
-last function gives `nothing` for a struct, the struct gets no method. The rules of the editor do this for a document of a test package
-that has a type parameter of its own.
+last function gives `nothing` for a struct, the struct gets no method.
 
 The type in the rules can be a union. For the editor it has the documents, the events and the gestures, because a wrapper
 moves an event with a call of its type: `typeof(event)(fields...)`.
@@ -670,14 +668,9 @@ step 4.5 of its plan for types, together with a call with a list of values, `f(i
 
 ### The type of a document without its cells
 
-`_apply_schema_parameters` gives the type of a document without the types of its cells, such as `CellVector{Int}`. It counts the
-type parameters that belong to the document itself, and Giulia has no type whose number of type parameters only the run knows.
-
-**The replacement is temporary.** It calls the added function `make_schema_type`, which has five short methods: one that gives
-the type without a parameter, and two each for a list and for a file, the only documents with a type parameter of their own. The word `TEMPORARY` stands in the reason of each one. A
-third kind of document with such a parameter stops the converter: `count_schema_parameters` in
-[EditorSettings.jl](../../tool/converter/rule/EditorSettings.jl) names it, and it then needs two methods here. Section 23 of the
-plan has the open step that replaces them.
+A copy calls the type of the document without the types of its cells, such as `CellVector{Int}`. `get_document_layout_type` gives
+this type. `@document` writes a method of it for each layout of a document with a type parameter of its own. The converter expands
+`@document`, so it converts these methods as each other method, and a new document of this kind needs no work here.
 
 ### Write a session as code
 
