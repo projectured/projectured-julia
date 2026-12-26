@@ -569,12 +569,13 @@ end
 
 """
 Refuse a change of the place `x`, such as `TABLE`, `TABLE[1]` or `TABLE[1].name`, when `TABLE` is a constant that is a function in
-Giulia. Each use of such a constant makes a new value, so the change has no effect there.
+Giulia. Each use of such a constant makes a new value, so the change has no effect there. A constant that the start
+computes has one value during a run, so its change stays.
 """
 function check_changed_place!(c::Conversion, x)
     meaning = find_global(c, x)
     if meaning !== nothing
-        meaning.thing in c.names.computed_constants && add_reason!(c, :changed_constant, meaning.thing[2])
+        meaning.thing in c.names.computed_constants && !(meaning.thing in c.names.rules.start_constants) && add_reason!(c, :changed_constant, meaning.thing[2])
     elseif get_head(x) in (:ref, :.)
         check_changed_place!(c, x.args[1])
     end
