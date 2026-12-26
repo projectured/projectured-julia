@@ -143,7 +143,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
-    r" is not in the language yet: part 3 of step 4 " => :open_type_parameter,
+    r" is not in the language yet: (part 3|a later part) of step 4 " => :open_type_parameter,
     r"^the type (Type|Val)\b.* is not in the language yet: " => :type_as_argument,
     r"^the type .* as a value is not in the language yet: |^a union is no value in the language|^\S+ is a variable here$" => :type_as_value,
     r": write a tuple with names as " => :named_tuple_call,
@@ -175,7 +175,8 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^write `String\(copy\(bytes\)\)`, because " => :library_function,
     r"`(rethrow|catch_backtrace)\(\)` is only in a `catch` block$" => :outside_catch,
     r"^`getfield` finds a field by its name" => :field_by_name,
-    r"^field \S+ needs " => :converted_value,
+    r"^field \S+ needs |^the value gives .*, which is never a " => :converted_value,
+    r"^write `object\[index\]` for " => :other_form,
     r"^`[*^]` needs .*, it gets (String|Char)" => :text_operation,
     r"^`[<>]` needs two numbers, it gets Tuple" => :tuple_order,
     r"^`nameof` needs a type, " => :open_name,
@@ -286,7 +287,7 @@ const PRINT_FUNCTIONS = Set{Any}([print, show, showerror])
 const OWN_METHOD_FUNCTIONS = Set{Any}([
     setdiff(keys(GIULIA_OPERATORS), (===, !==))..., !, getindex, setindex!, length, push!, pop!, popfirst!, copy,
     isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify, print, show, showerror, write,
-    isequal, hash, iterate, getproperty, setproperty!])
+    isequal, hash, iterate, getproperty, setproperty!, hasproperty, propertynames])
 
 """
 The functions of the language that Giulia calls with one count of arguments, which has the object

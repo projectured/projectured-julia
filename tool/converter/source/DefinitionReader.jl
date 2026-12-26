@@ -12,6 +12,8 @@ definition that they reach.
   take them, and the report names them.
 - `run_list`: the name of a list in `method_lists` of the rules, or `nothing`. With a list, each other method of the
   part only stops, as [`StoppingMethod.jl`](StoppingMethod.jl) says. So Giulia checks only what the runs of the list need.
+- `stops`: whether a method that Giulia does not take gets a body that only stops, as
+  [`StoppingMethod.jl`](StoppingMethod.jl) says. Then a test runs that can reach such a method and does not call it.
 """
 struct ProgramPart
     tests::Vector{Symbol}
@@ -19,9 +21,10 @@ struct ProgramPart
     entries::Vector{String}
     julia_tests::Vector{Symbol}
     run_list::Union{String, Nothing}
+    stops::Bool
 end
 
-ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing) = ProgramPart(tests, packages, entries, julia_tests, run_list)
+ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing, stops = false) = ProgramPart(tests, packages, entries, julia_tests, run_list, stops)
 
 """
 The function of a program that makes a value of a struct from a list, for
@@ -86,6 +89,8 @@ What the converter must know about one program.
   `make_start_constant`, as in [`StartConstant.jl`](StartConstant.jl).
 - `macro_questions`: the functions of the program that a macro asks while it expands, and that get methods
   while the program loads. A macro in a file before such a method does not know its answer.
+- `whole_program_limit`: why the run of a day does not give the whole program to Giulia, or `nothing` when it does.
+  With a limit, the run counts only what the converter has a text for, and Giulia gets each part.
 """
 struct ProgramRules
     name::String
@@ -106,14 +111,15 @@ struct ProgramRules
     fixed_types::Vector{Type}
     macro_questions::Vector{Function}
     start_constants::Vector{Tuple{Module, Symbol}}
+    whole_program_limit::Union{String, Nothing}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[]) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types, macro_questions, start_constants)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], whole_program_limit = nothing) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types, macro_questions, start_constants, whole_program_limit)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.whole_program_limit)
 
 "The path of a file relative to the folder of the program. The file of a package with declarations of C is in a folder `declaration`."
 get_source_path(rules::ProgramRules, file::String) = startswith(file, rules.root) ? relpath(file, rules.root) : joinpath("declaration", basename(file))

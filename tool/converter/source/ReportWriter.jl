@@ -80,8 +80,10 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     reasons, good, lower, upper = find_states(program, answer)
     written = findall(is_written_method, definitions)
     root = program.names.rules.root
-    println(io, "# What Giulia accepts of ", program.part === nothing ? "" : string("the part `", program.part, "` of "), program.names.rules.name, "\n")
+    is_asked = has_verdicts(answer)
+    println(io, "# What ", is_asked ? "Giulia" : "the converter", " accepts of ", program.part === nothing ? "" : string("the part `", program.part, "` of "), program.names.rules.name, "\n")
     println(io, "Made by `tool/converter` from the commit `", readchomp(`git -C $root rev-parse --short HEAD`), "` of the program and the commit `", answer.version, "` of Giulia.\n")
+    is_asked || println(io, "**Giulia did not get this program", join([""; something(program.names.rules.whole_program_limit, String[])], ": it "), ".** So each count says only what the table of the converter has no reason against.\n")
     println(io, "- **Accepted**: neither the table of the converter nor the checker of Giulia has a reason against the definition.")
     println(io, "- **Can run**: the definition is accepted, and so is all that it needs. The converter does not find which method a call selects, so this number has a lower and an upper limit.\n")
     program.part === nothing || println(io, "The part has its tests and each definition that they reach by the names in the code. All numbers are about these definitions.\n")
@@ -99,7 +101,7 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     write_details(io, "Types of Julia", (:library_type, :library_supertype), reasons, written, 40)
     write_details(io, "Macros, values and methods of Julia", (:library_macro, :library_value, :method_of_library, :method_of_language), reasons, written, 40)
     write_areas(io, program, reasons, written, good, lower, upper)
-    write_comparison(io, program, answer)
+    is_asked && write_comparison(io, program, answer)
     write_failures(io, program, answer)
     return nothing
 end
@@ -176,6 +178,7 @@ function write_stored_program(io::IO, program::ConvertedProgram, answer::GiuliaA
     println(io, "- Definitions in the branch `", program.names.rules.branch, "`: ", length(kept), ".")
     println(io, "- Types that Giulia does not accept yet, with an abstract type in their place: ", length(answer.stand_ins),
         ". So Giulia can check the methods that name them. No value has such a type.")
+    isempty(answer.stopping_methods) || println(io, "- Refused methods that have a body here that only stops, so that the tests can run: ", length(answer.stopping_methods), ".")
     println(io, "- Accepted definitions that stay out: ", length(left_out),
         ". A later definition has the same name and types, a method has the name of a type that Giulia does not accept, or the code asks a value for a type that is not there.\n")
     return nothing

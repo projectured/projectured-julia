@@ -194,7 +194,7 @@ function Base.length(options::KeywordPairs)::Int
     return length(options.names)
 end
 
-function Base.iterate(options::KeywordPairs, place::Int = 1)
+function Base.iterate(options::KeywordPairs, place::Int = 1)::Union{Nothing,Tuple{Pair{Symbol,Any},Int}}
     if place > length(options.names)
         return nothing
     end

@@ -38,6 +38,7 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
     end
     stopping = write_stopping_method(program, index)
     stopping === nothing && return false
+    answer.own_definitions[index] = program.definitions[index]
     program.definitions[index] = stopping
     answer.stopping_methods[index] = verdict
     return true
@@ -53,13 +54,14 @@ function restore_stopped_methods!(answer::GiuliaAnswer, program::ConvertedProgra
     for index in restored
         program.definitions[index] = written[index]
         delete!(answer.stopping_methods, index)
+        delete!(answer.own_definitions, index)
     end
     return restored
 end
 
 "Give each method that the converter refuses a body that only stops, each such constant the value that Julia computed, and each function without a method one that stops."
 function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
-    stop_empty_functions!(program)
+    stop_empty_functions!(answer, program)
     for (index, converted) in enumerate(program.definitions)
         is_accepted(converted) || stop_method!(answer, program, index, GiuliaVerdict(:refused, join(sort!([get_reason_text(reason) for reason in keys(converted.reasons)]), "; ")))
     end
@@ -85,17 +87,21 @@ end
 Give each function that has no method in the program one that takes each call and stops, as a call of it throws a
 `MethodError` in Julia. Giulia refuses a call of a function without a method before the run.
 """
-function stop_empty_functions!(program::ConvertedProgram)
+function stop_empty_functions!(answer::GiuliaAnswer, program::ConvertedProgram)
     names = program.names
     with_methods = Set(converted.thing for converted in program.definitions if converted.definition.kind !== :function_name)
     for (index, converted) in enumerate(program.definitions)
         converted.definition.kind === :function_name && converted.thing !== nothing && !(converted.thing in with_methods) || continue
         name = get_name(names, converted.thing)
         text = string("function ", name, "(values...)::Any\n    error(\"no method of ", name, " is in the program\")\nend")
+        answer.own_definitions[index] = converted
         program.definitions[index] = ConvertedDefinition(converted.definition, converted.thing, 0:typemax(Int), text, converted.reasons, converted.needs, union(converted.forms, (STOPPING_BODY,)))
     end
     return nothing
 end
+
+"Give each method and each function that stops its own text again, for the report about a program with such methods."
+restore_own_texts!(answer::GiuliaAnswer, program::ConvertedProgram) = foreach(((index, own),) -> program.definitions[index] = own, answer.own_definitions)
 
 """
 The definitions of `wrong` that need another one of `wrong`, also through other definitions, when this one does not

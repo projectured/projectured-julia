@@ -132,7 +132,7 @@ function findfirst(test::F, text::String)::Union{Nothing, Int} where {F}
     return nothing
 end
 
-function only(items::ValueIterator{D}) where {D}
+function only(items::ValueIterator{D})::Any where {D}
     values = Any[]
     for item in items
         push!(values, item)
