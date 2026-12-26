@@ -190,6 +190,17 @@ function write_library_value!(c::Conversion, meaning::Meaning)
     return make_plain_name(meaning.thing[2])
 end
 
+"""
+The type that the first value of a call of the function `value` gets, because a message of Giulia says that the value can be `nothing`
+too, or `nothing` without such a message. Julia throws for `nothing` when the function has no method for it, and so does the written type.
+"""
+function find_present_type(c::Conversion, value, name::Symbol)
+    forms = filter(!isnothing, [match(PRESENT_FORM, string(form)) for form in c.forms])
+    place = findfirst(form -> form[2] == string(name), forms)
+    (place === nothing || Base.invokelatest(hasmethod, value, Tuple{Nothing})) && return nothing
+    return find_julia_type(c.names, forms[place][1])
+end
+
 add_library_reason!(c::Conversion, thing::Thing) =
     (kind = get(FUNCTION_REASONS, thing[2], :library_function); add_reason!(c, kind, get_label(thing)))
 
@@ -426,9 +437,23 @@ The list `[first, last]`. A variable that a closure can change has an open type 
 list gets the type of its values when the program runs.
 """
 function write_list!(c::Conversion, items)
+    type = find_literal_type(c, items)
+    type === nothing || return string(write_type_value!(c, type), "[", join(write_elements!(c, items), ", "), "]")
     has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
     is_open = :open_list in c.forms && all(item -> item isa Symbol && haskey(c.locals, item), items) && has_support(c, "make_value_list")
     return string(is_open ? "make_value_list(Any[" : "[", join(write_elements!(c, items), ", "), is_open ? "])" : "]")
+end
+
+"""
+The type that Julia gives the elements of a list of literals with more than one type, such as `Union{Nothing,String}` for
+`["a", nothing]`. The result is `nothing` for each other list, and for a list whose literals become one kind of numbers.
+"""
+function find_literal_type(c::Conversion, items)
+    is_nothing(item) = item === nothing || has_meaning(c, item, nothing)
+    all(item -> item isa Union{Number, String, Char} || item isa QuoteNode && item.value isa Symbol || is_nothing(item), items) || return nothing
+    values = Any[is_nothing(item) ? nothing : item isa QuoteNode ? item.value : item for item in items]
+    type = eltype([values...])
+    return isempty(items) || isconcretetype(type) ? nothing : type
 end
 
 """
@@ -1053,6 +1078,10 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string(Base.invokelatest(value))
     elseif value === round && length(arguments) == 2 && has_support(c, "round_to_digits") && is_digits_option(arguments)
         return write_value!(c, Expr(:support, "round_to_digits", arguments[2], arguments[1].args[1].args[2]))
+    elseif value === fetch && length(arguments) == 1 && !has_splat && make_present_form("Task", "fetch") in c.forms && has_support(c, "fetch_value")
+        return write_value!(c, Expr(:support, "fetch_value", arguments[1]))
+    elseif !has_splat && !isempty(arguments) && get_head(arguments[1]) !== :(::) && (type = find_present_type(c, value, thing[2])) !== nothing
+        return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), Expr(:(::), arguments[1], type), arguments[2:end]...))
     elseif value === nameof && :open_name in c.forms && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
         return write_value!(c, Expr(:support, "get_name_of", arguments[1]))
     elseif value === string && has_support(c, "write_in_base") && (number = find_number_options(arguments)) !== nothing
@@ -1091,7 +1120,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:call, GlobalRef(Base, :repeat), arguments...))
     elseif value === (^) && :open_product in c.forms && length(arguments) == 2 && !has_splat
         return write_value!(c, Expr(:support, "raise_or_repeat", arguments...))
-    elseif value in (getproperty, getfield, hasfield, setproperty!) && :exact_field_name in c.forms && length(arguments) == (value === setproperty! ? 3 : 2) && !has_splat && !(arguments[2] isa Union{QuoteNode, Int}) && get_head(arguments[2]) !== :(::)
+    elseif value in (getproperty, getfield, hasfield, isdefined, setproperty!) && :exact_field_name in c.forms && length(arguments) == (value === setproperty! ? 3 : 2) && !has_splat && !(arguments[2] isa Union{QuoteNode, Int}) && get_head(arguments[2]) !== :(::)
         return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:(::), arguments[2], GlobalRef(Core, :Symbol)), arguments[3:end]...))
     elseif value === (*) && :open_product in c.forms && length(arguments) >= 2 && !has_splat && !any(argument -> gives_text(c, argument), arguments)
         return write_value!(c, foldl((left, right) -> Expr(:support, "multiply_or_join", left, right), arguments))

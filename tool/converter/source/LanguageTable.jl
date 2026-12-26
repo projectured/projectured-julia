@@ -88,6 +88,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
     :open_part => ReasonRow("a part of a value that is a tuple with names or `nothing`", "another form"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
+    :present_value => ReasonRow("a function of the language with a value that can be `nothing`", "the converter"),
     :text_part => ReasonRow("a part of a text at a place that takes only a `String`", "the converter"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
@@ -139,6 +140,9 @@ const OPEN_PART_MESSAGE = r"^a value of Union\{.*NamedTuple.* can be no struct w
 "The message about a default value that does not fit the type of its argument, with the name of the argument."
 const DEFAULT_MESSAGE = r"^the (?:argument|keyword) (\S+) needs \S+, .+ gives "
 
+"The message about a value that can be `nothing` too, with the name of the function that takes the value and with the other type of the value."
+const PRESENT_MESSAGE = r"^(\w+!?) needs a value of an exact type, .+ gives Union\{Nothing,([^,]+)\};"
+
 """
 The message about a part of a text at a place that takes only a `String`, with the place and with the value. The value is the
 name of a variable, the name of the function that a call calls, or `the value`.
@@ -153,6 +157,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^there is no function or struct get_type_without_braces$" => :type_parameter,
     CHARACTER_MESSAGE => :character_output,
     TEXT_PART_MESSAGE => :text_part,
+    PRESENT_MESSAGE => :present_value,
     r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
@@ -207,10 +212,14 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
-    :text_part => :whole_text)
+    :text_part => :whole_text, :present_value => :present_value)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")
+
+"The form in which the first value of a call of the function `name` has the type `type`, without `nothing`."
+make_present_form(type, name) = Symbol("a value of ", type, " for ", name)
+const PRESENT_FORM = r"^a value of (.+) for (\S+)$"
 
 """
 The form in which the value with the name `value` becomes a `String` at the place `place`, which takes no part of a text. The place is
@@ -245,7 +254,7 @@ read_text_form(found::RegexMatch) = make_text_form(found[2], startswith(found[1]
 const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
     :early_name => (r"^a path reads (\S+) before ", found -> make_early_form(found[1])), :type_call => (TYPE_CALL_MESSAGE, found -> make_type_call_form(found[1])),
     :open_part => (OPEN_PART_MESSAGE, found -> make_part_form(found[1])), :default_value => (DEFAULT_MESSAGE, found -> make_default_form(found[1])),
-    :whole_text => (TEXT_PART_MESSAGE, read_text_form))
+    :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])))
 
 "The form in which `item`, a variable or the code of a tuple, has the type `type` where a list takes it."
 make_item_form(type, item) = Symbol("a list of ", type, " takes ", item)

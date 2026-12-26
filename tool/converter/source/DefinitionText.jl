@@ -220,17 +220,19 @@ end
 
 """
 Write down the functions of the program that never give a value, because each method ends with
-a throw. A call of such a function has no value in Giulia, as a `throw` has none.
+a throw. A call of such a function has no value in Giulia, as a `throw` has none. When the program
+uses the value of such a call, the methods of the function get the result type `Any`.
 """
 function find_stopping_functions!(names::ProgramNames, definitions::Vector{Definition})
-    bodies = Dict{Thing, Vector{Pair{Conversion, Any}}}()
+    bodies = Dict{Thing, Vector{Pair{Conversion, Any}}}(); users = Pair{Conversion, Any}[]
     for definition in definitions
         definition.kind === :method && length(definition.form.args) == 2 || continue
-        thing = find_defined_thing(names, definition)
-        (thing === nothing || !is_own_thing(names, thing) || find_meaning(names, thing...).kind !== :function) && continue
         c = Conversion(names, definition.owner)
         body = definition.form.args[2]
         foreach(name -> c.locals[name] = "", [find_argument_names(definition.form.args[1]); find_scope_names(body; is_deep = true).assigned])
+        push!(users, c => body)
+        thing = find_defined_thing(names, definition)
+        (thing === nothing || !is_own_thing(names, thing) || find_meaning(names, thing...).kind !== :function) && continue
         push!(get!(bodies, thing, Pair{Conversion, Any}[]), c => body)
     end
     while true
@@ -238,8 +240,27 @@ function find_stopping_functions!(names::ProgramNames, definitions::Vector{Defin
         for (thing, found) in bodies
             all(((c, body),) -> ends_with_throw(c, body) && !has_return(body), found) && push!(names.stopping, thing)
         end
-        length(names.stopping) == count && return nothing
+        length(names.stopping) == count && break
     end
+    foreach(((c, body),) -> collect_used_stops!(c, body), users)
+    return nothing
+end
+
+"""
+Write down each function of `stopping` whose call stands in the code `x` at a place that uses its value, such as `mark = stop()`
+and `add(stop())`. A call as a statement, as a branch or behind `return` is the end of its path, and nothing uses its value.
+"""
+function collect_used_stops!(c::Conversion, x, is_used::Bool = false)
+    x isa Expr && !(x.head in (:quote, :inert)) || return nothing
+    if is_used && is_throw(c, x)
+        thing = find_global(c, x.args[1]).thing
+        thing in c.names.stopping && push!(c.names.used_stopping, thing)
+    end
+    is_check = x.head === :call && x.args[1] isa LibraryMacro && x.args[1].name === Symbol("@test_throws")
+    has_paths = is_check || is_local_function(x) || x.head in (:block, :return, :let, :for, :while, :try, :->)
+    has_condition = x.head in (:if, :elseif, :&&, :||)
+    foreach(((place, part),) -> collect_used_stops!(c, part, has_condition ? place == 1 : !has_paths), enumerate(x.args))
+    return nothing
 end
 
 function ends_with_throw(c::Conversion, x)
@@ -416,7 +437,7 @@ function write_method!(c::Conversion, form::Expr, thing)
         write_body() = write_test_scope!(() -> write_block!(c, body, :return), c, thing)
         is_test || (gives_type_for_types(c, signature, body) ? name_types_only!(write_body, c, LISTED_TYPE) : write_body())
         is_test && write_test_scope!(c, thing) do
-            write_block!(c, body, nothing)
+            write_block!(c, make_test_returns(body), nothing)
             write_line!(c, "    return true")
         end
         write_line!(c, "end")
@@ -542,13 +563,13 @@ A constructor of a struct with types in braces gets the struct without them.
 A method of a print has it at once, because the print of a part can reach the method itself.
 A method of an operation of `FIXED_RESULTS` has the type of this table.
 A method that always throws gives no value in Giulia, and no caller can then use the value of
-another method of the function. With `Any` it can. A method that only stops and gives a type
+another method of the function, or of a call of this method. With `Any` it can. A method that only stops and gives a type
 in Julia has `Any` too, because Giulia has no call of a value with the type `Type`.
 """
 function write_missing_result!(c::Conversion, thing, signature, body)
     is_print = thing !== nothing && find_meaning(c.names, thing...).value in PRINT_FUNCTIONS
     is_own_function = thing !== nothing && is_own_thing(c.names, thing) && find_meaning(c.names, thing...).kind === :function
-    is_own_function && !(thing in c.names.stopping) && !(STOPPING_BODY in c.forms) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
+    is_own_function && (!(thing in c.names.stopping) || thing in c.names.used_stopping) && !(STOPPING_BODY in c.forms) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
     :result_type in c.forms || is_print || return ""
     thing !== nothing && haskey(FIXED_RESULTS, find_meaning(c.names, thing...).value) && return string("::", FIXED_RESULTS[find_meaning(c.names, thing...).value])
     arguments = signature.args[2:end]
