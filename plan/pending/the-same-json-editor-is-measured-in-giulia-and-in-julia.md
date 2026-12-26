@@ -408,3 +408,9 @@ not in the text. The mistake is a call with a wrong argument, and the rounds are
 
 **Cycle B: four agents at the same time** with 16 processors together, each with another one of the four changes. Its numbers are the time until the last one is done, the largest memory and the
 disk. In Julia each agent has its own place. In Giulia all four work in one store.
+
+The row of Giulia also shows the size of the store and of its file `store.sqlite-wal`, before the cycle and after it. Four clients that edit with no pause made this file grow to 6.7 GB beside
+1.4 GB of data, and `giulia collect` then needed more than 200 s (fault 171 of Giulia, the cause is not proven). Agents make pauses between their edits, so a small file is expected.
+
+**The order of the rows of Giulia.** The row "the whole program from nothing" is measured last, because two repairs of the first `set` come in the same night. Each number has the commit of
+Giulia beside it.
