@@ -2219,16 +2219,27 @@ In each way the code itself runs in the process of the editor, because it reads 
 
 | Way | What exists | The difficulties |
 |---|---|---|
-| 1. The server compiles, and the editor runs the code | `giulia evaluate` does this for an instance | a server and the store must run beside the editor; the editor must not wait for itself; a definition goes another way than an expression |
+| 1. The server compiles, and the editor runs the code | `giulia evaluate` does this for an instance | a server and the store must run beside the editor; the editor must not wait for itself; an error must not close the window; a definition goes another way than an expression |
 | 2. The compiler is in the editor | nothing | LLVM of about 140 MB and the whole program are in the process of the editor; a fault of the compiler ends the editor |
 | 3. An interpreter is in the editor | nothing | it is a second way to run the language, so each new form of the language needs both; it needs the reader and the checker of the compiler too; an executable has only the methods that its values can reach |
 
 **The editor must not wait for itself.** Now a person can type code into the assistant, and `evaluate_operation` runs it at once, on the task that owns the documents. With way 1 the editor asks the server, and the server sends the
-compiled code back to the same process. If that task waits for the answer, nobody takes the code. So the tool sends its text, the loop of the editor goes on, and the answer comes later as an event. `AgentLoop.jl` already has a
-form for this: a tool can answer a task.
+compiled code back to the same process. If that task waits for the answer inside of the loop, nobody takes the code. So the tool sends its text, the loop of the editor goes on, and the answer comes later as an event. `AgentLoop.jl`
+already has a form for this: a tool can answer a task.
+
+**The loop of the editor must give a request its turn.** With one thread, a request stands at the end of the line of the tasks (section 23 of `a-program-has-tasks-files-and-processes.md` of Giulia, a design that the owner approved on
+2026-12-25, not built). So the loop must be a task that waits through Giulia between two frames, with `sleep` or with a wait for a file. A wait inside of a C function of SDL gives no other task a turn, and then no request starts.
+
+**A request that fails ends the process.** Today the backup of an instance takes its place, and nothing of the request stays. The window belongs to the process that ended. A new window needs 72 to 85 ms with the way that the probe
+measured (section 9.3 of `an-agent-works-on-a-copy-of-a-live-program.md` of Giulia). So each error in the code of an agent would close the window and open it again. A proposal of the coordinator of Giulia: the tool puts the text into a
+`try`. An exception is then an ordinary answer, and the window stays. Only a crash, a full stack or the time limit uses the backup. The loss: the changes before the exception stay too, as in Julia today. The undo of the editor can
+perhaps take back those in the documents.
 
 **A definition goes another way.** A request of an instance holds no definition. `total = 0` and `f = (x::Int) -> x + 3` are a request. `f(x) = x + 3` goes into the program with `giulia set`, and then `giulia update` gives it to the
-process. So a definition of an agent changes the program for every user of the branch, and it needs a branch of the agent. In Julia it changes only a module of the tool.
+process. In Julia it changes only a module of the tool. This gives a later question for the owner, with two ways:
+
+- The definition changes the program of a branch that belongs to the agent. The agent then has the whole language, and somebody must merge or delete the branch.
+- The tool refuses the definition, and its answer names the form `f = x -> x + 3`. Then an agent in the editor writes no method and no struct.
 
 **An interpreter is not as small as it looks.** Giulia finds the type of each expression and selects most methods before the run. So an interpreter needs the reader and the checker of the compiler, and the types of the whole program as
 data. Only the part that makes machine code falls away. The checker is the part that can also refuse a wrong text before it runs.
