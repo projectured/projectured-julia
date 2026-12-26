@@ -67,18 +67,6 @@ function min(a::Int32, b::Int)::Int
     return min(Int(a), b)
 end
 
-function write(io::IOBuffer, letter::Char)::Int
-    text = string(letter)
-    print(io, text)
-    return ncodeunits(text)
-end
-
-function write(io::IOBuffer, first_text::String, second_text::String)::Int
-    print(io, first_text)
-    print(io, second_text)
-    return ncodeunits(first_text) + ncodeunits(second_text)
-end
-
 function join(numbers::Vector{Int}, delimiter::String)::String
     io = IOBuffer()
     for place in 1:length(numbers)

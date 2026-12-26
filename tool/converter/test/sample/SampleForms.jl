@@ -1363,6 +1363,16 @@ join_tint(parts) = Tint(0.5, parts...)
 "One text from two texts whose types are open."
 join_open(left::AbstractString, right::AbstractString) = left * right
 
+"A call of `write` with a character, and one with three values."
+function write_letters(letters)
+    io = IOBuffer()
+    count = 0
+    for letter in letters
+        letter == 'a' ? (count += write(io, "<", string(letter), ">")) : (count += write(io, letter))
+    end
+    return (count, String(take!(io)))
+end
+
 "The closure `measure` reads a local function that stands behind it."
 function measure_early(texts)
     measure = text -> get_size(text)

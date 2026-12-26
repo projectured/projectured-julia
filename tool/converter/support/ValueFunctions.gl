@@ -115,6 +115,30 @@ function is_before(one, other)::Bool
     return one < other
 end
 
+# The first two bytes that differ decide the order of two texts.
+function is_before(one::String, other::String)::Bool
+    for place in 1:min(ncodeunits(one), ncodeunits(other))
+        if codeunit(one, place) != codeunit(other, place)
+            return codeunit(one, place) < codeunit(other, place)
+        end
+    end
+    return ncodeunits(one) < ncodeunits(other)
+end
+
+# The count of the bytes of two calls of `write`.
+function add_counts(first::Int, second::Int)::Int
+    return first + second
+end
+
+# `write(io, value)`, when only the types of the values say whether the value is a character.
+function write_part(io::A, value::B)::Int where {A, B}
+    return write(io, value)
+end
+
+function write_part(io::A, letter::Char)::Int where {A}
+    return write(io, string(letter))
+end
+
 # `Bool(value)`. The result type converts a number, and only 0 and 1 have a value of `Bool`.
 function convert_to_bool(value)::Bool
     return value

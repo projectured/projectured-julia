@@ -890,6 +890,10 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     fold === nothing || return write_value!(c, fold)
     list_call = write_list_call!(c, value, arguments)
     list_call === nothing || return list_call
+    # Each value gets a call of its own, and the result is the count of all bytes. A sum can not be a statement in Giulia, and a call can.
+    value === write && !has_splat && length(arguments) > 2 && arguments[1] isa Symbol &&
+        return write_value!(c, foldl((left, right) -> Expr(:support, "add_counts", left, right), [Expr(:call, GlobalRef(Base, :write), arguments[1], part) for part in arguments[2:end]]))
+    value === write && :open_output in c.forms && !has_splat && length(arguments) == 2 && return write_value!(c, Expr(:support, "write_part", arguments...))
     value === repr && (arguments = map(write_repr_context, arguments))
     if value in (===, !==, ==, !=) && length(arguments) == 2 && all(part -> is_typename_call(c, part), arguments)
         left, right = map(part -> write_plain_type!(c, part.args[2]), arguments)
@@ -926,7 +930,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("!", write_operand!(c, arguments[1]))
     elseif value === (-) && length(arguments) == 1
         return string("(-", write_operand!(c, arguments[1]), ")")
-    elseif value in (<, >) && :tuple_order in c.forms && length(arguments) == 2 && !has_splat
+    elseif value in (<, >) && length(arguments) == 2 && !has_splat && (:tuple_order in c.forms || :open_call in c.forms && any(argument -> get_head(argument) === :tuple, arguments))
         value === (<) && return write_value!(c, Expr(:support, "is_before", arguments...))
         # `a > b` is `b < a`, and `a` has its value first.
         left = gensym("left")

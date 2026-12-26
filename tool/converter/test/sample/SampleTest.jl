@@ -447,6 +447,7 @@ function test_forms()
     end
     @testset "two open texts and an early function" begin
         @test SampleProgram.join_open("ab", SubString("abc", 3)) == "abc"
+        @test SampleProgram.write_letters("baé") == (6, "b<a>é")
         @test SampleProgram.measure_early("abc") == 3 && SampleProgram.measure_early(Any["ab", Any["c"]]) == 3
     end
     @testset "the order of tuples" begin
