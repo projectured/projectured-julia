@@ -27,10 +27,12 @@ function write_day_reports(rules::ProgramRules, giulia_file::String, folder::Str
     runs = asyncmap(part -> run_part(rules, part, giulia_file, folder), [nothing; sort!(collect(keys(rules.parts)))])
     collect_all(key) = reduce(vcat, [run[key] for run in runs])
     tests = collect_all(:tests)
-    faults = [collect_all(:faults); find_replacement_faults(collect_all(:uses)); find_test_faults(tests)]
+    old_record = before === nothing ? nothing : open(read_day_record, joinpath(before, DAY_RECORD_FILE))
+    must_run = Set{String}(name for (name, part) in rules.parts if part.must_run)
+    faults = [collect_all(:faults); find_replacement_faults(collect_all(:uses)); find_test_faults(tests, must_run);
+        find_gone_tests(tests, old_record === nothing ? TestRow[] : old_record.tests, must_run)]
     record = DayRecord(string(today()), readchomp(`git -C $(rules.root) rev-parse --short HEAD`), first(runs).giulia_version, string(VERSION), collect_all(:definitions), tests)
     open(io -> write_day_record(io, record), joinpath(folder, DAY_RECORD_FILE), "w")
-    old_record = before === nothing ? nothing : open(read_day_record, joinpath(before, DAY_RECORD_FILE))
     lists = [name => read_method_list(rules.method_lists[name]) for name in sort!(collect(keys(rules.method_lists)))]
     foreach(((name, names),) -> open(io -> write_list_report(io, name, record, names), joinpath(folder, string("list-", replace(name, ' ' => '-'), ".md")), "w"), lists)
     open(io -> write_day_report(io, rules.name, record, old_record, faults; lists, rules.whole_program_limit), joinpath(folder, "day-report.md"), "w")
@@ -92,8 +94,18 @@ function find_replacement_faults(uses::Vector{ReplacementUse})
         if state === :old || !((definition, :old) in states)]
 end
 
-find_test_faults(tests::Vector{TestRow}) = [string("The test `", row.name, "` gives `", row.giulia, "` in Giulia and `", row.julia, "` in Julia: ", row.fault)
-    for row in tests if can_giulia_run(row) && !is_same_outcome(row)]
+"The tests with another outcome in Giulia, and the tests that Giulia does not run in a part of `must_run`."
+find_test_faults(tests::Vector{TestRow}, must_run = Set{String}()) = [can_giulia_run(row) ?
+        string("The test `", row.name, "` gives `", row.giulia, "` in Giulia and `", row.julia, "` in Julia: ", row.fault) :
+        string("The test `", row.name, "` of ", get_part_label(row.part), " must run in Giulia, and it waits: ", row.fault)
+    for row in tests if can_giulia_run(row) ? !is_same_outcome(row) : row.part in must_run]
+
+"The tests that the run before had in a part of `must_run`, and that this run does not have."
+function find_gone_tests(tests::Vector{TestRow}, before::Vector{TestRow}, must_run)
+    names = Set((row.part, row.name) for row in tests)
+    return [string("The test `", row.name, "` of ", get_part_label(row.part), " is gone, and the run before had it")
+        for row in before if row.part in must_run && !((row.part, row.name) in names)]
+end
 
 # ── the report of the day ───────────────────────────────────────────────────
 

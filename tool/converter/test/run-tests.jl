@@ -13,12 +13,12 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     find_message_kind, REASON_ROWS, MESSAGE_ROWS, compute_long_number, rename_slot_types, split_types, give_long_numbers!, compute_files_hash,
     compute_definition_hash, collect_generator_methods!, read_replacements, run_giulia_server, ask_command, write_replacements, NEED_MESSAGES, compute_method_slot, find_method_head, write_stand_in, add_ending,
     TestOrigin, TestRow, DayRecord, ReplacementUse, run_julia_test, find_julia_outcome, compare_test_outcomes, is_same_outcome, count_day, make_definition_rows,
-    write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults, make_added_definitions, make_list_constructors, restore_own_texts!,
+    write_day_record, read_day_record, write_day_report, find_test_faults, find_gone_tests, find_replacement_faults, make_added_definitions, make_list_constructors, restore_own_texts!,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     ADDED, find_giulia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
     convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, restore_stopped_methods!, write_stopping_method, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need, Conversion, write_type_value!, write_supertype!, make_program_names, has_result_type, TrialProgram,
     send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_type_call_form, make_part_form, make_early_form, read_operation_slot,
-    find_element_type, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names
+    find_element_type, visit_generators!, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names
 
 const SMALL_LIBRARY = add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER)
 const LIBRARY = isempty(ARGS) ? SMALL_LIBRARY : read_giulia_library(ARGS[1])
@@ -68,6 +68,12 @@ module FailingTest
         end
     end
     test_stopped() = (@testset "first" begin @test true end; error("a stop"))
+end
+
+"Lists from a rule in the bodies of two methods with a keyword, without and with a default value."
+module KeywordBodies
+    scale_all(sizes::Vector{Int}; factor::Int) = [factor * size for size in sizes]
+    shift_all(sizes::Vector{Int}; offset::Int = 1) = [offset + size for size in sizes]
 end
 
 "The verdicts of a Giulia that accepts each definition that the table accepts."
@@ -685,7 +691,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test all(name -> fails(name, Int[]), (:maximum, :argmax)) && fails(:get_rest_values, ()) && fails(:replace_value, (1, 2), 5, 3)
         @test all(others -> call(:prepend!, [7, 8], others) == prepend!([7, 8], others), ([1, 2, 3], (4,), Int[]))
         @test call(:get_rest_values, (1, "a", 2.5)) === Base.tail((1, "a", 2.5)) && call(:replace_value, (1, 2, 3), 5, 2) === Base.setindex((1, 2, 3), 5, 2)
-        @test all(code -> call(:isspace, Char(code)) === isspace(Char(code)), Iterators.flatten((0:0xd7ff, 0xe000:0x1ffff)))
+        # Julia 1.14 takes the two separators of lines and paragraphs too, and Giulia does the same in each version.
+        @test all(code -> call(:isspace, Char(code)) === (isspace(Char(code)) || code in (0x2028, 0x2029)), Iterators.flatten((0:0xd7ff, 0xe000:0x1ffff)))
         @test all(code -> call(:iscntrl, Char(code)) === iscntrl(Char(code)), Iterators.flatten((0:0xd7ff, 0xe000:0x1ffff)))
         for (left, right) in (((1, 2), (3, 4)), ((1, 2), 5), (5, (1, 2)), ([1, 2], 3), ([1, 2], (3, 4)), ((1,), [1, 2, 3]), (1, 2), ((), 1), ((1.5, 2), (1, 1)), ((1, 2), Ref(3)))
             @test call(:broadcast_values, +, left, right) === broadcast(+, left, right) || isequal(call(:broadcast_values, +, left, right), broadcast(+, left, right)) && left isa Vector || right isa Vector
@@ -763,6 +770,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # With one thread, the macro starts the same task as `@async`.
         rules = make_sample_rules(@__DIR__() * "/sample"; has_one_thread = true)
         @test occursin("schedule(Task(", get_sample(:start_on_thread, convert_program(rules, LIBRARY)).text)
+        # The type of a list in the body of a method with a keyword is known in each version of Julia, also without a default value.
+        for scale in (KeywordBodies.scale_all, KeywordBodies.shift_all)
+            found = visit_generators!(Pair{Int, Any}[], Set{Any}(), Tuple{typeof(scale), Vector{Int}}, which(scale, (Vector{Int},)))
+            @test map(last, found) == [Int]
+        end
     end
 
     @testset "a part of the program" begin
@@ -1147,6 +1159,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             "problems" => [Dict("test" => "test_labels()", "outcome" => "stopped", "reason" => reason)])) if row.name == "test_labels()")
         waiting = compare_stop("the selection of Box{#1}(Function) for a value of the type Any is not in the language yet: part 3 of a plan gives it")
         @test waiting.giulia == "waits" && occursin("the selection of Box", waiting.fault) && isempty(find_test_faults([waiting]))
+        # In a part whose tests must run, a test that waits needs a person, and so does a test that is gone.
+        @test startswith(only(find_test_faults([waiting], Set(["boxes"]))), "The test `test_labels()` of the part `boxes` must run in Giulia, and it waits: ")
+        @test isempty(find_test_faults([waiting], Set(["forms"]))) && length(find_test_faults(rows, Set(["boxes"]))) == 2
+        @test only(find_gone_tests(rows[2:end], rows, Set(["boxes"]))) == "The test `test_boxes()` of the part `boxes` is gone, and the run before had it"
+        @test isempty(find_gone_tests(rows, rows[2:end], Set(["boxes"]))) && isempty(find_gone_tests(rows[2:end], rows, Set(["forms"])))
         @test compare_stop("the program has no text for SampleProgram.get_number(values::Vector{Any})").giulia == "waits"
         stopped = compare_stop("the index 4 is not in the array")
         @test stopped.giulia == "stopped" && length(find_test_faults([stopped])) == 1

@@ -765,11 +765,17 @@ value of an open type only when the program runs. It is also so for a test that 
 it used a function of the program with a refused method, because a call can then take a more general method. The record
 names this function.
 
+**In a part with `must_run = true`, no test can wait.** The three parts of the editor have it, because each of their tests runs in
+Giulia. The report also compares the names of these tests with the run before. When you take a test away or give it
+another name, one run is red, and the next one compares with it.
+
 **A run is red when something needs a person.** GitHub then sends a mail. The day report names each case:
 
 | Case | What to do |
 |---|---|
 | A test has one outcome in Julia and another one in Giulia. | Find the cause before you write new code. It is a fault of the converter, of Giulia, or of a replacement. |
+| A test of a part with `must_run` waits. | Read the reason. When only GitHub has it, compare the versions of Julia: the report names the version. |
+| A test of a part with `must_run` is gone. | Find the change that took it away. When a person did it on purpose, do nothing: the next run compares with this one. |
 | A replacement is older than its definition, has no definition, or Giulia refuses it. | Compare both forms, as [Replace a definition](#replace-a-definition) says. |
 | The table and Giulia differ. | Correct the table, as [Follow the language](#follow-the-language) says. |
 | The converter can not read a form, or Giulia gives an error without a definition. | Correct the converter. |
