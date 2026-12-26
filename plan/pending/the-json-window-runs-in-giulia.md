@@ -681,3 +681,38 @@ end
 
 - Giulia: `set` refuses it: "a call of its type is not in the language".
 - In the program: `_constrain_field` has a replacement with the three names that the editor uses.
+
+**A slow place of the library.** This is no missing form, but it is the reason why the table of section 13 is so expensive. `Dict{K,V}(table)` copies a dictionary with 56 entries:
+
+```julia
+function make_names()::Dict{Tuple{Symbol,Symbol},Symbol}
+    names = Dict{Tuple{Symbol,Symbol},Symbol}()
+    for part in (:evaluate, :print, :paint, :reader, :frame, :feed, :input, :rest)
+        for measure in (:time, :reads, :checks, :computes, :stops, :invalidations, :writes)
+            names[(part, measure)] = measure
+        end
+    end
+    return names
+end
+
+function copy_table(::Type{K}, ::Type{V}, table::AbstractDict)::Int where {K, V}
+    return length(Dict{K,V}(table))
+end
+
+function run_copies()::Int
+    names = make_names()
+    total = 0
+    for round in 1:20000
+        total = total + copy_table(Tuple{Symbol,Symbol}, Symbol, names)
+    end
+    return total
+end
+```
+
+| One processor, Giulia 1633555c4, 2026-12-26 | Giulia | Julia 1.14.0-beta2.37 |
+|---|---:|---:|
+| one copy, `copy_table` | 36.5 to 36.9 µs | 0.6 to 0.9 µs |
+| fill the dictionary one time, `make_names` | 2.4 µs | 1.3 µs |
+
+So the fill with known types is fast, and the copy is 15 times slower than the fill. The profile of `run_copies` has all its time in `merge!` of two dictionaries. This method first makes a list
+of all pairs, and then gives each pair to `setindex!`, `hash` and `take_key` in the form for open types. Of the time, 86 % is in the machine for such calls ("machine" in the profile).
