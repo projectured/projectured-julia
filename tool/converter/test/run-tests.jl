@@ -507,6 +507,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test all(index -> program.definitions[index].definition.kind !== :method || !isempty(program.definitions[index].reasons), setdiff(refused, keys(answer.stopping_methods)))
         # A function without a method has one that stops, so a caller has a method to call.
         @test only(converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === :measure_from_outside) == "function measure_from_outside(values...)::Any\n    error(\"no method of measure_from_outside is in the program\")\nend"
+        # Such a body of a method that gives a type has the result type `Any`, because Giulia has no call of a value with the type `Type`.
+        for name in (:get_family, :get_run_type)
+            @test startswith(write_stopping_method(program, only(find_indices(name, program))).text, "function $name(value)::Any\n    error(")
+        end
         # A report about such a program has each method and each function with its own text and its own reasons.
         merge!(answer.verdicts, answer.stopping_methods)
         restore_own_texts!(answer, program)

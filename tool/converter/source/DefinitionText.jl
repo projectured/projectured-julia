@@ -513,7 +513,8 @@ A constructor of a struct with types in braces gets the struct without them.
 A method of a print has it at once, because the print of a part can reach the method itself.
 A method of an operation of `FIXED_RESULTS` has the type of this table.
 A method that always throws gives no value in Giulia, and no caller can then use the value of
-another method of the function. With `Any` it can.
+another method of the function. With `Any` it can. A method that only stops and gives a type
+in Julia has `Any` too, because Giulia has no call of a value with the type `Type`.
 """
 function write_missing_result!(c::Conversion, thing, signature, body)
     is_print = thing !== nothing && find_meaning(c.names, thing...).value in PRINT_FUNCTIONS
@@ -534,6 +535,7 @@ function write_missing_result!(c::Conversion, thing, signature, body)
     # In `Box{T}(size)`, the type `T` of the result comes from the call, so Julia gets the whole signature.
     type = callee === nothing ? Base.invokelatest(Base.infer_return_type, value, all_values) :
         Union{map(last, Base.invokelatest(Base.code_typed_by_type, all_values; optimize = false))...}
+    STOPPING_BODY in c.forms && type <: Type && return "::Any"
     trial = Conversion(c.names, c.owner)
     text = type === Union{} ? "Any" : write_type_value!(trial, type)
     if !isempty(trial.reasons)
