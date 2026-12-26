@@ -732,7 +732,9 @@ constructors are the exception and need a default you declared yourself.
    the family so either takes any variant. A caller asks for a layout through these
    rather than by naming a type, which is what lets `copy_document` rebuild a source
    into the layout its target needs instead of the layout the source happened to
-   have.
+   have. For a schema with type parameters, [`get_document_layout_type`](@ref) and
+   [`get_document_schema_type`](@ref) answer the layout and the cell layout with
+   these parameters.
 
 Since the stem is immutable, a node's field *cells* can never be swapped after
 construction (`setfield!` throws); all mutation flows through the cells, and
@@ -906,7 +908,26 @@ function _emit_layout_registry(plan, names)
     # elsewhere would then read as its layout rather than as itself.
     schema_name_method = :((::typeof($get_document_schema_name))(::Type{<:$family}) =
                                $(QuoteNode(names.schema)))
-    Any[family_method, cell_type_method, schema_name_method]
+    Any[family_method, cell_type_method, schema_name_method,
+        _emit_layout_type_methods(plan, plan.name)...]
+end
+
+# The two questions that keep the type parameters of a schema, for the layout
+# `layout`: the layout itself and the cell layout, each with the parameters and with
+# no type of a cell. The parameters are the ones that the programmer wrote, so a
+# caller does not count the parameters of a concrete type. A schema with none has no
+# method here, and the defaults answer for it.
+function _emit_layout_type_methods(plan, layout)
+    isempty(plan.parameters) && return Any[]
+    parameter_names = get_cell_struct_parameter_names(plan)
+    layout_type = Expr(:curly, layout, parameter_names...)
+    schema_type = Expr(:curly, plan.name, parameter_names...)
+    map(((get_document_layout_type, layout_type),
+         (get_document_schema_type, schema_type))) do (question, answer)
+        head = Expr(:where, :((::typeof($question))(::Type{<:$layout_type})),
+                    plan.parameters...)
+        Expr(:(=), head, Expr(:block, answer))
+    end
 end
 
 # The native layout, emitted only when the layout list asks for it. A schema
@@ -936,6 +957,7 @@ function _emit_native_parts(plan, layouts, names)
     end
     push!(native_parts, :((::typeof($get_document_native_type))(::Type{<:$family}) =
                               $native))
+    append!(native_parts, _emit_layout_type_methods(plan, native))
     push!(native_parts, Expr(:export, native))
     native_parts
 end

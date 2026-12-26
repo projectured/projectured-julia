@@ -152,6 +152,11 @@ function test_file_format()
         @test get_filename(file) == "run.log" && get_file_content(file).count == 3
         # A reader and a table of gestures name the file by its format.
         @test get_document_schema_type(typeof(file)) == File{TallyLogFileFormat}
+        # A copy of a file is a file of the same format.
+        copy = copy_document(file)
+        @test typeof(copy) === typeof(file) && copy !== file
+        @test get_filename(copy) == "run.log" && get_file_content(copy).count == 3
+        @test copy_document(ReactiveCell, file) isa File{TallyLogFileFormat}
         @test get_document_schema_name(file) === :TallyLogFile
         # A file made with no content holds the seed of the domain of its format.
         @test get_file_content(File{TallyLogFileFormat}("new.log")) isa typeof(make_document_seed(TallyDocument))
