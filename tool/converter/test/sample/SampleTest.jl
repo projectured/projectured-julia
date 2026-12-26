@@ -445,6 +445,10 @@ function test_forms()
         @test SampleProgram.make_tint([25, 50], 0.5) == SampleProgram.Tint(0.25, 0.5, 0.5, 1.0)
         @test SampleProgram.join_tint((0.25, 0.75)) == SampleProgram.Tint(0.5, 0.25, 0.75, 1.0)
     end
+    @testset "two open texts and an early function" begin
+        @test SampleProgram.join_open("ab", SubString("abc", 3)) == "abc"
+        @test SampleProgram.measure_early("abc") == 3 && SampleProgram.measure_early(Any["ab", Any["c"]]) == 3
+    end
     @testset "the order of tuples" begin
         @test SampleProgram.is_rank_after(2, "a", (1, "b")) && SampleProgram.is_rank_after(1, "b", (1, "a"))
         @test !SampleProgram.is_rank_after(1, "a", (1, "a")) && !SampleProgram.is_rank_after(1, "a", (2, "a"))

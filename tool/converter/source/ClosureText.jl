@@ -137,6 +137,23 @@ function join_methods(c::Conversion, name::Symbol, methods)
     return Expr(:function, Expr(:call, name, values...), Expr(:block, selection))
 end
 
+"""
+Start the method with a variable for each local function of `body` that a closure in front of it
+reads, when Giulia asked for it. Julia finds such a function when the closure runs. Giulia needs a
+value on each path, so the variable has the value `nothing` until the function comes.
+"""
+function name_early_functions!(c::Conversion, body)
+    has_support(c, "open_value") || return nothing
+    for item in (get_head(body) === :block ? body.args : ())
+        is_local_function(item) || continue
+        name = get_signature_call(item.args[1]).args[1]
+        name isa Symbol && make_early_form(c.locals[name]) in c.forms && !(c.locals[name] in c.early_functions) || continue
+        push!(c.early_functions, c.locals[name])
+        write_line!(c, string("    ", c.locals[name], " = ", write_value!(c, Expr(:support, "open_value", nothing))))
+    end
+    return nothing
+end
+
 "A function inside a method is a closure with a name. It has one method in Giulia. One that calls itself needs a result type."
 function write_local_function!(c::Conversion, x::Expr)
     signature = x.args[1]
@@ -149,7 +166,7 @@ function write_local_function!(c::Conversion, x::Expr)
     texts, lines = write_closure_parts!(c, signature, x.args[2])
     while get_head(signature) === :where; signature = signature.args[1]; end
     result = get_head(signature) === :(::) ? string("::", write_type!(c, signature.args[2])) : mentions_name(x.args[2], (name,)) ? "::Any" : ""
-    write_line!(c, string("function ", text, "(", join(texts, ", "), ")", result))
+    write_line!(c, string(text in c.early_functions ? string(text, " = function ") : string("function ", text), "(", join(texts, ", "), ")", result))
     append!(c.lines, lines)
     write_line!(c, "end")
     return nothing

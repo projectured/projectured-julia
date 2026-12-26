@@ -744,6 +744,7 @@ end
 "The call of a value that is no function with a name, such as `action(x)` or `cell.compute(x)`."
 function write_value_call!(c::Conversion, callee, arguments)
     any(argument -> get_head(argument) in (:parameters, :kw), arguments) && add_reason!(c, :call_of_value)
+    :type_call in c.forms && has_support(c, "open_value") && (callee = Expr(:support, "open_value", callee))
     return write_arguments!(c, arguments; callee)
 end
 

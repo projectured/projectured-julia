@@ -211,7 +211,7 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
             return sent, stand_ins
         end
         isempty(refused) && error("Giulia refuses a text that is no definition: ", first(string(answer["errors"]), 1000))
-        changed = keeps_refused ? Set{Int}() : write_other_forms!(program, sent, refused, messages)
+        changed = keeps_refused ? Set{Int}() : write_other_forms!(program, sent, refused, messages; stops)
         # A call of a method with an error has no complete type, also through methods without an error. So an error of a caller can go away with the other form of the method.
         waiting = haskey(answer, "program") && round <= WAITING_ROUNDS ? find_blocked(program, sent, changed; with_library = true) : Set{Int}()
         setdiff!(refused, changed, waiting)
@@ -230,10 +230,10 @@ changes gets the forms of all its messages at the same time.
 When methods of one function call this function, Giulia names one of them in each answer. So
 all methods of such a circle that are in `sent` get a written result type at the same time.
 """
-function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refused::Set{Int}, messages)
+function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refused::Set{Int}, messages; stops::Bool = false)
     definitions = program.definitions
-    changed = filter(index -> write_other_form!(program, index, first(messages[index])), refused)
-    foreach(index -> foreach(message -> write_other_form!(program, index, message), messages[index][2:end]), changed)
+    changed = filter(index -> write_other_form!(program, index, first(messages[index]); stops), refused)
+    foreach(index -> foreach(message -> write_other_form!(program, index, message; stops), messages[index][2:end]), changed)
     circles = Dict(definitions[index].thing => first(messages[index]) for index in refused if find_message_kind(first(messages[index])) === :result_type)
     for index in sent
         thing = definitions[index].thing
@@ -248,16 +248,20 @@ a written result type. The form of a struct is the form of its constructors. The
 when there is no other form. A message about a variable with values of two types names the variable,
 so each such variable has forms of its own, and so has each tuple that does not fit into its list.
 Such a variable gets one of its own in each branch when the code permits it, because its type stays
-exact then. Else, or when the message comes again, it gets an open type.
+exact then. Else, or when the message comes again, it gets an open type. A form of `STOPPING_FORMS`
+needs `stops`, because a call in it stops when it runs.
 """
-function write_other_form!(program::ConvertedProgram, index::Int, message::String)
+function write_other_form!(program::ConvertedProgram, index::Int, message::String; stops::Bool = false)
     old = program.definitions[index]
     form = get(ANSWER_FORMS, find_message_kind(message), :none)
     variable = form === :open_start ? match(r"^(\S+) is .+, .+ gives ", message) : nothing
     item = match(TUPLE_ITEM_MESSAGE, message)
+    early = form === :early_function ? match(r"^a path reads (\S+) before it has a value$", message) : nothing
+    form in STOPPING_FORMS && !stops && return false
     (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct))) && return false
     choices = variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
-        item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
+        item !== nothing ? ((form, make_item_form(item[1], item[2])),) :
+        early !== nothing ? ((form, make_early_form(early[1])),) : ((form,),)
     for forms in choices
         issubset(forms, old.forms) && continue
         new = convert_definition(program.names, old.definition, union(old.forms, forms))

@@ -1360,6 +1360,24 @@ Tint(red, green, blue) = Tint(red, green, blue, 1.0)
 make_tint(bytes, cover) = Tint((byte / 100 for byte in bytes)..., cover)
 join_tint(parts) = Tint(0.5, parts...)
 
+"One text from two texts whose types are open."
+join_open(left::AbstractString, right::AbstractString) = left * right
+
+"The closure `measure` reads a local function that stands behind it."
+function measure_early(texts)
+    measure = text -> get_size(text)
+    function get_size(text)
+        return text isa Vector ? sum(Int[measure(part) for part in text]; init = 0) : length(text)
+    end
+    return measure(texts)
+end
+
+"Only the run knows the type `kind`, and the code in front of the call handles each value that comes."
+function build_shape(kind::Type, side)
+    kind === Box && return Box(side)
+    return kind(side)
+end
+
 find_field_place(value, name::Symbol) = Base.fieldindex(typeof(value), name, false)
 
 get_side(box::Box) = box.width

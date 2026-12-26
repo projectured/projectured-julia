@@ -179,10 +179,13 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `for needs a value of an exact type`, for a range such as `1:count` | `1:Int[count][1]`, because an element of a list has the type of the list. |
 | `right is ChainEnd, … gives ChainLink`, for the result of a fold | `right = open_value(ChainEnd())` as the start, so the loop can give the variable values of other types. |
 | `*` needs two numbers, it gets String and String | `multiply_or_join(a, b)`, whose methods select a product or one text by the types. |
+| `*` needs a value of an exact type, name gives AbstractString | `multiply_or_join(a, b)`, as in the line before. |
 | `<` or `>` needs two numbers, it gets two tuples | `is_before(a, b)`, whose methods compare the parts of two tuples, or two numbers. `a > b` is `is_before(b, a)`. |
 | `the name of a field needs a value of an exact type` | `getproperty(value, name::Symbol)`. |
 | `the count of a new array needs a value of an exact type` | `Vector{Any}(undef, Int[count][1])`. |
 | `Tint() needs the keyword red`, for the call of a constructor with a list, such as `Tint(parts..., 1.0)` | A call for each count of values that a method of `Tint` in Julia takes, such as `Tint(list[1], list[2], 1.0)` when the list has two values. Another count stops with an error, but it is no `MethodError`. |
+| `a path reads get_size before it has a value`, for a local function that a closure in front of it reads | `get_size = open_value(nothing)` at the start of the method, and `get_size = function (text)` in the place of the function. |
+| `a call needs a function, kind gives Type` | `open_value(kind)(side)`, only in the text of a program that can stop. Giulia has no call of a type that only the run knows, so this call still stops. |
 | `this array needs Tuple{Int,Int}, band gives Tuple{Any,Any}` | `push!(list, band::Tuple{Int,Int})`, with the type and the variable of the message. A tuple in the code also gets the type. |
 | `only the run knows whether Move(Tuple{Any,Any}) fits Move(Tuple{Int,Int})` | `Move((x, y)::Tuple{Int,Int})`, because all methods for this count of values have this type there. |
 | `an index needs an array or a text`, in a `@test_throws MethodError` | `open_value(cell)[] = 1`, because the test asks for an exception of the run. |

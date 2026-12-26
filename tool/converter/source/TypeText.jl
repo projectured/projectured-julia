@@ -212,6 +212,7 @@ mutable struct Conversion
     shared_names::Set{Symbol}                   # the variables that a closure assigns
     late_names::IdDict{Expr, Vector{Symbol}}    # for a statement, the variables that a closure in it gives their first value
     local_functions::Set{String}
+    early_functions::Set{String}                # the local functions whose variable the method has from its start
     opened_names::Set{String}                   # the variables whose first value has an open type, because a later one has another type
     open_goals::Set{String}                     # those of them that get their first value from the lines that the converter writes now
     forms::Set{Symbol}                          # the forms that an answer of Giulia asks for
@@ -220,7 +221,7 @@ mutable struct Conversion
 end
 
 Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}(); code = nothing) =
-    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), Set(), Set(), forms, 0, false)
+    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), Set(), Set(), Set(), forms, 0, false)
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
     (reason = Reason(kind, string(detail)); c.reasons[reason] = get(c.reasons, reason, 0) + 1; nothing)

@@ -84,6 +84,10 @@ function multiply_or_join(left::String, right::String)::String
     return string(left, right)
 end
 
+function multiply_or_join(left::AbstractString, right::AbstractString)::String
+    return string(string(left), string(right))
+end
+
 # `left ^ right`, when only the types of the values say whether it is a power or a text many times.
 function raise_or_repeat(left::A, right::B) where {A, B}
     return left ^ right
