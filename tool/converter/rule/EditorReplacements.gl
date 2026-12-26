@@ -205,6 +205,35 @@ function _has_own_show(value)
     return has_own_show(value)
 end
 
+# replaces ProjecturedKernel.GestureModule._constrain_field(name::Symbol, value) hash 56ac12b760a50c80
+# TEMPORARY until Giulia has a tuple with a name that only the run knows. The callers constrain only these three fields, and each has one type in its event.
+function _constrain_field(name::Symbol, value)
+    if value === nothing
+        return (;)
+    elseif name === :char
+        return (char = value::Char,)
+    elseif name === :key
+        return (key = value::Symbol,)
+    elseif name === :button
+        return (button = value::Symbol,)
+    end
+    error("a gesture pattern constrains the character, the key or the button, and not another field")
+end
+
+# replaces ProjecturedKernel.ProjectionModule._get_output_path_computations(input, map_forward, dormant::Bool, context) hash 0f4fea35c0cec002
+# TEMPORARY until Giulia has the type of a tuple with names whose part is one of two closures. Here one closure asks `dormant` when it runs.
+function _get_output_path_computations(input, map_forward, dormant::Bool, context)
+    selection = function ()
+        if dormant
+            return map_selection_forward(input, map_forward; live = is_live_place(context))
+        elseif is_live_selection(input) && is_live_place(context)
+            return map_selection_forward(input, map_forward)
+        end
+        return nothing
+    end
+    return (selection = selection, mouse_target = () -> map_mouse_target_forward(input, map_forward))
+end
+
 # replaces ProjecturedKernel.ProjectionModule._scan_atomic!(p, doc, out) hash 2364fccd06c189ea
 # TEMPORARY until Giulia gives the names of the fields of a type without its braces, such as `TextString`. The names come from the type of the value, and they are the same.
 function _scan_atomic!(p, doc, out)
