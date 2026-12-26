@@ -1,0 +1,4 @@
+# The type that a type gives its items. A type without items has `Any`, as in Julia.
+function eltype₅₉(::Type{T}) where {T}
+    return Any
+end

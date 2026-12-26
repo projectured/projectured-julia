@@ -21,7 +21,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     @testset "the text" begin
         # The small library of the tests has no `AbstractDict`, no `haskey` and no `size`.
         refused = unique(converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && !is_accepted(converted))
-        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey, :size)), refused) == [:print_number, :read_own_memory, :LAST_BYTES, :read_levels]
+        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey, :size)), refused) == [:print_number, :read_own_memory, :LAST_BYTES, :CORNER_KEYS, :read_levels]
         @test find_foreign(:compute_power).text == """
             function compute_power(base::T, exponent::T2) where {T, T2}
                 return ccall((:pow, LIBRARY_libm_so_6), Float64, (Float64, Float64), Float64(base), Float64(exponent))
@@ -39,7 +39,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test occursin("(Ptr{UInt8}, Int32, UInt64), bytes, Int32(value), UInt64((count - 1)))", find_foreign(:fill_bytes).text)
         # An address without a type for its target, and an object of the program with an address.
         @test occursin("read_clock(Ptr{Nothing}(C_NULL))", find_foreign(:compare_clocks).text)
-        @test occursin("(Ptr{UInt32},), unsafe_convert(Ptr{UInt32}, memory))", find_foreign(:use_memory).text)
+        @test occursin("(Ptr{UInt32},), unsafe_convert(Ptr{UInt32}, memory)::Ptr{UInt32})", find_foreign(:use_memory).text)
         @test occursin("Ptr{Division}(address)", find_foreign(:use_memory).text)
         # A struct of four bytes goes to C as one number.
         @test occursin("(UInt32(temporary_1.first_part) | (UInt32(temporary_1.second_part) << 8) | (UInt32(temporary_1.third_part) << 16) | (UInt32(temporary_1.fourth_part) << 24))",
@@ -94,14 +94,29 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test startswith(find_foreign(:SIZE_RULES).text, "function SIZE_RULES()::") && occursin("for rule in SIZE_RULES()\n", find_foreign(:describe_size).text)
     end
 
+    @testset "constants that the start computes" begin
+        @test find_foreign(:CORNER_NAMES_AT_START).text == "const CORNER_NAMES_AT_START = ScopedValue{Union{Nothing,FixedList{String}}}(nothing)"
+        @test startswith(find_foreign(:CORNER_LABELS).text, "function CORNER_LABELS()::FixedList{String}\n    value_at_start = CORNER_LABELS_AT_START[]\n")
+        scope = "CORNER_LABELS_AT_START => CORNER_LABELS(), CORNER_NAMES_AT_START => CORNER_NAMES()) do\n"
+        @test startswith(find_foreign(:start_labels, FOREIGN_PART).text, "function start_labels(place::Int)\n    return with($scope")
+        # The converter has no text for one of the constants yet, and the test still gives it its value.
+        @test !is_accepted(find_foreign(:CORNER_KEYS)) && find_foreign(:CORNER_KEYS_AT_START).text == "const CORNER_KEYS_AT_START = ScopedValue{Union{Nothing,FixedList{String}}}(nothing)"
+        @test startswith(find_foreign(:test_process_state_constants_that_the_start_computes, FOREIGN_PART).text, "function test_process_state_constants_that_the_start_computes()\n    return with(CORNER_KEYS_AT_START => CORNER_KEYS(), $scope")
+        @test !occursin("with(", find_foreign(:start_labels).text)          # only a part has a start function
+    end
+
     @testset "constants with the value of Julia" begin
         @test make_value_code(Any[1, nothing, :a]) == Expr(:ref, Any, 1, GlobalRef(Core, :nothing), QuoteNode(:a))
         @test make_value_code(length) === length && make_value_code(ForeignProgram.SIZE_RULES) === nothing
         @test make_value_code(Ref(1)) === nothing && make_value_code((; a = 1, b = "b")) == :((; a = 1, b = "b"))
         @test make_value_code(ForeignProgram.CORNER_COUNTS).args[1] === ForeignProgram.FixedTable && has_same_content(eval(make_value_code(ForeignProgram.CORNER_COUNTS)), ForeignProgram.CORNER_COUNTS)
+        # A dictionary of Giulia takes a tuple only with the exact type of its values.
+        marks = Dict(:low => (1, "a")); code = make_value_code(marks)
+        @test code.args[2].args[3] == Expr(:(::), :((1, "a")), Tuple{Int, String}) && eval(code) == marks
+        @test make_value_code(Dict{Symbol, Any}(:low => (1, "a"))).args[2].args[3] == :((1, "a"))
         # Only a constant of a fixed type gets this text, and only when each part of its value has a code. The small library has no dictionary.
         texts = write_stored_values(FOREIGN_CALLS)
-        @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(isempty(ARGS) ? [:SIDE_LENGTHS, :LEVEL_MARKS] : [:CORNER_COUNTS, :SIDE_LENGTHS, :LEVEL_MARKS])
+        @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(vcat([:SIDE_LENGTHS, :LEVEL_MARKS, :CORNER_NAMES, :CORNER_LABELS, :CORNER_KEYS], isempty(ARGS) ? Symbol[] : [:CORNER_COUNTS]))
         text = only(stored.text for stored in values(texts) if stored.thing[2] === :LEVEL_MARKS)
         @test occursin("LevelMark(0.14285714285714285, \"low\", (1, :level), nothing)", text) && !occursin("read_levels", text) && startswith(text, "function LEVEL_MARKS()::")
         # The report names the constant with the definitions that Giulia does not take.
@@ -161,7 +176,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             @test all(test -> test.julia == "passed", record.tests)
             @test occursin("So 2 lines such as `@warn` in 2 accepted definitions write nothing.", read(joinpath(folder, "report.md"), String))
             @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", read(joinpath(folder, "report-calls.md"), String))
-            @test counts.tests == counts.same == 16 && counts.checks == counts.same_checks == 46
+            @test counts.tests == counts.same == 17 && counts.checks == counts.same_checks == 49
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end

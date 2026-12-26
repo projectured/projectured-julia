@@ -17,7 +17,8 @@ function write_joined_lists!(c::Conversion, x)
     end
     if is_plain_call(>(1), c, x, zip)
         # Giulia must know that each list behind the first one is an array or a tuple.
-        close_list(list) = :exact_lists in c.forms ? Expr(:call, GlobalRef(Base, :collect), GlobalRef(Core, :Any), list) : list
+        collect_list(arguments...) = Expr(:call, GlobalRef(Base, :collect), arguments...)
+        close_list(list) = :exact_lists in c.forms ? collect_list(GlobalRef(Core, :Any), list) : :exact_texts in c.forms ? collect_list(list) : list
         return string("zip(", join(write_values!(c, Any[x.args[2]; map(close_list, x.args[3:end])]), ", "), ")")
     end
     return nothing
@@ -59,25 +60,57 @@ function write_comparison!(c::Conversion, compare, value)
 end
 
 "The functions of `Base` that no package exports, each with the support function that does the same."
-const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value")
+const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values",
+    Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!")
 
 """
 The code for a call that goes through a list with a support function, or `nothing` for another call: a comparison with
-one fixed value, a tuple from a list, and `unique`, `minimum` or `maximum` of the values of a rule.
+one fixed value, the values of a rule at the end or the start of a list, and `unique`, `minimum` or `maximum` of the values of a rule.
 """
 function write_list_call!(c::Conversion, value, arguments)
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
     value in COMPARING_FUNCTIONS && length(arguments) == 1 && return write_comparison!(c, value, arguments[1])
     haskey(INNER_FUNCTIONS, value) && has_support(c, INNER_FUNCTIONS[value]) && return write_value!(c, Expr(:support, INNER_FUNCTIONS[value], arguments...))
+    if value in (append!, prepend!) && length(arguments) == 2 && get_head(arguments[2]) === :generator
+        return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:hidden_list, Expr(:comprehension, arguments[2]))))
+    end
     length(arguments) == 1 && get_head(arguments[1]) === :generator || return nothing
     value in (unique, minimum, maximum) && !is_simple_generator(arguments[1]) || value === unique || return nothing
     return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), Expr(:hidden_list, Expr(:comprehension, arguments[1]))))
+end
+
+"The code for `list[places] .= values` with a support function, or `nothing` for another assignment with a point."
+function make_point_assignment(c::Conversion, target, values)
+    get_head(target) === :ref && length(target.args) == 2 && !mentions_name(target.args[2], (:end, :begin)) && has_support(c, "write_point_values!") || return nothing
+    return Expr(:support, "write_point_values!", target.args..., values)
 end
 
 "The code `(items...,)` for `Tuple(items)`. The rule of a generator fills a list first."
 function make_tuple_code(items)
     list = get_head(items) === :generator ? Expr(:hidden_list, Expr(:comprehension, items)) : items
     return Expr(:tuple, Expr(:..., list))
+end
+
+"""
+The code of the call of a constructor with one list, such as `Point(parts..., 1)`, or `nothing` for another call. It has a
+call for each count of values that a method of Julia takes, because Giulia selects the method before the run, and only the
+run knows the count of the list. Another count stops with an error, as in Julia.
+"""
+function make_counted_call(c::Conversion, callee, arguments)
+    places = findall(argument -> get_head(argument) === :..., arguments)
+    is_fixed(argument) = argument isa Union{Symbol, Number, String, Char, QuoteNode}
+    length(places) == 1 && all(is_fixed, arguments[1:places[1]-1]) && !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || return nothing
+    is_type_name(c, callee) || get_head(callee) === :curly && !mentions_name(callee, keys(c.locals)) && !mentions_name(callee, keys(c.type_variables)) || return nothing
+    type = Base.unwrap_unionall(compute_type(c, callee))
+    type isa DataType || return nothing
+    place, others = places[1], length(arguments) - 1
+    counts = sort!(unique(method.nargs - 1 for owner in (type, type.name.wrapper) for method in methods(owner) if !method.isva && method.nargs > max(others, 1)))
+    items, list = arguments[place].args[1], gensym("list")
+    values = get_head(items) === :generator ? Expr(:hidden_list, Expr(:comprehension, items)) : Expr(:vect, arguments[place])
+    call_with(count) = Expr(:call, callee, arguments[1:place-1]..., (Expr(:ref, list, item) for item in 1:count-others)..., arguments[place+1:end]...)
+    has_count(count) = Expr(:call, GlobalRef(Base, :(==)), Expr(:call, GlobalRef(Base, :length), list), count - others)
+    last_call = Expr(:call, GlobalRef(Base, :error), string("no method of ", type.name.name, " takes this count of values"))
+    return Expr(:let, Expr(:(=), list, values), Expr(:block, foldr((count, rest) -> Expr(:if, has_count(count), call_with(count), rest), counts; init = last_call)))
 end
 
 """

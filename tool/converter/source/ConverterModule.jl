@@ -64,7 +64,7 @@ using Base.ScopedValues: ScopedValues, ScopedValue
 using Dates: today
 using SHA: sha256
 
-export ProgramRules, ProgramPart, ListConstructor, MethodQuestion, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports,
+export ProgramRules, ProgramPart, ListConstructor, MethodQuestion, make_start_constant, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports,
     find_run_methods, write_method_list
 
 include("LanguageTable.jl")
@@ -87,12 +87,14 @@ include("MethodQuestion.jl")
 include("DefinitionText.jl")
 include("ForeignCallText.jl")
 include("ChangingConstant.jl")
+include("StartConstant.jl")
 include("JuliaProcess.jl")
 include("ForeignDeclaration.jl")
 include("TestPart.jl")
 include("ElementType.jl")
 include("SlotName.jl")
 include("GiuliaAnswer.jl")
+include("StoppingMethod.jl")
 include("StoredValue.jl")
 include("RunnableCount.jl")
 include("ReportWriter.jl")

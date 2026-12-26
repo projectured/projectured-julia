@@ -408,6 +408,8 @@ end
 
 Base.getproperty(tally::Tally, name::Symbol) = name === :double ? 2 * getfield(tally, :count) : getfield(tally, name)
 
+Base.propertynames(::Tally) = (:count, :double)
+
 function count_twice!(tally::Tally)
     tally.count = 4
     tally.count += 1
@@ -707,6 +709,47 @@ end
 "With one thread, this is the task that `@async` makes."
 start_on_thread(value::Int) = fetch(Threads.@spawn value + 1)::Int
 
+"The work that waits for one task: numbers in a channel, a mark for each start, and the last number of each task."
+struct WorkLine
+    numbers::Channel{Int}
+    state::Threads.Atomic{Int}
+    has_work::Threads.Atomic{Bool}
+    last_numbers::WeakKeyDict{Task, Int}
+end
+WorkLine(size) = WorkLine(Channel{Int}(size), Threads.Atomic{Int}(0), Threads.Atomic{Bool}(false), WeakKeyDict{Task, Int}())
+
+function add_work!(line::WorkLine, number::Int)
+    put!(line.numbers, number)
+    return Threads.atomic_xchg!(line.has_work, true)
+end
+
+"Take the numbers that wait. Only the first call with a state of 0 starts."
+function do_work!(line::WorkLine)
+    Threads.atomic_cas!(line.state, 0, 1) == 0 || return Int[]
+    done = Int[]
+    for _ in 1:Base.n_avail(line.numbers)
+        push!(done, take!(line.numbers))
+    end
+    line.last_numbers[current_task()] = length(done)
+    line.has_work[] = false
+    return done
+end
+
+function run_work_line()
+    line = WorkLine(2)
+    producer = @async foreach(number -> add_work!(line, number), 1:3)
+    yield()
+    waiting = Base.n_avail(line.numbers)
+    done = do_work!(line)
+    wait(producer)
+    second = do_work!(line)
+    line.state[] = 0
+    count = get(line.last_numbers, current_task(), 0)
+    close(line.numbers)
+    is_closed = try add_work!(line, 4); false catch exception; exception isa InvalidStateException end
+    return (waiting, done, second, line.has_work[], count, get(line.last_numbers, producer, -1), haskey(line.last_numbers, producer), is_closed)
+end
+
 "A field that each task reads and writes at once."
 mutable struct Turn
     @atomic name::String
@@ -890,10 +933,82 @@ function copy_record(record::Record)
     return (record isa Bundle ? base{type.parameters[1]} : base)(values...)
 end
 
+"A record whose fields have the values that `change` gives."
+function change_record(record::Record, change)
+    type = typeof(record)
+    return type((change(getfield(record, name)) for name in fieldnames(type))...)
+end
+
 make_filled(kind::Type, type::Type, value) = kind{type}(value)
 fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)
 
 make_new_value(::Type{T}) where {T} = T()
+
+# ── values that a function takes as one value ──
+
+"The keywords of a call as one value."
+write_options(; options...) = write_option_list(options)
+function write_option_list(options)
+    text = haskey(options, :size) ? "sized " : ""
+    for (name, value) in options
+        text = string(text, name, "=", value, ";")
+    end
+    return text
+end
+
+"Gives the place of its call."
+macro get_place()
+    return QuoteNode(__source__)
+end
+describe_place(place) = string(place.file, ":", place.line)
+write_place() = describe_place(@get_place)
+
+write_open_name(value) = string(nameof(value))
+get_kind_text(::Val{:number}) = "a number"
+has_kind_text(kind::Symbol) = hasmethod(get_kind_text, Tuple{Val{kind}})
+get_type_text(::Type{Box}) = "a box"
+has_type_text(value) = hasmethod(get_type_text, Tuple{Type{typeof(value)}})
+write_kinds(kinds::Vector{Symbol}, counts::Dict{Symbol, Int}) = string(join(kinds, ", "), " ", join((:a, 2), "-"), " ", last(first(counts)))
+write_short(values) = sprint(show, values; context = :compact => true)
+describe_part(parts::Vector{Any}) = string("(", join((describe_part(part) for part in parts), " + "), ")")
+describe_part(part) = part
+function measure_steps(count::Int)
+    rule = place -> 10 * measure_step(place)
+    measure_step(place) = place == 0 ? count : rule(place - 1) + 1
+    return rule(2)
+end
+"A record of one of two types, from two values. The function `change` gets a value too."
+function make_open_record(is_note::Bool, change)
+    type = is_note ? Note : get_type_without_text(Note)
+    return type("ab", change(2))
+end
+get_type_without_text(type)::DataType = type
+read_named_part(holder, note) = hasfield(typeof(holder), note.text) ? getfield(holder, note.text) : nothing
+struct FieldName
+    text::Any
+end
+is_blank_part(letters::Vector{Char}, first::Int, last::Int) = all(isspace, @view letters[first:last])
+drop_up_to(items::Vector{String}, first) = items[(first + 1):end]
+function write_marked(io::IO, text::String)
+    write(io, "<", text, ">")
+    return nothing
+end
+function measure_ends(count::Int, has_ends::Bool)
+    ends = has_ends ? find_ends(count) : nothing
+    has_ends && ends === nothing && return 0
+    return has_ends ? ends.stop - ends.start : 1
+end
+find_ends(count::Int) = count == 0 ? nothing : (start = count, stop = 2 * count)
+"A function that gets its methods from another package."
+function measure_from_outside end
+measure_known(items::Vector{Int}) = isempty(items) ? 0 : measure_from_outside(items)
+"A place in the program, which can have a module."
+struct CodePlace
+    owner::Union{Module, Nothing}
+    line::Int
+end
+get_place_line(place::CodePlace) = place.owner === nothing ? place.line : 0
+join_open_texts(first::AbstractString, second::AbstractString) = ("<" * first * second * ">", first * second)
 
 # ── questions for a method, and functions of the language as values ──
 
@@ -970,6 +1085,20 @@ function count_chosen(items, is_open::Bool)
     return length(chosen) + length(is_open ? Any["a", 1] : Int[1])
 end
 
+"Each branch has a variable of another type with one name, and no code outside of the branches names it."
+function count_by_branch(text::String, is_short::Bool)
+    if is_short
+        part = length(text)
+        return part + 1
+    elseif text == "abc"
+        part = length(text) / 2
+        return part + 0.5
+    else
+        part = string(text, "!")
+        return length(part) + 10
+    end
+end
+
 has_no_arguments(items...; options...) = isempty(items) && isempty((; options...))
 collect_shapes(shapes::Shape...) = collect(shapes)
 function fill_similar(items::AbstractVector, copies::Vector{Any})
@@ -1016,6 +1145,15 @@ function change_crowd(first)
     end
     return string(texts[1], texts[2], last, crowd[1])
 end
+
+# A list of its own with a type for its members.
+struct Team{T}
+    members::Vector{T}
+end
+Base.length(team::Team) = length(team.members)
+Base.iterate(team::Team, state = 1) = iterate(team.members, state)
+Base.eltype(::Type{<:Team{T}}) where {T} = T
+list_members(team) = collect(team)
 
 struct Length{T}
     size::T
@@ -1069,8 +1207,16 @@ count_both_sides(box::NTuple{4, Int}, size::Int) = count_sides(box) + count_side
 
 # ── two lists together, and calls with a point ──
 
+"Two texts go through the loop together, letter by letter."
+function has_same_letters(text::AbstractString, other::AbstractString)
+    for (letter, another) in zip(text, other)
+        letter == another || return false
+    end
+    return true
+end
 has_same_items(items, others) = all(item === other for (item, other) in zip(items, others))
 count_own_places(items) = count(((place, item),) -> place == item, enumerate(items))
+add_moved_boxes!(boxes::Vector{NTuple{4, Int}}, others, offset) = append!(boxes, (move_box(box, offset) for box in others if box !== nothing))
 "Runs a list of steps, one of them for each name."
 function run_steps(names)
     done = String[]
@@ -1107,7 +1253,67 @@ subtract_sides(left::NTuple{2, Int}, right::NTuple{2, Int}) = max.(0, left .- ri
 has_sides(sides) = sides .> 0
 measure_texts(texts::Vector{String}) = length.(texts)
 
+# ── tuples whose parts have types that only the run knows ──
+
+round_corners(corners) = Tuple{Int, Int}[(round(Int, corner[1]), round(Int, corner[2])) for corner in corners]
+
+"The rectangle around the points, and the points that are above its middle."
+function split_points(points::Vector)
+    frames = NTuple{4, Int}[]
+    above = Tuple{Int, Int}[]
+    frame = (minimum(point[1] for point in points), minimum(point[2] for point in points), maximum(point[1] for point in points), maximum(point[2] for point in points))
+    push!(frames, frame)
+    for point in points
+        point[2] > div(frame[2] + frame[4], 2) && push!(above, (point[1], point[2]))
+    end
+    return frames, above
+end
+
+struct BoxMove
+    offset::NTuple{2, Int}
+    guard::Any
+end
+make_box_move(x::Int, origin, guard) = BoxMove((x - origin[1], x - origin[2]), guard)
+
+"The place of the smallest rank. The first part of a rank decides, and then the second one."
+function find_best_rank(ranks)
+    found, found_rank = 0, (0, 0)
+    for (place, rank) in enumerate(ranks)
+        own_rank = (rank[1] == 1 ? 0 : 1, rank[2])
+        if found == 0 || own_rank < found_rank
+            found, found_rank = place, own_rank
+        end
+    end
+    return found
+end
+
+"The constructor gets a dictionary of another type than the field, and Julia converts it."
+struct PlaceNotes
+    places::Dict{Int, Any}
+    names::Vector{Any}
+end
+PlaceNotes() = PlaceNotes(Dict{Int, Int}(), String[])
+add_note!(notes::PlaceNotes, place::Int, note) = (notes.places[place] = note; push!(notes.names, note); length(notes.places) + length(notes.names))
+
+# ── numbers ──
+
+const SQUARE_MOVE = BoxMove((2, sum([number * number for number in 1:4])), nothing)
+add_square_sum(number::Int) = number + SQUARE_MOVE.offset[2]
+
+make_typed_table(::Type{K}, pairs::Pair...) where {K} = Dict{K,Int}(pairs...)
+set_part!(numbers::Vector{Int32}, start::Int, values) = (numbers[start:start+1] .= values; numbers)
+measure_line(x::Float64, y::Float64) = (hypot(x, y), sincosd(x), isinteger(y))
+scale_bits(value::UInt8, mask::UInt64) = (UInt64(value) * ((UInt64(1) << count_ones(mask)) - 1) ÷ 0xff) << trailing_zeros(mask)
+get_wide_edge(a::Int32, b::Int32) = max(0, max(a, b) - min(a, b))
+join_second_parts(pairs::Vector) = reduce(vcat, (pair[2] for pair in pairs); init = Int[])
+get_outer_side(a::Int, b::Int, c::Int, d::Int) = max(a, b, c, d) - min(a, b, c, d)
+drop_repeats!(texts::Vector{String}) = unique!(texts)
+
 find_name(names, name::Symbol) = findfirst(==(name), names)
+get_part_or(parts, place::Int, other) = place <= length(parts) ? parts[place] : other
+"Whether a list has a part at a place. The part can be `nothing`."
+has_part(parts, place::Int) = get_part_or(parts, place, missing) !== missing && !ismissing(get_part_or(parts, place, missing))
+is_equal_to_missing(value) = isequal(value, missing)
 drop_value(items::Vector{Int}, value::Int) = filter!(!=(value), copy(items))
 count_missing(items) = count(isnothing, items)
 is_blank(text::String) = all(isspace, text)
@@ -1204,6 +1410,116 @@ function print_session(io::IO, layer::Module, texts::Vector{String})
 end
 
 get_first_field(value) = getfield(value, 1)
+list_first_fields(value, count::Int) = Any[getfield(value, place) for place in 1:count]
+
+indent_text(text::String, depth::Int) = "  " ^ depth * text
+underline_text(text::String) = string(text, '=' ^ length(text))
+repeat_mark(count::Int) = get_mark() ^ count
+
+"The name of the field has an open type."
+read_field(value, name) = getproperty(value, name)
+write_field!(value, name, part) = setproperty!(value, name, part)
+
+"The order of two tuples whose types are not equal."
+is_rank_after(size, name, other) = (size, name) > other
+
+"The count of the new array has an open type."
+function list_open_items(items)
+    result = Vector{Any}(undef, length(items))
+    for (place, item) in enumerate(items)
+        result[place] = item
+    end
+    return result
+end
+
+"A colour. Its cover has a value when the call gives none."
+struct Tint
+    red::Float64
+    green::Float64
+    blue::Float64
+    cover::Float64
+end
+Tint(red, green, blue) = Tint(red, green, blue, 1.0)
+"Only the run knows how many values the list has."
+make_tint(bytes, cover) = Tint((byte / 100 for byte in bytes)..., cover)
+join_tint(parts) = Tint(0.5, parts...)
+
+"A reference without a value, until a text comes."
+function find_last_text(items)
+    found = Ref{Any}()
+    found[] = "none"
+    for item in items
+        item isa String && (found[] = item)
+    end
+    return found[]
+end
+
+"The members of a collection of the program, and a number as a collection with one item."
+collect_members(first) = collect(Crowd(Any[first, "b"]))
+find_place_item(items, place::Int) = hasmethod(get, Tuple{typeof(items), Int, Nothing}) ? get(items, place, nothing) : "no items"
+
+"A dictionary whose values are tuples with names. The key has an open type."
+function count_by_name(items)
+    entries = Dict{Any, NamedTuple}()
+    for item in items
+        entry = get!(() -> (name = item, count = 0), entries, item)
+        entries[item] = (name = item, count = entry.count + 1)
+    end
+    return [entries[item].count for item in items]
+end
+
+"One text from two texts whose types are open."
+join_open(left::AbstractString, right::AbstractString) = left * right
+
+"The number that two texts have together, or `nothing`."
+function read_joined_number(left::AbstractString, right::AbstractString)
+    text = join_open(left, right)
+    isempty(text) && return nothing
+    return something(tryparse(Int, text), tryparse(Float64, text), Some(nothing))
+end
+
+"A call of `write` with a character, and one with three values."
+function write_letters(letters::String)
+    io = IOBuffer()
+    count = 0
+    for letter in letters
+        letter == 'a' ? (count += write(io, "<", string(letter), ">")) : (count += write(io, letter))
+    end
+    return (count, String(take!(io)))
+end
+
+"The closure `measure` reads a local function that stands behind it."
+function measure_early(texts)
+    measure = text -> get_size(text)
+    function get_size(text)
+        return text isa Vector ? sum(Int[get_size(part) for part in text]; init = 0) : length(text)
+    end
+    return measure(texts)
+end
+
+"The call names the type of the items."
+struct Crate{T, S}
+    items::Vector{T}
+    size::S
+end
+Crate{T}() where {T} = Crate{T, Int}(T[], 0)
+Crate() = Crate{Any}()
+
+"Each pair gets the types of the list."
+list_shape_pairs(pairs) = collect(Pair{Type, Any}, pairs)
+
+"A list with two structs, and a list from a rule whose values have two types."
+list_two_records(name, size) = [Note(name, size), Envelope(size)]
+list_two_notes(name, size) = [Note(name, size), Note(name, size + 1)]
+list_mixed_values(items) = [item isa Int ? Box(item) : Note(item, 1) for item in items]
+"The type that a list has for its items."
+write_item_type(items) = string(nameof(eltype(items)))
+
+"Only the run knows the type `kind`, and the code in front of the call handles each value that comes."
+function build_shape(kind::Type, side)
+    kind === Box && return Box(side)
+    return kind(side)
+end
 
 find_field_place(value, name::Symbol) = Base.fieldindex(typeof(value), name, false)
 

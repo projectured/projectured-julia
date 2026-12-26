@@ -37,12 +37,16 @@ end
 
 is_plain_value(value) = value isa Union{Number, Bool, Char, String, Nothing}
 
-"The constants that change and that each test of the program can reach, in the order of their names."
+"""
+The constants that change or that the start computes, for each start of a run that can reach them, in the order of their names.
+A constant that the start computes can get its text later, as a value of Julia (`StoredValue.jl`), so its definition counts here in each case.
+"""
 function find_reached_constants(names::ProgramNames, converted::Vector{ConvertedDefinition})
     reached = Dict{Thing, Vector{Thing}}()
-    for constant in sort!(collect(keys(names.first_values)); by = thing -> get_name(names, thing))
-        counts = find_callers(converted, definition -> Need(constant, -1) in definition.needs)
-        for test in keys(names.tests)
+    start_values = list_start_values(names)
+    for constant in sort!(collect(union(keys(names.first_values), keys(start_values))); by = thing -> get_name(names, thing))
+        counts = find_callers(converted, definition -> Need(constant, -1) in definition.needs; later_things = names.rules.start_constants)
+        for test in union(keys(names.tests), names.starts)
             haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), constant)
         end
     end
@@ -50,15 +54,20 @@ function find_reached_constants(names::ProgramNames, converted::Vector{Converted
 end
 
 """
-Write the body of a test, with `write`. The body of a test that reaches a constant that changes stands in a
-`with` that gives each such constant its first value.
+Write the body of a test or of a start function, with `write`. A body that reaches a constant that changes stands in a
+`with` that gives each such constant its first value. A constant that the start computes gets its value there too.
 """
-function write_test_scope!(write, c::Conversion, test::Thing)
-    constants = get(c.names.reached_constants, test, Thing[])
+function write_test_scope!(write, c::Conversion, test::Union{Thing, Nothing})
+    constants = test === nothing ? Thing[] : get(c.names.reached_constants, test, Thing[])
     isempty(constants) && return write()
     _, lines = capture_lines!(write, c)
+    start_values = list_start_values(c.names)
     pairs = map(constants) do constant
         add_need!(c, constant)
+        if haskey(start_values, constant)
+            add_need!(c, start_values[constant], 0)
+            return string(get_name(c.names, constant), " => ", get_name(c.names, start_values[constant]), "()")
+        end
         type = write_type_value!(c, typeof(find_meaning(c.names, constant...).value))
         return string(get_name(c.names, constant), " => ", type, "(", join((write_value!(c, wrap_literal(value)) for value in c.names.first_values[constant]), ", "), ")")
     end

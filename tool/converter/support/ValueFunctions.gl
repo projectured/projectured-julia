@@ -25,28 +25,27 @@ function minmax(one::Int, other::Int)::Tuple{Int, Int}
 end
 
 # `parse(Int, value)` for a value with an open type.
-function parse_integer(text::String)::Int
-    return parse(Int, text)
+function parse_integer(text::AbstractString)::Int
+    return parse(Int, string(text))
 end
 
-# `getfield(value, 1)`: the field with this place. Giulia finds a field by its name.
+# `tryparse(Int, value)` and `tryparse(Float64, value)` for a value with an open type.
+function tryparse_integer(text::AbstractString)::Union{Nothing, Int}
+    return tryparse(Int, string(text))
+end
+
+function tryparse_float(text::AbstractString)::Union{Nothing, Float64}
+    return tryparse(Float64, string(text))
+end
+
+# `getfield(value, 1)`: the field with this place.
 function get_field_at(value, place::Int)::Any
-    name = fieldnames(typeof(value))[place]
-    name isa Symbol || error("a value without names has no field with the place $(place)")
-    return getfield(value, name)
+    return getfield(value, place)
 end
 
 # `isdefined(value, 1)`: whether the field with this place has a value.
 function is_field_defined_at(value, place::Int)::Bool
-    names = fieldnames(typeof(value))
-    if place < 1 || place > length(names)
-        return false
-    end
-    name = names[place]
-    if name isa Symbol
-        return isdefined(value, name)
-    end
-    return true
+    return isdefined(value, place)
 end
 
 # `Base.issingletontype(typeof(value))`: whether the type of the value has only this one value, as
@@ -80,8 +79,59 @@ function multiply_or_join(left::A, right::B) where {A, B}
     return left * right
 end
 
-function multiply_or_join(left::String, right::String)::String
+function multiply_or_join(left::AbstractString, right::AbstractString)::String
     return string(left, right)
+end
+
+# The count of the bytes of two calls of `write`.
+function add_counts(first::Int, second::Int)::Int
+    return first + second
+end
+
+# `left ^ right`, when only the types of the values say whether it is a power or a text many times.
+function raise_or_repeat(left::A, right::B) where {A, B}
+    return left ^ right
+end
+
+function raise_or_repeat(left::String, right::Int)::String
+    return repeat(left, right)
+end
+
+function raise_or_repeat(left::Char, right::Int)::String
+    return repeat(left, right)
+end
+
+# `one < other` for two tuples: the first two parts that differ decide, and else the shorter tuple is the smaller one.
+function is_before(one::Tuple, other::Tuple)::Bool
+    for place in 1:min(length(one), length(other))
+        if one[place] != other[place]
+            return is_before(one[place], other[place])
+        end
+    end
+    return length(one) < length(other)
+end
+
+function is_before(one, other)::Bool
+    return one < other
+end
+
+# The first two bytes that differ decide the order of two texts.
+function is_before(one::String, other::String)::Bool
+    for place in 1:min(ncodeunits(one), ncodeunits(other))
+        if codeunit(one, place) != codeunit(other, place)
+            return codeunit(one, place) < codeunit(other, place)
+        end
+    end
+    return ncodeunits(one) < ncodeunits(other)
+end
+
+# `write(io, value)`, when only the types of the values say whether the value is a character.
+function write_open_value(io::A, value::B)::Int where {A, B}
+    return write(io, value)
+end
+
+function write_open_value(io::A, letter::Char)::Int where {A}
+    return write(io, string(letter))
 end
 
 # `Bool(value)`. The result type converts a number, and only 0 and 1 have a value of `Bool`.
@@ -114,6 +164,49 @@ function flip_bits(bits::T)::T where {T}
     return T(0) - bits - T(1)
 end
 
+# `nameof(value)` of a value with an open type, which is a function or a type.
+function get_name_of(value::Function)::Symbol
+    return Symbol(string(value))
+end
+
+function get_name_of(value::Type)::Symbol
+    return nameof(value)
+end
+
+# The keywords `options...` of a method as one value, in the order of the call. A loop gives a pair of the name and the value for each one, as `Base.Pairs` does.
+# The type of the pair has `Any` for the value, because Giulia makes no type in the run from a tuple in the place of an open type.
+struct KeywordPairs <: AbstractDict{Symbol, Any}
+    names::Vector{Symbol}
+    values::Vector{Any}
+end
+
+function list_keywords(options::NamedTuple)::KeywordPairs
+    names = Symbol[]
+    values = Any[]
+    for name in keys(options)
+        push!(names, name)
+        push!(values, getfield(options, name))
+    end
+    return KeywordPairs(names, values)
+end
+
+function Base.length(options::KeywordPairs)::Int
+    return length(options.names)
+end
+
+function Base.iterate(options::KeywordPairs, place::Int = 1)::Union{Nothing,Tuple{Pair{Symbol,Any},Int}}
+    if place > length(options.names)
+        return nothing
+    end
+    return (Pair{Symbol,Any}(options.names[place], options.values[place]), place + 1)
+end
+
+# The place of a macro call in the source. A macro gives it to a check, whose error names it.
+struct LineNumberNode
+    line::Int
+    file::Union{Symbol, Nothing}
+end
+
 # `Returns(value)`: the function that gives this value for each argument. A call of a value has no keywords in Giulia.
 # No empty line stands between the two definitions, so the converter takes them as one.
 struct Returns{T} <: Function
@@ -135,6 +228,14 @@ end
 # `@assert` throws it.
 struct AssertionError <: Exception
     msg::String
+end
+
+# The type of `missing`, which a program can use as a mark. Giulia compares it only with `===`: `missing == 1` gives `false`, and `missing` in Julia.
+struct Missing
+end
+
+function ismissing(value)::Bool
+    return value isa Missing
 end
 
 # A call with a point throws it for two lists with different counts.
@@ -208,4 +309,9 @@ end
 
 function throw_method_error()::Nothing
     return select_no_method(open_value(nothing))
+end
+
+# The type of a module. Giulia has no modules, so no code makes such a value. A struct of the program can have a field with this type beside `nothing`.
+struct Module
+    name::Symbol
 end

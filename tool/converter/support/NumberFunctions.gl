@@ -1,0 +1,158 @@
+# Functions for numbers that the library of Giulia does not have, with the results of Julia.
+
+# This C function computes `x * y + z` with one step of rounding, as `fma` and `muladd` of Julia do on a processor that has this step.
+const LIBM_fma_is_pure = true
+
+function multiply_and_add(x::Float64, y::Float64, z::Float64)::Float64
+    return ccall((:fma, LIBM), Float64, (Float64, Float64, Float64), x, y, z)
+end
+
+function isinteger(number::Float64)::Bool
+    return number - floor(number) == 0.0
+end
+
+function isinteger(number::Int)::Bool
+    return true
+end
+
+function count_ones(bits::UInt64)::Int
+    count = 0
+    rest = bits
+    while rest != UInt64(0)
+        rest = rest & (rest - UInt64(1))
+        count = count + 1
+    end
+    return count
+end
+
+function trailing_zeros(bits::UInt64)::Int
+    if bits == UInt64(0)
+        return 64
+    end
+    count = 0
+    while ((bits >> count) & UInt64(1)) == UInt64(0)
+        count = count + 1
+    end
+    return count
+end
+
+function hypot(x::Float64, y::Float64)::Float64
+    long = max(abs(x), abs(y))
+    short = min(abs(x), abs(y))
+    if abs(x) == Inf || abs(y) == Inf
+        return Inf
+    end
+    if short <= long * 1.0536712127723509e-8
+        return long
+    end
+    # A square stays inside of the range of the numbers.
+    scale = 1.0
+    if long > 9.480751908109176e153
+        scale = 3.312168642111238e-170
+        long = long * scale
+        short = short * scale
+        scale = 1.0 / scale
+    elseif short < 1.4916681462400413e-154
+        scale = 3.312168642111238e-170
+        long = long / scale
+        short = short / scale
+    end
+    result = sqrt(multiply_and_add(long, long, short * short))
+    square = result * result
+    long_square = long * long
+    fault = multiply_and_add(-short, short, square - long_square) + multiply_and_add(result, result, -square) - multiply_and_add(long, long, -long_square)
+    return (result - fault / (2.0 * result)) * scale
+end
+
+function deg2rad(degrees::Float64)::Float64
+    return degrees * (3.141592653589793 / 180.0)
+end
+
+# The sine and the cosine of an angle in degrees. The quarter of the circle selects one of two sums, so a multiple of 90 has an exact result.
+function sincosd(degrees::Float64)::Tuple{Float64, Float64}
+    return (sind(degrees), cosd(degrees))
+end
+
+function sind(degrees::Float64)::Float64
+    if degrees != degrees
+        return degrees
+    end
+    angle = compute_rest_of_circle(degrees)
+    size = abs(angle)
+    sign = 1.0
+    if angle < 0.0
+        sign = -1.0
+    end
+    if angle == 0.0
+        return angle
+    elseif size < 45.0
+        return compute_sine_of_part(angle)
+    elseif size <= 135.0
+        return sign * compute_cosine_of_part(90.0 - size)
+    elseif size == 180.0
+        return sign * 0.0
+    elseif size < 225.0
+        return compute_sine_of_part((180.0 - size) * sign)
+    elseif size <= 315.0
+        return -(sign * compute_cosine_of_part(270.0 - size))
+    end
+    return compute_sine_of_part(angle - sign * 360.0)
+end
+
+function cosd(degrees::Float64)::Float64
+    if degrees != degrees
+        return degrees
+    end
+    size = abs(compute_rest_of_circle(degrees))
+    if size <= 45.0
+        return compute_cosine_of_part(size)
+    elseif size < 135.0
+        return compute_sine_of_part(90.0 - size)
+    elseif size <= 225.0
+        return -compute_cosine_of_part(180.0 - size)
+    elseif size < 315.0
+        return compute_sine_of_part(size - 270.0)
+    end
+    return compute_cosine_of_part(360.0 - size)
+end
+
+# The rest of a division by 360, with the sign of the angle.
+function compute_rest_of_circle(degrees::Float64)::Float64
+    if abs(degrees) == Inf
+        throw(DomainError(degrees, "`x` cannot be infinite."))
+    end
+    return ccall((:fmod, LIBM), Float64, (Float64, Float64), degrees, 360.0)
+end
+
+# An angle of at most 45 degrees in radians, as the sum of a number and of the part that its rounding lost.
+function convert_to_exact_radians(degrees::Float64)::Tuple{Float64, Float64}
+    spread = 1.34217729e8 * degrees
+    high = spread - (spread - degrees)
+    low = degrees - high
+    radians = 0.017453292519943295 * degrees
+    rest = high * 1.3519960527851425e-10 + (low * 0.01745329238474369 + ((high * 0.01745329238474369 - radians) + low * 1.3519960527851425e-10))
+    return (radians, rest)
+end
+
+function compute_sine_of_part(degrees::Float64)::Float64
+    x, rest = convert_to_exact_radians(degrees)
+    square = x * x
+    fourth = square * square
+    first_sum = multiply_and_add(square, multiply_and_add(square, 2.75573137070700676789e-06, -1.98412698298579493134e-04), 8.33333333332248946124e-03)
+    second_sum = multiply_and_add(square, 1.58969099521155010221e-10, -2.50507602534068634195e-08)
+    sum = first_sum + square * fourth * second_sum
+    cube = square * x
+    return x - ((square * (0.5 * rest - cube * sum) - rest) - cube * -1.66666666666666324348e-01)
+end
+
+function compute_cosine_of_part(degrees::Float64)::Float64
+    x, rest = convert_to_exact_radians(degrees)
+    square = x * x
+    fourth = square * square
+    first_sum = multiply_and_add(square, multiply_and_add(square, 2.48015872894767294178e-05, -1.38888888888741095749e-03), 4.16666666666666019037e-02)
+    second_sum = multiply_and_add(square, multiply_and_add(square, -1.13596475577881948265e-11, 2.08757232129817482790e-09), -2.75573143513906633035e-07)
+    sum = square * first_sum + fourth * fourth * second_sum
+    half = 0.5 * square
+    whole = 1.0 - half
+    return whole + (((1.0 - whole) - half) + (square * sum - x * rest))
+end

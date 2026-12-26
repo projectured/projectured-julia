@@ -184,7 +184,10 @@ function write_foreign_argument!(c::Conversion, type, x)
     end
     # Giulia keeps an array in its place while C has it, so the array itself stands for the address of its values.
     text = write_value!(c, use_whole_array(c, x))
-    return has_own_address(c, type) ? string("unsafe_convert(", write_address_type!(c, type), ", ", text, ")") : text
+    has_own_address(c, type) || return text
+    # Only the run knows the method for a value with an open type, and C needs an address with an exact type.
+    address = write_address_type!(c, type)
+    return string("unsafe_convert(", address, ", ", text, ")::", address)
 end
 
 "The array itself for the code `pointer(array)`, and each other code as it is."
@@ -272,17 +275,20 @@ function collect_foreign_names!(found::Set{Symbol}, x)
 end
 
 """
-The tests of the program that can reach a call of C, or a write to its memory. A test in Giulia must say that it has such
-an effect. A call counts for each method with the count of its values, because the converter does not know the types.
+The tests of the program that can reach a call of C, a write to its memory, or a file that a call of `open` opens. A test in
+Giulia must say that it has such an effect. A call counts for each method with the count of its values, because the converter does not know the types.
 """
 function find_foreign_tests(names::ProgramNames, converted::Vector{ConvertedDefinition})
-    counts = find_callers(converted, definition -> occursin(r"\b(ccall|unsafe_store!|load_from_array)\(", definition.text))
+    counts = find_callers(converted, definition -> occursin(r"\b(ccall|unsafe_store!|load_from_array|open)\(", definition.text))
     return [thing for thing in keys(names.tests) if haskey(counts, thing)]
 end
 
-"The things of the accepted definitions that `is_start` chooses, and of those that can call one of them, with the counts of the values that these methods take."
-function find_callers(converted::Vector{ConvertedDefinition}, is_start)
-    accepted = filter(definition -> definition.thing !== nothing && is_accepted(definition), converted)
+"""
+The things of the accepted definitions that `is_start` chooses, and of those that can call one of them, with the counts of the
+values that these methods take. A definition of `later_things` counts as accepted, because its text comes after this search.
+"""
+function find_callers(converted::Vector{ConvertedDefinition}, is_start; later_things = ())
+    accepted = filter(definition -> definition.thing !== nothing && (is_accepted(definition) || definition.thing in later_things), converted)
     reached = filter(is_start, accepted)
     counts = Dict{Thing, Set{Int}}(); waiting = setdiff(accepted, reached)
     while !isempty(reached)

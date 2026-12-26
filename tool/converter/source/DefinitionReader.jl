@@ -10,24 +10,30 @@ definition that they reach.
   does not have them in its own list.
 - `julia_tests`: the names of the test functions that ask about Julia itself. The converter does not
   take them, and the report names them.
+- `run_list`: the name of a list in `method_lists` of the rules, or `nothing`. With a list, each other method of the
+  part only stops, as [`StoppingMethod.jl`](StoppingMethod.jl) says. So Giulia checks only what the runs of the list need.
+- `stops`: whether a method that Giulia does not take gets a body that only stops, as
+  [`StoppingMethod.jl`](StoppingMethod.jl) says. Then a test runs that can reach such a method and does not call it.
 """
 struct ProgramPart
     tests::Vector{Symbol}
     packages::Vector{Module}
     entries::Vector{String}
     julia_tests::Vector{Symbol}
+    run_list::Union{String, Nothing}
+    stops::Bool
 end
 
-ProgramPart(tests, packages, entries; julia_tests = Symbol[]) = ProgramPart(tests, packages, entries, julia_tests)
+ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing, stops = false) = ProgramPart(tests, packages, entries, julia_tests, run_list, stops)
 
 """
 The function of a program that makes a value of a struct from a list, for
 [`ListConstructor.jl`](ListConstructor.jl).
 
 - `owner`, `name`: the function. The rules define it without a method, because the program does not have it.
-- `supertype`: each struct of the program below this type gets a method.
+- `supertype`: each struct of the program below this type gets a method. A union stands for more than one type.
 - `count_parameters`: gives the number of the type parameters that the constructors of a struct
-  take in braces. They are the first ones in the head of the struct.
+  take in braces. They are the first ones in the head of the struct. For `nothing`, the struct gets no method.
 """
 struct ListConstructor
     owner::Module
@@ -79,8 +85,12 @@ What the converter must know about one program.
 - `method_questions`: the questions whether a function of Julia has a method for some values.
 - `fixed_types`: the types whose values never change, and whose constructors change nothing else. A constant
   with such a value becomes a function, as in [`ComputedConstant.jl`](ComputedConstant.jl).
+- `start_constants`: the constants with a computed value that a program computes one time at its start, each made by
+  `make_start_constant`, as in [`StartConstant.jl`](StartConstant.jl).
 - `macro_questions`: the functions of the program that a macro asks while it expands, and that get methods
   while the program loads. A macro in a file before such a method does not know its answer.
+- `whole_program_limit`: why the run of a day does not give the whole program to Giulia, or `nothing` when it does.
+  With a limit, the run counts only what the converter has a text for, and Giulia gets each part.
 """
 struct ProgramRules
     name::String
@@ -100,14 +110,16 @@ struct ProgramRules
     method_questions::Vector{MethodQuestion}
     fixed_types::Vector{Type}
     macro_questions::Vector{Function}
+    start_constants::Vector{Tuple{Module, Symbol}}
+    whole_program_limit::Union{String, Nothing}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[]) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types, macro_questions)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], whole_program_limit = nothing) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types, macro_questions, start_constants, whole_program_limit)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.whole_program_limit)
 
 "The path of a file relative to the folder of the program. The file of a package with declarations of C is in a folder `declaration`."
 get_source_path(rules::ProgramRules, file::String) = startswith(file, rules.root) ? relpath(file, rules.root) : joinpath("declaration", basename(file))
@@ -164,17 +176,20 @@ The definitions of all packages of the program, and what the reader could not re
 
 The reader goes through the files in the order of the load, and the packages are loaded already. So a
 macro could ask a function for an answer that the program gives only later in its load. The reader hides
-the methods of the `macro_questions` first, and gives each one back at its definition.
+the methods of the `macro_questions` first, and gives each one back at its definition. A method of a
+package that is loaded and is no part of the program stays.
 """
 function read_program_definitions(rules::ProgramRules)
     reader = DefinitionReader(rules, Definition[], String[], Dict())
-    counts = [length(methods(asked)) for asked in rules.macro_questions]
-    foreach(asked -> foreach(Base.delete_method, methods(asked)), rules.macro_questions)
+    find_own_methods(asked) = filter(method -> is_own_module(rules, method.module), collect(methods(asked)))
+    counts = [length(find_own_methods(asked)) for asked in rules.macro_questions]
+    foreach(asked -> foreach(Base.delete_method, find_own_methods(asked)), rules.macro_questions)
     for (package, entry) in zip(rules.packages, rules.entries)
         read_file!(reader, parentmodule(package), entry)
     end
     for (asked, count) in zip(rules.macro_questions, counts)
-        length(methods(asked)) == count || error("the program defines ", length(methods(asked)), " of the ", count, " methods of ", asked)
+        found = length(find_own_methods(asked))
+        found == count || error("the program defines ", found, " of the ", count, " methods of ", asked)
     end
     return reader
 end

@@ -1,0 +1,13 @@
+# The replacements for the documents of files. Only a program with files needs them.
+
+# adds ProjecturedKernel.DocumentModule.make_schema_type(base, ::Type{<:File{T}})
+# TEMPORARY, for `_apply_schema_parameters`: a file keeps the type of its format.
+function make_schema_type(base, ::Type{<:File{T}})::Type where {T<:FileFormat}
+    return File{T}
+end
+
+# adds ProjecturedKernel.DocumentModule.make_schema_type(base, ::Type{MFile{T}})
+# TEMPORARY, for `_apply_schema_parameters`: the plain layout of a file keeps the type of its format.
+function make_schema_type(base, ::Type{MFile{T}})::Type where {T<:FileFormat}
+    return File{T}
+end

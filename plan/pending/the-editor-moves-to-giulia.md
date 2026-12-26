@@ -6,7 +6,8 @@
 > the report, is done (2026-12-22). Section 12 has its results, and section 13 has what the owner decided about the features
 > that no plan of Giulia had. Part 2 of step 1, the program, is done too (2026-12-22). Section 14 has its design, its results
 > and a correction of the numbers of part 1. Part 3, the daily run, is built (2026-12-22, section 15). It is done when it
-> ran on seven days in a row without a red run. The night runs of 2026-12-23 and 2026-12-24 were red, so the seven days start again. Since
+> ran on seven days in a row without a red run. The night runs of 2026-12-23 and 2026-12-24 were red. On 2026-12-26 the owner decided
+> that the daily run reports only the JSON editor for now, so the seven days start again with the first green run of this smaller form (section 23). Since
 > 2026-12-22 the converted program starts with the library of Giulia (section 16). Section 17 has the language of 2026-12-23, with which
 > Giulia accepts 32.5 % of the methods. Sections 18 to 20 have the work of 2026-12-24. With the types with parameters, Giulia accepts 43.5 % of the methods.
 
@@ -255,7 +256,7 @@ while the test runs, a docstring, or a measure of time.
     the replacements with their hashes, and it can take a part that we choose by its tests.
     *Done when* two runs on one commit into two empty stores give the same program, a changed Julia definition makes its
     replacement old in the report, and a small Julia program that is not the editor goes through with rules of its own.
-  - [ ] **Part 3: the daily run** (built 2026-12-22, section 15; the night runs of 2026-12-23 and 2026-12-24 were red, so the seven days start again). The converter runs once a day, runs the tests that can run in both languages, and
+  - [ ] **Part 3: the daily run** (built 2026-12-22, section 15; the seven days start again with the first green run of the smaller form of 2026-12-26, section 23). The converter runs once a day, runs the tests that can run in both languages, and
     compares the report with that of the day before.
     *Done when* it ran on seven days in a row, and each report has the three counts of section 3.
 
@@ -290,6 +291,9 @@ while the test runs, a docstring, or a measure of time.
   ([section 13](#what-the-probe-of-the-operations-showed)), more of the library of A, and a window through C libraries,
   with [the declarations of SDL](#the-declarations-of-sdl) that this window uses. It does not need the macros:
   until their plan is done, the converter expands them with Julia.
+  *The window is done* (2026-12-26): the converted editor opens the JSON document in its window, and 1,000 random inputs give the
+  same documents and pictures as in Julia. The plan [the JSON window runs in Giulia](../done/the-json-window-runs-in-giulia.md) has the
+  proof and the numbers.
 - [ ] **Step 5: the rest,** in four parts: the kernel, the platform, the domains, and the backends with the adapters.
   *Done when*, for each part, each test suite gives the results of Julia, and each difference has a reason that the owner
   accepted.
@@ -1484,7 +1488,8 @@ The new list costs 3.5 ns for each read outside of a computation. Such a read is
 
 ## 23. The methods of a key press run in Giulia
 
-> **Status (2026-12-25):** the owner approved this first part of step 4 and its land on 2026-12-25. The other parts of step 4 are open.
+> **Status (2026-12-26):** the whole key press runs in Giulia and gives the same picture as in Julia. The owner approved this first part of step 4 on
+> 2026-12-25, and its land for the night of 2026-12-26. The other parts of step 4 are open.
 
 **The goal.** Each method of the thin chain that Giulia can run gives the same result as in Julia for the values of a real key press, or this section says what it waits for.
 
@@ -1508,13 +1513,115 @@ The 127 test sets have 254 checks. All of them pass in Julia.
 | 5d3e31b6d, the second shared entry of repairs (2026-12-25) | 57 (120 checks) | 70 | 0 | 0 |
 | the branch `own-property`, 89293d82c, with a trial copy of the converter | 62 (129 checks) | 63 | 2 | 0 |
 | the branch `open-property`, a23272528, with the same trial copy | 64 (131 checks) | 63 | 0 | 0 |
+| `main`, 8801078c9, with the forms of this section and four more tests of the whole key press (2026-12-26) | 131 (263 checks) | 0 | 0 | 0 |
 
-A test waits when Giulia does not have a method that the test calls. **No test gives another result than Julia.**
+A test waits when Giulia does not have a method that the test calls. **No test gives another result than Julia.** The four more tests
+call [EditorKeyPress.jl](../../tool/converter/rule/EditorKeyPress.jl) and the program of the comparison with Julia. The daily run does not have them.
 
 - [x] **The helper of the tests has exact types.** `has_same_parts` compares two values with all their parts. Its first form had an index and `==` on values with an open type. Giulia then needs each own `getindex` and `==` of the program, so 34 more tests waited. Now a method for a `Vector` and one for a `Tuple` compare the items.
 - [x] **A test that used a refused method waits.** Giulia refuses `get_document_cell_type(::Type{T})`, because it asks for `Base.typename`. The call then took the general method, which calls itself without end, and the test ran out of time. The converter now says that such a test waits, and names the function.
 
-### What the tests wait for
+### The whole key press runs in Giulia
+
+The program opens the JSON example, draws it, types one letter and draws again. **All 131 tests pass in Giulia with all their 263 checks** (Giulia
+8801078c9, the converter of c09ba4d77). The last picture has the same 1,636 values as in Julia, and "Alice" becomes "Alxice".
+
+**Not each method of the program has its own text.** The program has 4,852 methods. Giulia does not take 182 of them yet, and they stop with
+their name when something calls them. Three facts say that the key press needs none of them:
+
+- The official Julia 1.12.7 runs the converted text with the counts of its coverage. 852 of the 4,852 methods run in the key press and in its tests.
+- None of the 182 methods is one of these 852.
+- The text with the bodies that stop passes all 131 tests in Julia too. A call of such a body would stop a test.
+
+So another key, such as an arrow or a paste, can still reach a method that stops. The run then ends with the name of the method. It never gives a wrong result.
+
+**How the text is made.** The converter asks Giulia with the whole text, and each answer gives some definitions another form, up to 40 rounds. A script
+starts with the forms that an earlier run found, so one run needs 14 minutes on two cores. A form stays when no later answer needs it. So 168 of the
+463 result types in the text are not needed. This is an open point: the converter must try to take such a form away again.
+
+**A result type can change with an edit of another method.** When Giulia asks for a result type, the converter writes the type that the inference of Julia
+gives. So a mistake in one method can change the written type of a method that calls it. The comparison with Julia found one such case, `make_number_range_operation`. A person
+who edits the program in Giulia does not have this effect, because the types are text there. This is an open point for an edit that starts in Julia.
+
+**The text of the comparison.** The session of the comparison uses the text of the converter of ae26b40e9 and Giulia 8801078c9: 55,802 lines, 0 errors, 131 of 131 tests in Giulia and
+in Julia 1.12.7. The hash (sha256) of its `program.gl` starts with 78b9b346977f, and the one of `only-giulia.gl`, the support functions that Julia does not need, with cf5dabd09668.
+After 1,000 keys, the document and the picture are equal to those of Julia, byte for byte.
+
+### The methods that only stop
+
+The converter counts 190 methods. Eight of them belong to a struct that Giulia does not take either, so the text has 182. The table has the cause
+that Giulia names first. The last column says what must come: **library** is a function that a support function or the library of Giulia can have,
+**language** is a missing form of Giulia, and **converter** is a form that the converter can write.
+
+| The cause | Methods | An example | What must come |
+|---|---:|---|---|
+| a function of the library of Julia | 55 | `strip` in `complete_insertion` | library |
+| no error of its own: it needs another method without a text | 39 | `_resolve_click` | the other method |
+| a type that only the run knows, or a type without its braces | 18 | `with_object_field`, `_conditional_print` | language: step 4.5 of the plan of the types |
+| a question about methods or modules | 17 | `get_world_counter` in `compute_concrete_subtypes` | language, or a list of the types that the converter writes |
+| an array with two dimensions | 10 | `CellMatrix`, `CellTable` | language |
+| a tuple or a list with parts of open types | 10 | `_find_documents_above` gives a `Tuple{Document,Vector{ReferenceStep}}` to a list of `Tuple{Any,Vector{Any}}` | converter: a list with a wider type |
+| code as a value | 9 | `Expr` in the reader of a reference | language |
+| a list from a rule, and other forms of Julia | 9 | a rule with two loops in `describe_roster` | converter |
+| a value with an open type | 7 | `tryparse` in `splice_number` | converter: a test with `isa` first |
+| a regular expression | 7 | `Regex` in `parse_filter_text` | library |
+| a task, a file or a process | 5 | `FolderMonitor` in `_start_folder_watch!` | library |
+| a method that calls itself without a result type | 2 | `_collect_references!` | converter |
+| others | 2 | `Serialization.deserialize`, a range of `Float64` | library |
+
+Twelve of the 190 methods need `strip`, six need `replace`, three need `codeunits`, and three need `uppercasefirst`. No other function of the
+library is missing in more than two of them.
+
+**What a user of a JSON editor can reach.** The converted text also runs in the official Julia 1.12.7, and there a method that only stops ends with the
+same error. A script sent 531 events to the open JSON example: 177 keys, keys with modifiers and clicks, each with the caret in a string, in a number
+and in a Boolean value. 43 events make an operation, 35 make none, and **453 end in one of six methods**:
+
+| The method | Events | What the user does |
+|---|---:|---|
+| `_read_geometry_key` | 404 | an arrow up or down, Home, End, Page Up, Page Down, and each key that no other rule takes, such as F5 or Ctrl+C |
+| `_resolve_click` | 33 | clicks with the mouse |
+| `_hl_piece_blank` | 8 | selects with Shift and an arrow, or with Ctrl+A |
+| `splice_number` | 4 | types a digit, a minus or a point into a number, or removes a digit |
+| `_convert_slot_value` | 2 | types a comma in a number or in a Boolean value |
+| `map_reference_forward` of an insertion | 2 | types `[` over a number or over a Boolean value |
+
+Another method can stand behind each of the six. The events do not cover a new value in an empty place, the search, a tooltip, a context menu, copy and
+paste, and a function that only the library of Giulia lacks. The other methods of the list belong to the settings, the themes, the filters of a table,
+the images, and the read and write of files.
+
+**A function that only Giulia lacked.** The program of the comparison also removes characters. There the first backspace stopped, because Giulia has
+no `collect` for the list of cells. The tests press only one letter, so they did not find it. Now a support function has `collect` for each value that a
+`for` takes, and `hash`, `vcat` and `filter` of a list of cells have their own text again. With it, 1,000 keys give the document and the picture of Julia (measured by the
+session of the comparison with Giulia cac7b0f92). Its result type `::Vector` is necessary: without it, each loop over the result has an open type, and a key press needs 8 % more instructions
+(Giulia 1633555c4).
+
+### The rounds of the converter
+
+- [x] **A round sends only the next form of the program.** Before, each round made a new branch and sent the whole text again. Now `set --whole` gives Giulia the next form of the whole branch, and Giulia checks what
+  changed. The rounds of the key press needed 118 s in place of 430 s, and the whole run 7.5 minutes in place of 14 (2 cores). The text that comes out is equal, byte for byte.
+- [ ] **The whole editor does not fit into one check of Giulia.** A process of the server of Giulia has a limit of 4 GB (`MEMORY_LIMIT` in `runtime/Runtime.h`). The first `set` of the whole editor reaches it, also
+  alone in a new store: 4,083 MB after 287 s with Giulia 1633555c4. The cause is the size of the program. The converter now has a text for 36,022 of the 38,079 definitions, in 20.6 MB, and the last complete
+  report had 11,943 definitions in its store. The key press has 5,527 definitions, and its largest process has 0.9 GB. On 2026-12-26 the owner
+  decided that the daily run reports only the JSON editor for now. The whole editor comes back when Giulia can check it: delete `whole_program_limit` in [EditorRules.jl](../../tool/converter/rule/EditorRules.jl).
+- **A growth in one long run (fault 179 of Giulia).** The largest process of the server grew from 1,422 MB in the second full round to 2,411 MB in the 16th one, about 65 MB in each round: the text of the key press with
+  5,500 definitions, the branch deleted and made again in each round, 2 cores. Four shorter runs of the same kind with 5 rounds show no growth: 1,621, 1,521, 1,533 and 1,623 MB. So the fact is weak, and the cause is not known.
+
+### The fields by their places
+
+- [x] **`getfield(value, 1)` needs no name.** The support function `get_field_at` made a tuple with the names of all fields, took one name and searched the field again. One draw calls it 7,800 times. Now it gives
+  `getfield(value, place)`, and `is_field_defined_at` gives `isdefined(value, place)`. The session "Giulia type parameters" found it, and measured 8.5 to 8.9 ms for a draw in place of 11.5 to 12.4 ms (one core, beside other work).
+- A proposal of the assistant for later: the converter writes `getfield(value, 1)` itself, and the two support functions go away.
+
+### Two costs of the forms
+
+- **A constant that is a function computes its value at each use.** One key press has 29 such calls, which need 0.011 ms, about 5 % of its time. A full draw has 618 calls, which need 0.182 ms, about 4 %.
+  The font tables are the exception: they are computed one time at the start. The owner approved this on 2026-12-26.
+- **125 of the 131 tests declare `outside_effect`, so Giulia runs them after each edit.** The converter decides by the names that a test can reach, and almost each test can reach a name that opens a file or calls C.
+  A proposal of the assistant for later: the converter writes the declaration only when Giulia asks for it.
+
+### What the first tests waited for
+
+These points are from 2026-12-25. Each of them has a form now, or a temporary replacement.
 
 - **The own `getproperty` and `setproperty!`.** Each document type has them.
 - **The constructors of the documents.** They need `new{typeof(a), typeof(b)}(a, b)`, and a union of types as a value.
@@ -1525,7 +1632,8 @@ A test waits when Giulia does not have a method that the test calls. **No test g
 
 ### The forms for own properties and constructors
 
-> **Status (2026-12-25):** the owner approved the start of this work on a local branch. The land waits for the word of the owner, and for the fourth shared entry of Giulia on its `main`.
+> **Status (2026-12-26):** done. The owner approved the start on 2026-12-25 and the land for the night of 2026-12-26. The fourth shared entry of Giulia is on its `main`,
+> and [giulia-commit](../../tool/converter/giulia-commit) names 1633555c4, a commit of `main`.
 
 Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the fourth shared entry on. The converter writes these forms:
 
@@ -1590,15 +1698,28 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **The forms that only the whole key press needs:** a closure with a default value, a local function with more than one method, a set from a rule, `[a; b; c]`, `pairs` of a tuple with names, `string` with a base, `iscntrl`, and a tuple with names whose type a macro puts into its code. No other method of the list is refused, except `IndexStyle` of `ImmutableList`, which only makes a loop faster.
 - [x] **The converted text runs in Julia.** The official Julia 1.12.7 loads the text of the whole key press, and all 129 tests pass (2026-12-25). The picture has 1,636 values, and a number computed from all plain values is the same as with the packages of the editor.
 - [ ] **The converter compares the code of a macro with the method that Julia has.** This would find each macro like `@document` without a person who looks for it. It is a proposal of the assistant.
-- [ ] **Replace the five temporary methods of `make_schema_type`.** The owner wants the correct form later, in one of two ways. Way A: Giulia gets a type whose number of type parameters only the run knows. Way B: a document with a type parameter of its own gives its type without cells itself, so nobody counts parameters. When the tests of the key press pass, the assistant writes a comparison of both ways for the owner: the size, the cost in the editor and in Giulia, and the other places that each way helps.
-- [ ] **Remove the other temporary replacements** when Giulia has what they stand for. The word `TEMPORARY` in [EditorReplacements.gl](../../tool/converter/rule/EditorReplacements.gl) marks each one, and its reason names the missing part:
-  - `make_from_values`, `make_typed_cell` and the five replacements that call them: a call of a type that only the run knows, and a type `K{V}` whose name only the run knows.
-  - `_admit_constructed_value!` and `_convert_losslessly`: a `convert` to a type that only the run knows. `get_stored_value`: a `map` whose result has such a type.
-  - `_has_own_show` with the methods of `has_own_show`, `has_length` and `has_index`: a question for the method that a call selects, also for a function of the language. `_collect_wrapper_keywords`: a question for the methods of a function.
-  - `_record_declared_type_mismatch!`: the list of the frames of a run.
-  - `SdlRenderer` and `_is_hashed_faithfully`: a type `Ptr` without the type of its target.
-  - `_read_x11_monitors`, `_detect_display_density!` and `_read_system_colors`: a process that a program starts, and `ENV`.
-  - The tables with the value that Julia computed: the functions that the report names for each one.
+- [x] **Only the methods of the program are hidden while the converter reads it.** A test package that is loaded beside the editor can give a function of the editor one more method, as `DocumentMacroTest.jl` does for
+  `is_collection_field_type`. The converter counted this method too and stopped the daily report. Now it asks only for the methods of the modules of the program.
+- [x] **A document of a test package with a type parameter of its own** gets no `make_from_values`. A copy of it in Giulia stops, and it never gives a type without the parameter. Before, the rules stopped at the
+  document `DmParametricNative` of the kernel tests, so the part `cells` had no report. Such a document of the editor itself still stops the converter.
+- [x] **Two tuples with `<` or `>`** are `is_before(a, b)`, also when a part has an open type. The function compares numbers, texts and tuples, part by part.
+- [x] **The name of a field with an open type**, `getproperty(value, name)`, is `getproperty(value, name::Symbol)`.
+- [x] **The count of a new array with an open type** is `Int[count][1]`, because an element of a list has the type of the list.
+- [x] **A constructor with a list whose count only the run knows**, `Tint(parts..., cover)`, has a call for each count that a method of Julia takes. Another count stops the run.
+- [x] **A dictionary with a stored value** has the written type at each key and each value that is a tuple. Without it, the run refuses a tuple whose parts came from a call with an open result.
+- [x] **A product of two texts with an open type** is `multiply_or_join(a, b)`.
+- [x] **A local function that a closure in front of it reads** is a variable. The method starts with `name = open_value(nothing)`, and `name = function (…) … end` stands in the place of the function.
+- [x] **`write(io, a, b, …)`** is one call of `write` for each value and the sum of the counts. A character is a text there, through `write_open_value`.
+- [x] **`collect(Pair{A,B}, pairs)`** gives each pair the types of the list, as Julia converts it. `push!` of Giulia takes only a pair whose types are equal to those of the list.
+- [x] **The result type of `CellVector{T}()`** has the types of the call. The converter asked Julia about `CellVector()` before, so the text said `CellVector{Any,…}` and the run refused a list of another type.
+- [x] **A list of values whose types are surely different**, such as `[SyntaxLeaf(…), project(:value)]`, is `collect((…))` of a tuple. The list gets the nearest type above the types of its values, as in Julia. The converter asks the inference of Julia for the types.
+- [x] **A list of calls that make two structs**, such as `[SyntaxLeaf(…), project(:value)]`, is `collect_shared((…))`. The list gets the nearest type above the types of its values, as in Julia. The rule comes from the branch of the window. A list from a rule whose values have two types gets its type in the same way.
+- [x] **A dictionary whose keys or values are tuples**, such as `Dict{Any,NamedTuple}`, is `Dict{Any,Any}`. This form also comes from the branch of the window.
+- [x] **A support function for a list of numbers** stays beside a function of the library for a list of texts, such as `join`. Before, the converter compared the types without their braces and left it out.
+- [x] **A test that can reach a call of `open`** has `declares(outside_effect)`, as a test that reaches C.
+- [x] **A call of a type that only the run knows** is `open_value(type)(…)`, only in the text of a program that can stop. Giulia takes this text, and the run stops at the call. So a method can run on each other path, as `map_operation_backward` for a template does. The report of each day does not use this form, because it must not count such a method as accepted.
+- [ ] **Replace the five temporary methods of `make_schema_type`.** The owner wants the correct form later. "The comparison for `_apply_schema_parameters`" below has both ways.
+- [ ] **Remove the other temporary replacements** when Giulia has what they stand for. "The temporary replacements" below has all of them.
 
 These points are proposals of the assistant:
 
@@ -1606,6 +1727,63 @@ These points are proposals of the assistant:
 - No form writes `value::Int` for an open number, because another type of number then stops the run where Julia goes on.
 - "Two computations give the same value" has a strict test. Julia must prove that the computation has no effect and always gives the same value, and then `===` must hold for a second value.
 - With this test, 439 of the 702 constants with a computed value become functions. The other 263 stay refused. Most of them hold a value that can change, such as a dictionary, or their computation has an effect.
+
+### The temporary replacements
+
+The word `TEMPORARY` marks each one in [EditorReplacements.gl](../../tool/converter/rule/EditorReplacements.gl) and
+[FileReplacements.gl](../../tool/converter/rule/FileReplacements.gl), and its reason names the missing part. These files have 44 entries: 33 with the
+mark and 11 without it. [WindowReplacements.gl](../../tool/converter/rule/WindowReplacements.gl) has 6 more for the window. **The way back is the same for each one:** delete the entry. The converter then converts the definition of Julia
+again, and the tests of the key press say whether Giulia runs it.
+
+| The replacement | What Giulia needs first |
+|---|---|
+| `copy_document_fields`, `copy_fields_by_kind`, `_with_path_cells`, and the generated `make_from_values` | a call of a type that only the run knows (step 4.5 of the plan of the types) |
+| `make_typed_list` (3 methods), `_wrap_list_value`, `_wrap_list_value_of`, `_wrap_list_value_of_kind` | the same |
+| `make_typed_cell` (3 methods), `_wrap_placeholder`, `copy_document` of a cell and of a `CellVector` | a type `K{V}` whose name `K` only the run knows |
+| `_apply_schema_parameters` and `make_schema_type` (5 methods) | way A or way B of the comparison below |
+| `_scan_atomic!` | the names of the fields of a type without its braces: `fieldnames(Page)` for `Page{T}` |
+| `_admit_constructed_value!`, `_convert_losslessly` | a `convert` to a type that only the run knows |
+| `get_stored_value` | a `map` whose result has such a type |
+| `_has_own_show`, with the generated `has_own_show`, `has_length` and `has_index` | a question for the method that a call selects, also for a function of the language |
+| `_collect_wrapper_keywords` | a question for the methods of a function, or a list of the names in the editor |
+| `_record_declared_type_mismatch!` | the list of the frames of a run |
+| `SdlRenderer`, `_is_hashed_faithfully` | a type `Ptr` without the type of its target |
+| `_read_x11_monitors`, `_detect_display_density!`, `_read_system_colors` | a process that a program starts, and `ENV` |
+| `_render_image!`, for the window | a type `Ptr` without the type of its target |
+| `font_search_path`, for the window | `ENV`, and the folder of the program |
+| `make_glyph_cursor_pixels`, for the window | an array with two dimensions |
+| `record_paint_fault!`, for the window | the calls that wait, also outside of a `catch` |
+| `_refuse_key_focus!`, for the window on macOS | `@cfunction` |
+
+The converter also writes four things that go away in the same way: the tables with the value that Julia computed, for which the report
+names the missing functions; `open_value(type)(…)` in a text that can stop; and a method that only stops, for each method that Giulia
+does not take.
+
+**The other 12 entries follow from a rule of Giulia, so they stay.** Eight are about the cells: Giulia has no store of a task, no older world and no
+preferences. One prints a walkthrough, because Giulia has no `eval`. Two give the walk over the fields of a document a name, because Giulia has no
+`invoke` with `Type{<:AbstractCell}`. One is `wake_backend!`, because an event of SDL is a struct of numbers in Giulia.
+
+### The comparison for `_apply_schema_parameters`
+
+The owner decides between these two ways. The five methods of `make_schema_type` stay until then.
+
+**The problem.** A document can have a type parameter of its own, such as `T` in `CellVector{T}`. Its cell layout has one more parameter for each
+field. A copy must keep `T` and give the parameters of the fields new values. So `_apply_schema_parameters` counts the parameters, and it makes the
+type `base{first, second, …}` with this count. Giulia has no type whose count of parameters only the run knows.
+
+| | Way A: Giulia gets such a type | Way B: `@document` writes the answer |
+|---|---|---|
+| The change | the language: the checker, the run and the list of the parameters of a type | the editor: `@document` writes one method for each layout of a document with a parameter, such as `(::Type{<:CellVector{T}}) where {T} = CellVector{T}` |
+| Who needs it | one place in the editor, [DocumentCopy.jl:131](../../source/kernel/document/DocumentCopy.jl#L131). A search for a type with `...` in its braces finds no other one. | two documents: `CellVector{T}` and `File{F}` |
+| The cost in Julia | none | a few methods more for these two documents. A copy of a document then reads no list of parameters. |
+| The cost in Giulia | a type that no reader of the text can see, in each check that needs an exact type | none |
+| The files | the compiler of Giulia | `DocumentMacro.jl`, `DocumentCopy.jl` and `DocumentDefaults.jl`. None of them is sealed. |
+| The size | more than 278 new lines in 16 files, as an estimate. This is the size of the nearest step that is done, `new{typeof(a), T}(a, b)` (commit 290061938 of Giulia, without its tests and documents). There the text gives the count of the parameters. | not measured. The macro already writes such methods for `get_document_cell_type` and `get_document_native_type`. |
+| What goes away | the replacement and the five methods | the same, and the check of the rules that stops at a third document of this kind |
+
+The assistant recommends **way B**. It is the smaller change, it makes the editor simpler in both languages, and way A helps no other place.
+Way A is also not in step 4.5 of Giulia: this step gives the call `type(value)` and `type(values...)`, and not a type
+with a list in its braces.
 
 ### The function `in` of a tuple
 
@@ -1616,7 +1794,35 @@ These points are proposals of the assistant:
 
 ### The daily report with these tests
 
-The whole report with Giulia 5d3e31b6d has no point that needs a person:
+> **Decision of the owner (2026-12-26):** the daily run reports only the JSON editor for now, because Giulia can not check the whole editor in one process.
+
+**What the smaller daily run does:**
+
+- [x] It asks Giulia about three parts: the cells, the thin chain and the key press. For each one, the report has the accepted methods, the methods that can run and the result of each test in both languages.
+- [x] For the whole editor, it reports only what the converter itself finds: the methods that it has a text for, and the methods that it refuses with their reasons. The row of the accepted methods says
+  "not measured, needs more memory than Giulia has". A number that is not measured is never a zero.
+- [x] In the parts `thin chain` and `key press`, a method that Giulia does not take gets a body that stops. Without it, the test of a whole key press can not start. The report counts these methods as not accepted, and a test that calls one waits.
+- [x] It compares a count with the run before only when both runs measured it.
+
+**What the report loses until then:** how many of the 15,923 methods of the whole editor Giulia accepts.
+
+**The proof on this computer** (2026-12-26, the commit 6eccd403b, Giulia 1633555c4, 2 cores, beside other work): nothing needs a person. The run needed 19 min 8 s and 8.8 GB of memory at most. The computer of GitHub has 16 GB
+and stops the job after 120 minutes, because the job also runs the tests of the JSON window. The run before it, with another form of one row in the table of the messages, gave the same counts:
+
+| | Methods | Accepted by Giulia | Methods that only stop | Tests with the result of Julia | Checks in them |
+|---|---:|---:|---:|---:|---:|
+| the part `cells` | 257 | 252 (98.1 %) | - | 90 of 90 | 455 of 455 |
+| the part `thin chain` | 1,046 | 998 (95.4 %) | 36 | 127 of 127 | 254 of 254 |
+| the part `key press` | 2,769 | 2,469 (89.2 %) | 223 | 2 of 2 | 3 of 3 |
+| the list `thin chain`, the methods of one key press | 556 | 550 (98.9 %) | - | - | - |
+| the whole editor | 15,923 | not measured | - | - | - |
+
+- The converter has a text for 14,051 of the 15,923 methods of the whole editor (88.2 %).
+- The counts of the methods that only stop also have methods that a macro made. Four methods of the list are in no part. Two of them compute a type, and the converter writes the type itself.
+- The first proof run found eight points that need a person, because no part had these methods with Giulia 1633555c4 before. Six came from three messages that the table did not have, one was `propertynames`, which takes own methods now,
+  and one was the replacement of `copy_document_fields`. This method is in a circle of calls, and Giulia names only one method of a circle. So a replacement in a circle needs a written result type.
+
+**The last report of the whole editor**, with Giulia 5d3e31b6d, had no point that needs a person:
 
 - 8,925 of 15,813 methods are accepted (56.4 %), and 1,440 to 2,790 can run. Of the 556 methods of the key press, 353 are accepted, and 60 to 173 can run.
 - Six methods are refused now that counted as accepted before. Each of them calls a function of the language with types that Giulia does not have, such as `in` for a character in a text.

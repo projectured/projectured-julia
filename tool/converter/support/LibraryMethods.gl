@@ -24,3 +24,140 @@ function filter(test::F, items::Vector{T})::Vector{T} where {F, T}
     end
     return kept
 end
+
+function haskey(table::WeakKeyDict{K,V}, key)::Bool where {K, V}
+    return find_weak_place(table, key) > 0
+end
+
+function max(a::Int32, b::Int32)::Int32
+    if a < b
+        return b
+    end
+    return a
+end
+
+function min(a::Int32, b::Int32)::Int32
+    if b < a
+        return b
+    end
+    return a
+end
+
+function max(a::Int, b::Int, c::Int, d::Int)::Int
+    return max(max(a, b), max(c, d))
+end
+
+function min(a::Int, b::Int, c::Int, d::Int)::Int
+    return min(min(a, b), min(c, d))
+end
+
+function max(a::Int, b::Int32)::Int
+    return max(a, Int(b))
+end
+
+function max(a::Int32, b::Int)::Int
+    return max(Int(a), b)
+end
+
+function min(a::Int, b::Int32)::Int
+    return min(a, Int(b))
+end
+
+function min(a::Int32, b::Int)::Int
+    return min(Int(a), b)
+end
+
+function haskey(options::KeywordPairs, name::Symbol)::Bool
+    for other in options.names
+        if other === name
+            return true
+        end
+    end
+    return false
+end
+
+function get(options::KeywordPairs, name::Symbol, default)::Any
+    for place in 1:length(options.names)
+        if options.names[place] === name
+            return options.values[place]
+        end
+    end
+    return default
+end
+
+# The part of a tuple with names, or `default` when the tuple does not have the name.
+function get(options::NamedTuple, name::Symbol, default)::Any
+    if haskey(options, name)
+        return getfield(options, name)
+    end
+    return default
+end
+
+function first(table::Dict{K, V})::Pair{K, V} where {K, V}
+    for pair in table
+        return pair
+    end
+    throw(ArgumentError("collection must be non-empty"))
+end
+
+function join(parts::Vector{Symbol}, separator::String)::String
+    texts = String[]
+    for part in parts
+        push!(texts, string(part))
+    end
+    return join(texts, separator)
+end
+
+function join(parts::Tuple, separator::String)::String
+    texts = String[]
+    for part in parts
+        push!(texts, string(part))
+    end
+    return join(texts, separator)
+end
+
+function startswith(text::AbstractString, start::AbstractString)::Bool
+    return startswith(string(text), string(start))
+end
+
+# The place of the letter in the bytes of the text, as the index of a text.
+function findfirst(test::F, text::String)::Union{Nothing, Int} where {F}
+    place = 1
+    for letter in text
+        if test(letter)
+            return place
+        end
+        place = place + ncodeunits(string(letter))
+    end
+    return nothing
+end
+
+function only(items::ValueIterator{D})::Any where {D}
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    if length(values) != 1
+        throw(ArgumentError("Collection must contain exactly 1 element"))
+    end
+    return values[1]
+end
+
+function map(change::F, items::AbstractVector)::Vector where {F}
+    values = Any[]
+    for item in items
+        push!(values, change(item))
+    end
+    return narrow_list(values)
+end
+
+function join(numbers::Vector{Int}, delimiter::String)::String
+    io = IOBuffer()
+    for place in 1:length(numbers)
+        if place > 1
+            print(io, delimiter)
+        end
+        print(io, string(numbers[place]))
+    end
+    return String(take!(io))
+end

@@ -46,7 +46,8 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     reader = write_sessions!(read_program_definitions(rules))
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
-    append!(reader.definitions, make_list_constructors(rules, reader.definitions))
+    rules.list_constructor === nothing || append!(reader.definitions, make_list_constructors(rules.list_constructor, reader.definitions))
+    append!(reader.definitions, make_start_definitions(rules, reader.definitions))
     append!(reader.definitions, make_method_answers(ProgramNames(rules, library), reader.definitions))
     definitions, tests = split_tests(rules, reader.definitions)
     declarations, part_names = take_used_declarations(rules, definitions)
@@ -72,12 +73,14 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
         push!(converted, haskey(replaced, index) ? use_replacement(names, result, replaced[index]) : result)
     end
     union!(names.foreign_tests, find_foreign_tests(names, converted))
+    part_name === nothing || union!(names.starts, find_start_functions(names, converted, part.tests))
     merge!(names.reached_constants, find_reached_constants(names, converted))
     for (index, test) in enumerate(converted)
         (test.thing in names.foreign_tests || haskey(names.reached_constants, test.thing)) && !(:replacement in test.forms) || continue
         converted[index] = convert_definition(names, test.definition)
     end
     program = ConvertedProgram(names, converted, reader.failures, part_name, uses)
+    part_name === nothing || part.run_list === nothing || stop_idle_methods!(program, read_method_list(rules.method_lists[part.run_list]))
     chosen = part_name === nothing ? converted : converted[find_test_part(program, part.tests)]
     return ConvertedProgram(names, chosen, [reader.failures; find_lost_names(names, converted, chosen)], part_name, uses)
 end
@@ -189,8 +192,8 @@ end
 
 "Convert a definition. `forms` has the forms that an answer of Giulia asks for, such as `:by_index`."
 function convert_definition(names::ProgramNames, definition::Definition, forms = Set{Symbol}())
-    c = Conversion(names, definition.owner, forms)
     form = definition.form
+    c = Conversion(names, definition.owner, forms; code = form)
     thing = find_defined_thing(names, definition)
     counts = 0:0
     kind = definition.kind
@@ -378,10 +381,11 @@ function write_method!(c::Conversion, form::Expr, thing)
         head_place = length(c.lines)
         append!(c.lines, indent_lines(start))
         foreach(name -> name_keyword_list!(c, body, name), find_keyword_lists(signature))
+        write_early_names!(c)
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
         is_test = thing !== nothing && haskey(c.names.tests, thing)
         is_test && thing in c.names.foreign_tests && write_line!(c, "    declares(outside_effect)")
-        is_test || write_block!(c, body, :return)
+        is_test || write_test_scope!(() -> write_block!(c, body, :return), c, thing)
         is_test && write_test_scope!(c, thing) do
             write_block!(c, body, nothing)
             write_line!(c, "    return true")
@@ -424,6 +428,19 @@ function count_forwarded_arguments(c::Conversion, signature, body, thing)
     return Expr(:call, signature.args[1], arguments[1:end-1]..., names...), new_body
 end
 
+"""
+Give each variable with the form of [`make_early_form`](@ref) a value at the start of the method. In Julia, a closure can name
+a variable that gets its value later, such as a local function behind it. Giulia needs a value at the place of the closure.
+"""
+function write_early_names!(c::Conversion)
+    has_support(c, "open_value") || return nothing
+    for form in sort!(collect(c.forms); by = string)
+        name = match(EARLY_FORM, string(form))
+        name === nothing || write_line!(c, string("    ", name[1], " = open_value(nothing)"))
+    end
+    return nothing
+end
+
 "The names of the keywords such as `options...`, which take each other keyword of a call."
 find_keyword_lists(signature) = Symbol[argument.args[1] for part in signature.args[2:end] if get_head(part) === :parameters
     for argument in part.args if get_head(argument) === :... && argument.args[1] isa Symbol]
@@ -431,7 +448,8 @@ find_keyword_lists(signature) = Symbol[argument.args[1] for part in signature.ar
 """
 A keyword such as `options...` stands only behind a `;` in Giulia, and not in a closure. For each
 other use, the method starts with a tuple with names that has the keywords. A loop over `options`
-in Julia gives pairs, and one over a tuple with names gives values, so such a use has no form.
+in Julia gives pairs, and one over a tuple with names gives values. So a loop, or a call that gets
+`options` as one value, takes a value of the support type `KeywordPairs`, which gives the pairs.
 """
 function name_keyword_list!(c::Conversion, body, name::Symbol)
     is_direct(x) = get_head(x) === :parameters && Expr(:..., name) in x.args
@@ -449,11 +467,12 @@ function name_keyword_list!(c::Conversion, body, name::Symbol)
         return :other in uses ? :other : :tuple in uses ? :tuple : :direct in uses ? :direct : :none
     end
     use = find_use(body, false)
-    use === :other && add_reason!(c, :keyword_splat)
-    if use === :tuple
-        text = c.locals[name]
+    has_pairs = use === :other && has_support(c, "list_keywords") && !has_part(is_direct, body)
+    use === :other && !has_pairs && add_reason!(c, :keyword_splat)
+    if use === :tuple || has_pairs
+        text = string("(; ", c.locals[name], "...)")
         c.locals[name] = make_temporary!(c)
-        write_line!(c, string("    ", c.locals[name], " = (; ", text, "...)"))
+        write_line!(c, string("    ", c.locals[name], " = ", has_pairs ? string("list_keywords(", text, ")") : text))
     end
     return nothing
 end
@@ -484,21 +503,24 @@ function find_typed_arguments(c::Conversion, signature, body)
     return found
 end
 
+"The operations of the language whose methods always give a value of one type, with this type in Giulia. Julia does not find it when a part has an open type."
+const FIXED_RESULTS = Dict{Any, String}((==) => "Bool", isequal => "Bool", hash => "UInt64")
+
 """
 The result type of a method that needs a written one in Giulia, because it calls itself. It is
 the type that Julia finds for all values of the arguments, or `Any` when Giulia does not have it.
 A constructor of a struct with types in braces gets the struct without them.
 A method of a print has it at once, because the print of a part can reach the method itself.
-An own `==` gives a `Bool`, which Julia does not find when a part has an open type.
+A method of an operation of `FIXED_RESULTS` has the type of this table.
 A method that always throws gives no value in Giulia, and no caller can then use the value of
 another method of the function. With `Any` it can.
 """
 function write_missing_result!(c::Conversion, thing, signature, body)
     is_print = thing !== nothing && find_meaning(c.names, thing...).value in PRINT_FUNCTIONS
     is_own_function = thing !== nothing && is_own_thing(c.names, thing) && find_meaning(c.names, thing...).kind === :function
-    is_own_function && !(thing in c.names.stopping) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
+    is_own_function && !(thing in c.names.stopping) && !(STOPPING_BODY in c.forms) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
     :result_type in c.forms || is_print || return ""
-    thing !== nothing && find_meaning(c.names, thing...).value in (==, isequal) && return "::Bool"
+    thing !== nothing && haskey(FIXED_RESULTS, find_meaning(c.names, thing...).value) && return string("::", FIXED_RESULTS[find_meaning(c.names, thing...).value])
     arguments = signature.args[2:end]
     has_keywords = any(argument -> get_head(argument) === :parameters, arguments)
     (thing === nothing || has_keywords) && return "::Any"
@@ -506,9 +528,12 @@ function write_missing_result!(c::Conversion, thing, signature, body)
         argument = get_head(argument) === :kw ? argument.args[1] : argument
         get_head(argument) === :... ? Vararg{Any} : get_head(argument) === :(::) ? something(compute_type(c, argument.args[end]), Any) : Any
     end
-    all_values = foldr(UnionAll, collect(values(c.type_variables)); init = Tuple{types...})
     value = find_meaning(c.names, thing...).value
-    type = Base.invokelatest(Base.infer_return_type, value, all_values)
+    callee = get_head(signature.args[1]) === :curly ? compute_type(c, signature.args[1]) : nothing
+    all_values = foldr(UnionAll, collect(values(c.type_variables)); init = callee === nothing ? Tuple{types...} : Tuple{Type{callee}, types...})
+    # In `Box{T}(size)`, the type `T` of the result comes from the call, so Julia gets the whole signature.
+    type = callee === nothing ? Base.invokelatest(Base.infer_return_type, value, all_values) :
+        Union{map(last, Base.invokelatest(Base.code_typed_by_type, all_values; optimize = false))...}
     trial = Conversion(c.names, c.owner)
     text = type === Union{} ? "Any" : write_type_value!(trial, type)
     if !isempty(trial.reasons)
@@ -670,6 +695,7 @@ function write_constant!(c::Conversion, form::Expr, thing)
     if thing in c.names.computed_constants
         value = STORED_VALUE in c.forms ? make_value_code(find_meaning(c.names, thing...).value) : value
         value === nothing && add_reason!(c, :computed_constant)
+        value = add_start_read(c.names, thing, value)
         # The code can call a function whose result has an open type in Giulia. The value has an exact type, so the result gets it.
         type = typeof(find_meaning(c.names, thing...).value)
         call = Expr(:call, thing[2])

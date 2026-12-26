@@ -42,7 +42,8 @@ end
 """
 The lines of the source that show that a definition ran. The code that a macro makes keeps the
 lines of the code that the macro quotes, so a line of quoted code runs at each use of the macro.
-Such a line counts only when the definition has no other one.
+Such a line counts only when the definition has no other one. The line that starts the definition counts only for a
+method in one line, because a load of the program runs it too.
 """
 function find_code_lines(definition::Definition)
     lines, quoted_lines = Set{Int}(definition.line), Set{Int}()
@@ -55,7 +56,8 @@ function find_code_lines(definition::Definition)
         return nothing
     end
     visit(definition.written, false)
-    return issubset(lines, quoted_lines) ? lines : setdiff(lines, quoted_lines)
+    issubset(lines, quoted_lines) || setdiff!(lines, quoted_lines)
+    return length(lines) > 1 ? delete!(lines, definition.line) : lines
 end
 
 """
@@ -78,14 +80,32 @@ function write_method_list(io::IO, label::String, names::Vector{String})
     return nothing
 end
 
-"The rows of a record for the methods of a list, in the order of the list. A name without a method has no row."
+"""
+The rows of a record for the methods of a list, in the order of the list. A name without a method has no row. When Giulia
+did not get the whole program, a row has what a part found about the same method, and a refusal of one part counts.
+"""
 function find_list_rows(record::DayRecord, names::Vector{String})
+    get_key(row) = (replace(row.name, r" \(\d+\)$" => ""), row.hash)          # a part can give two methods with one name other numbers
+    found = Dict{Tuple{String, String}, DefinitionRow}()
+    for row in record.definitions
+        row.part != "" && row.kind == "method" && is_measured(row) || continue
+        get!(found, get_key(row), row).is_accepted && !row.is_accepted && (found[get_key(row)] = row)
+    end
+    function measure(row)
+        other = is_measured(row) ? row : get(found, get_key(row), row)
+        return DefinitionRow(row.part, row.kind, row.name, row.area, row.hash, other.is_accepted, other.can_run, other.reasons)
+    end
     rows = Dict{String, DefinitionRow}(row.name => row for row in record.definitions if row.part == "" && row.kind == "method")
-    return DefinitionRow[rows[name] for name in names if haskey(rows, name)]
+    return DefinitionRow[measure(rows[name]) for name in names if haskey(rows, name)]
 end
 
-count_rows(rows::Vector{DefinitionRow}) = (methods = length(rows), accepted = count(row -> row.is_accepted, rows),
-    lower = count(row -> row.can_run == "yes", rows), upper = count(row -> row.can_run != "no", rows))
+"The counts of the methods in `rows`. Without a row that Giulia got, only the converter has a count, and the one of Giulia is `nothing`."
+function count_rows(rows::Vector{DefinitionRow})
+    measured = filter(is_measured, rows)
+    isempty(measured) && !isempty(rows) && return (methods = length(rows), converted = count(row -> row.is_accepted, rows), accepted = nothing)
+    return (methods = length(rows), accepted = count(row -> row.is_accepted, measured),
+        lower = count(row -> row.can_run == "yes", measured), upper = count(row -> row.can_run != "no", measured))
+end
 
 """
 Write the report about one list: the counts of each part of the program, the reasons that more
@@ -93,15 +113,16 @@ than one method has, and each method with its reasons.
 """
 function write_list_report(io::IO, label::String, record::DayRecord, names::Vector{String})
     rows = find_list_rows(record, names)
-    counts = count_rows(rows)
+    counts = count_rows(filter(is_measured, rows))
     println(io, "# The methods of the list \"", label, "\"\n")
     println(io, "- The program is `", record.program_version, "`, Giulia is `", record.giulia_version, "`, and Julia is ", record.julia_version, ".")
+    counts.methods < length(rows) && println(io, "- ", length(rows) - counts.methods, " more methods of the list are in no part, so Giulia did not check them, and no count here has them.")
     println(io, "- The list has ", counts.methods, " methods. Giulia accepts ", counts.accepted, " of them (", format_share(counts.accepted, counts.methods), ").")
     println(io, "- Between ", counts.lower, " and ", counts.upper, " of them can run, because Giulia also accepts all that they need.\n")
     areas = unique([row.area for row in rows])
     println(io, "## The parts of the program\n")
     write_table(io, ["Part", "Methods", "Accepted", "Can run, lower limit", "Can run, upper limit"],
-        [(string("`", area, "`"), count_rows(filter(row -> row.area == area, rows))...) for area in areas])
+        [(string("`", area, "`"), count_rows(filter(row -> row.area == area && is_measured(row), rows))...) for area in areas])
     refused = filter(row -> !row.is_accepted, rows)
     texts = [row.reasons for row in refused]
     shared = sort!([(count(==(text), texts), text) for text in unique(texts) if count(==(text), texts) > 1]; by = ((number, text),) -> (-number, text))
@@ -116,7 +137,7 @@ function write_list_report(io::IO, label::String, record::DayRecord, names::Vect
         println(io, "### ", area, "\n")
         for row in rows
             row.area == area || continue
-            println(io, "- `", row.name, "`: ", !row.is_accepted ? string("refused, ", row.reasons) :
+            println(io, "- `", row.name, "`: ", !is_measured(row) ? "not measured, no part has it" : !row.is_accepted ? string("refused, ", row.reasons) :
                 row.can_run == "yes" ? "can run" : row.can_run == "perhaps" ? "accepted, can perhaps run" : "accepted")
         end
         println(io)
@@ -138,6 +159,8 @@ function write_list_counts(io::IO, lists, record::DayRecord, before::Union{DayRe
     for (label, names) in lists
         found = Set(row.name for row in find_list_rows(record, names))
         write_names(io, string("names of the list \"", label, "\" that have no method now"), String[string("`", name, "`") for name in names if !(name in found)])
+        write_names(io, string("methods of the list \"", label, "\" that no part has, so Giulia did not check them"),
+            String[string("`", row.name, "`") for row in find_list_rows(record, names) if !is_measured(row)])
     end
     return nothing
 end

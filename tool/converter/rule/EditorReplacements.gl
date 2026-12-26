@@ -229,21 +229,49 @@ function make_schema_type(base, ::Type{MCellVector{T}})::Type where {T}
     return CellVector{T}
 end
 
-# adds ProjecturedKernel.DocumentModule.make_schema_type(base, ::Type{<:File{T}})
-# TEMPORARY, for `_apply_schema_parameters`: a file keeps the type of its format.
-function make_schema_type(base, ::Type{<:File{T}})::Type where {T<:FileFormat}
-    return File{T}
+# replaces ProjecturedKernel.ProjectionModule._scan_atomic!(p, doc, out) hash 2364fccd06c189ea
+# TEMPORARY until Giulia gives the names of the fields of a type without its braces, such as `TextString`. The names come from the type of the value, and they are the same.
+function _scan_atomic!(p, doc, out)
+    intype = _dtype(doc)
+    outtype = _dtype(out)
+    bound_field = nothing
+    bound_type = nothing
+    value_field = nothing
+    value_checkpoint = nothing
+    retype = nothing
+    for fname in fieldnames(typeof(out))
+        val = peek(getfield(out, fname))
+        if val isa Bound
+            bound_field = val.input
+            bound_type = val.type
+            value_field = fname
+            value_checkpoint = typeof(val.render)
+            retype = val.retype
+            setproperty!(out, fname, val.render)
+        elseif val isa Union{Collection,Project}
+            error("ProjectionTemplate: node markers are not yet supported (leaf-only)")
+        end
+    end
+    return AtomicWiring(intype, outtype, bound_field, bound_type, value_field, value_checkpoint, retype)
 end
 
-# adds ProjecturedKernel.DocumentModule.make_schema_type(base, ::Type{MFile{T}})
-# TEMPORARY, for `_apply_schema_parameters`: the plain layout of a file keeps the type of its format.
-function make_schema_type(base, ::Type{MFile{T}})::Type where {T<:FileFormat}
-    return File{T}
+# replaces ProjecturedKernel.ProjectionModule._with_path_cells(node, cells::NamedTuple) hash c8e30dcf2dfa67ec
+# TEMPORARY until Giulia has a call of a type that only the run knows. `make_from_values` makes the node.
+function _with_path_cells(node, cells::NamedTuple)
+    arguments = Any[]
+    for name in fieldnames(typeof(node))
+        if haskey(cells, name)
+            push!(arguments, cells[name])
+        else
+            push!(arguments, getfield(node, name))
+        end
+    end
+    return make_from_values(typeof(node), arguments)
 end
 
 # replaces ProjecturedKernel.DocumentModule.copy_document_fields(policy::CopyPolicy, document::Document; replacements...) hash 9bd5950a22840b79
 # TEMPORARY until Giulia has a call of a type that only the run knows. The converter writes a method of `make_from_values` for each document, which keeps the type parameters of the schema.
-function copy_document_fields(policy::CopyPolicy, document::Document; replacements...)
+function copy_document_fields(policy::CopyPolicy, document::Document; replacements...)::Any
     changes = (; replacements...)
     T = typeof(document)
     field_names = fieldnames(T)
@@ -284,8 +312,14 @@ function copy_document_fields(policy::CopyPolicy, document::Document; replacemen
 end
 
 # replaces ProjecturedKernel.DocumentModule.copy_document(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int) hash 1fe2010c9153a3ca
-# TEMPORARY until Giulia has a call of a type that only the run knows, and a type `K{V}` whose name `K` only the run knows. `make_from_values` makes the document and `make_typed_cell` makes its cells.
+# The walk over the fields has a name of its own, because Giulia has no `invoke` of a method with `Type{<:AbstractCell}`, and `_copy_unlinked_list_node` needs the walk too.
 function copy_document(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int)::Any
+    return copy_fields_by_kind(K, doc, policy, depth)
+end
+
+# adds ProjecturedKernel.DocumentModule.copy_fields_by_kind(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int)
+# TEMPORARY until Giulia has a call of a type that only the run knows, and a type `K{V}` whose name `K` only the run knows. `make_from_values` makes the document and `make_typed_cell` makes its cells.
+function copy_fields_by_kind(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int)::Document
     T = typeof(doc)
     base = get_document_schema_type(T)::Type
     Ts = _declared_value_types(base)
@@ -417,4 +451,55 @@ end
 # TEMPORARY until a program of Giulia can start a process. The first window does not ask the system for its colors. The editor then keeps its own appearance.
 function _read_system_colors(limit::Real)::Nothing
     return nothing
+end
+
+# replaces ProjecturedPlatform.CollectionModule._copy_unlinked_list_node(K::Type{<:AbstractCell}, original::ListNode, policy, depth::Int) hash 9716ed433ee149e3
+# Giulia has no `invoke` of a method with `Type{<:AbstractCell}`. The walk over the fields has a name of its own.
+function _copy_unlinked_list_node(K::Type{<:AbstractCell}, original::ListNode, policy, depth::Int)
+    return copy_fields_by_kind(K, _make_unlinked_list_node(original), policy, depth)
+end
+
+# adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{CellVector}, items)
+# TEMPORARY until Giulia has a call of a type that only the run knows. The types of a list field are `CellVector`, `CellVector{T}` and `ListDocument`, and each one has a method.
+function make_typed_list(::Type{CellVector}, items)
+    return CellVector(items)
+end
+
+# adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{CellVector{T}}, items)
+# TEMPORARY, for the lists of a document: a list with a type for its items.
+function make_typed_list(::Type{CellVector{T}}, items) where {T}
+    return CellVector{T}(items)
+end
+
+# adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{ListDocument}, items)
+# TEMPORARY, for the lists of a document: a field that takes each kind of list gets a `CellVector`.
+function make_typed_list(::Type{ListDocument}, items)
+    return CellVector(items)
+end
+
+# replaces ProjecturedKernel.DocumentModule._wrap_list_value(list_type, value) hash f690b1f7668cd924
+# TEMPORARY until Giulia has a call of a type that only the run knows. The list comes from `make_typed_list`.
+function _wrap_list_value(list_type, value)
+    if value isa AbstractVector
+        return make_typed_list(list_type, value)
+    end
+    return value
+end
+
+# replaces ProjecturedKernel.DocumentModule._wrap_list_value_of(declared_type, value) hash 31dabdd84aac28f7
+# TEMPORARY until Giulia has a call of a type that only the run knows. The list comes from `make_typed_list`.
+function _wrap_list_value_of(declared_type, value)
+    if value isa AbstractVector && _is_list_type(declared_type)
+        return make_typed_list(declared_type, value)
+    end
+    return value
+end
+
+# replaces ProjecturedKernel.DocumentModule._wrap_list_value_of_kind(K, list_type, value) hash d62f01b864c5ecb9
+# TEMPORARY until Giulia has a call of a type that only the run knows. The list comes from `make_typed_list`.
+function _wrap_list_value_of_kind(K, list_type, value)
+    if value isa AbstractVector
+        return copy_document(K, make_typed_list(list_type, value))
+    end
+    return value
 end

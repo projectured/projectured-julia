@@ -50,6 +50,11 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
     end
 end
 
+"The functions in the list `tests` of a part that are no tests, such as the start function of a program."
+find_start_functions(names::ProgramNames, converted::Vector{ConvertedDefinition}, tests::Vector{Symbol}) =
+    Thing[definition.thing for definition in converted if definition.definition.kind === :method && definition.thing !== nothing &&
+        is_own_thing(names, definition.thing) && definition.thing[2] in tests && !haskey(names.tests, definition.thing)]
+
 "The function of the program in Julia that a test comes from, and the name of each other thing."
 get_test_name(names::ProgramNames, thing::Thing) = haskey(names.tests, thing) ? names.tests[thing].name : thing[2]
 

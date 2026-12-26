@@ -30,12 +30,19 @@ end
 """
 The type of the values of `generator`, the code of a list from a rule in a method of the program, or
 `nothing` when Julia does not know the method or finds another count of lists in the method and in
-the line.
+the line. For the code of a constant, Julia makes the list again.
 """
 function find_element_type(names::ProgramNames, generator::Expr)
     haskey(names.element_types, generator) && return names.element_types[generator]
     definition = get(names.generator_methods, generator, nothing)
     definition === nothing && return nothing
+    if definition.kind === :constant
+        return names.element_types[generator] = try
+            eltype(Base.invokelatest(Core.eval, definition.owner, Expr(:comprehension, generator)))
+        catch
+            nothing                                     # the rule uses a variable of the code around it
+        end
+    end
     written = collect_generators!(Pair{Int, Expr}[], definition.form, definition.line)
     known = find_generator_types(definition)
     if length(known) == length(written)
@@ -50,10 +57,10 @@ function find_element_type(names::ProgramNames, generator::Expr)
     return names.element_types[generator]
 end
 
-"Write down the method of each list from a rule."
+"Write down the method or the constant of each list from a rule."
 function collect_generator_methods!(names::ProgramNames, definitions::Vector{Definition})
     for definition in definitions
-        definition.kind === :method || continue
+        definition.kind in (:method, :constant) || continue
         foreach(((_, code),) -> names.generator_methods[code] = definition, collect_generators!(Pair{Int, Expr}[], definition.form, definition.line))
     end
     return nothing

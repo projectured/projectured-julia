@@ -19,7 +19,7 @@ function make_value_code(value)
     value isa NamedTuple && return make_parts_code(parts -> Expr(:tuple, Expr(:parameters, map((name, part) -> Expr(:kw, name, part), keys(value), parts)...)), values(value))
     value isa Vector && return make_parts_code(parts -> Expr(:ref, eltype(value), parts...), value)
     if value isa Dict
-        make_pair(key, part) = Expr(:call, GlobalRef(Base, :(=>)), key, part)
+        make_pair(key, part) = Expr(:call, GlobalRef(Base, :(=>)), mark_exact_tuple(keytype(value), key), mark_exact_tuple(valtype(value), part))
         return make_parts_code(collect(keys(value))) do key_codes
             make_parts_code(parts -> Expr(:call, typeof(value), map(make_pair, key_codes, parts)...), collect(values(value)))
         end
@@ -29,6 +29,12 @@ function make_value_code(value)
     constructor = find_field_constructor(value, fields)
     return constructor === nothing ? nothing : make_parts_code(parts -> Expr(:call, constructor, parts...), fields)
 end
+
+"""
+The code of a tuple with its exact `type`, or the same code for another type. The parts of the tuple can come from
+constructors that have an open result type in Giulia, and a dictionary there takes only a tuple whose parts have the exact types.
+"""
+mark_exact_tuple(type, code) = type <: Tuple && isconcretetype(type) ? Expr(:(::), code, type) : code
 
 "The code that `join_codes` makes from the codes of `values`, or `nothing` when a value has no code."
 function make_parts_code(join_codes::Function, values)
@@ -53,17 +59,19 @@ function find_field_constructor(value, fields)
     return nothing
 end
 
-"The constants of the program with a function that computes a value of a fixed type, by their indices, each with the text that has its value."
+"The definition `index` with the value that Julia computed, or `nothing` when it is no constant with a function that computes a value of a fixed type."
+function write_stored_value(program::ConvertedProgram, index::Int)
+    names = program.names; converted = program.definitions[index]
+    converted.definition.kind === :constant && converted.thing in names.computed_constants && !(:replacement in converted.forms) || return nothing
+    has_fixed_type(names.rules.fixed_types, find_meaning(names, converted.thing...).value) || return nothing
+    stored = convert_definition(names, converted.definition, Set([STORED_VALUE]))
+    return is_accepted(stored) ? stored : nothing
+end
+
+"The constants of the program that can have the value that Julia computed, by their indices, each with this text."
 function write_stored_values(program::ConvertedProgram)
-    names = program.names
-    texts = Dict{Int, ConvertedDefinition}()
-    for (index, converted) in enumerate(program.definitions)
-        converted.definition.kind === :constant && converted.thing in names.computed_constants && !(:replacement in converted.forms) || continue
-        has_fixed_type(names.rules.fixed_types, find_meaning(names, converted.thing...).value) || continue
-        stored = convert_definition(names, converted.definition, Set([STORED_VALUE]))
-        is_accepted(stored) && (texts[index] = stored)
-    end
-    return texts
+    texts = Dict(index => write_stored_value(program, index) for index in eachindex(program.definitions))
+    return Dict{Int, ConvertedDefinition}(filter!(row -> row.second !== nothing, texts))
 end
 
 "The branch of the new store that has the questions for the constants."

@@ -55,8 +55,8 @@ end
 
 can_giulia_run(row::TestRow) = row.giulia != "waits"
 
-"What Giulia says about a form that its plans give and that it does not have yet."
-const MISSING_FORM_MESSAGES = r" is not in the language yet|, which the language does not call yet "
+"What Giulia says about a form that its plans give and that it does not have yet, and what a method says whose body only stops."
+const MISSING_FORM_MESSAGES = r" is not in the language yet|, which the language does not call yet |the program has no text for "
 
 "The name of the function in the text of a used method, such as `get_width(Any)` or `select get_width(Any)`."
 const USED_FUNCTION = r"^(?:(?:boxed|forms|open|select) )?([\w!]+)"
