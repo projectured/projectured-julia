@@ -13,17 +13,17 @@
 # The Julia program does not have these methods. A replacement calls the function in the place
 # of `T(values...)`.
 
-"The type parameters that the constructors of a struct take in braces, as the head of the struct has them."
-function find_constructor_parameters(constructor::ListConstructor, definition::Definition, type)
+"The first `count` type parameters of a struct, as its head has them. The constructors of the struct take them in braces."
+function find_constructor_parameters(definition::Definition, count::Int)
     head = definition.form.args[2]
     get_head(head) === :<: && (head = head.args[1])
     parameters = get_head(head) === :curly ? head.args[2:end] : Any[]
-    return parameters[1:constructor.count_parameters(type)]
+    return parameters[1:count]
 end
 
-"The method of the constructor function for one struct, as a definition of the module that has the struct."
-function make_list_constructor(constructor::ListConstructor, definition::Definition, name::Symbol, type)
-    parameters = find_constructor_parameters(constructor, definition, type)
+"The method of the constructor function for one struct with `parameter_count` type parameters in braces, as a definition of the module that has the struct."
+function make_list_constructor(constructor::ListConstructor, definition::Definition, name::Symbol, type, parameter_count::Int)
+    parameters = find_constructor_parameters(definition, parameter_count)
     struct_name = GlobalRef(definition.owner, name)
     is_bound(parameter) = get_head(parameter) in (:<:, :>:)
     callee = isempty(parameters) ? struct_name : Expr(:curly, struct_name, (is_bound(parameter) ? parameter.args[1] : parameter for parameter in parameters)...)
@@ -39,18 +39,17 @@ function make_list_constructor(constructor::ListConstructor, definition::Definit
     return Definition(:method, definition.owner, definition.file, definition.line, form, form, ADDED)
 end
 
-"The methods of the constructor function, one for each struct of the program below its abstract type."
-function make_list_constructors(rules::ProgramRules, definitions::Vector{Definition})
-    constructor = rules.list_constructor
+"The methods of the constructor function, one for each struct of the program below its abstract type. A struct without a count of parameters gets none."
+function make_list_constructors(constructor::ListConstructor, definitions::Vector{Definition})
     made = Definition[]
-    constructor === nothing && return made
     for definition in definitions
         definition.kind === :struct || continue
         name = find_struct_name(definition.form)
         name isa Symbol && isdefined(definition.owner, name) || continue
         type = getglobal(definition.owner, name)
         type isa Type && type <: constructor.supertype || continue
-        push!(made, make_list_constructor(constructor, definition, name, type))
+        parameter_count = constructor.count_parameters(type)
+        parameter_count === nothing || push!(made, make_list_constructor(constructor, definition, name, type, parameter_count))
     end
     return made
 end

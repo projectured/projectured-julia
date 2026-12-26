@@ -30,7 +30,7 @@ The function of a program that makes a value of a struct from a list, for
 - `owner`, `name`: the function. The rules define it without a method, because the program does not have it.
 - `supertype`: each struct of the program below this type gets a method. A union stands for more than one type.
 - `count_parameters`: gives the number of the type parameters that the constructors of a struct
-  take in braces. They are the first ones in the head of the struct.
+  take in braces. They are the first ones in the head of the struct. For `nothing`, the struct gets no method.
 """
 struct ListConstructor
     owner::Module

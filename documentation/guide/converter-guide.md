@@ -643,7 +643,9 @@ end
 The rules name the function, the type and the count of the type parameters that a copy keeps:
 `list_constructor = ListConstructor(module, :make_from_values, Document, count_schema_parameters)`. A replacement
 calls the function in the place of `base(arguments...)`. The converter writes the call itself for `T(values...)`, when Giulia says that
-only the run knows `T`. The report counts these methods in a row of their own, because the Julia program does not have them.
+only the run knows `T`. The report counts these methods in a row of their own, because the Julia program does not have them. When the
+last function gives `nothing` for a struct, the struct gets no method. The rules of the editor do this for a document of a test package
+that has a type parameter of its own.
 
 The type in the rules can be a union. For the editor it has the documents, the events and the gestures, because a wrapper
 moves an event with a call of its type: `typeof(event)(fields...)`.

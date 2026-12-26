@@ -13,7 +13,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     find_message_kind, REASON_ROWS, MESSAGE_ROWS, compute_long_number, rename_slot_types, split_types, give_long_numbers!, compute_files_hash,
     compute_definition_hash, collect_generator_methods!, read_replacements, run_giulia_server, ask_command, write_replacements, NEED_MESSAGES, compute_method_slot, find_method_head, write_stand_in, add_ending,
     TestOrigin, TestRow, DayRecord, ReplacementUse, run_julia_test, find_julia_outcome, compare_test_outcomes, is_same_outcome, count_day, make_definition_rows,
-    write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults, make_added_definitions,
+    write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults, make_added_definitions, make_list_constructors,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     ADDED, find_giulia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
     convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, restore_stopped_methods!, write_stopping_method, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need, Conversion, write_type_value!, write_supertype!, make_program_names, has_result_type, TrialProgram,
@@ -913,6 +913,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 return Bundle{K}(values[1])
             end"""]
         @test all(converted -> is_accepted(converted) && converted.definition.macro_name === ConverterModule.ADDED, made)
+        # The rules can say that a struct gets no method.
+        structs = [converted.definition for converted in FORMS.definitions if converted.definition.kind === :struct]
+        only_bundle = ListConstructor(SampleProgram, :make_from_list, SampleProgram.Record, type -> type === SampleProgram.Note ? nothing : 1)
+        @test [definition.form for definition in make_list_constructors(only_bundle, structs)] == [last(made).definition.form]
         added = get_sample(:make_typed_holder, FORMS)
         @test startswith(added.text, "function make_typed_holder(::Type{Holder}, ::Type{V}, value) where {V}\n") && added.definition.macro_name === ConverterModule.ADDED
         @test Need((SampleProgram, :make_from_list), -1) in get_sample(:copy_record, FORMS).needs

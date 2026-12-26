@@ -46,7 +46,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     reader = write_sessions!(read_program_definitions(rules))
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
-    append!(reader.definitions, make_list_constructors(rules, reader.definitions))
+    rules.list_constructor === nothing || append!(reader.definitions, make_list_constructors(rules.list_constructor, reader.definitions))
     append!(reader.definitions, make_start_definitions(rules, reader.definitions))
     append!(reader.definitions, make_method_answers(ProgramNames(rules, library), reader.definitions))
     definitions, tests = split_tests(rules, reader.definitions)

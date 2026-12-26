@@ -66,7 +66,7 @@ function collect(::Type{T}, items::I)::Vector{T} where {T, I}
 end
 
 # Each other value that a `for` takes, such as a struct with its own `iterate`: the list has the type that `eltype` gives.
-function collect(items::I) where {I}
+function collect(items::I)::Vector where {I}
     return collect(eltype(I), items)
 end
 

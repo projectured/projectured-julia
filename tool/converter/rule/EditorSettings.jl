@@ -27,7 +27,8 @@ make_method_questions() = [
 
 """
 The number of the type parameters of a document that its schema has. A copy keeps them, as `_apply_schema_parameters` of the
-editor does. `make_schema_type` has a method for each document with such a parameter, so another one is an error here.
+editor does. `make_schema_type` has a method for each document with such a parameter, so another one is an error here. A
+document of a test package gives `nothing` in place of the error: it gets no `make_from_values`, so a copy of it stops the run.
 """
 function count_schema_parameters(type)
     documents = ProjecturedKernel.DocumentModule
@@ -36,9 +37,9 @@ function count_schema_parameters(type)
     count = length(Base.unwrap_unionall(type).parameters)
     type === documents.get_document_native_type(type) || (count -= fieldcount(type))
     lists, files = ProjecturedPlatform.CollectionModule, ProjecturedPlatform.SerializationModule
-    count == 0 || type in (lists.CellVector, lists.MCellVector, files.File, files.MFile) ||
-        error(type, " has a type parameter of its own, so `make_schema_type` needs a method for it")
-    return count
+    (count == 0 || type in (lists.CellVector, lists.MCellVector, files.File, files.MFile)) && return count
+    endswith(string(nameof(Base.moduleroot(parentmodule(type)))), "Test") && return nothing
+    error(type, " has a type parameter of its own, so `make_schema_type` needs a method for it")
 end
 
 get_editor_modules(names) = Module[getglobal(Main, Symbol(name)) for name in names]
