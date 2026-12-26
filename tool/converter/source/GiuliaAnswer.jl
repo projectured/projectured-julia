@@ -60,6 +60,14 @@ has_verdicts(answer::GiuliaAnswer) = !isempty(answer.verdicts)
 "The version of Giulia that the checkout with the file `giulia_file` has."
 read_giulia_version(giulia_file::String) = readchomp(`git -C $(dirname(giulia_file)) rev-parse --short HEAD`)
 
+"The file with the commit of Giulia that the table fits and that the daily run uses."
+const FIXED_COMMIT_FILE = joinpath(@__DIR__, "..", "giulia-commit")
+
+"The first line of a run with Giulia. It says whether the version is the fixed commit, because a run with another one proves nothing for the daily run."
+function describe_giulia_version(version::String, fixed::String = readchomp(FIXED_COMMIT_FILE))
+    return string("Giulia ", version, startswith(fixed, version) ? ", the fixed commit" : string(", which is not the fixed commit ", first(fixed, length(version))))
+end
+
 """
 Give the program to a new store of Giulia. `giulia_file` is the file `giulia` that a
 checkout of Giulia builds in its root folder.
