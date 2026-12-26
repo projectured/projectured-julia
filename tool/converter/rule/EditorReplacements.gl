@@ -578,3 +578,47 @@ end
 function _make_code_unit_task(function_, pool::Symbol)
     return Task(() -> function_())
 end
+
+# replaces ProjecturedKernel.AgentModule._collect_val_kinds(function_) hash e81741ed65a245bf
+# TEMPORARY until Giulia has a question for the methods of a function. The converter writes the kinds into the text. The kernel calls this function with these two functions only.
+function _collect_val_kinds(function_)::Vector{Symbol}
+    if function_ === make_agent_server
+        return VALUE_NAMES(make_agent_server)
+    end
+    return VALUE_NAMES(make_agent_connection)
+end
+
+# replaces ProjecturedKernel.LlmModule.get_llm_backend_names() hash dcd37ba4a73ba5e0
+# TEMPORARY until Giulia has a question for the methods of a function. The converter writes the names into the text.
+function get_llm_backend_names()::Vector{Symbol}
+    return VALUE_NAMES(make_llm)
+end
+
+# replaces ProjecturedKernel.ToolModule.wait_in_code_unit(seconds::Real) hash 7729101bc4b92872
+# A program of Giulia has one thread, so the condition needs no lock.
+function wait_in_code_unit(seconds::Real)
+    scope = _CURRENT_STOP_SCOPE[]
+    if scope === nothing
+        sleep(Float64(seconds))
+        return nothing
+    end
+    condition = Base.Condition()
+    is_done = Ref{Bool}(false)
+    timer = Timer(Float64(seconds)) do ended
+        is_done[] = true
+        notify(condition)
+        return nothing
+    end
+    attach_code_unit_stop!(() -> notify(condition))
+    try
+        while !is_done[] && !scope.stop[]
+            wait(condition)
+        end
+    finally
+        close(timer)
+    end
+    if scope.stop[]
+        throw(InterruptException())
+    end
+    return nothing
+end
