@@ -876,6 +876,9 @@ The table follows Giulia in one commit of this repository, which also changes th
 
 The commit must be on `main` of Giulia, because GitHub gives the run no other one.
 
+The first line of `write-day.jl` and of the tests of the converter says whether their build of Giulia is the fixed commit.
+A run with another commit does not show that the daily run passes.
+
 ### Follow the language
 
 The language of Giulia grows, so a row of the table gets old. The part "The table against Giulia" of a report
