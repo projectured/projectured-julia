@@ -1890,7 +1890,9 @@ Now it accepts 2,504, and both tests pass. The tests of the converter pass, 1,41
 
 **The proof of the commit that lands** (8adcef982, with the repair, the direct `getfield` and the two repairs of the input of the editor; Giulia 1633555c4, Julia 1.14, 2 cores): nothing in the daily report needs a person. All tests give the
 result of Julia: 91 of `cells`, 127 of `thin chain` and 2 of `key press`. The report needed 22 min 4 s and 9.0 GB. The same report without the two branches of the converter needed 9.9 GB, so give the job 11 GB. The part `thin chain` has 923 methods and
-the part `key press` 2,734, which is 28 and 35 less than in the report of f4353e71a. Both reports of the new editor code have these counts, so the change comes from the editor and not from the converter.
+the part `key press` 2,734, which is 28 and 35 less than in the report of f4353e71a. The report of the commit without the two branches has the same counts. The
+cause is three older commits of the converter (bf502e617, f8a859f2f and d4fbdae41): a type that is only named brings no constructor into a part now. So the parts have fewer methods that no test runs, and no test is lost. In the same way, the text of the
+131 tests has 5,116 definitions at e0091d950, and 5,541 at 47b7910d4. A comparison of these two texts shows this change of the converter too.
 The tests of the converter pass in 1.12.7, 1.13.0-rc4 and 1.14, and the 4,052 events of the window give the same result in both languages.
 
 **The second proof at GitHub** (the run 51963932832 of the commit c4a528266, Julia 1.13.5): both jobs are green. All 91, 127 and 2 tests of the parts give the result of Julia. The tests of the converter pass, 1,430 and 63, those of SDL, 10 of 10, and
