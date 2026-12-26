@@ -2077,7 +2077,21 @@ One more fault does not stop the converter. `@_printer_only` in `WidgetToGraphic
 - The converter refuses a change of a constant that is a function, such as `push!(TABLE, item)` and `TABLE[1] = item`, because the next use makes a new table. No code of the editor does this today.
 - A part of a text becomes a `String` at a place that takes only a `String`: `tryparse(Int, String(strip(text)))`. The converter writes this form only for the place and the value that the message of Giulia names.
 
-**What two branches of Giulia free after step 1.** These numbers come from the graph too:
+**The proof with the fixed commit 1633555c4** (2026-12-26, the commit 27800114e): nothing in the daily report needs a person, and all 220 tests of the parts give the result of Julia. In the whole program, 1,588 definitions only stop, and 1,650 before.
+In the JSON editor, 51 definitions have no text or a refusal of Giulia, and 52 before. The tests of the converter pass, and so do the tests of the three programs with a window.
+
+One method was worse for one land. `_end_background_work_record!` has `failure = isempty(failures) ? "" : first(split(text, '\n'))`. The rule for a part of a text took the message about `failure`, but it did not look into the two branches.
+Now it does, and the method gets `String(first(split(text, '\n')))`. No test runs this method.
+
+**The rules that the tests of the kernel need** came from the count of these tests:
+
+- A function that only throws gets the result type `Any` when the program uses its value, as in `new = make_unsynced_placeholder(policy)`.
+- `isdefined` with an open name, `wait` and `fetch` with a task that can be `nothing`, a list of literals with two types, and a `return` that ends a test early.
+- A constant that a test fills, such as `const STEPS = String[]`: the rules name it in `start_constants`, and each test starts with a new list.
+- `Union{AbstractString,Regex}` in a signature loses `Regex`, because no code can make such a value in Giulia.
+- `join` and `only` of a rule whose values are texts.
+
+**What the next branches of Giulia free after step 1.** These numbers come from the graph too, and not from a run in Giulia:
 
 | Branch of Giulia | Methods that can run |
 |---|---:|

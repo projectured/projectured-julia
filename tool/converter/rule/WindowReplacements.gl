@@ -18,6 +18,63 @@ function record_paint_fault!(exception; origin)::Bool
     return true
 end
 
+# replaces ProjecturedKernel.FaultModule._report_on_console(policy::FaultPolicy, record::FaultRecord) hash e62f88362e9dff01
+# The converter leaves out the lines of the log, and Giulia has no error output for a program yet. So the message of a fault goes to the output of the program, where a person sees why a key did nothing.
+function _report_on_console(policy::FaultPolicy, record::FaultRecord)::Bool
+    if !policy.is_console_enabled
+        return false
+    end
+    println("[fault] ", string(record.site), " in ", string(record.origin), ": ", record.message)
+    return true
+end
+
+# replaces ProjecturedKernel.FaultModule._format_fault_message(exception; maximum_length::Integer = 400) hash 031c6a26ba89b11b
+# Giulia has no `replace` for a text, so the lines of the message are joined with a space. A `try` gives no value in Giulia.
+function _format_fault_message(exception; maximum_length::Integer = 400)::String
+    text = ""
+    try
+        text = sprint(showerror, exception)
+    catch failure
+        if !is_fault_exception(failure)
+            rethrow()
+        end
+        text = string(nameof(typeof(exception)))
+    end
+    lines = String[]
+    for part in split(text, '\n')
+        push!(lines, String(part))
+    end
+    line = join(lines, " ")
+    if length(line) > maximum_length
+        return string(first(line, maximum_length), "…")
+    end
+    return line
+end
+
+# replaces ProjecturedKernel.FaultModule._format_fault_traceback(exception, traceback; maximum_lines::Integer = 12) hash 91d056df89bead0f
+# Giulia joins no parts of a text, so each part becomes a text of its own.
+function _format_fault_traceback(exception, traceback; maximum_lines::Integer = 12)::String
+    if traceback === nothing
+        return ""
+    end
+    text = ""
+    try
+        text = sprint(showerror, exception, traceback)
+    catch failure
+        if !is_fault_exception(failure)
+            rethrow()
+        end
+    end
+    lines = String[]
+    for part in split(text, '\n')
+        push!(lines, String(part))
+    end
+    if length(lines) <= maximum_lines
+        return text
+    end
+    return string(join(lines[1:maximum_lines], "\n"), "\n  …")
+end
+
 # replaces ProjecturedPlatform.StyleModule.font_search_path() hash 56e50dfc48b2167c
 # Giulia has neither `ENV` nor `Sys.BINDIR`. The library of C gives the variable of the environment, and Linux names the file of the program that runs.
 function font_search_path()::Vector{String}

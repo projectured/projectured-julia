@@ -104,7 +104,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | a method with `options...` that has a loop over `options`, or gives `options` as one argument to a function | The line `temporary_1 = list_keywords((; options...))` at the start of the method. This support function gives a `KeywordPairs`, whose loop gives a pair for each keyword, as in Julia. A loop over a tuple with names gives only the values. |
 | `foldl(f, items; init = start)`, and `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value | A loop that changes one variable, as Julia computes them. The rule of a closure or of a generator stands in the loop itself. |
 | `repr(value; context = :limit => true)`, and the same for `sprint` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))` |
-| `join((describe(part) for part in parts), " + ")` | `join` of a list with the text `string(describe(part))` of each part, because `join` prints each value in this way |
+| `join((describe(part) for part in parts), " + ")` | `join` of a list with the text `string(describe(part))` of each part, because `join` prints each value in this way. A rule whose values are texts fills the list with them. |
+| `only(part for part in parts if is_good(part))` | `only` of a list that a loop fills |
 | `nameof(value)`, where only the run knows whether `value` is a function or a type | `get_name_of(value)` of the support functions, with one method for a function and one for a type |
 | `hasmethod(f, Tuple{Val{kind}})`, where `kind` is a variable | `temporary_1 = Val(kind)`, and then `hasmethod(f, Tuple{typeof(temporary_1)})`. |
 | `hasmethod(f, Tuple{Type{typeof(value)}})` | `has_backend_output(typeof(value))`, an added function that the rules name for `f`. See [Questions for a method](#questions-for-a-method). |
@@ -388,7 +389,7 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 
 | In Julia | In the converted text |
 |---|---|
-| `@debug`, `@info`, `@warn`, `@error`, `@logmsg` | Nothing. Giulia has no error output for a program yet, and the report counts these lines. The values in such a line are not computed. |
+| `@debug`, `@info`, `@warn`, `@error`, `@logmsg` | Nothing. Giulia has no error output for a program yet, and the report counts these lines. The values in such a line are not computed. The window program writes the message of a fault to its output, by a replacement. |
 | `Base.generating_output()`, `ccall(:jl_generating_output, Cint, ())` | `false`, and 0 as an `Int32` |
 | `Base.cumulative_compile_time_ns()` and `Base.gc_time_ns()` | 0, because no compiler runs, and Giulia gives a program no time of its search for free memory |
 | `Base.gc_bytes()` | 0, because Giulia gives a program no count of its memory. So a measure of the memory of a program is always 0. |
@@ -521,7 +522,8 @@ of a function without a method throws a `MethodError` in Julia, and Giulia refus
 
 A test function of Julia becomes one test of Giulia or more:
 
-- `@test check` becomes an `if` with an error, and `@test_throws` becomes a `try`.
+- `@test check` becomes an `if` with an error, and `@test_throws` becomes a `try`. `@test_throws "words" code` asks whether the text of the
+  exception has these words. The converter refuses a regular expression, a function or a value in the place of the words.
 - A test of Giulia gives `true` when it passes. So a `return` that ends a test early becomes `return true`.
 - A test set with a plain title becomes a test of its own when it uses no variable of the
   function around it. So one missing feature stops one test set, and not the whole function.
@@ -554,12 +556,16 @@ renderer in memory, so the run needs no screen. The daily run has this test too.
 12 minutes and 6 GB with 4 cores:
 
 ```bash
-julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia ../json-window-program
+julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia ../json-editor-program
 ```
 
-- The three tests compare a number of the documents and the pictures. Giulia gives each test 1 s, so they take the first picture, 25 inputs and
-  3 events.
-- Then Giulia builds the executable `bin/json-window` in the folder `../json-window-program`. The fonts stand beside it, in `share/projectured/font`.
+- The four tests compare a number of the documents and the pictures. Giulia gives each test 1 s, so they take the first picture, 25 inputs,
+  3 events and the sessions.
+- Then Giulia builds the executable `bin/json-editor` in the folder `../json-editor-program`. The fonts stand beside it, in `share/projectured/font`.
+- The executable runs the three sessions of [JsonWindowSession.jl](../../tool/converter/rule/JsonWindowSession.jl). A session is one window in the
+  loop of the real editor, `run_editor!`, as a person has it: keys, clicks, a new place, a new size, two faults, and a close. The editor goes on
+  after a fault and writes its message, such as `[fault] read in editor: a fault in a reader`.
+- The executable starts without an argument, as for a person. It must open the window and wait.
 - The executable gets all 4,052 events. The line of an event has its inputs, the document, the caret, the number of the picture, and the name of
   the fault when the editor throws one. Each line must be equal to that of Julia, also the name of a fault. An event that differs runs one more
   time alone, because the time between two clicks comes from the clock of the computer.
@@ -568,8 +574,10 @@ julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/conve
 - The executable runs one more time with an empty folder in the place of the fonts of the checkout. So a computer without the checkout finds the
   fonts too.
 
-With two arguments, the first event and a step, the executable runs a part of the events. For example, `json-window 1 4` runs each fourth one,
-so four processes can share the list, and `json-window 242 5000` runs only the event 242. `JsonWindow.run_json_events` does the same in Julia.
+Without an argument, the executable is the editor for a person: it opens one window with the JSON example, and it ends when the person closes the
+window. With one argument, the count of the inputs, or with `session`, it writes the lines of these checks. With two arguments, the first event and a
+step, it runs a part of the events. For example, `json-editor 1 4` runs each fourth one, so four processes can share the list, and
+`json-editor 242 5000` runs only the event 242. `JsonWindow.run_json_editor` takes the same arguments in Julia.
 
 The last check needs the program `bwrap`, and one `bwrap` does not work inside another one. So the test skips it inside `julia-worktree run`, and the
 summary then has 1 in the column `Broken`. Run this check by hand, outside of `julia-worktree run`. In a worktree, the folder of the fonts is
@@ -579,7 +587,7 @@ summary then has 1 in the column `Broken`. Run this check by hand, outside of `j
 export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
 export LD_LIBRARY_PATH=$(julia --project=environment/all -e 'using SimpleDirectMediaLayer; include("tool/converter/rule/LibraryFolders.jl")
   print(find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[]))')
-program=$(realpath ../json-window-program/bin/json-window); fonts=$(realpath asset/font); empty=$(mktemp -d)
+program=$(realpath ../json-editor-program/bin/json-editor); fonts=$(realpath asset/font); empty=$(mktemp -d)
 bwrap --dev-bind / / --bind $empty $fonts $program 1000 > with-hidden-fonts.txt
 $program 1000 | cmp - with-hidden-fonts.txt && echo "The program finds its own fonts."
 ```

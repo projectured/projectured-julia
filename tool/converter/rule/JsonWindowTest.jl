@@ -16,4 +16,11 @@ function test_key_and_click_events()
     @test JsonWindow.compute_text_number(texts) == 83996830
 end
 
+# The loop of the real editor, with a new size, two faults, a close and an end of the program.
+function test_sessions()
+    texts = String[]
+    JsonWindow.run_json_sessions(text -> push!(texts, text))
+    @test JsonWindow.compute_text_number(texts) == 716413935
+end
+
 end # module

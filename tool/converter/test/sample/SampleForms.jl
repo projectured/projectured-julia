@@ -1595,6 +1595,11 @@ function read_point_text(text::String)
     return (number, names, Symbol(parts[2]), Label(1, parts[2]), isempty(parts[2]))
 end
 
+function find_last_word(text::String)
+    word = isempty(text) ? "" : last(split(text, ' '))
+    return word * "."
+end
+
 function find_first_word(text::String)::String
     parts = split(text, ' ')
     return parts[1]
@@ -1647,6 +1652,10 @@ count_matches(items::Vector{String}, query::Union{AbstractString, Regex}) = coun
 describe_query(query::AbstractString) = string("the text ", query)
 describe_query(query::Union{AbstractString, Regex}) = "a regular expression"
 is_expression(query::Union{AbstractString, Regex}) = query isa Regex
+
+"Julia knows that each value of these rules is a text. The first rule has a condition."
+join_long_names(names::Vector{String}, least::Int) = string(join((name for name in names if length(name) >= least), "+"), " ", join((string(name, "!") for name in names), ", "))
+find_long_name(names::Vector{String}, least::Int) = only(name for name in names if length(name) >= least)
 
 "An operator that a library can have as a function with methods."
 join_rules(outer, inner) = outer ∘ inner

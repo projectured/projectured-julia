@@ -512,7 +512,7 @@ function test_forms()
         @test SampleProgram.is_other_kind(:tile) && !SampleProgram.is_other_kind(:box)
         @test SampleProgram.keep_known!([1, 2, 3, 2], [2, 5]) == [2, 2]
         @test SampleProgram.read_point_text("7,seven") == (7, ["7", "7", "7", "seven"], :seven, Label(1, "seven"), false)
-        @test SampleProgram.find_first_word("one two") == "one" && SampleProgram.get_side_name(2) == "bottom"
+        @test SampleProgram.find_first_word("one two") == "one" && SampleProgram.find_last_word("one two") == "two." && SampleProgram.find_last_word("") == "." && SampleProgram.get_side_name(2) == "bottom"
         @test SampleProgram.copy_side_name!(SampleProgram.SideName[], 1) == 1
         @test [box.width for box in SampleProgram.sort_by_width!([SampleProgram.Box(3), SampleProgram.Box(1), SampleProgram.Box(2)])] == [1, 2, 3]
     end
@@ -529,6 +529,15 @@ function test_forms()
     @testset "a union with a type that Giulia does not have" begin
         @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
         @test SampleProgram.describe_query("near") == "the text near"
+    end
+    @testset "one text and one value from a rule" begin
+        @test SampleProgram.join_long_names(["near", "far", "nearest"], 4) == "near+nearest near!, far!, nearest!" && SampleProgram.join_long_names(String[], 4) == " "
+        @test SampleProgram.find_long_name(["near", "far", "nearest"], 5) == "nearest"
+        @test_throws ArgumentError SampleProgram.find_long_name(["near", "far"], 5)
+    end
+    @testset "words in the text of an exception" begin
+        @test_throws "no marker for" SampleProgram.name_marker(:line)
+        @test_throws "for line" SampleProgram.name_marker(:line)
     end
     @testset "exact types for open values" begin
         @test SampleProgram.name_couples() == "onetwo" && SampleProgram.TWO_COUPLES isa Tuple{SampleProgram.Couple{Int, String}, SampleProgram.Couple{Int, String}}
