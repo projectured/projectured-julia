@@ -25,7 +25,7 @@ apply_patch(checkout::AbstractString, patch::AbstractString) = run(pipeline(`pat
 
 """
 Put the state behind the step `number` of the change into the folder of a place. The original packages take the patch. The converted text of each state stands
-in a folder beside the one of the state before all changes, as `selection-1`.
+in a folder beside the one of the state before the change, as `selection-1`.
 """
 function apply_step!(program::JuliaProgram, folder::AbstractString, change::CycleChange, number::Integer)
     program.text === nothing && return apply_patch(joinpath(folder, "checkout"), change.patches[number+1])
