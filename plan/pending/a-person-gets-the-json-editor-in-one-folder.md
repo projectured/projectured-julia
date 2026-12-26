@@ -63,7 +63,7 @@ The sizes of the parts are measured on 2026-12-26 and the sum is calculated. For
 | 5 | The C library and the graphics driver come from the system. | The driver belongs to the hardware, and two C libraries in one process do not work. | |
 | 6 | The start for a person is the loop of the real editor: `run_json_editor` opens the window and calls `run_editor!(editor)`. | Without the option `mcp`, this loop starts no server. The editor in Giulia then waits, draws and ends exactly as the editor in Julia, and no second loop exists. | *A small loop of its own,* about 15 lines: it must repeat the wait, the timers of the gestures and the end. It is the way back when Giulia refuses a part of the real loop. One trial shows this. |
 | 7 | The licence texts lie in `share/licenses/`, one folder for each part, with an index. | Each licence asks for its text in each copy. The binary of the editor in Julia does the same. | |
-| 8 | After a fault, the editor records the fault and goes on, with `FaultPolicy()`. | The editor that a person starts in Julia does the same. 518 methods of the program only stop, so a person can meet one, and must not lose the edits then. | *End at the first fault,* as the tests do: right for a test, because it hides nothing. |
+| 8 | After a fault, the editor records the fault and goes on, with `FaultPolicy()`. | The editor that a person starts in Julia does the same. 518 methods of the program only stop, so a person can meet one, and must not lose the edits then. The policy goes into `open_json_window` as a parameter. If only `run_editor!` got it, the loop would drop the first print and print again. | *End at the first fault,* as the tests do: right for a test, because it hides nothing. |
 | 9 | The program reads the scale of the screen from `Xft.dpi`, by libX11. | Without it, the window and its text are probably half as large as in Julia on a screen with a scale of 200 %. Julia starts the program `xrdb` for this, and libX11 gives the same text without a second program. | *A limit in section 6.* |
 
 Decision 4 of the Giulia plan "a program becomes an executable" stays: an executable uses the libraries of the system. The proposal 2 only adds one folder that it asks before.
@@ -72,7 +72,7 @@ Decision 4 of the Giulia plan "a program becomes an executable" stays: an execut
 
 - [ ] **Step 1: the start for a person.** The window program gets the function `run_json_editor(Vector{String})`, which opens one window and runs the loop of the editor. It also gets the methods that only stop now and that a real window
   calls: the close of the window and the end of the loop, a new place and a new size of the window, two wheel steps in one frame, and the record of a fault. *Check:* with the driver `dummy`, the test puts keys, clicks, a move, a new size and
-  a close of the window into the queue of SDL. The document and the picture are equal to those of Julia, and the program ends with 0. After a fault that the test causes, the next key works.
+  a close of the window into the queue of SDL. The document and the picture are equal to those of Julia, and the program ends with 0. After a fault in an operation or in a reader, the message is in the output of the program, and the next key works. The converter leaves out the lines of the log, so one replacement of `_report_on_console` writes this message.
 - [ ] **Step 2: one option in Giulia.** The run process of the executables gets the folder `../lib`. *Check:* a test builds a program with a small library in C and puts it into `lib`. The program finds it, also after a move of the whole folder,
   and finds the library of the system when `lib` is empty. *This step is a land in the Giulia repository.*
 - [ ] **Step 3: the folder and the archive.** One command builds the folder of section 2. It reads the needed names from the files, copies each one, removes the names for a debugger, and copies the fonts, the tables of X11 and the licence texts.
@@ -89,6 +89,7 @@ Steps 1 and 2 do not depend on each other. After step 3, the measures of
 - **Open and save a file.** The program edits the example. The reader of JSON files is not a part of the window program yet. It is the best next step after this plan.
 - **Copy and paste with other programs.** They work only inside the window.
 - **A document that is longer than the window.** The window has no scroll bar, so the end of the document is not visible.
+- **The list of the faults on the screen.** When the print fails many times, the editor in Julia shows this list. The program keeps the last good picture, which is the default of the kernel.
 - **Fewer fonts and a smaller SDL2.** The fonts are the largest part, 14.3 MB. An SDL2 of our own without sound saves about 2.6 MB. Both can come later and change no decision.
 - **Windows, macOS and other processors.** Giulia runs only on Linux with an x86-64 processor.
 - **Packages for a system,** such as those of Ubuntu, and a public release. A release needs its own word of the user.
