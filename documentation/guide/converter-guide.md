@@ -113,7 +113,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `all(place -> is_good(place), 1:count)` | The closure gets the type of the numbers, as in `(place::Int) -> is_good(place)`. |
 | `fieldcount(T)` in a method `f(a::T, b::T) where {T}` | `fieldcount(typeof(a))`, when each use of `T` in the signature is the plain type of an argument. Then both are the same type in Julia. |
 | `Base.fieldindex(T, name, false)` | `find_field_index(T, name)` of the support functions. |
-| `getfield(value, place)` and `isdefined(value, place)`, where `place` is a number of the text or of a range | `get_field_at(value, place)` and `is_field_defined_at(value, place)` of the support functions. |
+| `getfield(value, place)` and `isdefined(value, place)`, where a closure over a range gets `place` | `get_field_at(value, place)` and `is_field_defined_at(value, place)` of the support functions. A number in the text stays, as in `getfield(value, 1)`: Giulia finds the field when it compiles the function. |
 | `nfields(value)` | `fieldcount(typeof(value))` |
 | `Base.issingletontype(typeof(value))` | `is_single_value(value)` of the support functions. For a closure with a number or another value without references, the run stops with an error, because Giulia does not give the parts of a closure. |
 | `value isa A || value isa B` | `value isa Union{A,B}`, because the checker of Giulia then knows the type of `value` behind the test. |

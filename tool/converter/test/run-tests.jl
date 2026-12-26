@@ -305,8 +305,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 return ((a + (10 * b)) + (100 * c))
             end"""
         @test occursin("return (0, pair..., items..., value...)\n", get_sample(:join_items).text) && occursin("return (items...,)\n", get_sample(:copy_items).text)
-        # Giulia finds a field by its name, so a support function finds the name of a place.
-        @test occursin("return get_field_at(value, 1)\n", get_sample(:get_first_field).text)
+        # A number in the text names its field in Giulia too. For a place that a closure gets, a support function gives the field.
+        @test all(part -> occursin(part, get_sample(:get_first_field).text), ("isdefined(value, 1)", "getfield(value, 1)"))
+        @test convert_definition(SAMPLE.names, get_sample(:get_first_field).definition, Set([:exact_field_name])).text == get_sample(:get_first_field).text
+        @test occursin("(place::Int) -> (get_field_at(a, place) == get_field_at(b, place))", get_sample(:have_equal_fields).text)
         @test occursin("return find_field_index(typeof(value), name)\n", get_sample(:find_field_place).text)
         # A `return` inside a `try` that gives a value leaves the method, and not only the closure.
         @test occursin("return ReturnedValue(other)\n", get_sample(:read_count).text) && occursin("isa ReturnedValue\n        return temporary_2.value\n    end\n    count = temporary_2\n", get_sample(:read_count).text)
