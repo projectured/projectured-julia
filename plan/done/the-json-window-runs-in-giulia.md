@@ -7,7 +7,7 @@ are done. No real window opened on the desktop: each test uses the driver `dummy
 
 The converted JSON editor opens its window, draws the document, and takes keys and clicks from the window.
 
-This plan is the window part of step 4 of [the editor moves to Giulia](the-editor-moves-to-giulia.md). The SDL backend of
+This plan is the window part of step 4 of [the editor moves to Giulia](../pending/the-editor-moves-to-giulia.md). The SDL backend of
 the editor stays the one source: the converter translates `source/backend/sdl`. Nobody writes a second backend in Giulia.
 
 The user started this work on 2026-12-25 as work that is independent of the key press.
@@ -105,7 +105,7 @@ numbers, size, compilation speed, peak memory in compile, runtime, running speed
   file name as an argument and a save of the document are work for later.
 
 The numbers against Julia, such as the size, the compile time and the memory, are in a plan of their own:
-[the same JSON editor is measured in Giulia and in Julia](the-same-json-editor-is-measured-in-giulia-and-in-julia.md). Its step 3 measures the program of
+[the same JSON editor is measured in Giulia and in Julia](../pending/the-same-json-editor-is-measured-in-giulia-and-in-julia.md). Its step 3 measures the program of
 step 6 in both languages. Two points of this plan help it: the random keys, clicks and new sizes of step 5 stand in one file that both programs read, and
 the converted text of the window program stays in a form that Julia can run too.
 
@@ -490,7 +490,7 @@ process for each run of Giulia.
 **The commit 9c6c77007 named the table, and nothing changed.** Giulia can not compute this constant, so its function gives the value of Julia as written data. The converter writes this
 text after it looks for the starts that reach a constant, and a definition without a text did not count there. So no start gave the table its value. Now such a constant counts.
 
-**The last checks**, on d37ba61ac with Giulia 1633555c4. This commit has the smaller daily run of the plan [the editor moves to Giulia](the-editor-moves-to-giulia.md):
+**The last checks**, on d37ba61ac with Giulia 1633555c4. This commit has the smaller daily run of the plan [the editor moves to Giulia](../pending/the-editor-moves-to-giulia.md):
 
 | Check | Result |
 |---|---|
