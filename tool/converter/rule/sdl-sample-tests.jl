@@ -10,6 +10,7 @@ ENV["SDL_RENDER_DRIVER"] = "software"
 
 using Test
 import SimpleDirectMediaLayer
+include(joinpath(@__DIR__, "LibraryFolders.jl"))
 include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
 using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, SUPPORT_FOLDER
@@ -19,7 +20,7 @@ const SDL_LIBRARY = isempty(ARGS) ? add_support_files!(read_library_files(joinpa
 const SDL_PROGRAM = convert_program(SDL_RULES, SDL_LIBRARY)
 
 # Giulia looks for a library in the folders of the system. These are the folders of the files that Julia uses.
-const LIBRARY_FOLDERS = SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[]
+const LIBRARY_FOLDERS = find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])
 
 @testset "the declarations of SDL" begin
     @testset "in Julia" begin

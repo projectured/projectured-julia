@@ -146,7 +146,7 @@ function test_forms()
 
     @testset "other forms" begin
         @test SampleProgram.push_all!([5], 7) == 6
-        @test SampleProgram.get_first_field(Label(3, "a")) == 3 && SampleProgram.get_first_field(Texts(["b"])) == ["b"]
+        @test SampleProgram.get_first_field(Label(3, "a")) == 3 && SampleProgram.get_first_field(Texts(["b"])) == ["b"] && SampleProgram.get_first_field((4, "b")) == 4
         @test SampleProgram.list_first_fields(Label(3, "a"), 2) == Any[3, "a"] && SampleProgram.list_first_fields((1, "b"), 2) == Any[1, "b"] && SampleProgram.list_first_fields((x = 1, y = "c"), 2) == Any[1, "c"]
         @test_throws BoundsError SampleProgram.list_first_fields(Label(3, "a"), 3)
         @test_throws BoundsError SampleProgram.list_first_fields((1, "b"), 3)

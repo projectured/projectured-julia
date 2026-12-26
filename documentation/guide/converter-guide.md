@@ -113,7 +113,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `all(place -> is_good(place), 1:count)` | The closure gets the type of the numbers, as in `(place::Int) -> is_good(place)`. |
 | `fieldcount(T)` in a method `f(a::T, b::T) where {T}` | `fieldcount(typeof(a))`, when each use of `T` in the signature is the plain type of an argument. Then both are the same type in Julia. |
 | `Base.fieldindex(T, name, false)` | `find_field_index(T, name)` of the support functions. |
-| `getfield(value, place)` and `isdefined(value, place)`, where `place` is a number of the text or of a range | `get_field_at(value, place)` and `is_field_defined_at(value, place)` of the support functions. |
+| `getfield(value, place)` and `isdefined(value, place)`, where a closure over a range gets `place` | `get_field_at(value, place)` and `is_field_defined_at(value, place)` of the support functions. A number in the text stays, as in `getfield(value, 1)`: Giulia finds the field when it compiles the function. |
 | `nfields(value)` | `fieldcount(typeof(value))` |
 | `Base.issingletontype(typeof(value))` | `is_single_value(value)` of the support functions. For a closure with a number or another value without references, the run stops with an error, because Giulia does not give the parts of a closure. |
 | `value isa A || value isa B` | `value isa Union{A,B}`, because the checker of Giulia then knows the type of `value` behind the test. |
@@ -552,7 +552,8 @@ summary then has 1 in the column `Broken`. Run this check by hand, outside of `j
 
 ```bash
 export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
-export LD_LIBRARY_PATH=$(julia --project=environment/all -e 'using SimpleDirectMediaLayer; print(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])')
+export LD_LIBRARY_PATH=$(julia --project=environment/all -e 'using SimpleDirectMediaLayer; include("tool/converter/rule/LibraryFolders.jl")
+  print(find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[]))')
 program=$(realpath ../json-window-program/bin/json-window); fonts=$(realpath asset/font); empty=$(mktemp -d)
 bwrap --dev-bind / / --bind $empty $fonts $program 1000 > with-hidden-fonts.txt
 $program 1000 | cmp - with-hidden-fonts.txt && echo "The program finds its own fonts."
@@ -788,11 +789,17 @@ value of an open type only when the program runs. It is also so for a test that 
 it used a function of the program with a refused method, because a call can then take a more general method. The record
 names this function.
 
+**In a part with `must_run = true`, no test can wait.** The three parts of the editor have it, because each of their tests runs in
+Giulia. The report also compares the names of these tests with the run before. When you take a test away or give it
+another name, one run is red, and the next one compares with it.
+
 **A run is red when something needs a person.** GitHub then sends a mail. The day report names each case:
 
 | Case | What to do |
 |---|---|
 | A test has one outcome in Julia and another one in Giulia. | Find the cause before you write new code. It is a fault of the converter, of Giulia, or of a replacement. |
+| A test of a part with `must_run` waits. | Read the reason. When only GitHub has it, compare the versions of Julia: the report names the version. |
+| A test of a part with `must_run` is gone. | Find the change that took it away. When a person did it on purpose, do nothing: the next run compares with this one. |
 | A replacement is older than its definition, has no definition, or Giulia refuses it. | Compare both forms, as [Replace a definition](#replace-a-definition) says. |
 | The table and Giulia differ. | Correct the table, as [Follow the language](#follow-the-language) says. |
 | The converter can not read a form, or Giulia gives an error without a definition. | Correct the converter. |
@@ -804,7 +811,7 @@ code": it shows a change of Giulia or of the converter. That is not always a fau
 new reasons in a method when it knows more about the program.
 
 To make a day report on your machine, give the command a folder, and the folder of an older run. It
-needs about 20 minutes, two cores and 10 GB of memory:
+needs about 20 minutes, two cores and 11 GB of memory:
 
 ```bash
 julia --project=environment/all tool/converter/write-day.jl \
