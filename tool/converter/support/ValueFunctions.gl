@@ -29,6 +29,15 @@ function parse_integer(text::AbstractString)::Int
     return parse(Int, string(text))
 end
 
+# `tryparse(Int, value)` and `tryparse(Float64, value)` for a value with an open type.
+function tryparse_integer(text::AbstractString)::Union{Nothing, Int}
+    return tryparse(Int, string(text))
+end
+
+function tryparse_float(text::AbstractString)::Union{Nothing, Float64}
+    return tryparse(Float64, string(text))
+end
+
 # `getfield(value, 1)`: the field with this place. Giulia finds a field by its name.
 function get_field_at(value, place::Int)::Any
     name = fieldnames(typeof(value))[place]

@@ -1432,13 +1432,6 @@ Tint(red, green, blue) = Tint(red, green, blue, 1.0)
 make_tint(bytes, cover) = Tint((byte / 100 for byte in bytes)..., cover)
 join_tint(parts) = Tint(0.5, parts...)
 
-"A list with two structs, and a list from a rule whose values have two types."
-list_two_records(name, size) = [Note(name, size), Envelope(size)]
-list_two_notes(name, size) = [Note(name, size), Note(name, size + 1)]
-list_mixed_values(items) = [item isa Int ? Box(item) : Note(item, 1) for item in items]
-"The type that a list has for its items."
-write_item_type(items) = string(nameof(eltype(items)))
-
 "A reference without a value, until a text comes."
 function find_last_text(items)
     found = Ref{Any}()
@@ -1466,8 +1459,15 @@ end
 "One text from two texts whose types are open."
 join_open(left::AbstractString, right::AbstractString) = left * right
 
+"The number that two texts have together, or `nothing`."
+function read_joined_number(left::AbstractString, right::AbstractString)
+    text = join_open(left, right)
+    isempty(text) && return nothing
+    return something(tryparse(Int, text), tryparse(Float64, text), Some(nothing))
+end
+
 "A call of `write` with a character, and one with three values."
-function write_letters(letters)
+function write_letters(letters::String)
     io = IOBuffer()
     count = 0
     for letter in letters
@@ -1480,10 +1480,28 @@ end
 function measure_early(texts)
     measure = text -> get_size(text)
     function get_size(text)
-        return text isa Vector ? sum(Int[measure(part) for part in text]; init = 0) : length(text)
+        return text isa Vector ? sum(Int[get_size(part) for part in text]; init = 0) : length(text)
     end
     return measure(texts)
 end
+
+"The call names the type of the items."
+struct Crate{T, S}
+    items::Vector{T}
+    size::S
+end
+Crate{T}() where {T} = Crate{T, Int}(T[], 0)
+Crate() = Crate{Any}()
+
+"Each pair gets the types of the list."
+list_shape_pairs(pairs) = collect(Pair{Type, Any}, pairs)
+
+"A list with two structs, and a list from a rule whose values have two types."
+list_two_records(name, size) = [Note(name, size), Envelope(size)]
+list_two_notes(name, size) = [Note(name, size), Note(name, size + 1)]
+list_mixed_values(items) = [item isa Int ? Box(item) : Note(item, 1) for item in items]
+"The type that a list has for its items."
+write_item_type(items) = string(nameof(eltype(items)))
 
 "Only the run knows the type `kind`, and the code in front of the call handles each value that comes."
 function build_shape(kind::Type, side)

@@ -74,18 +74,6 @@ function _refuse_key_focus!(win::Ptr{Nothing})::Nothing
     return nothing
 end
 
-# replaces ProjecturedPlatform.StyleModule.compute_relative_luminance(color::StyleColor) hash 568b9db03560e769
-# TEMPORARY: Giulia has no `^` of two `Float64` values yet. This one asks the library of C, whose last bit can differ from that of Julia. Remove this replacement when Giulia has `^`.
-function compute_relative_luminance(color::ACStyleColor)::Float64
-    linear = function (part::Float64)
-        if part <= 0.04045
-            return part / 12.92
-        end
-        return ccall((:pow, LIBM), Float64, (Float64, Float64), (part + 0.055) / 1.055, 2.4)
-    end
-    return 0.2126 * linear(color.red::Float64) + 0.7152 * linear(color.green::Float64) + 0.0722 * linear(color.blue::Float64)
-end
-
 # replaces ProjecturedKernel.GestureModule._constrain_field(name::Symbol, value) hash 56ac12b760a50c80
 # Giulia makes no tuple with a name that only the run knows. The patterns of the editor constrain one of these three fields.
 function _constrain_field(name::Symbol, value)::NamedTuple

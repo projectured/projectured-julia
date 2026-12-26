@@ -180,6 +180,12 @@ end
 add_library_reason!(c::Conversion, thing::Thing) =
     (kind = get(FUNCTION_REASONS, thing[2], :library_function); add_reason!(c, kind, get_label(thing)))
 
+"The support function that reads a number from a text with an open type, or `nothing`. `value` is `parse` or `tryparse`, and `type` is the code of the type."
+function find_open_parse(c::Conversion, value, type)
+    name = has_meaning(c, type, Int) ? string(nameof(value), "_integer") : has_meaning(c, type, Float64) ? string(nameof(value), "_float") : ""
+    return has_support(c, name) ? name : nothing
+end
+
 "Whether the arguments of `round` are a keyword `digits`, which the parser puts first, and one value."
 is_digits_option(arguments) = get_head(arguments[1]) === :parameters && length(arguments[1].args) == 1 &&
     get_head(arguments[1].args[1]) === :kw && arguments[1].args[1].args[1] === :digits && !(get_head(arguments[2]) in (:kw, :...))
@@ -403,12 +409,12 @@ has_support(c::Conversion, name::String) = name in c.names.library.support_names
 
 """
 The list `[first, last]`. A variable that a closure can change has an open type in Giulia, so there the
-list needs the type of its first value when the program runs. Values of two types are an error then.
+list gets the type of its values when the program runs.
 """
 function write_list!(c::Conversion, items)
     has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
-    is_open = :open_list in c.forms && all(item -> item isa Symbol && haskey(c.locals, item), items) && has_support(c, "narrow_list")
-    return string(is_open ? "narrow_list(Any[" : "[", join(write_elements!(c, items), ", "), is_open ? "])" : "]")
+    is_open = :open_list in c.forms && all(item -> item isa Symbol && haskey(c.locals, item), items) && has_support(c, "make_value_list")
+    return string(is_open ? "make_value_list(Any[" : "[", join(write_elements!(c, items), ", "), is_open ? "])" : "]")
 end
 
 """
@@ -1019,8 +1025,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value === convert && length(arguments) == 2 && !has_splat && names_type(c, arguments[1]) && !has_own_conversion(c, arguments[1])
         # The element of a list with a type gets this type, as `convert` gives it.
         return string(write_type!(c, arguments[1]), "[", write_value!(c, arguments[2]), "][1]")
-    elseif value === parse && :open_call in c.forms && length(arguments) == 2 && !has_splat && has_support(c, "parse_integer") && has_meaning(c, arguments[1], Int)
-        return string("parse_integer(", write_value!(c, arguments[2]), ")")
+    elseif value in (parse, tryparse) && :open_call in c.forms && length(arguments) == 2 && !has_splat && find_open_parse(c, value, arguments[1]) !== nothing
+        return string(find_open_parse(c, value, arguments[1]), "(", write_value!(c, arguments[2]), ")")
     elseif value === error && length(arguments) != 1
         return string("error(string(", write_arguments!(c, arguments), "))")
     elseif value === applicable && !has_splat && !isempty(arguments)

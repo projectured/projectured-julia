@@ -288,6 +288,16 @@ function narrow_to_first(items::Vector{T}, first::S)::Vector{S} where {T, S}
     return narrow
 end
 
+# `[a, b]`, when only the run knows the types of the values. Numbers become numbers of one type, as in Julia.
+function make_value_list(items::Vector{Any})::Any
+    for item in items
+        if !(item isa Number)
+            return narrow_list(items)
+        end
+    end
+    return [items...]
+end
+
 # Whether a tuple has no items, such as the arguments `steps...` of a function.
 function isempty(items::Tuple)::Bool
     return length(items) == 0
