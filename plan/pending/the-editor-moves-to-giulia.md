@@ -1619,7 +1619,7 @@ session of the comparison with Giulia cac7b0f92). Its result type `::Vector` is 
 - [x] **`getfield(value, 1)` needs no name.** The support function `get_field_at` made a tuple with the names of all fields, took one name and searched the field again. One draw calls it 7,800 times. Now it gives
   `getfield(value, place)`, and `is_field_defined_at` gives `isdefined(value, place)`. The session "Giulia type parameters" found it, and measured 8.5 to 8.9 ms for a draw in place of 11.5 to 12.4 ms (one core, beside other work).
 - [x] **The converter writes `getfield(value, 1)` itself**, when the number stands in the text. Giulia finds the field at the compile when it knows the struct, and at the run for an open value. The owner approved the work on a branch
-  on 2026-12-26 (`getfield-by-number`). The land waits for the word of the owner. The text of the 131 tests has 4 calls of `get_field_at` in place of 2,119. All 131 tests and 263 checks pass in both languages, as before.
+  on 2026-12-26 (`getfield-by-number`), and the land on the same day. The text of the 131 tests has 4 calls of `get_field_at` in place of 2,119. All 131 tests and 263 checks pass in both languages, as before.
 - The two support functions stay for one case: a closure over a range gets the place as an argument, so no number stands in the text.
 - The numbers below are from three jobs with 8 cores, beside other work (load 8 to 10), with Giulia 1633555c4. The converter is 47b7910d4 before and 9c939000d after. Each job ran both sides one time. The first job had 12 GB and ran "before"
   first. The two others ran "after" first, one with 12 GB and one with 6 GB. The cells with 12 GB have the values of both jobs.
@@ -1887,6 +1887,15 @@ The tests of the converter pass in 1.12.7, in 1.13.0-rc4 and in 1.14. This compu
 
 **The proof at GitHub** (the run 51949240451 of the commit 9c80dbb45, Julia 1.13.5): each count of the three parts is equal to the count of this computer. Before the repair, Giulia accepted 2,498 methods of the key press and ran none of its two tests.
 Now it accepts 2,504, and both tests pass. The tests of the converter pass, 1,414 and 63. The run was red, because it found the fault with `libiconv`.
+
+**The proof of the commit that lands** (8adcef982, with the repair, the direct `getfield` and the two repairs of the input of the editor; Giulia 1633555c4, Julia 1.14, 2 cores): nothing in the daily report needs a person. All tests give the
+result of Julia: 91 of `cells`, 127 of `thin chain` and 2 of `key press`. The report needed 22 min 4 s and 9.0 GB. The same report without the two branches of the converter needed 9.9 GB, so give the job 11 GB. The part `thin chain` has 923 methods and
+the part `key press` 2,734, which is 28 and 35 less than in the report of f4353e71a. Both reports of the new editor code have these counts, so the change comes from the editor and not from the converter.
+The tests of the converter pass in 1.12.7, 1.13.0-rc4 and 1.14, and the 4,052 events of the window give the same result in both languages.
+
+**The second proof at GitHub** (the run 51963932832 of the commit c4a528266, Julia 1.13.5): both jobs are green. All 91, 127 and 2 tests of the parts give the result of Julia. The tests of the converter pass, 1,430 and 63, those of SDL, 10 of 10, and
+those of the JSON window with the 4,052 events, 7 of 7. The job of the tests needed 29 minutes and the job of the reports 80. In the part `key press`, 588 methods can run by the lower limit, and 595 in the report of this computer for the commit
+that lands. The cause is not known. No test depends on it.
 
 The seven good days of part 3 start with the first run that has this repair. This is a proposal of the assistant: the run of 2026-12-26 lost two tests, so it does not count.
 

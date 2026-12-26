@@ -811,7 +811,7 @@ code": it shows a change of Giulia or of the converter. That is not always a fau
 new reasons in a method when it knows more about the program.
 
 To make a day report on your machine, give the command a folder, and the folder of an older run. It
-needs about 20 minutes, two cores and 10 GB of memory:
+needs about 20 minutes, two cores and 11 GB of memory:
 
 ```bash
 julia --project=environment/all tool/converter/write-day.jl \
