@@ -941,7 +941,7 @@ the table with both languages. It sends the definitions that changed, as an agen
 Run each command in a job of 12 GB with 8 processors. The server of Giulia looks for free memory when little memory of the job is left, so a smaller limit
 changes its times. Each table names the limit.
 
-Each result after a change comes from a new process, because only a new process promises the result of the changed text. The rows of an open session with Revise
+Each result after a change comes from a new process, because only a new process always gives the result of the changed text. The rows of an open session with Revise
 stand in the table "Without a guarantee".
 
 ## Use it for another program

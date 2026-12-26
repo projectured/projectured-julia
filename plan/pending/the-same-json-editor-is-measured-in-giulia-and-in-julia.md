@@ -1,6 +1,10 @@
 # The same JSON editor is measured in Giulia and in Julia
 
-Status: APPROVED by the user on 2026-12-25, with the choices of section 6. Step 1 starts. A land of code and a push of code need their own word of the user.
+Status: APPROVED by the user on 2026-12-25, with the choices of section 6. A land of code and a push of code need their own word of the user.
+
+State on 2026-12-26: the commands exist, and section 13 has the newest rough numbers of both programs. The document with the newest numbers alone is
+[json-editor-in-giulia-and-julia.md](../../documentation/evidence/json-editor-in-giulia-and-julia.md). The exact runs of the steps wait: the user, 2026-12-26 at 01:10: "Wait, the big comparison run
+doesn't make sense if the two are not in the same ballpark".
 
 ## 1. The goal
 
@@ -541,8 +545,78 @@ packages and in the text in Julia, byte for byte.
   disturbed it, so the table does not have it.
 - **The middle key hides a part of the work.** A few keys paint much more than the others, so the table also has the mean.
 - **One known cause makes a key slow.** `_FRAME_PART_MEASUREMENT_NAMES` is a constant in the editor and a function in the converted text, so each frame makes this table again, in both languages. "Giulia projectured" found it. In its
-  trial with one table for the whole run, on an older text, the middle key needed 0.46 ms in Giulia and 0.28 ms in Julia. No branch has this repair.
+  trial with one table for the whole run, on an older text, the middle key needed 0.46 ms in Giulia and 0.28 ms in Julia. The text of section 13 has this repair.
 - **Without the faster read of a field** (the text e70e68e5b2c24df0), Giulia needed 119 ms for the first picture, 4.33 s for the 40 windows and 1.09 ms for the middle key.
 
 The checks walk through each byte of 240 pictures. They need 1.5 s in Giulia and 1.8 s in Julia, and only the row of the whole run has them. "Giulia projectured" measured Giulia 1633555c4, and this session measured Julia, each one in its own job.
 The compile of Julia runs the 1,000 inputs one time, because Julia finds out in this way what to compile. This run alone needs about 7 s. The version of this measure is a script, and not the command of the plan. So step 3 of the plan is still open.
+
+## 13. The numbers at the land of this command
+
+On 2026-12-26 between 10:08 and 11:18, one short run for each row, 8 processors and 12 GB for each compile. Three things changed since section 10:
+
+- **Giulia is 101245b2a**, its `main` of 10:16. It has the repaired table of `IdSet`, a new branch takes the process that holds the program of its parent, the memory repairs, and a dictionary copy that is faster.
+- **The converter is d7b4abc60**, which is on `main`. It reads a field by its place. The text a080d69483aba12b has 55,847 lines. 179 of its methods only stop in Giulia, in place of 182.
+- **One text for all rows but two.** The cycle of an agent keeps the text 10213041f40d0a0f, because only this text has the states before and behind each commit. The window has its own text, f3a0d5f4323a7502.
+
+All 131 tests pass in both languages. The document and the picture are equal, byte for byte, after 1,000 keys. The measure is the command of the branch, with the request `walk` and the walk behind each key.
+
+| Row | Giulia | Before, section 10 | Julia | Before | Giulia / Julia |
+|---|---|---|---|---|---|
+| the cycle of an agent, `selection` | 3.29 s, 3.53 s | 10.2 s, 7.5 s | the same run | 54.4 s | 0.06 |
+| the cycle of an agent, `cell` | 9.81 s, 9.77 s | 13.0 s | the same run | 63.9 s | 0.15 |
+| the largest memory of these cycles | 823 MB, 2,751 MB | 3,041 MB, 2,286 MB | the same run | 1,075 MB, 1,102 MB | 0.77, 2.5 |
+| the same, with a pause of 3 s before each edit | 773 MB, 2,644 MB | 2,170 MB | | | |
+| at the end of such a pause | 559 MB, 1,613 MB | 748 MB | | | |
+| two agents, until the last one is done | 11.1 s | 16.0 s | the same run | 65.1 s | 0.17 |
+| one method that few use, until all 131 tests have a result | 0.45 s | 0.69 s | 14.6 s | 15.3 s | 0.03 |
+| one method that most use, the same | 0.50 s | 0.75 s | 12.0 s | 11.7 s | 0.04 |
+| 50 methods in one step, the same | 0.61 s | 0.86 s | 11.1 s | 11.8 s | 0.06 |
+| a new field in the struct of the cell, the same | 2.20 s | 2.8 s | 15.1 s | 14.9 s | 0.15 |
+| the first edit after a new start of the server | 1.42, 1.23, 1.24 s | 3.5 s | | | |
+| largest memory after these four changes | 725, 583, 706, 1,651 MB | 1,153, 993, 1,132, 1,975 MB | 1,083, 1,051, 1,062, 1,086 MB | 1,046 to 1,079 MB | 0.55 to 1.5 |
+| all 131 tests again, nothing to compile, new process | 0.41 s | 0.63 s | 1.39 s | 1.71 s | 0.30 |
+| the whole text from nothing, until all 131 tests have a result | 22.9 s | 25.0 s | 16.2 s | 19.8 s | 1.4 |
+| processor time of the same | 67.8 s | 66.2 s | 26.5 s | 30.8 s | 2.6 |
+| largest memory of the same | 2,251 MB | 2,595 MB | 1,031 MB | 1,047 MB | 2.2 |
+| the executable, the archive | 9.1 MB, 1.0 MB | the same | 147 MB, 65 MB | 148 MB, 65 MB | 0.06, 0.02 |
+| start to the first line | 6.3 ms | 5.3 ms | 62, 67 ms | 68 ms | 0.10 |
+| start to the first picture | 28 ms | 53 ms | 71, 75 ms | 76 ms | 0.39 |
+| the same, with the files not in the memory | 34 ms | 63 ms | 198 ms | 206 ms | 0.17 |
+| the first key after the start, with the walk | 1.9 ms | 4.2 ms | 1.2 ms | 1.2 ms | 1.7 |
+| the walk alone | 0.60 ms | 2.49 ms | 0.27 ms | 0.26 ms | 2.2 |
+| one key press without the walk | 0.46 ms | 0.49 ms | 0.24 ms | 0.23 ms | 1.9 |
+| one full draw without the walk | 8.25, 8.41 ms | 9.9 ms | 3.95, 3.93 ms | 3.7 ms | 2.1 |
+| 1,000 keys without the walks, instructions | 9.22 G | 9.0 G | 3.66 G | 3.7 G | 2.5 |
+| memory after the first picture | 32 MB | 51 MB | 185 MB | 185 MB | 0.17 |
+| the largest memory of the run | 264 MB | 271 MB | 222 MB | 224 MB | 1.2 |
+
+- **The compile from nothing got no worse for Giulia.** Julia needed 19.8 s before and 16.2 s now, with the same work: 207.2 G and 207.6 G instructions. So other work on the computer made the earlier run slow, and the factor
+  1.3 of section 10 was too good for Giulia.
+- **The 5 % more instructions for a key with the field read are open.** The new text needs 9.22 G. This is less than the 9.30 G of "Both" in section 10, and more than the 8.83 G without the field read.
+- **The first line comes 1 ms later in Giulia** than in section 10, with the same work: 7.79 M and 7.80 M instructions from the start to the end. So other work on the computer is the probable cause.
+- **Two statements of an earlier form of the document came from other sessions**, for the text of section 10: Giulia looks up a type, a field or a method 289,000 times in one draw, and Julia 40,000 times ("Giulia type parameters"). The first
+  edit of `cell` checks 1,450 functions again ("Giulia cells test"). The document has them without the numbers now, because nobody counted them for the new text.
+
+**The window**, the text f3a0d5f4323a7502 of "Giulia projectured", from d37ba61ac on `main`. It makes three constant tables one time at its start. The earlier text made one of them again for each frame. Both languages wrote the
+same 1,040 lines. The runs of the two languages took turns on one processor. A row of the keys is the middle of eight runs, and the other rows are the middle of three to five.
+
+| Row | Giulia | Before, section 12 | Julia | Before | Giulia / Julia |
+|---|---|---|---|---|---|
+| compile from nothing, 8 processors | 18.0, 18.3 s | 19.4 s | 26.0, 26.0, 35.0 s | 27.4 to 38.2 s | 0.5 to 0.7 |
+| processor time of the same | 57.5, 57.7 s | 58.3 s | 51 to 61 s | 53 to 64 s | 0.9 to 1.1 |
+| from the start to the end, with one window and one input | 0.10 s | 0.106 s | 0.24 s | 0.24 s | 0.43 |
+| open the window and draw the first picture | 91 ms | 90 ms | 81 ms | 77 ms | 1.1 |
+| the first key | 0.71 ms | 1.36 ms | 0.93 ms | 0.77 ms | 0.76 |
+| one key, the middle one of 1,000 | 0.48 ms | 1.02 ms | 0.26 ms | 0.27 ms | 1.8 |
+| one key, the mean of 1,000 | 1.13 ms | 1.70 ms | 0.94 ms | 0.92 ms | 1.2 |
+| 40 new windows, in the run of the 1,000 inputs | 3.42 s | 3.44 s | 2.91 s | 2.84 s | 1.2 |
+| the 1,000 inputs, without the windows and the checks | 2.54 s | 3.25 s | 2.40 s | 2.33 s | 1.1 |
+| the whole run of the 1,000 inputs | 8.4 s | 8.0 s | 7.2 s | 7.1 s | 1.2 |
+| the largest memory of the run | 274 MB | 281 MB | 330 MB | 321 MB | 0.83 |
+| the largest memory with one window | 67 MB | 76 MB | 284 MB | 285 MB | 0.24 |
+| the executable, without the library of SDL, and its archive | 8.4 MB, 1.0 MB | the same | not built | not built | |
+
+- **The memory in section 12 has another unit.** One MB is 1,000 kB there, and 1,024 kB here. In the unit of this section, the four older values are 274, 313, 74 and 278 MB.
+- **"Giulia projectured" measured the same text** with Giulia 1633555c4 at 10:04, when the computer had less other work: a mean key of 1.06 ms, and 0.84 ms in Julia. So the factor is about the same.
+- **The newer Giulia is no faster for a key of the window.** In 6 runs in turn with fixed addresses, f1feb2a61 needed 14.08 to 14.18 G instructions for one start and 1,001 keys, and 1633555c4 needed 14.33 to 14.43 G. The times of both overlap.
