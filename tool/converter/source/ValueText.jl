@@ -922,6 +922,12 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("(-", write_operand!(c, arguments[1]), ")")
     elseif value === (<) && :tuple_order in c.forms && length(arguments) == 2 && !has_splat
         return write_value!(c, Expr(:support, "is_before", arguments...))
+    elseif value === (^) && length(arguments) == 2 && !has_splat && (arguments[1] isa Char || gives_text(c, arguments[1]))
+        return write_value!(c, Expr(:call, GlobalRef(Base, :repeat), arguments...))
+    elseif value === (^) && :open_product in c.forms && length(arguments) == 2 && !has_splat
+        return write_value!(c, Expr(:support, "raise_or_repeat", arguments...))
+    elseif value in (getproperty, setproperty!) && :exact_field_name in c.forms && length(arguments) == (value === getproperty ? 2 : 3) && !has_splat && !(arguments[2] isa QuoteNode) && get_head(arguments[2]) !== :(::)
+        return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:(::), arguments[2], GlobalRef(Core, :Symbol)), arguments[3:end]...))
     elseif value === (*) && :open_product in c.forms && length(arguments) >= 2 && !has_splat && !any(argument -> gives_text(c, argument), arguments)
         return write_value!(c, foldl((left, right) -> Expr(:support, "multiply_or_join", left, right), arguments))
     elseif value === (*) && length(arguments) >= 2 && !has_splat && any(argument -> gives_text(c, argument), arguments)
@@ -1058,7 +1064,8 @@ has_meaning(c::Conversion, x, value) = (meaning = find_global(c, x); meaning !==
 
 "Whether the code `x` shows that its value is a text: a text, a text with values in it, or a `*` with one of them."
 gives_text(c::Conversion, x) = x isa String || get_head(x) === :string ||
-    get_head(x) === :call && has_meaning(c, x.args[1], *) && any(argument -> gives_text(c, argument), x.args[2:end])
+    get_head(x) === :call && has_meaning(c, x.args[1], *) && any(argument -> gives_text(c, argument), x.args[2:end]) ||
+    get_head(x) === :call && length(x.args) == 3 && has_meaning(c, x.args[1], ^) && (x.args[2] isa Char || gives_text(c, x.args[2]))
 
 is_type_name(c::Conversion, x) = (meaning = find_global(c, x); meaning !== nothing && meaning.kind in (:type, :type_value))
 

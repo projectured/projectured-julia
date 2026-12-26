@@ -1328,6 +1328,14 @@ end
 
 get_first_field(value) = getfield(value, 1)
 
+indent_text(text::String, depth::Int) = "  " ^ depth * text
+underline_text(text::String) = string(text, '=' ^ length(text))
+repeat_mark(count::Int) = get_mark() ^ count
+
+"The name of the field has an open type."
+read_field(value, name) = getproperty(value, name)
+write_field!(value, name, part) = setproperty!(value, name, part)
+
 find_field_place(value, name::Symbol) = Base.fieldindex(typeof(value), name, false)
 
 get_side(box::Box) = box.width

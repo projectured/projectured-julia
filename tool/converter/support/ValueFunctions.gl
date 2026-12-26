@@ -84,6 +84,19 @@ function multiply_or_join(left::String, right::String)::String
     return string(left, right)
 end
 
+# `left ^ right`, when only the types of the values say whether it is a power or a text many times.
+function raise_or_repeat(left::A, right::B) where {A, B}
+    return left ^ right
+end
+
+function raise_or_repeat(left::String, right::Int)::String
+    return repeat(left, right)
+end
+
+function raise_or_repeat(left::Char, right::Int)::String
+    return repeat(left, right)
+end
+
 # `one < other` for two tuples: the first two parts that differ decide, and else the shorter tuple is the smaller one.
 function is_before(one::Tuple, other::Tuple)::Bool
     for place in 1:min(length(one), length(other))

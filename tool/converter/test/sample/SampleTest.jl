@@ -432,6 +432,13 @@ function test_forms()
         @test SampleProgram.write_digits(255) == ("00ff", "11111111", "255") && SampleProgram.write_digits(-10) == ("-000a", "-1010", "-010")
         @test SampleProgram.write_digits(0x0a) == ("000a", "1010", "010") && SampleProgram.write_digits(typemin(Int))[1] == "-8000000000000000"
     end
+    @testset "a text many times, and a field with an open name" begin
+        @test SampleProgram.indent_text("a", 2) == "    a" && SampleProgram.indent_text("a", 0) == "a"
+        @test SampleProgram.underline_text("ab") == "ab==" && SampleProgram.repeat_mark(3) == "<<<"
+        @test SampleProgram.read_field(SampleProgram.Box(4), :width) == 4
+        counter = SampleProgram.Counter(1, Int[]); SampleProgram.write_field!(counter, :count, 5)
+        @test SampleProgram.read_field(counter, :count) == 5
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end

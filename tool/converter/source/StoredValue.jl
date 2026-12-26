@@ -53,17 +53,19 @@ function find_field_constructor(value, fields)
     return nothing
 end
 
-"The constants of the program with a function that computes a value of a fixed type, by their indices, each with the text that has its value."
+"The definition `index` with the value that Julia computed, or `nothing` when it is no constant with a function that computes a value of a fixed type."
+function write_stored_value(program::ConvertedProgram, index::Int)
+    names = program.names; converted = program.definitions[index]
+    converted.definition.kind === :constant && converted.thing in names.computed_constants && !(:replacement in converted.forms) || return nothing
+    has_fixed_type(names.rules.fixed_types, find_meaning(names, converted.thing...).value) || return nothing
+    stored = convert_definition(names, converted.definition, Set([STORED_VALUE]))
+    return is_accepted(stored) ? stored : nothing
+end
+
+"The constants of the program that can have the value that Julia computed, by their indices, each with this text."
 function write_stored_values(program::ConvertedProgram)
-    names = program.names
-    texts = Dict{Int, ConvertedDefinition}()
-    for (index, converted) in enumerate(program.definitions)
-        converted.definition.kind === :constant && converted.thing in names.computed_constants && !(:replacement in converted.forms) || continue
-        has_fixed_type(names.rules.fixed_types, find_meaning(names, converted.thing...).value) || continue
-        stored = convert_definition(names, converted.definition, Set([STORED_VALUE]))
-        is_accepted(stored) && (texts[index] = stored)
-    end
-    return texts
+    texts = Dict(index => write_stored_value(program, index) for index in eachindex(program.definitions))
+    return Dict{Int, ConvertedDefinition}(filter!(row -> row.second !== nothing, texts))
 end
 
 "The branch of the new store that has the questions for the constants."

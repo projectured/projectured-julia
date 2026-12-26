@@ -78,6 +78,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :open_text => ReasonRow("a text from a value with an open type", "A, step 4"),
     :open_operation => ReasonRow("an operation that Giulia does not have for a value with an open type", "no plan"),
     :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
+    :open_field_name => ReasonRow("the name of a field that is a value with an open type", "D"),
     :tuple_order => ReasonRow("a comparison of two tuples with `<`", "operations"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
@@ -139,6 +140,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^only a tuple or an array gives its parts, " => :open_parts,
     r"^this array needs a value of an exact type" => :open_list,
     r"^`\.\.\.` in a tuple needs a tuple or an array" => :splat_in_tuple,
+    r"^the name of a field needs a value of an exact type" => :open_field_name,
     r"needs a value of an exact type" => :open_operation,
     r"^the result of " => :open_result,
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
@@ -155,7 +157,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"`(rethrow|catch_backtrace)\(\)` is only in a `catch` block$" => :outside_catch,
     r"^`getfield` finds a field by its name" => :field_by_name,
     r"^field \S+ needs " => :converted_value,
-    r"^`[*^]` needs .*, it gets String" => :text_operation,
+    r"^`[*^]` needs .*, it gets (String|Char)" => :text_operation,
     r"^`<` needs two numbers, it gets Tuple" => :tuple_order,
     TUPLE_ITEM_MESSAGE => :tuple_in_list,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
@@ -165,7 +167,8 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
 const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
-    :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples)
+    :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
+    :open_field_name => :exact_field_name)
 
 "The form in which each branch of a conditional has a variable of its own for the variable `name`."
 make_branch_form(name) = Symbol("a variable in each branch for ", name)
