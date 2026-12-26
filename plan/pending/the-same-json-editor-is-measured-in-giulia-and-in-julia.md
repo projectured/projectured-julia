@@ -620,3 +620,24 @@ same 1,040 lines. The runs of the two languages took turns on one processor. A r
 - **The memory in section 12 has another unit.** One MB is 1,000 kB there, and 1,024 kB here. In the unit of this section, the four older values are 274, 313, 74 and 278 MB.
 - **"Giulia projectured" measured the same text** with Giulia 1633555c4 at 10:04, when the computer had less other work: a mean key of 1.06 ms, and 0.84 ms in Julia. So the factor is about the same.
 - **The newer Giulia is no faster for a key of the window.** In 6 runs in turn with fixed addresses, f1feb2a61 needed 14.08 to 14.18 G instructions for one start and 1,001 keys, and 1633555c4 needed 14.33 to 14.43 G. The times of both overlap.
+
+**The effect of the new order of the fields alone**, on 2026-12-26 between 12:02 and 12:17. 655f5f9b4 of Giulia puts the fields whose size depends on a type parameter behind the others in memory. So the code reads each other
+field at a fixed place. The two texts are those of the tables above, and Julia ran again in turn with Giulia. The document in `documentation/evidence` does not have these rows: two more changes of the text come to `main` first, and
+then one measure replaces all rows of the speed.
+
+| Row | Giulia 101245b2a | Giulia 655f5f9b4 | Julia, the same hour | Giulia / Julia |
+|---|---|---|---|---|
+| 1,000 keys without the walks, instructions | 9.22 G | 7.89 G | 3.66 G | 2.2 |
+| one key press without the walk | 0.46, 0.46 ms | 0.42, 0.41 ms | 0.25, 0.24 ms | 1.7 |
+| one full draw without the walk | 8.4, 8.2 ms | 7.6, 7.2 ms | 4.2, 3.7 ms | 1.9 |
+| the walk alone | 0.59, 0.60 ms | 0.50, 0.49 ms | 0.27 ms | 1.8 |
+| start to the first picture | 28.5, 28.2 ms | 28.8, 27.2 ms | 69, 71 ms | 0.40 |
+| the whole text from nothing, until all 131 tests have a result | 22.9 s | 22.1 s | 16.2 s, not measured again | 1.4 |
+| largest memory of the same | 2,251 MB | 2,559 MB | 1,031 MB, not measured again | 2.5 |
+| the window: one key, the mean of 1,000 | 1.13 ms | 1.10 ms | 0.93 ms | 1.2 |
+| the window: one key, the middle one of 1,000 | 0.48 ms | 0.45 ms | 0.26 ms | 1.8 |
+| the window: compile from nothing, 8 processors | 18.0, 18.3 s | 19.0, 17.9 s | | |
+
+- **The instructions show the effect best:** 14 % fewer for the keys. Two runs of one version give the same number. The times have the noise of other work: the runs of the 1,000 inputs in the window needed 7.2 to 8.6 s in Giulia and
+  7.6 to 9.0 s in Julia in this hour, so the plan does not compare them.
+- **The peak of the memory of the first compile changes from run to run.** Section 10 has 2,595 MB, and the two runs here have 2,251 and 2,559 MB. One run for each version does not show a change.
