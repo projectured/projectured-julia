@@ -476,7 +476,8 @@ time. A key then needs 1.11 ms (mean) and 0.46 ms (middle) in Giulia. This is on
 No form of this list stops steps 5 and 6: each one has a rule of the converter or a replacement of section 10. The coordinator puts the list into the plan of the
 types, after the JSON editor. Each program below is complete, and `test_open` gives `true` in Julia 1.14.0-beta2. The answers are of Giulia 1633555c4, 2026-12-26.
 
-**Giulia accepts the program, and the run stops.** This is the worst kind for a user, because the check says nothing. Numbers 3 and 1 come first, as the coordinator asked.
+**Giulia accepts the program, and the run stops.** This is the worst kind for a user, because the check says nothing. Numbers 1 to 5 are together **fault 182** of Giulia: `set` shows no
+error, and the run stops with "is not in the language yet". Number 7 is **fault 181**, a wrong result: Julia gives an empty reference. Numbers 3 and 1 come first, as the coordinator asked.
 
 **Number 3: a call of a type that only the run knows.**
 
