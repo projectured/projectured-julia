@@ -237,8 +237,24 @@ size, the start, the speed and the memory, for the package and for the package b
 programs, one run of the command needs more than 4 hours. With the short control, it needs about 2.5 hours by the times of the quick runs.
 
 **The command has two parts.** `--part=counts` measures the sizes, the memory of the run, the source and the processor time without input. Other work on the computer does
-not change these numbers, so this part can run at any time. `--part=times` measures all other rows, and only this part needs a quiet computer. Each compile also has a row
-with its instructions, which stay equal on a busy computer.
+not change these numbers, so this part can run at any time. `--part=times` measures all other rows in five groups that can run alone: Compile, OneCore, Build, Tests and
+Run. Each compile also has a row with its instructions, which stay equal on a busy computer.
+
+**The times need their cores alone, and no quiet computer.** Two processors of this computer share one core: 0 with 16, 1 with 17, and so on. I measured the converted text on
+processor 13 in 9 rounds on 2026-12-26, while the other sessions worked:
+
+| Other work | one key | start to the first picture |
+|---|---|---|
+| nothing more | 0.51 ms | 74 ms |
+| one process on the second thread of the same core | 0.97 ms, 90 % more | 102 ms, 37 % more |
+| two processes on two other cores | 0.51 ms, 1 % less | 75 ms, 1 % more |
+
+So the job of the times takes both threads of each of its cores, and uses one of them. Without that, the command refuses to measure times.
+
+**The base image of Julia.** The package builder first makes a base image of Julia, which needs about 5 of the 6 minutes of a build. It depends on the version of Julia and
+not on the program, and the builder keeps it. So a build has two rows: from nothing, and with this image. The control and the build after an edit have only the second one.
+
+**The version of Julia.** The command measures the Julia that runs it. Another version needs another folder and no change of the command.
 
 **The tests in Julia.** Julia does not know which tests an edit can change, so it runs all of them after each edit. The tests compile when they run, as in each package of
 Julia. The rows are: the first run with the compile of the program, the first run with the compiled program, a run again in the same process, a run after an edit in a new

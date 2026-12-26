@@ -8,8 +8,8 @@
 #
 # --part=counts       the sizes, the memory of the run, the source, and the processor time without input. Other work on the computer does not change
 #                     them. This part builds the executables, so it runs first.
-# --part=times        all other rows. The job of this part needs all threads of its cores: `lscpu -e` shows which processors share a core. Other
-#                     jobs on other cores can run.
+# --part=times        all other rows. The job of this part needs all threads of its cores: `lscpu -e` shows which processors share a core. The groups
+#                     OneCore and Run need 2 cores, and the others need the number of `--cores`. Other jobs on other cores can run.
 #                     Without `--part`, both parts run.
 # --groups=<names>    some groups of the times, as `Compile,Tests`. The table has the rows of all groups that ran in the folder.
 #                     Compile: the package on many processors and in an open session. OneCore: the package and the executables on one processor.
@@ -195,8 +195,10 @@ function main()
         ways = filter(pair -> string(pair[1]) in split(read_option("ways", "builder,stripped,juliac,trim"), ","), EXECUTABLE_WAYS),
         cores = parse(Int, read_option("cores", "8")), has_session = !("--no-session" in ARGS), is_control = false, part = read_option("part", "all"))
     options.part in ("all", "counts", "times") && issubset(options.groups, TIME_GROUPS) || error("no part or no group of the command has this name")
-    options.part == "counts" || "--quick" in ARGS || length(find_own_processors()[1]) >= options.cores ||
-        error("the times need $(options.cores) cores with all their threads, so that no other job can use them")
+    # The program and its measure need one core each in the groups OneCore and Run.
+    needed = issubset(options.groups, ["OneCore", "Run"]) ? 2 : options.cores
+    options.part == "counts" || "--quick" in ARGS || length(find_own_processors()[1]) >= needed ||
+        error("these times need $needed cores with all their threads, so that no other job can use them")
     text, only_one = read_option("text", nothing), read_option("program", nothing)
     texts = Any["original" => nothing]
     text === nothing || push!(texts, "converted" => abspath(text))
