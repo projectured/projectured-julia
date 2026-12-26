@@ -18,5 +18,5 @@ let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "Proj
     make_editor_rules("the JSON editor in its window", [get_editor_modules(names); JsonWindow],
         [get_editor_entries(names); joinpath(@__DIR__, "JsonWindow.jl")], find_area;
         branch = "json", method_lists = Dict("json window" => joinpath(@__DIR__, "JsonWindowMethods.txt")), replacements = ["EditorReplacements.gl", "WindowReplacements.gl"],
-        parts = Dict("json" => ProgramPart([:test_first_picture, :test_window_inputs], Module[JsonWindowTest], [joinpath(@__DIR__, "JsonWindowTest.jl")]; run_list = "json window")))
+        parts = Dict("json" => ProgramPart([:test_first_picture, :test_window_inputs, :print_json_windows], Module[JsonWindowTest], [joinpath(@__DIR__, "JsonWindowTest.jl")]; run_list = "json window")))
 end

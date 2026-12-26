@@ -156,6 +156,15 @@ function run_json_windows(count::Int)
     return texts
 end
 
+"""
+The start of the executable: write the texts of `run_json_windows`, one on each line. The argument is the count of the inputs.
+A person can compare the output with that of Julia.
+"""
+function print_json_windows(arguments::Vector{String})
+    foreach(println, run_json_windows(parse(Int, arguments[1])))
+    return 0
+end
+
 function run_json_window(lines::Vector{String})
     editor = open_json_window()
     run_input_frames!(editor, 0)

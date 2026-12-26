@@ -166,6 +166,7 @@ function get_name_of(value::Type)::Symbol
 end
 
 # The keywords `options...` of a method as one value, in the order of the call. A loop gives a pair of the name and the value for each one, as `Base.Pairs` does.
+# The type of the pair has `Any` for the value, because Giulia makes no type in the run from a tuple in the place of an open type.
 struct KeywordPairs <: AbstractDict{Symbol, Any}
     names::Vector{Symbol}
     values::Vector{Any}
@@ -189,7 +190,7 @@ function Base.iterate(options::KeywordPairs, place::Int = 1)
     if place > length(options.names)
         return nothing
     end
-    return (options.names[place] => options.values[place], place + 1)
+    return (Pair{Symbol,Any}(options.names[place], options.values[place]), place + 1)
 end
 
 # The place of a macro call in the source. A macro gives it to a check, whose error names it.

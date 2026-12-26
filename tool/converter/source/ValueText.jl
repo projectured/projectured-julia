@@ -358,7 +358,7 @@ function write_index!(c::Conversion, x::Expr)
     is_parameter = target isa Symbol && haskey(c.typed_arguments, target)
     if is_parameter || meaning !== nothing && meaning.kind in (:type, :type_value) || get_head(target) === :curly
         text = write_type!(c, target)
-        return string(text, "[", join(write_elements!(c, indices), ", "), "]")
+        return string(text, "[", join(write_elements!(c, Any[fit_pair(c, target, item) for item in indices]), ", "), "]")
     end
     isempty(indices) && return string(write_value!(c, target), "[]")
     texts, lines = capture_lines!(c) do
@@ -459,11 +459,21 @@ function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
     is_exact = is_hidden || x.head === :typed_comprehension || isconcretetype(type)
     (is_known && (is_exact || has_support(c, "narrow_list"))) || return write_missing_comprehension!(c, x)
     list = make_variable!(c)
-    body = write_generator_loop(value -> Expr(:call, GlobalRef(Base, :push!), list, value), generator)
+    fit_value(value) = x.head === :typed_comprehension ? fit_pair(c, x.args[1], value) : value
+    body = write_generator_loop(value -> Expr(:call, GlobalRef(Base, :push!), list, fit_value(value)), generator)
     body === nothing && return write_missing_comprehension!(c, x)
     write_line!(c, string(c.locals[list], " = ", element, "[]"))
     write_statement!(c, body, nothing)
     return is_exact ? c.locals[list] : string("narrow_list(", c.locals[list], ")")
+end
+
+"""
+The code `Pair{A,B}(a, b)` for the element `a => b` of a list with the type `Pair{A,B}`, or `x` for each other element. Julia converts
+the pair when it goes into the list, and Giulia has no `convert` for a pair.
+"""
+function fit_pair(c::Conversion, type, x)
+    is_typed = get_head(type) === :curly && length(type.args) == 3 && has_meaning(c, type.args[1], Pair)
+    return is_typed && is_pair(x) ? Expr(:call, type, x.args[2:3]...) : x
 end
 
 "The generator with the value, inside those of `value for a in x for b in y`."

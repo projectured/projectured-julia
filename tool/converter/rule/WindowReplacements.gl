@@ -19,9 +19,21 @@ function record_paint_fault!(exception; origin)::Bool
 end
 
 # replaces ProjecturedPlatform.StyleModule.font_search_path() hash 56e50dfc48b2167c
-# Giulia has neither `ENV` nor the folder of the program of Julia. So a font file is only at its path in the checkout.
+# Giulia has neither `ENV` nor `Sys.BINDIR`. The library of C gives the variable of the environment, and Linux names the file of the program that runs.
 function font_search_path()::Vector{String}
-    return String[]
+    directories = String[]
+    from_environment = ccall((:getenv, LIBRARY_OF_SUPPORT), Ptr{UInt8}, (Ptr{UInt8},), "PROJECTURED_FONT_DIR")
+    if from_environment != C_NULL && !isempty(unsafe_string(from_environment))
+        push!(directories, unsafe_string(from_environment))
+    end
+    bytes = UInt8[]
+    while length(bytes) < 4096
+        push!(bytes, UInt8(0))
+    end
+    count = ccall((:readlink, LIBRARY_OF_SUPPORT), Int, (Ptr{UInt8}, Ptr{UInt8}, UInt64), "/proc/self/exe", bytes, UInt64(length(bytes)))
+    program = String(copy(bytes[1:count]))
+    push!(directories, normpath(string(dirname(program), "/../share/projectured/font")))
+    return directories
 end
 
 # replaces ProjecturedSDL.SdlModule._render_image!(renderer::SdlRenderer, img::GraphicsImage, ox::Int, oy::Int) hash 7c8993d95b838c38
@@ -64,7 +76,7 @@ end
 
 # replaces ProjecturedPlatform.StyleModule.compute_relative_luminance(color::StyleColor) hash 568b9db03560e769
 # TEMPORARY: Giulia has no `^` of two `Float64` values yet. This one asks the library of C, whose last bit can differ from that of Julia. Remove this replacement when Giulia has `^`.
-function compute_relative_luminance(color::StyleColor)::Float64
+function compute_relative_luminance(color::ACStyleColor)::Float64
     linear = function (part::Float64)
         if part <= 0.04045
             return part / 12.92
@@ -78,7 +90,7 @@ end
 # Giulia makes no tuple with a name that only the run knows. The patterns of the editor constrain one of these three fields.
 function _constrain_field(name::Symbol, value)::NamedTuple
     if value === nothing
-        return NamedTuple()
+        return (;)
     elseif name === :char
         return (char = value,)
     elseif name === :key

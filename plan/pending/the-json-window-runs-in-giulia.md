@@ -276,6 +276,9 @@ reports a replacement whose Julia code changed. The user sees this list before t
 | `_detect_display_density!` | The first window reads no `ENV` and does not ask `xrdb`. | The first window measures the density itself. |
 | `_read_system_colors` | The first window starts no process. | The editor keeps its own appearance, light or dark. |
 | `_wrap_list_value`, `_wrap_list_value_of`, `_wrap_list_value_of_kind` | TEMPORARY. Giulia has no call of a type that only the run knows. They call the added function `make_typed_list`, which has a method for `CellVector`, for `CellVector{T}` and for `ListDocument`. | nothing; a fourth kind of list gives an error |
+| `compute_relative_luminance` | TEMPORARY. The library of Giulia 34d4f2231 has no `^` of two `Float64` values. It calls `pow` of the library of C. Another session has `^` ready on the branch `float-power`, and this replacement goes away with it. | nothing that a test saw; the last bit of `pow` can differ |
+| `map_event_position` | TEMPORARY. Giulia has no `convert` to a type that only the run knows. | nothing; each position of an event is an `Int` |
+| `_constrain_field` | Giulia makes no tuple with a name that only the run knows. | A pattern of a gesture can only constrain `char`, `key` or `button`. The editor has no other pattern, and another name gives an error. |
 | `_copy_unlinked_list_node` | Giulia has no `invoke` of a method with `Type{<:AbstractCell}`. It calls the added function `copy_fields_by_kind`, which has the body of `copy_document` for a document. | nothing |
 
 **One temporary form that is no replacement.** The start of the program computes the two font tables `_FONT_FACES` and `_FONT_FACE_PATHS` one time, in place of

@@ -65,6 +65,15 @@ function collect(::Type{T}, items::I)::Vector{T} where {T, I}
     return list
 end
 
+# A list of pairs with wider types. Julia converts each pair, and here a new pair takes the two values.
+function collect(::Type{Pair{A, B}}, items::I)::Vector{Pair{A, B}} where {A, B, I}
+    list = Pair{A,B}[]
+    for item in items
+        push!(list, Pair{A,B}(first(item), last(item)))
+    end
+    return list
+end
+
 # A tuple. The list has the nearest type above the types of all values, as in Julia. When the values
 # have one family and some types in their braces are equal, Julia keeps these types, and this list does not.
 function collect(items::Tuple)::Any

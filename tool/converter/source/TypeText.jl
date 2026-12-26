@@ -283,6 +283,12 @@ function compute_type(c::Conversion, x)
     end
 end
 
+"""
+The type of the keys or of the values of a dictionary in Giulia. A dictionary whose key
+has an open type can not have `Tuple` or `NamedTuple` as such a type, so it takes each value.
+"""
+open_dictionary_part(type, part) = type <: AbstractDict && part in (Tuple, NamedTuple) ? Any : part
+
 function write_type_value!(c::Conversion, value)
     haskey(GIULIA_TYPES, value) && return GIULIA_TYPES[value]
     is_address_type(value) && return write_address_type!(c, value)
@@ -320,7 +326,8 @@ function write_type_value!(c::Conversion, value)
         name = list_name !== nothing ? list_name : something(library_name, get_name(c.names, thing))
         is_plain && return name
         own = find_own_variables(value)
-        parts = [write_type_part!(c, part, own) for part in plain.parameters[1:(list_name !== nothing ? 1 : count_needed_parameters(value))]]
+        needed = plain.parameters[1:(list_name !== nothing ? 1 : count_needed_parameters(value))]
+        parts = [write_type_part!(c, open_dictionary_part(value, part), own) for part in needed]
         return isempty(parts) || parts == ["<:Any"] ? name : string(name, "{", join(parts, ","), "}")
     end
     add_reason!(c, get(TYPE_REASONS, thing[2], :library_type), get_label(thing))

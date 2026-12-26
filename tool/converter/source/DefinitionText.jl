@@ -527,6 +527,7 @@ function write_missing_result!(c::Conversion, thing, signature, body)
     end
     all_values = foldr(UnionAll, collect(values(c.type_variables)); init = Tuple{types...})
     value = find_meaning(c.names, thing...).value
+    get_head(signature.args[1]) === :curly && return string("::", write_type_value!(c, value))
     type = Base.invokelatest(Base.infer_return_type, value, all_values)
     trial = Conversion(c.names, c.owner)
     text = type === Union{} ? "Any" : write_type_value!(trial, type)

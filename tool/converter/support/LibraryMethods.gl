@@ -85,6 +85,14 @@ function get(options::KeywordPairs, name::Symbol, default)::Any
     return default
 end
 
+# The part of a tuple with names, or `default` when the tuple does not have the name.
+function get(options::NamedTuple, name::Symbol, default)::Any
+    if haskey(options, name)
+        return getfield(options, name)
+    end
+    return default
+end
+
 function first(table::Dict{K, V})::Pair{K, V} where {K, V}
     for pair in table
         return pair
