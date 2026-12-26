@@ -33,17 +33,29 @@ function write_day_reports(rules::ProgramRules, giulia_file::String, folder::Str
     old_record = before === nothing ? nothing : open(read_day_record, joinpath(before, DAY_RECORD_FILE))
     lists = [name => read_method_list(rules.method_lists[name]) for name in sort!(collect(keys(rules.method_lists)))]
     foreach(((name, names),) -> open(io -> write_list_report(io, name, record, names), joinpath(folder, string("list-", replace(name, ' ' => '-'), ".md")), "w"), lists)
-    open(io -> write_day_report(io, rules.name, record, old_record, faults; lists), joinpath(folder, "day-report.md"), "w")
+    open(io -> write_day_report(io, rules.name, record, old_record, faults; lists, rules.whole_program_limit), joinpath(folder, "day-report.md"), "w")
     return faults
 end
 
-"Write the report for one part of the rules, or for the whole program when `part` is `nothing`, and give what the run of the day needs of it."
+"""
+Write the report for one part of the rules, or for the whole program when `part` is `nothing`, and give what the run of
+the day needs of it. With a `whole_program_limit` of the rules, Giulia does not get the whole program.
+"""
 function run_part(rules::ProgramRules, part::Union{String, Nothing}, giulia_file::String, folder::String)
     program = convert_program(rules, read_giulia_library(giulia_file), part)
+    write_file(answer) = open(io -> write_report(io, program, answer), joinpath(folder, part === nothing ? "report.md" : string("report-", part, ".md")), "w")
+    if part === nothing && rules.whole_program_limit !== nothing
+        answer = GiuliaAnswer(read_giulia_version(giulia_file), Dict(), [])
+        write_file(answer)
+        return (; giulia_version = answer.version, definitions = make_definition_rows(program, answer), tests = TestRow[],
+            faults = find_program_faults(program, answer), uses = program.replacements)
+    end
     return mktempdir() do parent
         files, store = joinpath(parent, "program"), joinpath(parent, "store")
-        answer = ask_giulia(program, giulia_file; folder = files)
-        open(io -> write_report(io, program, answer), joinpath(folder, part === nothing ? "report.md" : string("report-", part, ".md")), "w")
+        stops = part !== nothing && rules.parts[part].stops
+        answer = ask_giulia(program, giulia_file; folder = files, stops)
+        stops && restore_own_texts!(answer, program)
+        write_file(answer)
         tests = TestRow[]
         is_started = run_giulia_server(giulia_file, store) do command
             put_program_into_store(program, files, giulia_file, store)
@@ -85,7 +97,8 @@ find_test_faults(tests::Vector{TestRow}) = [string("The test `", row.name, "` gi
 
 # ── the report of the day ───────────────────────────────────────────────────
 
-function write_day_report(io::IO, name::String, record::DayRecord, before::Union{DayRecord, Nothing}, faults::Vector{String}; lists = Pair{String, Vector{String}}[])
+function write_day_report(io::IO, name::String, record::DayRecord, before::Union{DayRecord, Nothing}, faults::Vector{String}; lists = Pair{String, Vector{String}}[],
+        whole_program_limit = nothing)
     println(io, "# The converter and ", name, " on ", record.day, "\n")
     versions(of) = string("the program `", of.program_version, "`, Giulia `", of.giulia_version, "`, Julia ", of.julia_version)
     println(io, "- This run: ", versions(record), ".")
@@ -95,7 +108,7 @@ function write_day_report(io::IO, name::String, record::DayRecord, before::Union
     length(faults) > 40 && println(io, "- and ", length(faults) - 40, " more")
     isempty(faults) && println(io, "Nothing.")
     println(io)
-    write_day_counts(io, record, before)
+    write_day_counts(io, record, before, whole_program_limit)
     write_list_counts(io, lists, record, before)
     before === nothing && return nothing
     write_definition_changes(io, record, before)
@@ -104,8 +117,11 @@ function write_day_report(io::IO, name::String, record::DayRecord, before::Union
     return nothing
 end
 
-"The three counts for the whole program and for each part: accepted, can run, and the tests that give the result of Julia."
-function write_day_counts(io::IO, record::DayRecord, before::Union{DayRecord, Nothing})
+"""
+The three counts for the whole program and for each part: accepted, can run, and the tests that give the result of Julia.
+`limit` says why Giulia did not get the whole program. Its count is then not measured, and the converter has a count of its own.
+"""
+function write_day_counts(io::IO, record::DayRecord, before::Union{DayRecord, Nothing}, limit::Union{String, Nothing})
     println(io, "## The counts\n")
     println(io, "The methods are those that a person wrote. A method can run when Giulia also accepts all that it needs, and this count has a lower and an upper limit. ",
         "The checks are those that Julia ran.\n")
@@ -113,23 +129,25 @@ function write_day_counts(io::IO, record::DayRecord, before::Union{DayRecord, No
     for part in unique([row.part for row in record.definitions])
         now, old = count_day(record, part), before === nothing ? nothing : count_day(before, part)
         old !== nothing && old.methods == 0 && (old = nothing)
-        append!(rows, make_count_rows(get_part_label(part), part == "" ? now[METHOD_COUNTS] : now, old))
+        append!(rows, make_count_rows(get_part_label(part), part == "" ? now[filter(in(METHOD_COUNTS), keys(now))] : now, old, limit))
     end
     write_table(io, ["", "Count", "This run", "The run before", "Change"], rows; numbers = 3:5)
     return nothing
 end
 
-"The rows of the table of counts for one group: a row for each count of `now`, with the same count of `old`."
-function make_count_rows(label::String, now::NamedTuple, old::Union{NamedTuple, Nothing})
-    write_change(new, last_one) = new == last_one ? "0" : string(new > last_one ? "+" : "-", abs(new - last_one))
-    show_count(counts, key) = key === :accepted ? string(counts.accepted, " (", format_share(counts.accepted, counts.methods), ")") : counts[key]
+"The rows of the table of counts for one group: a row for each count of `now`, with the same count of `old`. A count that is `nothing` is not measured, and `limit` says why."
+function make_count_rows(label::String, now::NamedTuple, old::Union{NamedTuple, Nothing}, limit::Union{String, Nothing} = nothing)
+    get_count(counts, key) = counts === nothing ? nothing : get(counts, key, nothing)
+    write_change(new, last_one) = new === nothing || last_one === nothing ? "-" : new == last_one ? "0" : string(new > last_one ? "+" : "-", abs(new - last_one))
+    show_count(counts, key) = key in (:accepted, :converted) ? string(counts[key], " (", format_share(counts[key], counts.methods), ")") : counts[key]
+    show_now(key) = now[key] === nothing ? join(["not measured"; something(limit, String[])], ", ") : show_count(now, key)
     return map(enumerate(keys(now))) do (index, key)
-        (index == 1 ? label : "", COUNT_LABELS[key], show_count(now, key), old === nothing ? "-" : show_count(old, key), old === nothing ? "-" : write_change(now[key], old[key]))
+        (index == 1 ? label : "", COUNT_LABELS[key], show_now(key), get_count(old, key) === nothing ? "-" : show_count(old, key), write_change(now[key], get_count(old, key)))
     end
 end
 
-const METHOD_COUNTS = (:methods, :accepted, :lower, :upper)
-const COUNT_LABELS = (methods = "methods", accepted = "**accepted by Giulia**", lower = "**can run**, lower limit", upper = "can run, upper limit",
+const METHOD_COUNTS = (:methods, :converted, :accepted, :lower, :upper)
+const COUNT_LABELS = (methods = "methods", converted = "methods that the converter has a text for", accepted = "**accepted by Giulia**", lower = "**can run**, lower limit", upper = "can run, upper limit",
     tests = "tests", running = "tests that Giulia can run", same = "**tests that give the result of Julia**", checks = "checks", same_checks = "checks in the tests that give the result of Julia")
 
 function count_day(record::DayRecord, part::String)
@@ -141,13 +159,31 @@ function count_day(record::DayRecord, part::String)
         checks = sum_checks(tests), same_checks = sum_checks(same))
 end
 
+"Whether Giulia got the part `part` in the run of a record."
+is_measured_part(record::DayRecord, part::String) = any(row -> row.part == part && is_measured(row), record.definitions)
+
 """
-The definitions of the whole program that changed their state since the run before. A
-definition that Giulia no longer accepts while its Julia code is the same shows a change of Giulia or of
-the converter, so it has a list of its own.
+The definitions of the whole program that changed their state since the run before. When Giulia did not get
+the whole program, each part has its own table, and the one of the whole program has only what the converter finds.
 """
 function write_definition_changes(io::IO, record::DayRecord, before::DayRecord)
-    get_rows(of) = Dict(row.name => row for row in of.definitions if row.part == "")
+    println(io, "## The definitions that changed\n")
+    for part in (is_measured_part(record, "") ? [""] : unique([row.part for row in record.definitions]))
+        if is_measured_part(record, part) == is_measured_part(before, part)
+            write_part_changes(io, part, record, before)
+        else
+            println(io, "Giulia got ", get_part_label(part), " in only one of the two runs, so nothing compares its definitions.\n")
+        end
+    end
+    return nothing
+end
+
+"""
+The definitions of one part that changed their state since the run before. A definition that Giulia no longer
+accepts while its Julia code is the same shows a change of Giulia or of the converter, so it has a list of its own.
+"""
+function write_part_changes(io::IO, part::String, record::DayRecord, before::DayRecord)
+    get_rows(of) = Dict(row.name => row for row in of.definitions if row.part == part)
     now, old = get_rows(record), get_rows(before)
     groups = ["accepted now, and refused or not there before" => String[], "**no longer accepted, with the same Julia code**" => String[],
         "no longer accepted, with other Julia code" => String[], "new or with other Julia code, and refused" => String[], "gone" => String[]]
@@ -159,8 +195,7 @@ function write_definition_changes(io::IO, record::DayRecord, before::DayRecord)
         group == 0 || push!(last(groups[group]), row.is_accepted ? string("`", name, "`") : string("`", name, "`: ", row.reasons))
     end
     append!(last(groups[5]), [string("`", name, "`") for name in keys(old) if !haskey(now, name)])
-    println(io, "## The definitions that changed\n")
-    write_table(io, ["Definitions of the whole program", "Count"], [(title, length(names)) for (title, names) in groups])
+    write_table(io, [string("Definitions of ", get_part_label(part), is_measured_part(record, part) ? "" : ", only by the converter"), "Count"], [(title, length(names)) for (title, names) in groups])
     foreach(((title, names),) -> write_names(io, title, names), groups)
     return nothing
 end
@@ -185,6 +220,7 @@ function write_test_changes(io::IO, record::DayRecord, before::DayRecord)
 end
 
 function write_area_changes(io::IO, record::DayRecord, before::DayRecord)
+    is_measured_part(record, "") && is_measured_part(before, "") || return nothing
     count_areas(of) = (counts = Dict{String, Vector{Int}}();
         foreach(row -> row.part == "" && row.kind == "method" && (get!(() -> [0, 0, 0], counts, row.area) .+= (1, row.is_accepted, row.can_run == "yes")), of.definitions); counts)
     now, old = count_areas(record), count_areas(before)

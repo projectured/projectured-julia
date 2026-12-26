@@ -271,7 +271,7 @@ end
 
 # replaces ProjecturedKernel.DocumentModule.copy_document_fields(policy::CopyPolicy, document::Document; replacements...) hash 9bd5950a22840b79
 # TEMPORARY until Giulia has a call of a type that only the run knows. The converter writes a method of `make_from_values` for each document, which keeps the type parameters of the schema.
-function copy_document_fields(policy::CopyPolicy, document::Document; replacements...)
+function copy_document_fields(policy::CopyPolicy, document::Document; replacements...)::Any
     changes = (; replacements...)
     T = typeof(document)
     field_names = fieldnames(T)

@@ -408,6 +408,8 @@ end
 
 Base.getproperty(tally::Tally, name::Symbol) = name === :double ? 2 * getfield(tally, :count) : getfield(tally, name)
 
+Base.propertynames(::Tally) = (:count, :double)
+
 function count_twice!(tally::Tally)
     tally.count = 4
     tally.count += 1

@@ -185,6 +185,7 @@ function test_forms()
         gauge = SampleProgram.Gauge([3, 4])
         @test SampleProgram.get_gauge_level(gauge) == 3
         @test SampleProgram.count_twice!(SampleProgram.Tally(1, 0)) == (5, 10, 2)
+        @test propertynames(SampleProgram.Tally(1, 0)) == (:count, :double) && hasproperty(SampleProgram.Tally(1, 0), :double)
         @test SampleProgram.compare_shapes(SampleProgram.Shape[Box(1), Box(1)]) && !SampleProgram.compare_shapes(SampleProgram.Shape[Box(1), Box(2)])
         @test SampleProgram.Wrapped(1) == SampleProgram.Wrapped(1.0) && SampleProgram.Wrapped("a") != SampleProgram.Wrapped(1)
         @test SampleProgram.Wrapped(SampleProgram.Wrapped("a")) == SampleProgram.Wrapped(SampleProgram.Wrapped("a"))

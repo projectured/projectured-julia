@@ -37,6 +37,7 @@ What Giulia says about a program.
 - `stored_values`: the constants with the value that Julia computed, by their indices, each with the
   definitions that Giulia does not take and that the computation needs.
 - `stopping_methods`: the methods whose body only stops, by their indices, each with the verdict about its own body.
+- `own_definitions`: the same methods with their own body, by their indices.
 """
 struct GiuliaAnswer
     version::String
@@ -47,10 +48,17 @@ struct GiuliaAnswer
     missing_functions::Set{String}
     stored_values::Dict{Int, Vector{String}}
     stopping_methods::Dict{Int, GiuliaVerdict}
+    own_definitions::Dict{Int, ConvertedDefinition}
 end
 
 GiuliaAnswer(version, verdicts, lost, kept = Int[], stand_ins = Thing[], missing_functions = Set()) =
-    GiuliaAnswer(version, verdicts, lost, kept, stand_ins, missing_functions, Dict(), Dict())
+    GiuliaAnswer(version, verdicts, lost, kept, stand_ins, missing_functions, Dict(), Dict(), Dict())
+
+"Whether Giulia got the program. Without a verdict, only the converter says something about it."
+has_verdicts(answer::GiuliaAnswer) = !isempty(answer.verdicts)
+
+"The version of Giulia that the checkout with the file `giulia_file` has."
+read_giulia_version(giulia_file::String) = readchomp(`git -C $(dirname(giulia_file)) rev-parse --short HEAD`)
 
 """
 Give the program to a new store of Giulia. `giulia_file` is the file `giulia` that a
@@ -66,8 +74,7 @@ With `stops`, each method that Giulia does not take has a body that only stops, 
 [`StoppingMethod.jl`](StoppingMethod.jl) says. This is a program for a run, and not for a count.
 """
 function ask_giulia(program::ConvertedProgram, giulia_file::String; folder::Union{String, Nothing} = nothing, stops::Bool = false)
-    version = readchomp(`git -C $(dirname(giulia_file)) rev-parse --short HEAD`)
-    answer = GiuliaAnswer(version, Dict(), [])
+    answer = GiuliaAnswer(read_giulia_version(giulia_file), Dict(), [])
     mktempdir() do parent
         for attempt in 1:5
             is_started = run_giulia_server(command -> judge_program!(answer, program, command, folder; stops), giulia_file, joinpath(parent, string("store-", attempt)))

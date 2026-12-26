@@ -31,6 +31,7 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
     end
     stopping = write_stopping_method(program, index)
     stopping === nothing && return false
+    answer.own_definitions[index] = program.definitions[index]
     program.definitions[index] = stopping
     answer.stopping_methods[index] = verdict
     return true
@@ -40,6 +41,20 @@ end
 function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
     for (index, converted) in enumerate(program.definitions)
         is_accepted(converted) || stop_method!(answer, program, index, GiuliaVerdict(:refused, join(sort!([get_reason_text(reason) for reason in keys(converted.reasons)]), "; ")))
+    end
+    return nothing
+end
+
+"""
+Give each method that stops its own text again, for the report about a program with such methods. A method with a form
+of `STOPPING_FORMS` stops at a call, so its verdict is a refusal too, with the message that asked for this form.
+"""
+function restore_own_texts!(answer::GiuliaAnswer, program::ConvertedProgram)
+    foreach(((index, own),) -> program.definitions[index] = own, answer.own_definitions)
+    for (index, converted) in enumerate(program.definitions)
+        any(in(converted.forms), STOPPING_FORMS) || continue
+        program.definitions[index] = convert_definition(program.names, converted.definition, setdiff(converted.forms, STOPPING_FORMS))
+        answer.verdicts[index] = GiuliaVerdict(:refused, "a call needs a function, value gives Type")
     end
     return nothing
 end
