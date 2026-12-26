@@ -274,9 +274,8 @@ a written result type. The form of a struct is the form of its constructors. The
 when there is no other form. A message about a variable with values of two types names the variable,
 so each such variable has forms of its own, and so has each tuple that does not fit into its list.
 Such a variable gets one of its own in each branch when the code permits it, because its type stays
-exact then. Else, or when the message comes again, it gets an open type. A variable that a closure
-names before its first value, a variable with a type that the method calls, a part of a value and
-the default value of an argument have forms with their names too. A constant has only the form with
+exact then. Else, or when the message comes again, it gets an open type. The forms of `NAMED_FORMS`
+have the name of a variable, a part, an argument or a function too. A constant has only the form with
 an exact value.
 """
 function write_other_form!(program::ConvertedProgram, index::Int, message::String)
@@ -284,13 +283,11 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
     is_constant = old.definition.kind === :constant
     form = !is_constant ? get(ANSWER_FORMS, find_message_kind(message), :none) : find_message_kind(message) === :open_result ? EXACT_VALUE : :none
     variable = form === :open_start ? match(r"^(\S+) is .+, .+ gives ", message) : nothing
-    named = form === :early_name ? match(r"^a path reads (\S+) before ", message) : form === :type_call ? match(TYPE_CALL_MESSAGE, message) :
-        form === :open_part ? match(OPEN_PART_MESSAGE, message) : form === :default_value ? match(DEFAULT_MESSAGE, message) : nothing
-    make_named_form = form === :early_name ? make_early_form : form === :type_call ? make_type_call_form : form === :default_value ? make_default_form : make_part_form
+    named = haskey(NAMED_FORMS, form) ? match(NAMED_FORMS[form][1], message) : nothing
     item = match(TUPLE_ITEM_MESSAGE, message)
     (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct, :constant))) && return false
     choices = variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
-        named !== nothing ? ((form, make_named_form(named[1])),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
+        named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
     for forms in choices
         issubset(forms, old.forms) && continue
         new = convert_definition(program.names, old.definition, union(old.forms, forms))

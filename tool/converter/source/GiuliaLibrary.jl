@@ -191,10 +191,14 @@ function read_argument_types(text::AbstractString)
     end
 end
 
+"The types of the texts of Giulia."
+const TEXT_TYPES = ["String", "SubString{String}"]
+
 "Whether a method with the types `old` takes each value that a method with the types `new` takes."
 takes_types(old, new) = length(old) == length(new) && all(zip(old, new)) do (wide, narrow)
     all(narrow) do name
         plain = first(split(name, '{'))
+        name == "AbstractString" && issubset(TEXT_TYPES, wide) && return true
         return any(other -> other in ("Any", name, plain) || other == "AbstractVector" && plain == "Vector", wide)
     end
 end

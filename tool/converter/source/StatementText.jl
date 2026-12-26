@@ -58,6 +58,7 @@ end
 function write_statement!(c::Conversion, x, goal::Goal)
     x isa LineNumberNode && return nothing
     x = choose_system_part(c, x)
+    goal === :return && (x = make_whole_text(c, x, "the result"))
     x isa Expr || return goal === nothing ? (write_value!(c, x); nothing) : write_goal!(c, write_value!(c, x), goal)
     is_test_mark(x) && return write_test_mark!(c, x, goal)
     x = join_type_tests(c, x)
@@ -111,9 +112,11 @@ function write_statement!(c::Conversion, x, goal::Goal)
     elseif head === :const
         write_statement!(c, items[1], goal)
     elseif head === :.= && make_point_assignment(c, items...) !== nothing
+        check_changed_place!(c, items[1])
         write_line!(c, write_value!(c, make_point_assignment(c, items...)))
         write_goal!(c, "nothing", goal)
     elseif startswith(string(head), ".") && endswith(string(head), "=")
+        check_changed_place!(c, items[1])
         write_value!(c, x)
         write_line!(c, "f.(items)")
         write_goal!(c, "nothing", goal)
@@ -137,6 +140,7 @@ function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
         return nothing
     end
     if goal === nothing && x.head === :call && length(x.args) == 3 && is_push(c, x)
+        check_changed_place!(c, x.args[2])
         return write_line!(c, string("push!(", write_arguments!(c, name_item_types(c, x.args[2:end])), ")"))
     end
     text = write_value!(c, x)
@@ -288,6 +292,7 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
     if target isa Symbol
         is_unused_name(target) && return write_statement!(c, value, goal)
         name = write_target_name!(c, target)
+        value = make_whole_text(c, value, name)
         if needs_lines(value) && !is_local_function(value)
             write_first_value!(c, value, name)
         else
@@ -310,6 +315,8 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         write_parts!(c, target, text)
         return write_goal!(c, text, goal)
     end
+    check_changed_place!(c, target)
+    value = make_whole_text(c, value, head === :. ? "a field" : "the element")
     # The goal and the place use the value, so it gets a variable when it is no simple one.
     write_part!(item) = (text = write_value!(c, item); item === value && goal !== nothing && !is_simple(value) ? keep_value!(c, text) : text)
     if head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && find_global(c, target) === nothing

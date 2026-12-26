@@ -1582,6 +1582,36 @@ is_other_kind(kind::Symbol) = kind ∉ (:box, :label)
 keep_known!(items::Vector{Int}, known::Vector{Int}) = filter!(in(known), items)
 sort_by_width!(boxes::Vector{Box}) = sort!(boxes; by = box -> box.width, alg = MergeSort)
 
+"Places that take only a `String` in Giulia. Julia changes a part of a text into a `String` there."
+function read_point_text(text::String)
+    parts = split(text, ',')
+    number = tryparse(Int, parts[1])
+    names = String[parts[2]]
+    push!(names, parts[1])
+    names[1] = parts[1]
+    for part in parts
+        push!(names, part)
+    end
+    return (number, names, Symbol(parts[2]), Label(1, parts[2]), isempty(parts[2]))
+end
+
+function find_first_word(text::String)::String
+    parts = split(text, ' ')
+    return parts[1]
+end
+
+"A constant list, which is a function in Giulia. A method that changes it has no text, because the change has no effect there."
+struct SideName
+    name::String
+    place::Int
+end
+const SIDE_NAMES = SideName[SideName("top", 1), SideName("bottom", 2)]
+get_side_name(place::Int) = SIDE_NAMES[place].name
+copy_side_name!(names::Vector{SideName}, place::Int) = (push!(names, SIDE_NAMES[place]); length(names))
+add_side_name!(name::String) = (push!(SIDE_NAMES, SideName(name, 3)); nothing)
+drop_side_names!(name::String) = filter!(side -> side.name != name, SIDE_NAMES)
+change_side_name!(name::String) = (SIDE_NAMES[1] = SideName(name, 1); nothing)
+
 "An operator that a library can have as a function with methods."
 join_rules(outer, inner) = outer ∘ inner
 
