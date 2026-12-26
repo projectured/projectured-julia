@@ -6,7 +6,8 @@
 > the report, is done (2026-12-22). Section 12 has its results, and section 13 has what the owner decided about the features
 > that no plan of Giulia had. Part 2 of step 1, the program, is done too (2026-12-22). Section 14 has its design, its results
 > and a correction of the numbers of part 1. Part 3, the daily run, is built (2026-12-22, section 15). It is done when it
-> ran on seven days in a row without a red run. The night runs of 2026-12-23 and 2026-12-24 were red, so the seven days start again. Since
+> ran on seven days in a row without a red run. The night runs of 2026-12-23 and 2026-12-24 were red. On 2026-12-26 the owner decided
+> that the daily run reports only the JSON editor for now, so the seven days start again with the first green run of this smaller form (section 23). Since
 > 2026-12-22 the converted program starts with the library of Giulia (section 16). Section 17 has the language of 2026-12-23, with which
 > Giulia accepts 32.5 % of the methods. Sections 18 to 20 have the work of 2026-12-24. With the types with parameters, Giulia accepts 43.5 % of the methods.
 
@@ -255,7 +256,7 @@ while the test runs, a docstring, or a measure of time.
     the replacements with their hashes, and it can take a part that we choose by its tests.
     *Done when* two runs on one commit into two empty stores give the same program, a changed Julia definition makes its
     replacement old in the report, and a small Julia program that is not the editor goes through with rules of its own.
-  - [ ] **Part 3: the daily run** (built 2026-12-22, section 15; the night runs of 2026-12-23 and 2026-12-24 were red, so the seven days start again). The converter runs once a day, runs the tests that can run in both languages, and
+  - [ ] **Part 3: the daily run** (built 2026-12-22, section 15; the seven days start again with the first green run of the smaller form of 2026-12-26, section 23). The converter runs once a day, runs the tests that can run in both languages, and
     compares the report with that of the day before.
     *Done when* it ran on seven days in a row, and each report has the three counts of section 3.
 
@@ -290,6 +291,9 @@ while the test runs, a docstring, or a measure of time.
   ([section 13](#what-the-probe-of-the-operations-showed)), more of the library of A, and a window through C libraries,
   with [the declarations of SDL](#the-declarations-of-sdl) that this window uses. It does not need the macros:
   until their plan is done, the converter expands them with Julia.
+  *The window is done* (2026-12-26): the converted editor opens the JSON document in its window, and 1,000 random inputs give the
+  same documents and pictures as in Julia. The plan [the JSON window runs in Giulia](../done/the-json-window-runs-in-giulia.md) has the
+  proof and the numbers.
 - [ ] **Step 5: the rest,** in four parts: the kernel, the platform, the domains, and the backends with the adapters.
   *Done when*, for each part, each test suite gives the results of Julia, and each difference has a reason that the owner
   accepted.
@@ -1597,7 +1601,8 @@ session of the comparison with Giulia cac7b0f92). Its result type `::Vector` is 
   changed. The rounds of the key press needed 118 s in place of 430 s, and the whole run 7.5 minutes in place of 14 (2 cores). The text that comes out is equal, byte for byte.
 - [ ] **The whole editor does not fit into one check of Giulia.** A process of the server of Giulia has a limit of 4 GB (`MEMORY_LIMIT` in `runtime/Runtime.h`). The first `set` of the whole editor reaches it, also
   alone in a new store: 4,083 MB after 287 s with Giulia 1633555c4. The cause is the size of the program. The converter now has a text for 36,022 of the 38,079 definitions, in 20.6 MB, and the last complete
-  report had 11,943 definitions in its store. The key press has 5,527 definitions, and its largest process has 0.9 GB. The daily report waits for a repair in Giulia, or for the decision of the owner to report only the parts.
+  report had 11,943 definitions in its store. The key press has 5,527 definitions, and its largest process has 0.9 GB. On 2026-12-26 the owner
+  decided that the daily run reports only the JSON editor for now. The whole editor comes back when Giulia can check it: delete `whole_program_limit` in [EditorRules.jl](../../tool/converter/rule/EditorRules.jl).
 - **A growth in one long run (fault 179 of Giulia).** The largest process of the server grew from 1,422 MB in the second full round to 2,411 MB in the 16th one, about 65 MB in each round: the text of the key press with
   5,500 definitions, the branch deleted and made again in each round, 2 cores. Four shorter runs of the same kind with 5 rounds show no growth: 1,621, 1,521, 1,533 and 1,623 MB. So the fact is weak, and the cause is not known.
 
@@ -1773,10 +1778,12 @@ type `base{first, second, …}` with this count. Giulia has no type whose count 
 | The cost in Julia | none | a few methods more for these two documents. A copy of a document then reads no list of parameters. |
 | The cost in Giulia | a type that no reader of the text can see, in each check that needs an exact type | none |
 | The files | the compiler of Giulia | `DocumentMacro.jl`, `DocumentCopy.jl` and `DocumentDefaults.jl`. None of them is sealed. |
+| The size | more than 278 new lines in 16 files, as an estimate. This is the size of the nearest step that is done, `new{typeof(a), T}(a, b)` (commit 290061938 of Giulia, without its tests and documents). There the text gives the count of the parameters. | not measured. The macro already writes such methods for `get_document_cell_type` and `get_document_native_type`. |
 | What goes away | the replacement and the five methods | the same, and the check of the rules that stops at a third document of this kind |
 
 The assistant recommends **way B**. It is the smaller change, it makes the editor simpler in both languages, and way A helps no other place.
-The size of way A is not measured.
+Way A is also not in step 4.5 of Giulia: this step gives the call `type(value)` and `type(values...)`, and not a type
+with a list in its braces.
 
 ### The function `in` of a tuple
 
@@ -1787,7 +1794,35 @@ The size of way A is not measured.
 
 ### The daily report with these tests
 
-The whole report with Giulia 5d3e31b6d has no point that needs a person:
+> **Decision of the owner (2026-12-26):** the daily run reports only the JSON editor for now, because Giulia can not check the whole editor in one process.
+
+**What the smaller daily run does:**
+
+- [x] It asks Giulia about three parts: the cells, the thin chain and the key press. For each one, the report has the accepted methods, the methods that can run and the result of each test in both languages.
+- [x] For the whole editor, it reports only what the converter itself finds: the methods that it has a text for, and the methods that it refuses with their reasons. The row of the accepted methods says
+  "not measured, needs more memory than Giulia has". A number that is not measured is never a zero.
+- [x] In the parts `thin chain` and `key press`, a method that Giulia does not take gets a body that stops. Without it, the test of a whole key press can not start. The report counts these methods as not accepted, and a test that calls one waits.
+- [x] It compares a count with the run before only when both runs measured it.
+
+**What the report loses until then:** how many of the 15,923 methods of the whole editor Giulia accepts.
+
+**The proof on this computer** (2026-12-26, the commit 6eccd403b, Giulia 1633555c4, 2 cores, beside other work): nothing needs a person. The run needed 19 min 8 s and 8.8 GB of memory at most. The computer of GitHub has 16 GB
+and stops the job after 90 minutes. The run before it, with another form of one row in the table of the messages, gave the same counts:
+
+| | Methods | Accepted by Giulia | Methods that only stop | Tests with the result of Julia | Checks in them |
+|---|---:|---:|---:|---:|---:|
+| the part `cells` | 257 | 252 (98.1 %) | - | 90 of 90 | 455 of 455 |
+| the part `thin chain` | 1,046 | 998 (95.4 %) | 36 | 127 of 127 | 254 of 254 |
+| the part `key press` | 2,769 | 2,469 (89.2 %) | 223 | 2 of 2 | 3 of 3 |
+| the list `thin chain`, the methods of one key press | 556 | 550 (98.9 %) | - | - | - |
+| the whole editor | 15,923 | not measured | - | - | - |
+
+- The converter has a text for 14,051 of the 15,923 methods of the whole editor (88.2 %).
+- The counts of the methods that only stop also have methods that a macro made. Four methods of the list are in no part. Two of them compute a type, and the converter writes the type itself.
+- The first proof run found eight points that need a person, because no part had these methods with Giulia 1633555c4 before. Six came from three messages that the table did not have, one was `propertynames`, which takes own methods now,
+  and one was the replacement of `copy_document_fields`. This method is in a circle of calls, and Giulia names only one method of a circle. So a replacement in a circle needs a written result type.
+
+**The last report of the whole editor**, with Giulia 5d3e31b6d, had no point that needs a person:
 
 - 8,925 of 15,813 methods are accepted (56.4 %), and 1,440 to 2,790 can run. Of the 556 methods of the key press, 353 are accepted, and 60 to 173 can run.
 - Six methods are refused now that counted as accepted before. Each of them calls a function of the language with types that Giulia does not have, such as `in` for a character in a text.
