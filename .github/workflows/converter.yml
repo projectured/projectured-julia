@@ -18,10 +18,17 @@ concurrency:
 
 jobs:
   report:
-    name: The report of the day
+    name: ${{ matrix.name }}
     # Giulia needs LLVM 20 to 23, and this image has the package of LLVM 22.
     runs-on: ubuntu-26.04
     timeout-minutes: 180
+    # The reports with two versions of Giulia need about 100 minutes, so the tests have a machine of their own.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {part: reports, name: The report of the day}
+          - {part: tests, name: The tests of the converter}
     env:
       SDL_VIDEODRIVER: offscreen   # SDL draws into memory; the runner has no display
     steps:
@@ -48,8 +55,10 @@ jobs:
           version: '1'
       - uses: julia-actions/cache@v3
       - name: Instantiate
+        id: instantiate
         run: julia --project=environment/all -e 'using Pkg; Pkg.instantiate(; allow_autoprecomp = false)'
       - name: The run before
+        if: matrix.part == 'reports'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -63,13 +72,14 @@ jobs:
       # asks the packages what a name means, and it runs few of their functions.
       - name: The reports
         id: reports
+        if: matrix.part == 'reports'
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
         run: >-
           julia --startup-file=no --project=environment/all tool/converter/write-day.jl
           tool/converter/rule/EditorRules.jl ../giulia/giulia day $([ -f before/day-record.tsv ] && echo before)
       - name: The summary
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'reports' }}
         run: if [ -f day/day-report.md ]; then head -c 900000 day/day-report.md >> "$GITHUB_STEP_SUMMARY"; fi
       # A red run keeps its record too, so the next run compares with it.
       - uses: actions/upload-artifact@v7
@@ -78,18 +88,26 @@ jobs:
           name: converter-day
           path: day
           retention-days: 90
+      # Each of these steps runs also after a red one.
       - name: The tests of the converter
-        if: ${{ !cancelled() && steps.reports.outcome != 'skipped' }}
+        if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
-        run: |
-          julia --startup-file=no tool/converter/test/run-tests.jl ../giulia/giulia
-          julia --startup-file=no --project=environment/all tool/converter/rule/sdl-sample-tests.jl ../giulia/giulia
-          julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia
+        run: julia --startup-file=no tool/converter/test/run-tests.jl ../giulia/giulia
+      - name: The small program with a window of SDL
+        if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
+        env:
+          JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
+        run: julia --startup-file=no --project=environment/all tool/converter/rule/sdl-sample-tests.jl ../giulia/giulia
+      - name: The JSON editor in its window
+        if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
+        env:
+          JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
+        run: julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia
       # The differences with the newest Giulia are the work for the next change of the table, so
       # this step makes no run red. Its report compares with the commit of the table.
       - name: The reports with the newest Giulia
-        if: ${{ !cancelled() && steps.reports.outcome != 'skipped' }}
+        if: ${{ !cancelled() && matrix.part == 'reports' && steps.reports.outcome != 'skipped' }}
         continue-on-error: true
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
@@ -115,7 +133,7 @@ jobs:
           retention-days: 90
       # Nobody reads a list that makes no run red, so the table must follow Giulia within seven days.
       - name: The age of the commit of Giulia
-        if: ${{ !cancelled() && steps.reports.outcome != 'skipped' }}
+        if: ${{ !cancelled() && matrix.part == 'reports' && steps.reports.outcome != 'skipped' }}
         run: |
           newest=$(git ls-remote https://github.com/projectured/giulia refs/heads/main | cut -f1)
           days=$(( ($(date +%s) - $(git -C ../giulia log -1 --format=%ct)) / 86400 ))

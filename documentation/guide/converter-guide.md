@@ -529,7 +529,8 @@ summary then has 1 in the column `Broken`. Run this check by hand, outside of `j
 
 ```bash
 export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
-export LD_LIBRARY_PATH=$(julia --project=environment/all -e 'using SimpleDirectMediaLayer; print(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])')
+export LD_LIBRARY_PATH=$(julia --project=environment/all -e 'using SimpleDirectMediaLayer; include("tool/converter/rule/LibraryFolders.jl")
+  print(find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[]))')
 program=$(realpath ../json-window-program/bin/json-window); fonts=$(realpath asset/font); empty=$(mktemp -d)
 bwrap --dev-bind / / --bind $empty $fonts $program 1000 > with-hidden-fonts.txt
 $program 1000 | cmp - with-hidden-fonts.txt && echo "The program finds its own fonts."

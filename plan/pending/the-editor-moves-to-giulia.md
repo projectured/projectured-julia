@@ -1843,19 +1843,23 @@ and stops the job after 180 minutes, because the job also runs the tests of the 
   and one was the replacement of `copy_document_fields`. This method is in a circle of calls, and Giulia names only one method of a circle. So a replacement in a circle needs a written result type.
 
 **The first run of this form at GitHub had less than the run here** (2026-12-26, the commit fcc77d4bf). GitHub has Julia 1.13.5, and this computer has 1.14. The report was green, although it lost both tests of the
-key press, and the step "The tests of the converter" failed. The repair has five parts:
+key press, and the step "The tests of the converter" failed. The repair has six parts:
 
 - [x] The converter finds the types of the lists in a method with a keyword without a default value. Up to Julia 1.13, the body of such a method stands behind a `throw`, so the converter found no body and Giulia refused
   the method. With `_node_print`, `_mixed_print` and `_sections_print`, both tests of the key press waited.
 - [x] A part with `must_run = true` has no test that waits, and none that is gone since the run before. Each such test needs a person, so the run is red. The three parts of the editor have it.
 - [x] The test of `isspace` accepts the answer of each version. Only Julia 1.14 takes the characters U+2028 and U+2029 as spaces, and the converter always writes this form.
 - [x] A method that only stops and gives a type has the result type `Any`. At GitHub, Giulia refused four callers of `get_file_type`, because this method had the result type `Type` there, and Giulia has no call of a value with this type.
-- [x] The limit of the job at GitHub is 180 minutes. The run of 2026-12-26 needed 117 of its 120 minutes, although the step with the tests stopped at the first of its three scripts.
+- [x] The reports and the tests are two jobs at GitHub, each with a limit of 180 minutes, and each script of the tests is a step that runs also after a red one. The run of 2026-12-26 needed 117 of its 120 minutes, although
+  the step with the tests stopped at the first of its three scripts. The session "Giulia projectured" wrote this form.
+- [x] A test with a window gives Giulia the folders of all package files that Julia has loaded. The list before did not have the folder of `libiconv`, which SDL needs. This computer has another `libiconv` in `/usr/local/lib`, so
+  the fault showed only at GitHub, in the first run of `sdl-sample-tests.jl` there.
 
 **The proof on this computer** (the commit f4353e71a, Giulia 1633555c4, Julia 1.14, 2 cores, beside other work): each count of the report is equal to that of f388a15a6, the commit before the repair. The report needed 23 min 28 s and 9.6 GB.
 The tests of the converter pass in 1.12.7, in 1.13.0-rc4 and in 1.14. This computer has no 1.13.5, so only a run at GitHub proves the repair for that version.
 
-**Open, for later:** the report, the three test scripts and the report with the newest Giulia can be jobs of their own. Then the run needs only the time of its longest job, and not the sum of all of them.
+**The proof at GitHub** (the run 51949240451 of the commit 9c80dbb45, Julia 1.13.5): each count of the three parts is equal to the count of this computer. Before the repair, Giulia accepted 2,498 methods of the key press and ran none of its two tests.
+Now it accepts 2,504, and both tests pass. The tests of the converter pass, 1,414 and 63. The run was red, because it found the fault with `libiconv`.
 
 The seven good days of part 3 start with the first run that has this repair. This is a proposal of the assistant: the run of 2026-12-26 lost two tests, so it does not count.
 
