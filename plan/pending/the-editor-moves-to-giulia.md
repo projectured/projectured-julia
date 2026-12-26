@@ -2136,12 +2136,13 @@ All 805 pass in Julia, and no round lost a test.
 |--:|---|
 | 356 | pass in both languages |
 | 2 | a known difference: a gesture table is a new list at each use, and the test asks for the same list with `===` |
-| 53 | **not needed in Giulia:** they call the functions that only the expansion of a macro runs. 26 call the parser of the reference macros or the rules of `@reference_rules`, which no code of the editor uses. 27 call the plan of a cell struct. The coordinator of Giulia agreed |
-| 11 | **not needed in Giulia, a proposal of the assistant:** the checkers of the layers and of the source files, and the runner of the test suites. Giulia has neither files nor modules |
+| 54 | **not needed in Giulia:** they call the functions that only the expansion of a macro runs. 27 call the parser of the reference macros or the rules of `@reference_rules`, which no code of the editor uses. The other 27 call the plan of a cell struct. One of the 54 is the test that passes for a wrong reason |
+| 11 | **not needed in Giulia:** the checkers of the layers and of the source files, and the runner of the test suites. Giulia has neither source files nor modules |
 | 76 | wait for the open question below: they call the tool layer |
-| 307 | wait for a form of the converter, of the library or of the language |
+| 306 | wait for a form of the converter, of the library or of the language |
 
-So 741 test sets have a meaning in Giulia, and 356 of them pass.
+**So the goal of the kernel is 740 test sets, and 356 of them pass.** The two groups that Giulia does not need are a decision of the assistant, not of the owner. The coordinator of Giulia agreed. The assistant looked only at the tests
+that do not pass, so a few of the 356 can also be tests of a macro.
 
 ### The causes
 
