@@ -729,6 +729,12 @@ function add_work!(line::WorkLine, number::Int)
     return Threads.atomic_xchg!(line.has_work, true)
 end
 
+"Add to the state, and give the state before."
+change_state!(line::WorkLine, step::Int) = Threads.atomic_add!(line.state, step)
+
+"The threads of a group, without the one of the caller."
+find_other_threads(pool::Symbol) = [thread for thread in Threads.threadpooltids(pool) if thread != Threads.threadid()]
+
 "Take the numbers that wait. Only the first call with a state of 0 starts."
 function do_work!(line::WorkLine)
     Threads.atomic_cas!(line.state, 0, 1) == 0 || return Int[]
@@ -997,9 +1003,6 @@ is_blank_part(letters::Vector{Char}, first::Int, last::Int) = all(isspace, @view
 
 "The names at these places, in the order of the places."
 take_names(names::Vector{String}, places::Vector{Int}) = names[places]
-
-"The places of the parts of a tuple."
-list_part_places(parts::Tuple) = [place for place in eachindex(parts)]
 
 "The number with this count of digits."
 round_number(number::Float64; digits::Integer = 1) = round(number; digits)

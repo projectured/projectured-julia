@@ -21,12 +21,30 @@ function atomic_xchg!(atomic::Atomic{T}, value::T)::T where {T}
     return before
 end
 
+# The value before the change.
+function atomic_add!(atomic::Atomic{T}, value::T)::T where {T}
+    before = atomic.value
+    atomic.value = before + value
+    return before
+end
+
 function atomic_cas!(atomic::Atomic{T}, expected::T, value::T)::T where {T}
     before = atomic.value
     if before === expected
         atomic.value = value
     end
     return before
+end
+
+# `Threads.threadpooltids(pool)` of Julia with one thread, which belongs to the group `:default`.
+function get_pool_threads(pool::Symbol)::Vector{Int}
+    if pool === :default
+        return [1]
+    end
+    if pool === :interactive
+        return Int[]
+    end
+    error("invalid threadpool specified")
 end
 
 # `Base.n_avail` of Julia: the values that wait in the channel, and the tasks that wait with a value.

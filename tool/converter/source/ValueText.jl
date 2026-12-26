@@ -1094,6 +1094,11 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         left, right = map(part -> write_plain_type!(c, part.args[2]), arguments)
         return string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")")
     end
+    if c.names.rules.has_one_thread && value === Threads.threadid && isempty(arguments)
+        return "1"
+    elseif c.names.rules.has_one_thread && value === Threads.threadpooltids && length(arguments) == 1 && !has_splat && has_support(c, "get_pool_threads")
+        return write_value!(c, Expr(:support, "get_pool_threads", arguments[1]))
+    end
     answer = find_process_answer(c, value, arguments)
     if answer !== nothing
         return answer

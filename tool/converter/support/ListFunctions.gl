@@ -191,12 +191,6 @@ function get_items_at(items::A, places::Vector{Int})::Vector{T} where {T, A<:Abs
     return list
 end
 
-# The places of a tuple.
-# TEMPORARY until Giulia has `eachindex` of a tuple.
-function Base.eachindex(items::T)::UnitRange{Int} where {T<:Tuple}
-    return 1:length(items)
-end
-
 # Put an item at a place. The item that has this place, and each one behind it, moves by one place.
 function insert!(items::Vector{T}, place::Int, item::S)::Vector{T} where {T, S}
     if place < 1 || place > length(items) + 1
