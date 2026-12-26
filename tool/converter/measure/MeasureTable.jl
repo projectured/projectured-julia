@@ -21,8 +21,10 @@ end
 
 const TableRow = Union{MeasuredRow, MissingRow}
 
-function write_rows(path::AbstractString, rows::Vector{TableRow})
+"Write the rows into a file. Its first line is the text `head`."
+function write_rows(path::AbstractString, rows::Vector{TableRow}, head::AbstractString)
     open(path, "w") do stream
+        println(stream, "# ", head)
         for row in rows
             row isa MissingRow ? println(stream, join(["missing", row.group, row.name, row.program, row.reason], '\t')) :
                 println(stream, join(["measured", row.group, row.name, row.unit, row.program, join(row.values, ' ')], '\t'))
@@ -33,7 +35,7 @@ end
 
 function read_rows(path::AbstractString)
     rows = TableRow[]
-    for line in eachline(path)
+    for line in Iterators.drop(eachline(path), 1)
         fields = String.(split(line, '\t'))
         push!(rows, fields[1] == "missing" ? MissingRow(fields[2:5]...) : MeasuredRow(fields[2:5]..., parse.(Float64, split(fields[6]))))
     end
