@@ -16,7 +16,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults, make_added_definitions,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     ADDED, find_giulia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
-    convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need, Conversion, write_type_value!, write_supertype!, make_program_names,
+    convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need, Conversion, write_type_value!, write_supertype!, make_program_names,
     send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, read_operation_slot,
     find_element_type, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names
 
@@ -407,7 +407,22 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             sent = [find_indices(:Envelope, program); find_indices(:find_number, program); find_indices(:get_number, program); find_indices(:double_number, program); find_indices(:count_even, program)]
             kept, _ = judge_definitions!(GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[]), program, sent, sent, command; keeps_refused = false)
             @test kept == sort!(setdiff(sent, find_indices(:count_even, program))) && length(readlines(joinpath(folder, "requests"))) == 2
+            # With `stops`, a refused method gets a body that only stops. A method with an error that needs it waits, and keeps its own body when its error goes away.
+            program = convert_program(SAMPLE_RULES, LIBRARY, "forms"); rm(joinpath(folder, "requests"))
+            wrong, caller = only(find_indices(:get_number, program)), only(find_indices(:double_number, program)); old_text = program.definitions[caller].text
+            entries = join((string("{\"slot\": \"", compute_slot(program.definitions[index]), "\", \"line\": 1, \"message\": \"`*` needs two numbers\"}") for index in (caller, wrong)), ", ")
+            write(joinpath(folder, "answer-1"), "{\"program\": 1, \"errors\": [$entries]}")
+            answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+            kept, _ = judge_definitions!(answer, program, sent, sent, command; keeps_refused = false, stops = true)
+            @test kept == sort(sent) && program.definitions[caller].text == old_text && answer.stopping_methods == Dict(wrong => GiuliaVerdict(:refused, "`*` needs two numbers"))
+            @test endswith(program.definitions[wrong].text, "::Int\n    error(\"the program has no text for SampleProgram.get_number(values::Vector{Any})\")\nend")
         end
+        # A method that the converter refuses gets the same body. A test keeps its own one, and so does a method whose head has no form.
+        program = convert_program(SAMPLE_RULES, LIBRARY); answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+        refused = findall(converted -> !is_accepted(converted), program.definitions)
+        stop_unconverted_methods!(answer, program)
+        @test !isempty(answer.stopping_methods) && issubset(keys(answer.stopping_methods), refused) && all(index -> is_accepted(program.definitions[index]) && occursin("    error(\"the program has no text for ", program.definitions[index].text), keys(answer.stopping_methods))
+        @test all(index -> program.definitions[index].definition.kind !== :method || !isempty(program.definitions[index].reasons), setdiff(refused, keys(answer.stopping_methods)))
         # A caller of a method of the program is blocked by it, also when the function belongs to the library and the call asks for it.
         own_isempty, caller = only(filter(index -> COUNTED_SAMPLE.definitions[index].thing == (Base, :isempty), eachindex(COUNTED_SAMPLE.definitions))), only(find_indices(:is_continuation, COUNTED_SAMPLE))
         @test isempty(find_blocked(COUNTED_SAMPLE, [caller], [own_isempty])) && find_blocked(COUNTED_SAMPLE, [caller], [own_isempty]; with_library = true) == Set(caller)

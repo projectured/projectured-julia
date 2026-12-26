@@ -36,6 +36,7 @@ What Giulia says about a program.
 - `missing_functions`: the functions of Julia that the table refuses and that Giulia does not have.
 - `stored_values`: the constants with the value that Julia computed, by their indices, each with the
   definitions that Giulia does not take and that the computation needs.
+- `stopping_methods`: the methods whose body only stops, by their indices, each with the verdict about its own body.
 """
 struct GiuliaAnswer
     version::String
@@ -45,10 +46,11 @@ struct GiuliaAnswer
     stand_ins::Vector{Thing}
     missing_functions::Set{String}
     stored_values::Dict{Int, Vector{String}}
+    stopping_methods::Dict{Int, GiuliaVerdict}
 end
 
 GiuliaAnswer(version, verdicts, lost, kept = Int[], stand_ins = Thing[], missing_functions = Set()) =
-    GiuliaAnswer(version, verdicts, lost, kept, stand_ins, missing_functions, Dict())
+    GiuliaAnswer(version, verdicts, lost, kept, stand_ins, missing_functions, Dict(), Dict())
 
 """
 Give the program to a new store of Giulia. `giulia_file` is the file `giulia` that a
@@ -59,13 +61,16 @@ checker refuses, until Giulia refuses none of them. This is the program for a st
 with `folder`, `giulia save` writes its files there. Another request has the refused methods
 too, to find a row of the table that is old. No request has a method with the name of an
 abstract type, because Giulia then refuses the text as a whole.
+
+With `stops`, each method that Giulia does not take has a body that only stops, as
+[`StoppingMethod.jl`](StoppingMethod.jl) says. This is a program for a run, and not for a count.
 """
-function ask_giulia(program::ConvertedProgram, giulia_file::String; folder::Union{String, Nothing} = nothing)
+function ask_giulia(program::ConvertedProgram, giulia_file::String; folder::Union{String, Nothing} = nothing, stops::Bool = false)
     version = readchomp(`git -C $(dirname(giulia_file)) rev-parse --short HEAD`)
     answer = GiuliaAnswer(version, Dict(), [])
     mktempdir() do parent
         for attempt in 1:5
-            is_started = run_giulia_server(command -> judge_program!(answer, program, command, folder), giulia_file, joinpath(parent, string("store-", attempt)))
+            is_started = run_giulia_server(command -> judge_program!(answer, program, command, folder; stops), giulia_file, joinpath(parent, string("store-", attempt)))
             is_started && return nothing
         end
         error("the server of Giulia does not start")
@@ -114,18 +119,20 @@ function load_library(command::String, library::GiuliaLibrary)
     return nothing
 end
 
-function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command::String, folder)
+function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command::String, folder; stops::Bool = false)
     load_library(command, program.names.library)
+    stops && stop_unconverted_methods!(answer, program)
     verdicts = answer.verdicts
     can_send(converted) = !isempty(converted.text) && converted.definition.kind !== :other &&
         !any(reason -> reason.kind === :method_of_abstract_type, keys(converted.reasons))
     accepted = [index for (index, converted) in enumerate(program.definitions) if can_send(converted) && is_accepted(converted)]
-    kept, stand_ins = judge_definitions!(answer, program, accepted, accepted, command; keeps_refused = false)
+    kept, stand_ins = judge_definitions!(answer, program, accepted, accepted, command; keeps_refused = false, stops)
     stored = store_missing_values!(answer, program, kept, command)
     if !isempty(stored)
-        kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), sort!(union(kept, stored)), command; keeps_refused = false)
+        kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), sort!(union(kept, stored)), command; keeps_refused = false, stops)
     end
     append!(answer.kept, kept)
+    merge!(verdicts, answer.stopping_methods)
     append!(answer.stand_ins, sort!(collect(stand_ins); by = thing -> get_thing_key(program.names, thing)))
     folder === nothing || ask_command(command, ["save", TRIAL_BRANCH, folder])
     good = filter(index -> verdicts[index].outcome in (:accepted, :blocked), kept)
@@ -177,9 +184,10 @@ The reader of Giulia stores nothing when it refuses a definition, so the convert
 text again without it. Without `keeps_refused`, it also does so for a definition that the
 checker refuses. When the message asks for another form, the text has this form the next time. A
 refused definition that needs such a changed one, also through others, waits for the next answer.
+With `stops`, a refused method gets a body that only stops, and an error about a definition that is not there refuses a method too.
 From the round after `WAITING_ROUNDS` no definition waits, so the rounds end.
 """
-function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, command::String; keeps_refused::Bool)
+function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, command::String; keeps_refused::Bool, stops::Bool = false)
     judged = Set(judged); verdicts = result.verdicts
     indices = keep_last_slots(program, indices)
     for round in 1:40
@@ -196,7 +204,7 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
             index in judged && (verdicts[index] = GiuliaVerdict(is_missing(message) ? :unknown : :refused, message))
         end
         defined = keeps_refused || isempty(stand_ins) ? nothing : find_defined_things(program, stand_ins)
-        refused = Set(index for (index, message) in errors if !haskey(answer, "program") || !is_missing(message) || defined !== nothing && takes_stand_in(program, index, defined))
+        refused = Set(index for (index, message) in errors if !haskey(answer, "program") || stops || !is_missing(message) || defined !== nothing && takes_stand_in(program, index, defined))
         if haskey(answer, "program") && (keeps_refused || isempty(refused))
             blocked = find_blocked(program, sent, keys(errors))
             foreach(index -> index in judged && !haskey(errors, index) && (verdicts[index] = GiuliaVerdict(index in blocked ? :blocked : :accepted, "")), sent)
@@ -207,6 +215,8 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         # A call of a method with an error has no complete type, also through methods without an error. So an error of a caller can go away with the other form of the method.
         waiting = haskey(answer, "program") && round <= WAITING_ROUNDS ? find_blocked(program, sent, changed; with_library = true) : Set{Int}()
         setdiff!(refused, changed, waiting)
+        stops && haskey(answer, "program") && round <= WAITING_ROUNDS && setdiff!(refused, find_waiting_callers(program, sent, refused))
+        stops && filter!(index -> !stop_method!(result, program, index, GiuliaVerdict(is_missing(errors[index]) ? :unknown : :refused, errors[index])), refused)
         indices = filter(index -> !(index in refused), indices)
     end
     error("Giulia still refuses the text after forty rounds")

@@ -1,0 +1,45 @@
+# The methods that only stop. Giulia checks a program before it runs, so one definition that is not there
+# blocks each test that can reach it, also when no run of the test calls it. For a run of a program, each
+# such method can get a body that stops with an error, and the error names the method. The report still
+# counts the method as refused.
+
+"The form of a method whose body only stops, because Giulia does not take its own body."
+const STOPPING_BODY = :stopping_body
+
+"The definition `index` with a body that only stops, or `nothing` when it is no method, a test, or a method whose head Giulia does not take."
+function write_stopping_method(program::ConvertedProgram, index::Int)
+    names = program.names; old = program.definitions[index]; definition = old.definition
+    definition.kind === :method && old.thing !== nothing && !(STOPPING_BODY in old.forms) && !haskey(names.tests, old.thing) || return nothing
+    text = string("the program has no text for ", get_definition_name(names, definition, old.thing))
+    body = Expr(:block, Expr(:call, GlobalRef(Base, :error), text))
+    form = Expr(definition.form.head, definition.form.args[1], body)
+    new = convert_definition(names, Definition(definition.kind, definition.owner, definition.file, definition.line, definition.written, form, definition.macro_name), Set([:result_type, STOPPING_BODY]))
+    is_accepted(new) || return nothing
+    return ConvertedDefinition(definition, new.thing, new.counts, new.text, new.reasons, new.needs, new.forms)
+end
+
+"Give the definition `index` a body that only stops, and write down the `verdict` about its own body. The result is `false` when it has no such text."
+function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::Int, verdict::GiuliaVerdict)
+    stopping = write_stopping_method(program, index)
+    stopping === nothing && return false
+    program.definitions[index] = stopping
+    answer.stopping_methods[index] = verdict
+    return true
+end
+
+"Give each method that the converter refuses a body that only stops."
+function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
+    for (index, converted) in enumerate(program.definitions)
+        is_accepted(converted) || stop_method!(answer, program, index, GiuliaVerdict(:refused, join(sort!([get_reason_text(reason) for reason in keys(converted.reasons)]), "; ")))
+    end
+    return nothing
+end
+
+"""
+The definitions of `wrong` that need another one of `wrong`, also through other definitions, when this one does not
+need them. A call of a method with an error has no complete type, so the error of the caller can go away with it.
+"""
+function find_waiting_callers(program::ConvertedProgram, sent, wrong)
+    users = Dict(index => find_blocked(program, sent, [index]; with_library = true) for index in wrong)
+    return Set{Int}(index for index in wrong if any(other -> index in users[other] && !(other in users[index]), wrong))
+end
