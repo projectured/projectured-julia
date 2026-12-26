@@ -1,5 +1,7 @@
-# The settings that each converted program with the kernel and the platform of the editor has: the whole editor of `EditorRules.jl`
-# and the program with the window of `WindowPictureRules.jl`. Such a rules file loads its packages before it calls these functions.
+# The settings that each converted program with a part of the editor has. `make_kernel_rules` is for a program that has only the kernel, and
+# `make_editor_rules` for one that has the platform too, such as the whole editor of `EditorRules.jl` and the program with the window of
+# `WindowPictureRules.jl`. A rules file loads its packages before it calls these functions. A rules file for the kernel does not load the
+# platform, because a macro of the kernel gives another type for the field of a document when the platform is loaded.
 
 const EDITOR_ROOT = normpath(joinpath(@__DIR__, "..", "..", ".."))
 
@@ -41,23 +43,33 @@ get_editor_modules(names) = Module[getglobal(Main, Symbol(name)) for name in nam
 get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src", string(name, ".jl")) for name in names]
 
 """
-The rules of a program with the modules `modules`, whose first files are `entries`. `replacements` names its files with replacements in
-this folder, and the other arguments are those of `ProgramRules` that only this program has.
+The rules of a program with the kernel of the editor and with no platform. Its modules are `modules`, and their first files are `entries`.
+`replacements` names the files with replacements in this folder. The program changes no value of `fixed_types` after its constructor, beside
+the values of the kernel that this function names. The other arguments are those of `ProgramRules` that only this program has.
 """
-function make_editor_rules(name::String, modules, entries, find_area; replacements::Vector{String}, options...)
+function make_kernel_rules(name::String, modules, entries, find_area; replacements::Vector{String}, fixed_types = Type[],
+        start_constants = [], options...)
     add_editor_functions()
     documents, lists = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule
     return ProgramRules(name, EDITOR_ROOT, modules, entries, find_area;
         replacements = [joinpath(@__DIR__, file) for file in replacements],
         has_one_thread = true, # all tasks of a program run on one thread in Giulia
-        foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
         type_functions = Function[documents._get_cell_layout_value_type],
         # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
         list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture}, count_schema_parameters),
         method_questions = make_method_questions(),
-        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, ProjecturedPlatform.StyleModule.TablePalette, Vector{ProjecturedKernel.GestureBindingModule.GestureBinding}],
-        # Each search for a font reads the first two lists, and one draw of the JSON example searches about 1,000 times. Each frame reads the names of its measures.
-        start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, :_FONT_FACES), make_start_constant(ProjecturedPlatform.StyleModule, :_FONT_FACE_PATHS),
-            make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES)],
+        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, Vector{ProjecturedKernel.GestureBindingModule.GestureBinding}, fixed_types...],
+        # Each frame reads the names of its measures.
+        start_constants = [make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES), start_constants...],
         macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type], options...)
+end
+
+"The rules of a program with the kernel and the platform of the editor, with the arguments of `make_kernel_rules`."
+function make_editor_rules(name::String, modules, entries, find_area; options...)
+    styles = ProjecturedPlatform.StyleModule
+    return make_kernel_rules(name, modules, entries, find_area;
+        foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
+        fixed_types = Type[styles.TablePalette],
+        # Each search for a font reads these two lists, and one draw of the JSON example searches about 1,000 times.
+        start_constants = [make_start_constant(styles, :_FONT_FACES), make_start_constant(styles, :_FONT_FACE_PATHS)], options...)
 end
