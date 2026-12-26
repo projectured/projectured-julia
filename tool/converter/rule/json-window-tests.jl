@@ -3,9 +3,9 @@
 #     julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl [<giulia> [<folder>]]
 #
 # Without <giulia>, the tests of the program run in Julia only. With it, they also run in Giulia. Then Giulia builds the executable
-# `bin/json-window`, which finds its fonts in `share/projectured/font` beside its folder. The executable gets the 1,000 inputs of
-# `JsonWindowInputs.txt`, and then each key and click of `JsonWindowEvents.jl`, and each line of its output must be equal to that of Julia.
-# With <folder>, the executable stays there.
+# `bin/json-editor`, which finds its fonts in `share/projectured/font` beside its folder. The executable gets the 1,000 inputs of
+# `JsonWindowInputs.txt`, each key and click of `JsonWindowEvents.jl`, and the sessions of `JsonWindowSession.jl`, and each line of its output
+# must be equal to that of Julia. With <folder>, the executable stays there.
 #
 # The window has the driver `dummy` and the renderer that draws into memory, so it needs no screen and no graphics card.
 
@@ -28,10 +28,10 @@ const EVENT_PROGRAM = string("import SimpleDirectMediaLayer, ProjecturedKernel, 
 # Giulia looks for a library in the folders of the system. These are the folders of the files that Julia uses.
 const LIBRARY_FOLDERS = find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])
 
-"Build the executable of the open store in `folder`, with the fonts beside it."
+"Build the executable of the open store in `folder`, with the fonts beside it. Without an argument, it is the editor for a person."
 function build_window_program(command, folder::String)
-    file = joinpath(mkpath(joinpath(folder, "bin")), "json-window")
-    answer = ask_command(command, ["build", WINDOW_RULES.branch, "print_json_windows(Vector{String})", file])
+    file = joinpath(mkpath(joinpath(folder, "bin")), "json-editor")
+    answer = ask_command(command, ["build", WINDOW_RULES.branch, "run_json_editor(Vector{String})", file])
     isfile(file) || error("Giulia builds no executable: ", first(string(answer), 2000))
     fonts = mkpath(joinpath(folder, "share", "projectured", "font"))
     foreach(name -> cp(joinpath(FONT_FOLDER, name), joinpath(fonts, name); force = true), readdir(FONT_FOLDER))
@@ -105,6 +105,7 @@ Logging.disable_logging(Logging.Info)
         JsonWindowTest.test_first_picture()
         JsonWindowTest.test_window_inputs()
         JsonWindowTest.test_key_and_click_events()
+        JsonWindowTest.test_sessions()
     end
 
     isempty(ARGS) || withenv("LD_LIBRARY_PATH" => LIBRARY_FOLDERS) do
@@ -112,16 +113,32 @@ Logging.disable_logging(Logging.Info)
         @testset "in both languages" begin
             rows = run_window_tests(abspath(ARGS[1]), folder)
             foreach(row -> println(row.name, ": Julia ", row.julia, ", Giulia ", row.giulia, " ", first(row.fault, 2000)), rows)
-            @test length(rows) == 3 && all(row -> row.julia == "passed" && row.giulia == "passed", rows)
+            @test length(rows) == 4 && all(row -> row.julia == "passed" && row.giulia == "passed", rows)
+        end
+        executable = joinpath(folder, "bin", "json-editor")
+        @testset "the loop of the editor" begin
+            expected = String[]
+            records, _ = Test.collect_test_logs(() -> JsonWindow.run_json_sessions(text -> push!(expected, text)); min_level = Logging.Error)
+            lines = readlines(`$executable session`)
+            messages = filter(startswith("[fault]"), lines)
+            @test filter(!startswith("[fault]"), lines) == expected
+            @test length(messages) == 2 && messages == [record.message for record in records]
+        end
+        @testset "the start for a person" begin
+            output = tempname()
+            process = run(pipeline(`$executable`; stdout = output); wait = false)
+            sleep(2)
+            @test process_running(process) && filesize(output) == 0   # The window waits for a person. The sessions above test its close.
+            kill(process); wait(process)
         end
         @testset "each key and click" begin
-            differences = find_event_differences(joinpath(folder, "bin", "json-window"))
+            differences = find_event_differences(executable)
             foreach(row -> println("Julia:  ", row.julia, "\nGiulia: ", row.giulia), first(differences, 20))
             @test isempty(differences)
         end
         @testset "the executable with $INPUT_COUNT inputs" begin
             expected = JsonWindow.run_json_windows(INPUT_COUNT)
-            command = `$(joinpath(folder, "bin", "json-window")) $INPUT_COUNT`
+            command = `$executable $INPUT_COUNT`
             @test readlines(command) == expected
             empty_folder = mktempdir()
             if Sys.which("bwrap") !== nothing && success(pipeline(hide_checkout_fonts(`true`, empty_folder); stderr = devnull))
