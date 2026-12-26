@@ -1,7 +1,7 @@
 # A person gets the JSON editor in one folder
 
-> **Status (2026-12-26): a proposal of the assistant.** The user ordered this plan on 2026-12-26 at 15:23: "Make the small plan for an executable with it's dependencies then." No step is approved, and nothing
-> is built. Each decision in section 4 is a proposal.
+> **Status (2026-12-26): a proposal of the assistant.** The user ordered this plan on 2026-12-26 at 15:23: "Make the small plan for an executable with it's dependencies then." The user decided the folder of decision 1 and the
+> folder `lib` of decision 2 on the same day at 17:31. The other decisions in section 4 are proposals. No step is complete.
 
 ## 1. The problem
 
@@ -61,21 +61,24 @@ The sizes of the parts are measured on 2026-12-26 and the sum is calculated. For
 | 3 | The build tool of the editor copies the libraries, not `giulia build`. | Only the tool knows which package files are the right ones and where their licence texts are. | *An option of `giulia build`:* Giulia can not know if a library of the system or of a package is the right one. It becomes useful when a second program needs it. |
 | 4 | All 16 files come along, also those of X11. | The program then has the same files as in the tests and in the measures of Julia, and the check can use a system that has only the C library. | *X11 from the system:* most desktops have it, but the versions differ from those of the tests. |
 | 5 | The C library and the graphics driver come from the system. | The driver belongs to the hardware, and two C libraries in one process do not work. | |
-| 6 | The start for a person is a small loop of its own in the window program: wait for an input, run a frame, and end when the window closes. | The loop of the real editor also starts a server and tasks, which Giulia does not have yet. | *Wait for the tasks of Giulia:* it is a long way, and the JSON editor needs none of them. |
+| 6 | The start for a person is the loop of the real editor: `run_json_editor` opens the window and calls `run_editor!(editor)`. | Without the option `mcp`, this loop starts no server. The editor in Giulia then waits, draws and ends exactly as the editor in Julia, and no second loop exists. | *A small loop of its own,* about 15 lines: it must repeat the wait, the timers of the gestures and the end. It is the way back when Giulia refuses a part of the real loop. One trial shows this. |
 | 7 | The licence texts lie in `share/licenses/`, one folder for each part, with an index. | Each licence asks for its text in each copy. The binary of the editor in Julia does the same. | |
+| 8 | After a fault, the editor records the fault and goes on, with `FaultPolicy()`. | The editor that a person starts in Julia does the same. 518 methods of the program only stop, so a person can meet one, and must not lose the edits then. | *End at the first fault,* as the tests do: right for a test, because it hides nothing. |
+| 9 | The program reads the scale of the screen from `Xft.dpi`, by libX11. | Without it, the window and its text are probably half as large as in Julia on a screen with a scale of 200 %. Julia starts the program `xrdb` for this, and libX11 gives the same text without a second program. | *A limit in section 6.* |
 
 Decision 4 of the Giulia plan "a program becomes an executable" stays: an executable uses the libraries of the system. The proposal 2 only adds one folder that it asks before.
 
 ## 5. The steps
 
-- [ ] **Step 1: the start for a person.** The window program gets the function `run_json_editor(Vector{String})`, which opens one window and waits for inputs. *Check:* with the driver `dummy`, the test puts keys, clicks and a
-  close of the window into the queue of SDL. The document and the picture are equal to those of Julia, and the program ends with 0. While no input comes, it uses less than 1 % of one processor.
+- [ ] **Step 1: the start for a person.** The window program gets the function `run_json_editor(Vector{String})`, which opens one window and runs the loop of the editor. It also gets the methods that only stop now and that a real window
+  calls: the close of the window and the end of the loop, a new place and a new size of the window, two wheel steps in one frame, and the record of a fault. *Check:* with the driver `dummy`, the test puts keys, clicks, a move, a new size and
+  a close of the window into the queue of SDL. The document and the picture are equal to those of Julia, and the program ends with 0. After a fault that the test causes, the next key works.
 - [ ] **Step 2: one option in Giulia.** The run process of the executables gets the folder `../lib`. *Check:* a test builds a program with a small library in C and puts it into `lib`. The program finds it, also after a move of the whole folder,
   and finds the library of the system when `lib` is empty. *This step is a land in the Giulia repository.*
 - [ ] **Step 3: the folder and the archive.** One command builds the folder of section 2. It reads the needed names from the files, copies each one, removes the names for a debugger, and copies the fonts, the tables of X11 and the licence texts.
-  It stops with an error when a needed file or a licence text is missing. The program sets `XLOCALEDIR` when it is not set. *Check:* a container that has only the C library and the folder runs all 4,052 keys and clicks, and the lines are equal
+  It stops with an error when a needed file or a licence text is missing. Before the first call of SDL, the program sets `XLOCALEDIR` and `XCURSOR_PATH` when they are not set, as the SDL package does in Julia. Without the second one, the pointer has a wrong size. *Check:* a container that has only the C library and the folder runs all 4,052 keys and clicks, and the lines are equal
   to Julia. The test at GitHub makes the same check.
-- [ ] **Step 4: a real window.** The test at GitHub starts the program in a virtual X11 screen, sends keys and clicks, and compares the title and the picture. Then the user starts the archive on a real desktop. *This last part needs
+- [ ] **Step 4: a real window.** Two methods that only an X11 window calls, `_get_x11_window_id` and `_scale_to_mask`, come into the program, and the program reads the scale of the screen. The test at GitHub starts the program in a virtual X11 screen, sends keys and clicks, and compares the title and the picture. While no input comes, the program uses less than 1 % of one processor. Then the user starts the archive on a real desktop. *This last part needs
   the word of the user.*
 
 Steps 1 and 2 do not depend on each other. After step 3, the measures of
@@ -84,6 +87,8 @@ Steps 1 and 2 do not depend on each other. After step 3, the measures of
 ## 6. Not in this plan
 
 - **Open and save a file.** The program edits the example. The reader of JSON files is not a part of the window program yet. It is the best next step after this plan.
+- **Copy and paste with other programs.** They work only inside the window.
+- **A document that is longer than the window.** The window has no scroll bar, so the end of the document is not visible.
 - **Fewer fonts and a smaller SDL2.** The fonts are the largest part, 14.3 MB. An SDL2 of our own without sound saves about 2.6 MB. Both can come later and change no decision.
 - **Windows, macOS and other processors.** Giulia runs only on Linux with an x86-64 processor.
 - **Packages for a system,** such as those of Ubuntu, and a public release. A release needs its own word of the user.
