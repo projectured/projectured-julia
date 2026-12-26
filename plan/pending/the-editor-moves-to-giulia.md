@@ -1618,7 +1618,26 @@ session of the comparison with Giulia cac7b0f92). Its result type `::Vector` is 
 
 - [x] **`getfield(value, 1)` needs no name.** The support function `get_field_at` made a tuple with the names of all fields, took one name and searched the field again. One draw calls it 7,800 times. Now it gives
   `getfield(value, place)`, and `is_field_defined_at` gives `isdefined(value, place)`. The session "Giulia type parameters" found it, and measured 8.5 to 8.9 ms for a draw in place of 11.5 to 12.4 ms (one core, beside other work).
-- A proposal of the assistant for later: the converter writes `getfield(value, 1)` itself, and the two support functions go away.
+- [x] **The converter writes `getfield(value, 1)` itself**, when the number stands in the text. Giulia finds the field at the compile when it knows the struct, and at the run for an open value. The owner approved the work on a branch
+  on 2026-12-26 (`getfield-by-number`). The land waits for the word of the owner. The text of the 131 tests has 4 calls of `get_field_at` in place of 2,119. All 131 tests and 263 checks pass in both languages, as before.
+- The two support functions stay for one case: a closure over a range gets the place as an argument, so no number stands in the text.
+- The numbers below are from three jobs with 8 cores, beside other work (load 8 to 10), with Giulia 1633555c4. The converter is 47b7910d4 before and 9c939000d after. Each job ran both sides one time. The first job had 12 GB and ran "before"
+  first. The two others ran "after" first, one with 12 GB and one with 6 GB. The cells with 12 GB have the values of both jobs.
+
+| | 12 GB, before | 12 GB, after | 6 GB, before | 6 GB, after |
+| --- | --- | --- | --- | --- |
+| the program from nothing with all 131 tests, time | 27.1 s, 25.4 s | 26.3 s, 24.2 s | 33.3 s | 32.1 s |
+| the same, instructions | 591.2 G, 593.3 G | 551.1 G, 549.7 G | 618.9 G | 578.6 G |
+| the same, largest memory of the server | 2,579 MB, 2,877 MB | 2,515 MB, 2,508 MB | 1,651 MB | 1,655 MB |
+| the build of the executable, time | 22.3 s, 22.0 s | 20.8 s, 21.0 s | 28.2 s | 27.5 s |
+| the same, instructions | 373.1 G, 375.2 G | 356.3 G, 358.6 G | 397.9 G | 380.9 G |
+| the same, largest memory of the server | 1,741 MB, 1,750 MB | 1,965 MB, 1,705 MB | 955 MB | 942 MB |
+| the executable, size | 9.95 MB | 8.70 MB | 9.95 MB | 8.70 MB |
+| the executable, functions | 17,881 | 17,007 | 17,881 | 17,007 |
+
+- The memory of the build shows no loss that repeats. It was larger after the change in one of the three jobs.
+- **The cap of a job changes the memory and the time of the server.** With 6 GB in place of 12 GB, the program from nothing needed 34 to 43 % less memory and 22 to 33 % more time on the clock. The load of the machine was not equal in the
+  three jobs. A row that compares the largest memory with Julia must name the cap of its job.
 
 ### Two costs of the forms
 
