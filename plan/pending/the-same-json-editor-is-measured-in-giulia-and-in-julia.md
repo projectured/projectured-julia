@@ -17,6 +17,13 @@ do the same work, and writes one table.
 This plan measures. It makes nothing faster. It belongs to step 4 of [the editor moves to Giulia](the-editor-moves-to-giulia.md), and it holds the table
 that step 6 of the plan `the-json-window-runs-in-giulia` asks for.
 
+**The target** (the user, 2026-12-26 at 01:17): "Btw, my expectation is that we are either the same or better in numbers in general but for incremental compilation and testing
+we are much better". So each row has a target for the factor Giulia divided by Julia:
+
+- In general, which is the size, the whole compile, the start, the speed and the memory: 1 or less.
+- One small change, and the tests after it: much less than 1. A proposal of the coordinator, and not a word of the user: 0.1 or less, for the time from the change of one
+  method to the result of each test that reaches it.
+
 ## 2. Apples to apples
 
 **The main rule: one text, two compilers.** The converter writes the JSON editor as one text. Giulia compiles this text, and Julia
@@ -279,3 +286,44 @@ not on the program, and the builder keeps it. So a build has two rows: from noth
 **The tests in Julia.** Julia does not know which tests an edit can change, so it runs all of them after each edit. The tests compile when they run, as in each package of
 Julia. The rows are: the first run with the compile of the program, the first run with the compiled program, a run again in the same process, a run after an edit in a new
 process, and a run after an edit in an open session with Revise. So in Julia, the two rows from an edit have the same number.
+
+## 10. The rough table
+
+**The Julia side**, measured on 2026-12-26 from 01:11 to 01:19. Each row ran one time, or 3 to 10 times for a start and an edit. These numbers show only the factor.
+
+- The text: the converted text of 9fed773f9 (hash aa2b30130ee083fc) with the measure module behind it, which I changed by hand. The whole text has 55,543 lines and the hash
+  fdd758088132e729.
+- Julia 1.14.0-beta2.37 of this computer, `-O2` for the package and `-O3` for the executable, code for this processor.
+- 4 processors for a compile and 1 for a run, beside the other jobs, with a load of 8 to 10.
+
+| Row | Julia | Giulia | Target | Holds |
+|---|---|---|---|---|
+| compile the whole text, time | 20 s | | 1 | open |
+| compile the whole text, largest memory | 1,220 MB | | 1 | open |
+| after a change of one method, until the program can run: open session with Revise | 1.2 s | | 0.1 | open |
+| after a change of one method, until the program can run: new process | 17 s | | 0.1 | open |
+| after a change of one method, until the results of the 2 tests that reach it: open session with Revise | 1.1 s | | 0.1 | open |
+| after a change of one method, until the results of the 2 tests that reach it: new process | 26 s, 2 processors | | 0.1 | open |
+| after a change of a method that most others reach, until the first draw and key: open session | 5.2 s | | 0.1 | open |
+| start to the first picture: package | 140 ms | | 1 | open |
+| start to the first picture: executable | 82 ms | | 1 | open |
+| one key press, the middle one of 1,000 | 0.51 ms | | 1 | open |
+| one full draw | 4.6 ms | | 1 | open |
+| the largest memory of the run: package | 264 MB | | 1 | open |
+| the largest memory of the run: executable | 214 MB | | 1 | open |
+| the smallest executable of the editor, with its image | 148 MB | | 1 | open |
+| the folder of this executable without the compiler of Julia | 176 MB | | 1 | open |
+| the smallest program, `juliac --trim` | 1.1 MB | | 1 | open |
+| the smallest program, the package builder | 112 MB | | 1 | open |
+| all 129 tests one time, the program is compiled | 1.4 s | | 1 | open |
+| all 129 tests again, nothing to compile | 25 ms | | 1 | open |
+
+What a reader must know about these rows:
+
+- **The changed method** is `_text_insert`. I let it fail always, and 2 of the 129 tests failed: `test_key_press_one_key_press` and `test_key_press_the_measure`. So a
+  person can name these two. The other changed method is the read of a `ReactiveCell`, and 46 of the 129 tests reach it.
+- **The converted text is one file of 55,543 lines**, and Revise reads the whole file after each change. With the original packages in 593 files, the same change needed 0.6 s
+  in an open session. So the open session is about two times faster for a program in many files.
+- **The compile in Julia** makes machine code only for what the workload uses: the start, 1,000 keys and 2 full draws. The other functions compile when they run.
+- `juliac --trim` refuses the original packages: 90 calls whose method it does not know before the run. I did not try it with the converted text yet.
+- `juliac` without `--trim` has no number for the converted text yet. For the original packages, its folder was larger than that of the package builder.
