@@ -1336,6 +1336,9 @@ repeat_mark(count::Int) = get_mark() ^ count
 read_field(value, name) = getproperty(value, name)
 write_field!(value, name, part) = setproperty!(value, name, part)
 
+"The order of two tuples whose types are not equal."
+is_rank_after(size, name, other) = (size, name) > other
+
 "The count of the new array has an open type."
 function list_open_items(items)
     result = Vector{Any}(undef, length(items))

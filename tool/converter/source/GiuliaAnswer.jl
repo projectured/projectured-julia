@@ -304,9 +304,14 @@ function find_library_gap(program::ConvertedProgram, message::String)
     return find_missing_method(program, found[2], split_types(found[3]))
 end
 
-"The call `name(types...)` of a function of Julia, or `nothing` when the program has a method for it. The types have the names of Giulia."
-find_missing_method(program::ConvertedProgram, name::AbstractString, types) =
-    has_own_method(program.names, getglobal(Base, Symbol(name)), [find_julia_type(program.names, type) for type in types]) ? nothing : string(name, "(", join(types, ", "), ")")
+"""
+The call `name(types...)`, or `nothing` when the program has a method for it. Julia does not have a support function of the
+converter, so the program has no method for one. The types have the names of Giulia.
+"""
+function find_missing_method(program::ConvertedProgram, name::AbstractString, types)
+    has_method = isdefined(Base, Symbol(name)) && has_own_method(program.names, getglobal(Base, Symbol(name)), [find_julia_type(program.names, type) for type in types])
+    return has_method ? nothing : string(name, "(", join(types, ", "), ")")
+end
 
 "The type of Julia for a type in a message of Giulia, such as `Vector{Box}`, or `Any` when the converter does not know it."
 function find_julia_type(names::ProgramNames, text::AbstractString)

@@ -925,8 +925,11 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("!", write_operand!(c, arguments[1]))
     elseif value === (-) && length(arguments) == 1
         return string("(-", write_operand!(c, arguments[1]), ")")
-    elseif value === (<) && :tuple_order in c.forms && length(arguments) == 2 && !has_splat
-        return write_value!(c, Expr(:support, "is_before", arguments...))
+    elseif value in (<, >) && :tuple_order in c.forms && length(arguments) == 2 && !has_splat
+        value === (<) && return write_value!(c, Expr(:support, "is_before", arguments...))
+        # `a > b` is `b < a`, and `a` has its value first.
+        left = gensym("left")
+        return write_value!(c, Expr(:let, Expr(:(=), left, arguments[1]), Expr(:block, Expr(:support, "is_before", arguments[2], left))))
     elseif value === (^) && length(arguments) == 2 && !has_splat && (arguments[1] isa Char || gives_text(c, arguments[1]))
         return write_value!(c, Expr(:call, GlobalRef(Base, :repeat), arguments...))
     elseif value === (^) && :open_product in c.forms && length(arguments) == 2 && !has_splat

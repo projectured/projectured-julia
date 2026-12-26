@@ -81,7 +81,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :open_operation => ReasonRow("an operation that Giulia does not have for a value with an open type", "no plan"),
     :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
     :open_field_name => ReasonRow("the name of a field that is a value with an open type", "D"),
-    :tuple_order => ReasonRow("a comparison of two tuples with `<`", "operations"),
+    :tuple_order => ReasonRow("a comparison of two tuples with `<` or `>`", "operations"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
@@ -162,7 +162,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`getfield` finds a field by its name" => :field_by_name,
     r"^field \S+ needs " => :converted_value,
     r"^`[*^]` needs .*, it gets (String|Char)" => :text_operation,
-    r"^`<` needs two numbers, it gets Tuple" => :tuple_order,
+    r"^`[<>]` needs two numbers, it gets Tuple" => :tuple_order,
     TUPLE_ITEM_MESSAGE => :tuple_in_list,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
