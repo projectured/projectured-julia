@@ -100,8 +100,10 @@ function copy_document_fields(policy::CopyPolicy, document::Document; replacemen
         earlier === nothing || return earlier
         memo[document] = _CopyInProgress()
     end
-    # The UnionAll, with the parameters of the source: its ctor accepts cells/values.
-    base = _apply_schema_parameters(Base.typename(T).wrapper, T)
+    # The layout of the source with the parameters of its schema: its ctor accepts
+    # cells and values. The bare name binds a parameter from a cell of `Any` as
+    # `Any`, and it can not bind a parameter that is the type of no field.
+    base = get_document_layout_type(T)
     arguments = Any[]
     for name in field_names
         raw = getfield(document, name)
@@ -116,19 +118,6 @@ function copy_document_fields(policy::CopyPolicy, document::Document; replacemen
     result = base(arguments...)
     memo === nothing || (memo[document] = result)
     result
-end
-
-# `base` with the type parameters that the programmer declared on the schema of
-# `T`, so that a copy keeps them. The bare name binds a parameter from a cell of
-# `Any` as `Any`, and it can not bind one that no field is. A cell layout carries
-# one more parameter for each field after them, and a native layout carries only
-# them. A hand-written document is its own family, and `base` stays as it is.
-function _apply_schema_parameters(base, T::DataType)
-    wrapper = Base.typename(T).wrapper
-    get_document_family(T) === wrapper && return base
-    cells = wrapper === get_document_native_type(T) ? 0 : fieldcount(T)
-    count = length(T.parameters) - cells
-    count == 0 ? base : base{Tuple(T.parameters)[1:count]...}
 end
 
 # A plain vector that replaces a list field becomes the list of the field, in the

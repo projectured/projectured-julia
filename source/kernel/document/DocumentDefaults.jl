@@ -89,6 +89,15 @@ get_document_native_type(::Type{T}) where {T} = nothing
 get_document_schema_name(x) = get_document_schema_name(typeof(x))
 get_document_schema_name(::Type{T}) where {T} = nameof(T)
 
+# The types that keep the type parameters of a schema. These defaults answer for a
+# type with no such parameter, and `@document` writes both methods for each layout
+# of a schema that has one.
+get_document_layout_type(x) = get_document_layout_type(typeof(x))
+get_document_layout_type(::Type{T}) where {T} = Base.typename(T).wrapper
+
+get_document_schema_type(x) = get_document_schema_type(typeof(x))
+get_document_schema_type(::Type{T}) where {T} = isconcretetype(T) ? get_document_cell_type(T) : T
+
 # `Union{}` is a subtype of every family, so it matches the `::Type{<:AFoo}` method
 # of every schema, and none of those methods is more specific than another. Each
 # method here is the one most specific match for `Union{}`. With it, a method lookup
@@ -102,10 +111,10 @@ get_document_native_type(::Type{Union{}}) =
     throw(ArgumentError("get_document_native_type: `Union{}` is no document type"))
 get_document_schema_name(::Type{Union{}}) =
     throw(ArgumentError("get_document_schema_name: `Union{}` is no document type"))
-
-get_document_schema_type(x) = get_document_schema_type(typeof(x))
-get_document_schema_type(::Type{T}) where {T} =
-    T isa DataType && isconcretetype(T) ? _apply_schema_parameters(get_document_cell_type(T), T) : T
+get_document_layout_type(::Type{Union{}}) =
+    throw(ArgumentError("get_document_layout_type: `Union{}` is no document type"))
+get_document_schema_type(::Type{Union{}}) =
+    throw(ArgumentError("get_document_schema_type: `Union{}` is no document type"))
 
 # A document that carries no name of its own. The argument is untyped on purpose:
 # a slice writes a method for its own type, and a default of the same signature
