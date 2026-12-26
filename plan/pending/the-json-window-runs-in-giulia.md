@@ -1,7 +1,7 @@
 # The JSON window runs in Giulia
 
-Status: APPROVED by the user on 2026-12-25, with the seven proposals of section 5. Steps 1 and 2 are done on the local
-branch `json-window`. A land and a push need their own word of the user.
+Status: APPROVED by the user on 2026-12-25, with the seven proposals of section 5. Steps 1, 2 and 4 are done on the local
+branch `json-window`. The code of step 3 is done too, and its new count comes next. A land and a push need their own word of the user.
 
 ## 1. The goal
 
@@ -89,8 +89,8 @@ numbers, size, compilation speed, peak memory in compile, runtime, running speed
   These are the 25 methods, and the replacements for the counters of time and memory, for `methods` and `which`, for the
   log lines, and for the six constants that change.
   *Done when* Giulia accepts them, and a new count replaces the tables of section 2.
-- [ ] **Step 4: the converted backend draws and reads.** *Waits for* `Dict`, the functions of the library, the ranges and
-  the calls with `items...`, which other sessions build for the key press. It also waits for the rest of the 58 other forms.
+- [x] **Step 4: the converted backend draws and reads** (2026-12-26, section 11). *Waited for* `Dict`, the functions of the library, the ranges and
+  the calls with `items...`, which other sessions built for the key press. It also waited for the rest of the 58 other forms.
   *Done when* the converted backend draws the canvas of the JSON example with the same bytes as Julia, and 1,000 random events
   of SDL give the same inputs of the editor as in Julia.
 - [ ] **Step 5: the JSON editor in its window.** *Waits for* the methods of the key press, and for tasks (`Channel` and
@@ -266,8 +266,10 @@ reports a replacement whose Julia code changed. The user sees this list before t
 | `_wrap_list_value`, `_wrap_list_value_of`, `_wrap_list_value_of_kind` | TEMPORARY. Giulia has no call of a type that only the run knows. They call the added function `make_typed_list`, which has a method for `CellVector`, for `CellVector{T}` and for `ListDocument`. | nothing; a fourth kind of list gives an error |
 | `_copy_unlinked_list_node` | Giulia has no `invoke` of a method with `Type{<:AbstractCell}`. It calls the added function `copy_fields_by_kind`, which has the body of `copy_document` for a document. | nothing |
 
-One more definition stays outside of the converter until Giulia has the repair of fault 161: the key of the table of textures, `_TextTextureKey`, has an own
-`isequal` and `hash`. Only the local trial of step 4 uses it.
+**One temporary form that is no replacement.** The start of the program computes the two font tables `_FONT_FACES` and `_FONT_FACE_PATHS` one time, in place of
+a computation at each use. The user approved this on 2026-12-26 at 01:13: "yes, compute the font tables one time at the start". It is only for these two tables. The other
+23 constants with a computed value stay functions. The way back: when Giulia has constants with a computed value, the line `start_constants` in
+[EditorSettings.jl](../../tool/converter/rule/EditorSettings.jl) and [StartConstant.jl](../../tool/converter/source/StartConstant.jl) go away.
 
 The replacements that the cells and the documents need belong to the plan of the key press.
 
@@ -276,15 +278,15 @@ The replacements that the cells and the documents need belong to the plan of the
 **The proof.** The converted SDL backend draws the canvas of the JSON example with the same 1,920,000 bytes as Julia, also in a second draw. 1,000 random events of
 SDL give the same 790 inputs of the editor. [WindowPicture.jl](../../tool/converter/rule/WindowPicture.jl) is the program, and
 [window-picture-tests.jl](../../tool/converter/rule/window-picture-tests.jl) runs it in both languages. The program has 1,496 definitions, and the two tests reach
-1,180 of them. No text was changed by hand.
+1,180 of them. No text was changed by hand. The test file passes 4 of 4 in 3.5 minutes with 3.0 GB.
 
-**The state of Giulia for this proof** is on no `main` yet:
+**The state of Giulia for this proof** is on no `main` yet. The tests ran with the local merge 6c73b2d24 of these three branches:
 
 | Part | Where | State |
 |---|---|---|
 | entry 5 with 8 types inside each other | 5602603b6, local branch `type-depth-limit` | waits for its land |
 | faults 159 and 160: a tuple as a key with an open value, and the exact type of `get(dictionary, key, default)` | 533e7e7b4, local branch `dictionary-headers` | the user approved the land |
-| fault 161: `===` of a struct with a field of an open type | local branch `open-field-identity` | in work; the trial changed one line of `find_equal_key` in its own copy of the library |
+| fault 161: `===` of a struct with a field of an open type | 2e7711384, local branch `open-field-identity` | lands with entry 6 |
 
 **New rules of the converter:**
 
@@ -293,23 +295,46 @@ SDL give the same 790 inputs of the editor. [WindowPicture.jl](../../tool/conver
 - The address of an own object has its type behind the call.
 - `zip` of two texts takes the letters of the second one with their exact type.
 
-**The first times.** One full draw of the 113 texts, with the driver `dummy` and the renderer in memory, on 2 cores. The program was compiled before.
+**The first rough table.** The program is [WindowPicture.jl](../../tool/converter/rule/WindowPicture.jl): it draws the 113 texts of the JSON example with the driver `dummy`
+and the renderer in memory. Both languages compile the same file `program.gl` with 17,421 lines, byte for byte. Only Giulia gets 602 more lines, the functions that Julia
+has itself. Each job had 2 cores, and other jobs ran on the other cores. Measured on 2026-12-26 with Giulia 6c73b2d24 (local) and Julia 1.12.7.
 
-| | Giulia, converted text | Julia, original packages |
-|---|---:|---:|
-| the first picture in a new process | 43 ms | 724 ms, with its compile |
-| the first picture in a second window | 43 ms | 22 ms |
-| a later full draw, median | 19 ms | 5.9 ms |
+| | Giulia | Julia, the same text | Giulia against Julia |
+|---|---:|---:|---|
+| a later full draw, middle value | 8.8 ms | 6.9 ms | 1.3 times the time |
+| the first picture in a new process, compiled before | 28 ms | 46 ms | 0.6 times |
+| the whole process with 2 draws | 0.07 s | 0.21 s | a third |
+| memory of the process with 2 draws | 50 MB | 309 MB | a sixth |
+| memory of the process with 101 draws | 337 MB | 407 MB | 0.8 times |
+| check and compile of the whole program | 12 s | 12 s | the same |
+| the executable after it | 2 s | not measured | |
+| memory of the compile job | 800 MB | 730 MB | 1.1 times |
+| size | 2.2 MB, the whole executable without SDL | 14 MB, the image of the package without Julia itself | a sixth |
+| a small change of one method, with both tests | 0.2 to 0.4 s | not measured | |
 
-The original packages are only a control. The comparison of one text in both languages belongs to
-[the plan of the measures](the-same-json-editor-is-measured-in-giulia-and-in-julia.md).
+- The middle values are those of 9 runs with 101 draws for each language, in turn on the same cores.
+- "Check and compile" is `giulia set` with the whole program on the loaded library. It includes the two tests. For Julia, it is the precompile of a package with a
+  workload of three draws.
+- The control, the original packages in Julia 1.14, needs 6.1 to 6.8 ms for a later draw. So the converter does not make this program slower for Julia.
 
-**The cost of the tables that are functions.** `_FONT_FACES` and `_FONT_FACE_PATHS` need 3.6 ms of the 19.1 ms of a later draw, because each search for a font makes both
-lists again. The other 23 constants of this kind are single values, and the profile shows none of them. The user approved the present form on 2026-12-25, so
-another form needs a new word. The assistant proposes (a):
+**The two font tables** were the largest cause. With a computation at each use, a later draw needed 13.9 ms in Giulia and 10.8 ms in Julia. The start of the program computes them
+now (section 10), and this saves 5.1 ms and 3.9 ms.
 
-| | Form | Measured, or its price |
-|---|---|---|
-| a | A scoped value that the program sets one time at its start, as for the constants that change. | 15.5 ms for a later draw, and 34 ms in place of 43 ms for the first picture. It needs no change of Giulia. Each start of the program computes each table, also one that it does not use. |
-| b | A constant with a computed value in Giulia. | Not measured. It changes the rule "A constant has a literal value" in the invariants of Giulia. |
-| c | The present form. | 19.1 ms |
+**The largest functions of a later draw**, from `giulia profile` and the profile of Julia, for the same text. A share is a part of the whole run. The program also makes a new
+document for each draw, and this work is in the shares, but not in the time of a draw.
+
+| Function | Share in Giulia | Share in Julia | Cause |
+|---|---:|---:|---|
+| the functions of SDL | 42 % | about 66 % | the same C code in both |
+| `compute_font_path`, with the calls below it | 28 % | 10 % | see the next rows |
+| - `_is_same_family` | 16 % | 9 % | the text of the converter: `zip(a, collect(b))` makes a list for each comparison (3 %). The rest is code for arguments of the open type `AbstractString`. |
+| - the loop over the list of the fonts, `iterate(AbstractVector, Tuple)` | 5 % | less than 1 % | the library of Giulia: the loop calls a method for each item of an own list |
+| `make_json_screen`, a new document | 12 % | 1 % | structs with type parameters get their fields by `args...`, and only the run knows the types |
+| the search for free memory | 11 % | 6 % | more new values, and the search itself |
+| `get_field_at` | 3 % | 0 % | a support function of the converter: `getfield(value, place)` with a place that only the run knows |
+
+The font search explains the difference of a later draw: about 2.5 ms in Giulia and 0.7 ms in Julia. The editor itself searches the same few fonts about 1,000 times in one draw.
+The causes of `_is_same_family` and `make_json_screen` are a reading of the text and of the profile. No trial measured a repair yet. The user chooses which repair comes first.
+
+**Fault 168:** the profile of a function that prints and gives `nothing` is empty. The smallest program is
+`probe/json-picture/EmptyProfile.gl` in the worktree `giulia-json-picture` of Giulia. Nobody repairs it before the JSON editor.

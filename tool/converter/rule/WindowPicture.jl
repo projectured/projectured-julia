@@ -139,6 +139,31 @@ function draw_window()
     return (length(first_bytes), compute_check_number(first_bytes), compute_check_number(second_bytes))
 end
 
+"Draw the example `count` times with one backend. The result has the milliseconds of each draw, and the number of the last picture."
+function measure_draws(count::Int)
+    backend = SdlBackend()
+    initialize_backend!(backend)
+    times = Float64[]
+    for _ in 1:count
+        screen = make_json_screen()
+        start = time_ns()
+        write_to_devices!(backend, Device[], screen)
+        push!(times, Float64(time_ns() - start) / 1.0e6)
+    end
+    number = compute_check_number(read_window_pixels(backend))
+    quit_backend!(backend)
+    return times, number
+end
+
+"The start of the program that measures the draws. Its argument is their count, and it prints one line."
+function run_draws(arguments::Vector{String})::Int
+    times, number = measure_draws(parse(Int, arguments[1]))
+    first_time = times[1]
+    sort!(times)
+    println("first ", first_time, " ms, median ", times[div(length(times), 2) + 1], " ms, most ", times[length(times)], " ms, check number ", number)
+    return 0
+end
+
 # ── random events ──
 
 "The next number of a row of numbers that looks random, from 0 to `limit - 1`."

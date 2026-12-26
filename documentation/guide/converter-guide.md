@@ -247,11 +247,32 @@ becomes a scoped value with a `Ref`, and each use reads the `Ref` out of it. A c
 
 - **Each test starts with the first values.** In Julia, a test can see what a test before it changed. A test that needs
   this has another result in Giulia.
-- **A program that is no test needs its own `with`** around its first call. A read outside of a `with` stops the run.
+- **The start function of a program gets the same `with`,** when the list of a part names it beside the tests. A read outside of a `with` stops
+  the run.
 - **The first value must be a plain one:** a number, a text, a character, `true`, `false` or `nothing`. The converter refuses a constant with
   another one, such as `Ref(UInt8[])`.
 
 [ChangingConstant.jl](../../tool/converter/source/ChangingConstant.jl) has these rules.
+
+### Constants that the start of the program computes
+
+A constant with a computed value is a function, so each use computes it again. This costs much time for a table that a loop reads: the two
+tables of the fonts took 5.3 of the 13.8 ms of one draw of the JSON example. The rules of a program name such a constant in the field
+`start_constants`:
+
+```julia
+start_constants = [make_start_constant(ShapeModule, :CORNER_NAMES)]
+```
+
+| In Julia | In the converted text |
+|---|---|
+| `const CORNER_NAMES = NameList(["top", "left"])` | `const CORNER_NAMES_AT_START = ScopedValue{Union{Nothing,NameList}}(nothing)` and the function `CORNER_NAMES()` |
+| `CORNER_NAMES[1]` | `CORNER_NAMES()[1]`, which reads the value of the start, or computes one when there is none |
+| a test or a start function that can reach `CORNER_NAMES` | its body stands in `with(CORNER_NAMES_AT_START => CORNER_NAMES()) do … end` |
+
+**This form is temporary.** When Giulia has constants with a computed value, the field goes away with
+[StartConstant.jl](../../tool/converter/source/StartConstant.jl), which has these rules. Each start of a program computes all these constants that
+it can reach, also one that it does not use. So name only a constant that a measure shows.
 
 ### Calls of C
 

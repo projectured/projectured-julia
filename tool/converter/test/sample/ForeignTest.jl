@@ -59,6 +59,11 @@ function test_process_state()
         @test ForeignProgram.PROGRAM_FOLDER == "sample" && !ForeignProgram.IS_CHECKED
     end
 
+    @testset "constants that the start computes" begin
+        @test ForeignProgram.is_same_label_list() && ForeignProgram.get_corner_label(2) == "corner left"
+        @test ForeignProgram.start_labels(3) == "corner right"
+    end
+
     @testset "questions to Julia" begin
         @test ForeignProgram.measure_work(() -> 3) === (3, true, nothing) && !ForeignProgram.is_compiling()
         @test ForeignProgram.name_system() == "Linux"

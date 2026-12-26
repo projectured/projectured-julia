@@ -12,5 +12,5 @@ let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL"]
     make_editor_rules("the window with the JSON example", [get_editor_modules(names); WindowPicture],
         [get_editor_entries(names); joinpath(@__DIR__, "WindowPicture.jl")], find_area;
         branch = "window", replacements = ["EditorReplacements.gl", "WindowReplacements.gl"],
-        parts = Dict("window" => ProgramPart([:test_window_picture, :test_window_events], Module[WindowPictureTest], [joinpath(@__DIR__, "WindowPictureTest.jl")])))
+        parts = Dict("window" => ProgramPart([:test_window_picture, :test_window_events, :run_draws], Module[WindowPictureTest], [joinpath(@__DIR__, "WindowPictureTest.jl")])))
 end
