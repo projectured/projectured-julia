@@ -5,7 +5,8 @@ import ProjecturedKernel, ProjecturedPlatform, ProjecturedConsole, ProjecturedJS
 import ProjecturedKernelExample, ProjecturedKernelTest, ProjecturedPlatformExample, ProjecturedPlatformTest
 include(joinpath(@__DIR__, "SuiteRules.jl"))
 
+# `test_shell_completeness` reads the names in the module of the tests of the shell, which Giulia does not have.
 make_suite_rules(make_editor_rules, "platform", ProjecturedPlatformTest.test_platform,
     ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedJSON", "ProjecturedPDF"],
     ["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest"];
-    replacements = ["EditorReplacements.gl"])
+    replacements = ["EditorReplacements.gl"], julia_tests = [:test_shell_completeness])
