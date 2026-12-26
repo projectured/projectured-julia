@@ -1025,7 +1025,8 @@ is_simple_generator(x) = get_head(x) === :generator && length(x.args) == 2 && ge
 
 "The rule in a `join(value for item in items, \", \")` as a list of texts, as `join` prints each value. The type of the values is then no question."
 function write_joined_texts(c::Conversion, x)
-    get_head(x) === :generator && find_element_type(c.names, x) !== String || return x
+    get_head(x) === :generator || return x
+    find_element_type(c.names, x) === String && return Expr(:hidden_list, Expr(:comprehension, x))
     return Expr(:typed_comprehension, GlobalRef(Core, :String), Expr(:generator, Expr(:call, GlobalRef(Base, :string), x.args[1]), x.args[2:end]...))
 end
 

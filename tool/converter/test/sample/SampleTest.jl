@@ -530,6 +530,11 @@ function test_forms()
         @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
         @test SampleProgram.describe_query("near") == "the text near"
     end
+    @testset "one text and one value from a rule" begin
+        @test SampleProgram.join_long_names(["near", "far", "nearest"], 4) == "near+nearest near!, far!, nearest!" && SampleProgram.join_long_names(String[], 4) == " "
+        @test SampleProgram.find_long_name(["near", "far", "nearest"], 5) == "nearest"
+        @test_throws ArgumentError SampleProgram.find_long_name(["near", "far"], 5)
+    end
     @testset "exact types for open values" begin
         @test SampleProgram.name_couples() == "onetwo" && SampleProgram.TWO_COUPLES isa Tuple{SampleProgram.Couple{Int, String}, SampleProgram.Couple{Int, String}}
         @test SampleProgram.shrink_box(3).width == 1
