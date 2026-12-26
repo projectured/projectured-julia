@@ -303,7 +303,9 @@ Each row ran one time, or 3 to 10 times for a start, a key and an edit of an ope
 
 - The text: the converted text of 9fed773f9 with the measure module of this branch behind it. It has 55,543 lines and the hash fdd758088132e729.
 - Julia 1.14.0-beta2.37 of this computer, `-O2` for the package and `-O3` for the executable, code for this processor.
-- 8 processors for each compile, on 2026-12-26 between 01:39 and EXECUTABLES_END, beside the other jobs, with a load of 6 to 10. One processor for a run.
+- 8 processors for each compile, on 2026-12-26 between 01:39 and 02:50, beside the other jobs, with a load of 6 to 10. One processor for a run.
+- This text is not the final one. The table that the user reads shows only pairs with one hash, so the rows of Julia are measured again on the final text of the converter. The build
+  times of the executables come with that run.
 - "Julia" is the same converted text as in Giulia. "Julia today" is the original packages, as a person uses them now.
 
 | Row | Julia | Processor time | Julia today | Giulia | Target | Holds |
@@ -315,18 +317,27 @@ Each row ran one time, or 3 to 10 times for a start, a key and an edit of an ope
 | compile the whole text | 13.6 s | 25.0 s | 28.7 s | | 1 | open |
 | the whole text from nothing, until all 129 tests have a known result | 18.7 s | 30.4 s | 31.2 s | | 1 | open |
 | the largest memory of a compile | 1,000 MB | | 1,078 MB | | 1 | open |
-EXECUTABLE_ROWS
 | start to the first picture: package | 140 ms | | | | 1 | open |
 | start to the first picture: executable | 82 ms | | | | 1 | open |
 | one key press, the middle one of 1,000 | 0.51 ms | | | | 1 | open |
 | one full draw | 4.6 ms | | | | 1 | open |
 | the largest memory of the run: package | 264 MB | | 340 MB | | 1 | open |
 | the largest memory of the run: executable | 214 MB | | | | 1 | open |
-| the smallest executable of the editor, with its image | 148 MB | | 271 MB | | 1 | open |
+| the smallest executable of the editor, with its image | 148 MB | | 324 MB with metadata | | 1 | open |
 | the folder of this executable without the compiler of Julia | 176 MB | | | | 1 | open |
 | the smallest program, `juliac --trim` | 1.1 MB | | | | 1 | open |
 | the smallest program, the package builder | 112 MB | | | | 1 | open |
 | all 129 tests again, nothing to compile | 28 ms | | 21 ms | | 1 | open |
+
+The sizes of one build each, for the same text:
+
+| Way | Executable with its image | Folder | Folder without the compiler of Julia | Archive |
+|---|---|---|---|---|
+| package builder | 180 MB | 348 MB | 209 MB | 71.8 MB |
+| package builder without metadata | 148 MB | 316 MB | 176 MB | 65.1 MB |
+| `juliac` | 208 MB | 432 MB | not possible: a key press is 3.6 times slower without it | 85.9 MB |
+| Julia today, package builder | 324 MB | 492 MB | 353 MB | 95.9 MB |
+| the smallest program, package builder without metadata | 112 MB | 281 MB | | |
 
 **Without a guarantee.** An open session with Revise, from the save of the file until all 129 tests have a result:
 
