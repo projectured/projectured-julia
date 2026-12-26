@@ -569,7 +569,8 @@ end
 The rules name the function, the type and the count of the type parameters that a copy keeps:
 `list_constructor = ListConstructor(module, :make_from_values, Document, count_schema_parameters)`. A replacement
 calls the function in the place of `base(arguments...)`. The report counts these methods in a row of their own,
-because the Julia program does not have them.
+because the Julia program does not have them. When the last function gives `nothing` for a struct, the struct gets no
+method. The rules of the editor do this for a document of a test package that has a type parameter of its own.
 
 A cell with another type has the same problem, as in `K{V}(value)`. The function `make_typed_cell(K, V, value)` has
 one method for each of the three types of a cell. These are added methods in the file with the replacements.
