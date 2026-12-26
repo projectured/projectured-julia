@@ -33,11 +33,29 @@ const FIELD_CHANGES = ["    dependents::Union{Nothing,Vector{WeakRef}}\n" => "  
     "new{T}(value, nothing, _VALID(), false, false, UInt32(0), nothing, nothing)" => "new{T}(value, nothing, _VALID(), false, false, UInt32(0), nothing, nothing, NUMBER)",
     "        c.dependents = nothing\n        return c\n" => "        c.dependents = nothing\n        c.edit_NUMBER = NUMBER\n        return c\n"]
 
-"The four edits of the plan. For the control, the files stand in the copy of the packages."
-function make_edits(program::JuliaProgram)
+"The first line of a method in the converted text. Behind the head `head`, the converter can write the type of the result."
+function find_head_line(text::String, head::String)
+    found = [line.match for line in eachmatch(Regex("^\\Q$head\\E(?:::.*)?\$", "m"), text)]
+    length(found) == 1 || error("the converted text has $(length(found)) methods with the head `$head`")
+    return String(only(found))
+end
+
+"The four edits of the plan as changes of the converted text `text`. The text is no file, so the changes name none."
+function make_text_edits(text::String)
     methods = read_large_edit()
     reached = only(filter(method -> startswith(method.head, "function Base.getindex("), methods))
+    make_method_change(head, line) = make_line_change("", find_head_line(text, head), line)
+    return [SourceEdit(EDIT_NAMES.small, [make_method_change(SMALL_EDIT_HEAD, SMALL_EDIT_LINE)]),
+        SourceEdit(EDIT_NAMES.reached, [make_method_change(reached.converted_head, EDIT_LINE)]),
+        SourceEdit(EDIT_NAMES.large, [make_method_change(method.converted_head, EDIT_LINE) for method in methods]),
+        SourceEdit(EDIT_NAMES.field, [make_change("", old, new) for (old, new) in FIELD_CHANGES])]
+end
+
+"The four edits in the files of a program. For the control, the files stand in the copy of the packages."
+function make_edits(program::JuliaProgram)
     if program.text === nothing
+        methods = read_large_edit()
+        reached = only(filter(method -> startswith(method.head, "function Base.getindex("), methods))
         checkout = joinpath(program.folder, "checkout")
         cell_file = joinpath(checkout, reached.file)
         # The packages write the same struct with a space in the types, and with a constant in place of the call.
@@ -49,11 +67,7 @@ function make_edits(program::JuliaProgram)
     end
     parts = Dict(file => read(file, String) for file in readdir(joinpath(get_package_folder(program), "src", "text"); join = true))
     find_part(text) = only(file for (file, part) in parts if contains(part, text))
-    make_part_change(head, line) = make_line_change(find_part(head * "\n"), head, line)
-    return [SourceEdit(EDIT_NAMES.small, [make_part_change(SMALL_EDIT_HEAD, SMALL_EDIT_LINE)]),
-        SourceEdit(EDIT_NAMES.reached, [make_part_change(reached.converted_head, EDIT_LINE)]),
-        SourceEdit(EDIT_NAMES.large, [make_part_change(method.converted_head, EDIT_LINE) for method in methods]),
-        SourceEdit(EDIT_NAMES.field, [make_change(find_part(old), old, new) for (old, new) in FIELD_CHANGES])]
+    return [SourceEdit(edit.name, [merge(change, (; file = find_part(change.old))) for change in edit.changes]) for edit in make_text_edits(join(values(parts), "\n"))]
 end
 
 """
@@ -71,16 +85,21 @@ function write_edited_texts(program::JuliaProgram, folder::AbstractString)
     return nothing
 end
 
+"Put the edit with the number `number` into the texts `texts` of the files."
+function apply_edit!(texts::Dict{String, String}, edit::SourceEdit, number::Integer)
+    for change in edit.changes
+        found = count(change.old, texts[change.file])
+        found == change.times || error("the text of the edit `$(edit.name)` is $found times in the file `$(change.file)`, and not $(change.times) times")
+        texts[change.file] = replace(texts[change.file], change.old => replace(change.new, "NUMBER" => string(number)))
+    end
+    return texts
+end
+
 "Put the edit with the number `number` into the source, run `action`, and put the source back."
 function with_edit(action, edit::SourceEdit, number::Integer)
     files = unique(change.file for change in edit.changes)
     kept = Dict(file => read(file, String) for file in files)
-    texts = copy(kept)
-    for change in edit.changes
-        found = count(change.old, texts[change.file])
-        found == change.times || error("the text of the edit `$(edit.name)` is $found times in $(change.file), and not $(change.times) times")
-        texts[change.file] = replace(texts[change.file], change.old => replace(change.new, "NUMBER" => string(number)))
-    end
+    texts = apply_edit!(copy(kept), edit, number)
     foreach(file -> write(file, texts[file]), files)
     try
         return action()

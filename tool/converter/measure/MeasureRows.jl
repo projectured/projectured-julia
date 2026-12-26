@@ -72,15 +72,17 @@ function measure_folder_parts(program::JuliaProgram, way::Symbol)
 end
 
 "The document and the picture of a form of the program, after 500 keys and after 1,000."
-function read_work(command::Cmd, program::JuliaProgram)
+function read_work(command::Cmd, input::AbstractString; log)
     paths = [tempname(), tempname()]
-    with_program(command, get_input_file(program); log = get_log_file(program)) do live
+    with_program(command, input; log) do live
         foreach(path -> (ask(live, "press 500"); println(live.requests, "write $path"); flush(live.requests); readline(live.process) == "written" || error("no result")), paths)
     end
     works = read.(paths, String)
     foreach(rm, paths)
     return works
 end
+
+read_work(command::Cmd, program::JuliaProgram) = read_work(command, get_input_file(program); log = get_log_file(program))
 
 """
 The size of the folder without the compiler of Julia. A copy of the folder has no file of that compiler, and it must give the same document and the same
