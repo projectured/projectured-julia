@@ -1516,7 +1516,7 @@ The 127 test sets have 254 checks. All of them pass in Julia.
 | `main`, 8801078c9, with the forms of this section and four more tests of the whole key press (2026-12-26) | 131 (263 checks) | 0 | 0 | 0 |
 
 A test waits when Giulia does not have a method that the test calls. **No test gives another result than Julia.** The four more tests
-call [EditorKeyPress.jl](../../tool/converter/rule/EditorKeyPress.jl) and the program of the comparison with Julia. The daily run does not have them.
+call [EditorKeyPress.jl](../../tool/converter/rule/EditorKeyPress.jl) and the program of the comparison with Julia. The daily run has the two of the key press in its part `key press`, and not the two of the comparison.
 
 - [x] **The helper of the tests has exact types.** `has_same_parts` compares two values with all their parts. Its first form had an index and `==` on values with an open type. Giulia then needs each own `getindex` and `==` of the program, so 34 more tests waited. Now a method for a `Vector` and one for a `Tuple` compare the items.
 - [x] **A test that used a refused method waits.** Giulia refuses `get_document_cell_type(::Type{T})`, because it asks for `Base.typename`. The call then took the general method, which calls itself without end, and the test ran out of time. The converter now says that such a test waits, and names the function.
@@ -1632,7 +1632,7 @@ These points are from 2026-12-25. Each of them has a form now, or a temporary re
 
 ### The forms for own properties and constructors
 
-> **Status (2026-12-26):** done. The owner approved the start on 2026-12-25 and the land for the night of 2026-12-26. The fourth shared entry of Giulia is on its `main`,
+> **Status (2026-12-26):** done, and on `main` since 2026-12-26 (fcc77d4bf). The owner approved the start on 2026-12-25 and the land on 2026-12-26. The fourth shared entry of Giulia is on its `main`,
 > and [giulia-commit](../../tool/converter/giulia-commit) names 1633555c4, a commit of `main`.
 
 Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the fourth shared entry on. The converter writes these forms:
@@ -1740,7 +1740,7 @@ again, and the tests of the key press say whether Giulia runs it.
 | `copy_document_fields`, `copy_fields_by_kind`, `_with_path_cells`, and the generated `make_from_values` | a call of a type that only the run knows (step 4.5 of the plan of the types) |
 | `make_typed_list` (3 methods), `_wrap_list_value`, `_wrap_list_value_of`, `_wrap_list_value_of_kind` | the same |
 | `make_typed_cell` (3 methods), `_wrap_placeholder`, `copy_document` of a cell and of a `CellVector` | a type `K{V}` whose name `K` only the run knows |
-| `_apply_schema_parameters` and `make_schema_type` (5 methods) | way A or way B of the comparison below |
+| `_apply_schema_parameters` and `make_schema_type` (5 methods) | way B of the comparison below, which is on a branch |
 | `_scan_atomic!` | the names of the fields of a type without its braces: `fieldnames(Page)` for `Page{T}` |
 | `_admit_constructed_value!`, `_convert_losslessly` | a `convert` to a type that only the run knows |
 | `get_stored_value` | a `map` whose result has such a type |
@@ -1765,25 +1765,47 @@ preferences. One prints a walkthrough, because Giulia has no `eval`. Two give th
 
 ### The comparison for `_apply_schema_parameters`
 
-The owner decides between these two ways. The five methods of `make_schema_type` stay until then.
+> **Decision of the owner (2026-12-26, 10:44): way B.** It is built on a branch, and its land needs a word of the owner. The five methods of `make_schema_type`
+> stay until way B is on `main`.
 
 **The problem.** A document can have a type parameter of its own, such as `T` in `CellVector{T}`. Its cell layout has one more parameter for each
-field. A copy must keep `T` and give the parameters of the fields new values. So `_apply_schema_parameters` counts the parameters, and it makes the
-type `base{first, second, …}` with this count. Giulia has no type whose count of parameters only the run knows.
+field, so the type of a list is `CellVector{Int, Cell, Cell, Cell}`. A copy must keep `Int` and give the cells new types. So the editor asks for the type without the cells:
 
-| | Way A: Giulia gets such a type | Way B: `@document` writes the answer |
+```julia
+copy_document(list)                                  # needs CellVector{Int}, to call it with the new cells
+_apply_schema_parameters(CellVector, typeof(list))   # now: count the parameters, then CellVector{Tuple(T.parameters)[1:1]...}
+```
+
+Giulia has no type whose number of parameters only the run knows. Five short methods stand in place of this one, and they name the two
+documents with a parameter that the editor has, `CellVector{T}` and `File{F}`. Their results are right today. But a third document of this kind stops the converter, until a
+person writes two more methods by hand. After the move, each such document needs its two methods too, and nothing in the macro reminds the person.
+
+**Way A: Giulia gets such a type.** The text `base{items...}` is then a type, where only the run knows `base` and `items`. Step 4.5 of
+"a call selects its method when the program runs" has a type in a variable with written braces, such as `K{T}(value)`. No step of a plan has a list in the braces.
+
+**Way B: `@document` writes the answer.** The macro knows the parameters of a document. It writes one method for each layout, and only for a document with a parameter:
+
+```julia
+get_open_layout(::Type{T}) where {T} = Base.typename(T).wrapper          # the default, for each other document
+get_open_layout(::Type{<:CellVector{T}}) where {T} = CellVector{T}       # written by the macro
+```
+
+| | Way A | Way B |
 |---|---|---|
-| The change | the language: the checker, the run and the list of the parameters of a type | the editor: `@document` writes one method for each layout of a document with a parameter, such as `(::Type{<:CellVector{T}}) where {T} = CellVector{T}` |
-| Who needs it | one place in the editor, [DocumentCopy.jl:131](../../source/kernel/document/DocumentCopy.jl#L131). A search for a type with `...` in its braces finds no other one. | two documents: `CellVector{T}` and `File{F}` |
-| The cost in Julia | none | a few methods more for these two documents. A copy of a document then reads no list of parameters. |
-| The cost in Giulia | a type that no reader of the text can see, in each check that needs an exact type | none |
-| The files | the compiler of Giulia | `DocumentMacro.jl`, `DocumentCopy.jl` and `DocumentDefaults.jl`. None of them is sealed. |
-| The size | more than 278 new lines in 16 files, as an estimate. This is the size of the nearest step that is done, `new{typeof(a), T}(a, b)` (commit 290061938 of Giulia, without its tests and documents). There the text gives the count of the parameters. | not measured. The macro already writes such methods for `get_document_cell_type` and `get_document_native_type`. |
-| What goes away | the replacement and the five methods | the same, and the check of the rules that stops at a third document of this kind |
+| What changes | the language: the reader, the checker, the run process, the list `T.parameters` as a value, and the documents of the language | the editor: `DocumentMacro.jl`, `DocumentCopy.jl`, `DocumentDefaults.jl` and the interface of the document slice. None of them is sealed. |
+| Size, as an estimate | more than 300 new lines in about 16 files. The nearest step that is done, `new{typeof(a), T}(a, b)`, has 278 new lines in 16 files, and there the text gives the number of the parameters. | about 40 lines with the tests, and 13 lines go away |
+| Methods in the editor | none | three for each document with a parameter, so six. |
+| Cost in Julia, for one question | as now: 66 ns for a text, 591 ns and 304 bytes for a list | 4 ns for a text and 5 ns for a list, without memory |
+| Cost in Giulia | not measured. The checker can not know such a type before the run. | none. Giulia has the form already, because the five methods use it. |
+| Other places that it helps | none. No other type in the editor has a list in its braces. | none in Giulia. In Julia, a copy no longer needs the order and the number of the type parameters of a layout. |
+| What goes away in the converter | the replacement, the five methods and the check for a third document | the same |
 
-The assistant recommends **way B**. It is the smaller change, it makes the editor simpler in both languages, and way A helps no other place.
-Way A is also not in step 4.5 of Giulia: this step gives the call `type(value)` and `type(values...)`, and not a type
-with a list in its braces.
+- **The speed of a key press does not decide.** One key press asks four times, and never for a document with a parameter.
+- **Neither way makes `make_from_values` unnecessary.** The copy then calls the type with a list of values, `base(arguments...)`. This is step 4.5 of the plan of Giulia for types, and both ways need it.
+- **The numbers of Julia** are the best of 20 rounds with 100,000 questions, one core, Julia 1.14, beside other work. For way B, the two methods above stood in a script, and they gave the same types as the editor for a text and for a list. A file is not tested. The tests of the documents must show the rest when a person builds it.
+- **The risk of way B:** `Union{}` fits each of these methods, so the question needs its own method for `Union{}`, as the four other questions about a layout have.
+
+**The assistant recommends way B.** It is the smaller change, it makes the copy simpler in both languages, and way A helps no other place in the editor.
 
 ### The function `in` of a tuple
 
