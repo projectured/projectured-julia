@@ -1,0 +1,4 @@
+test_key_press_one_key_press
+test_key_press_the_measure
+test_recorded_calls_collection_input_Symbol
+test_small_calls_find_collection_out

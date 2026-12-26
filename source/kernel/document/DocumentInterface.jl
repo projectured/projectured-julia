@@ -106,6 +106,28 @@ schema that left its bare name where it was.
 function get_document_schema_name end
 
 """
+    get_document_layout_type(x) -> Type
+    get_document_layout_type(::Type) -> Type
+
+The layout of `x` with the type parameters that the programmer wrote after the
+name, and with no type of a cell. A call of it with the cells or the values of the
+fields makes a document of the same schema, the same layout and the same
+parameters, so a copy calls it.
+
+    @document struct Length{U} <: Document
+        value::Float64 = 0.0
+    end
+    typeof(length)                                     # Length{Meter, Cell, …}: a parameter for each field
+    get_document_layout_type(typeof(length))           # Length{Meter}
+    get_document_layout_type(MLength{Meter})           # MLength{Meter}: the native layout stays native
+
+A type with no parameter of its own answers its name wrapper, and so does a
+hand-written type. [`get_document_schema_type`](@ref) answers the cell layout for
+every layout of one schema.
+"""
+function get_document_layout_type end
+
+"""
     get_document_schema_type(x) -> Type
     get_document_schema_type(::Type) -> Type
 

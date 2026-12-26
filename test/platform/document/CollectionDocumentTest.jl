@@ -678,6 +678,21 @@ end # @testset "ReactiveCollection"
 
 end # @testset "CellVector protocol"
 
+@testset "a copy of a list keeps the type of its items" begin
+    # The type of the items is a parameter of the list, and no cell of `Any` binds it.
+    for source in (CellVector{Int}([1, 2]), CellVector(Any[1, 2]), CellVector{Int}(Int[]))
+        copy = copy_document(source)
+        @test typeof(copy) === typeof(source) && copy !== source
+        @test collect(copy) == collect(source)
+        @test get_document_schema_type(copy_document(ReactiveCell, source)) == get_document_schema_type(source)
+    end
+    @test copy_document(CellVector{Int}([1, 2])) isa CellVector{Int}
+    # The native layout stays native in a copy, and a copy into cells is a list.
+    native = MCellVector{Int}([1, 2], nothing)
+    @test copy_document(native) isa MCellVector{Int} && copy_document(native).elements == [1, 2]
+    @test copy_document(ReactiveCell, native) isa CellVector{Int}
+end
+
 @testset "get answers an element by its index, and the default where the index throws" begin
     plain = CellVector(Any[10, 20, 30])
     @test get(plain, 2, :miss) == 20 && get(plain, 3, :miss) == 30

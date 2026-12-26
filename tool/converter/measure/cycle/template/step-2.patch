@@ -1,0 +1,13 @@
+diff --git a/source/kernel/projection/ProjectionTemplate.jl b/source/kernel/projection/ProjectionTemplate.jl
+index 85f04912b..5c0d3a72c 100644
+--- a/source/kernel/projection/ProjectionTemplate.jl
++++ b/source/kernel/projection/ProjectionTemplate.jl
+@@ -519,7 +519,7 @@ function _node_print(p, doc, out; recursion, context, children_field, collection
+     elements_fn = () -> getproperty(doc, input_field)
+     child_iomaps = if collection.element === nothing
+         # homogeneous: each element projected by its own projection
+-        _reconcile_element_iomaps(doc; recursion, context)
++        _reconcile_element_iomaps(doc, input_field; recursion, context)
+     else
+         # templated: build a fixed-children node per element via the element builder
+         make_reconciled_child_iomaps_cell(elements_fn, (index, x) ->

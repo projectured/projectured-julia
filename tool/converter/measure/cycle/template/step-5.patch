@@ -1,0 +1,16 @@
+diff --git a/source/kernel/projection/ProjectionTemplate.jl b/source/kernel/projection/ProjectionTemplate.jl
+index b3aeacfc8..c4e75a480 100644
+--- a/source/kernel/projection/ProjectionTemplate.jl
++++ b/source/kernel/projection/ProjectionTemplate.jl
+@@ -525,7 +525,10 @@ end
+ function _node_print(p, doc, out; recursion, context, children_field, collection)
+     input_field = collection.input
+     elements_fn = () -> getproperty(doc, input_field)
+-    child_iomaps = if collection.element === nothing
++    # A template can build the node of each element itself.
++    element_builder = collection.element
++    has_own_projections = element_builder === nothing
++    child_iomaps = if has_own_projections
+         # homogeneous: each element projected by its own projection
+         _reconcile_element_iomaps(doc, input_field; recursion, context)
+     else

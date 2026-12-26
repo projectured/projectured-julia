@@ -1,0 +1,15 @@
+# group comparison/GiuliaSupport.gl
+
+# The memory that the language counts. Giulia gives a program no such number yet.
+function describe_comparison_memory()::String
+    return "facts 0 0 0"
+end
+
+# The start of the program. The arguments are the file of the input, the file of the requests, and the file for the answers, which is the output without it.
+function run_comparison(arguments::Vector{String})
+    answers = "/dev/stdout"
+    if length(arguments) > 2
+        answers = arguments[3]
+    end
+    run_editor_measure(arguments[1], arguments[2], answers, describe_comparison_memory)
+end

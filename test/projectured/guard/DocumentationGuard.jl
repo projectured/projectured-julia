@@ -186,7 +186,7 @@ function guide_name_violations(root::AbstractString)
     out
 end
 
-# The kinds that `documentation/README.md` defines. The last three are the kinds
+# The kinds that `documentation/README.md` defines. The last two are the kinds
 # of folders that hold no document yet.
 const _HEADER_KINDS = ["why", "what", "decision", "rule", "design", "reference",
                        "procedure", "evidence", "study", "history"]

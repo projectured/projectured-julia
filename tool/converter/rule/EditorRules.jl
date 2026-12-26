@@ -57,7 +57,7 @@ end
 
 make_editor_rules(
     "the projectured editor", get_editor_modules(find_editor_packages()), get_editor_entries(find_editor_packages()), find_editor_area;
-    branch = "editor", parts = EDITOR_PARTS, replacements = ["EditorReplacements.gl", "FileReplacements.gl"],
+    branch = "editor", parts = EDITOR_PARTS, replacements = ["EditorReplacements.gl"],
     session_function = :_print_walkthrough,
     # One process of Giulia can have 4 GB. The first check of the whole editor, 36,022 definitions, needs more.
     whole_program_limit = "needs more memory than Giulia has",

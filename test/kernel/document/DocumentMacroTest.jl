@@ -153,6 +153,11 @@ end
     box::Tuple{A}
 end
 
+# Two parameters, and the bound of the second one names the first one.
+@document struct DmTwoParameters{A, B<:AbstractVector{A}}
+    values::B
+end
+
 # A schema that declares its own `selection` field, as the last field.
 @document ImmutableCell struct DmValueSel
     x::Float64
@@ -311,6 +316,36 @@ end
     @test copy_document(ReactiveCell, DmNested{Int}((3,))).box === (3,)
 end
 
+@testset "the layout type keeps the parameters of a schema and the layout" begin
+    # The answer has the parameters that the programmer wrote and no type of a
+    # cell, for each kind of the cells.
+    @test get_document_layout_type(DmParametric(3)) == DmParametric{Int}
+    @test get_document_layout_type(ICDmParametric{Int}(3, nothing)) == DmParametric{Int}
+    @test get_document_layout_type(copy_document(ReactiveCell, DmBounded(2.0))) == DmBounded{Float64}
+    @test get_document_layout_type(DmNested{Int}((3,))) == DmNested{Int}
+    # A parameter whose bound names another one.
+    @test get_document_layout_type(DmTwoParameters{Int, Vector{Int}}([3])) == DmTwoParameters{Int, Vector{Int}}
+    # The native layout stays native, also when it has the bare name.
+    @test get_document_layout_type(MDmBounded(2.0)) == MDmBounded{Float64}
+    @test get_document_layout_type(DmParametricNative{Int}(5, nothing)) == DmParametricNative{Int}
+    @test get_document_layout_type(ACDmParametricNative{Int}(5, nothing, nothing)) == ACDmParametricNative{Int}
+    @test get_document_schema_type(DmParametricNative{Int}(5, nothing)) == ACDmParametricNative{Int}
+    # A schema with no parameter of its own and a hand-written type answer their
+    # name wrapper.
+    @test get_document_layout_type(DmRuleY(1, 2)) === DmRuleY
+    @test get_document_layout_type(MDmRuleY(1, 2)) === MDmRuleY
+    @test get_document_layout_type(DmCollection([])) === DmCollection
+    # Only a schema with a parameter has methods of its own.
+    for question in (get_document_layout_type, get_document_schema_type)
+        @test which(question, (Type{typeof(DmRuleY(1, 2))},)) === which(question, (Type{DmCollection},))
+        for T in (typeof(DmBounded(2.0)), MDmBounded{Float64})
+            method = which(question, (Type{T},))
+            @test method !== which(question, (Type{DmCollection},))
+            @test basename(String(method.file)) == "DocumentMacroTest.jl"
+        end
+    end
+end
+
 @testset "the schema type keeps the parameters of a schema and no layout" begin
     # A concrete cell layout carries a parameter for each field after the
     # parameters of the schema, and the schema type keeps only the first ones.
@@ -363,6 +398,7 @@ end
     # match it. The method for `Union{}` alone is more specific than all of them.
     for accessor in (get_document_family, get_document_cell_type,
                      get_document_native_type, get_document_schema_name,
+                     get_document_layout_type, get_document_schema_type,
                      DocumentModule._declared_value_types)
         method = which(accessor, (Type{Union{}},))
         @test method.sig == Tuple{typeof(accessor), Type{Union{}}}

@@ -1,0 +1,17 @@
+diff --git a/source/kernel/cell/ReactiveCell.jl b/source/kernel/cell/ReactiveCell.jl
+index 38e79a8a5..dcae5b86b 100644
+--- a/source/kernel/cell/ReactiveCell.jl
++++ b/source/kernel/cell/ReactiveCell.jl
+@@ -845,7 +845,11 @@ end
+ function _register_dependent!(@nospecialize(c::ReactiveCell),
+                               @nospecialize(observer::ReactiveCell))
+     ds = _get_dependents!(c)
+-    length(ds) + 1 > 2 * Int(c.swept_length) + _SWEEP_MINIMUM && _sweep_dependents!(c, ds)
++    limit = 2 * Int(c.swept_length) + _SWEEP_MINIMUM
++    if length(ds) >= limit
++        # The entries of collected readers go before the list grows.
++        _sweep_dependents!(c, ds)
++    end
+     push!(ds, WeakRef(observer))
+     return length(ds)
+ end
