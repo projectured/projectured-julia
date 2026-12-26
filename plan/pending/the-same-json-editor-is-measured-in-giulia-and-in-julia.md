@@ -251,6 +251,11 @@ processor 13 in 9 rounds on 2026-12-26, while the other sessions worked:
 
 So the job of the times takes both threads of each of its cores, and uses one of them. Without that, the command refuses to measure times.
 
+**A proposal for `bounded-run`, not decided.** The tool gives a job the first free processors from 8 to 31, and it does not know which two share a core. Example: one job gets
+processor 9, and the next job gets 25. Both run on the same core, and each one makes the other slower, as the table shows. An option `--whole-cores` could give a job
+both threads of each core: `--cores 2 --whole-cores` gives 9, 25, 10 and 26. The jobs without this option stay as they are. The tool belongs to all sessions, so this change
+needs the word of the user. Until then, the variable `BOUNDED_RUN_CORE_POOL` of the tool names the processors: `BOUNDED_RUN_CORE_POOL=9,25,10,26 bounded-run start … --cores 4`.
+
 **The base image of Julia.** The package builder first makes a base image of Julia, which needs about 5 of the 6 minutes of a build. It depends on the version of Julia and
 not on the program, and the builder keeps it. So a build has two rows: from nothing, and with this image. The control and the build after an edit have only the second one.
 
