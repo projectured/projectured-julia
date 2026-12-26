@@ -370,13 +370,25 @@ wheel and 26 new sizes. Each input goes through the queue of SDL, as from a real
 place of the whole document, and the next inputs then test very little. The tests compare one number of all documents and pictures of the run:
 
 - `test_first_picture`: the document and the picture of a window without inputs.
-- `test_window_inputs`: the documents after each input and the pictures after each fifth input. In Julia, the run has 112 different documents and 166 different pictures.
+- `test_window_inputs`: the documents after each input and the pictures after each fifth input, for the first 50 inputs, because Giulia gives a test 1 s of the processor.
+- The executable takes all 1,000 inputs and writes 1,040 lines, one for each input and one for each window. In Julia, the run has 112 different documents and 166 different pictures.
+
+[json-window-tests.jl](../../tool/converter/rule/json-window-tests.jl) runs the two tests and the executable in both languages.
 
 **In Julia**, two runs give the same numbers, and so does a run that loads the packages from their source.
 
 **Only the methods that run.** The names in the program reach 18,906 definitions, and one answer of Giulia for them needs more than 4 minutes. So
 the part has a list of the 4,311 methods that the two tests run in Julia ([JsonWindowMethods.txt](../../tool/converter/rule/JsonWindowMethods.txt)). Each other method
 keeps its head, and its body only stops with its name. Giulia then checks 4,364 definitions. This is a decision of the assistant.
+
+**New rules of the converter.** [The guide](../../documentation/guide/converter-guide.md) has each of them in its table:
+
+- A list with calls of two different structs is `collect_shared((a, b))`, and `narrow_list` gives a list the nearest type above its values.
+- A struct of the program that `iterate` takes gets a method of `collect`.
+- A dictionary whose keys or values have the open type `Tuple` or `NamedTuple` has `Any` in this place.
+- `Ref{Any}()` starts with `nothing`.
+- `write(io, value)` with a variable is `write_open_value(io, value)`, because a `Char` has no method of `write`.
+- `get(7, 1, nothing)` has a method for a number, as in Julia. The editor asks `hasmethod(get, …)`, so without this method a reference had no place.
 
 **Faults of the editor.** 7 of 10 start numbers for the random inputs reach a `SelectionMismatchException` in Julia, in each case after a selection with Shift. The inputs of the
 tests reach none of them, and this plan repairs none:

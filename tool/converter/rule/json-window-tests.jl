@@ -1,6 +1,6 @@
 # Tests the JSON editor in its window, and the same editor as an executable.
 #
-#     julia --startup-file=no --project=environment/all tool/converter/rule/json-window-tests.jl [<giulia> [<folder>]]
+#     julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl [<giulia> [<folder>]]
 #
 # Without <giulia>, the tests of the program run in Julia only. With it, they also run in Giulia. Then Giulia builds the executable
 # `bin/json-window`, which finds its fonts in `share/projectured/font` beside its folder. The executable gets the 1,000 inputs of

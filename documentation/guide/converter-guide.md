@@ -204,7 +204,7 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `the name of a field needs a value of an exact type` | `getproperty(value, name::Symbol)`, and the same for `getfield`, `hasfield` and `setproperty!`. |
 | `the count of a new array needs a value of an exact type` | `Vector{Any}(undef, Int[count][1])`. |
 | `Tint() needs the keyword red`, for the call of a constructor with a list, such as `Tint(parts..., 1.0)` | A call for each count of values that a method of `Tint` in Julia takes, such as `Tint(list[1], list[2], 1.0)` when the list has two values. Another count stops with an error, but it is no `MethodError`. |
-| `there is no write(IOBuffer, Char)` | `write_open_value(io, letter)`, whose methods write a character as a text, and each other value as `write` does. |
+| `there is no write(IOBuffer, Char)` | `write_open_value(io, letter)`, whose methods write a character as a text, and each other value as `write` does. A variable gets this call without the question. |
 | `this array needs Tuple{Int,Int}, band gives Tuple{Any,Any}` | `push!(list, band::Tuple{Int,Int})`, with the type and the variable of the message. A tuple in the code also gets the type. |
 | `only the run knows whether Move(Tuple{Any,Any}) fits Move(Tuple{Int,Int})` | `Move((x, y)::Tuple{Int,Int})`, because all methods for this count of values have this type there. |
 | `an index needs an array or a text`, in a `@test_throws MethodError` | `open_value(cell)[] = 1`, because the test asks for an exception of the run. |
@@ -502,6 +502,26 @@ julia --startup-file=no --project=environment/all tool/converter/rule/window-pic
 ```
 
 The bytes of the picture and the inputs must be equal in both languages.
+
+### Run the JSON editor in its window
+
+[JsonWindow.jl](../../tool/converter/rule/JsonWindow.jl) opens the JSON example in the smallest window of the editor and gives it 1,000 random
+keys, letters, clicks, turns of the wheel and new sizes. Each input goes through the queue of SDL. The window has the driver `dummy` and the
+renderer in memory, so the run needs no screen. This command runs it in Julia and in Giulia. It takes about 20 minutes and 5 GB:
+
+```bash
+julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia ../json-window-program
+```
+
+- The two tests compare a number of the documents and the pictures. Giulia gives each test 1 s, so they take the first picture and 50 inputs.
+- Then Giulia builds the executable `bin/json-window` in the folder `../json-window-program`. The fonts stand beside it, in `share/projectured/font`.
+- The executable gets all 1,000 inputs. It writes one line for each input and one for each of the 40 windows. A line has the document, and each
+  fifth one also has a number of the picture. Each line must be equal to that of Julia.
+- The executable runs one more time with an empty folder in the place of the fonts of the checkout. So a computer without the checkout finds the
+  fonts too.
+
+The executable opens the libraries of the system, such as `libSDL2-2.0.so.0` and `libSDL2_ttf-2.0.so.0`, by their names. So these libraries must
+be on the other computer.
 
 ### Compare the cells on random graphs
 

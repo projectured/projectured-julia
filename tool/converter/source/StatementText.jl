@@ -311,15 +311,15 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         return write_goal!(c, text, goal)
     end
     # The goal and the place use the value, so it gets a variable when it is no simple one.
-    write_open_value!(item) = (text = write_value!(c, item); item === value && goal !== nothing && !is_simple(value) ? keep_value!(c, text) : text)
+    write_part!(item) = (text = write_value!(c, item); item === value && goal !== nothing && !is_simple(value) ? keep_value!(c, text) : text)
     if head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && find_global(c, target) === nothing
         target.args[2].value in c.names.property_names && add_need!(c, (Base, :setproperty!), 3)
         # Julia computes the object of a field first, and then the value.
-        object, text = write_in_order!(write_open_value!, c, Any[target.args[1], value])
+        object, text = write_in_order!(write_part!, c, Any[target.args[1], value])
         place = string(object, ".", make_plain_name(target.args[2].value))
     else
         # For an element, Julia computes the value first, and then the list and the index.
-        text, place = write_in_order!(write_open_value!, c, Any[value, target])
+        text, place = write_in_order!(write_part!, c, Any[value, target])
     end
     write_line!(c, string(place, " = ", text))
     return write_goal!(c, text, goal)
