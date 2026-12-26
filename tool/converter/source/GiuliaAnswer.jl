@@ -107,6 +107,19 @@ const TRIAL_BRANCH = "trial"
 "The branch of the new store with the library of Giulia and the support functions."
 const LIBRARY_BRANCH = "library"
 
+"""
+The program of the trial branch over all rounds of one server. `number` is the program that Giulia took last, or `nothing`
+before the first one. `other_text` is the text of the branch `start`, as `show` prints it below its first line, which names the program.
+"""
+mutable struct TrialProgram
+    const command::String
+    const start::String
+    const other_text::String
+    number::Union{Int, Nothing}
+end
+
+TrialProgram(command::String, start::String) = TrialProgram(command, start, last(split(read(`$command show $start`, String), '\n'; limit = 2)), nothing)
+
 "Put the library of Giulia into the store. Giulia takes the files of its last commit, so other files in the folder are an error."
 function load_library(command::String, library::GiuliaLibrary)
     isempty(library.folder) && return nothing
@@ -121,15 +134,16 @@ end
 
 function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command::String, folder; stops::Bool = false)
     load_library(command, program.names.library)
+    trial = TrialProgram(command, get_start_branch(program))
     stops && stop_unconverted_methods!(answer, program)
     verdicts = answer.verdicts
     can_send(converted) = !isempty(converted.text) && converted.definition.kind !== :other &&
         !any(reason -> reason.kind === :method_of_abstract_type, keys(converted.reasons))
     accepted = [index for (index, converted) in enumerate(program.definitions) if can_send(converted) && is_accepted(converted)]
-    kept, stand_ins = judge_definitions!(answer, program, accepted, accepted, command; keeps_refused = false, stops)
+    kept, stand_ins = judge_definitions!(answer, program, accepted, accepted, trial; keeps_refused = false, stops)
     stored = store_missing_values!(answer, program, kept, command)
     if !isempty(stored)
-        kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), sort!(union(kept, stored)), command; keeps_refused = false, stops)
+        kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), sort!(union(kept, stored)), trial; keeps_refused = false, stops)
     end
     append!(answer.kept, kept)
     merge!(verdicts, answer.stopping_methods)
@@ -137,7 +151,7 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
     folder === nothing || ask_command(command, ["save", TRIAL_BRANCH, folder])
     good = filter(index -> verdicts[index].outcome in (:accepted, :blocked), kept)
     refused = [index for (index, converted) in enumerate(program.definitions) if can_send(converted) && !is_accepted(converted) && converted.definition.kind === :method]
-    judge_definitions!(answer, program, refused, [good; refused], command; keeps_refused = true)
+    judge_definitions!(answer, program, refused, [good; refused], trial; keeps_refused = true)
     names = unique(reason.detail for converted in program.definitions for reason in keys(converted.reasons) if is_function_reason(reason))
     union!(answer.missing_functions, find_missing_functions(program, sort!(names), command))
     return nothing
@@ -187,7 +201,7 @@ refused definition that needs such a changed one, also through others, waits for
 With `stops`, a refused method gets a body that only stops, and an error about a definition that is not there refuses a method too.
 From the round after `WAITING_ROUNDS` no definition waits, so the rounds end.
 """
-function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, command::String; keeps_refused::Bool, stops::Bool = false)
+function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, trial::TrialProgram; keeps_refused::Bool, stops::Bool = false)
     judged = Set(judged); verdicts = result.verdicts
     indices = keep_last_slots(program, indices)
     for round in 1:40
@@ -195,7 +209,7 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         missing_names = find_missing_type_names(program, indices, stand_ins)
         sent = filter(index -> !(program.definitions[index].thing in stand_ins) && !tests_missing_type(program.definitions[index], missing_names), indices)
         text, places = join_texts(program, sent, stand_ins)
-        answer = send_text(command, text, get_start_branch(program))
+        answer = send_program!(trial, text)
         haskey(answer, "errors") || error("Giulia refuses the program: ", first(string(answer), 1000))
         is_missing(message) = misses_definition(program, message)
         messages = find_errors!(is_missing, result.lost, program, sent, places, answer["errors"])
@@ -492,6 +506,21 @@ function send_text(command::String, text::String, start::String)
     ask_command(command, ["delete-branch", TRIAL_BRANCH])
     number = ask_command(command, ["branch", TRIAL_BRANCH, start])["program"]
     return ask_command(command, ["set", TRIAL_BRANCH, "--from", string(number), "--all"]; input = text)
+end
+
+"""
+Give the definitions of a program to Giulia as [`send_text`](@ref) does, and return its answer. After the first program, the
+text is the next form of the whole branch: Giulia finds the definitions that differ, and checks only these and what they
+change. So a round costs about as much as its changes, and the store does not keep a whole program for each round. The
+text of the branch `start` stands behind the definitions, so the lines of the answer do not move. An error in it is no
+verdict about a definition.
+"""
+function send_program!(trial::TrialProgram, text::String)
+    answer = trial.number === nothing ? send_text(trial.command, text, trial.start) :
+        ask_command(trial.command, ["set", TRIAL_BRANCH, "--from", string(trial.number), "--whole", "--all"]; input = string(text, "\n", trial.other_text))
+    haskey(answer, "program") ? (trial.number = answer["program"]) :
+        foreach(entry -> get(entry, "line", 0) <= count('\n', text) || error("Giulia refuses the text of the branch `", trial.start, "`: ", entry["message"]), get(answer, "errors", ()))
+    return answer
 end
 
 """

@@ -29,24 +29,14 @@ function parse_integer(text::AbstractString)::Int
     return parse(Int, string(text))
 end
 
-# `getfield(value, 1)`: the field with this place. Giulia finds a field by its name.
+# `getfield(value, 1)`: the field with this place.
 function get_field_at(value, place::Int)::Any
-    name = fieldnames(typeof(value))[place]
-    name isa Symbol || error("a value without names has no field with the place $(place)")
-    return getfield(value, name)
+    return getfield(value, place)
 end
 
 # `isdefined(value, 1)`: whether the field with this place has a value.
 function is_field_defined_at(value, place::Int)::Bool
-    names = fieldnames(typeof(value))
-    if place < 1 || place > length(names)
-        return false
-    end
-    name = names[place]
-    if name isa Symbol
-        return isdefined(value, name)
-    end
-    return true
+    return isdefined(value, place)
 end
 
 # `Base.issingletontype(typeof(value))`: whether the type of the value has only this one value, as

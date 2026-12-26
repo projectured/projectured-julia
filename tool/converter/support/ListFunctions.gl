@@ -65,6 +65,11 @@ function collect(::Type{T}, items::I)::Vector{T} where {T, I}
     return list
 end
 
+# Each other value that a `for` takes, such as a struct with its own `iterate`: the list has the type that `eltype` gives.
+function collect(items::I) where {I}
+    return collect(eltype(I), items)
+end
+
 # A list of pairs with wider types. Julia converts each pair, and here a new pair takes the two values.
 function collect(::Type{Pair{A, B}}, items::I)::Vector{Pair{A, B}} where {A, B, I}
     list = Pair{A,B}[]
