@@ -464,10 +464,25 @@ not in the text. The mistake is a call with a wrong argument, and the rounds are
   gives no error in Julia.
 
 **Cycle B: four agents at the same time** with 16 processors together, each with another one of the four changes. Its numbers are the time until the last one is done, the largest memory and the
-disk. In Julia each agent has its own place. In Giulia all four work in one store.
+disk. In Julia each agent has its own place. In Giulia all four work in one store, because this is its normal use. So one agent can find an answer that the other one stored. Julia has nothing that is the same.
 
-The row of Giulia also shows the size of the store and of its file `store.sqlite-wal`, before the cycle and after it. Four clients that edit with no pause made this file grow to 6.7 GB beside
-1.4 GB of data, and `giulia collect` then needed more than 200 s (fault 171 of Giulia, the cause is not proven). Agents make pauses between their edits, so a small file is expected.
+Only two of the four changes have texts. So the first run has **two agents with 8 processors together**, which is again 4 for each agent. One run on 2026-12-26 at 07:19, 16 GB, Giulia 72a6dff01:
+
+| Row | Giulia | Julia |
+|---|---|---|
+| **until the last agent is done** | **16.0 s** | **65.1 s** |
+| processor time of both | 30.0 s | 201 s |
+| `selection`: alone, and beside the other one | 10.2 s, 12.9 s | 54.4 s, 54.1 s |
+| `cell`: alone, and beside the other one | 13.0 s, 13.4 s | 63.9 s, 63.1 s |
+| the largest memory of all processes | 3,849 MB | 2,123 MB |
+| the disk | the store grows from 566 MB to 746 MB | 70 MB for both places |
+| the file `store.sqlite-wal`, before and after | 299 MB, 408 MB | |
+
+The 16.0 s have more in them than the longer cycle: the merge of each agent into `main`, and a run of the tests of `main` before the work. After both merges, all 131 tests pass in `main`.
+A compile of one agent in Julia uses about 1.8 processors, so two agents do not disturb each other there.
+
+The file `store.sqlite-wal` stays small here. Four clients that edit with no pause made this file grow to 6.7 GB beside 1.4 GB of data, and `giulia collect` then needed more than 200 s (fault 171 of
+Giulia, the cause is not proven).
 
 **The order of the rows of Giulia.** The row "the whole program from nothing" is measured last, because two repairs of the first `set` come in the same night. Each number has the commit of
 Giulia beside it.
