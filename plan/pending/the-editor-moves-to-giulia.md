@@ -10,7 +10,8 @@
 > that the daily run reports only the JSON editor for now, so the seven days start again. They start with the first run that has the repair for Julia 1.13 (section 23). Since
 > 2026-12-22 the converted program starts with the library of Giulia (section 16). Section 17 has the language of 2026-12-23, with which
 > Giulia accepts 32.5 % of the methods. Sections 18 to 20 have the work of 2026-12-24. With the types with parameters, Giulia accepts 43.5 % of the methods. Section 24 counts
-> what stops the whole editor, by cause, and proposes an order of the work. Section 25 has the same table for the 805 test sets of the kernel. 356 of them pass in Giulia. It has an open question for the owner about the code of an agent.
+> what stops the whole editor, by cause, and proposes an order of the work. Section 25 has the same table for the 805 test sets of the kernel. 356 of them pass in Giulia. On the same day the owner decided that an agent in the editor writes code of Giulia. Where this code
+> runs is an open question.
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
 plan names three plans that are there, in `plan/pending/` and `plan/done/` (state of 2026-12-22):
@@ -2138,10 +2139,10 @@ All 805 pass in Julia, and no round lost a test.
 | 2 | a known difference: a gesture table is a new list at each use, and the test asks for the same list with `===` |
 | 54 | **not needed in Giulia:** they call the functions that only the expansion of a macro runs. 27 call the parser of the reference macros or the rules of `@reference_rules`, which no code of the editor uses. The other 27 call the plan of a cell struct. One of the 54 is the test that passes for a wrong reason |
 | 11 | **not needed in Giulia:** the checkers of the layers and of the source files, and the runner of the test suites. Giulia has neither source files nor modules |
-| 76 | wait for the open question below: they call the tool layer |
+| 76 | **stay tests of Julia:** they call the tool layer, which gets a form of its own in Giulia (decided below) |
 | 306 | wait for a form of the converter, of the library or of the language |
 
-**So the goal of the kernel is 740 test sets, and 356 of them pass.** The two groups that Giulia does not need are a decision of the assistant, not of the owner. The coordinator of Giulia agreed. The assistant looked only at the tests
+**So the goal of the kernel is 664 test sets, and 356 of them pass.** To these come the tests of the functions that both forms of the tool layer must have. The two groups that Giulia does not need are a decision of the assistant, not of the owner. The coordinator of Giulia agreed. The assistant looked only at the tests
 that do not pass, so a few of the 356 can also be tests of a macro.
 
 ### The causes
@@ -2190,9 +2191,7 @@ that do not pass, so a few of the 356 can also be tests of a macro.
 - About 240 of the test sets have no text yet, or Giulia refuses their text. Nothing ran for them, and their causes come from the converter, from the first message of Giulia and from the calls in Julia.
 - `copy_fields_by_kind` is only in the program of Giulia. Julia can not record its calls, so 5 test sets have this cause from the run in Giulia alone.
 
-### Open question for the owner: what does an agent write in the editor that runs in Giulia?
-
-The owner did not answer this question yet.
+### Decided: the agent writes code of Giulia
 
 The editor has a tool for its assistant, `execute_julia_code`. An agent writes Julia code as a text, and the editor runs it in its own process:
 
@@ -2207,24 +2206,35 @@ execute_julia_code!(set, editor, "f(x) = x + 3\nf(1)")
 In Julia the three calls give `"10\n"`, `"11\n"` and `"4\n"`. The process compiles each text while it runs, and it keeps `total` and `f` for the next call. A second group of tools gives an agent the names, the
 documentation and the methods of the modules, so it knows what it can write.
 
-A program of Giulia can not compile a text in its own run. Its server can: `giulia evaluate <instance> <code>` runs code in a process that keeps its variables. A definition such as `f` does not go there. It goes into the
-program with `giulia set`, and then the process takes the new program.
+The assistant asked whether an agent writes code of Giulia, Julia code by the converter, or no code but the name of a function with its arguments. The owner answered on 2026-12-26: "yes, the agent writes code of Giulia. But I'm
+not sure about where it should run. If it runs in the server then another process needs to be started, if it runs in the editor, it either needs a compiler in it or an interpreter. I'm not sure what's the difficulty with these.
+The performance would be ok in both because these texts are not long or complicated usually".
 
-**The question is what the agent sees: Julia code, code of Giulia, or no code.**
+So the other two ways fall away. **The 76 test sets of the tool layer stay tests of Julia.** The tool layer has two forms, one for each language, behind the same functions. A small list of functions that both languages must have, such
+as "run a text", "find a name" and "give the documentation of a name", gets tests in both languages. Nobody wrote this list yet.
 
-| Way | What the agent writes | What it needs | What it costs |
-|---|---|---|---|
-| A. Code of Giulia, by the server | the same three texts, and `f` as an edit of the program | the editor runs as an instance with a window (steps 4 and 5 of the plan of Giulia about copies of a live program), and its tool sends the text to the server | the implementation of the tool layer has two forms, one for each language, behind the same functions |
-| B. Julia code, by the converter | Julia code as today | the converter and a Julia process beside each editor | time for each call (I did not measure it), and refusals about forms that the agent can not know; the editor would need Julia for ever |
-| C. No code | the name of a declared function and its arguments as data | a call of a function by its name, which selects in the run | the agent has no loop and no variable; one task needs many calls |
+### Open question for the owner: where does the code of the agent run?
 
-**The recommendation of the assistant is A.** The code of Giulia is almost Julia, so an agent learns little that is new. The server already checks each text before it runs, keeps the variables, and gives the names, the
-documentation and the uses of a program. So the editor needs no second compiler and no second search. The way B is the worst one: it joins the errors of two languages.
+In each way the code itself runs in the process of the editor, because it reads and changes the documents there. The question is what compiles or interprets the text. All of this section is a proposal.
 
-A does not need all its parts at once. The first editor in Giulia can answer "this editor runs no code yet", as it does today for an empty text. Then nobody waits for the window of an instance.
+| Way | What exists | The difficulties |
+|---|---|---|
+| 1. The server compiles, and the editor runs the code | `giulia evaluate` does this for an instance | a server and the store must run beside the editor; the editor must not wait for itself; a definition goes another way than an expression |
+| 2. The compiler is in the editor | nothing | LLVM of about 140 MB and the whole program are in the process of the editor; a fault of the compiler ends the editor |
+| 3. An interpreter is in the editor | nothing | it is a second way to run the language, so each new form of the language needs both; it needs the reader and the checker of the compiler too; an executable has only the methods that its values can reach |
 
-**What each answer changes now:** the tests of the tool layer stay tests of Julia in all three ways. For A the assistant writes a small list of functions that both languages must have, such as "run a text", "find a name" and
-"give the documentation of a name", and the tests of that list run in both languages.
+**The editor must not wait for itself.** Now a person can type code into the assistant, and `evaluate_operation` runs it at once, on the task that owns the documents. With way 1 the editor asks the server, and the server sends the
+compiled code back to the same process. If that task waits for the answer, nobody takes the code. So the tool sends its text, the loop of the editor goes on, and the answer comes later as an event. `AgentLoop.jl` already has a
+form for this: a tool can answer a task.
+
+**A definition goes another way.** A request of an instance holds no definition. `total = 0` and `f = (x::Int) -> x + 3` are a request. `f(x) = x + 3` goes into the program with `giulia set`, and then `giulia update` gives it to the
+process. So a definition of an agent changes the program for every user of the branch, and it needs a branch of the agent. In Julia it changes only a module of the tool.
+
+**An interpreter is not as small as it looks.** Giulia finds the type of each expression and selects most methods before the run. So an interpreter needs the reader and the checker of the compiler, and the types of the whole program as
+data. Only the part that makes machine code falls away. The checker is the part that can also refuse a wrong text before it runs.
+
+**The recommendation of the coordinator of Giulia and of the assistant is way 1 now,** and a design of way 3 later, for an editor that a person starts without a server. The tool layer has one function for "run this text". So the way
+behind it can change, and the agent sees no difference. The first editor in Giulia can answer "this editor runs no code yet".
 
 ### What comes next
 
