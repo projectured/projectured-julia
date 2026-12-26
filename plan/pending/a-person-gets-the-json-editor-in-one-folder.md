@@ -1,7 +1,12 @@
 # A person gets the JSON editor in one folder
 
-> **Status (2026-12-26): a proposal of the assistant.** The user ordered this plan on 2026-12-26 at 15:23: "Make the small plan for an executable with it's dependencies then." The user decided the folder of decision 1 and the
-> folder `lib` of decision 2 on the same day at 17:31. The other decisions in section 4 are proposals. No step is complete.
+> **Status (2026-12-26): step 1 is complete on the branch `json-editor-package`, and step 3 is in work there.** The user ordered this plan on 2026-12-26 at 15:23: "Make the small plan for an executable with it's dependencies then."
+> The user decided six decisions of section 4 on the same day:
+>
+> - at 17:31, decisions 1 and 2, with the words "I agree with the design decisions with your recommendations"
+> - at 18:31, decisions 4, 6, 8 and 9, with the words "Yes to all"
+>
+> Decisions 3, 5 and 7 are decisions of the assistant.
 
 ## 1. The problem
 
@@ -54,31 +59,38 @@ The sizes of the parts are measured on 2026-12-26 and the sum is calculated. For
 
 ## 4. The decisions
 
-| | Proposal | Why | Rejected |
+| | Decision | Why | Rejected |
 |---|---|---|---|
 | 1 | The result is a folder, and `tar` makes one archive of it. | Each part is a normal file. A person can put another version of a library there, which the licences of libiconv and libasound ask for. | *One file that holds all libraries:* it needs code of its own to load them from memory. It can come later, with the same list of files. |
 | 2 | The executable looks for its libraries first in `../lib` beside itself, and then in the system. The linker of the run process writes this into the file with one option, `-rpath` with `$ORIGIN/../lib`, and with `--disable-new-dtags`. Without the second part, the entry does not hold for the libraries that a library in `lib` needs. | Linux has this rule already, so Giulia needs no new code. An executable without a folder `lib` works as today. | *A start script that sets `LD_LIBRARY_PATH`:* each program that the editor starts gets the variable too. *A tool that changes the finished file:* it moves the end of the file, where the program of Giulia lies. |
 | 3 | The build tool of the editor copies the libraries, not `giulia build`. | Only the tool knows which package files are the right ones and where their licence texts are. | *An option of `giulia build`:* Giulia can not know if a library of the system or of a package is the right one. It becomes useful when a second program needs it. |
 | 4 | All 16 files come along, also those of X11. | The program then has the same files as in the tests and in the measures of Julia, and the check can use a system that has only the C library. | *X11 from the system:* most desktops have it, but the versions differ from those of the tests. |
 | 5 | The C library and the graphics driver come from the system. | The driver belongs to the hardware, and two C libraries in one process do not work. | |
-| 6 | The start for a person is the loop of the real editor: `run_json_editor` opens the window and calls `run_editor!(editor)`. | Without the option `mcp`, this loop starts no server. The editor in Giulia then waits, draws and ends exactly as the editor in Julia, and no second loop exists. | *A small loop of its own,* about 15 lines: it must repeat the wait, the timers of the gestures and the end. It is the way back when Giulia refuses a part of the real loop. One trial shows this. |
+| 6 | The start for a person is the loop of the real editor: `run_json_editor` opens the window and calls `run_editor!(editor)`. | Without the option `mcp`, this loop starts no server. The editor in Giulia then waits, draws and ends exactly as the editor in Julia, and no second loop exists. | *A small loop of its own,* about 15 lines: it must repeat the wait, the timers of the gestures and the end. It was the way back in case Giulia refuses a part of the real loop. A trial on 2026-12-26 showed that Giulia accepts all of it. |
 | 7 | The licence texts lie in `share/licenses/`, one folder for each part, with an index. | Each licence asks for its text in each copy. The binary of the editor in Julia does the same. | |
 | 8 | After a fault, the editor records the fault and goes on, with `FaultPolicy()`. | The editor that a person starts in Julia does the same. 518 methods of the program only stop, so a person can meet one, and must not lose the edits then. The policy goes into `open_json_window` as a parameter. If only `run_editor!` got it, the loop would drop the first print and print again. | *End at the first fault,* as the tests do: right for a test, because it hides nothing. |
 | 9 | The program reads the scale of the screen from `Xft.dpi`, by libX11. | Without it, the window and its text are probably half as large as in Julia on a screen with a scale of 200 %. Julia starts the program `xrdb` for this, and libX11 gives the same text without a second program. | *A limit in section 6.* |
 
-Decision 4 of the Giulia plan "a program becomes an executable" stays: an executable uses the libraries of the system. The proposal 2 only adds one folder that it asks before.
+Decision 4 of the Giulia plan "a program becomes an executable" stays: an executable uses the libraries of the system. Decision 2 only adds one folder that it asks before.
 
 ## 5. The steps
 
-- [ ] **Step 1: the start for a person.** The window program gets the function `run_json_editor(Vector{String})`, which opens one window and runs the loop of the editor. It also gets the methods that only stop now and that a real window
+- [x] **Step 1: the start for a person.** The window program gets the function `run_json_editor(Vector{String})`, which opens one window and runs the loop of the editor. It also gets the methods that only stop now and that a real window
   calls: the close of the window and the end of the loop, a new place and a new size of the window, two wheel steps in one frame, and the record of a fault. *Check:* with the driver `dummy`, the test puts keys, clicks, a move, a new size and
   a close of the window into the queue of SDL. The document and the picture are equal to those of Julia, and the program ends with 0. After a fault in an operation or in a reader, the message is in the output of the program, and the next key works. The converter leaves out the lines of the log, so one replacement of `_report_on_console` writes this message.
+
+  *Results of 2026-12-26:*
+  - Giulia accepts the loop of the real editor. Three sessions in this loop give the same 27 lines in both languages: keys, clicks, two steps of the wheel in one frame, a new place, a new size, the focus, two faults, a close, and an end of the program.
+  - The message of a fault is the one that the log of Julia has. A known difference: for a call without a method and for a field that does not exist, Giulia writes only the first line of the message, without the hint of Julia. Nobody works on it now. 10 other common errors have the same text.
+  - While no input comes, the program in Giulia uses 2.2 % of one processor, and the editor in Julia 2.3 %, in a rough measure of 20 s. The first text of this plan asked for less than 1 %. This is not possible while the editor draws 30 pictures in a second (section 6).
+  - The full test passes with the pinned Giulia 1633555c4: the four tests, the sessions, the start, all 4,052 events and all 1,000 inputs. The check without the fonts of the checkout ran by hand, because `bwrap` does not work inside `julia-worktree run`.
+  - The list of the methods that run has 64 more methods: 4,460 in place of 4,396 lines.
 - [ ] **Step 2: one option in Giulia.** The run process of the executables gets the folder `../lib`. *Check:* a test builds a program with a small library in C and puts it into `lib`. The program finds it, also after a move of the whole folder,
   and finds the library of the system when `lib` is empty. *This step is a land in the Giulia repository.* Built on 2026-12-26 on the branch `libraries-beside-executable` of Giulia, not landed: the size of an executable is the same, and its start needs 1.1 % more instructions. The folder `lib` comes before `LD_LIBRARY_PATH`.
 - [ ] **Step 3: the folder and the archive.** One command builds the folder of section 2. It reads the needed names from the files, copies each one, removes the names for a debugger, and copies the fonts, the tables of X11 and the licence texts.
   It stops with an error when a needed file or a licence text is missing. Before the first call of SDL, the program sets `XLOCALEDIR` and `XCURSOR_PATH` when they are not set, as the SDL package does in Julia. Without the second one, the pointer has a wrong size. *Check:* a container that has only the C library and the folder runs all 4,052 keys and clicks, and the lines are equal
   to Julia. The test at GitHub makes the same check.
-- [ ] **Step 4: a real window.** Two methods that only an X11 window calls, `_get_x11_window_id` and `_scale_to_mask`, come into the program, and the program reads the scale of the screen. The test at GitHub starts the program in a virtual X11 screen, sends keys and clicks, and compares the title and the picture. While no input comes, the program uses less than 1 % of one processor. Then the user starts the archive on a real desktop. *This last part needs
+- [ ] **Step 4: a real window.** Two methods that only an X11 window calls, `_get_x11_window_id` and `_scale_to_mask`, come into the program, and the program reads the scale of the screen. The test at GitHub starts the program in a virtual X11 screen, sends keys and clicks, and compares the title and the picture. While no input comes, the program uses not more of a processor than the editor in Julia. The report gives both numbers. Then the user starts the archive on a real desktop. *This last part needs
   the word of the user.*
 
 Steps 1 and 2 do not depend on each other. After step 3, the measures of
@@ -91,6 +103,7 @@ Steps 1 and 2 do not depend on each other. After step 3, the measures of
 - **A document that is longer than the window.** The window has no scroll bar, so the end of the document is not visible.
 - **The list of the faults on the screen.** When the print fails many times, the editor in Julia shows this list. The program keeps the last good picture, which is the default of the kernel.
 - **Fewer fonts and a smaller SDL2.** The fonts are the largest part, 14.3 MB. An SDL2 of our own without sound saves about 2.6 MB. Both can come later and change no decision.
+- **Fewer pictures while no input comes.** The caret blinks about two times in a second, but the window draws 30 pictures in a second, in Julia and in Giulia. Even a text without a caret reads the clock, at [TextToGraphics.jl:427](../../source/platform/text/TextToGraphics.jl#L427). This is a change of the editor in Julia, and it helps both. The user decides about it.
 - **Windows, macOS and other processors.** Giulia runs only on Linux with an x86-64 processor.
 - **Packages for a system,** such as those of Ubuntu, and a public release. A release needs its own word of the user.
 - **The way without Julia.** The libraries come from the package files of Julia. When the editor needs no Julia any more, another source must give them.

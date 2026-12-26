@@ -13,11 +13,16 @@ module JsonWindow
 
 using ProjecturedJSON.JsonModule: JsonArray, JsonBool, JsonInsertion, JsonNull, JsonNumber, JsonObject, JsonObjectEntry, JsonString
 using ProjecturedKernel.BackendModule: quit_backend!, wait_for_input
+using ProjecturedKernel.ClockModule: get_clock_time
 using ProjecturedKernel.DocumentModule: get_wrapped_document
-using ProjecturedKernel.EditorModule: Editor, build_editor, run_measured_frame!
-using ProjecturedKernel.EventModule: MouseMove, WindowInput
+using ProjecturedKernel.EditorModule: Editor, build_editor, post_operation!, run_editor!, run_measured_frame!
+using ProjecturedKernel.EventModule: Event, MouseMove, WindowInput
+using ProjecturedKernel.FaultModule: FaultPolicy, make_fault_record, make_strict_fault_policy
+using ProjecturedKernel.FeedModule: FeedModule, Feed
+using ProjecturedKernel.OperationModule: OperationModule, Operation
 using ProjecturedKernel.ReferenceModule: AFieldReferenceStep, ARangeReferenceStep, ReferenceStep, get_reference_steps
 using ProjecturedKernel.SelectionModule: get_stored_selection
+using ProjecturedPlatform.GraphicsModule: GraphicsModule
 using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources, _get_held_mouse_buttons, _has_queued_event
 using SimpleDirectMediaLayer.LibSDL2
 
@@ -27,12 +32,26 @@ include(joinpath(EXAMPLE_FOLDER, "JsonProjectionExample.jl"))
 
 # ── the editor ──
 
-"The JSON example in a window of 800 x 600 pixels. Each wrapper that is on by default is off, but not the one of the window."
-function open_json_window()
-    return build_editor(make_json_document_example(), make_json_projection_example(); backend = SdlBackend(), window = (; title = "JSON", width = 800, height = 600),
+"""
+The JSON example in a window of 800 x 600 pixels. Each wrapper that is on by default is off, but not the one of the window. `feeds` are those of a
+session, and `fault_policy` says what a fault does: the editor of a test ends at the first one, and the editor of a person goes on.
+"""
+function open_json_window(; feeds::Vector{Feed} = Feed[], fault_policy::FaultPolicy = make_strict_fault_policy())
+    return build_editor(make_json_document_example(), make_json_projection_example(); backend = SdlBackend(), feeds = feeds, fault_policy = fault_policy,
+        window = (; title = "JSON", width = 800, height = 600),
         agent_event = false, appearance = false, context_menu = false, document_release = false, evaluator = false, explorer = false, focus_cycling = false,
         open_files = false, os_clipboard = false, settings = false, system_process = false, tabs = false, task = false, terminal_programs = false,
         tooltip = false, workspace_files = false)
+end
+
+"""
+The start of the program. Without an argument, it opens one window for a person and runs the loop of the editor until the person closes the window.
+After a fault, the editor writes its message and goes on. With arguments, the program writes the texts of [`print_json_windows`](@ref) for a check.
+"""
+function run_json_editor(arguments::Vector{String})
+    isempty(arguments) || return print_json_windows(arguments)
+    run_editor!(open_json_window(; fault_policy = FaultPolicy()))
+    return 0
 end
 
 """
@@ -116,10 +135,14 @@ function push_move(window::UInt32, x::Int, y::Int, held_buttons::Int)
     return push_event(SDL_MouseMotionEvent(UInt32(SDL_MOUSEMOTION), 0, window, 0, held_buttons, x, y, 0, 0))
 end
 
+push_wheel(window::UInt32, steps::Int) = push_event(SDL_MouseWheelEvent(UInt32(SDL_MOUSEWHEEL), 0, window, 0, 0, steps, 0, 0.0f0, Cfloat(steps)))
+
 function push_key(window::UInt32, is_down::Bool, code::Int, modifiers::Int)
     type = is_down ? SDL_KEYDOWN : SDL_KEYUP
     return push_event(SDL_KeyboardEvent(UInt32(type), 0, window, is_down, 0, 0, 0, SDL_Keysym(SDL_SCANCODE_UNKNOWN, Int32(code), UInt16(modifiers), 0)))
 end
+
+push_end() = push_event(SDL_QuitEvent(UInt32(SDL_QUIT), 0))
 
 "SDL gives a letter as its bytes in UTF-8, at most four, and a zero after them. A byte is a `Cchar` there, which has a sign."
 function push_letter(window::UInt32, letter::Int)
@@ -134,11 +157,14 @@ Give the window the input of one line. The codes, the modifiers and the buttons 
 - `click <x> <y>` and `key <code> <modifiers>` go down and up
 - `down <x> <y> <button> <clicks>`, `up <x> <y> <button> <clicks>` and `move <x> <y> <held buttons>` are the parts of another click or of a drag
 - `press <code> <modifiers>` and `release <code> <modifiers>` are the parts of a key, for a click with a modifier
-- `letter <number>`, `wheel <steps> <x> <y>` and `size <width> <height>`
+- `letter <number>`, `wheel <steps> <x> <y>` and `size <width> <height>`, and `turn <steps>` for a wheel where the mouse is
+- `place <x> <y>` puts the window at another place, and `window <number> <first> <second>` is an event of the window itself, such as its close
+- `quit` ends the program
 """
 function push_input_line(editor::Editor, line::String)
     words = split(line, ' ')
     kind = words[1]
+    kind == "quit" && return push_end()
     numbers = [parse(Int, words[place]) for place in 2:length(words)]
     window = only(values(editor.backend.windows))::SdlWindowResources
     kind in ("click", "down", "up", "move") && put_mouse(window, numbers[1], numbers[2])
@@ -153,9 +179,15 @@ function push_input_line(editor::Editor, line::String)
     elseif kind == "wheel"
         put_mouse(window, numbers[2], numbers[3])
         push_move(window.sdl_id, numbers[2], numbers[3], 0)
-        push_event(SDL_MouseWheelEvent(UInt32(SDL_MOUSEWHEEL), 0, window.sdl_id, 0, 0, numbers[1], 0, 0.0f0, Cfloat(numbers[1])))
+        push_wheel(window.sdl_id, numbers[1])
+    elseif kind == "turn"
+        push_wheel(window.sdl_id, numbers[1])
     elseif kind == "size"
         SDL_SetWindowSize(window.win, numbers[1], numbers[2])
+    elseif kind == "place"
+        SDL_SetWindowPosition(window.win, numbers[1], numbers[2])
+    elseif kind == "window"
+        push_event(SDL_WindowEvent(UInt32(SDL_WINDOWEVENT), 0, window.sdl_id, numbers[1], 0, 0, 0, numbers[2], numbers[3]))
     elseif kind == "move"
         push_move(window.sdl_id, numbers[1], numbers[2], numbers[3])
     elseif kind == "press" || kind == "release"
@@ -247,10 +279,15 @@ function run_json_windows(count::Int)
 end
 
 """
-The start of the executable: write texts, one on each line. With one argument, the count of the inputs, they are those of `run_json_windows`.
-With two arguments, the first event and the step, they are those of `run_json_events`. A person can compare the output with that of Julia.
+Write texts, one on each line. With one argument, the count of the inputs, they are those of `run_json_windows`. With two arguments, the first event
+and the step, they are those of `run_json_events`. With the argument `session`, they are those of `run_json_sessions`. A person can compare the
+output with that of Julia.
 """
 function print_json_windows(arguments::Vector{String})
+    if arguments == ["session"]
+        run_json_sessions(text -> println(text))
+        return 0
+    end
     numbers = [parse(Int, argument) for argument in arguments]
     if length(numbers) == 1
         foreach(text -> println(text), run_json_windows(numbers[1]))
@@ -277,6 +314,10 @@ function describe_state(editor::Editor, line::String, has_picture::Bool)
     picture = has_picture ? string(compute_check_number(read_window_pixels(editor))) : "-"
     return string(line, " | ", describe_document(find_json_document(editor)), " | ", picture)
 end
+
+"The document, the caret or the selection, and the number of the picture."
+describe_window(editor::Editor) = (document = find_json_document(editor);
+    string(describe_document(document), " | ", describe_caret(document), " | ", compute_check_number(read_window_pixels(editor))))
 
 # ── one event in each window ──
 
@@ -308,10 +349,13 @@ function run_json_event(event::String)
     catch exception
         fault = exception isa ErrorException ? string(" | ", exception.msg) : string(" | ", nameof(typeof(exception)))
     end
-    document = find_json_document(editor)
-    text = string(event, " | ", describe_document(document), " | ", describe_caret(document), " | ", compute_check_number(read_window_pixels(editor)), fault)
+    text = string(event, " | ", describe_window(editor), fault)
     quit_backend!(editor.backend)
     return text
 end
+
+# ── a session in the loop of the editor ──
+
+include("JsonWindowSession.jl")
 
 end # module

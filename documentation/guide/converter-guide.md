@@ -364,7 +364,7 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 
 | In Julia | In the converted text |
 |---|---|
-| `@debug`, `@info`, `@warn`, `@error`, `@logmsg` | Nothing. Giulia has no error output for a program yet, and the report counts these lines. The values in such a line are not computed. |
+| `@debug`, `@info`, `@warn`, `@error`, `@logmsg` | Nothing. Giulia has no error output for a program yet, and the report counts these lines. The values in such a line are not computed. The window program writes the message of a fault to its output, by a replacement. |
 | `Base.generating_output()`, `ccall(:jl_generating_output, Cint, ())` | `false`, and 0 as an `Int32` |
 | `Base.cumulative_compile_time_ns()` and `Base.gc_time_ns()` | 0, because no compiler runs, and Giulia gives a program no time of its search for free memory |
 | `Base.gc_bytes()` | 0, because Giulia gives a program no count of its memory. So a measure of the memory of a program is always 0. |
@@ -529,12 +529,16 @@ renderer in memory, so the run needs no screen. The daily run has this test too.
 12 minutes and 6 GB with 4 cores:
 
 ```bash
-julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia ../json-window-program
+julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia ../json-editor-program
 ```
 
-- The three tests compare a number of the documents and the pictures. Giulia gives each test 1 s, so they take the first picture, 25 inputs and
-  3 events.
-- Then Giulia builds the executable `bin/json-window` in the folder `../json-window-program`. The fonts stand beside it, in `share/projectured/font`.
+- The four tests compare a number of the documents and the pictures. Giulia gives each test 1 s, so they take the first picture, 25 inputs,
+  3 events and the sessions.
+- Then Giulia builds the executable `bin/json-editor` in the folder `../json-editor-program`. The fonts stand beside it, in `share/projectured/font`.
+- The executable runs the three sessions of [JsonWindowSession.jl](../../tool/converter/rule/JsonWindowSession.jl). A session is one window in the
+  loop of the real editor, `run_editor!`, as a person has it: keys, clicks, a new place, a new size, two faults, and a close. The editor goes on
+  after a fault and writes its message, such as `[fault] read in editor: a fault in a reader`.
+- The executable starts without an argument, as for a person. It must open the window and wait.
 - The executable gets all 4,052 events. The line of an event has its inputs, the document, the caret, the number of the picture, and the name of
   the fault when the editor throws one. Each line must be equal to that of Julia, also the name of a fault. An event that differs runs one more
   time alone, because the time between two clicks comes from the clock of the computer.
@@ -543,8 +547,10 @@ julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/conve
 - The executable runs one more time with an empty folder in the place of the fonts of the checkout. So a computer without the checkout finds the
   fonts too.
 
-With two arguments, the first event and a step, the executable runs a part of the events. For example, `json-window 1 4` runs each fourth one,
-so four processes can share the list, and `json-window 242 5000` runs only the event 242. `JsonWindow.run_json_events` does the same in Julia.
+Without an argument, the executable is the editor for a person: it opens one window with the JSON example, and it ends when the person closes the
+window. With one argument, the count of the inputs, or with `session`, it writes the lines of these checks. With two arguments, the first event and a
+step, it runs a part of the events. For example, `json-editor 1 4` runs each fourth one, so four processes can share the list, and
+`json-editor 242 5000` runs only the event 242. `JsonWindow.run_json_editor` takes the same arguments in Julia.
 
 The last check needs the program `bwrap`, and one `bwrap` does not work inside another one. So the test skips it inside `julia-worktree run`, and the
 summary then has 1 in the column `Broken`. Run this check by hand, outside of `julia-worktree run`. In a worktree, the folder of the fonts is
@@ -554,7 +560,7 @@ summary then has 1 in the column `Broken`. Run this check by hand, outside of `j
 export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
 export LD_LIBRARY_PATH=$(julia --project=environment/all -e 'using SimpleDirectMediaLayer; include("tool/converter/rule/LibraryFolders.jl")
   print(find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[]))')
-program=$(realpath ../json-window-program/bin/json-window); fonts=$(realpath asset/font); empty=$(mktemp -d)
+program=$(realpath ../json-editor-program/bin/json-editor); fonts=$(realpath asset/font); empty=$(mktemp -d)
 bwrap --dev-bind / / --bind $empty $fonts $program 1000 > with-hidden-fonts.txt
 $program 1000 | cmp - with-hidden-fonts.txt && echo "The program finds its own fonts."
 ```
