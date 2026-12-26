@@ -2015,7 +2015,7 @@ The slices `cell`, `event`, `selection`, `intent`, `iomap` and `clock` of the ke
 
 ### Three points for the whole editor in Giulia
 
-**1. A second `set` of the whole program needs more than 4 GB.** The first `set` in a new store needs about 3 GB and 202 to 407 s on one core. A second one in the same store ends with this message:
+**1. A second `set` of the whole program needs more than 4 GB (fault 188 of Giulia).** The first `set` in a new store needs about 3 GB and 202 to 407 s on one core. A second one in the same store ends with this message:
 
 ```
 a fault in the server: the run used 4294967296 bytes of memory
@@ -2028,7 +2028,7 @@ for all processes together. But the limit is near, and each larger edit can reac
 run, and a test fails only when its run calls such a method. With this form, the tests show which causes matter in use, and the order above gets a second and better measure. The converter has this form, so the
 whole editor needs no new mechanism, but it needs point 1.
 
-**3. Giulia gives a wrong message behind a call of a function that has an error.** There, `items[2:end]` gets the type of one item and not of the list:
+**3. Giulia gives a wrong message behind a call of a function that has an error (fault 187 of Giulia).** There, `items[2:end]` gets the type of one item and not of the list:
 
 ```julia
 function bad(n::Int)
