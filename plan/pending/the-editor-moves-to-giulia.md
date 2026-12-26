@@ -1594,7 +1594,7 @@ methods a text: on `main` fcc77d4bf, 519 events worked and 12 stopped, all with 
 such event itself, so it does not have the methods for it.
 
 A person uses the window and not this program. The window has the comparison of 4,052 keys and clicks, and each one gives the document, the caret and the picture of the real editor
-([each-key-and-click-works-in-the-json-window.md](each-key-and-click-works-in-the-json-window.md)).
+([each-key-and-click-works-in-the-json-window.md](../done/each-key-and-click-works-in-the-json-window.md)).
 
 **A function that only Giulia lacked.** The program of the comparison also removes characters. There the first backspace stopped, because Giulia has
 no `collect` for the list of cells. The tests press only one letter, so they did not find it. Now a support function has `collect` for each value that a

@@ -1,8 +1,8 @@
 # Each key and click works in the window of the JSON editor in Giulia
 
-State: in work since 2026-12-26, on the branch `json-user-events` from `main` fcc77d4bf. The owner approved the work on 2026-12-26, on a branch, without a land.
-The base is [the-json-window-runs-in-giulia.md](../done/the-json-window-runs-in-giulia.md), and the parent plan is
-[the-editor-moves-to-giulia.md](the-editor-moves-to-giulia.md).
+State: done on 2026-12-26, on the branch `json-user-events` from `main` fcc77d4bf. The owner approved the work on 2026-12-26, on a branch, and then its land on the same day.
+The base is [the-json-window-runs-in-giulia.md](the-json-window-runs-in-giulia.md), and the parent plan is
+[the-editor-moves-to-giulia.md](../pending/the-editor-moves-to-giulia.md).
 
 ## The goal
 
@@ -14,15 +14,15 @@ the program: Page Up, Page Down, Ctrl+A, Ctrl+. and Ctrl+Space, and a letter wit
 
 ## The steps
 
-- [ ] **1. A program that sends each key and click.** The events are in [JsonWindowEvents.jl](../../tool/converter/rule/JsonWindowEvents.jl), and each one gets
+- [x] **1. A program that sends each key and click.** The events are in [JsonWindowEvents.jl](../../tool/converter/rule/JsonWindowEvents.jl), and each one gets
   a window of its own. The text of an event has the document, the caret, the number of the picture and the fault.
-- [ ] **2. The list of the methods that run** comes from the real editor with all events and with the 1,000 inputs of before.
-- [ ] **3. The comparison.** The executable of Giulia gives the same line as the editor in Julia for each event. A difference that comes from the converter
+- [x] **2. The list of the methods that run** comes from the real editor with all events and with the 1,000 inputs of before.
+- [x] **3. The comparison.** The executable of Giulia gives the same line as the editor in Julia for each event. A difference that comes from the converter
   gets a repair here. A fault of Giulia goes to the session that coordinates Giulia, as the smallest program that shows it.
-- [ ] **4. The daily run** has the comparison, with as many events as its time permits.
-- [ ] **5. The smaller key press program is only counted**: the script of the 531 events says how many work, and the number goes into the parent plan. A
+- [x] **4. The daily run** has the comparison, with as many events as its time permits.
+- [x] **5. The smaller key press program is only counted**: the script of the 531 events says how many work, and the number goes into the parent plan. A
   person does not use this program, so no form is made only for it.
-- [ ] **6. The checks**: the tests of the converter, of the window, of the picture and of SDL, the daily run, the static guards, and the time of a mean key
+- [x] **6. The checks**: the tests of the converter, of the window, of the picture and of SDL, the daily run, the static guards, and the time of a mean key
   before and after. The text of today needs 1.06 ms for a mean key and 0.44 ms for the middle one in Giulia, and 0.84 ms and 0.25 ms in Julia.
 
 *Done when* each event gives the same document, caret and picture in both languages, and the daily run is green with the comparison in it.
@@ -41,6 +41,8 @@ the program: Page Up, Page Down, Ctrl+A, Ctrl+. and Ctrl+Space, and a letter wit
 - **A fault of the editor is a result too.** Some events end in a fault in the real editor. Then the text has the name of the fault, and it must be equal in both languages.
 - **Frames run until no input waits.** Two frames for each input are not always enough: the answer about the colours of the system, an update of the display or a held move of the mouse can take a frame, and that
   depends on the load of the computer. In 1 of 400 runs the release of a drag had no frame. The frames after the second one have its time, so the time of the editor does not depend on their count.
+- **A held move of the mouse comes at once.** The backend holds a move until 0.03 s of the clock of the computer passed since the last one. With a wait for that time in the program, a mean key took 6.4 ms in place of
+  1.1 ms. Now the program sets the time of the last move to 0 before each frame. The result and the time of a key do not depend on that clock.
 - **The mouse of SDL stands at the place of the event, and the held buttons come from the program.** After a frame that changed the window, the backend asks SDL for the mouse and gives the editor a move. An
   event in the queue does not change what SDL answers: the place was 0, 0 and no button was down, and such a move ends a drag. `SDL_WarpMouseInWindow` sets the place. SDL has no public function that holds a
   button down, so the program writes the held buttons into the move that waits (`hold_buttons!`).
@@ -56,6 +58,32 @@ the program: Page Up, Page Down, Ctrl+A, Ctrl+. and Ctrl+Space, and a letter wit
   four 226 s.
 - **The tests have a job of their own in the daily run.** The run of 2026-12-26 needed 60 minutes for the reports, 12 for the tests of the converter and 44 for the reports with the newest Giulia. The window beside them goes
   over the limit of 120 minutes. This run was red before the window started, so GitHub did not test the window yet. The red test is another one, and the session "Giulia converter 2" repairs it on its branch.
+
+## The results of 2026-12-26
+
+| Check | Giulia | Result |
+| --- | --- | --- |
+| 4,052 events and 1,000 inputs, the merged commit | 1633555c4, the one of the table | all equal, 11 min 29 s and 6.1 GB with 4 cores |
+| 4,052 events and 1,000 inputs, the merged commit | 655f5f9b4 | all equal, 12 min 10 s and 6.1 GB |
+| the executable without the fonts of the repository, by hand | 1633555c4 | its 1,040 lines are equal to those of Julia, and the 1,000 inputs need 7.5 s |
+| tests of the converter | 655f5f9b4 | 1,422 of 1,422, and 63 of 63 for the calls of C |
+| tests of the picture, of the SDL window | 655f5f9b4 | 4 of 4, 10 of 10 |
+| daily run, all parts, before the merge of the mark in the cell | 655f5f9b4 | nothing needs a person: 90 of 90 tests of the cells, 127 of 127 of the thin chain, 2 of 2 of the key press |
+| daily run, the parts `cells` and `key press`, the merged commit | 1633555c4 | nothing needs a person: 91 of 91 tests of the cells, 2 of 2 of the key press |
+| static guards | | 6 of 6 |
+
+The time of a key, with 1,001 keys in one window, 12 runs on one processor, and the middle of the runs. The text of `main` is from 849ea0ab2, and the one of the branch is from d4fbdae41 with the loop of
+b666b5488. Both are from before the mark in the cell:
+
+| | Giulia 655f5f9b4, `main` | Giulia 655f5f9b4, branch | Julia, `main` | Julia, branch |
+| --- | --- | --- | --- | --- |
+| mean key | 1.04 ms | 1.06 ms | 0.83 ms | 0.85 ms |
+| middle key | 0.41 ms | 0.40 ms | 0.24 ms | 0.25 ms |
+| the window and its first picture | 83 ms | 85 ms | 69 ms | 67 ms |
+
+The merged commit is 8259b1a64. The converter tests and the tests of the picture and of the window of SDL ran before the merge.
+
+The window program of `main` has 4,391 definitions, and the one of the branch has 5,317.
 
 ## Faults of the editor that the events found
 
