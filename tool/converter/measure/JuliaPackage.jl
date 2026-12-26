@@ -66,11 +66,14 @@ function write_package!(program::JuliaProgram)
     return nothing
 end
 
-"The depot of the program. It has the sources of the registered packages, and no compiled file but those of the program and of the packages below it."
-function empty_depot!(program::JuliaProgram)
+"""
+The depot of the program. It has the sources of the registered packages, and no compiled file but those of the program and of the packages below it. With
+`keeps_base`, the base image of Julia that the package builder made stays.
+"""
+function empty_depot!(program::JuliaProgram; keeps_base = false)
     depot = joinpath(program.folder, "depot")
-    rm(depot; recursive = true, force = true)
     mkpath(depot)
+    foreach(name -> keeps_base && name == "scratchspaces" || rm(joinpath(depot, name); recursive = true), readdir(depot))
     foreach(name -> symlink(joinpath(KEPT_DEPOT, name), joinpath(depot, name)), ["packages", "registries", "artifacts"])
     return depot
 end

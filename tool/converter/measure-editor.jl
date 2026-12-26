@@ -77,28 +77,34 @@ end
 "The ways to an executable whose build has a time. The build without metadata does the same work as the plain one, so it has only a size and a speed."
 const TIMED_WAYS = [:builder, :juliac]
 
-"The rows of the builds of an executable on many processors. The builds after an edit run first, so the last one leaves an executable without an edit."
+"""
+The rows of the builds of an executable on many processors. The package builder first makes a base image of Julia and keeps it. It depends on the version of
+Julia and not on the program, so a build with this image has a row of its own, and the control and the edits have only that one. `juliac` keeps nothing.
+"""
 function measure_builds(program, tools, ways, label, edits, counts, cores)
     rows = TableRow[]
     for (way, name) in ways
         way in TIMED_WAYS || continue
         way_label = "$label, $name"
-        if !isempty(edits)
-            found = map(number -> with_edit(() -> build_executable(program, tools, way; cores), first(edits), 5000 + number), 1:counts.builds)
-            append!(rows, make_count_rows("Compile", "the executable after an edit of one small function, $(describe_cores(cores))", way_label, found))
-        end
-        append!(rows, measure_new_builds(program, tools, way, way_label, counts.builds, cores))
+        isempty(edits) && way === :builder || append!(rows, measure_new_builds(program, tools, way, way_label, counts.builds, cores))
+        way === :builder && append!(rows, measure_new_builds(program, tools, way, way_label, counts.builds, cores; keeps_base = true))
+        isempty(edits) && continue
+        kept = get_bundle_folder(program, way) * "-without-edit"
+        mv(get_bundle_folder(program, way), kept; force = true)
+        found = map(number -> with_edit(() -> build_executable(program, tools, way; cores), first(edits), 5000 + number), 1:counts.builds)
+        append!(rows, make_count_rows("Compile", "the executable after an edit of one small function, $(describe_cores(cores))", way_label, found))
+        mv(kept, get_bundle_folder(program, way); force = true)
     end
     return rows
 end
 
-"The rows of `count` builds of an executable from nothing."
-function measure_new_builds(program, tools, way, way_label, count, cores)
+"The rows of `count` builds of an executable from nothing, or with the base image of Julia."
+function measure_new_builds(program, tools, way, way_label, count, cores; keeps_base = false)
     found = map(1:count) do _
-        empty_depot!(program)
+        empty_depot!(program; keeps_base)
         build_executable(program, tools, way; cores)
     end
-    return make_count_rows("Compile", "the executable from nothing, $(describe_cores(cores))", way_label, found)
+    return make_count_rows("Compile", "the executable from nothing, $(keeps_base ? "the base image of Julia is there, " : "")$(describe_cores(cores))", way_label, found)
 end
 
 "The rows of one program that other work on the computer does not change. It leaves the executables in the folder of the program."
