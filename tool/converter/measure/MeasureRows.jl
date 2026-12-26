@@ -195,6 +195,7 @@ The rows of the speed. The first 1,000 keys of each process do not count.
 
 A key and a draw end with a walk that reads each cell of the picture, because a cell computes only when something reads it. A second walk has nothing to
 compute, so its time is the cost of the walk alone. The rows "without the walk" take the middle walk of ten from each of the ten keys before them.
+The second walk has warmer caches than the first one, so these rows are a little too large.
 """
 function measure_speed(command::Cmd, input, label, counts; log)
     keys = read_key_lines(input)
