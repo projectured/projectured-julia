@@ -90,6 +90,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
     :converted_value => ReasonRow("a value that does not fit the type of its place", "no plan"),
+    :default_value => ReasonRow("a default value with an open type for an argument with a type", "the converter"),
     :type_of_variable => ReasonRow("a variable with values of two types", "a rule of Giulia"),
     :open_result => ReasonRow("a method with results of two types, whose result type Julia does not know", "a rule of Giulia"),
     :no_value => ReasonRow("the value of a function that gives none", "a rule of Giulia"),
@@ -111,7 +112,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :method_of_abstract_type => ReasonRow("a method with the name of an abstract type", "no plan"),
     :module_as_value => ReasonRow("a module as a value", "a rule of Giulia"),
     :jump_in_value => ReasonRow("a `return` inside the default value of an argument", "the converter"),
-    :try_in_value => ReasonRow("a `try` that gives a variable its value and has a `break` or a `continue` out of it", "the converter"),
+    :try_in_value => ReasonRow("a `try` that gives a variable its value, with a jump out of it", "the converter"),
     :break_of_two_loops => ReasonRow("a `break` in a loop over two lists", "the converter"),
     :top_level_code => ReasonRow("code at the top level", "the converter"),
     :old_replacement => ReasonRow("a replacement that is older than its definition", "the converter"),
@@ -132,6 +133,9 @@ const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataTy
 
 "The message about the part of a tuple with names, when the value can also be `nothing`, with the name of the part."
 const OPEN_PART_MESSAGE = r"^a value of Union\{.*NamedTuple.* can be no struct with a field (\S+); "
+
+"The message about a default value that does not fit the type of its argument, with the name of the argument."
+const DEFAULT_MESSAGE = r"^the (?:argument|keyword) (\S+) needs \S+, .+ gives "
 
 """
 The reasons that Giulia finds and the table does not. Most of them need the types of all
@@ -183,6 +187,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     TYPE_CALL_MESSAGE => :type_call,
     OPEN_PART_MESSAGE => :open_part,
     TUPLE_ITEM_MESSAGE => :tuple_in_list,
+    DEFAULT_MESSAGE => :default_value,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
 
@@ -192,7 +197,13 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
-    :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output)
+    :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value)
+
+"The form in which the default value of the argument `name` gets the written type of the argument."
+make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")
+
+"The form of a constant with a computed value in which the value gets the type of the constant."
+const EXACT_VALUE = :exact_value
 
 "The form in which each branch of a conditional has a variable of its own for the variable `name`."
 make_branch_form(name) = Symbol("a variable in each branch for ", name)
@@ -299,6 +310,9 @@ const LANGUAGE_COUNTS = Dict{Any, Int}(length => 1, lastindex => 1, eachindex =>
 
 "The functions of Julia that only go through the values of a list, so another list with the same values gives the same result."
 const ITERATING_FUNCTIONS = Set{Any}([foreach, collect, sum, all, any, count])
+
+"The functions of Julia that only compare a value with a mark such as `missing`, or give it back."
+const MARK_FUNCTIONS = Set{Any}([===, !==, ismissing, something, get])
 
 "The functions of Julia that only read the values of a list."
 const READING_FUNCTIONS = Set{Any}([findfirst, findlast, sum, all, any, count])

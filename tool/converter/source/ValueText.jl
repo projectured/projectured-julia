@@ -90,10 +90,23 @@ write_float(x::Float64) = x < 0 || signbit(x) ? string("(", x, ")") : string(x)
 
 const TEXT_SIGNS = Dict('\n' => "\\n", '\t' => "\\t", '\r' => "\\r", '\\' => "\\\\", '"' => "\\\"", '$' => "\\\$")
 
+"The text of a string. Giulia has no sign for the character with the number 0, so a string with it is a call."
 function write_text!(c::Conversion, text::String)
-    isvalid(text) && !any(letter -> iscntrl(letter) && !haskey(TEXT_SIGNS, letter), text) || add_reason!(c, :other_form, "a text with a control character")
-    return string('"', join(get(TEXT_SIGNS, letter, isvalid(letter) && !iscntrl(letter) ? letter : '?') for letter in text), '"')
+    parts = split(text, '\0')
+    length(parts) == 1 && return string('"', write_letters!(c, text), '"')
+    texts = [isempty(part) ? "" : string('"', write_letters!(c, part), '"') for part in parts]
+    pieces = [piece for (place, part) in enumerate(texts) for piece in (place == 1 ? (part,) : ("Char(0)", part)) if !isempty(piece)]
+    return string("string(", join(pieces, ", "), ")")
 end
+
+"The letters of a string between its quotes. A control character has the sign with its number."
+function write_letters!(c::Conversion, text::AbstractString)
+    isvalid(text) && !('\0' in text) || add_reason!(c, :other_form, "a text that Giulia can not write")
+    return join(get(() -> has_sign(letter) ? letter : write_numbered_letter(letter), TEXT_SIGNS, letter) for letter in text)
+end
+
+"The sign of a control character with its number, such as `\\x1b`, or `?` for bytes that are no character."
+write_numbered_letter(letter::Char) = !isvalid(letter) ? "?" : letter < '\x80' ? string("\\x", string(UInt32(letter); base = 16, pad = 2)) : string("\\u", string(UInt32(letter); base = 16, pad = 4))
 
 "Whether a text can show the character `letter`."
 has_sign(letter::Char) = haskey(TEXT_SIGNS, letter) || isvalid(letter) && !iscntrl(letter)
@@ -316,7 +329,7 @@ function write_interpolation!(c::Conversion, items)
         text = write_value!(c, item)
         return occursin('\n', text) ? keep_value!(c, text) : text
     end
-    parts = map(item -> is_text(item) ? chop(write_text!(c, item); head = 1, tail = 1) : string("\$(", popfirst!(values), ")"), items)
+    parts = map(item -> is_text(item) ? write_letters!(c, item) : string("\$(", popfirst!(values), ")"), items)
     return string('"', join(parts), '"')
 end
 
@@ -633,11 +646,13 @@ function write_call!(c::Conversion, x::Expr)::String
     if meaning.value === Base.invokelatest
         values = filter(!is_options, arguments)
         return write_value!(c, Expr(:call, values[1], filter(is_options, arguments)..., values[2:end]...))
-    elseif meaning.value === invoke && length(arguments) >= 2 && !is_options(arguments[1]) && get_head(arguments[2]) === :curly
-        return write_invoke!(c, arguments[1], arguments[2].args[2:end], arguments[3:end])
+    elseif meaning.value === invoke
+        # The keywords after the `;` stand before the other arguments in the code of Julia.
+        values = filter(!is_options, arguments)
+        length(values) >= 2 && get_head(values[2]) === :curly && return write_invoke!(c, values[1], values[2].args[2:end], [filter(is_options, arguments); values[3:end]])
     end
     # `missing == 1` is `missing` in Julia. The support type has no such methods, so only the program itself and `===` can take the value.
-    if kind === :function && !is_own_thing(c.names, thing) && !(meaning.value in (===, !==, ismissing)) && any(argument -> has_meaning(c, argument, missing), arguments)
+    if kind === :function && !is_own_thing(c.names, thing) && !(meaning.value in MARK_FUNCTIONS) && any(argument -> has_meaning(c, argument, missing), arguments)
         add_reason!(c, :other_form, "a function of Julia with `missing`")
     end
     if meaning.value === getindex && !isempty(arguments) && all(argument -> !(get_head(argument) in (:parameters, :kw, :...)), arguments)
@@ -742,9 +757,10 @@ end
 
 """
 The code `(; a = x)` for `NamedTuple{(:a,)}((x,))`, which a macro writes, or `nothing` for a call where the names or the values do not stand in the code.
-A macro can also put the type itself into its code.
+A macro can also put the type itself into its code. The code for `NamedTuple()` is `(;)`.
 """
 function find_named_parts(c::Conversion, callee, arguments)
+    isempty(arguments) && has_meaning(c, callee, NamedTuple) && return Expr(:tuple, Expr(:parameters))
     length(arguments) == 1 || return nothing
     is_written(x) = get_head(x) === :tuple && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args)
     names = nothing
