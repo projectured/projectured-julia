@@ -21,7 +21,7 @@ jobs:
     name: The report of the day
     # Giulia needs LLVM 20 to 23, and this image has the package of LLVM 22.
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       SDL_VIDEODRIVER: offscreen   # SDL draws into memory; the runner has no display
     steps:
@@ -80,6 +80,8 @@ jobs:
           retention-days: 90
       - name: The tests of the converter
         if: ${{ !cancelled() && steps.reports.outcome != 'skipped' }}
+        env:
+          JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
         run: |
           julia --startup-file=no tool/converter/test/run-tests.jl ../giulia/giulia
           julia --startup-file=no --project=environment/all tool/converter/rule/sdl-sample-tests.jl ../giulia/giulia

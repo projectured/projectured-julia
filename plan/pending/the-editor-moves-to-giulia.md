@@ -1807,7 +1807,7 @@ with a list in its braces.
 **What the report loses until then:** how many of the 15,923 methods of the whole editor Giulia accepts.
 
 **The proof on this computer** (2026-12-26, the commit 6eccd403b, Giulia 1633555c4, 2 cores, beside other work): nothing needs a person. The run needed 19 min 8 s and 8.8 GB of memory at most. The computer of GitHub has 16 GB
-and stops the job after 90 minutes. The run before it, with another form of one row in the table of the messages, gave the same counts:
+and stops the job after 120 minutes, because the job also runs the tests of the JSON window. The run before it, with another form of one row in the table of the messages, gave the same counts:
 
 | | Methods | Accepted by Giulia | Methods that only stop | Tests with the result of Julia | Checks in them |
 |---|---:|---:|---:|---:|---:|
