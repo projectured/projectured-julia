@@ -18,6 +18,9 @@ struct Triangle <: SampleProgram.Shape
 end
 SampleProgram.get_area(triangle::Triangle) = div(triangle.base * triangle.height, 2)
 
+"A sign that only the tests have. The program without its tests has one method less."
+SampleProgram.get_sign_text(::Val{:square}) = "square"
+
 function test_boxes()
     @testset "boxes" begin
         box = Box(3)
