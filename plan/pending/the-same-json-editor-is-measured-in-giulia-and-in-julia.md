@@ -302,62 +302,85 @@ program, the first run with the compiled program, and a run again in the same pr
 
 Each row ran one time, or 3 to 10 times for a start, a key and an edit of an open session. These numbers show only the factor.
 
-- The text: the converted text of 9fed773f9 with the measure module of this branch behind it. It has 55,543 lines and the hash fdd758088132e729.
-- Julia 1.14.0-beta2.37 of this computer, `-O2` for the package and `-O3` for the executable, code for this processor.
-- 8 processors for each compile, on 2026-12-26 between 01:39 and 02:50, beside the other jobs, with a load of 6 to 10. One processor for a run.
-- This text is not the final one. The table that the user reads shows only pairs with one hash, so the rows of Julia are measured again on the final text of the converter. The build
-  times of the executables come with that run.
-- "Julia" is the same converted text as in Giulia. "Julia today" is the original packages, as a person uses them now.
+- **One text.** The converted text of the key press has 55,812 lines and 4,852 methods, and its hash starts with 10213041f40d0a0f. The converter at c09ba4d77 made it. Both languages compile these bytes.
+- **What the methods do.** 852 of the 4,852 methods run in the key press and its tests. 182 only stop in Giulia, because a form of Julia has no translation yet. None of the 182 is among the 852.
+- **The work is equal.** All 131 tests pass in both languages. The document and the picture are equal, byte for byte, after 500 and after 1,000 keys.
+- **One function was added for this.** At key 17, the first backspace, the program in Giulia stopped: no method of `collect` fits a list of cells. The file that only Giulia gets has this method now, so its
+  hash changed from 7c739ef98fe3c4d6 to f3759533c451c4e9:
 
-| Row | Julia | Processor time | Julia today | Giulia | Target | Holds |
+  ```
+  function collect(items::ACellVector)::Vector{Any}
+      return collect(Any, items)
+  end
+  ```
+- **Two commits of Giulia.** cac7b0f92 is its `main`. 5e7a86fc0 is the next entry. It does not land yet, because a ring of functions without result types is two times slower there.
+- **Julia** is 1.14.0-beta2.37 of this computer, `-O2` for the package, with code for this processor. "The package" starts Julia and loads the compiled package. It has no build of an executable.
+- **The computer.** 8 processors for each compile and 12 GB for each job, on 2026-12-26 between 05:38 and 06:16, beside the other jobs, with a load of 5 to 14. One processor for a run.
+
+| Row | Giulia, main | Giulia, next entry | Julia | main / Julia | Target | Holds |
 |---|---|---|---|---|---|---|
-| one method that few use, until all 129 tests have a known result | 15.4 s | 27.6 s | 23.0 s | | 0.1 | open |
-| one method that most use, the same | 12.0 s | 24.1 s | 23.9 s | | 0.1 | open |
-| 50 methods of the cells and the references in one step, the same | 12.4 s | 24.6 s | 25.9 s | | 0.1 | open |
-| a new field in the struct of the cell, the same | 15.7 s | 27.7 s | 26.4 s | | 0.1 | open |
-| compile the whole text | 13.6 s | 25.0 s | 28.7 s | | 1 | open |
-| the whole text from nothing, until all 129 tests have a known result | 18.7 s | 30.4 s | 31.2 s | | 1 | open |
-| the largest memory of a compile | 1,000 MB | | 1,078 MB | | 1 | open |
-| start to the first picture: package | 140 ms | | | | 1 | open |
-| start to the first picture: executable | 82 ms | | | | 1 | open |
-| one key press, the middle one of 1,000 | 0.51 ms | | | | 1 | open |
-| one full draw | 4.6 ms | | | | 1 | open |
-| the largest memory of the run: package | 264 MB | | 340 MB | | 1 | open |
-| the largest memory of the run: executable | 214 MB | | | | 1 | open |
-| the smallest executable of the editor, with its image | 148 MB | | 324 MB with metadata | | 1 | open |
-| the folder of this executable without the compiler of Julia | 176 MB | | | | 1 | open |
-| the smallest program, `juliac --trim` | 1.1 MB | | | | 1 | open |
-| the smallest program, the package builder | 112 MB | | | | 1 | open |
-| all 129 tests again, nothing to compile | 28 ms | | 21 ms | | 1 | open |
+| one method that few use, until all 131 tests have a result | 0.59 s | 0.53 s | 15.3 s | 0.04 | 0.1 | yes |
+| one method that most use, the same | 0.57 s | 0.75 s | 11.7 s | 0.05 | 0.1 | yes |
+| 50 methods of the cells and the references in one step, the same | 0.86 s | 0.81 s | 11.8 s | 0.07 | 0.1 | yes |
+| a new field in the struct of the cell, the same | 5.06 s | 2.32 s | 14.9 s | 0.34 | 0.1 | **no** |
+| largest memory after these four changes | 2,108, 961, 1,434, 2,126 MB | 2,028, 950, 1,354, 2,071 MB | 1,046 to 1,079 MB | 0.9 to 2.0 | 1 | **no** |
+| all 131 tests again, nothing to compile, new process | 0.74 s | 0.76 s | 1.71 s | 0.43 | 1 | yes |
+| all 131 tests again in a process that stays open | 0.74 s | 0.76 s | 29 ms | 25 | 1 | **no** |
+| start to the first line | 5.7 ms | 5.7 ms | 128 ms, the package | 0.04 | 1 | yes |
+| start to the first picture | 51 ms | 53 ms | 141 ms, the package | 0.36 | 1 | yes |
+| the first key after the start | 4.1 ms | 4.0 ms | 1.3 ms, the package | 3.1 | 1 | **no** |
+| one key press, the middle one of 1,000 | 3.05 ms | 2.76 ms | 0.49 ms, the package | 6.2 | 1 | **no** |
+| one key press, the slowest one of 100 | 6.5 ms | 6.1 ms | 1.7 ms, the package | 3.9 | 1 | **no** |
+| one full draw | 12.0 ms | 12.0 ms | 4.1 ms, the package | 2.9 | 1 | **no** |
+| 1,000 keys, instructions | 66.2 G | 59.8 G | 9.6 G, the package | 6.9 | 1 | **no** |
+| memory after the first picture | 51 MB | 50 MB | 246 MB, the package | 0.21 | 1 | yes |
+| the largest memory of the run | 271 MB | 272 MB | 269 MB, the package | 1.01 | 1 | **no**, by 1 % |
 
-The sizes of one build each, for the same text:
+What a reader must know about these rows:
+
+- **The small changes in Giulia run 125 of the 131 tests each time**, because these tests declare an outside effect. They need 0.48 to 0.61 s of the time in the first two rows, and 0.7 s after the 50 methods.
+  So the change itself is a small part of the time. The number of the functions that compile is 1, 2, 52 and 73.
+- **The open process.** Giulia runs each test in a new process, and Julia runs all of them in one. So the row "a process that stays open" compares two forms with different protection.
+- **The methods.** The first one is `_text_insert`, and 2 tests reach it. The second one is the read of a `ReactiveCell`. The list of the 50 methods stands in `tool/converter/measure/large-edit-methods.tsv`.
+- **The file of the program in Giulia** has 9.1 MB, and 1.0 MB as an archive. Its build needs 17 s when the program is compiled, and 24 s after an edit of one small function. A file for each x86-64 processor needs 36 s.
+- **The smallest program** in Giulia has 283 kB and needs 0.65 ms from its start to its end. In Julia it has 1.1 MB with `juliac --trim`, and 112 MB with the package builder.
+- **The load of the library** in Giulia needs 70 s from a checkout with its history, and 0.5 s from a repository with one commit. `load` takes each commit of the history as a program. This is a finding, and nobody repairs it yet.
+- **The compile in Julia** makes machine code only for what the workload uses. The tests reach 1,119 of the 13,311 functions of the program, and Giulia makes machine code for all of them.
+
+**The sizes in Julia** are those of the older text fdd758088132e729, with 55,543 lines, one build each:
 
 | Way | Executable with its image | Folder | Folder without the compiler of Julia | Archive |
 |---|---|---|---|---|
 | package builder | 180 MB | 348 MB | 209 MB | 71.8 MB |
 | package builder without metadata | 148 MB | 316 MB | 176 MB | 65.1 MB |
 | `juliac` | 208 MB | 432 MB | not possible: a key press is 3.6 times slower without it | 85.9 MB |
-| Julia today, package builder | 324 MB | 492 MB | 353 MB | 95.9 MB |
+| the original packages, package builder | 324 MB | 492 MB | 353 MB | 95.9 MB |
 | the smallest program, package builder without metadata | 112 MB | 281 MB | | |
 
-**Without a guarantee.** An open session with Revise, from the save of the file until all 129 tests have a result:
+`juliac --trim` refuses the editor: 146 calls of the converted text whose method it does not know before the run, and 90 calls of the original packages. I tried each one time.
 
-| Row | Julia | Julia today | The session and a new process agree |
+**Without a guarantee.** An open session with Revise, from the save of the file until all tests have a result. The user, 2026-12-26 at 01:28: "Revise is unreliable, you are not comparing apples to apples".
+
+| Row | Julia | The original packages | The session and a new process agree |
 |---|---|---|---|
-| one method that few use | 0.05 s, the first edit of a session 0.7 s | 0.04 s, the first edit of a session 4.4 s | yes |
-| one method that most use | 2.1 s | 4.6 s | yes |
-| 50 methods in one step | 4.2 s | 8.4 s | yes |
-| a new field in the struct of the cell | 9.2 s | 30 s | **NO**: in the session 6 of the 129 tests fail with the converted text and 75 with the original packages, and the program stops with a `MethodError`. In a new process all pass |
+| one method that few use | 0.08 s, the first edit of a session 0.8 s | 0.04 s, the first edit of a session 4.4 s | yes |
+| one method that most use | 2.4 s | 4.6 s | yes |
+| 50 methods in one step | 6.1 s | 8.4 s | yes |
+| a new field in the struct of the cell | 10.4 s | 30 s | **NO**: in the session 6 of the 131 tests fail with the converted text, and 75 of 129 with the original packages. In a new process all pass |
 
-What a reader must know about these rows:
+**Julia as a person uses it today.** The original packages, one run each on 2026-12-26 between 01:39 and 02:50, in jobs with other limits. They have 129 tests.
 
-- **The methods.** The first one is `_text_insert`, and 2 of the 129 tests reach it. The second one is the read of a `ReactiveCell`, and 46 tests reach it. The list of the 50 methods
-  stands in `tool/converter/measure/large-edit-methods.tsv`.
-- **A person can name the tests.** In a new process this saves almost nothing: 21.8 s for the two tests of `_text_insert` in place of 23.0 s for all tests, with the original packages. The compile
-  is the largest part.
-- **The program has only 129 short tests.** For a whole editor the tests count more. All parts of the editor needed 70 to 72 minutes as a sum on 2026-09-25, by the testing guide.
-- **The compile in Julia** makes machine code only for what the workload uses: the start, 1,000 keys and 2 full draws. The other functions compile when they run.
-- **`juliac --trim` refuses the editor**: 146 calls of the converted text whose method it does not know before the run, and 90 calls of the original packages. I tried each one time.
+| Row | The original packages |
+|---|---|
+| one method that few use, until all tests have a result | 23.0 s |
+| one method that most use, the same | 23.9 s |
+| 50 methods in one step, the same | 25.9 s |
+| a new field in the struct of the cell, the same | 26.4 s |
+| from nothing, until all tests have a result | 31.2 s |
+| the largest memory of a compile | 1,078 MB |
+| the largest memory of the run | 340 MB |
+
+A whole editor has more tests. All parts of the editor needed 70 to 72 minutes as a sum on 2026-09-25, by the testing guide.
 
 ## 11. The cycle of an agent
 
