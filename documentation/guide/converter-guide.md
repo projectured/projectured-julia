@@ -173,6 +173,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `const SIDES = FixedList([f(item) for item in items])` | A function with a loop that fills a list. The inference does not read the code of a constant, so the converter makes the list one time in Julia and takes the type of its values. |
 | `append!(list, (f(item) for item in items))`, and the same for `prepend!` | A loop that fills a list, and the call with this list. |
 | `all(isspace, @view text[first:last])`, and the same with `view(text, first:last)` | `text[first:last]`, only as an argument of a function that reads the values. The copy has the same values. |
+| `eachindex(parts)` of a tuple | The same call. The support functions have a method that gives `1:length(parts)`. TEMPORARY until Giulia has this method. |
 | `write(io, "<", text, ">")` | A call of `write` for each value. `add_counts` of the support functions adds their results. |
 | `list[1:3] .= values` | `write_point_values!(list, 1:3, values)` of the support functions. The converter refuses each other assignment with a point. |
 | `hypot`, `sincosd`, `isinteger`, `count_ones` and other functions for numbers | The functions of [NumberFunctions.gl](../../tool/converter/support/NumberFunctions.gl). They have the steps of Julia, so each bit of the result is the same. |
@@ -210,6 +211,7 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `<` or `>` needs two numbers, it gets two tuples | `is_before(a, b)`, whose methods compare the parts of two tuples, two numbers or two texts. `a > b` is `is_before(b, a)`. |
 | `>` needs a value of an exact type, for `(size, name) > other` | The same call of `is_before`, because a tuple stands on one side. |
 | `a path reads visit before it has a value`, for a local function that another closure names before its definition | `visit = open_value(nothing)` at the start of the method. The local function has the name `visit_2`, and `visit = visit_2` follows its definition. |
+| `an index needs Int, slots gives Vector{Int}` | `get_items_at(list, slots)` of the support functions: a new list with the items at these places. TEMPORARY until Giulia takes a list of places as an index. |
 | `a call needs a function, type gives DataType` | `make_from_values(type, list)` for the calls of the variable `type`. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
 | `a value of Union{Nothing,@NamedTuple{start::Int,stop::Int}} can be no struct with a field start` | `open_value(ends).start`, so the run finds the part. |
 | `the name of a field needs a value of an exact type` | `getproperty(value, name::Symbol)`, and the same for `getfield`, `hasfield`, `isdefined` and `setproperty!`. |
@@ -398,6 +400,7 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 | `is_available()` of a package with a library of C, such as `Xorg_libX11_jll` | The answer that Julia gives on the machine of the converter |
 | `@assert condition text` | An `if` that throws an `AssertionError` with the text |
 | `@something first second` | An `if` that computes `second` only when `first` is `nothing` |
+| `@elapsed code` | The code between two calls of `time_ns`, and the difference in seconds |
 
 [JuliaProcess.jl](../../tool/converter/source/JuliaProcess.jl) has these rules.
 

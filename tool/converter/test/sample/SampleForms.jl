@@ -994,6 +994,18 @@ struct FieldName
     text::Any
 end
 is_blank_part(letters::Vector{Char}, first::Int, last::Int) = all(isspace, @view letters[first:last])
+
+"The names at these places, in the order of the places."
+take_names(names::Vector{String}, places::Vector{Int}) = names[places]
+
+"The places of the parts of a tuple."
+list_part_places(parts::Tuple) = [place for place in eachindex(parts)]
+
+"The number with this count of digits."
+round_number(number::Float64; digits::Integer = 1) = round(number; digits)
+
+"The names from `first` to `last` as one text."
+join_part(names::Vector{String}, first::Int, last::Int) = join(@view(names[first:last]), ' ')
 drop_up_to(items::Vector{String}, first) = items[(first + 1):end]
 function write_marked(io::IO, text::String)
     write(io, "<", text, ">")
