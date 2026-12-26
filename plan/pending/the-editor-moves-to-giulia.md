@@ -2039,7 +2039,8 @@ can start early.
 ### Step 1: the rules of the converter
 
 **The rules are written (2026-12-26).** The owner agreed to step 1. The converter now refuses 1,605 definitions of the editor and not 1,746. By the graph of the calls, 27,982 methods can run and not 27,765, so step 1 frees 217.
-The next count with Giulia must show it, because a definition that gets a text for the first time can have errors of its own.
+**Giulia did not check the new texts of the editor yet.** All numbers of methods in this section come from the assistant's graph of the calls. A definition that gets a text for the first time can have errors of its own, so the next count with Giulia
+can give a smaller number.
 
 | Rule | Definitions | Methods that it frees alone |
 |---|---:|---:|
@@ -2075,7 +2076,7 @@ One more fault does not stop the converter. `@_printer_only` in `WidgetToGraphic
 - The converter refuses a change of a constant that is a function, such as `push!(TABLE, item)` and `TABLE[1] = item`, because the next use makes a new table. No code of the editor does this today.
 - A part of a text becomes a `String` at a place that takes only a `String`: `tryparse(Int, String(strip(text)))`. The converter writes this form only for the place and the value that the message of Giulia names.
 
-**What two branches of Giulia free after step 1.** These numbers come from the graph too:
+**What the next branches of Giulia free after step 1.** These numbers come from the graph too, and not from a run in Giulia:
 
 | Branch of Giulia | Methods that can run |
 |---|---:|
@@ -2085,8 +2086,11 @@ One more fault does not stop the converter. `@_printer_only` in `WidgetToGraphic
 | the same, and `computed-names`, a tuple whose names only the run knows | 28,614 |
 
 The branch after `small-functions` has a reason. The new `strip` gives a part of a text, as in Julia, and `startswith`, `lowercase` and 28 other functions of the library refuse this part. 31 definitions of the editor have such a use, by a search of
-their texts. So the fixed commit of Giulia (`tool/converter/giulia-commit`) must move past `small-functions` only together with that branch. Until then, the converter has a `strip` of its own, which gives a `String`. The rule for `computed-names` is not written yet,
-because the forms of the converter must fit the fixed commit.
+their texts. So the fixed commit of Giulia (`tool/converter/giulia-commit`) must move past `small-functions` only together with that branch, `parts-of-texts`. Until then, the converter has a `strip` of its own, which gives a `String`.
+
+**The next move of the fixed commit** goes to the first commit of the `main` of Giulia that has `small-functions`, `parts-of-texts` and `libraries-beside-executable`. The JSON editor needs the third one for the folder of its libraries. When `computed-names`
+is there too, the same step brings its rule, because the forms of the converter must fit the fixed commit. After the move, one run gives the whole editor to Giulia in six or seven rounds, and its count replaces the numbers of the graph. The job needs at most 10 GB and
+about 30 minutes on one core. Giulia repaired fault 188 in its commit 29b22f797, so one store can take all rounds: three `set` requests of the whole program needed 251 s, 88 s and 33 s there.
 
 **The memory of the rounds, for fault 188.** Each round gave the whole program to a new store with one `set`. The process of Giulia had 2,790, 2,876, 2,904 and 2,868 MB at the end of rounds 2 to 5.
 The converter had 4.1 to 4.2 GB, so both together need a job of 10 GB.
@@ -2128,7 +2132,7 @@ a fault in the server: the run used 4294967296 bytes of memory
 ```
 
 So the count used a new store for each round. The work on the whole editor needs many edits in one store. A small edit works: one more method in the store with the whole program needs 2.7 to 53 s and at most 4.5 GB
-for all processes together. But the limit is near, and each larger edit can reach it. This point needs a repair in Giulia before the port of the whole editor starts. The plan `the-program-gets-its-memory-back.md` of Giulia is near to it.
+for all processes together. But the limit is near, and each larger edit can reach it. **Giulia repaired this point on 2026-12-26** in its commit 29b22f797. The fixed commit of this repository is older, so its next move brings the repair.
 
 **2. Methods that only stop make the strict rule harmless.** This is a proposal of the assistant. The JSON editor already works in this way (section 23): each method that Giulia does not take gets a body that stops. Then no function stops before the
 run, and a test fails only when its run calls such a method. With this form, the tests show which causes matter in use, and the order above gets a second and better measure. The converter has this form, so the
