@@ -24,6 +24,17 @@ end
 apply_patch(checkout::AbstractString, patch::AbstractString) = run(pipeline(`patch --directory=$checkout --strip=1 --silent --input=$patch`; stdout = devnull))
 
 """
+Put the state behind the step `number` of the change into the folder of a place. The original packages take the patch. The converted text of each state stands
+in a folder beside the one of the state before all changes, as `selection-1`.
+"""
+function apply_step!(program::JuliaProgram, folder::AbstractString, change::CycleChange, number::Integer)
+    program.text === nothing && return apply_patch(joinpath(folder, "checkout"), change.patches[number+1])
+    package = joinpath(folder, "package")
+    write_module!(package, write_text_parts!(package, joinpath(dirname(program.text), "$(change.name)-$number")))
+    return nothing
+end
+
+"""
 The place of an agent: its own copy of the sources, of the package and of the compiled files. A compiled file is valid only at the path where Julia made it. So
 each process of the place sees the place at the path of the program, and the compiled files of the program are valid there. The copy of a compiled file is a
 hard link, so it needs no disk before a compile makes a new one.
@@ -38,7 +49,7 @@ function make_place(program::JuliaProgram, folder::AbstractString)
     rm(folder; recursive = true, force = true)
     start = time_ns()
     mkpath(folder)
-    foreach(name -> run(`cp --archive $(joinpath(program.folder, name)) $folder`), ["checkout", "package"])
+    foreach(name -> ispath(joinpath(program.folder, name)) && run(`cp --archive $(joinpath(program.folder, name)) $folder`), ["checkout", "package"])
     run(`cp --archive --link $(joinpath(program.folder, "depot")) $folder`)
     return AgentPlace(program, folder), (time_ns() - start) / 1e9
 end
@@ -75,7 +86,7 @@ function run_cycle(program::JuliaProgram, change::CycleChange, folder::AbstractS
     parts, processor_parts, memory, fault = ["a new place for the work" => seconds], ["a new place for the work" => seconds], 0.0, ""
     keep!(name, used) = (push!(parts, name => used.seconds); push!(processor_parts, name => used.processor_seconds); memory = max(memory, used.memory))
     for (number, name) in enumerate(CYCLE_STEPS)
-        apply_patch(joinpath(folder, "checkout"), change.patches[number+1])
+        apply_step!(program, folder, change, number)
         answer = run_place_tests(place, cores, change.tests)
         isempty(answer.faults) == (number > 1) || error("the step `$name` of the change $(change.name) gives the faults $(answer.faults)")
         number == 1 && (fault = first(answer.faults))
@@ -87,16 +98,8 @@ function run_cycle(program::JuliaProgram, change::CycleChange, folder::AbstractS
     return CycleCounts(parts, processor_parts, memory, compute_place_size(place), fault)
 end
 
-"Compile the program in the state before the change. The compiled files of `main` are there when an agent starts."
-function prepare_cycle!(program::JuliaProgram, change::CycleChange, cores::Integer)
-    apply_patch(joinpath(program.folder, "checkout"), change.patches[1])
-    compile_package(program; cores)
-    return nothing
-end
-
 "The rows of one cycle. The first one is the sum."
-function make_cycle_rows(counts::CycleCounts, name::AbstractString, cores::Integer)
-    label = "original, package"
+function make_cycle_rows(counts::CycleCounts, name::AbstractString, label::AbstractString, cores::Integer)
     group = "The cycle of an agent: $name, $(describe_cores(cores))"
     rows = TableRow[MeasuredRow(group, "the whole cycle, time", "s", label, [sum(last, counts.parts)]),
         MeasuredRow(group, "the whole cycle, processor time", "s", label, [sum(last, counts.processor_parts)])]

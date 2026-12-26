@@ -53,6 +53,17 @@ function split_text(text::String)
     return parts
 end
 
+"Write the converted text of the folder `text` into the package, and give the lines that include its parts."
+function write_text_parts!(package, text)
+    parts = split_text(read(get_text_file(text), String))
+    rm(joinpath(package, "src", "text"); recursive = true, force = true)
+    mkpath(joinpath(package, "src", "text"))
+    foreach(((number, part),) -> write(joinpath(package, "src", name_text_part(number)), part), enumerate(parts))
+    return join("include(\"$name\")\n" for name in ["head.jl"; name_text_part.(eachindex(parts)); "tail.jl"])
+end
+
+write_module!(package, body) = write(joinpath(package, "src", "$PROGRAM_NAME.jl"), "module $PROGRAM_NAME\n$(body)include(\"JuliaSupport.jl\")\nend\n")
+
 "Write the package of the program. An edit of the command changes only this copy, and never the checkout."
 function write_package!(program::JuliaProgram)
     package = get_package_folder(program)
@@ -85,12 +96,9 @@ function write_package!(program::JuliaProgram)
     else
         # Only Julia needs the files `head.jl` and `tail.jl`. Only Giulia needs `only-giulia.gl`: the functions that Julia has itself.
         foreach(name -> cp(joinpath(program.text, name), joinpath(package, "src", name)), ["head.jl", "tail.jl"])
-        parts = split_text(read(get_text_file(program.text), String))
-        mkpath(joinpath(package, "src", "text"))
-        foreach(((number, part),) -> write(joinpath(package, "src", name_text_part(number)), part), enumerate(parts))
-        body = join("include(\"$name\")\n" for name in ["head.jl"; name_text_part.(eachindex(parts)); "tail.jl"])
+        body = write_text_parts!(package, program.text)
     end
-    write(joinpath(package, "src", "$PROGRAM_NAME.jl"), "module $PROGRAM_NAME\n$(body)include(\"JuliaSupport.jl\")\nend\n")
+    write_module!(package, body)
     open(io -> TOML.print(io, project), joinpath(package, "Project.toml"), "w")
     run_julia(program, `-e 'using Pkg; Pkg.resolve()'`)
     program.text === nothing && program.tests !== nothing &&
