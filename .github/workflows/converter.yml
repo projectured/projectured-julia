@@ -21,8 +21,8 @@ jobs:
     name: ${{ matrix.name }}
     # Giulia needs LLVM 20 to 23, and this image has the package of LLVM 22.
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
-    # The reports with two versions of Giulia need most of the 120 minutes, so the tests have a machine of their own.
+    timeout-minutes: 180
+    # The reports with two versions of Giulia need about 100 minutes, so the tests have a machine of their own.
     strategy:
       fail-fast: false
       matrix:

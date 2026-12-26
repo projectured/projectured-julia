@@ -14,6 +14,8 @@ definition that they reach.
   part only stops, as [`StoppingMethod.jl`](StoppingMethod.jl) says. So Giulia checks only what the runs of the list need.
 - `stops`: whether a method that Giulia does not take gets a body that only stops, as
   [`StoppingMethod.jl`](StoppingMethod.jl) says. Then a test runs that can reach such a method and does not call it.
+- `must_run`: whether each test of the part must run in Giulia. A test that waits then needs a person, and so does a
+  test that the run before had and that this run does not have.
 """
 struct ProgramPart
     tests::Vector{Symbol}
@@ -22,9 +24,11 @@ struct ProgramPart
     julia_tests::Vector{Symbol}
     run_list::Union{String, Nothing}
     stops::Bool
+    must_run::Bool
 end
 
-ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing, stops = false) = ProgramPart(tests, packages, entries, julia_tests, run_list, stops)
+ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing, stops = false, must_run = false) =
+    ProgramPart(tests, packages, entries, julia_tests, run_list, stops, must_run)
 
 """
 The function of a program that makes a value of a struct from a list, for

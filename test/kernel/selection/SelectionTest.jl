@@ -4,6 +4,7 @@
 # - `set_selection!` and `clear_selection!` write and clear the path in each
 #   document along it, and `set_selection!` answers the document it wrote,
 # - a path that does not match throws `SelectionMismatchException` and writes no cell,
+# - a part of a number and of a `Bool` is a selection, as a part of a text is,
 # - `replace_selection!` clears the branch that the new path leaves,
 # - a caret move in one leaf writes no `selection` cell of an ancestor,
 # - a keeper keeps the branch that the focus leaves as dormant, and a later write
@@ -17,9 +18,10 @@
 using Test
 using ProjecturedKernel.CellModule: Cell, @computation, is_cell_valid
 using ProjecturedKernel.DocumentModule: @document, SelectionDocument
+using ProjecturedKernel.OperationModule: splice_value!
 using ProjecturedKernel.ReferenceModule: Reference, EmptyReference, FieldReferenceStep,
                                          MFieldReferenceStep, ElementReferenceStep,
-                                         PositionReferenceStep,
+                                         PositionReferenceStep, RangeReferenceStep,
                                          strip_reference_types, is_fully_typed_reference
 using ProjecturedKernel.SelectionModule
 
@@ -30,6 +32,11 @@ end
 @document struct SelectionPair
     left::Any = nothing
     right::Any = nothing
+end
+
+# Holds a value that an edit shows as text: a number, a `Bool` or a text.
+@document struct SelectionValue
+    value::Any = nothing
 end
 
 # A document of the native layout, which holds its selection as a plain value.
@@ -125,6 +132,28 @@ function test_selection()
         @test exception.document === list
         @test occursin("does not match", sprint(showerror, exception))
         @test get_selection(list) === nothing
+    end
+
+    @testset "a part of a number, of a Bool and of a text is a selection, and an edit replaces it" begin
+        for (value, text, edited) in ((120, "7", 170), (12.5, "7", 17.5), (true, "x", nothing), ("abc", "x", "axc"))
+            root = SelectionPair(left = SelectionValue(value = value))
+            get_path(first, last) = Reference(FieldReferenceStep("left"), FieldReferenceStep("value"),
+                                              RangeReferenceStep(first, last))
+            count = length(string(value))
+            for (first, last) in ((0, 1), (1, 2), (1, count), (count - 1, count), (0, count))
+                for write_selection! in (set_selection!, replace_selection!)
+                    write_selection!(root, get_path(first, last))
+                    @test strip_reference_types(get_selection(root)) == get_path(first, last)
+                    @test strip_reference_types(get_selection(root.left)) ==
+                          Reference(FieldReferenceStep("value"), RangeReferenceStep(first, last))
+                end
+            end
+            # A part after the end of the text is no place, and the selection stays.
+            @test_throws SelectionMismatchException set_selection!(root, get_path(count, count + 1))
+            @test strip_reference_types(get_selection(root)) == get_path(0, count)
+            splice_value!(root.left, :value, value, 1, 2, text)
+            @test root.left.value === edited
+        end
     end
 
     @testset "replace_selection! clears the branch that the new path leaves" begin

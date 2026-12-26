@@ -9,6 +9,7 @@ ENV["SDL_VIDEODRIVER"] = "dummy"
 ENV["SDL_RENDER_DRIVER"] = "software"
 
 using Test
+include(joinpath(@__DIR__, "LibraryFolders.jl"))
 include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
 using .ConverterModule: ask_command, ask_giulia, compare_test_outcomes, put_program_into_store, run_giulia_server
@@ -16,7 +17,7 @@ using .ConverterModule: ask_command, ask_giulia, compare_test_outcomes, put_prog
 const WINDOW_RULES = include(joinpath(@__DIR__, "WindowPictureRules.jl"))
 
 # Giulia looks for a library in the folders of the system. These are the folders of the files that Julia uses.
-const LIBRARY_FOLDERS = SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[]
+const LIBRARY_FOLDERS = find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])
 
 "The outcomes of the tests of the window program in Julia and in Giulia. The whole editor is no part of this run."
 function run_window_tests(giulia_file::String)

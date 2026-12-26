@@ -13,6 +13,7 @@ ENV["SDL_VIDEODRIVER"] = "dummy"
 ENV["SDL_RENDER_DRIVER"] = "software"
 
 using Logging, Test
+include(joinpath(@__DIR__, "LibraryFolders.jl"))
 include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
 using .ConverterModule: ask_command, ask_giulia, compare_test_outcomes, put_program_into_store, run_giulia_server
@@ -25,7 +26,7 @@ const EVENT_PROGRAM = string("import SimpleDirectMediaLayer, ProjecturedKernel, 
     "include(", repr(joinpath(@__DIR__, "JsonWindow.jl")), "); JsonWindow.run_json_events(println, parse(Int, ARGS[1]), parse(Int, ARGS[2]))")
 
 # Giulia looks for a library in the folders of the system. These are the folders of the files that Julia uses.
-const LIBRARY_FOLDERS = SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[]
+const LIBRARY_FOLDERS = find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])
 
 "Build the executable of the open store in `folder`, with the fonts beside it."
 function build_window_program(command, folder::String)

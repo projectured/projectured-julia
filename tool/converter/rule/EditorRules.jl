@@ -37,11 +37,11 @@ const EDITOR_PARTS = Dict(
     # No test calls `make_smaller_graph`, but `compare-cell-graphs.jl` does.
     "cells" => ProgramPart(
         [:test_cell, :test_cell_example, :test_cell_fault_scope, :test_cell_writer_check, :test_untracked_cell, :test_cell_graph, :make_smaller_graph],
-        get_editor_modules(KERNEL_TEST_PACKAGES), get_editor_entries(KERNEL_TEST_PACKAGES); julia_tests = [:test_cell_world_age]),
+        get_editor_modules(KERNEL_TEST_PACKAGES), get_editor_entries(KERNEL_TEST_PACKAGES); julia_tests = [:test_cell_world_age], must_run = true),
     # The recorded calls of the methods of a key press, and a whole key press with its two draws. A method that Giulia does not
     # take yet only stops here, and these tests call none of them.
-    "thin chain" => ProgramPart([:test_recorded_calls, :test_small_calls], [EditorThinChainTest], [joinpath(@__DIR__, "EditorThinChainTest.jl")]; stops = true),
-    "key press" => ProgramPart([:test_key_press], [EditorKeyPress], [joinpath(@__DIR__, "EditorKeyPress.jl")]; stops = true))
+    "thin chain" => ProgramPart([:test_recorded_calls, :test_small_calls], [EditorThinChainTest], [joinpath(@__DIR__, "EditorThinChainTest.jl")]; stops = true, must_run = true),
+    "key press" => ProgramPart([:test_key_press], [EditorKeyPress], [joinpath(@__DIR__, "EditorKeyPress.jl")]; stops = true, must_run = true))
 
 """
 The part of the report for a file: `kernel/cell` for `source/kernel/cell/ReactiveCell.jl`, `test/kernel/cell` for its

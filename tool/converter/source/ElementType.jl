@@ -130,8 +130,10 @@ function visit_generators!(found::Vector{Pair{Int, Any}}, seen::Set{Any}, signat
         end
         type = get_type(place)
         type in rules || visit_closure!(Core.Compiler.widenconst(code.ssavaluetypes[place]))
-        statement isa Expr || continue
-        for part in statement.args                          # the body of a method with keywords is a function of its own
+        # The body of a method with keywords is a function of its own. A keyword without a default value throws, and up to
+        # Julia 1.13 the body stands behind this `throw`, where only the code without types names it.
+        plain_statement = get_head(lowered.code[place]) === :(=) ? lowered.code[place].args[2] : lowered.code[place]
+        for part in (plain_statement isa Expr ? plain_statement.args : Any[plain_statement])
             part isa GlobalRef && isdefined(part.mod, part.name) && startswith(string(part.name), '#') || continue
             value = getglobal(part.mod, part.name)
             value isa Function && visit_closure!(typeof(value))

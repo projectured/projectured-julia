@@ -238,6 +238,15 @@ function evaluate_reference_step(step::ARangeReferenceStep, document::AbstractSt
     document[nextind(document, 0, step.start + 1)]
 end
 
+# A number counts the characters of its text, the text that an edit of a number
+# splices (`splice_number`). A `Bool` is a number to Julia, so its text counts too.
+# Without this method a number answers `get`, which has the number itself at the
+# index 1 and nothing after it.
+function evaluate_reference_step(step::ARangeReferenceStep, document::Number, default)
+    is_position_reference_step(step) && return Position(step.start)
+    evaluate_reference_step(step, string(document), default)
+end
+
 # ── FieldReferenceStep ────────────────────────────────────────────────────────
 
 """

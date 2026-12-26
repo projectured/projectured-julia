@@ -7,7 +7,7 @@
 # This test is the guard: it fails when a binding names a key the backend cannot
 # deliver. The mapping helpers are internal to the backend, so they are qualified.
 
-using ProjecturedKernel.EventModule: KeyDown, ModifierKeys
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
 using ProjecturedKernel.GestureBindingModule: get_binding_command
 using ProjecturedKernel.GestureModule: matches_gesture_pattern
 using ProjecturedKernel.ProjectionModule: PrinterContext, get_projection_gesture_bindings,
@@ -47,6 +47,23 @@ function test_sdl_keysym()
                                                   time = 0.0)
             @test event == KeyDown(Symbol(letter), ModifierKeys(); time = 0.0)
         end
+    end
+
+    # SDL gives the text of a key as bytes of the type `Cchar`, with a zero after
+    # them, so a byte of a letter that is not ASCII is negative on most machines.
+    @testset "sdl_to_keypress gives a letter with 1, 2, 3 and 4 bytes" begin
+        function make_text_event(text)
+            bytes = ntuple(i -> i <= ncodeunits(text) ? codeunit(text, i) % Cchar : Cchar(0), 32)
+            sdl = ProjecturedSDL.SdlModule
+            (; text = sdl.SDL_TextInputEvent(UInt32(sdl.SDL_TEXTINPUT), 0, 1, bytes))
+        end
+        get_keypress(text) = ProjecturedSDL.SdlModule.sdl_to_keypress(make_text_event(text);
+            modifiers = ModifierKeys(shift = true), time = 1.0)
+        for text in ("a", "é", "ő", "€", "😀", "e\u0301", "éa", "€"^10 * "a")
+            @test get_keypress(text) == KeyPress(first(text), text, ModifierKeys(shift = true); time = 1.0)
+            @test get_keypress(text).text == text
+        end
+        @test get_keypress("") === nothing
     end
 
     # The workload of the examples presses keys by name. A name that no backend
