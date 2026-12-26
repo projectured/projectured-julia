@@ -7,7 +7,7 @@
 > that no plan of Giulia had. Part 2 of step 1, the program, is done too (2026-12-22). Section 14 has its design, its results
 > and a correction of the numbers of part 1. Part 3, the daily run, is built (2026-12-22, section 15). It is done when it
 > ran on seven days in a row without a red run. The night runs of 2026-12-23 and 2026-12-24 were red. On 2026-12-26 the owner decided
-> that the daily run reports only the JSON editor for now, so the seven days start again with the first green run of this smaller form (section 23). Since
+> that the daily run reports only the JSON editor for now, so the seven days start again. They start with the first run that has the repair for Julia 1.13 (section 23). Since
 > 2026-12-22 the converted program starts with the library of Giulia (section 16). Section 17 has the language of 2026-12-23, with which
 > Giulia accepts 32.5 % of the methods. Sections 18 to 20 have the work of 2026-12-24. With the types with parameters, Giulia accepts 43.5 % of the methods.
 
@@ -256,7 +256,7 @@ while the test runs, a docstring, or a measure of time.
     the replacements with their hashes, and it can take a part that we choose by its tests.
     *Done when* two runs on one commit into two empty stores give the same program, a changed Julia definition makes its
     replacement old in the report, and a small Julia program that is not the editor goes through with rules of its own.
-  - [ ] **Part 3: the daily run** (built 2026-12-22, section 15; the seven days start again with the first green run of the smaller form of 2026-12-26, section 23). The converter runs once a day, runs the tests that can run in both languages, and
+  - [ ] **Part 3: the daily run** (built 2026-12-22, section 15; the seven days start again with the first green run that has the repair for Julia 1.13, section 23). The converter runs once a day, runs the tests that can run in both languages, and
     compares the report with that of the day before.
     *Done when* it ran on seven days in a row, and each report has the three counts of section 3.
 
@@ -1827,7 +1827,7 @@ get_document_schema_type(::Type{<:MCellVector{T}}) where {T} = CellVector{T}    
 **What the report loses until then:** how many of the 15,923 methods of the whole editor Giulia accepts.
 
 **The proof on this computer** (2026-12-26, the commit 6eccd403b, Giulia 1633555c4, 2 cores, beside other work): nothing needs a person. The run needed 19 min 8 s and 8.8 GB of memory at most. The computer of GitHub has 16 GB
-and stops the job after 120 minutes, because the job also runs the tests of the JSON window. The run before it, with another form of one row in the table of the messages, gave the same counts:
+and stops the job after 180 minutes, because the job also runs the tests of the JSON window. The run before it, with another form of one row in the table of the messages, gave the same counts:
 
 | | Methods | Accepted by Giulia | Methods that only stop | Tests with the result of Julia | Checks in them |
 |---|---:|---:|---:|---:|---:|
@@ -1841,6 +1841,21 @@ and stops the job after 120 minutes, because the job also runs the tests of the 
 - The counts of the methods that only stop also have methods that a macro made. Four methods of the list are in no part. Two of them compute a type, and the converter writes the type itself.
 - The first proof run found eight points that need a person, because no part had these methods with Giulia 1633555c4 before. Six came from three messages that the table did not have, one was `propertynames`, which takes own methods now,
   and one was the replacement of `copy_document_fields`. This method is in a circle of calls, and Giulia names only one method of a circle. So a replacement in a circle needs a written result type.
+
+**The first run of this form at GitHub had less than the run here** (2026-12-26, the commit fcc77d4bf). GitHub has Julia 1.13.5, and this computer has 1.14. The report was green, although it lost both tests of the
+key press, and the step "The tests of the converter" failed. The repair has five parts:
+
+- [x] The converter finds the types of the lists in a method with a keyword without a default value. Up to Julia 1.13, the body of such a method stands behind a `throw`, so the converter found no body and Giulia refused
+  the method. With `_node_print`, `_mixed_print` and `_sections_print`, both tests of the key press waited.
+- [x] A part with `must_run = true` has no test that waits, and none that is gone since the run before. Each such test needs a person, so the run is red. The three parts of the editor have it.
+- [x] The test of `isspace` accepts the answer of each version. Only Julia 1.14 takes the characters U+2028 and U+2029 as spaces, and the converter always writes this form.
+- [x] A method that only stops and gives a type has the result type `Any`. At GitHub, Giulia refused four callers of `get_file_type`, because this method had the result type `Type` there, and Giulia has no call of a value with this type.
+- [x] The limit of the job at GitHub is 180 minutes. The run of 2026-12-26 needed 117 of its 120 minutes, although the step with the tests stopped at the first of its three scripts.
+
+**The proof on this computer** (the commit f4353e71a, Giulia 1633555c4, Julia 1.14, 2 cores, beside other work): each count of the report is equal to that of f388a15a6, the commit before the repair. The report needed 23 min 28 s and 9.6 GB.
+The tests of the converter pass in 1.12.7, in 1.13.0-rc4 and in 1.14. This computer has no 1.13.5, so only a run at GitHub proves the repair for that version.
+
+The seven good days of part 3 start with the first run that has this repair. This is a proposal of the assistant: the run of 2026-12-26 lost two tests, so it does not count.
 
 **The last report of the whole editor**, with Giulia 5d3e31b6d, had no point that needs a person:
 
