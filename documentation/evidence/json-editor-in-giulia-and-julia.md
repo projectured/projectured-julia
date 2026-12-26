@@ -131,7 +131,7 @@ The window draws into memory and not onto a screen. For 1,000 keys, clicks and n
 | 1,000 inputs, the whole run | 8.0 s | 7.1 s | 1.1 |
 | largest memory of the run | 281 MB | 321 MB | 0.88 |
 
-The converted text makes one constant table of the editor again for each picture. This is about 0.7 ms of a mean key in Giulia and 0.1 ms in Julia.
+The converted text makes one constant table of the editor again for each picture. This is about 0.6 ms of a mean key in Giulia and 0.1 ms in Julia.
 
 ## The versions
 
