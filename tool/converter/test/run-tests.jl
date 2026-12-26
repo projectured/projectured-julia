@@ -473,7 +473,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test find_library_gap(SAMPLE, "there is no max(Int, Float64); max exists as max(Int, Int)") == "max(Int, Float64)"
         @test find_library_gap(SAMPLE, "there is no max(Texts, Texts); max exists as max(Int, Int)") == "max(Texts, Texts)"
         @test find_library_gap(SAMPLE, "there is no isempty(Texts); isempty exists as isempty(String)") === nothing      # the method of the program is missing
-        @test find_library_gap(SAMPLE, "there is no parse_integer(Texts); parse_integer exists as parse_integer(String)") == "parse_integer(Texts)"      # a support function, which Julia does not have
+        @test find_library_gap(SAMPLE, "there is no parse_integer(Texts); parse_integer exists as parse_integer(AbstractString)") == "parse_integer(Texts)"      # a support function, which Julia does not have
         @test find_library_gap(SAMPLE, "there is no isempty(Vector{Texts}); isempty exists as isempty(String)") == "isempty(Vector{Texts})"
         @test find_library_gap(SAMPLE, "there is no isempty(Union{Nothing,Texts}); isempty exists as isempty(String)") === nothing
         # The message about a function of the language has the word `method`.
@@ -620,7 +620,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         for items in ((), (1,), (:light, :dark), (1, 2.5, "a", nothing), ((1, 2), 3)), item in (1, 1.0, :dark, "a", nothing, (1, 2))
             @test call(:is_in_tuple, item, items) === (item in items)
         end
-        @test call(:open_value, 3) === 3 && call(:parse_integer, "12") === 12 && fails(:parse_integer, 12)
+        @test call(:open_value, 3) === 3 && call(:parse_integer, "12") === 12 && call(:parse_integer, SubString("a12", 2)) === 12 && fails(:parse_integer, 12)
         for (value, count) in ((1.5, 3), ("a", 2), (nothing, 0), (0x01, 1))
             @test isequal(call(:fill, value, count), fill(value, count)) && typeof(call(:fill, value, count)) == Vector{typeof(value)}
         end

@@ -25,8 +25,8 @@ function minmax(one::Int, other::Int)::Tuple{Int, Int}
 end
 
 # `parse(Int, value)` for a value with an open type.
-function parse_integer(text::String)::Int
-    return parse(Int, text)
+function parse_integer(text::AbstractString)::Int
+    return parse(Int, string(text))
 end
 
 # `getfield(value, 1)`: the field with this place. Giulia finds a field by its name.
