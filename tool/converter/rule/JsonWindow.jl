@@ -3,7 +3,8 @@ The JSON editor in its window, with inputs from a file. The program opens the JS
 the lines of `JsonWindowInputs.txt` through the queue of SDL, and describes the document and the picture after them. The converter
 takes it to show that the converted editor gives the same document and the same pixels as the one in Julia.
 
-An input can put one number in the place of the whole document, so each group of 25 lines starts with a new window.
+An input can put one number in the place of the whole document, so each group of 25 lines starts with a new window. The events of
+`JsonWindowEvents.jl` have a window each: they are what a person can do with the keys and the mouse.
 
 The time of the editor is the number of the frame, so two runs give the same result. The window has only the wrapper of the window
 itself: no palette, no menu and no tooltip.
@@ -14,7 +15,10 @@ using ProjecturedJSON.JsonModule: JsonArray, JsonBool, JsonInsertion, JsonNull, 
 using ProjecturedKernel.BackendModule: quit_backend!, wait_for_input
 using ProjecturedKernel.DocumentModule: get_wrapped_document
 using ProjecturedKernel.EditorModule: Editor, build_editor, run_measured_frame!
-using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources
+using ProjecturedKernel.EventModule: MouseMove, WindowInput
+using ProjecturedKernel.ReferenceModule: AFieldReferenceStep, ARangeReferenceStep, ReferenceStep, get_reference_steps
+using ProjecturedKernel.SelectionModule: get_stored_selection
+using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources, _get_held_mouse_buttons, _has_queued_event
 using SimpleDirectMediaLayer.LibSDL2
 
 const EXAMPLE_FOLDER = joinpath(@__DIR__, "..", "..", "..", "example", "domain", "json")
@@ -31,14 +35,53 @@ function open_json_window()
         tooltip = false, workspace_files = false)
 end
 
-"Run the two frames that take one input: the first one reads it and changes the document, and the second one shows what waited."
-function run_input_frames!(editor::Editor, number::Int)
+"""
+Run the two frames that take one input: the first one reads it and changes the document, and the second one shows what waited. The backend can put
+an input of its own before them, for example when the colours of the system come, so more frames run until no input waits. They have the time of the
+second frame, because their count depends on the computer.
+
+After a frame that changed the window, the backend asks SDL for the mouse and gives the editor a move. SDL does not know that a button of these
+inputs is down, so the move gets `held_buttons`. Without them the move ends each drag.
+"""
+function run_input_frames!(editor::Editor, number::Int, held_buttons::Int = 0)
     for part in 0:1
         wait_for_input(editor.backend, editor.devices, 0.0)
-        run_measured_frame!(editor, (2 * number + part) * 0.05)
+        run_input_frame!(editor, (2 * number + part) * 0.05, held_buttons)
+    end
+    for _ in 1:WAITING_FRAME_LIMIT
+        has_waiting_input(editor.backend) || return nothing
+        run_input_frame!(editor, (2 * number + 1) * 0.05, held_buttons)
+    end
+    error("an input waits after ", WAITING_FRAME_LIMIT, " frames")
+end
+
+"""
+Run one frame at the time `seconds` of the editor. The backend holds a move of the mouse until 0.03 s of the clock of the computer passed since the
+last one. The time of the last one is 0 here, so each move comes at once, and the result does not depend on that clock.
+"""
+function run_input_frame!(editor::Editor, seconds::Float64, held_buttons::Int)
+    editor.backend.last_hover_motion = 0.0
+    run_measured_frame!(editor, seconds)
+    hold_buttons!(editor.backend, held_buttons)
+    return nothing
+end
+
+function hold_buttons!(backend::SdlBackend, held_buttons::Int)
+    motion = backend.pending_motion
+    motion === nothing && return nothing
+    move = motion.event
+    if move isa MouseMove
+        buttons = _get_held_mouse_buttons(UInt32(held_buttons))
+        backend.pending_motion = WindowInput(motion.window_id, MouseMove(move.x, move.y, buttons, move.modifiers; time = move.time))
     end
     return nothing
 end
+
+"The most frames that one input can need after its two frames."
+const WAITING_FRAME_LIMIT = 100
+
+has_waiting_input(backend::SdlBackend) = !isempty(backend.pending_inputs) || !isempty(backend.display_updates) ||
+    backend.system_colors_change !== nothing || backend.pending_motion !== nothing || _has_queued_event()
 
 # ── the inputs ──
 
@@ -56,9 +99,21 @@ function push_event(event::T) where {T}
     return nothing
 end
 
-function push_button(window::UInt32, is_down::Bool, x::Int, y::Int)
+"The button is a number of SDL: 1 is the left one, 2 the middle one and 3 the right one. `clicks` is 2 for the second click at one place."
+function push_button(window::UInt32, is_down::Bool, x::Int, y::Int, button::Int = 1, clicks::Int = 1)
     type = is_down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP
-    return push_event(SDL_MouseButtonEvent(UInt32(type), 0, window, 0, SDL_BUTTON_LEFT, is_down, 1, 0, x, y))
+    return push_event(SDL_MouseButtonEvent(UInt32(type), 0, window, 0, button, is_down, clicks, 0, x, y))
+end
+
+"Put the mouse of SDL at a place of the window. The editor asks SDL for this place, and an event in the queue does not change it. The move that SDL makes of it goes away."
+function put_mouse(window::SdlWindowResources, x::Int, y::Int)
+    SDL_WarpMouseInWindow(window.win, x, y)
+    SDL_FlushEvent(SDL_MOUSEMOTION)
+    return nothing
+end
+
+function push_move(window::UInt32, x::Int, y::Int, held_buttons::Int)
+    return push_event(SDL_MouseMotionEvent(UInt32(SDL_MOUSEMOTION), 0, window, 0, held_buttons, x, y, 0, 0))
 end
 
 function push_key(window::UInt32, is_down::Bool, code::Int, modifiers::Int)
@@ -66,19 +121,27 @@ function push_key(window::UInt32, is_down::Bool, code::Int, modifiers::Int)
     return push_event(SDL_KeyboardEvent(UInt32(type), 0, window, is_down, 0, 0, 0, SDL_Keysym(SDL_SCANCODE_UNKNOWN, Int32(code), UInt16(modifiers), 0)))
 end
 
+"SDL gives a letter as its bytes in UTF-8, at most four, and a zero after them. A byte is a `Cchar` there, which has a sign."
 function push_letter(window::UInt32, letter::Int)
-    return push_event(SDL_TextInputEvent(UInt32(SDL_TEXTINPUT), 0, window, (letter, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)))
+    text = string(Char(letter))
+    get_byte(place) = place <= ncodeunits(text) ? reinterpret(Cchar, codeunit(text, place)) : Cchar(0)
+    return push_event(SDL_TextInputEvent(UInt32(SDL_TEXTINPUT), 0, window, (get_byte(1), get_byte(2), get_byte(3), get_byte(4), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)))
 end
 
 """
-Give the window the input of one line: `click <x> <y>`, `key <code> <modifiers>`, `letter <number>`, `wheel <steps> <x> <y>`
-or `size <width> <height>`. The codes and the modifiers are the numbers of SDL.
+Give the window the input of one line. The codes, the modifiers and the buttons are the numbers of SDL:
+
+- `click <x> <y>` and `key <code> <modifiers>` go down and up
+- `down <x> <y> <button> <clicks>`, `up <x> <y> <button> <clicks>` and `move <x> <y> <held buttons>` are the parts of another click or of a drag
+- `press <code> <modifiers>` and `release <code> <modifiers>` are the parts of a key, for a click with a modifier
+- `letter <number>`, `wheel <steps> <x> <y>` and `size <width> <height>`
 """
 function push_input_line(editor::Editor, line::String)
     words = split(line, ' ')
     kind = words[1]
     numbers = [parse(Int, words[place]) for place in 2:length(words)]
     window = only(values(editor.backend.windows))::SdlWindowResources
+    kind in ("click", "down", "up", "move") && put_mouse(window, numbers[1], numbers[2])
     if kind == "click"
         push_button(window.sdl_id, true, numbers[1], numbers[2])
         push_button(window.sdl_id, false, numbers[1], numbers[2])
@@ -88,15 +151,32 @@ function push_input_line(editor::Editor, line::String)
     elseif kind == "letter"
         push_letter(window.sdl_id, numbers[1])
     elseif kind == "wheel"
-        push_event(SDL_MouseMotionEvent(UInt32(SDL_MOUSEMOTION), 0, window.sdl_id, 0, 0, numbers[2], numbers[3], 0, 0))
+        put_mouse(window, numbers[2], numbers[3])
+        push_move(window.sdl_id, numbers[2], numbers[3], 0)
         push_event(SDL_MouseWheelEvent(UInt32(SDL_MOUSEWHEEL), 0, window.sdl_id, 0, 0, numbers[1], 0, 0.0f0, Cfloat(numbers[1])))
-    else
+    elseif kind == "size"
         SDL_SetWindowSize(window.win, numbers[1], numbers[2])
+    elseif kind == "move"
+        push_move(window.sdl_id, numbers[1], numbers[2], numbers[3])
+    elseif kind == "press" || kind == "release"
+        push_key(window.sdl_id, kind == "press", numbers[1], numbers[2])
+    else
+        push_button(window.sdl_id, kind == "down", numbers[1], numbers[2], numbers[3], numbers[4])
     end
     return nothing
 end
 
-# ── the document and the picture ──
+"The buttons that are down after a line of the inputs, when `held_buttons` were down before it. The first bit is the left button."
+function get_held_buttons(line::String, held_buttons::Int)
+    words = split(line, ' ')
+    kind = words[1]
+    kind == "move" && return parse(Int, words[4])
+    kind == "down" && return held_buttons | (1 << (parse(Int, words[4]) - 1))
+    kind == "up" && return held_buttons & ~(1 << (parse(Int, words[4]) - 1))
+    return held_buttons
+end
+
+# ── the document, the caret and the picture ──
 
 "The JSON text of a document. An empty place is `?` with the text that waits in it."
 describe_document(::JsonNull) = "null"
@@ -111,6 +191,16 @@ describe_document(document) = string(nameof(typeof(document)))
 
 "The JSON document that the window holds now. An edit can put another document in its place."
 find_json_document(editor::Editor) = get_wrapped_document(editor.document).windows[1].content
+
+"The path of the caret or of the selection in the document, such as `.entries[1].value.value{3}`."
+function describe_caret(document)
+    selection = get_stored_selection(document)
+    return selection === nothing ? "no caret" : string("caret", join([describe_step(step) for step in get_reference_steps(selection)]))
+end
+
+describe_step(step::AFieldReferenceStep) = string(".", step.name)
+describe_step(step::ARangeReferenceStep) = step.direction === :backward ? string("{", step.stop, ":", step.start, "}") : string("{", step.start, ":", step.stop, "}")
+describe_step(step::ReferenceStep) = string("(", nameof(typeof(step)), ")")
 
 "The bytes of the window, four for each pixel."
 function read_window_pixels(editor::Editor)
@@ -157,12 +247,15 @@ function run_json_windows(count::Int)
 end
 
 """
-The start of the executable: write the texts of `run_json_windows`, one on each line. The argument is the count of the inputs.
-A person can compare the output with that of Julia.
+The start of the executable: write texts, one on each line. With one argument, the count of the inputs, they are those of `run_json_windows`.
+With two arguments, the first event and the step, they are those of `run_json_events`. A person can compare the output with that of Julia.
 """
 function print_json_windows(arguments::Vector{String})
-    for text in run_json_windows(parse(Int, arguments[1]))
-        println(text)
+    numbers = [parse(Int, argument) for argument in arguments]
+    if length(numbers) == 1
+        foreach(text -> println(text), run_json_windows(numbers[1]))
+    else
+        run_json_events(text -> println(text), numbers[1], numbers[2])
     end
     return 0
 end
@@ -183,6 +276,42 @@ end
 function describe_state(editor::Editor, line::String, has_picture::Bool)
     picture = has_picture ? string(compute_check_number(read_window_pixels(editor))) : "-"
     return string(line, " | ", describe_document(find_json_document(editor)), " | ", picture)
+end
+
+# ── one event in each window ──
+
+include("JsonWindowEvents.jl")
+
+"""
+Give each event from the number `first`, in steps of `step`, a window of its own. Each text has the event, the document, the caret and the number of the
+picture after it. When an event ends in a fault, the text has the fault and what the window has then. The texts go to `take_text` one by one.
+"""
+function run_json_events(take_text, first::Int, step::Int)
+    events = list_events()
+    for place in first:step:length(events)
+        take_text(run_json_event(events[place]))
+    end
+    return nothing
+end
+
+function run_json_event(event::String)
+    editor = open_json_window()
+    run_input_frames!(editor, 0)
+    fault = ""
+    held_buttons = 0
+    try
+        for (number, line) in enumerate(split(event, ';'))
+            push_input_line(editor, String(line))
+            held_buttons = get_held_buttons(String(line), held_buttons)
+            run_input_frames!(editor, number, held_buttons)
+        end
+    catch exception
+        fault = exception isa ErrorException ? string(" | ", exception.msg) : string(" | ", nameof(typeof(exception)))
+    end
+    document = find_json_document(editor)
+    text = string(event, " | ", describe_document(document), " | ", describe_caret(document), " | ", compute_check_number(read_window_pixels(editor)), fault)
+    quit_backend!(editor.backend)
+    return text
 end
 
 end # module

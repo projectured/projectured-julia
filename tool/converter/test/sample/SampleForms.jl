@@ -643,6 +643,12 @@ end
 "The list of numbers has one element, or `@assert` throws."
 check_count(count::Int) = (@assert count == 1; "one")
 
+"The first of the two names that is not `nothing`, and else a new one. `@something` makes the new one only when it needs it."
+choose_name(one, other, new_names::Vector{String}) = @something(one, other, (push!(new_names, "new"); "new"))
+
+"Whether one of the two parts is the name. The parts have an open type, and `nothing` stands for a part that is not there."
+has_name_part(name::String, one, other) = any(part -> part !== nothing && part == name, (one, other))
+
 const RATIO = 2.5
 const LETTER = 'q'
 const BELL = '\a'

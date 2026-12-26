@@ -212,6 +212,10 @@ function test_forms()
         @test SampleProgram.make_first_value() == "48truete"
         @test SampleProgram.check_count(1) == "one"
         @test_throws AssertionError SampleProgram.check_count(2)
+        new_names = String[]
+        @test SampleProgram.choose_name("a", nothing, new_names) == "a" && SampleProgram.choose_name(nothing, "b", new_names) == "b" && isempty(new_names)
+        @test SampleProgram.choose_name(nothing, nothing, new_names) == "new" && new_names == ["new"]
+        @test SampleProgram.has_name_part("a", nothing, "a") && SampleProgram.has_name_part("a", "a", 2.5) && !SampleProgram.has_name_part("a", nothing, "b")
         @test SampleProgram.get_constants() == (5.0, 'q')
     end
 
