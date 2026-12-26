@@ -199,8 +199,8 @@ function _remove_repeated_dependencies!(@nospecialize(c::ReactiveCell))
     # The repeats go from the highest place down, so the last entry that moves into
     # a free place was put after the repeat, by another reader, and is never a
     # repeat that waits for its removal.
-    sort!(repeats; by = d -> d.place, rev = true)
-    foreach(d -> _remove_dependent!(d.cell::ReactiveCell, d.place, c), repeats)
+    sort!(repeats; by = (d::_Dependency) -> d.place, rev = true)
+    foreach((d::_Dependency) -> _remove_dependent!(d.cell::ReactiveCell, d.place, c), repeats)
     nothing
 end
 @inline _get_dependents!(@nospecialize(c::ReactiveCell)) =
