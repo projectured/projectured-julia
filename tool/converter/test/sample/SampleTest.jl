@@ -547,6 +547,11 @@ function test_forms()
         @test SampleProgram.list_part_places(("a", 2, :c)) == [1, 2, 3] && SampleProgram.list_part_places(()) == Int[]
         @test SampleProgram.round_number(2.346; digits = 2) == 2.35 && SampleProgram.round_number(2.346) == 2.3
     end
+    @testset "a number that several tasks change" begin
+        line = SampleProgram.WorkLine(1)
+        @test SampleProgram.change_state!(line, 2) == 0 && SampleProgram.change_state!(line, 3) == 2
+        @test line.state[] == 5
+    end
     @testset "the time of some code" begin
         seconds = @elapsed name = SampleProgram.find_long_name(["near", "far away"], 5)
         @test name == "far away" && 0.0 <= seconds < 60.0
