@@ -535,6 +535,10 @@ function test_forms()
         @test SampleProgram.find_long_name(["near", "far", "nearest"], 5) == "nearest"
         @test_throws ArgumentError SampleProgram.find_long_name(["near", "far"], 5)
     end
+    @testset "words in the text of an exception" begin
+        @test_throws "no marker for" SampleProgram.name_marker(:line)
+        @test_throws "for line" SampleProgram.name_marker(:line)
+    end
     @testset "exact types for open values" begin
         @test SampleProgram.name_couples() == "onetwo" && SampleProgram.TWO_COUPLES isa Tuple{SampleProgram.Couple{Int, String}, SampleProgram.Couple{Int, String}}
         @test SampleProgram.shrink_box(3).width == 1

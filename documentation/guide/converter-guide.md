@@ -522,7 +522,8 @@ of a function without a method throws a `MethodError` in Julia, and Giulia refus
 
 A test function of Julia becomes one test of Giulia or more:
 
-- `@test check` becomes an `if` with an error, and `@test_throws` becomes a `try`.
+- `@test check` becomes an `if` with an error, and `@test_throws` becomes a `try`. `@test_throws "words" code` asks whether the text of the
+  exception has these words. The converter refuses a regular expression, a function or a value in the place of the words.
 - A test of Giulia gives `true` when it passes. So a `return` that ends a test early becomes `return true`.
 - A test set with a plain title becomes a test of its own when it uses no variable of the
   function around it. So one missing feature stops one test set, and not the whole function.
