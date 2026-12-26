@@ -2107,11 +2107,11 @@ end
 
 ## 25. The tests of the kernel by cause
 
-**424 of the 656 test sets of the kernel that have a meaning in Giulia pass there (2026-12-26, 21:00).** 2 are a known difference. The other 230 wait for a form that is missing, and each of them has a cause. No test shows a wrong result
+**456 of the 656 test sets of the kernel that have a meaning in Giulia pass there (2026-12-26, 22:17).** 2 are a known difference. The other 198 wait for a form that is missing, and each of them has a cause. No test shows a wrong result
 whose cause is not known.
 
-Measured with Giulia 209873274 (the local branch `parts-of-texts`, with `small-functions`), the converter of 7a886dc4f with 57ae3cbe5, the rules files of 6b623215b, Julia 1.14.0-beta2.37, 2 cores and at most 6 GB. One round takes 12 to 18 minutes.
-With the fixed commit of Giulia, 1633555c4, and the same converter, 393 pass.
+Measured with Giulia 209873274 (its compiler, its library and its server are those of `main` at 19dfe50c1), the converter of 01dd1aa85, the rules files of 6b623215b, Julia 1.14.0-beta2.37, 2 cores and at most 6 GB. One run takes 12 to 18 minutes.
+The run has one replacement of the branch `json-editor-package` more, for `_get_fault_count_bucket`. With the fixed commit of Giulia, 1633555c4, and the converter of 7a886dc4f with 57ae3cbe5, 393 pass.
 
 ### How the count works
 
@@ -2132,17 +2132,18 @@ With the fixed commit of Giulia, 1633555c4, and the same converter, 393 pass.
 | two replacements: `_constrain_field` and `_get_output_path_computations` | 281 | 368 |
 | the constants that a test fills (22 more tests), and five forms of the converter (6 more) | 264 | 396 |
 | the next library of Giulia, 209873274, with no change of the converter (31 more) | 242 | 427 |
+| the converter of 01dd1aa85: a union with a missing type, `@test_throws` with a text, `@elapsed`, one thread, `round` with `digits` (32 more) | 229 | 459 |
 
-This table counts all 805 test sets, and each row but the last one has Giulia 1633555c4. **One of the 427 passes for a wrong reason.** `test_reference_rules_the_object_is_closed` has `@test_throws Exception`, and the exception is the stop itself. The record of the calls in Julia shows such a test.
+This table counts all 805 test sets, and each row but the last two has Giulia 1633555c4. **At least one of the 459 passes for a wrong reason.** `test_reference_rules_the_object_is_closed` has `@test_throws Exception`, and the exception is the stop itself. The record of the calls in Julia shows such a test.
 All 805 pass in Julia, and no round lost a test.
 
 ### What the 805 test sets are
 
 | Test sets | State |
 |--:|---|
-| 424 | pass in both languages |
+| 456 | pass in both languages |
 | 2 | a known difference: a gesture table is a new list at each use, and the test asks for the same list with `===` |
-| 230 | wait for a form of the converter, of the library or of the language |
+| 198 | wait for a form of the converter, of the library or of the language |
 | **656** | **the goal** |
 | 76 | **stay tests of Julia:** they call the tool layer, which gets a form of its own in Giulia (decided below) |
 | 54 | **not needed in Giulia:** they call the functions that only the expansion of a macro runs. 27 call the parser of the reference macros or the rules of `@reference_rules`, which no code of the editor uses. The other 27 call the plan of a cell struct. One of the 54 is the test that passes for a wrong reason |
@@ -2166,32 +2167,31 @@ them, "code as a value" looked like one of the largest causes, with 109 test set
 
 | Stops | Alone | Cause |
 |--:|--:|---|
-| 89 | 32 | a function, a type or a macro of the library that is missing |
+| 78 | 33 | a function, a type or a macro of the library that is missing |
 | 36 | 13 | a question about modules and methods, or a module as a value |
-| 35 | 11 | a form of the tests: `@test_logs`, `@test_throws` with a text, `@test_broken`, `@allocated` |
-| 34 | 6 | threads, locks and the store of a task |
+| 33 | 30 | a call that selects its method in the run, a later part of step 4 of the plan of Giulia |
 | 33 | 5 | a union, a computed type or the type of a tuple with names, as a value |
-| 31 | 26 | a call that selects its method in the run, a later part of step 4 of the plan of Giulia |
-| 24 | 11 | a value of an open type where Giulia needs an exact one |
-| 22 | 12 | a list from a rule, a generator as a value |
+| 23 | 6 | a form of the tests: `@test_logs`, `@test_broken`, `@allocated` |
+| 15 | 1 | threads, locks and the store of a task |
 | 13 | 7 | a file, a process, the output of the process, a backtrace |
-| 13 | 0 | a variable that gets a text or a part of a text, in `_end_background_work_record!` |
+| 12 | 7 | a value of an open type where Giulia needs an exact one |
 | 11 | 10 | a type that only the run knows: `T(values...)`, `convert(T, value)`, `K{V}` |
 | 10 | 5 | a regular expression |
 | 10 | 1 | code as a value: `Expr`, `QuoteNode` |
+| 7 | 0 | a list from a rule, a generator as a value |
 | 6 | 3 | keywords or a variable number of arguments of a closure |
 | 6 | 0 | code that the run compiles: `eval`, `@eval`, `parseall` |
+| 5 | 0 | a declaration `outside_effect` |
 | 4 | 0 | a macro of the editor that does not expand after the load |
 | 2 | 2 | the known difference above |
-| 2 | 2 | a union with `Regex` in an argument of `search_documents` and `search_references` |
 | 2 | 0 | a constant that can change: a list, a dictionary |
-| 1 | 0 | a declaration `outside_effect` |
+| 2 | 0 | two single ones: a field of a `Task`, and `make_document_projection` |
 
-**The library:** with the old library, this cause stopped 139 test sets, and 65 of them waited only for it. The new one has `replace`, `join` for parts of a text, `isnan` and `findall`, and 22 methods more are accepted. Now `summary` stops 13 test sets and
-`log10` 11. The rest are single functions with 8 test sets or fewer.
+**The library:** with the old library, this cause stopped 139 test sets, and 65 of them waited only for it. The new one has `replace`, `join` for parts of a text, `isnan` and `findall`, and 22 methods more are accepted. Now `summary` stops 13 test sets, and
+a `Dict` with more than one pair and no types in braces stops 11, 9 of them alone.
 
-**The call that selects in the run:** 13 of the 26 are tests of `test_document_contract` and `test_document_macro` that ask for the fields or for a method of a type with an open parameter, such as `ToyNode` or `ImmutableCell{V}`. 7 are
-tests of `test_gesture_recognition`.
+**The call that selects in the run:** 14 of the 30 are tests of `test_document_contract` and `test_document_macro` that ask for the fields or for a method of a type with an open parameter, such as `ToyNode` or `ImmutableCell{V}`. 7 are
+tests of `test_gesture_recognition`, which call `_make_limit(::Type{T}, limit::Real)`. 7 put a value into a list whose element type is a tuple, such as `Vector{NamedTuple}`: 6 tests of the loop of the editor and one of the agent.
 
 **The forms behind "an open value" and "a computed type".** Of the 39 test sets that waited only for these two causes, two replacements freed 11. "Giulia converter" wrote rules for four more:
 
@@ -2213,15 +2213,15 @@ tests of `test_gesture_recognition`.
   of the editor writes into one of the 158 or compares one with `===`, and none holds a cell. 59 of them are a `Vector`, which a later change of the editor could write into, so "Giulia converter" adds a rule that refuses such a write.
 - **Another exception:** a write into a plain struct that is in no cell. The copy calls `make_from_values`, which has methods only for documents, events and gestures.
 - **Three tests throw a `DeclaredTypeMismatchException`:** a replacement has no `convert` to a type that only the run knows, so it throws in place of the conversion. The comment of the replacement says so.
-- **A search with a text finds nothing.** `search_documents(x, query::Union{AbstractString,Regex})` has no text, because Giulia has no `Regex`, so the call goes to the general method. Two tests see it. The converter now leaves such a type out of
-  the union (546ae4642). No run with Giulia has this rule yet.
+- **A search with a text finds nothing.** `search_documents(x, query::Union{AbstractString,Regex})` had no text, because Giulia has no `Regex`, so the call went to the general method. Two tests saw it. The converter now leaves such a type out of
+  the union (546ae4642).
 - **Each other failed check needs a method that only stops.** A barrier of the editor or a `@test_throws` catches the stop.
 
 ### The limits of this count
 
-- The class "not needed" of a test of a macro comes from the functions that it calls. Only the tests that did not pass got a look, so a few of the 424 can also be tests of a macro.
+- The class "not needed" of a test of a macro comes from the functions that it calls. Only the tests that did not pass got a look, so a few of the 456 can also be tests of a macro.
 - Giulia names only the first error of a method, and a test that stops early can have more errors behind it. So "alone" is an upper bound.
-- About 220 of the test sets have no text yet, or Giulia refuses their text. Nothing ran for them, and their causes come from the converter, from the first message of Giulia and from the calls in Julia.
+- Most of the test sets that do not pass have no text yet, or Giulia refuses their text. Nothing ran for them, and their causes come from the converter, from the first message of Giulia and from the calls in Julia.
 - `copy_fields_by_kind` is only in the program of Giulia. Julia can not record its calls, so 5 test sets have this cause from the run in Giulia alone.
 
 ### Decided: the agent writes code of Giulia
@@ -2289,7 +2289,7 @@ The tool layer has one function for "run this text". So the way behind it can ch
 - [ ] The same table for the tests of the platform: [PlatformTestRules.jl](../../tool/converter/rule/PlatformTestRules.jl). Then the domains, the smallest first.
 - [x] The constants that a test fills, for example `const OUT_PROBE_LOG = String[]`. The rules name seven of them in `start_constants`. The converter takes a new list there (57ae3cbe5), and 22 more test sets pass.
 - [x] The kernel again with the next library of Giulia: 31 more test sets pass.
-- [ ] The kernel again with the rule for a union with a missing type.
+- [x] The kernel again with the rule for a union with a missing type, and with the other forms of 01dd1aa85: 32 more test sets pass, and none is lost.
 - [ ] Before the branch of the rules files lands: the tests of the two windows. The replacement of `_constrain_field` moved from `WindowReplacements.gl` to `EditorReplacements.gl`, and got exact types.
 - [ ] The sets of names in the parsers of the domains, such as `SQL_KEYWORDS`, are a value that no code changes, so each use makes a new set. A parser asks such a set for each word. Measure this before a domain with a parser runs.
 - [ ] **A stop that no test takes for its own exception.** Now `@test_throws Exception` takes it. A proposal of the assistant: the text of a `@test_throws` for Giulia throws a stop on. Then no trace is necessary for this.
