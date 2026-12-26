@@ -1,0 +1,13 @@
+diff --git a/source/platform/projection/higherorder/Chaining.jl b/source/platform/projection/higherorder/Chaining.jl
+index 6ec691c7f..4626a982d 100644
+--- a/source/platform/projection/higherorder/Chaining.jl
++++ b/source/platform/projection/higherorder/Chaining.jl
+@@ -51,7 +51,7 @@ struct ChainingProjection <: Projection
+     ChainingProjection(projections::AbstractVector) = new(projections)
+ end
+ 
+-ChainingProjection(ps...) = ChainingProjection(collect(ps, Projection))
++ChainingProjection(ps...) = ChainingProjection(collect(Projection, ps))
+ 
+ """
+     print_document(seq::ChainingProjection, recursion, input, ctx) -> output

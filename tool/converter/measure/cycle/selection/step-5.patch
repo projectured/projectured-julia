@@ -1,0 +1,25 @@
+diff --git a/source/kernel/selection/SelectionDefaults.jl b/source/kernel/selection/SelectionDefaults.jl
+index 3eaab016e..f5f573513 100644
+--- a/source/kernel/selection/SelectionDefaults.jl
++++ b/source/kernel/selection/SelectionDefaults.jl
+@@ -177,12 +177,15 @@ _selection_matches(document, canonical) =
+     is_valid_reference(document, _drop_terminal_cursor(canonical))
+ 
+ _drop_terminal_cursor(path::EmptyReference) = path
++# Whether `path` ends here with a caret: a range of no width.
++function _is_terminal_caret(path::ConcreteReference)
++    path.tail isa EmptyReference && path.head isa RangeReferenceStep || return false
++    return path.head.start == path.head.stop
++end
++
+ function _drop_terminal_cursor(path::ConcreteReference)
+-    if path.tail isa EmptyReference && path.head isa RangeReferenceStep &&
+-       path.head.start == path.head.stop
+-        # Terminal caret: stop at the node it sits on, keeping that node's type.
+-        return EmptyReference(path.type)
+-    end
++    # Terminal caret: stop at the node it sits on, keeping that node's type.
++    _is_terminal_caret(path) && return EmptyReference(path.type)
+     ConcreteReference(path.type, path.head, _drop_terminal_cursor(path.tail))
+ end
+ 

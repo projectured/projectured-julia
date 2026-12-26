@@ -1,0 +1,23 @@
+diff --git a/source/kernel/projection/ProjectionTemplate.jl b/source/kernel/projection/ProjectionTemplate.jl
+index 5c0d3a72c..ecc388fe1 100644
+--- a/source/kernel/projection/ProjectionTemplate.jl
++++ b/source/kernel/projection/ProjectionTemplate.jl
+@@ -506,10 +506,14 @@ _project_output_cell(child_cell) = Cell(@computation child_cell[].output)
+ 
+ # The child IoMaps of the collection `doc.<field>`, each element printed by its own
+ # projection. An element that stays at its index keeps its IoMap across an edit.
+-_reconcile_element_iomaps(doc, field::Symbol; recursion, context) =
+-    make_reconciled_child_iomaps_cell(() -> getproperty(doc, field), (index, x) ->
+-        print_child(recursion, x, _make_template_element_context(context, doc,
+-            FieldReferenceStep(String(field)), index)))
++function _reconcile_element_iomaps(doc, field::Symbol; recursion, context)
++    read_elements = () -> getproperty(doc, field)
++    return make_reconciled_child_iomaps_cell(read_elements, (index, x) -> begin
++        step = FieldReferenceStep(String(field))
++        element_context = _make_template_element_context(context, doc, step, index)
++        print_child(recursion, x, element_context)
++    end)
++end
+ 
+ # A node-shaped output: recurse over `doc.<input>` (School A), reconstruct the
+ # node with the projected children and deferred path cells, and store the

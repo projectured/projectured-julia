@@ -1,0 +1,17 @@
+diff --git a/source/kernel/projection/ProjectionTemplate.jl b/source/kernel/projection/ProjectionTemplate.jl
+index ecc388fe1..b3aeacfc8 100644
+--- a/source/kernel/projection/ProjectionTemplate.jl
++++ b/source/kernel/projection/ProjectionTemplate.jl
+@@ -67,7 +67,11 @@ bound(input::Symbol, T, render; retype=nothing) = Bound(input, T, render, retype
+ # value; `nothing` ⇒ fall back to the type-dispatcher) — the latter lets a callee
+ # render as a function name only when it is a bare identifier.
+ project(input::Symbol; as=nothing) = Project(input, as)
+-collection(input::Symbol) = Collection(input, nothing)
++function collection(input::Symbol)
++    # Each element prints with the projection of its own type.
++    element = nothing
++    return Collection(input, element)
++end
+ # collection(:f) do x … end
+ collection(element, input::Symbol) = Collection(input, element)
+ tokens(thunk) = Tokens(thunk)                   # tokens(() -> [leaf, bound-leaf, …])

@@ -1,0 +1,21 @@
+diff --git a/source/kernel/cell/ReactiveCell.jl b/source/kernel/cell/ReactiveCell.jl
+index dcae5b86b..b9b3e93e6 100644
+--- a/source/kernel/cell/ReactiveCell.jl
++++ b/source/kernel/cell/ReactiveCell.jl
+@@ -907,11 +907,11 @@ function _move_dependency_place!(@nospecialize(reader::ReactiveCell), @nospecial
+     deps = reader.dependencies
+     deps === nothing && return nothing
+     @inbounds for k in eachindex(deps)
+-        d = deps[k]
+-        if d.cell === c && d.place == from
+-            deps[k] = _Dependency(c, to)
+-            return nothing
+-        end
++        dependency = deps[k]
++        dependency.cell === c || continue
++        dependency.place == from || continue
++        deps[k] = _Dependency(c, to)
++        return nothing
+     end
+     return nothing
+ end
