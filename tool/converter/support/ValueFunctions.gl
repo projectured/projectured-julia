@@ -89,6 +89,14 @@ function multiply_or_join(left::AbstractString, right::AbstractString)::String
     return string(left, right)
 end
 
+function multiply_or_join(left::AbstractString, right::Char)::String
+    return string(left, right)
+end
+
+function multiply_or_join(left::Char, right::AbstractString)::String
+    return string(left, right)
+end
+
 # The count of the bytes of two calls of `write`.
 function add_counts(first::Int, second::Int)::Int
     return first + second
