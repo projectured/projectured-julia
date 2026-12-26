@@ -2120,9 +2120,17 @@ converter leaves its own ones out. The next move of the commit brings the rule f
 
 - **512 definitions are better.** The functions for texts stopped 230 definitions and stop 83 now, the functions for lists 231 and 147. These numbers count each name one time, so the next table has a few more.
 - **Four causes have no definition now**: a constant with fixed documents (60 before), `invoke` (36), `!isempty` (17), and a keyword with a type that gets a value of an open type (16).
-- **Ten definitions have an error that they did not have before.** Six are a circle of the methods of `MarkdownHeading`. The converter writes their result types in one round since 2d937e0b3, which came after this count. Three call a function that has no text.
-  The last one calls `last(list, count::Integer)`.
-- **The strict rule shows no progress.** A call that can select a method with an error stops its function, and a few such calls stop most of the editor. So this number stays until the last of these errors goes.
+- **Eleven definitions have an error that they did not have before.** Six are the methods `length`, `lastindex`, `eachindex`, `setindex!`, `push!` and `pop!` of `MarkdownTableRow`: Giulia says that each one calls itself and has no written result type.
+  The converter writes the result types of such a circle in one round since 2d937e0b3, which came after this count. Four call a function that has no text: `search_api`, `wrap_editor!` of the message log, `wait_for_task_group!` and `_read_agent_terminal_output`.
+  The last one, `get_task_output`, calls `last(list, count::Integer)`.
+- **The strict rule shows no progress, and two methods are the main reason.** Giulia names for 9,639 definitions the definition whose error stops them. Two definitions stand at the end of 7,984 of these ways:
+
+  | Definition | Stops | The error |
+  |---|---:|---|
+  | `isless(PivotMonth, PivotMonth)` | 4,815 | `isless` takes no tuples: `isless((a.year, a.month), (b.year, b.month))` |
+  | `length(MarkdownTableRow)` | 3,169 | the circle above |
+
+  The next one stops 148. Each call of `isless` or `length` with a value of an open type can select these methods, so an error in one of them stops all these callers. Giulia names only the first way, so a repair can show another one behind it.
 - The graph said 28,247 for these two branches of Giulia. The count with Giulia gives 102 more. It also has the rules for the tests of the kernel, which the graph did not have.
 
 **The next causes in the order**, each with the methods that it frees at its place:
