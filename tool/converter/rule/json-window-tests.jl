@@ -7,7 +7,8 @@
 # of `JsonWindowEvents.jl`, and the sessions of `JsonWindowSession.jl`, and each line of its output must be equal to that of Julia. It runs in a
 # system that has only the library of C.
 #
-# The window has the driver `dummy` and the renderer that draws into memory, so it needs no screen and no graphics card.
+# There the window has the driver `dummy` and the renderer that draws into memory, so it needs no screen and no graphics card. The sessions run
+# also in an X server without a screen, because a window of X11 calls functions that the driver `dummy` never calls.
 
 ENV["SDL_VIDEODRIVER"] = "dummy"
 ENV["SDL_RENDER_DRIVER"] = "software"
@@ -22,8 +23,8 @@ include(joinpath(@__DIR__, "JsonEditorFolder.jl"))
 const WINDOW_RULES = include(joinpath(@__DIR__, "JsonWindowRules.jl"))
 const INPUT_COUNT = 1000
 const EVENT_PROCESS_COUNT = 4
-const EVENT_PROGRAM = string("import SimpleDirectMediaLayer, ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON, Logging; Logging.disable_logging(Logging.Error); ",
-    "include(", repr(joinpath(@__DIR__, "JsonWindow.jl")), "); JsonWindow.run_json_events(println, parse(Int, ARGS[1]), parse(Int, ARGS[2]))")
+const JULIA_PROGRAM = string("import SimpleDirectMediaLayer, ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON, Logging; Logging.disable_logging(Logging.Error); ",
+    "include(", repr(joinpath(@__DIR__, "JsonWindow.jl")), "); exit(JsonWindow.run_json_editor(ARGS))")
 
 # Giulia looks for a library in the folders of the system. These are the folders of the files that Julia uses.
 const LIBRARY_FOLDERS = find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])
@@ -44,8 +45,19 @@ function run_window_tests(giulia_file::String, folder::String)
     end
 end
 
-"The command that runs a part of the events in the editor in Julia. The last two arguments are the first event and the step, as for the executable."
-make_event_command(first::Int, step::Int) = `$(Base.julia_cmd()) --startup-file=no --heap-size-hint=1G --project=$(Base.active_project()) -e $EVENT_PROGRAM $first $step`
+"""
+The uses of a type parameter in `executable` that end the window, because Giulia does not have them yet in a call that selects its method in the run. No
+`catch` takes this end, so the policy for the faults can not keep the window open. Giulia writes the message of each use into the executable. A struct has a
+name of Giulia there, so the result has `a struct` in its place.
+"""
+function find_window_ends(executable::String)
+    ending = " in a call that selects its method in the run"
+    texts = [replace(chopsuffix(found.match, ending), r"~\w+" => "a struct") for found in eachmatch(Regex("[ -~]+" * ending), read(executable, String))]
+    return sort!(unique(texts))
+end
+
+"The command that runs the program in Julia, with the arguments of the executable."
+make_julia_command(arguments::Cmd) = `$(Base.julia_cmd()) --startup-file=no --heap-size-hint=1G --project=$(Base.active_project()) -e $JULIA_PROGRAM $arguments`
 
 """
 Send each key and click of `JsonWindowEvents.jl` to the editor of `folder` and to the editor in Julia. `EVENT_PROCESS_COUNT` processes of each language share the
@@ -56,7 +68,7 @@ function find_event_differences(folder::String)
     step = EVENT_PROCESS_COUNT
     start(command) = (output = tempname(); (output = output, process = run(pipeline(command; stdout = output); wait = false)))
     giulia_runs = [start(make_editor_command(folder, `$first $step`)) for first in 1:step]
-    julia_runs = [start(make_event_command(first, step)) for first in 1:step]
+    julia_runs = [start(make_julia_command(`$first $step`)) for first in 1:step]
     count = length(JsonWindow.list_events())
     lines, expected = join_event_lines(giulia_runs, count), join_event_lines(julia_runs, count)
     places = findall(expected .!= lines)
@@ -91,6 +103,39 @@ const HAS_BARE_SYSTEM = Sys.which("bwrap") !== nothing && success(pipeline(`bwra
 make_editor_command(folder::String, arguments::Cmd) = HAS_BARE_SYSTEM ? make_bare_system_command(folder, arguments) :
     addenv(`$(joinpath(folder, "bin", "json-editor")) $arguments`, "LD_LIBRARY_PATH" => nothing)
 
+# ── the window of X11 ──
+
+"Gives the first argument to the X server as its resources, and starts the program that the other arguments name."
+const RESOURCE_SCRIPT = raw"""printf '%s\n' "$1" | xrdb -merge -nocpp; shift; exec "$@" """
+
+const HAS_X11_SERVER = all(name -> Sys.which(name) !== nothing, ("xvfb-run", "xrdb"))
+
+"""
+The command `command` in an X server of its own, which has no screen. SDL draws with `renderer`, or with the graphics driver for an empty text. The
+server has the resources `resources`, as a desktop gives them.
+"""
+function make_x11_command(command::Cmd, renderer::String, resources::String)
+    start = `sh -c $RESOURCE_SCRIPT sh $resources $command`
+    return addenv(`xvfb-run --auto-servernum --server-args "-screen 0 1600x1200x24 -dpi 96 -noreset" $start`,
+        "SDL_VIDEODRIVER" => "x11", "SDL_RENDER_DRIVER" => isempty(renderer) ? nothing : renderer, "DISPLAY" => nothing, "WAYLAND_DISPLAY" => nothing,
+        "LD_LIBRARY_PATH" => nothing)
+end
+
+"""
+Run the sessions in Julia and in the editor of `folder`, each in an X server of its own, and give the lines of both. The lines of the faults are not in
+them, because Julia writes them into its log.
+"""
+function run_x11_sessions(folder::String, renderer::String, resources::String)
+    runs = map([make_julia_command(`session`), `$(joinpath(folder, "bin", "json-editor")) session`]) do command
+        output = tempname()
+        return (output = output, process = run(pipeline(make_x11_command(command, renderer, resources); stdout = output); wait = false))
+    end
+    return map(runs) do (output, process)
+        success(process) || error("the sessions stop after the lines ", readlines(output))
+        filter(!startswith("[fault]"), readlines(output))
+    end
+end
+
 # The editor writes a line for each operation, and the events have some ten thousand operations.
 Logging.disable_logging(Logging.Info)
 
@@ -99,7 +144,9 @@ Logging.disable_logging(Logging.Info)
         JsonWindowTest.test_first_picture()
         JsonWindowTest.test_window_inputs()
         JsonWindowTest.test_key_and_click_events()
-        JsonWindowTest.test_sessions()
+        JsonWindowTest.test_long_session()
+        JsonWindowTest.test_ends_of_sessions()
+        JsonWindowTest.test_empty_document_session()
     end
 
     isempty(ARGS) || withenv("LD_LIBRARY_PATH" => LIBRARY_FOLDERS) do
@@ -108,8 +155,10 @@ Logging.disable_logging(Logging.Info)
         @testset "in both languages" begin
             rows = run_window_tests(abspath(ARGS[1]), joinpath(parent, "json-editor"))
             foreach(row -> println(row.name, ": Julia ", row.julia, ", Giulia ", row.giulia, " ", first(row.fault, 2000)), rows)
-            @test length(rows) == 4 && all(row -> row.julia == "passed" && row.giulia == "passed", rows)
+            @test length(rows) == 6 && all(row -> row.julia == "passed" && row.giulia == "passed", rows)
         end
+        # The method of a new text needs a replacement, because a key can perhaps reach it. No key is known that reaches one of these three.
+        @test find_window_ends(joinpath(parent, "json-editor", "bin", "json-editor")) == ["a method of a struct{T}", "a method of a struct{V}", "the type T"]
         run(`tar --extract --file $(write_editor_archive(joinpath(parent, "json-editor"))) --directory $place`)
         if haskey(ENV, "GITHUB_ACTIONS")
             @test HAS_BARE_SYSTEM   # The daily run must not leave this out in silence.
@@ -122,7 +171,17 @@ Logging.disable_logging(Logging.Info)
             lines = readlines(make_editor_command(folder, `session`))
             messages = filter(startswith("[fault]"), lines)
             @test filter(!startswith("[fault]"), lines) == expected
-            @test length(messages) == 2 && messages == [record.message for record in records]
+            # An equal fault has one message. The body of the third one only stops in Giulia.
+            @test length(messages) == length(records) == 3 && messages[1:2] == [record.message for record in records[1:2]]
+            @test startswith(last(messages), "[fault] evaluate in SessionStopOperation: the program has no text for ")
+        end
+        if haskey(ENV, "GITHUB_ACTIONS") || HAS_X11_SERVER
+            @testset "a window of X11: $name" for (name, renderer, resources) in [("in memory", "software", ""), ("with the graphics driver", "", ""), ("a scale of 2", "software", "Xft.dpi: 192")]
+                expected, lines = run_x11_sessions(folder, renderer, resources)
+                @test !isempty(expected) && lines == expected
+            end
+        else
+            @test_skip "this system has no X server without a screen, so no window of X11 opens"
         end
         @testset "the start for a person" begin
             output = tempname()

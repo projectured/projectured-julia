@@ -105,10 +105,11 @@ jobs:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
         run: julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/window-picture-tests.jl ../giulia/giulia
       # The last test of the JSON editor runs it with bwrap in a system that has only the library of C, and Ubuntu refuses this without the setting.
-      - name: A system with only the library of C
+      # It also opens a window of X11, in a server that has no screen. Mesa draws there with the processor when SDL asks for OpenGL.
+      - name: A system with only the library of C, and an X server without a screen
         if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
         run: |
-          sudo apt-get install -y -q --no-install-recommends bubblewrap
+          sudo apt-get install -y -q --no-install-recommends bubblewrap xvfb xauth x11-xserver-utils libgl1 libgl1-mesa-dri
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: The JSON editor in its window
         if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
