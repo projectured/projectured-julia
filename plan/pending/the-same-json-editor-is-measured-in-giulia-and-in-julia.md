@@ -21,8 +21,10 @@ that step 6 of the plan `the-json-window-runs-in-giulia` asks for.
 we are much better". So each row has a target for the factor Giulia divided by Julia:
 
 - In general, which is the size, the whole compile, the start, the speed and the memory: 1 or less.
-- One small change, and the tests after it: much less than 1. A proposal of the coordinator, and not a word of the user: 0.1 or less, for the time from the change of one
-  method to the result of each test that reaches it.
+- One change, and the tests after it: much less than 1. A proposal of the coordinator, and not a word of the user: 0.1 or less, for the time from the change until every
+  test has a known result.
+
+**The main number is the cycle of an agent** (the user, 2026-12-26 at 01:34): "Be realistic and try to measure for the agentic development cycle". Section 11 has its form.
 
 ## 2. Apples to apples
 
@@ -39,7 +41,9 @@ compiles the same bytes. The command compares the hash of the two before it meas
 | the checks of the language | An index outside of an array is an error in both. No check is off in one of them. |
 | the optimization | Each language uses the level that it uses for a release. The table names the level and the version of LLVM. |
 | the processor | Both make code for the processor of this computer. The files that a person gets are built a second time for each x86-64 processor. |
-| the cores | The program runs on one thread, and its garbage collector too. Each compile runs one time with 1 core and one time with 8 cores. |
+| the cores | The program runs on one thread, and its garbage collector too. Each compile gets 8 processors in both languages, and the table has the processor time beside the time. The user, 2026-12-26 at 01:33: "We should measure compilation with using multiple cores like a real agentic development would use. You don't compile using 1 CPU". |
+| the result after a change | Each result is the one that a new start with the changed text gives. See "The same guarantee" below. |
+| the files of the text | Giulia keeps definitions, and Julia compiles files. The command splits the ordered text for Julia into 174 files of about 300 lines, at the ends of definitions. The files one after the other are the text, byte for byte, so the hash of the text stays one for both. The reason is Revise: it reads a changed file as a whole, and one file of 55,543 lines made each change slow for Julia only. |
 | the ready parts | A compile "from nothing" starts with an empty store in Giulia and an empty depot in Julia. The library of the language itself is ready in both: the seed in Giulia, the system image in Julia. |
 | the names for a debugger | Each file is built with them and without them, in both languages. |
 | the libraries of C and the fonts | Both use the same files of SDL. The table counts them apart, because they are equal. |
@@ -49,10 +53,19 @@ compiles the same bytes. The command compares the hash of the two before it meas
 **Julia gets its best form.** A comparison with a slow way of Julia says nothing. So:
 
 - The text is a package in Julia, and the file with the input is its precompile workload. Then the first key press compiles as little as possible.
-- For an edit, Julia has an open session with Revise, and also a new process. The table has both.
+- A compile uses all processors of the job. The command sets neither `JULIA_NUM_PRECOMPILE_TASKS` nor `JULIA_IMAGE_THREADS`. Without them, this version of Julia compiles the
+  packages beside each other and shares the processors between them and the parts of an image, so this is its best way and the way of a developer.
+- The rows of a change run with the converted text and with the original packages. The faster one of the two counts for Julia, and the table names it.
 - For the executable, the command tries the three ways of section 4, and the smallest one that passes the check of the work counts.
 
-**The original packages are a control, not a side of the comparison.** The command also measures the original packages of the editor in Julia with the same
+**The same guarantee.** The user, 2026-12-26 at 01:28: "Revise is unreliable, you are not comparing apples to apples. If an agent changes a big chunk of code in a package low
+enough, who says the Revise session is correctly updated for the large program?" So the main pair after a change is the normal command of Giulia against a new process of
+Julia, which compiles the changed package and each package above it. The rows of an open session with Revise stand in a table of their own, "Without a guarantee". The
+rows of the tests that a person names stand there too, because a person can forget one. For each change, the command asks the open session and a new process for three things: how
+many methods have the change, which tests pass, and the picture after 20 keys. The first run found the case that the user expects: after a new field in the struct of the
+cell, 75 of the 129 tests fail in the open session, and all pass in a new process.
+
+**The original packages are a control, and a side of the comparison only for the rows of a change.** The command also measures the original packages of the editor in Julia with the same
 input. If the converted text needs more than 10 % more time in Julia than the original packages, the converter made the program slower, and Giulia
 would look too good. Then the table names the cause. These numbers stand in a table of their own.
 
@@ -92,9 +105,10 @@ the plan changes no source to make it pass.
 |---|---|
 | from nothing | the time, the processor time and the largest memory of all processes together, until the program can run |
 | the executable from nothing | the same three, until the file is there |
-| after an edit of one small function | the same three, until the program can run |
-| after an edit of a function that most others reach | the same three |
-| after a new field in a struct | the same three |
+| after an edit of one method that few use | the same three, until the program can run |
+| after an edit of one method that most use | the same three. The method is the read of a cell |
+| after an edit of 50 methods in one step | the same three. The methods are real methods of the cells and the references, with one more line that changes their code and not their results |
+| after a new field in the struct of the cell | the same three |
 | the executable after an edit of one function | the same three |
 | the source | the packages, files, lines and methods that the compile from nothing takes. The control and the converted text differ here |
 | the compile that is left for the run | the number of functions that compile while the program runs, and their time |
@@ -134,19 +148,18 @@ the plan changes no source to make it pass.
 |---|---|
 | all tests, first run | the time with the compile |
 | all tests again | the time with nothing to compile, and with no kept result |
-| from an edit to the results of all tests | the time; Giulia runs all tests with `--again`. This row shows the speed |
-| from an edit to an answer that a person can trust | the time; Julia needs all tests, and Giulia chooses the tests that the edit can change. This row also shows the choice |
+| from an edit until every test has a known result | the time, for each of the four edits above. Julia needs a new process and all tests, because it does not know which tests an edit can change. Giulia runs its normal command, which chooses them. The tests are the same 129 for the converted text and for the original packages: the command writes their imports for the packages |
 | the largest memory | of the tests |
 
-**How a number is made.** A compile runs 5 times, a start 30 times, and a key press 1,000 times. A build of an executable runs 2 times with 8 cores and one time with 1 core (approved by the user on 2026-12-26), because five of each would need many hours. The table has the middle value, the smallest and
+**How a number is made.** A compile runs 5 times, a start 30 times, and a key press 1,000 times. A build of an executable runs 2 times (approved by the user on 2026-12-26), because five of them would need many hours. No row has one core: the later words of the user on the cores replace the build with 1 core that the user approved before. The table has the middle value, the smallest and
 the largest. Two runs of the whole command must agree within 5 % for a time and within 1 % for a size, or the row names the range.
 
 **A rough table comes first** (a decision of the user, 2026-12-26 at 01:10). The words of the user: "Wait, the big comparison run doesn't make sense if the two are not in the
-same ballpark". So no complete run starts before a new word of the user. The rough table has each row one time, with few rounds, in 10 to 15 minutes for one language, on 2 to
-4 processors beside the other jobs. Its aim is the factor between Giulia and Julia, and a range such as "3 to 4 times" is enough. Its rows:
+same ballpark". So no complete run starts before a new word of the user. The rough table has each row one time, with few rounds, beside the other jobs. Each compile has 8
+processors. Its aim is the factor between Giulia and Julia, and a range such as "3 to 4 times" is enough. Its rows:
 
 - the time and the largest memory to compile the whole text
-- the time after a change of one method
+- the time after a change, for the four edits of the part "Compile", until every test has a known result
 - the start until the first picture
 - one key press, and one full draw
 - the memory while the program runs
@@ -154,7 +167,7 @@ same ballpark". So no complete run starts before a new word of the user. The rou
 - all tests one time
 
 Both languages take the same converted text. A row that one language can not do yet stays out, with the reason. In Julia, the command makes this table with
-`--program=converted --quick --ways= --cores=4`. The parts of the command for the exact runs stay as they are.
+`--quick`. The parts of the command for the exact runs stay as they are.
 
 ## 5. The steps
 
@@ -200,7 +213,7 @@ After step 1 and after each later step, the user gets the table. A repair of a c
 - No work that makes Giulia or the editor faster.
 - No new function of the editor, such as a file name as an argument or a save.
 - No other domain than JSON, and no other system than Linux on x86-64.
-- No comparison of the work of an agent. The README of Giulia has one.
+- No measure of the thoughts of an agent. The cycle of section 11 has fixed changes, so it measures only the tools.
 
 ## 8. Risks
 
@@ -254,13 +267,11 @@ key press. The table has a row for the time of the compiles that an executable s
 with the package builder needs 5 to 6 minutes with 4 cores. `juliac --trim` refuses the editor. So most of the size and of the build time belongs to the language, and the
 row of the smallest program shows this part. These are single quick numbers on a busy computer.
 
-**The control has fewer rows.** The control answers one question: is the converted text slower in Julia than the original packages? So it has the compile from nothing, the
-size, the start, the speed and the memory, for the package and for the package builder. It has no edits, no tests and no second way to an executable. With all rows for both
-programs, one run of the command needs more than 4 hours. With the short control, it needs about 2.5 hours by the times of the quick runs.
+**The control has fewer rows.** It has the compile from nothing, the size, the start, the speed and the memory, for the package and for the package builder, and all rows of the
+tests. It has no second way to an executable.
 
 **The command has two parts.** `--part=counts` measures the sizes, the memory of the run, the source and the processor time without input. Other work on the computer does
-not change these numbers, so this part can run at any time. `--part=times` measures all other rows in five groups that can run alone: Compile, OneCore, Build, Tests and
-Run. Each compile also has a row with its instructions, which stay equal on a busy computer.
+not change these numbers, so this part can run at any time. `--part=times` measures all other rows in four groups that can run alone: Compile, Build, Tests and Run. Each compile also has a row with its instructions, which stay equal on a busy computer.
 
 **The times need their cores alone, and no quiet computer.** Two processors of this computer share one core: 0 with 16, 1 with 17, and so on. I measured the converted text on
 processor 13 in 9 rounds on 2026-12-26, while the other sessions worked:
@@ -283,9 +294,8 @@ not on the program, and the builder keeps it. So a build has two rows: from noth
 
 **The version of Julia.** The command measures the Julia that runs it. Another version needs another folder and no change of the command.
 
-**The tests in Julia.** Julia does not know which tests an edit can change, so it runs all of them after each edit. The tests compile when they run, as in each package of
-Julia. The rows are: the first run with the compile of the program, the first run with the compiled program, a run again in the same process, a run after an edit in a new
-process, and a run after an edit in an open session with Revise. So in Julia, the two rows from an edit have the same number.
+**The tests in Julia.** The tests compile when they run, as in each package of Julia. The rows are: a run after an edit in a new process, the first run with the compile of the
+program, the first run with the compiled program, and a run again in the same process.
 
 ## 10. The rough table
 
