@@ -448,7 +448,23 @@ function test_forms()
         @test SampleProgram.write_kinds([:a, :b], Dict(:c => 4)) == "a, b a-2 4" && SampleProgram.write_short([1.5, 2.0]) == "[1.5, 2.0]"
         @test SampleProgram.describe_part(Any["a", Any[1, "b"], 2.5]) == "(a + (1 + b) + 2.5)"
         @test SampleProgram.measure_steps(3) == 3110
-        @test SampleProgram.join_open_texts("ab", SubString("abcd", 3)) == ("<abcd>", "abcd")
+        @test SampleProgram.make_open_record(true, value -> value + 1) === SampleProgram.Note("ab", 3) && SampleProgram.make_open_record(false, value -> value) === SampleProgram.Note("ab", 2)
+        @test SampleProgram.read_named_part(SampleProgram.Box(5), SampleProgram.FieldName(:width)) == 5 && SampleProgram.read_named_part(SampleProgram.Box(5), SampleProgram.FieldName(:other)) === nothing
+        @test SampleProgram.is_blank_part(['a', ' ', ' '], 2, 3) && !SampleProgram.is_blank_part(['a', ' ', ' '], 1, 3) && SampleProgram.drop_up_to(["a", "b", "c"], 1) == ["b", "c"]
+        @test sprint(SampleProgram.write_marked, "a") == "<a>"
+        @test SampleProgram.measure_ends(3, true) == 3 && SampleProgram.measure_ends(0, true) == 0 && SampleProgram.measure_ends(3, false) == 1
+        @test SampleProgram.get_place_line(SampleProgram.CodePlace(nothing, 4)) == 4
+        @test SampleProgram.join_open_texts("ab", SubString("abcd", 3, 4)) == ("<abcd>", "abcd")
+    end
+    @testset "the count of a new array, and a constructor with a list" begin
+        @test SampleProgram.list_open_items((1, "a")) == Any[1, "a"] && isempty(SampleProgram.list_open_items(Int[]))
+        @test SampleProgram.make_tint((25, 50, 75), 0.5) == SampleProgram.Tint(0.25, 0.5, 0.75, 0.5)
+        @test SampleProgram.make_tint([25, 50], 0.5) == SampleProgram.Tint(0.25, 0.5, 0.5, 1.0)
+        @test SampleProgram.join_tint((0.25, 0.75)) == SampleProgram.Tint(0.5, 0.25, 0.75, 1.0)
+    end
+    @testset "the order of tuples" begin
+        @test SampleProgram.is_rank_after(2, "a", (1, "b")) && SampleProgram.is_rank_after(1, "b", (1, "a"))
+        @test !SampleProgram.is_rank_after(1, "a", (1, "a")) && !SampleProgram.is_rank_after(1, "a", (2, "a"))
     end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT

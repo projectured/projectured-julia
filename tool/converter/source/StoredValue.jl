@@ -19,7 +19,7 @@ function make_value_code(value)
     value isa NamedTuple && return make_parts_code(parts -> Expr(:tuple, Expr(:parameters, map((name, part) -> Expr(:kw, name, part), keys(value), parts)...)), values(value))
     value isa Vector && return make_parts_code(parts -> Expr(:ref, eltype(value), parts...), value)
     if value isa Dict
-        make_pair(key, part) = Expr(:call, GlobalRef(Base, :(=>)), key, part)
+        make_pair(key, part) = Expr(:call, GlobalRef(Base, :(=>)), mark_exact_tuple(keytype(value), key), mark_exact_tuple(valtype(value), part))
         return make_parts_code(collect(keys(value))) do key_codes
             make_parts_code(parts -> Expr(:call, typeof(value), map(make_pair, key_codes, parts)...), collect(values(value)))
         end
@@ -29,6 +29,12 @@ function make_value_code(value)
     constructor = find_field_constructor(value, fields)
     return constructor === nothing ? nothing : make_parts_code(parts -> Expr(:call, constructor, parts...), fields)
 end
+
+"""
+The code of a tuple with its exact `type`, or the same code for another type. The parts of the tuple can come from
+constructors that have an open result type in Giulia, and a dictionary there takes only a tuple whose parts have the exact types.
+"""
+mark_exact_tuple(type, code) = type <: Tuple && isconcretetype(type) ? Expr(:(::), code, type) : code
 
 "The code that `join_codes` makes from the codes of `values`, or `nothing` when a value has no code."
 function make_parts_code(join_codes::Function, values)

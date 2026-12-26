@@ -4,7 +4,8 @@
 # value that Julia computed. The report still counts the method as refused.
 #
 # A part of a program can also have a list of the methods that its runs call in Julia. Then each other method
-# of the part has such a body too, and the part does not reach what only this method needs.
+# of the part has such a body too, and the part does not reach what only this method needs. A list has only
+# files of the program, so a method of a library of C keeps its body.
 
 "The form of a method whose body only stops, because Giulia does not take its own body."
 const STOPPING_BODY = :stopping_body
@@ -42,8 +43,9 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
     return true
 end
 
-"Give each method that the converter refuses a body that only stops, and each such constant the value that Julia computed."
+"Give each method that the converter refuses a body that only stops, each such constant the value that Julia computed, and each function without a method one that stops."
 function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
+    stop_empty_functions!(program)
     for (index, converted) in enumerate(program.definitions)
         is_accepted(converted) || stop_method!(answer, program, index, GiuliaVerdict(:refused, join(sort!([get_reason_text(reason) for reason in keys(converted.reasons)]), "; ")))
     end
@@ -58,8 +60,25 @@ function stop_idle_methods!(program::ConvertedProgram, run_methods::Vector{Strin
     in_list = Set(run_methods)
     for (index, name) in collect_definition_names(program)
         name in in_list && continue
+        is_foreign_module(program.names.rules, program.definitions[index].definition.owner) && continue
         stopping = write_stopping_method(program, index, "the list of the methods that run does not have ")
         stopping === nothing || (program.definitions[index] = stopping)
+    end
+    return nothing
+end
+
+"""
+Give each function that has no method in the program one that takes each call and stops, as a call of it throws a
+`MethodError` in Julia. Giulia refuses a call of a function without a method before the run.
+"""
+function stop_empty_functions!(program::ConvertedProgram)
+    names = program.names
+    with_methods = Set(converted.thing for converted in program.definitions if converted.definition.kind !== :function_name)
+    for (index, converted) in enumerate(program.definitions)
+        converted.definition.kind === :function_name && converted.thing !== nothing && !(converted.thing in with_methods) || continue
+        name = get_name(names, converted.thing)
+        text = string("function ", name, "(values...)::Any\n    error(\"no method of ", name, " is in the program\")\nend")
+        program.definitions[index] = ConvertedDefinition(converted.definition, converted.thing, 0:typemax(Int), text, converted.reasons, converted.needs, union(converted.forms, (STOPPING_BODY,)))
     end
     return nothing
 end

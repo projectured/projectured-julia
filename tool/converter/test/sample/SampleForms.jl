@@ -975,6 +975,37 @@ function measure_steps(count::Int)
     measure_step(place) = place == 0 ? count : rule(place - 1) + 1
     return rule(2)
 end
+"A record of one of two types, from two values. The function `change` gets a value too."
+function make_open_record(is_note::Bool, change)
+    type = is_note ? Note : get_type_without_text(Note)
+    return type("ab", change(2))
+end
+get_type_without_text(type)::DataType = type
+read_named_part(holder, note) = hasfield(typeof(holder), note.text) ? getfield(holder, note.text) : nothing
+struct FieldName
+    text::Any
+end
+is_blank_part(letters::Vector{Char}, first::Int, last::Int) = all(isspace, @view letters[first:last])
+drop_up_to(items::Vector{String}, first) = items[(first + 1):end]
+function write_marked(io::IO, text::String)
+    write(io, "<", text, ">")
+    return nothing
+end
+function measure_ends(count::Int, has_ends::Bool)
+    ends = has_ends ? find_ends(count) : nothing
+    has_ends && ends === nothing && return 0
+    return has_ends ? ends.stop - ends.start : 1
+end
+find_ends(count::Int) = count == 0 ? nothing : (start = count, stop = 2 * count)
+"A function that gets its methods from another package."
+function measure_from_outside end
+measure_known(items::Vector{Int}) = isempty(items) ? 0 : measure_from_outside(items)
+"A place in the program, which can have a module."
+struct CodePlace
+    owner::Union{Module, Nothing}
+    line::Int
+end
+get_place_line(place::CodePlace) = place.owner === nothing ? place.line : 0
 join_open_texts(first::AbstractString, second::AbstractString) = ("<" * first * second * ">", first * second)
 
 # ── questions for a method, and functions of the language as values ──
@@ -1376,6 +1407,30 @@ repeat_mark(count::Int) = get_mark() ^ count
 "The name of the field has an open type."
 read_field(value, name) = getproperty(value, name)
 write_field!(value, name, part) = setproperty!(value, name, part)
+
+"The order of two tuples whose types are not equal."
+is_rank_after(size, name, other) = (size, name) > other
+
+"The count of the new array has an open type."
+function list_open_items(items)
+    result = Vector{Any}(undef, length(items))
+    for (place, item) in enumerate(items)
+        result[place] = item
+    end
+    return result
+end
+
+"A colour. Its cover has a value when the call gives none."
+struct Tint
+    red::Float64
+    green::Float64
+    blue::Float64
+    cover::Float64
+end
+Tint(red, green, blue) = Tint(red, green, blue, 1.0)
+"Only the run knows how many values the list has."
+make_tint(bytes, cover) = Tint((byte / 100 for byte in bytes)..., cover)
+join_tint(parts) = Tint(0.5, parts...)
 
 find_field_place(value, name::Symbol) = Base.fieldindex(typeof(value), name, false)
 

@@ -73,15 +73,18 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :closure_before_value => ReasonRow("a closure that reads a variable before it has a value", "another form"),
     :global_state => ReasonRow("a global variable", "a rule of Giulia"),
     :open_loop => ReasonRow("a loop over a value with an open type", "C, step 4"),
+    :open_count => ReasonRow("a new array whose count has an open type", "C, step 4"),
+    :open_splat => ReasonRow("a call of a constructor with a list whose count only the run knows", "C, step 4"),
     :open_zip => ReasonRow("a `zip` with a list of an open type behind its first list", "C"),
     :open_text_zip => ReasonRow("a `zip` with a text of an open type behind its first list", "C"),
     :open_text => ReasonRow("a text from a value with an open type", "A, step 4"),
     :open_operation => ReasonRow("an operation that Giulia does not have for a value with an open type", "no plan"),
     :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
     :open_field_name => ReasonRow("the name of a field that is a value with an open type", "D"),
-    :tuple_order => ReasonRow("a comparison of two tuples with `<`", "operations"),
+    :tuple_order => ReasonRow("a comparison of two tuples with `<` or `>`", "operations"),
     :open_name => ReasonRow("`nameof` of a value with an open type", "operations"),
     :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
+    :open_part => ReasonRow("a part of a value that is a tuple with names or `nothing`", "another form"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
@@ -120,6 +123,12 @@ get_reason_text(reason::Reason) =
 "The message about a tuple that does not fit into its list, with the type of the list and the name of the tuple."
 const TUPLE_ITEM_MESSAGE = r"^this array needs (Tuple\{\S*\}), (\S+|the value) gives Tuple\{"
 
+"The message about a call of a type that only the run knows, with the name of the variable that has the type."
+const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType)\b"
+
+"The message about the part of a tuple with names, when the value can also be `nothing`, with the name of the part."
+const OPEN_PART_MESSAGE = r"^a value of Union\{.*NamedTuple.* can be no struct with a field (\S+); "
+
 """
 The reasons that Giulia finds and the table does not. Most of them need the types of all
 values. Each row has the form of the message and the kind of the reason.
@@ -136,6 +145,8 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r" without a type, and this place uses it|^the value of a keyword gives |^`new` needs a type for each type parameter " => :type_parameter,
     r" takes only a type below | accept the same calls, and Julia | the default constructor| in braces, because | gives types to a type that has a limit " => :type_parameter,
     r"^`for` needs a value of an exact type" => :open_loop,
+    r"^the count of a new array needs a value of an exact type" => :open_count,
+    r"^\S+\(\) needs the keyword \w+$" => :open_splat,
     r"^`zip` needs a value of an exact type, .* gives AbstractString;" => :open_text_zip,
     r"^`zip` needs a value of an exact type" => :open_zip,
     r"^(`string`|a text) needs a value of an exact type" => :open_text,
@@ -161,9 +172,10 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`getfield` finds a field by its name" => :field_by_name,
     r"^field \S+ needs " => :converted_value,
     r"^`[*^]` needs .*, it gets (String|Char)" => :text_operation,
-    r"^`<` needs two numbers, it gets Tuple" => :tuple_order,
+    r"^`[<>]` needs two numbers, it gets Tuple" => :tuple_order,
     r"^`nameof` needs a type, " => :open_name,
-    r"^a call needs a function, \S+ gives (Type|DataType)" => :type_call,
+    TYPE_CALL_MESSAGE => :type_call,
+    OPEN_PART_MESSAGE => :open_part,
     TUPLE_ITEM_MESSAGE => :tuple_in_list,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
@@ -173,13 +185,21 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
-    :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call)
+    :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
+    :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call)
 
 "The form in which each branch of a conditional has a variable of its own for the variable `name`."
 make_branch_form(name) = Symbol("a variable in each branch for ", name)
 
 "The form in which the first value of the variable `name` has an open type."
 make_open_form(name) = Symbol("open the variable ", name)
+
+"The form in which a call of the variable `name` makes a value of a type that only the run knows."
+make_type_call_form(name) = Symbol("make a value of the type in ", name)
+const TEMPORARY_CALL = r"^make a value of the type in temporary_\d+$"
+
+"The form in which a value whose part has the name `name` has an open type at the read of this part."
+make_part_form(name) = Symbol("open the value for its part ", name)
 
 "The form in which the variable `name` has an open value from the start of the method, because a closure names it before its first value."
 make_early_form(name) = Symbol("start the variable ", name)

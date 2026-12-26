@@ -108,6 +108,10 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test make_value_code(length) === length && make_value_code(ForeignProgram.SIZE_RULES) === nothing
         @test make_value_code(Ref(1)) === nothing && make_value_code((; a = 1, b = "b")) == :((; a = 1, b = "b"))
         @test make_value_code(ForeignProgram.CORNER_COUNTS).args[1] === ForeignProgram.FixedTable && has_same_content(eval(make_value_code(ForeignProgram.CORNER_COUNTS)), ForeignProgram.CORNER_COUNTS)
+        # A dictionary of Giulia takes a tuple only with the exact type of its values.
+        marks = Dict(:low => (1, "a")); code = make_value_code(marks)
+        @test code.args[2].args[3] == Expr(:(::), :((1, "a")), Tuple{Int, String}) && eval(code) == marks
+        @test make_value_code(Dict{Symbol, Any}(:low => (1, "a"))).args[2].args[3] == :((1, "a"))
         # Only a constant of a fixed type gets this text, and only when each part of its value has a code. The small library has no dictionary.
         texts = write_stored_values(FOREIGN_CALLS)
         @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(vcat([:SIDE_LENGTHS, :LEVEL_MARKS, :CORNER_NAMES, :CORNER_LABELS], isempty(ARGS) ? Symbol[] : [:CORNER_COUNTS]))

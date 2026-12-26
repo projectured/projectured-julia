@@ -334,7 +334,9 @@ function write_dot!(c::Conversion, x::Expr)
     named === nothing || return write_plain_type!(c, named)
     if field isa QuoteNode && field.value isa Symbol
         field.value in c.names.property_names && add_need!(c, (Base, :getproperty), 2)
-        return string(write_value!(c, items[1]), ".", make_plain_name(field.value))
+        text = write_value!(c, items[1])
+        make_part_form(field.value) in c.forms && has_support(c, "open_value") && (text = string("open_value(", text, ")"))
+        return string(text, ".", make_plain_name(field.value))
     end
     return add_form!(c, :field_by_name, "getfield(value, name)", items[1])
 end
@@ -506,9 +508,12 @@ end
 "Whether `x` is the `:` of a range. Inside a macro, it has the name of a module, as each other global name."
 is_colon(c::Conversion, x) = x === :(:) || x isa Union{Expr, GlobalRef} && has_meaning(c, x, Colon())
 
-"The text `a:b` or `a:step:b`."
+"The text of the count of a new array. A list of one number gives a value with an open type the type `Int`."
+write_count!(c::Conversion, x) = x isa Int || !(:exact_count in c.forms) ? write_value!(c, x) : string("Int[", write_value!(c, x), "][1]")
+
+"The text `a:b` or `a:step:b`. An `end` in an index belongs to the list of this index, so it stays outside of other brackets."
 function write_range!(c::Conversion, parts)
-    write_end(value, text) = value isa Int || !(:exact_range in c.forms) ? text : string("Int[", text, "][1]")
+    write_end(value, text) = value isa Int || !(:exact_range in c.forms) || mentions_name(value, (:end, :begin)) ? text : string("Int[", text, "][1]")
     return join(map(write_end, parts, write_values!(c, parts)), ":")
 end
 
@@ -547,12 +552,14 @@ function write_call!(c::Conversion, x::Expr)::String
     get_head(callee) === :curly && callee.args[1] === :new && return write_new!(c, string("new{", join((write_new_type!(c, part) for part in callee.args[2:end]), ","), "}"), arguments)
     named = find_named_parts(c, callee, arguments)
     named === nothing || return write_value!(c, named)
+    counted = :counted_call in c.forms ? make_counted_call(c, callee, arguments) : nothing
+    counted === nothing || return write_value!(c, counted)
     if get_head(callee) === :curly
         filled = mentions_name(callee, keys(c.locals)) ? nothing : write_dictionary(c, compute_type(c, callee), callee, arguments)
         filled === nothing || return write_value!(c, filled)
         mentions_name(callee, keys(c.locals)) || (arguments = make_set_items(compute_type(c, callee), arguments))
         type = mentions_name(callee, keys(c.locals)) ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments)
-        startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_value!(c, arguments[2]), ")")
+        startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_count!(c, arguments[2]), ")")
         startswith(type, "Vector{") && isempty(arguments) && return string(chop(type, head = 7, tail = 1), "[]")
         startswith(type, "Vector{") && length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw)) &&
             return write_value!(c, Expr(:call, GlobalRef(Base, :collect), callee.args[2], arguments[1]))
@@ -741,12 +748,14 @@ end
 
 """
 The text of a call of a value, such as a function in a variable or a type. A type that only the run knows makes its
-value with the constructor function of the rules ([`ListConstructor.jl`](ListConstructor.jl)), when the call has a list
-as in `T(values...)`. The method can call other values too, and most calls of a function have no list.
+value with the constructor function of the rules ([`ListConstructor.jl`](ListConstructor.jl)). The method can call other
+values too, so the message of Giulia names the variable with the type. A type without a variable has a temporary one there.
 """
 function write_value_call!(c::Conversion, callee, arguments)
     constructor = c.names.rules.list_constructor
-    if :type_call in c.forms && constructor !== nothing && any(argument -> get_head(argument) === :..., arguments) && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
+    has_temporary = !(callee isa Symbol) || any(argument -> get_head(argument) === :..., arguments)
+    is_type_call = callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
+    if is_type_call && constructor !== nothing && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
         is_list = length(arguments) == 1 && get_head(arguments[1]) === :...
         items = is_list ? arguments[1].args[1] : nothing
         list = !is_list ? Expr(:ref, :Any, arguments...) : Expr(:typed_comprehension, GlobalRef(Core, :Any), get_head(items) === :generator ? items :
@@ -875,8 +884,11 @@ end
 takes_values(c::Conversion, thing, count::Int) =
     (found = get(c.names.library.functions, string(thing[2]), nothing); found !== nothing && count in found.counts)
 
-"The code `list[1:3]` for `view(list, 1:3)`, or the same code. A function that only reads the values sees no difference."
+"The code `list[1:3]` for `view(list, 1:3)` and for `@view list[1:3]`, or the same code. A function that only reads the values sees no difference."
 function copy_view(c::Conversion, x)
+    if get_head(x) === :call && x.args[1] isa LibraryMacro && x.args[1].name === Symbol("@view") && get_head(x.args[end]) === :ref && length(x.args[end].args) == 2
+        return copy_view(c, Expr(:call, GlobalRef(Base, :view), x.args[end].args...))
+    end
     is_view = get_head(x) === :call && length(x.args) == 3 && has_meaning(c, x.args[1], view)
     return is_view && get_head(x.args[3]) === :call && is_colon(c, x.args[3].args[1]) ? Expr(:ref, x.args[2:3]...) : x
 end
@@ -906,6 +918,9 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     fold === nothing || return write_value!(c, fold)
     list_call = write_list_call!(c, value, arguments)
     list_call === nothing || return list_call
+    # Each value gets a call of its own, and the result is the count of all bytes. A sum can not be a statement in Giulia, and a call can.
+    value === write && !has_splat && length(arguments) > 2 && arguments[1] isa Symbol &&
+        return write_value!(c, foldl((left, right) -> Expr(:support, "add_counts", left, right), [Expr(:call, GlobalRef(Base, :write), arguments[1], part) for part in arguments[2:end]]))
     value in (repr, sprint) && (arguments = map(write_output_context, arguments))
     if value in (===, !==, ==, !=) && length(arguments) == 2 && all(part -> is_typename_call(c, part), arguments)
         left, right = map(part -> write_plain_type!(c, part.args[2]), arguments)
@@ -944,13 +959,16 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("!", write_operand!(c, arguments[1]))
     elseif value === (-) && length(arguments) == 1
         return string("(-", write_operand!(c, arguments[1]), ")")
-    elseif value === (<) && :tuple_order in c.forms && length(arguments) == 2 && !has_splat
-        return write_value!(c, Expr(:support, "is_before", arguments...))
+    elseif value in (<, >) && length(arguments) == 2 && !has_splat && (:tuple_order in c.forms || :open_call in c.forms && any(argument -> get_head(argument) === :tuple, arguments))
+        value === (<) && return write_value!(c, Expr(:support, "is_before", arguments...))
+        # `a > b` is `b < a`, and `a` has its value first.
+        left = gensym("left")
+        return write_value!(c, Expr(:let, Expr(:(=), left, arguments[1]), Expr(:block, Expr(:support, "is_before", arguments[2], left))))
     elseif value === (^) && length(arguments) == 2 && !has_splat && (arguments[1] isa Char || gives_text(c, arguments[1]))
         return write_value!(c, Expr(:call, GlobalRef(Base, :repeat), arguments...))
     elseif value === (^) && :open_product in c.forms && length(arguments) == 2 && !has_splat
         return write_value!(c, Expr(:support, "raise_or_repeat", arguments...))
-    elseif value in (getproperty, setproperty!) && :exact_field_name in c.forms && length(arguments) == (value === getproperty ? 2 : 3) && !has_splat && !(arguments[2] isa QuoteNode) && get_head(arguments[2]) !== :(::)
+    elseif value in (getproperty, getfield, hasfield, setproperty!) && :exact_field_name in c.forms && length(arguments) == (value === setproperty! ? 3 : 2) && !has_splat && !(arguments[2] isa QuoteNode) && get_head(arguments[2]) !== :(::)
         return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:(::), arguments[2], GlobalRef(Core, :Symbol)), arguments[3:end]...))
     elseif value === (*) && :open_product in c.forms && length(arguments) >= 2 && !has_splat && !any(argument -> gives_text(c, argument), arguments)
         return write_value!(c, foldl((left, right) -> Expr(:support, "multiply_or_join", left, right), arguments))

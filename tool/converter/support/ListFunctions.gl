@@ -503,3 +503,18 @@ function pairs(values::T)::Vector{Any} where {T<:NamedTuple}
     end
     return found
 end
+
+# The last place of a sorted list whose item is not after `item`, or 0.
+function searchsortedlast(items::Vector{T}, item::T)::Int where {T}
+    low = 0
+    high = length(items) + 1
+    while low < high - 1
+        middle = low + div(high - low, 2)
+        if isless(item, items[middle])
+            high = middle
+        else
+            low = middle
+        end
+    end
+    return low
+end

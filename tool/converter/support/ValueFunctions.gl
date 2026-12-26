@@ -25,8 +25,8 @@ function minmax(one::Int, other::Int)::Tuple{Int, Int}
 end
 
 # `parse(Int, value)` for a value with an open type.
-function parse_integer(text::String)::Int
-    return parse(Int, text)
+function parse_integer(text::AbstractString)::Int
+    return parse(Int, string(text))
 end
 
 # `getfield(value, 1)`: the field with this place. Giulia finds a field by its name.
@@ -84,6 +84,11 @@ function multiply_or_join(left::AbstractString, right::AbstractString)::String
     return string(left, right)
 end
 
+# The count of the bytes of two calls of `write`.
+function add_counts(first::Int, second::Int)::Int
+    return first + second
+end
+
 # `left ^ right`, when only the types of the values say whether it is a power or a text many times.
 function raise_or_repeat(left::A, right::B) where {A, B}
     return left ^ right
@@ -109,6 +114,16 @@ end
 
 function is_before(one, other)::Bool
     return one < other
+end
+
+# The first two bytes that differ decide the order of two texts.
+function is_before(one::String, other::String)::Bool
+    for place in 1:min(ncodeunits(one), ncodeunits(other))
+        if codeunit(one, place) != codeunit(other, place)
+            return codeunit(one, place) < codeunit(other, place)
+        end
+    end
+    return ncodeunits(one) < ncodeunits(other)
 end
 
 # `Bool(value)`. The result type converts a number, and only 0 and 1 have a value of `Bool`.
@@ -285,4 +300,9 @@ end
 
 function throw_method_error()::Nothing
     return select_no_method(open_value(nothing))
+end
+
+# The type of a module. Giulia has no modules, so no code makes such a value. A struct of the program can have a field with this type beside `nothing`.
+struct Module
+    name::Symbol
 end

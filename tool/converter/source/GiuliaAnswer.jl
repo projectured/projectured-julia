@@ -249,17 +249,20 @@ when there is no other form. A message about a variable with values of two types
 so each such variable has forms of its own, and so has each tuple that does not fit into its list.
 Such a variable gets one of its own in each branch when the code permits it, because its type stays
 exact then. Else, or when the message comes again, it gets an open type. A variable that a closure
-names before its first value starts with the method.
+names before its first value, a variable with a type that the method calls, and a part of a value
+have forms with their names too.
 """
 function write_other_form!(program::ConvertedProgram, index::Int, message::String)
     old = program.definitions[index]
     form = get(ANSWER_FORMS, find_message_kind(message), :none)
     variable = form === :open_start ? match(r"^(\S+) is .+, .+ gives ", message) : nothing
-    early = form === :early_name ? match(r"^a path reads (\S+) before ", message) : nothing
+    named = form === :early_name ? match(r"^a path reads (\S+) before ", message) : form === :type_call ? match(TYPE_CALL_MESSAGE, message) :
+        form === :open_part ? match(OPEN_PART_MESSAGE, message) : nothing
+    make_named_form = form === :early_name ? make_early_form : form === :type_call ? make_type_call_form : make_part_form
     item = match(TUPLE_ITEM_MESSAGE, message)
     (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct))) && return false
     choices = variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
-        early !== nothing ? ((form, make_early_form(early[1])),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
+        named !== nothing ? ((form, make_named_form(named[1])),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
     for forms in choices
         issubset(forms, old.forms) && continue
         new = convert_definition(program.names, old.definition, union(old.forms, forms))
@@ -276,7 +279,7 @@ value whose type the program defines needs a method of the program, and so does 
 own `getproperty` reads. A message about them says that Giulia did not get this method.
 """
 function misses_definition(program::ConvertedProgram, message::String)
-    occursin(LANGUAGE_NAMES, message) && return false
+    (occursin(LANGUAGE_NAMES, message) || occursin(OPEN_PART_MESSAGE, message)) && return false
     occursin(NEED_MESSAGES, message) && return find_library_gap(program, message) === nothing
     index = match(r"^an index needs a value of an exact type, .* gives (\S+); ", message)
     field = match(r"^(.+) has no field \S+$", message)
@@ -307,12 +310,13 @@ function find_library_gap(program::ConvertedProgram, message::String)
 end
 
 """
-The call `name(types...)` of a function of Julia, or `nothing` when the program has a method for it. The types have the names of
-Giulia. A support function of the converter is no function of Julia, so the program has no method for it.
+The call `name(types...)`, or `nothing` when the program has a method for it. Julia does not have a support function of the
+converter, so the program has no method for one. The types have the names of Giulia.
 """
-find_missing_method(program::ConvertedProgram, name::AbstractString, types) =
-    isdefined(Base, Symbol(name)) && has_own_method(program.names, getglobal(Base, Symbol(name)), [find_julia_type(program.names, type) for type in types]) ?
-        nothing : string(name, "(", join(types, ", "), ")")
+function find_missing_method(program::ConvertedProgram, name::AbstractString, types)
+    has_method = isdefined(Base, Symbol(name)) && has_own_method(program.names, getglobal(Base, Symbol(name)), [find_julia_type(program.names, type) for type in types])
+    return has_method ? nothing : string(name, "(", join(types, ", "), ")")
+end
 
 "The type of Julia for a type in a message of Giulia, such as `Vector{Box}`, or `Any` when the converter does not know it."
 function find_julia_type(names::ProgramNames, text::AbstractString)

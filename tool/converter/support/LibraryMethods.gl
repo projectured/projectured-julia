@@ -107,3 +107,38 @@ function join(parts::Tuple, separator::String)::String
     end
     return join(texts, separator)
 end
+
+function startswith(text::AbstractString, start::AbstractString)::Bool
+    return startswith(string(text), string(start))
+end
+
+# The place of the letter in the bytes of the text, as the index of a text.
+function findfirst(test::F, text::String)::Union{Nothing, Int} where {F}
+    place = 1
+    for letter in text
+        if test(letter)
+            return place
+        end
+        place = place + ncodeunits(string(letter))
+    end
+    return nothing
+end
+
+function only(items::ValueIterator{D}) where {D}
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    if length(values) != 1
+        throw(ArgumentError("Collection must contain exactly 1 element"))
+    end
+    return values[1]
+end
+
+function map(change::F, items::AbstractVector)::Vector where {F}
+    values = Any[]
+    for item in items
+        push!(values, change(item))
+    end
+    return narrow_list(values)
+end

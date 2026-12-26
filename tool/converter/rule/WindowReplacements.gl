@@ -73,3 +73,39 @@ function compute_relative_luminance(color::StyleColor)::Float64
     end
     return 0.2126 * linear(color.red::Float64) + 0.7152 * linear(color.green::Float64) + 0.0722 * linear(color.blue::Float64)
 end
+
+# replaces ProjecturedKernel.GestureModule._constrain_field(name::Symbol, value) hash 56ac12b760a50c80
+# Giulia makes no tuple with a name that only the run knows. The patterns of the editor constrain one of these three fields.
+function _constrain_field(name::Symbol, value)::NamedTuple
+    if value === nothing
+        return NamedTuple()
+    elseif name === :char
+        return (char = value,)
+    elseif name === :key
+        return (key = value,)
+    elseif name === :button
+        return (button = value,)
+    end
+    error(string("_constrain_field: no pattern constrains the field ", name))
+end
+
+# replaces ProjecturedPlatform.GraphicsModule.map_event_position(event::Union{Event, Gesture}, move) hash e21ff14acb061f3d
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. Each position of an event or a gesture is an `Int`.
+function map_event_position(event::Union{Event, Gesture}, move)::Any
+    type = typeof(event)
+    if !(hasfield(type, :x) && hasfield(type, :y))
+        return event
+    end
+    x, y = move(getfield(event, :x), getfield(event, :y))
+    values = Any[]
+    for name in fieldnames(type)
+        if name === :x
+            push!(values, Int(x))
+        elseif name === :y
+            push!(values, Int(y))
+        else
+            push!(values, getfield(event, name))
+        end
+    end
+    return make_from_values(type, values)
+end
