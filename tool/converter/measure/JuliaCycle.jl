@@ -58,12 +58,21 @@ end
 compute_place_size(place::AgentPlace) = sum(filesize(joinpath(path, file)) for (path, _, files) in walkdir(place.folder) for file in files
     if !islink(joinpath(path, file)) && stat(joinpath(path, file)).nlink == 1; init = 0)
 
-"Run the tests `chosen`, or all tests, in a new process of the place."
+"""
+Run the tests `chosen`, or all tests, in a new process of the place. A mistake can stop the compile of the package before a test runs, because its compile
+ahead runs the program. The agent then reads the error of the compile.
+"""
 function run_place_tests(place::AgentPlace, cores::Integer, chosen = String[])
     path = tempname()
     command = make_julia_command(place.program, `-e $TESTS_CODE -- $path 1 $chosen`)
     inside = wrap_command(command, `bwrap --dev-bind / / --bind $(place.folder) $(place.program.folder) $(command.exec)`)
-    used = run_counted(inside; cores, log = joinpath(place.folder, "log.txt"))
+    log = joinpath(place.folder, "log.txt")
+    write(log, "")
+    used = try run_counted(inside; cores, log) catch failed
+        failed isa FailedCommand || rethrow()
+        found = findfirst(startswith("ERROR: "), readlines(log))
+        return (; failed.used, passed = 0, faults = [found === nothing ? "no error in $log" : "the compile stops: " * readlines(log)[found]])
+    end
     lines = readlines(path)
     rm(path)
     return (; used, passed = parse(Int, lines[2]), faults = lines[3:end])
@@ -79,7 +88,7 @@ struct CycleCounts
 end
 
 """
-Do the cycle of one agent. Only the first step has a fault: the mistake of the change. The agent reads it when the tests end. All other steps pass.
+Do the cycle of one agent. Only the first step has a fault: the mistake of the change. All other steps pass.
 """
 function run_cycle(program::JuliaProgram, change::CycleChange, folder::AbstractString, cores::Integer)
     place, seconds = make_place(program, folder)

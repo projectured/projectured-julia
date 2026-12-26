@@ -12,11 +12,10 @@ end
 "A command that ended with a fault, with what it used until then."
 struct FailedCommand <: Exception
     log::String
-    seconds::Float64
-    memory::Float64
+    used::ProcessCounts
 end
 
-Base.showerror(stream::IO, failed::FailedCommand) = print(stream, "a command failed after $(round(Int, failed.seconds)) s, see $(failed.log)")
+Base.showerror(stream::IO, failed::FailedCommand) = print(stream, "a command failed after $(round(Int, failed.used.seconds)) s, see $(failed.log)")
 
 function find_children(process_id::Integer)
     found = Int[process_id]
@@ -83,10 +82,11 @@ function run_counted(command::Cmd; cores::Integer, log::AbstractString)
         sleep(0.02)
     end
     seconds = (time_ns() - start) / 1e9
-    success(process) || throw(FailedCommand(log, seconds, memory))
     values = Dict(split(line, ',')[3] => parse(Float64, split(line, ',')[1]) for line in eachline(counts) if count(==(','), line) > 3)
     rm(counts)
-    return ProcessCounts(seconds, values["task-clock"] / 1e3, values["instructions:u"], memory)
+    used = ProcessCounts(seconds, values["task-clock"] / 1e3, values["instructions:u"], memory)
+    success(process) || throw(FailedCommand(log, used))
+    return used
 end
 
 "A program that waits for requests. The two times are the seconds from its start to its first line and to its first picture."
