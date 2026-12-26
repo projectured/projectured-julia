@@ -2,7 +2,8 @@
 # number with a `PrimitiveInsertion` of that text, and the type-in becomes a number
 # again at the key whose text a number shows exactly, and at Enter. The tests type
 # through a real editor, on the natural renderer, which draws a primitive through
-# the text domain, and on a renderer that draws it through the syntax domain.
+# the text domain, and on a renderer that draws it through the syntax domain. A key
+# with Shift selects a part of a value, and a key replaces that part.
 
 using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
 using ProjecturedKernel.EditorModule: build_editor, run_frame!
@@ -190,6 +191,46 @@ end
         @test list[1] isa PrimitiveBool && list[1].value === value
     end
     @test list[2].value === true
+end
+
+# The selection after each of the keys with Shift, from the caret at 1 in a value
+# whose text is `value`. `last` is the length of the text.
+_ti_part(first, last) = first == last ? "[1].value{$first}" :
+                        last == first + 1 ? "[1].value[$last]" : "[1].value{$first:$last}"
+_ti_shift_steps(last) = ((:right, _ti_part(1, 2)), (:right, _ti_part(1, 3)), (:end, _ti_part(1, last)),
+                         (:left, _ti_part(1, last - 1)))
+
+@testset "Shift selects a part of a number and of a Bool, as in a text, in $domain" for
+        (domain, renderer) in _ti_renderers()
+    for (value, last) in ((PrimitiveNumber(120), 3), (PrimitiveNumber(12.5), 4), (PrimitiveBool(true), 4),
+                          (PrimitiveString("abc"), 3))
+        before = value.value
+        editor, backend, list = _ti_list_editor(1; values = Any[value, PrimitiveNumber(7)], projection = renderer())
+        for (key, selection) in _ti_shift_steps(last)
+            _ti_press!(editor, backend, KeyDown(key, ModifierKeys(shift = true); time = 0.0))
+            @test _ti_selection(editor) == selection
+        end
+        @test list[1] === value && value.value === before
+    end
+end
+
+@testset "a key replaces the selected part of a number, as in a text, in $domain" for
+        (domain, renderer) in _ti_renderers()
+    for (value, event, edited, selection) in (
+            (PrimitiveNumber(120), _ti_key('7'), 170, "[1].value{2}"),
+            (PrimitiveNumber(120), _ti_down(:delete), 10, "[1].value{1}"),
+            (PrimitiveNumber(12.5), _ti_key('7'), 17.5, "[1].value{2}"),
+            (PrimitiveNumber(12.5), _ti_down(:backspace), 1.5, "[1].value{1}"),
+            (PrimitiveNumber(120), _ti_key('x'), 120, "[1].value[2]"),
+            (PrimitiveBool(true), _ti_key('f'), false, "[1].value[2]"),
+            (PrimitiveString("abc"), _ti_key('7'), "a7c", "[1].value{2}"))
+        editor, backend, list = _ti_list_editor(1; values = Any[value, PrimitiveNumber(7)], projection = renderer())
+        _ti_press!(editor, backend, KeyDown(:right, ModifierKeys(shift = true); time = 0.0))
+        _ti_press!(editor, backend, event)
+        @test isequal(list[1].value, edited)
+        @test _ti_selection(editor) == selection
+        @test list[2].value === 7
+    end
 end
 
 # The texts that a graphics tree draws, in their order.

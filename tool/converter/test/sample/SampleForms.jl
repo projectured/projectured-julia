@@ -1415,7 +1415,7 @@ function print_session(io::IO, layer::Module, texts::Vector{String})
     return nothing
 end
 
-get_first_field(value) = getfield(value, 1)
+get_first_field(value) = isdefined(value, 1) ? getfield(value, 1) : nothing
 list_first_fields(value, count::Int) = Any[getfield(value, place) for place in 1:count]
 
 indent_text(text::String, depth::Int) = "  " ^ depth * text
