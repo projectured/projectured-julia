@@ -61,11 +61,11 @@ end
 
 "The functions of `Base` that no package exports, each with the support function that does the same."
 const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values",
-    Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!")
+    Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
 
 """
 The code for a call that goes through a list with a support function, or `nothing` for another call: a comparison with
-one fixed value, the values of a rule at the end or the start of a list, and `unique`, `minimum` or `maximum` of the values of a rule.
+one fixed value, the values of a rule at the end or the start of a list, and `unique`, `only`, `minimum` or `maximum` of the values of a rule.
 """
 function write_list_call!(c::Conversion, value, arguments)
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
@@ -75,7 +75,7 @@ function write_list_call!(c::Conversion, value, arguments)
         return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:hidden_list, Expr(:comprehension, arguments[2]))))
     end
     length(arguments) == 1 && get_head(arguments[1]) === :generator || return nothing
-    value in (unique, minimum, maximum) && !is_simple_generator(arguments[1]) || value === unique || return nothing
+    value in (minimum, maximum) && !is_simple_generator(arguments[1]) || value in (unique, only) || return nothing
     return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), Expr(:hidden_list, Expr(:comprehension, arguments[1]))))
 end
 

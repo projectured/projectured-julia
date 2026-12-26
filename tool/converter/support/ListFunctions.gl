@@ -175,6 +175,22 @@ function get(text::String, place::Int, default)
     return text[place]
 end
 
+# `items[places]` with a list of places. The new list has the items in the order of the places.
+# TEMPORARY until Giulia takes a list of places as an index.
+function get_items_at(items::A, places::Vector{Int})::Vector{T} where {T, A<:AbstractVector{T}}
+    count = length(items)
+    for place in places
+        if place < 1 || place > count
+            throw(BoundsError(items, (places,)))
+        end
+    end
+    list = T[]
+    for place in places
+        push!(list, items[place])
+    end
+    return list
+end
+
 # Put an item at a place. The item that has this place, and each one behind it, moves by one place.
 function insert!(items::Vector{T}, place::Int, item::S)::Vector{T} where {T, S}
     if place < 1 || place > length(items) + 1

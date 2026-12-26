@@ -128,8 +128,16 @@ function write_check!(c::Conversion, x::Expr)
     return nothing
 end
 
+"The code with each macro of a library as the person wrote it."
+function restore_macro_calls(x)
+    x isa Expr || return x
+    parts = Any[restore_macro_calls(part) for part in x.args]
+    is_mark = x.head === :call && parts[1] isa LibraryMacro
+    return is_mark ? Expr(:macrocall, parts[1].name, nothing, parts[2:end]...) : Expr(x.head, parts...)
+end
+
 "The code `x` as a text in one line."
-get_code_text(x) = replace(sprint(print, remove_lines(x)), r"##?(\w+)#\d+" => s"\1", r"\s+" => " ")
+get_code_text(x) = replace(sprint(print, restore_macro_calls(remove_lines(x))), r"##?(\w+)#\d+" => s"\1", r"\s+" => " ")
 
 "The error of a check that fails, and the end of its `if`."
 function write_check_error!(c::Conversion, x)
@@ -142,22 +150,30 @@ function write_check_error!(c::Conversion, x)
     return nothing
 end
 
-"`@test_throws Type code` runs the code in a `try`, and asks the exception for its type."
+"""
+`@test_throws Type code` runs the code in a `try`, and asks the exception for its type. `@test_throws "words" code` asks whether the text of
+the exception has these words.
+"""
 function write_throw_check!(c::Conversion, x::Expr)
-    if length(x.args) != 3 || !is_type_name(c, x.args[2])
-        add_reason!(c, :other_form, "a check of an exception by its text")
+    has_words = length(x.args) == 3 && x.args[2] isa String
+    if length(x.args) != 3 || !has_words && !is_type_name(c, x.args[2])
+        add_reason!(c, :other_form, "a check of an exception with something else than its type or a text")
         foreach(part -> write_hidden!(c, part), x.args[2:end])
         return nothing
     end
-    is_right, exception = make_temporary!(c), make_temporary!(c)
+    is_right, exception = make_temporary!(c), make_variable!(c)
     # Giulia refuses a call without a method before the run, so the value gets an open type.
     is_open = :open_call in c.forms && has_support(c, "open_value") && has_meaning(c, x.args[2], MethodError)
     code = is_open ? open_index_targets(c, x.args[3]) : x.args[3]
     write_line!(c, string(is_right, " = false"))
     write_line!(c, "try")
     write_in_scope!(() -> write_block!(c, code, nothing), c, :block, code)
-    write_line!(c, string("catch ", exception))
-    write_line!(c, string("    ", is_right, " = (", exception, " isa ", write_type!(c, x.args[2]), ")"))
+    write_line!(c, string("catch ", c.locals[exception]))
+    c.depth += 1
+    test = !has_words ? Expr(:call, GlobalRef(Core, :isa), exception, x.args[2]) :
+        Expr(:call, GlobalRef(Base, :occursin), x.args[2], Expr(:call, GlobalRef(Base, :sprint), GlobalRef(Base, :showerror), exception))
+    write_line!(c, string(is_right, " = ", write_value!(c, test)))
+    c.depth -= 1
     write_line!(c, "end")
     write_line!(c, string("if !", is_right))
     write_check_error!(c, x.args[3])
@@ -170,6 +186,16 @@ function open_index_targets(c::Conversion, x)
     parts = Any[open_index_targets(c, part) for part in x.args]
     x.head === :ref && !names_type(c, x.args[1]) && (parts[1] = Expr(:support, "open_value", parts[1]))
     return Expr(x.head, parts...)
+end
+
+"""
+The body of a test with `return true` for each `return` of the test itself. A test of Giulia gives a `Bool`, and a test of Julia that
+ends early passes. The code without a `return` stays the same object, because the converter finds a list from a rule by its code.
+"""
+function make_test_returns(x)
+    has_return(x) || return x
+    x.head === :return || return Expr(x.head, map(make_test_returns, x.args)...)
+    return isempty(x.args) || x.args[1] === nothing ? Expr(:return, true) : Expr(:block, x.args[1], Expr(:return, true))
 end
 
 "A test set that stays in its function. Its variables are its own in Julia, as those of a `let`."

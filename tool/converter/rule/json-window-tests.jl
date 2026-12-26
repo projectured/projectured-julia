@@ -196,7 +196,10 @@ Logging.disable_logging(Logging.Info)
             @test isempty(differences)
         end
         @testset "$INPUT_COUNT inputs" begin
-            @test readlines(make_editor_command(folder, `$INPUT_COUNT`)) == JsonWindow.run_json_windows(INPUT_COUNT)
+            expected = JsonWindow.run_json_windows(INPUT_COUNT)
+            lines = readlines(make_editor_command(folder, `$INPUT_COUNT`))
+            foreach(place -> println("Julia:  ", expected[place], "\nGiulia: ", lines[place]), first(findall(lines .!= expected), 5))
+            @test lines == expected
         end
     end
 end

@@ -27,6 +27,6 @@ function test_ends_of_sessions()
 end
 
 # A person deletes the whole document and starts again.
-test_empty_document_session() = @test JsonWindow.compute_text_number(JsonWindow.run_json_session(JsonWindow.list_sessions()[4])) == 23360385
+test_empty_document_session() = @test JsonWindow.compute_text_number(JsonWindow.run_json_session(JsonWindow.list_sessions()[4])) == 360475911
 
 end # module

@@ -498,6 +498,9 @@ function test_forms()
     @testset "the order of tuples" begin
         @test SampleProgram.is_rank_after(2, "a", (1, "b")) && SampleProgram.is_rank_after(1, "b", (1, "a"))
         @test !SampleProgram.is_rank_after(1, "a", (1, "a")) && !SampleProgram.is_rank_after(1, "a", (2, "a"))
+        spring, autumn, winter = SampleProgram.ReleaseMonth(2025, 3), SampleProgram.ReleaseMonth(2025, 11), SampleProgram.ReleaseMonth(2026, 1)
+        @test SampleProgram.is_released_before(spring, autumn) && SampleProgram.is_released_before(autumn, winter)
+        @test !SampleProgram.is_released_before(autumn, spring) && !SampleProgram.is_released_before(winter, autumn) && !SampleProgram.is_released_before(spring, spring)
     end
     @testset "jumps, marks and signs" begin
         @test SampleProgram.add_readings(["1", "a", "20", "stop", "300"]) == 21 && SampleProgram.add_readings(["2#"]) == 0
@@ -512,9 +515,49 @@ function test_forms()
         @test SampleProgram.is_other_kind(:tile) && !SampleProgram.is_other_kind(:box)
         @test SampleProgram.keep_known!([1, 2, 3, 2], [2, 5]) == [2, 2]
         @test SampleProgram.read_point_text("7,seven") == (7, ["7", "7", "7", "seven"], :seven, Label(1, "seven"), false)
-        @test SampleProgram.find_first_word("one two") == "one" && SampleProgram.get_side_name(2) == "bottom"
+        @test SampleProgram.find_first_word("one two") == "one" && SampleProgram.find_last_word("one two") == "two." && SampleProgram.find_last_word("") == "." && SampleProgram.get_side_name(2) == "bottom"
         @test SampleProgram.copy_side_name!(SampleProgram.SideName[], 1) == 1
         @test [box.width for box in SampleProgram.sort_by_width!([SampleProgram.Box(3), SampleProgram.Box(1), SampleProgram.Box(2)])] == [1, 2, 3]
+    end
+    @testset "a function that only throws, open names, a missing task and mixed literals" begin
+        @test SampleProgram.use_marker(:line, 4, 2) == 4
+        @test_throws ErrorException SampleProgram.use_marker(:line, 4, 1)
+        @test_throws ErrorException SampleProgram.name_marker(:line)
+        @test SampleProgram.count_set_fields(Label(1, "a"), Any[:size, :text, :other]) == 2
+        @test SampleProgram.fetch_work(SampleProgram.LateWork(nothing)) === nothing && SampleProgram.fetch_work(SampleProgram.LateWork(@async 5)) == 5
+        @test SampleProgram.finish_work(SampleProgram.LateWork(@async 5))
+        @test SampleProgram.list_mixed_literals() == (["cut it", nothing, "sort"], Any[1, "a"], [:a, nothing])
+        @test SampleProgram.list_mixed_literals()[1] isa Vector{Union{Nothing, String}} && SampleProgram.list_mixed_literals()[2] isa Vector{Any}
+    end
+    @testset "a union with a type that Giulia does not have" begin
+        @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
+        @test SampleProgram.describe_query("near") == "the text near"
+    end
+    @testset "one text and one value from a rule" begin
+        @test SampleProgram.join_long_names(["near", "far", "nearest"], 4) == "near+nearest near!, far!, nearest!" && SampleProgram.join_long_names(String[], 4) == " "
+        @test SampleProgram.find_long_name(["near", "far", "nearest"], 5) == "nearest"
+        @test SampleProgram.join_part(["near", "far", "nearest"], 2, 3) == "far nearest"
+        @test_throws ArgumentError SampleProgram.find_long_name(["near", "far"], 5)
+    end
+    @testset "words in the text of an exception" begin
+        @test_throws "no marker for" SampleProgram.name_marker(:line)
+        @test_throws "for line" SampleProgram.name_marker(:line)
+    end
+    @testset "places in a list and digits" begin
+        @test SampleProgram.take_names(["near", "far", "nearest"], [3, 1, 3]) == ["nearest", "near", "nearest"]
+        @test SampleProgram.take_names(["near"], Int[]) == String[]
+        @test_throws BoundsError SampleProgram.take_names(["near", "far"], [1, 3])
+        @test SampleProgram.round_number(2.346; digits = 2) == 2.35 && SampleProgram.round_number(2.346) == 2.3
+    end
+    @testset "a number that several tasks change" begin
+        line = SampleProgram.WorkLine(1)
+        @test SampleProgram.change_state!(line, 2) == 0 && SampleProgram.change_state!(line, 3) == 2
+        @test line.state[] == 5
+    end
+    @testset "the time of some code" begin
+        seconds = @elapsed name = SampleProgram.find_long_name(["near", "far away"], 5)
+        @test name == "far away" && 0.0 <= seconds < 60.0
+        @test (@elapsed SampleProgram.find_long_name(["near", "far away"], 5)) < 60.0
     end
     @testset "exact types for open values" begin
         @test SampleProgram.name_couples() == "onetwo" && SampleProgram.TWO_COUPLES isa Tuple{SampleProgram.Couple{Int, String}, SampleProgram.Couple{Int, String}}
