@@ -1855,6 +1855,8 @@ key press, and the step "The tests of the converter" failed. The repair has five
 **The proof on this computer** (the commit f4353e71a, Giulia 1633555c4, Julia 1.14, 2 cores, beside other work): each count of the report is equal to that of f388a15a6, the commit before the repair. The report needed 23 min 28 s and 9.6 GB.
 The tests of the converter pass in 1.12.7, in 1.13.0-rc4 and in 1.14. This computer has no 1.13.5, so only a run at GitHub proves the repair for that version.
 
+**Open, for later:** the report, the three test scripts and the report with the newest Giulia can be jobs of their own. Then the run needs only the time of its longest job, and not the sum of all of them.
+
 The seven good days of part 3 start with the first run that has this repair. This is a proposal of the assistant: the run of 2026-12-26 lost two tests, so it does not count.
 
 **The last report of the whole editor**, with Giulia 5d3e31b6d, had no point that needs a person:
