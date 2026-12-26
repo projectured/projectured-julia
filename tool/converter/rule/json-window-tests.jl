@@ -49,9 +49,8 @@ function run_window_tests(giulia_file::String, folder::String)
     end
 end
 
-"The command that runs `command` in a view of the files in which the fonts of the checkout are not there. Linux can refuse such a view."
-hide_checkout_fonts(command::Cmd, empty_folder::String) =
-    `unshare --map-root-user --mount sh -c 'mount --bind "$1" "$2" && shift 2 && exec "$@"' sh $empty_folder $FONT_FOLDER $command`
+"The command that runs `command` in a view of the files in which the fonts of the checkout are not there. It needs the program `bwrap`, and a system can refuse such a view, for example inside another one."
+hide_checkout_fonts(command::Cmd, empty_folder::String) = `bwrap --dev-bind / / --bind $empty_folder $FONT_FOLDER $command`
 
 @testset "the JSON editor in its window" begin
     @testset "in Julia" begin
@@ -71,7 +70,7 @@ hide_checkout_fonts(command::Cmd, empty_folder::String) =
             command = `$(joinpath(folder, "bin", "json-window")) $INPUT_COUNT`
             @test readlines(command) == expected
             empty_folder = mktempdir()
-            if success(pipeline(hide_checkout_fonts(`true`, empty_folder); stderr = devnull))
+            if Sys.which("bwrap") !== nothing && success(pipeline(hide_checkout_fonts(`true`, empty_folder); stderr = devnull))
                 @test readlines(hide_checkout_fonts(command, empty_folder)) == expected
             else
                 @test_skip "this system hides no folder, so the executable did not run with only the fonts beside it"

@@ -509,7 +509,7 @@ The bytes of the picture and the inputs must be equal in both languages.
 
 [JsonWindow.jl](../../tool/converter/rule/JsonWindow.jl) opens the JSON example in the smallest window of the editor and gives it 1,000 random
 keys, letters, clicks, turns of the wheel and new sizes. Each input goes through the queue of SDL. The window has the driver `dummy` and the
-renderer in memory, so the run needs no screen. This command runs it in Julia and in Giulia. It takes about 20 minutes and 5 GB:
+renderer in memory, so the run needs no screen. This command runs it in Julia and in Giulia. It takes about 20 minutes and 7 GB:
 
 ```bash
 julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia ../json-window-program
