@@ -83,20 +83,20 @@ cycle two times: the first one reads the memory, and the second one in another n
 function measure_cycles(giulia, folder, changes, states, label, cores)
     rows = TableRow[]
     for (change, change_states) in zip(changes, states)
-        path, with_memory, at_rest = joinpath(folder, "store-$(change.name)"), nothing, ""
+        path, with_memory, before_parts = joinpath(folder, "store-$(change.name)"), nothing, ""
         for counts_memory in (true, false)
             rm(path; recursive = true, force = true)
             store, _ = start_store(giulia, path; cores)
             try
                 load_program(store, giulia, format_definitions(first(change_states)))
                 before = compute_store_sizes(store)
-                counts_memory && (at_rest = describe_family_memory(read_family_memory(getpid(store.server))))
+                counts_memory && (before_parts = describe_family_memory(read_family_memory(getpid(store.server))))
                 counts = run_giulia_cycle(store, change, change_states; counts_memory)
                 counts_memory && (with_memory = counts; continue)
                 cycle = CycleCounts(counts.cycle.parts, counts.cycle.processor_parts, with_memory.cycle.memory, 0.0, counts.cycle.fault)
                 added = make_giulia_cycle_rows(GiuliaCycleCounts(cycle, counts.merge_seconds, counts.work, with_memory.memory_parts), change.name, label, cores)
                 group = first(added).group
-                append!(rows, [added; TextRow(group, "the parts of the memory at rest, before the work", label, at_rest);
+                append!(rows, [added; TextRow(group, "the parts of the memory directly before the work", label, before_parts);
                     make_store_rows(group, label, before, compute_store_sizes(store))])
             finally
                 stop_store!(store)

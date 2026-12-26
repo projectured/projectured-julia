@@ -437,7 +437,9 @@ not in the text. The mistake is a call with a wrong argument, and the rounds are
 - **The factor of the whole cycle**, `main` divided by Julia, is 0.22 for `selection` and 0.36 for `cell`. The next entry has 0.19 and 0.20. The proposal of 0.1 does not hold.
 - **The first edit in a new branch is the slow part.** For `cell`, Giulia is slower there than Julia. The edit is one `set` with 12 definitions, two of them structs, and one `delete`. The rounds behind it hold 0.1.
   "Giulia cells test" found one cause: a new branch has no process that holds its program, so its first edit reads the program again. A repair is in work.
-- **The memory at rest**, before the first edit, is 1.5 GB on `main`, and nearly all of it belongs to the process that holds the program.
+- **The memory of Giulia is a peak without a pause.** The process that holds the program has 1,458 MB directly after the first `set` of the whole text, and 399 MB after one second without a request. So
+  about 1.06 GB is garbage, which it gives back in its first pause. After a new start of the server it has 95 MB. The steps of the cycle have no pause between them, and a real agent makes pauses.
+- **The first edit after a new start of the server** needs 3.5 s with the next entry and 5.8 s on `main`, and the later ones 0.6 s.
 - **The two languages stop at the mistake in another way.** Giulia names the call that has no method, before a test runs. In Julia the compile ahead runs the program and stops at the call.
 - **The times come from a run of their own.** A read of the memory stops a process for a moment. So Giulia does the cycle two times in new stores, one time for the memory and one time for the times. In Julia the read comes five
   times in a second. An earlier run with 50 reads in a second gave the same times: 11.6 s and 54.9 s for `selection`.
