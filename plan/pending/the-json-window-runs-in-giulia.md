@@ -438,3 +438,246 @@ test skips this one check, and a run outside of it does the check.
 the executable stopped. The run for the list now also looks for a font that is not at its place.
 
 **What the other computer needs.** The program opens these libraries by name: SDL2, SDL2_ttf, `libX11.so.6`, `libEGL.so.1`, `libGL.so.1` and `libm.so.6`. They do not come with it.
+
+**After the merge with ae26b40e9** (json-window f5f0a8c38), all checks passed again with Giulia cac7b0f92, and a complete run with Giulia 1633555c4 also gives 1,040 equal lines. The complete
+run needs 6 to 9 minutes now, because each question sends only what changed.
+
+**The rough numbers.** Both languages compile the same converted text. The compiles had 8 cores and the runs one processor, 2026-12-26, other jobs on the other cores. "Giulia" is 1633555c4 with
+`build --small`, and "Julia" is 1.14.0-beta2.37 with a package that is compiled ahead. The rows with a star are one run of the session "Giuia optimization" with a text of an hour before.
+
+| | Giulia | Julia |
+|---|---:|---:|
+| compile of the whole program | 19.4 s | 32.3 s * |
+| the executable after it | 16.0 s | not measured |
+| size of the executable, without SDL | 8.8 MB | not measured |
+| the same as an archive | 1.1 MB | not measured |
+| a process with one window and one input | 0.11 s, 76 MB | 0.24 s, 285 MB * |
+| a process with all 1,000 inputs | 8.0 s, 281 MB | 7.1 s, 325 MB * |
+| - open 40 windows | 3.4 s | 2.9 s |
+| - take 1,000 inputs | 3.3 s | 2.4 s |
+| - check the documents and 240 pictures, which only the test needs | 1.5 s | 1.5 s |
+| one key with its picture, the mean of 1,001 | 1.70 ms | 0.97 ms |
+| one key with its picture, the middle one | 1.02 ms | 0.32 ms |
+
+The rows of Julia without a star are my own runs in a process that was warm, so they have no compile in them.
+
+**Where the time of a key goes**, from the profile of 1,000 keys. A share times the time of the run gives a rough number for each key:
+
+| Part | Giulia | Julia |
+|---|---:|---:|
+| draw the changed part of the window, almost all in SDL | 0.79 ms | 0.63 ms |
+| make the table `_FRAME_PART_MEASUREMENT_NAMES` | 0.69 ms | 0.10 ms |
+| read the key and find its operation | 0.32 ms | 0.34 ms |
+
+`_FRAME_PART_MEASUREMENT_NAMES` is a constant in the editor and a function in the converted text, so each frame makes it again. In a trial, the start of the program made it one
+time. A key then needs 1.11 ms (mean) and 0.46 ms (middle) in Giulia. This is one more name in the line `start_constants`, but the user approved this line only for the two font tables
+(section 10). So it waits for the word of the user.
+
+## 14. The forms that Giulia does not have yet
+
+No form of this list stops steps 5 and 6: each one has a rule of the converter or a replacement of section 10. The coordinator puts the list into the plan of the
+types, after the JSON editor. Each program below is complete, and `test_open` gives `true` in Julia 1.14.0-beta2. The answers are of Giulia 1633555c4, 2026-12-26.
+
+**Giulia accepts the program, and the run stops.** This is the worst kind for a user, because the check says nothing. Numbers 3 and 1 come first, as the coordinator asked.
+
+**Number 3: a call of a type that only the run knows.**
+
+```julia
+struct Empty
+end
+
+function make_empty(::Type{T}) where {T}
+    return T()
+end
+
+function make_limit(::Type{T}, limit::Real) where {T}
+    return T(limit)
+end
+
+function find_type(types, place::Int)
+    return types[place]
+end
+
+function test_open()::Bool
+    return make_empty(find_type(Any[Empty, Int], 1)) isa Empty && make_limit(find_type(Any[Empty, Int], 2), 3.0) === 3
+end
+```
+
+- Giulia: `set` shows no error. The run stops: "the type T in a call that selects its method in the run is not in the language yet".
+- In the program: `_make_limit`, `make_insertion_document` and the three functions that make a list for a document have a temporary replacement.
+
+**Number 1: a type parameter whose value is the open type `NamedTuple` or `Tuple`.**
+
+```julia
+struct Kind
+    size::Int
+end
+
+function make_table(::Type{V}) where {V}
+    return IdDict{Any,V}()
+end
+
+function count_open(items)
+    table = make_table(NamedTuple)
+    for item in items
+        table[item] = (count = 1,)
+    end
+    return length(table)
+end
+
+function test_open()::Bool
+    return count_open(Any[Kind(1), "b"]) == 2
+end
+```
+
+- Giulia: `set` shows no error. The run stops: "a type parameter as a type, when its value is a tuple in the place of an open type, is not in the language yet".
+- In the program: the converter writes `Any` in the place of `NamedTuple` or `Tuple` as the type of the keys or the values of a dictionary.
+
+**Number 2: a pair with a tuple whose type only the run knows.**
+
+```julia
+function measure(place::Int, parts)
+    return parts[place]
+end
+
+function name_part(parts)
+    part = measure(1, parts)
+    return :reader => part
+end
+
+function test_open()::Bool
+    return name_part(Any[(1, 2), "b"]).second == (1, 2)
+end
+```
+
+- Giulia: `set` shows no error. The run stops with the same message as number 1.
+- In the program: `_compute_frame_part_measures` has a temporary replacement, in which the type of the tuple is exact.
+
+**Number 4: a list of values of different structs, whose types only the run knows.**
+
+```julia
+struct Note
+    size::Int
+end
+
+struct Envelope
+    name::String
+end
+
+function list_both(first, second)
+    return [first, second]
+end
+
+function test_open()::Bool
+    return length(list_both(Note(1), Envelope("a"))) == 2
+end
+```
+
+- Giulia: `set` shows no error. The run stops: "an array of values with different types, whose types only the run knows, is not in the language yet". When the check knows both types, `set` refuses the list: "this array needs Note, Envelope gives Envelope".
+- In the program: the converter writes `make_value_list` or `collect_shared` of its support functions.
+
+**Number 5: the names of the fields of a struct without its type parameters.**
+
+```julia
+struct Pair2{A,B}
+    left::A
+    right::B
+end
+
+function count_names(type::Type)
+    return length(fieldnames(type))
+end
+
+function test_open()::Bool
+    types = Any[Pair2, Int]
+    return count_names(types[1]) == 2
+end
+```
+
+- Giulia: `set` shows no error. The run stops: "the language does not find the fields of Pair2, which leaves a type parameter open". When the text names the struct, `set` refuses it: "`fieldnames` takes no Pair2 without a type for each type parameter yet".
+- In the program: `_scan_atomic!` has a temporary replacement, which takes the names from the type of the value.
+
+**Number 7: an empty reference of the type `Ref{Any}`.**
+
+```julia
+function find_last(items)
+    found = Ref{Any}()
+    for item in items
+        found[] = item
+    end
+    return found[]
+end
+
+function test_open()::Bool
+    return find_last(Any[1, "b"]) == "b"
+end
+```
+
+- Giulia: `set` shows no error. The run stops with an `UndefRefError` at `Ref{Any}()`, before the first write.
+- In the program: the converter writes `Ref{Any}(nothing)`.
+
+**Giulia refuses the program at the check.**
+
+**Number 6: a method for tuples of each length, and `map` over two tuples.**
+
+```julia
+function subtract(whole::NTuple{N,Int}, part::NTuple{N,Int}) where {N}
+    return map((a, b) -> max(0, a - b), whole, part)
+end
+
+function test_open()::Bool
+    return subtract((3, 2), (1, 4)) == (2, 0)
+end
+```
+
+- Giulia: `set` refuses `NTuple{N,Int}`: "write the number of the parts as a number from 0 to 100". With `Tuple{Int,Int}` in its place, it refuses `map`: "map exists as map(Any, Tuple)".
+- In the program: the replacement of number 2 has both forms written out.
+
+**Number 8, first part: `<` of two texts.**
+
+```julia
+function is_first(left::String, right::String)
+    return left < right
+end
+
+function test_open()::Bool
+    return is_first("a", "b")
+end
+```
+
+- Giulia: `set` refuses it: "`<` needs two numbers, it gets String and String".
+- In the program: the converter writes `is_before` of its support functions.
+
+**Number 8, second part: `convert` to a type that only the run knows.**
+
+```julia
+function find_type(types, place::Int)
+    return types[place]
+end
+
+function change_type(types, value)
+    return convert(find_type(types, 1), value)
+end
+
+function test_open()::Bool
+    return change_type(Any[Float64], 3) === 3.0
+end
+```
+
+- Giulia: `set` refuses it: "there is no function or struct convert".
+- In the program: `map_event_position` has a temporary replacement.
+
+**Number 8, third part: a tuple with a name that only the run knows.**
+
+```julia
+function name_value(name::Symbol, value)
+    return NamedTuple{(name,)}((value,))
+end
+
+function test_open()::Bool
+    return name_value(:size, 3) == (size = 3,)
+end
+```
+
+- Giulia: `set` refuses it: "a call of its type is not in the language".
+- In the program: `_constrain_field` has a replacement with the three names that the editor uses.
