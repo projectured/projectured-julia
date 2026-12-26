@@ -134,3 +134,35 @@ function _compute_frame_part_measures(stages::_FrameStages)
         :evaluate => counts(:evaluate), :print => last(print), :paint => counts(:paint))
     return (part_seconds, part_counts)
 end
+
+# replaces ProjecturedPlatform.DomainModule._camel_words(s::AbstractString) hash a86567509b74a029
+# Giulia has no regular expression. A space goes between a small letter or a digit and the capital letter behind it.
+function _camel_words(s::AbstractString)::String
+    words = ""
+    is_small = false
+    for letter in String(s)
+        if is_small && 'A' <= letter && letter <= 'Z'
+            words = string(words, ' ')
+        end
+        words = string(words, letter)
+        is_small = 'a' <= letter && letter <= 'z' || '0' <= letter && letter <= '9'
+    end
+    return lowercase(words)
+end
+
+# replaces ProjecturedPlatform.WidgetModule.OpenContextMenuOperation(layers, source, point, placement) hash 2884ecf0cd1b16f5
+# Giulia converts no value of an open type to the type of a field. Each caller gives values of these types.
+function OpenContextMenuOperation(layers, source, point, placement)
+    return OpenContextMenuOperation(layers::Vector{Tuple{String,Document,Int}}, source::Reference, point::Union{Nothing,Tuple{Int,Int}}, placement, false)
+end
+
+# replaces ProjecturedPlatform.GraphicsModule.map_operation_position(operation::OpenContextMenuOperation, move) hash 6f1b18a4267504ca
+# Giulia does not call an open function with the parts of a tuple as its arguments.
+function map_operation_position(operation::OpenContextMenuOperation, move)
+    point = operation.point
+    if point === nothing
+        return operation
+    end
+    x, y = move(point[1], point[2])
+    return OpenContextMenuOperation(operation.layers, operation.source, (Int(x), Int(y)), operation.placement, operation.selected)
+end

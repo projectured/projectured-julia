@@ -107,8 +107,12 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
         reasons = merge(converted.reasons, Dict(Reason(:old_replacement) => 1))
         return ConvertedDefinition(converted.definition, converted.thing, converted.counts, converted.text, reasons, converted.needs, Set([:replacement]))
     end
-    text = fill_value_names(converted.definition.owner, use.replacement.text)
-    replaced = ConvertedDefinition(converted.definition, converted.thing, something(find_text_counts(text), converted.counts), text, Dict{Reason, Int}(), find_named_things(names, text), Set([:replacement]))
+    plain = fill_value_names(converted.definition.owner, use.replacement.text)
+    text = fill_type_names(names, converted.definition.owner, plain)
+    needs = find_named_things(names, replace(plain, TYPE_NAMES_MARK => ""))
+    listed = setdiff(find_named_things(names, text), needs)                         # the types of a list
+    union!(needs, [Need(need.thing, LISTED_TYPE) for need in listed])
+    replaced = ConvertedDefinition(converted.definition, converted.thing, something(find_text_counts(text), converted.counts), text, Dict{Reason, Int}(), needs, Set([:replacement]))
     if converted.thing === nothing                 # the call of a value has its type and its arguments in the slot, and no name
         slot = compute_slot(converted)
         compute_slot(replaced) == slot || error(get_place(use.replacement), ": the text must define ", slot)
@@ -347,6 +351,17 @@ function find_parameter_of_type(c::Conversion, argument)
     return type.args[2]
 end
 
+"Whether a method takes only types and gives a type, as `find_frame_type(::Type{Box}) = Frame` does. Such a method makes no value of the type that it gives."
+function gives_type_for_types(c::Conversion, signature, body)
+    arguments = signature.args[2:end]
+    is_type_argument(argument) = get_head(argument) === :(::) && get_head(argument.args[end]) === :curly && compute_type(c, argument.args[end].args[1]) === Type
+    !isempty(arguments) && all(is_type_argument, arguments) || return false
+    lines = get_head(body) === :block ? filter(line -> !(line isa LineNumberNode), body.args) : Any[body]
+    length(lines) == 1 || return false
+    given = get_head(lines[1]) === :return ? lines[1].args[1] : lines[1]
+    return given isa Union{Symbol, GlobalRef, Type} || get_head(given) in (:curly, :.)
+end
+
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
     signature = name_open_parameters(c, Expr(:function, name_foreign_arguments(c, form), form.args[2:end]...), thing)
@@ -354,7 +369,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     set_field_count!(c, thing)
     while get_head(signature) in (:where, :(::))
         if signature.head === :where
-            append!(parameters, write_type_parameters!(c, signature.args[2:end]))
+            append!(parameters, name_types_only!(() -> write_type_parameters!(c, signature.args[2:end]), c))
         else
             length(signature.args) == 2 && signature.args[1] isa Expr || break
             result_type = signature.args[2]
@@ -376,7 +391,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     return write_in_scope!(c, :method, body; arguments = names) do
         name = write_method_name!(c, callee, thing)
         (arguments, counts), start = capture_lines!(() -> write_signature!(c, signature.args[2:end]), c)
-        result = result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type))
+        result = name_types_only!(() -> result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type)), c)
         write_line!(c, string("function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
         head_place = length(c.lines)
         append!(c.lines, indent_lines(start))
@@ -385,7 +400,8 @@ function write_method!(c::Conversion, form::Expr, thing)
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
         is_test = thing !== nothing && haskey(c.names.tests, thing)
         is_test && thing in c.names.foreign_tests && write_line!(c, "    declares(outside_effect)")
-        is_test || write_test_scope!(() -> write_block!(c, body, :return), c, thing)
+        write_body() = write_test_scope!(() -> write_block!(c, body, :return), c, thing)
+        is_test || (gives_type_for_types(c, signature, body) ? name_types_only!(write_body, c, LISTED_TYPE) : write_body())
         is_test && write_test_scope!(c, thing) do
             write_block!(c, body, nothing)
             write_line!(c, "    return true")
@@ -611,7 +627,7 @@ function write_argument!(c::Conversion, argument)::String
     elseif head === :...
         return string(write_argument!(c, argument.args[1]), "...")
     elseif head === :(::)
-        type = write_type!(c, argument.args[end])
+        type = name_types_only!(() -> write_type!(c, argument.args[end]), c)
         is_unnamed(argument) && return string("::", type)
         name = argument.args[1]
         startswith(type, "Tuple{") && name isa Symbol && is_exact_tuple(compute_type(c, argument.args[2])) && push!(c.tuple_arguments, name)
@@ -657,11 +673,11 @@ function write_supertype!(c::Conversion, form)
 end
 
 function write_abstract_type!(c::Conversion, form::Expr, thing)
-    write_line!(c, string("abstract type ", write_type_head!(c, form.args[1], thing), " end"))
+    write_line!(c, string("abstract type ", name_types_only!(() -> write_type_head!(c, form.args[1], thing), c), " end"))
 end
 
 function write_struct!(c::Conversion, form::Expr, thing)
-    write_line!(c, string(form.args[1] ? "mutable struct " : "struct ", write_type_head!(c, form.args[2], thing)))
+    write_line!(c, string(form.args[1] ? "mutable struct " : "struct ", name_types_only!(() -> write_type_head!(c, form.args[2], thing), c)))
     c.depth += 1
     inner = Any[]
     collect_field(field) = get_head(field) === :block ? foreach(collect_field, field.args) :
@@ -678,7 +694,7 @@ end
 function write_field!(c::Conversion, field)
     while get_head(field) in (:const, :atomic); field = field.args[1]; end
     field isa Symbol && return write_line!(c, string(make_plain_name(field), "::Any"))
-    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), "::", write_type!(c, field.args[2])))
+    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), "::", name_types_only!(() -> write_type!(c, field.args[2]), c)))
     if get_head(field) === :call && field.args[1] isa LibraryMacro
         add_reason!(c, get(MACRO_REASONS, field.args[1].name, :library_macro), field.args[1].name)
         return write_field!(c, field.args[end])

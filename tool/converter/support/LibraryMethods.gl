@@ -120,6 +120,39 @@ function startswith(text::AbstractString, start::AbstractString)::Bool
     return startswith(string(text), string(start))
 end
 
+# The first items of a list. The library has this method only for a text.
+function first(items::Vector{T}, count::Int)::Vector{T} where {T}
+    if count < 0
+        throw(ArgumentError("Number of elements must be non-negative"))
+    end
+    kept = T[]
+    for item in items
+        if length(kept) == count
+            return kept
+        end
+        push!(kept, item)
+    end
+    return kept
+end
+
+# The words of the text: the parts between its spaces.
+function split(text::AbstractString)::Vector{String}
+    words = String[]
+    word = ""
+    for character in String(text)
+        if !isspace(character)
+            word = string(word, character)
+        elseif word != ""
+            push!(words, word)
+            word = ""
+        end
+    end
+    if word != ""
+        push!(words, word)
+    end
+    return words
+end
+
 # The place of the letter in the bytes of the text, as the index of a text.
 function findfirst(test::F, text::String)::Union{Nothing, Int} where {F}
     place = 1
