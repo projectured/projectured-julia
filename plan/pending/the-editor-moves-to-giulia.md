@@ -10,8 +10,8 @@
 > that the daily run reports only the JSON editor for now, so the seven days start again. They start with the first run that has the repair for Julia 1.13 (section 23). Since
 > 2026-12-22 the converted program starts with the library of Giulia (section 16). Section 17 has the language of 2026-12-23, with which
 > Giulia accepts 32.5 % of the methods. Sections 18 to 20 have the work of 2026-12-24. With the types with parameters, Giulia accepts 43.5 % of the methods. Section 24 counts
-> what stops the whole editor, by cause, and proposes an order of the work. Section 25 has the same table for the 805 test sets of the kernel. 356 of them pass in Giulia. On the same day the owner decided that an agent in the editor writes code of Giulia. Where this code
-> runs is an open question.
+> what stops the whole editor, by cause, and proposes an order of the work. Section 25 has the same table for the 805 test sets of the kernel. 356 of them pass in Giulia. On the same day the owner decided that an agent in the editor writes code of Giulia, which the
+> server compiles and the editor runs.
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
 plan names three plans that are there, in `plan/pending/` and `plan/done/` (state of 2026-12-22):
@@ -2213,9 +2213,14 @@ The performance would be ok in both because these texts are not long or complica
 So the other two ways fall away. **The 76 test sets of the tool layer stay tests of Julia.** The tool layer has two forms, one for each language, behind the same functions. A small list of functions that both languages must have, such
 as "run a text", "find a name" and "give the documentation of a name", gets tests in both languages. Nobody wrote this list yet.
 
-### Open question for the owner: where does the code of the agent run?
+### Decided: the server compiles the code of the agent, and the editor runs it
 
-In each way the code itself runs in the process of the editor, because it reads and changes the documents there. The question is what compiles or interprets the text. All of this section is a proposal.
+In each way the code itself runs in the process of the editor, because it reads and changes the documents there. The question was what compiles or interprets the text. On 2026-12-26 the coordinator of Giulia asked: "Do you agree that
+the server compiles the code of an agent and the editor runs it, and that an interpreter gets its own design later?" The owner answered: "I agree with all".
+
+- **Now: way 1.** Nothing is built for it now. It first needs the tasks between two requests (section 23 of `a-program-has-tasks-files-and-processes.md` of Giulia) and the steps 4 and 5 of `an-agent-works-on-a-copy-of-a-live-program.md`.
+- **Later: way 3, the interpreter, with a design of its own.** Nobody starts it now.
+- **Three points are proposals, and the owner did not decide them:** the answer as an event of the loop, the text of the agent inside of a `try`, and what a definition of the agent does.
 
 | Way | What exists | The difficulties |
 |---|---|---|
@@ -2223,7 +2228,7 @@ In each way the code itself runs in the process of the editor, because it reads 
 | 2. The compiler is in the editor | nothing | LLVM of about 140 MB and the whole program are in the process of the editor; a fault of the compiler ends the editor |
 | 3. An interpreter is in the editor | nothing | it is a second way to run the language, so each new form of the language needs both; it needs the reader and the checker of the compiler too; an executable has only the methods that its values can reach |
 
-**The editor must not wait for itself.** Now a person can type code into the assistant, and `evaluate_operation` runs it at once, on the task that owns the documents. With way 1 the editor asks the server, and the server sends the
+**The editor must not wait for itself** (the way out is a proposal)**.** Now a person can type code into the assistant, and `evaluate_operation` runs it at once, on the task that owns the documents. With way 1 the editor asks the server, and the server sends the
 compiled code back to the same process. If that task waits for the answer inside of the loop, nobody takes the code. So the tool sends its text, the loop of the editor goes on, and the answer comes later as an event. `AgentLoop.jl`
 already has a form for this: a tool can answer a task.
 
@@ -2244,8 +2249,7 @@ process. In Julia it changes only a module of the tool. This gives a later quest
 **An interpreter is not as small as it looks.** Giulia finds the type of each expression and selects most methods before the run. So an interpreter needs the reader and the checker of the compiler, and the types of the whole program as
 data. Only the part that makes machine code falls away. The checker is the part that can also refuse a wrong text before it runs.
 
-**The recommendation of the coordinator of Giulia and of the assistant is way 1 now,** and a design of way 3 later, for an editor that a person starts without a server. The tool layer has one function for "run this text". So the way
-behind it can change, and the agent sees no difference. The first editor in Giulia can answer "this editor runs no code yet".
+The tool layer has one function for "run this text". So the way behind it can change, and the agent sees no difference. The first editor in Giulia can answer "this editor runs no code yet".
 
 ### What comes next
 
