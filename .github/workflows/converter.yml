@@ -99,6 +99,17 @@ jobs:
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
         run: julia --startup-file=no --project=environment/all tool/converter/rule/sdl-sample-tests.jl ../giulia/giulia
+      - name: The picture of the JSON example, and 1,000 events of its window
+        if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
+        env:
+          JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
+        run: julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/window-picture-tests.jl ../giulia/giulia
+      # The last test of the JSON editor runs it with bwrap in a system that has only the library of C, and Ubuntu refuses this without the setting.
+      - name: A system with only the library of C
+        if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
+        run: |
+          sudo apt-get install -y -q --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: The JSON editor in its window
         if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
         env:

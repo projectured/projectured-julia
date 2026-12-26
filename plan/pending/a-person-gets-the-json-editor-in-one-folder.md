@@ -1,6 +1,6 @@
 # A person gets the JSON editor in one folder
 
-> **Status (2026-12-26): step 1 is complete on the branch `json-editor-package`, and step 3 is in work there.** The user ordered this plan on 2026-12-26 at 15:23: "Make the small plan for an executable with it's dependencies then."
+> **Status (2026-12-26): steps 1 and 3 are complete on the branch `json-editor-package`. Step 3 lands after step 2 is on `main` of Giulia and the pin of the converter moved to it. Step 4 is open.** The user ordered this plan on 2026-12-26 at 15:23: "Make the small plan for an executable with it's dependencies then."
 > The user decided six decisions of section 4 on the same day:
 >
 > - at 17:31, decisions 1 and 2, with the words "I agree with the design decisions with your recommendations"
@@ -31,14 +31,14 @@ A window opens with the JSON example. The person edits it with the keys and the 
 
 | In the folder | What it holds | Size |
 |---|---|---:|
-| `bin/json-editor` | the executable of Giulia | 9.5 MB |
-| `lib/` | SDL2, SDL2_ttf and the 14 files that they need, without the names for a debugger | 8.5 MB |
-| `share/X11/locale/` | the tables of the languages that libX11 reads | 1.9 MB |
+| `bin/json-editor` | the executable of Giulia | 8.9 MB |
+| `lib/` | SDL2, SDL2_ttf and the 14 files that they need, without the names for a debugger | 8.4 MB |
+| `share/X11/locale/` | the tables of the languages that libX11 reads | 1.1 MB |
 | `share/projectured/font/` | the fonts of the editor | 14.3 MB |
-| `share/licenses/` | the licence text of each part | small |
-| **together** | | **about 34 MB** |
+| `share/licenses/` | the licence text of each part | 0.2 MB |
+| **together** | | **33 MB** |
 
-The sizes of the parts are measured on 2026-12-26 and the sum is calculated. For comparison, the folder of the same editor in Julia has 316 MB *without* SDL and the fonts, or 177 MB without the compiler of Julia.
+The sizes are those of the folder that the command made on 2026-12-26, as the sum of the bytes of its files. For comparison, the folder of the same editor in Julia has 316 MB *without* SDL and the fonts, or 177 MB without the compiler of Julia.
 
 ## 3. What the parts need
 
@@ -87,9 +87,17 @@ Decision 4 of the Giulia plan "a program becomes an executable" stays: an execut
   - The list of the methods that run has 64 more methods: 4,460 in place of 4,396 lines.
 - [ ] **Step 2: one option in Giulia.** The run process of the executables gets the folder `../lib`. *Check:* a test builds a program with a small library in C and puts it into `lib`. The program finds it, also after a move of the whole folder,
   and finds the library of the system when `lib` is empty. *This step is a land in the Giulia repository.* Built on 2026-12-26 on the branch `libraries-beside-executable` of Giulia, not landed: the size of an executable is the same, and its start needs 1.1 % more instructions. The folder `lib` comes before `LD_LIBRARY_PATH`.
-- [ ] **Step 3: the folder and the archive.** One command builds the folder of section 2. It reads the needed names from the files, copies each one, removes the names for a debugger, and copies the fonts, the tables of X11 and the licence texts.
+- [x] **Step 3: the folder and the archive.** One command builds the folder of section 2. It reads the needed names from the files, copies each one, removes the names for a debugger, and copies the fonts, the tables of X11 and the licence texts.
   It stops with an error when a needed file or a licence text is missing. Before the first call of SDL, the program sets `XLOCALEDIR` and `XCURSOR_PATH` when they are not set, as the SDL package does in Julia. Without the second one, the pointer has a wrong size. *Check:* a container that has only the C library and the folder runs all 4,052 keys and clicks, and the lines are equal
   to Julia. The test at GitHub makes the same check.
+
+  *Results of 2026-12-26,* with a build of the branch `libraries-beside-executable` (b375e5c95):
+  - [build-json-editor.jl](../../tool/converter/rule/build-json-editor.jl) makes the folder and the archive, and [JsonEditorFolder.jl](../../tool/converter/rule/JsonEditorFolder.jl) has the code. The folder has 33.0 MB and the archive 14.5 MB.
+  - The unpacked archive ran in a system that has only the six files of the C library, with no variable for its libraries. The sessions, all 1,000 inputs and all 4,052 events give the same lines as Julia. The start without an argument waits.
+  - `XLOCALEDIR` and `XCURSOR_PATH` have the same values as in Julia, and a value of the user stays. The check of the title and of the pointer needs a real X11 screen, so it belongs to step 4.
+  - Decisions of the assistant: `bwrap` makes the system, not a container, because it needs no image. The executable is for each x86-64 processor and has no names for a debugger. `libz` has its licence text in `asset/licence/`, because Julia ships this library without a text in its package files.
+  - The test at GitHub is red when it can not make the system with only the C library, so it leaves nothing out in silence. The daily run also has the picture tests now, which it did not have before: their count was old since the window takes letters that are not ASCII, and no run showed it.
+  - The pin 1633555c4 does not know the folder `lib`. So the tests of this step can not pass with it.
 - [ ] **Step 4: a real window.** Two methods that only an X11 window calls, `_get_x11_window_id` and `_scale_to_mask`, come into the program, and the program reads the scale of the screen. The test at GitHub starts the program in a virtual X11 screen, sends keys and clicks, and compares the title and the picture. While no input comes, the program uses not more of a processor than the editor in Julia. The report gives both numbers. Then the user starts the archive on a real desktop. *This last part needs
   the word of the user.*
 
@@ -105,7 +113,7 @@ Steps 1 and 2 do not depend on each other. After step 3, the measures of
 - **Fewer fonts and a smaller SDL2.** The fonts are the largest part, 14.3 MB. An SDL2 of our own without sound saves about 2.6 MB. Both can come later and change no decision.
 - **Fewer pictures while no input comes.** The caret blinks about two times in a second, but the window draws 30 pictures in a second, in Julia and in Giulia. Even a text without a caret reads the clock, at [TextToGraphics.jl:427](../../source/platform/text/TextToGraphics.jl#L427). This is a change of the editor in Julia, and it helps both. The user decides about it.
 - **Windows, macOS and other processors.** Giulia runs only on Linux with an x86-64 processor.
-- **Packages for a system,** such as those of Ubuntu, and a public release. A release needs its own word of the user.
+- **Packages for a system,** such as those of Ubuntu, and a public release. A release needs its own word of the user. The licences of libiconv and libasound then also ask for an offer of their source, which the builder of the Julia binary already has as `build_source_archive`.
 - **The way without Julia.** The libraries come from the package files of Julia. When the editor needs no Julia any more, another source must give them.
 
 ## 7. The risks
