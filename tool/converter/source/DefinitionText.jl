@@ -31,6 +31,12 @@ struct ConvertedProgram
     replacements::Vector{ReplacementUse}
 end
 
+"Whether the module `owner`, or a module inside of it, has a value with the name `name`."
+has_name_inside(owner::Module, name::Symbol) = isdefined(owner, name) || any(names(owner; all = true)) do inner
+    value = isdefined(owner, inner) ? getglobal(owner, inner) : nothing
+    value isa Module && value !== owner && parentmodule(value) === owner && has_name_inside(value, name)
+end
+
 """
 Convert a whole program, or the part `part_name` of its rules: the tests of the part and each
 definition that they reach. The program calls the functions of `library`, the library of Giulia.
@@ -39,7 +45,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     if part_name !== nothing
         haskey(rules.parts, part_name) || error("the rules have no part ", part_name, "; they have ", join(sort!(collect(keys(rules.parts))), ", "))
         part = rules.parts[part_name]
-        is_test(name) = any(package -> isdefined(package, name), part.packages)
+        is_test(name) = any(package -> has_name_inside(package, name), part.packages)
         all(is_test, part.julia_tests) || error("the program has no test with the name ", join(filter(!is_test, part.julia_tests), ", "))
         rules = add_test_packages(rules, part)
     end
