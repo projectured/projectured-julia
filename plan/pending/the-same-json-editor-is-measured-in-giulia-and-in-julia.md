@@ -316,32 +316,39 @@ Each row ran one time, or 3 to 10 times for a start, a key and an edit of an ope
       return collect(Any, items)
   end
   ```
-- **Two commits of Giulia.** cac7b0f92 is its `main`. 72a6dff01 is the next entry, which is not on `main`.
+- **Two commits of Giulia.** "Giulia" is the code of 72a6dff01, which is on its `main` as 1633555c4. "Before" is cac7b0f92, the `main` before this land.
 - **Julia** is 1.14.0-beta2.37 of this computer, `-O2` for the package, with code for this processor. "The package" starts Julia and loads the compiled package. It has no build of an executable.
 - **The computer.** 8 processors for each compile and 12 GB for each job, on 2026-12-26 between 05:38 and 06:16, beside the other jobs, with a load of 5 to 14. One processor for a run.
 
-| Row | Giulia, main | Giulia, next entry | Julia | main / Julia | Target | Holds |
+| Row | Giulia | Before | Julia | Giulia / Julia | Target | Holds |
 |---|---|---|---|---|---|---|
-| one method that few use, until all 131 tests have a result | 0.59 s | 0.53 s | 15.3 s | 0.04 | 0.1 | yes |
-| one method that most use, the same | 0.57 s | 0.75 s | 11.7 s | 0.05 | 0.1 | yes |
-| 50 methods of the cells and the references in one step, the same | 0.86 s | 0.81 s | 11.8 s | 0.07 | 0.1 | yes |
-| a new field in the struct of the cell, the same | 5.06 s | 2.32 s | 14.9 s | 0.34 | 0.1 | **no** |
-| largest memory after these four changes | 2,108, 961, 1,434, 2,126 MB | 2,028, 950, 1,354, 2,071 MB | 1,046 to 1,079 MB | 0.9 to 2.0 | 1 | **no** |
-| all 131 tests again, nothing to compile, new process | 0.74 s | 0.76 s | 1.71 s | 0.43 | 1 | yes |
-| all 131 tests again in a process that stays open | 0.74 s | 0.76 s | 29 ms | 25 | 1 | **no** |
-| start to the first line | 5.4 ms | 5.3 ms | 122 ms, the package | 0.04 | 1 | yes |
-| start to the first picture | 55 ms | 53 ms | 134 ms, the package | 0.41 | 1 | yes |
-| the first key after the start | 4.3 ms | 4.2 ms | 1.2 ms, the package | 3.7 | 1 | **no** |
-| one key press, the middle one of 1,000, with the walk | 3.13 ms | 3.08 ms | 0.49 ms, the package | 6.4 | 1 | **no** |
-| the walk alone | 2.42 ms | 2.49 ms | 0.26 ms, the package | 9.3 | 1 | **no** |
-| one key press without the walk | 0.49 ms | 0.48 ms | 0.23 ms, the package | 2.1 | 1 | **no** |
-| one key press, the slowest one of 100, with the walk | 7.0 ms | 6.6 ms | 1.6 ms, the package | 4.5 | 1 | **no** |
+| one method that few use, until all 131 tests have a result | 0.69 s | 0.59 s | 15.3 s | 0.05 | 0.1 | yes |
+| one method that most use, the same | 0.75 s | 0.57 s | 11.7 s | 0.06 | 0.1 | yes |
+| 50 methods of the cells and the references in one step, the same | 0.86 s | 0.86 s | 11.8 s | 0.07 | 0.1 | yes |
+| a new field in the struct of the cell, the same | 2.8 s | 5.1 s | 14.9 s | 0.19 | 0.1 | **no** |
+| largest memory after these four changes | 1,153, 993, 1,132, 1,975 MB | 2,108, 961, 1,434, 2,126 MB | 1,046 to 1,079 MB | 1.0 to 1.8 | 1 | **no** |
+| all 131 tests again, nothing to compile, new process | 0.63 s | 0.74 s | 1.71 s | 0.37 | 1 | yes |
+| all 131 tests again in a process that stays open | 0.63 s | 0.74 s | 29 ms | 22 | 1 | **no** |
+| the whole text from nothing, until all 131 tests have a result | 25.0 s | 48 s | 19.8 s | 1.3 | 1 | **no** |
+| processor time of the same | 66.2 s | | 30.8 s | 2.1 | 1 | **no** |
+| largest memory of the same | 2,595 MB | | 1,047 MB | 2.5 | 1 | **no** |
+| the executable | 9.1 MB | 9.1 MB | 148 MB | 0.06 | 1 | yes |
+| the folder | 9.1 MB | 9.1 MB | 317 MB | 0.03 | 1 | yes |
+| the archive | 1.0 MB | 1.0 MB | 65 MB | 0.02 | 1 | yes |
+| start to the first line | 5.3 ms | 5.4 ms | 68 ms | 0.08 | 1 | yes |
+| start to the first picture | 53 ms | 55 ms | 76 ms | 0.69 | 1 | yes |
+| the same, with the files not in the memory | 63 ms | 61 ms | 206 ms | 0.31 | 1 | yes |
+| the first key after the start, with the walk | 4.2 ms | 4.3 ms | 1.2 ms | 3.6 | 1 | **no** |
+| one key press, the middle one of 1,000, with the walk | 3.08 ms | 3.13 ms | 0.49 ms, the package | 6.3 | 1 | **no** |
+| the walk alone | 2.49 ms | 2.42 ms | 0.26 ms, the package | 9.6 | 1 | **no** |
+| one key press without the walk | 0.48 ms | 0.49 ms | 0.23 ms, the package | 2.1 | 1 | **no** |
+| one key press, the slowest one of 100, with the walk | 6.6 ms | 7.0 ms | 1.6 ms, the package | 4.2 | 1 | **no** |
 | one full draw, with the walk | 12.5 ms | 12.5 ms | 3.9 ms, the package | 3.2 | 1 | **no** |
-| one full draw without the walk | 10.1 ms | 10.3 ms | 3.7 ms, the package | 2.7 | 1 | **no** |
-| 1,000 keys, instructions, with the walks | 65.3 G | 64.5 G | 10.2 G, the package | 6.4 | 1 | **no** |
+| one full draw without the walk | 10.3 ms | 10.1 ms | 3.7 ms, the package | 2.8 | 1 | **no** |
+| 1,000 keys, instructions, with the walks | 64.5 G | 65.3 G | 10.2 G, the package | 6.3 | 1 | **no** |
 | 1,000 keys without the walks, instructions | 9.2 G | 9.2 G | 3.6 G, the package | 2.6 | 1 | **no** |
-| memory after the first picture | 51 MB | 51 MB | 246 MB, the package | 0.21 | 1 | yes |
-| the largest memory of the run | 272 MB | 271 MB | 269 MB, the package | 1.01 | 1 | **no**, by 1 % |
+| memory after the first picture | 51 MB | 51 MB | 185 MB | 0.27 | 1 | yes |
+| the largest memory of the run | 271 MB | 272 MB | 224 MB | 1.2 | 1 | **no** |
 
 What a reader must know about these rows:
 
@@ -349,7 +356,7 @@ What a reader must know about these rows:
   does this work. A second walk has nothing to compute, and its time is the row "the walk alone". The rows "without the walk" take the middle walk of ten from each of the ten keys before them. A second
   walk has warmer caches, so these rows are a little too large in both languages. "Giulia type parameters" found that the walk hides the speed of the editor. The cause of the slow walk is the
   table of `IdSet`: it uses the numbers of `objectid` without a mix. A repair exists on a branch.
-- **The small changes in Giulia run 125 of the 131 tests each time**, because these tests declare an outside effect. They need 0.48 to 0.61 s of the time in the first two rows, and 0.7 s after the 50 methods.
+- **The small changes in Giulia run 125 of the 131 tests each time**, because these tests declare an outside effect. They need 0.48 to 0.50 s of the time in the first two rows, 0.83 s after the 50 methods, and 1.1 s after the new field.
   So the change itself is a small part of the time. The number of the functions that compile is 1, 2, 52 and 73.
 - **The open process.** Giulia runs each test in a new process, and Julia runs all of them in one. So the row "a process that stays open" compares two forms with different protection.
 - **The methods.** The first one is `_text_insert`, and 2 tests reach it. The second one is the read of a `ReactiveCell`. The list of the 50 methods stands in `tool/converter/measure/large-edit-methods.tsv`.
@@ -357,6 +364,23 @@ What a reader must know about these rows:
 - **The smallest program** in Giulia has 283 kB and needs 0.65 ms from its start to its end. In Julia it has 1.1 MB with `juliac --trim`, and 112 MB with the package builder.
 - **The load of the library** in Giulia needs 70 s from a checkout with its history, and 0.5 s from a repository with one commit. `load` takes each commit of the history as a program. This is a finding, and nobody repairs it yet.
 - **The compile in Julia** makes machine code only for what the workload uses. The tests reach 1,119 of the 13,311 functions of the program, and Giulia makes machine code for all of them.
+
+**Two repairs on branches.** "Set": the table of `IdSet` mixes the number of an object (43a88ff49 of Giulia). "Field": the converter reads a field by its place in one step (the text 6665414c7908f90d).
+The first three rows are the middle of two runs with fixed addresses in memory (`setarch -R`), on 2026-12-26 at 07:45. The other rows are from one run each.
+
+| Row | Giulia | Set | Field | Both | Julia |
+|---|---|---|---|---|---|
+| one key press without the walk | 0.49 ms | 0.43 ms | 0.48 ms | 0.45 ms | 0.23 ms |
+| one full draw without the walk | 9.9 ms | 9.5 ms | 8.4 ms | 8.1 ms | 3.7 ms |
+| the walk alone | 2.57 ms | 0.59 ms | 2.45 ms | 0.58 ms | 0.26 ms |
+| 1,000 keys without the walks, instructions, fixed addresses | 9.18 G | 8.80 G | 9.71 G | 9.29 G | 3.56 G, and 3.91 G with the text of "Field" |
+| the same, the addresses of each run, the least and the most of eight | 9.14, 9.48 G | 8.55, 9.03 G | 9.43, 9.98 G | 9.13, 9.41 G | |
+| the first key after the start, with the walk | 4.2 ms | 1.7 ms | 4.3 ms | 1.9 ms | 1.2 ms |
+| start to the first picture | 53 ms | 51 ms | 34 ms | 32 ms | 76 ms |
+
+- **The field read makes a draw 15 % faster, and leaves a key as it is.** An earlier run gave 0.53 ms for a key, and this was noise. The keys need about 5 % more instructions with this text in Giulia, and 10 % more in Julia. So the
+  text has more work for a key, and the part of Giulia alone is not the cause.
+- **The addresses of a run change its instructions by up to 6 %**, as eight runs of each program show. "Giulia type parameters" found one cause, a small table of types that uses addresses. So a comparison of two versions needs fixed addresses.
 
 **The sizes in Julia** for the final text are 148 MB for the smallest executable with its image, 317 MB for its folder, 177 MB for the folder without the compiler of Julia, and 65 MB for the archive. They are equal
 to those of the older text fdd758088132e729, with 55,543 lines. The table has one build of the older text for each way:
@@ -422,9 +446,9 @@ text, and tests must reach it. Four commits fit:
 The largest one has 158 lines. No commit near 300 lines fits: git can not take it back, or its state before has a table in a constant, which Giulia does not take, or its methods are
 not in the text. The mistake is a call with a wrong argument, and the rounds are small changes that keep each result. The patches stand in `tool/converter/measure/cycle`.
 
-**Cycle A with the same text in both languages**, one time each on 2026-12-26 between 06:47 and 07:00, 8 processors, 12 GB, beside other work. "Next" is 72a6dff01, which is not on `main`.
+**Cycle A with the same text in both languages**, one time each on 2026-12-26 between 06:47 and 07:00, 8 processors, 12 GB, beside other work. "Giulia" and "before" are the two commits of section 10.
 
-| Part | selection: Giulia main | next | Julia | cell: Giulia main | next | Julia |
+| Part | selection: before | Giulia | Julia | cell: before | Giulia | Julia |
 |---|---|---|---|---|---|---|
 | **the whole cycle** | **11.8 s** | **10.2 s** | **54.4 s** | **23.0 s** | **13.0 s** | **63.9 s** |
 | processor time | 13.4 s | 11.7 s | 97.1 s | 24.2 s | 14.2 s | 107 s |
@@ -435,12 +459,14 @@ not in the text. The mistake is a call with a wrong argument, and the rounds are
 | all tests at the end | 0.5 s | 0.6 s | 5.2 s | 0.5 s | 0.6 s | 2.7 s |
 | the largest memory | 2,646 MB | 3,041 MB | 1,075 MB | 2,592 MB | 2,286 MB | 1,102 MB |
 
-- **The factor of the whole cycle**, `main` divided by Julia, is 0.22 for `selection` and 0.36 for `cell`. The next entry has 0.19 and 0.20. The proposal of 0.1 does not hold.
+- **The factor of the whole cycle**, Giulia divided by Julia, is 0.19 for `selection` and 0.20 for `cell`. Before the land it was 0.22 and 0.36. The proposal of 0.1 does not hold.
 - **The first edit in a new branch is the slow part.** For `cell`, Giulia is slower there than Julia. The edit is one `set` with 12 definitions, two of them structs, and one `delete`. The rounds behind it hold 0.1.
   "Giulia cells test" found one cause: a new branch has no process that holds its program, so its first edit reads the program again. A repair is in work.
 - **The memory of Giulia is a peak without a pause.** The process that holds the program has 1,458 MB directly after the first `set` of the whole text, and 399 MB after one second without a request. So
   about 1.06 GB is garbage, which it gives back in its first pause. After a new start of the server it has 95 MB. The steps of the cycle have no pause between them, and a real agent makes pauses.
-- **The first edit after a new start of the server** needs 3.5 s with the next entry and 5.8 s on `main`, and the later ones 0.6 s.
+  So a second run of `selection` waited 3 s before each edit. Its peak was 2,170 MB, and 748 MB stayed at the end of a pause. In Julia no process stays between two edits.
+- **One run is not exact.** The same second run gave the times of the cycle again: 7.5 s in all, and 1.8 s, 3.0 s, 1.1 s, 0.5 s, 0.7 s and 0.5 s for its parts. The table has the first run, with 10.2 s.
+- **The first edit after a new start of the server** needs 3.5 s, and the later ones 0.6 s. Before the land it needed 5.8 s.
 - **The two languages stop at the mistake in another way.** Giulia names the call that has no method, before a test runs. In Julia the compile ahead runs the program and stops at the call.
 - **The times come from a run of their own.** A read of the memory stops a process for a moment. So Giulia does the cycle two times in new stores, one time for the memory and one time for the times. In Julia the read comes five
   times in a second. An earlier run with 50 reads in a second gave the same times: 11.6 s and 54.9 s for `selection`.
@@ -485,5 +511,28 @@ A compile of one agent in Julia uses about 1.8 processors, so two agents do not 
 The file `store.sqlite-wal` stays small here. Four clients that edit with no pause made this file grow to 6.7 GB beside 1.4 GB of data, and `giulia collect` then needed more than 200 s (fault 171 of
 Giulia, the cause is not proven).
 
-**The order of the rows of Giulia.** The row "the whole program from nothing" is measured last, because two repairs of the first `set` come in the same night. Each number has the commit of
-Giulia beside it.
+## 12. The window
+
+Program W, the editor in its window, one run for each row on 2026-12-26. The session "Giulia projectured" made the text. It has 49,427 lines, and its hash starts with e70e68e5b2c24df0. The program takes 1,000 keys, clicks
+and new sizes through the queue of SDL, with a new window for each 25 of them. It draws into memory with the driver `dummy`. It writes 1,040 lines about the document and the pixels. These lines are equal in the original
+packages and in the text in Julia, byte for byte.
+
+| Row | Giulia | Julia |
+|---|---|---|
+| compile from nothing, 8 processors | 19.0 s, processor 58.1 s | 34.4 s, processor 61.6 s |
+| the largest memory of the job of this compile | 2.8 GB | 1.7 GB |
+| from the start to the end, with one window and one input | 0.13 s | 0.24 s |
+| open the window and draw the first picture | 119 ms | 79 ms |
+| the first key | 1.40 ms | 0.79 ms |
+| one key, the middle one of 1,000 | 1.09 ms | 0.30 ms |
+| 40 new windows, in the run of the 1,000 inputs | 4.33 s | 2.99 s |
+| the 1,000 inputs, without the windows and the checks | 3.24 s | 2.38 s |
+| the largest memory of the run | 281 MB | 326 MB |
+| the slowest key | 14.0 ms | 22.6 ms |
+| the whole run of the 1,000 inputs | 8.9 s | 7.2 s |
+| the largest memory with one window | 81 MB | 286 MB |
+| the executable, without the library of SDL | 8.8 MB | not built |
+| the archive of the executable | 1.1 MB | not built |
+
+The checks walk through each byte of 240 pictures. They need 1.5 s in Giulia and 1.8 s in Julia, and only the row of the whole run has them. "Giulia projectured" measured Giulia 1633555c4, and this session measured Julia, each one in its own job.
+The compile of Julia runs the 1,000 inputs one time, because Julia finds out in this way what to compile. This run alone needs about 7 s. The text does not have the faster read of a field yet. The version of this measure is a script, and not the command of the plan. So step 3 of the plan is still open.
