@@ -130,6 +130,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `const COLOR = make_color(1)`, a constant with a computed value | A function without an argument, and the call `COLOR()` for each use. See [Constants with a computed value](#constants-with-a-computed-value). |
 | `Dict{K,V}(key => value, …)` | The variables for the keys and the values, an empty dictionary, and an assignment such as `dictionary[key] = value` for each pair. |
 | `Dict{K,V}(pairs...)` | `Dict{K,V}(pairs)`. Giulia does not find a type parameter of the method in a call with `...`. |
+| `Dict(pairs...)` | `Dict(pairs)`, when the library of Giulia has a method for a tuple of pairs. |
 | `T[items; item]` | An empty list, and a call of `append_part!` for each part. |
 | `[a; b; c]` | `join_parts(Any[a, b, c])`, a support function. The list has the type of the first part, and a part of another type ends the run with an error. |
 | `Set(item.name for item in items)` | A loop that fills a list, and `Set(list)`. |
@@ -207,7 +208,7 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `for needs a value of an exact type`, for a range such as `1:count` | `1:Int[count][1]`, because an element of a list has the type of the list. |
 | `right is ChainEnd, … gives ChainLink`, for the result of a fold | `right = open_value(ChainEnd())` as the start, so the loop can give the variable values of other types. |
 | `*` needs two numbers, it gets String and String | `multiply_or_join(a, b)`, whose methods select a product or one text by the types. |
-| `*` needs a value of an exact type, name gives AbstractString | `multiply_or_join(a, b)`, as in the line before. |
+| `*` needs a value of an exact type, name gives Any | `multiply_or_join(a, b)`, as in the line before. |
 | `<` or `>` needs two numbers, it gets two tuples | `is_before(a, b)`, whose methods compare the parts of two tuples, two numbers or two texts. `a > b` is `is_before(b, a)`. |
 | `>` needs a value of an exact type, for `(size, name) > other` | The same call of `is_before`, because a tuple stands on one side. |
 | `a path reads visit before it has a value`, for a local function that another closure names before its definition | `visit = open_value(nothing)` at the start of the method. The local function has the name `visit_2`, and `visit = visit_2` follows its definition. |

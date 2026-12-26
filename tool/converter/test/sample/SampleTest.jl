@@ -482,6 +482,8 @@ function test_forms()
     end
     @testset "two open texts and an early function" begin
         @test SampleProgram.join_open("ab", SubString("abc", 3, 3)) == "abc"
+        @test SampleProgram.add_open_mark("ab") == "<ab" && SampleProgram.add_open_mark(SubString("abc", 3)) == "<c" && SampleProgram.add_open_mark('c') == "<c"
+        @test_throws MethodError SampleProgram.add_open_mark(nothing)
         @test SampleProgram.read_joined_number("1", SubString("a2", 2, 2)) === 12 && SampleProgram.read_joined_number("1", ".5") === 1.5
         @test SampleProgram.read_joined_number("", "") === nothing && SampleProgram.read_joined_number("1", "a") === nothing
         @test SampleProgram.write_letters("baé") == (6, "b<a>é")

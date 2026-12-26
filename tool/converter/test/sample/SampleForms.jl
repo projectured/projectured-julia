@@ -911,6 +911,7 @@ list_sizes(texts) = Dict{String, Any}(string("size of ", text) => length(text) f
 count_letters(texts::Vector{String}) = Dict(text => length(text) for text in texts)
 get_mark() = "<"
 add_mark(text::String) = get_mark() * text
+add_open_mark(value) = get_mark() * value
 show_short(items) = repr(items; context = :limit => true)
 join_backwards(items) = foldr((item, text) -> string(text, item), items, init = "")
 

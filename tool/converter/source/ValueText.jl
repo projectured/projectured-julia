@@ -820,6 +820,8 @@ function write_dictionary(c::Conversion, type, callee, arguments)
     type isa DataType && all(is_pair, arguments) && return write_filled_dictionary(callee, arguments)
     # Without the types in braces, Giulia takes them from a list of the pairs.
     type === Dict && length(arguments) > 1 && all(is_pair, arguments) && return Expr(:call, callee, Expr(:vect, arguments...))
+    # No call gets a list whose count only the run knows, and a library with a method for a tuple of pairs takes the list itself.
+    type === Dict && length(arguments) == 1 && get_head(arguments[1]) === :... && has_library_method(c.names.library, "Dict", [["Tuple"]]) && return Expr(:call, callee, arguments[1].args[1])
     # Giulia does not find a type parameter of the method in `Dict{K,V}(pairs...)`. A part that is no pair is an error in both forms.
     type isa DataType && type <: Dict && length(arguments) == 1 && get_head(arguments[1]) === :... && return Expr(:call, callee, arguments[1].args[1])
     length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return nothing
