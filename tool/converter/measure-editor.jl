@@ -166,7 +166,7 @@ Measure the parts and the groups of `options` for one program, and give its work
 the part `name`. A program that does another work than `expected_work` ends the command.
 """
 function measure_program(add!, program, tools, label, expected_work, options)
-    empty_depot!(program)
+    empty_depot!(program; keeps_base = options.part == "times")
     write_package!(program)
     compile_package(program; options.cores)
     work = read_work(make_package_command(program), program)

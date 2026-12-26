@@ -132,7 +132,8 @@ end
 function measure_compile(program::JuliaProgram, edits, label, counts, cores)
     where_text = describe_cores(cores)
     from_nothing = map(1:counts.compiles) do _
-        empty_depot!(program)
+        # The compile of the package does not read the base image of an executable.
+        empty_depot!(program; keeps_base = true)
         compile_package(program; cores)
     end
     rows = make_count_rows("Compile", "from nothing, $where_text", label, from_nothing)

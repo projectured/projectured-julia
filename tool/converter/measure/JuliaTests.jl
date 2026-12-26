@@ -44,7 +44,7 @@ compile ahead has them.
 function measure_tests(program::JuliaProgram, tools::JuliaTools, edits, label, counts, cores; has_session)
     where_text = describe_cores(cores)
     from_nothing = map(1:counts.compiles) do _
-        empty_depot!(program)
+        empty_depot!(program; keeps_base = true)
         run_tests(program; cores)
     end
     repeated = run_tests(program; cores, rounds = 1 + 4 * counts.compiles)
