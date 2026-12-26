@@ -24,3 +24,45 @@ function filter(test::F, items::Vector{T})::Vector{T} where {F, T}
     end
     return kept
 end
+
+function haskey(table::WeakKeyDict{K,V}, key)::Bool where {K, V}
+    return find_weak_place(table, key) > 0
+end
+
+function max(a::Int32, b::Int32)::Int32
+    if a < b
+        return b
+    end
+    return a
+end
+
+function min(a::Int32, b::Int32)::Int32
+    if b < a
+        return b
+    end
+    return a
+end
+
+function max(a::Int, b::Int, c::Int, d::Int)::Int
+    return max(max(a, b), max(c, d))
+end
+
+function min(a::Int, b::Int, c::Int, d::Int)::Int
+    return min(min(a, b), min(c, d))
+end
+
+function max(a::Int, b::Int32)::Int
+    return max(a, Int(b))
+end
+
+function max(a::Int32, b::Int)::Int
+    return max(Int(a), b)
+end
+
+function min(a::Int, b::Int32)::Int
+    return min(a, Int(b))
+end
+
+function min(a::Int32, b::Int)::Int
+    return min(Int(a), b)
+end

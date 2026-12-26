@@ -12,6 +12,8 @@ function find_computed_constants!(names::ProgramNames, definitions::Vector{Defin
         thing = find_defined_thing(names, definition)
         thing !== nothing && has_same_value_again(definition, find_meaning(names, thing...).value, names.rules.fixed_types) && push!(names.computed_constants, thing)
     end
+    lost = setdiff(names.rules.start_constants, names.computed_constants)
+    isempty(lost) || error("the start can not compute ", join((thing[2] for thing in lost), ", "), ": no such constant has a computed value that is always the same")
     return nothing
 end
 

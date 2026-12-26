@@ -169,6 +169,7 @@ end
 function write_library_value!(c::Conversion, meaning::Meaning)
     meaning.value isa Union{Bool, Int64, Float64, Float32, Nothing} && return write_literal!(c, meaning.value)
     meaning.value === C_NULL && return "C_NULL"
+    meaning.value === missing && has_support(c, "Missing") && return "Missing()"
     add_reason!(c, :library_value, get_label(meaning.thing))
     return make_plain_name(meaning.thing[2])
 end
@@ -575,6 +576,10 @@ function write_call!(c::Conversion, x::Expr)::String
     elseif meaning.value === invoke && length(arguments) >= 2 && !is_options(arguments[1]) && get_head(arguments[2]) === :curly
         return write_invoke!(c, arguments[1], arguments[2].args[2:end], arguments[3:end])
     end
+    # `missing == 1` is `missing` in Julia. The support type has no such methods, so only the program itself and `===` can take the value.
+    if kind === :function && !is_own_thing(c.names, thing) && !(meaning.value in (===, !==, ismissing)) && any(argument -> has_meaning(c, argument, missing), arguments)
+        add_reason!(c, :other_form, "a function of Julia with `missing`")
+    end
     if meaning.value === getindex && !isempty(arguments) && all(argument -> !(get_head(argument) in (:parameters, :kw, :...)), arguments)
         return write_value!(c, Expr(:ref, arguments...))
     end
@@ -610,7 +615,7 @@ function write_call!(c::Conversion, x::Expr)::String
     if kind === :type || kind === :type_value
         filled = write_dictionary(c, meaning.value, callee, arguments)
         filled === nothing || return write_value!(c, filled)
-        arguments = make_set_items(meaning.value, arguments)
+        arguments = make_set_items(meaning.value, name_empty_values(c, meaning.value, arguments))
         return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     if kind !== :function
@@ -634,13 +639,15 @@ function make_set_items(type, arguments)
 end
 
 """
-The code that fills a dictionary from pairs, such as `Dict{K,V}(key => value)`, or from a rule, such as
+The code that fills a dictionary from pairs, such as `Dict{K,V}(key => value)` and `Dict{K,V}(pairs...)`, or from a rule, such as
 `Dict{K,V}(key => value for item in items)`. The result is `nothing` for another call. Without the
 types in braces, the inference of Julia must know them, and only a rule has this form then.
 """
 function write_dictionary(c::Conversion, type, callee, arguments)
     type isa Type && type <: Union{Dict, IdDict} && !isempty(arguments) || return nothing
     type isa DataType && all(is_pair, arguments) && return write_filled_dictionary(callee, arguments)
+    # Giulia does not find a type parameter of the method in `Dict{K,V}(pairs...)`. A part that is no pair is an error in both forms.
+    type isa DataType && type <: Dict && length(arguments) == 1 && get_head(arguments[1]) === :... && return Expr(:call, callee, arguments[1].args[1])
     length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return nothing
     pair = get_inner_generator(arguments[1]).args[1]
     is_pair(pair) || return nothing
@@ -799,7 +806,11 @@ function write_fold(c::Conversion, combine, items, start, is_from_right::Bool)
     mentions_name(items, names) && return nothing
     result, item = is_from_right ? reverse(names) : names
     set_result, change_result = Expr(:(=), result, start), Expr(:(=), result, value)
-    is_from_right || return Expr(:let, set_result, Expr(:block, Expr(:for, Expr(:(=), item, items), Expr(:block, change_result)), result))
+    if !is_from_right
+        change(part) = Expr(:let, Expr(:(=), item, part), Expr(:block, change_result))
+        loop = get_head(items) in (:generator, :flatten) ? write_generator_loop(change, items) : Expr(:for, Expr(:(=), item, items), Expr(:block, change_result))
+        return loop === nothing ? nothing : Expr(:let, set_result, Expr(:block, loop, result))
+    end
     list, place = gensym("list"), gensym("place")
     bindings = Expr(:block, Expr(:(=), list, simplify_iterated(c, items, false)), set_result, Expr(:(=), place, Expr(:call, length, list)))
     step = Expr(:block, Expr(:let, Expr(:(=), item, Expr(:ref, list, place)), Expr(:block, change_result)), Expr(:(=), place, Expr(:call, -, place, 1)))
@@ -909,14 +920,14 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("!", write_operand!(c, arguments[1]))
     elseif value === (-) && length(arguments) == 1
         return string("(-", write_operand!(c, arguments[1]), ")")
+    elseif value === (<) && :tuple_order in c.forms && length(arguments) == 2 && !has_splat
+        return write_value!(c, Expr(:support, "is_before", arguments...))
     elseif value === (^) && length(arguments) == 2 && !has_splat && (arguments[1] isa Char || gives_text(c, arguments[1]))
         return write_value!(c, Expr(:call, GlobalRef(Base, :repeat), arguments...))
     elseif value === (^) && :open_product in c.forms && length(arguments) == 2 && !has_splat
         return write_value!(c, Expr(:support, "raise_or_repeat", arguments...))
-    elseif value === (<) && :compared_tuples in c.forms && length(arguments) == 2 && !has_splat
-        return write_value!(c, Expr(:support, "is_before", arguments...))
     elseif value in (getproperty, setproperty!) && :exact_field_name in c.forms && length(arguments) == (value === getproperty ? 2 : 3) && !has_splat && !(arguments[2] isa QuoteNode) && get_head(arguments[2]) !== :(::)
-        return write_value!(c, Expr(:call, x.args[1], arguments[1], Expr(:(::), arguments[2], GlobalRef(Core, :Symbol)), arguments[3:end]...))
+        return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:(::), arguments[2], GlobalRef(Core, :Symbol)), arguments[3:end]...))
     elseif value === (*) && :open_product in c.forms && length(arguments) >= 2 && !has_splat && !any(argument -> gives_text(c, argument), arguments)
         return write_value!(c, foldl((left, right) -> Expr(:support, "multiply_or_join", left, right), arguments))
     elseif value === (*) && length(arguments) >= 2 && !has_splat && any(argument -> gives_text(c, argument), arguments)
@@ -947,7 +958,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_memory_store!(c, arguments)
     elseif value === push! && !has_splat
         # `push!` gives no value in Giulia, and its list in Julia.
-        texts = write_values!(c, arguments)
+        texts = write_values!(c, name_item_types(c, arguments))
         list = is_simple(arguments[1]) ? texts[1] : keep_value!(c, texts[1])
         write_push!(c, list, texts[2:end])
         return list
@@ -1053,7 +1064,8 @@ has_meaning(c::Conversion, x, value) = (meaning = find_global(c, x); meaning !==
 
 "Whether the code `x` shows that its value is a text: a text, a text with values in it, or a `*` with one of them."
 gives_text(c::Conversion, x) = x isa String || get_head(x) === :string ||
-    get_head(x) === :call && has_meaning(c, x.args[1], *) && any(argument -> gives_text(c, argument), x.args[2:end])
+    get_head(x) === :call && has_meaning(c, x.args[1], *) && any(argument -> gives_text(c, argument), x.args[2:end]) ||
+    get_head(x) === :call && length(x.args) == 3 && has_meaning(c, x.args[1], ^) && (x.args[2] isa Char || gives_text(c, x.args[2]))
 
 is_type_name(c::Conversion, x) = (meaning = find_global(c, x); meaning !== nothing && meaning.kind in (:type, :type_value))
 

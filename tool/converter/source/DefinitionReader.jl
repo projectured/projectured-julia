@@ -79,6 +79,8 @@ What the converter must know about one program.
 - `method_questions`: the questions whether a function of Julia has a method for some values.
 - `fixed_types`: the types whose values never change, and whose constructors change nothing else. A constant
   with such a value becomes a function, as in [`ComputedConstant.jl`](ComputedConstant.jl).
+- `start_constants`: the constants with a computed value that a program computes one time at its start, each made by
+  `make_start_constant`, as in [`StartConstant.jl`](StartConstant.jl).
 - `macro_questions`: the functions of the program that a macro asks while it expands, and that get methods
   while the program loads. A macro in a file before such a method does not know its answer.
 """
@@ -100,14 +102,15 @@ struct ProgramRules
     method_questions::Vector{MethodQuestion}
     fixed_types::Vector{Type}
     macro_questions::Vector{Function}
+    start_constants::Vector{Tuple{Module, Symbol}}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[]) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types, macro_questions)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[]) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types, macro_questions, start_constants)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants)
 
 "The path of a file relative to the folder of the program. The file of a package with declarations of C is in a folder `declaration`."
 get_source_path(rules::ProgramRules, file::String) = startswith(file, rules.root) ? relpath(file, rules.root) : joinpath("declaration", basename(file))

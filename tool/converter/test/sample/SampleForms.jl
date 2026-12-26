@@ -707,6 +707,47 @@ end
 "With one thread, this is the task that `@async` makes."
 start_on_thread(value::Int) = fetch(Threads.@spawn value + 1)::Int
 
+"The work that waits for one task: numbers in a channel, a mark for each start, and the last number of each task."
+struct WorkLine
+    numbers::Channel{Int}
+    state::Threads.Atomic{Int}
+    has_work::Threads.Atomic{Bool}
+    last_numbers::WeakKeyDict{Task, Int}
+end
+WorkLine(size) = WorkLine(Channel{Int}(size), Threads.Atomic{Int}(0), Threads.Atomic{Bool}(false), WeakKeyDict{Task, Int}())
+
+function add_work!(line::WorkLine, number::Int)
+    put!(line.numbers, number)
+    return Threads.atomic_xchg!(line.has_work, true)
+end
+
+"Take the numbers that wait. Only the first call with a state of 0 starts."
+function do_work!(line::WorkLine)
+    Threads.atomic_cas!(line.state, 0, 1) == 0 || return Int[]
+    done = Int[]
+    for _ in 1:Base.n_avail(line.numbers)
+        push!(done, take!(line.numbers))
+    end
+    line.last_numbers[current_task()] = length(done)
+    line.has_work[] = false
+    return done
+end
+
+function run_work_line()
+    line = WorkLine(2)
+    producer = @async foreach(number -> add_work!(line, number), 1:3)
+    yield()
+    waiting = Base.n_avail(line.numbers)
+    done = do_work!(line)
+    wait(producer)
+    second = do_work!(line)
+    line.state[] = 0
+    count = get(line.last_numbers, current_task(), 0)
+    close(line.numbers)
+    is_closed = try add_work!(line, 4); false catch exception; exception isa InvalidStateException end
+    return (waiting, done, second, line.has_work[], count, get(line.last_numbers, producer, -1), haskey(line.last_numbers, producer), is_closed)
+end
+
 "A field that each task reads and writes at once."
 mutable struct Turn
     @atomic name::String
@@ -970,6 +1011,20 @@ function count_chosen(items, is_open::Bool)
     return length(chosen) + length(is_open ? Any["a", 1] : Int[1])
 end
 
+"Each branch has a variable of another type with one name, and no code outside of the branches names it."
+function count_by_branch(text::String, is_short::Bool)
+    if is_short
+        part = length(text)
+        return part + 1
+    elseif text == "abc"
+        part = length(text) / 2
+        return part + 0.5
+    else
+        part = string(text, "!")
+        return length(part) + 10
+    end
+end
+
 has_no_arguments(items...; options...) = isempty(items) && isempty((; options...))
 collect_shapes(shapes::Shape...) = collect(shapes)
 function fill_similar(items::AbstractVector, copies::Vector{Any})
@@ -1069,8 +1124,16 @@ count_both_sides(box::NTuple{4, Int}, size::Int) = count_sides(box) + count_side
 
 # ── two lists together, and calls with a point ──
 
+"Two texts go through the loop together, letter by letter."
+function has_same_letters(text::AbstractString, other::AbstractString)
+    for (letter, another) in zip(text, other)
+        letter == another || return false
+    end
+    return true
+end
 has_same_items(items, others) = all(item === other for (item, other) in zip(items, others))
 count_own_places(items) = count(((place, item),) -> place == item, enumerate(items))
+add_moved_boxes!(boxes::Vector{NTuple{4, Int}}, others, offset) = append!(boxes, (move_box(box, offset) for box in others if box !== nothing))
 "Runs a list of steps, one of them for each name."
 function run_steps(names)
     done = String[]
@@ -1107,7 +1170,67 @@ subtract_sides(left::NTuple{2, Int}, right::NTuple{2, Int}) = max.(0, left .- ri
 has_sides(sides) = sides .> 0
 measure_texts(texts::Vector{String}) = length.(texts)
 
+# ── tuples whose parts have types that only the run knows ──
+
+round_corners(corners) = Tuple{Int, Int}[(round(Int, corner[1]), round(Int, corner[2])) for corner in corners]
+
+"The rectangle around the points, and the points that are above its middle."
+function split_points(points::Vector)
+    frames = NTuple{4, Int}[]
+    above = Tuple{Int, Int}[]
+    frame = (minimum(point[1] for point in points), minimum(point[2] for point in points), maximum(point[1] for point in points), maximum(point[2] for point in points))
+    push!(frames, frame)
+    for point in points
+        point[2] > div(frame[2] + frame[4], 2) && push!(above, (point[1], point[2]))
+    end
+    return frames, above
+end
+
+struct BoxMove
+    offset::NTuple{2, Int}
+    guard::Any
+end
+make_box_move(x::Int, origin, guard) = BoxMove((x - origin[1], x - origin[2]), guard)
+
+"The place of the smallest rank. The first part of a rank decides, and then the second one."
+function find_best_rank(ranks)
+    found, found_rank = 0, (0, 0)
+    for (place, rank) in enumerate(ranks)
+        own_rank = (rank[1] == 1 ? 0 : 1, rank[2])
+        if found == 0 || own_rank < found_rank
+            found, found_rank = place, own_rank
+        end
+    end
+    return found
+end
+
+"The constructor gets a dictionary of another type than the field, and Julia converts it."
+struct PlaceNotes
+    places::Dict{Int, Any}
+    names::Vector{Any}
+end
+PlaceNotes() = PlaceNotes(Dict{Int, Int}(), String[])
+add_note!(notes::PlaceNotes, place::Int, note) = (notes.places[place] = note; push!(notes.names, note); length(notes.places) + length(notes.names))
+
+# ── numbers ──
+
+const SQUARE_MOVE = BoxMove((2, sum([number * number for number in 1:4])), nothing)
+add_square_sum(number::Int) = number + SQUARE_MOVE.offset[2]
+
+make_typed_table(::Type{K}, pairs::Pair...) where {K} = Dict{K,Int}(pairs...)
+set_part!(numbers::Vector{Int32}, start::Int, values) = (numbers[start:start+1] .= values; numbers)
+measure_line(x::Float64, y::Float64) = (hypot(x, y), sincosd(x), isinteger(y))
+scale_bits(value::UInt8, mask::UInt64) = (UInt64(value) * ((UInt64(1) << count_ones(mask)) - 1) ÷ 0xff) << trailing_zeros(mask)
+get_wide_edge(a::Int32, b::Int32) = max(0, max(a, b) - min(a, b))
+join_second_parts(pairs::Vector) = reduce(vcat, (pair[2] for pair in pairs); init = Int[])
+get_outer_side(a::Int, b::Int, c::Int, d::Int) = max(a, b, c, d) - min(a, b, c, d)
+drop_repeats!(texts::Vector{String}) = unique!(texts)
+
 find_name(names, name::Symbol) = findfirst(==(name), names)
+get_part_or(parts, place::Int, other) = place <= length(parts) ? parts[place] : other
+"Whether a list has a part at a place. The part can be `nothing`."
+has_part(parts, place::Int) = get_part_or(parts, place, missing) !== missing && !ismissing(get_part_or(parts, place, missing))
+is_equal_to_missing(value) = isequal(value, missing)
 drop_value(items::Vector{Int}, value::Int) = filter!(!=(value), copy(items))
 count_missing(items) = count(isnothing, items)
 is_blank(text::String) = all(isspace, text)
@@ -1204,6 +1327,14 @@ function print_session(io::IO, layer::Module, texts::Vector{String})
 end
 
 get_first_field(value) = getfield(value, 1)
+
+indent_text(text::String, depth::Int) = "  " ^ depth * text
+underline_text(text::String) = string(text, '=' ^ length(text))
+repeat_mark(count::Int) = get_mark() ^ count
+
+"The name of the field has an open type."
+read_field(value, name) = getproperty(value, name)
+write_field!(value, name, part) = setproperty!(value, name, part)
 
 find_field_place(value, name::Symbol) = Base.fieldindex(typeof(value), name, false)
 

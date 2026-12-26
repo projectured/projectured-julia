@@ -15,6 +15,11 @@ end
 
 const FONT_FILE = @font_file "DejaVuSans.ttf"
 
+"The title of a window. Only the run knows its type, as in a document of the editor."
+struct SampleTitle
+    text::Any
+end
+
 struct SampleWindow
     window::Ptr{SDL_Window}
     renderer::Ptr{SDL_Renderer}
@@ -27,7 +32,7 @@ function open_sample(width::Int, height::Int)
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1")
     check(SDL_Init(SDL_INIT_VIDEO))
     check(TTF_Init())
-    window = SDL_CreateWindow("sample", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, Int32(width), Int32(height),
+    window = SDL_CreateWindow(SampleTitle("sample").text, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, Int32(width), Int32(height),
         UInt32(SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI))
     window == C_NULL && error(unsafe_string(SDL_GetError()))
     renderer = SDL_CreateRenderer(window, Int32(-1), UInt32(SDL_RENDERER_SOFTWARE))

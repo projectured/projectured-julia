@@ -17,7 +17,8 @@ function write_joined_lists!(c::Conversion, x)
     end
     if is_plain_call(>(1), c, x, zip)
         # Giulia must know that each list behind the first one is an array or a tuple.
-        close_list(list) = :exact_lists in c.forms ? Expr(:call, GlobalRef(Base, :collect), GlobalRef(Core, :Any), list) : list
+        collect_list(arguments...) = Expr(:call, GlobalRef(Base, :collect), arguments...)
+        close_list(list) = :exact_lists in c.forms ? collect_list(GlobalRef(Core, :Any), list) : :exact_texts in c.forms ? collect_list(list) : list
         return string("zip(", join(write_values!(c, Any[x.args[2]; map(close_list, x.args[3:end])]), ", "), ")")
     end
     return nothing
@@ -59,19 +60,29 @@ function write_comparison!(c::Conversion, compare, value)
 end
 
 "The functions of `Base` that no package exports, each with the support function that does the same."
-const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value")
+const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values",
+    Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!")
 
 """
 The code for a call that goes through a list with a support function, or `nothing` for another call: a comparison with
-one fixed value, a tuple from a list, and `unique`, `minimum` or `maximum` of the values of a rule.
+one fixed value, the values of a rule at the end or the start of a list, and `unique`, `minimum` or `maximum` of the values of a rule.
 """
 function write_list_call!(c::Conversion, value, arguments)
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
     value in COMPARING_FUNCTIONS && length(arguments) == 1 && return write_comparison!(c, value, arguments[1])
     haskey(INNER_FUNCTIONS, value) && has_support(c, INNER_FUNCTIONS[value]) && return write_value!(c, Expr(:support, INNER_FUNCTIONS[value], arguments...))
+    if value in (append!, prepend!) && length(arguments) == 2 && get_head(arguments[2]) === :generator
+        return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:hidden_list, Expr(:comprehension, arguments[2]))))
+    end
     length(arguments) == 1 && get_head(arguments[1]) === :generator || return nothing
     value in (unique, minimum, maximum) && !is_simple_generator(arguments[1]) || value === unique || return nothing
     return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), Expr(:hidden_list, Expr(:comprehension, arguments[1]))))
+end
+
+"The code for `list[places] .= values` with a support function, or `nothing` for another assignment with a point."
+function make_point_assignment(c::Conversion, target, values)
+    get_head(target) === :ref && length(target.args) == 2 && !mentions_name(target.args[2], (:end, :begin)) && has_support(c, "write_point_values!") || return nothing
+    return Expr(:support, "write_point_values!", target.args..., values)
 end
 
 "The code `(items...,)` for `Tuple(items)`. The rule of a generator fills a list first."

@@ -38,10 +38,11 @@ The names of the things of one program in Giulia, and what the converter asked J
 `tests` has the place in the program in Julia that each test comes from, and `library` is the
 library of Giulia that the program starts with. `stopping` has the functions of the program that
 never give a value, and `property_names` the fields of its structs that have an own `getproperty`.
-`generator_methods` has the method of each list from a rule, and `element_types` the types of the
+`generator_methods` has the method or the constant of each list from a rule, and `element_types` the types of the
 values of those lists that the converter asked for. `foreign_tests` has the tests that can reach a
 call of C. `first_values` has the arguments that make the first value of each constant that changes, and `reached_constants`
-those constants for each test that can reach one.
+those constants for each test that can reach one. `starts` has the functions that a run of the part starts with and that are no
+tests, such as the start function of a program.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -58,9 +59,10 @@ struct ProgramNames
     foreign_tests::Set{Thing}
     first_values::Dict{Thing, Tuple}
     reached_constants::Dict{Thing, Vector{Thing}}
+    starts::Set{Thing}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
@@ -89,8 +91,8 @@ function find_library_type(names::ProgramNames, value)
     return get(names.library.types, name, -1) == length(plain.parameters) ? name : nothing
 end
 
-"Whether `value` is the type `Channel` of Giulia. It has no type parameter, and takes each value, as `Channel{Any}` of Julia."
-is_open_channel(names::ProgramNames, value) = value in (Channel, Channel{Any}) && get(names.library.types, "Channel", -1) == 0
+"Whether `value` is the type `Channel` of Giulia. It has no type parameter, and takes each value. `Channel{Int}` of Julia throws for a value that is no `Int`."
+is_open_channel(names::ProgramNames, value) = value isa Type && value !== Union{} && value <: Channel && get(names.library.types, "Channel", -1) == 0
 
 "Whether the program gives a function of Julia a method that can take values of the types `types`."
 has_own_method(names::ProgramNames, value::Function, types) =
@@ -196,6 +198,7 @@ end
 mutable struct Conversion
     names::ProgramNames
     owner::Module
+    code::Any                                   # the code of the whole definition
     locals::Dict{Symbol, String}
     type_variables::Dict{Symbol, TypeVar}       # the type parameters of the definition
     typed_arguments::Dict{Symbol, String}       # the text that gives a type parameter as a value
@@ -216,8 +219,8 @@ mutable struct Conversion
     can_leave_fields::Bool                      # whether a `new` can leave the last fields without a value
 end
 
-Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}()) =
-    Conversion(names, owner, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), Set(), Set(), forms, 0, false)
+Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}(); code = nothing) =
+    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), Set(), Set(), forms, 0, false)
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
     (reason = Reason(kind, string(detail)); c.reasons[reason] = get(c.reasons, reason, 0) + 1; nothing)
@@ -251,6 +254,9 @@ function find_global(c::Conversion, x)
 end
 
 mentions_name(x, names) = x isa Symbol ? x in names : x isa Expr && any(part -> mentions_name(part, names), x.args)
+
+"The count of the places of the name `name` in the code `x`."
+count_name(x, name::Symbol) = x === name ? 1 : x isa Expr ? sum(part -> count_name(part, name), x.args; init = 0) : 0
 
 "The text of a type that the code names."
 function write_type!(c::Conversion, x)

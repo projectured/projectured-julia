@@ -48,7 +48,7 @@ get_module_name() = nameof(@__MODULE__)      # Giulia has no modules, so it neve
 # These call functions that the library of Giulia has, and `is_continuation` has the name of a helper there.
 Base.isempty(texts::Texts) = length(texts.items) == 0
 get_width(text::String) = isempty(text) ? 0 : max(ncodeunits(text), LIMIT)
-get_largest(a::Int, b::Int, c::Int, d::Int) = max(a, b, c, d)
+get_largest(a::Int, b::Int, c::Int, d::Int, e::Int) = max(a, b, c, d, e)
 get_mixed(a::Int, b::Float64) = max(a, b)
 is_vowel(letter::Char) = letter in ('a', 'e', 'i', 'o', 'u')
 has_letter(text::String, letter::Char) = letter in text

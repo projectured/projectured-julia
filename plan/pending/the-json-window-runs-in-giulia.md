@@ -1,7 +1,7 @@
 # The JSON window runs in Giulia
 
-Status: APPROVED by the user on 2026-12-25, with the seven proposals of section 5. Steps 1 and 2 are done on the local
-branch `json-window`. A land and a push need their own word of the user.
+Status: APPROVED by the user on 2026-12-25, with the seven proposals of section 5. Steps 1, 2 and 4 are done on the local
+branch `json-window`. The code of step 3 is done too, and its new count comes next. A land and a push need their own word of the user.
 
 ## 1. The goal
 
@@ -74,7 +74,8 @@ of it goes into the editor.
 
 ## 4. The steps
 
-The plan has five steps. Steps 1 to 3 need no work of another session.
+The plan has six steps. Steps 1 to 3 need no work of another session. The user added step 6 on 2026-12-25: "I'm more interested in
+numbers, size, compilation speed, peak memory in compile, runtime, running speed, test time, etc. Compared to Julia".
 
 - [x] **Step 1: the forms of C in the converter** (2026-12-25, section 7). *Needs nothing.*
   The converter writes `ccall`, `Ptr`, `Ref`, `C_NULL` and the reads of the memory of C, with the rules of section 5.
@@ -88,14 +89,24 @@ The plan has five steps. Steps 1 to 3 need no work of another session.
   These are the 25 methods, and the replacements for the counters of time and memory, for `methods` and `which`, for the
   log lines, and for the six constants that change.
   *Done when* Giulia accepts them, and a new count replaces the tables of section 2.
-- [ ] **Step 4: the converted backend draws and reads.** *Waits for* `Dict`, the functions of the library, the ranges and
-  the calls with `items...`, which other sessions build for the key press. It also waits for the rest of the 58 other forms.
+- [x] **Step 4: the converted backend draws and reads** (2026-12-26, section 11). *Waited for* `Dict`, the functions of the library, the ranges and
+  the calls with `items...`, which other sessions built for the key press. It also waited for the rest of the 58 other forms.
   *Done when* the converted backend draws the canvas of the JSON example with the same bytes as Julia, and 1,000 random events
   of SDL give the same inputs of the editor as in Julia.
 - [ ] **Step 5: the JSON editor in its window.** *Waits for* the methods of the key press, and for tasks (`Channel` and
   atomic values).
   *Done when* 1,000 random keys, clicks, turns of the wheel and new sizes give the same document and the same pixels as
   in Julia. After that, a real window opens on the desktop, but only with the word of the user.
+- [ ] **Step 6: the JSON editor as an executable.** *Needs step 5.* It starts only with the word of the user.
+  `giulia build` makes one file from the converted editor of step 5, with no new function: the file opens the JSON example of step 5.
+  The fonts come with the file, so it finds them on another computer too.
+  *Done when* the random keys, clicks and new sizes of step 5 give the same document and the same pixels in the executable as in Julia. A
+  file name as an argument and a save of the document are work for later.
+
+The numbers against Julia, such as the size, the compile time and the memory, are in a plan of their own:
+[the same JSON editor is measured in Giulia and in Julia](the-same-json-editor-is-measured-in-giulia-and-in-julia.md). Its step 3 measures the program of
+step 6 in both languages. Two points of this plan help it: the random keys, clicks and new sizes of step 5 stand in one file that both programs read, and
+the converted text of the window program stays in a form that Julia can run too.
 
 Each test runs with the driver `dummy`, so it needs no screen and no graphics card.
 
@@ -232,3 +243,98 @@ COUNT_HERE
 | The counters of time and memory are 0 in each program. | A replacement for each function of the editor that reads them: more text by hand, with the same result. |
 | A constant whose computation can give another value later, such as a path or a preference, has the value of the load in Julia. | A refusal: the folder of the fonts is such a constant. |
 | A constant of a type in `fixed_types` is a function that computes its value at each use. The types are `ImmutableTable`, `ImmutableList` and `TablePalette`. The user approved this on 2026-12-25 at 22:00 for the local branches, with this rule: the converter writes the computation when Giulia can run it, and the computed data only when it can not, and the report names each table that is data. "Giulia converter 2" writes the form with the data. The cost: one read of a palette takes 54 to 250 microseconds and 72 to 205 KB in Julia, and the color of a role reads the Radix palette up to two times (numbers of the coordinator, 2026-12-25). The first picture of the JSON example reads the Radix palette 56 times, and later draws read it 0 times. It also asks 1,266 times for the path of a font, which reads two lists. Together this is about 7 ms with the times of Julia. Nobody measured it in Giulia yet. Before a land, one full draw is measured with these functions. | A refusal: the constant and each method that names it then have no text. |
+
+## 10. The replacements for the window
+
+A replacement is a function of the editor that a person wrote again in Giulia. The key of its Julia code stands beside it, so the converter
+reports a replacement whose Julia code changed. The user sees this list before the question about the land.
+
+| Function | Why Giulia can not take the Julia code | What the window loses |
+|---|---|---|
+| `_collect_wrapper_keywords` | Giulia has no `methods`. | nothing; the converter writes the names |
+| `SdlRenderer` (the constructor) | Giulia has no type `Ptr` without its target. | nothing |
+| `_render_image!` | the same | nothing |
+| `_is_hashed_faithfully` | the same, and Giulia finds a field only by its name | nothing; an array has one dimension |
+| `_refuse_key_focus!` | It gives macOS a function of Julia, and Giulia has no `@cfunction`. | nothing on Linux, where it does nothing in Julia too |
+| `wake_backend!` | An event of SDL is a struct of 7 numbers in Giulia. | nothing |
+| `record_paint_fault!` | Giulia gives the waiting calls only inside of a `catch`. | The record of a fault has no calls between the paint and the place that threw. |
+| `font_search_path` | Giulia has neither `ENV` nor the folder of Julia. | It finds a font only at its path in the checkout. |
+| `make_glyph_cursor_pixels` | Giulia has no matrix. | The pointer shows an arrow where the editor asks for an open or a closed hand. |
+| `_read_x11_monitors` | The first window starts no process, so it does not ask `xrandr`. | SDL says which displays there are. |
+| `_detect_display_density!` | The first window reads no `ENV` and does not ask `xrdb`. | The first window measures the density itself. |
+| `_read_system_colors` | The first window starts no process. | The editor keeps its own appearance, light or dark. |
+| `_wrap_list_value`, `_wrap_list_value_of`, `_wrap_list_value_of_kind` | TEMPORARY. Giulia has no call of a type that only the run knows. They call the added function `make_typed_list`, which has a method for `CellVector`, for `CellVector{T}` and for `ListDocument`. | nothing; a fourth kind of list gives an error |
+| `_copy_unlinked_list_node` | Giulia has no `invoke` of a method with `Type{<:AbstractCell}`. It calls the added function `copy_fields_by_kind`, which has the body of `copy_document` for a document. | nothing |
+
+**One temporary form that is no replacement.** The start of the program computes the two font tables `_FONT_FACES` and `_FONT_FACE_PATHS` one time, in place of
+a computation at each use. The user approved this on 2026-12-26 at 01:13: "yes, compute the font tables one time at the start". It is only for these two tables. The other
+23 constants with a computed value stay functions. The way back: when Giulia has constants with a computed value, the line `start_constants` in
+[EditorSettings.jl](../../tool/converter/rule/EditorSettings.jl) and [StartConstant.jl](../../tool/converter/source/StartConstant.jl) go away.
+
+The replacements that the cells and the documents need belong to the plan of the key press.
+
+## 11. The report of step 4
+
+**The proof.** The converted SDL backend draws the canvas of the JSON example with the same 1,920,000 bytes as Julia, also in a second draw. 1,000 random events of
+SDL give the same 790 inputs of the editor. [WindowPicture.jl](../../tool/converter/rule/WindowPicture.jl) is the program, and
+[window-picture-tests.jl](../../tool/converter/rule/window-picture-tests.jl) runs it in both languages. The program has 1,496 definitions, and the two tests reach
+1,180 of them. No text was changed by hand. The test file passes 4 of 4 in 3.5 minutes with 3.0 GB.
+
+**The state of Giulia for this proof** is on no `main` yet. The tests ran with the local merge 6c73b2d24 of these three branches:
+
+| Part | Where | State |
+|---|---|---|
+| entry 5 with 8 types inside each other | 5602603b6, local branch `type-depth-limit` | waits for its land |
+| faults 159 and 160: a tuple as a key with an open value, and the exact type of `get(dictionary, key, default)` | 533e7e7b4, local branch `dictionary-headers` | the user approved the land |
+| fault 161: `===` of a struct with a field of an open type | 2e7711384, local branch `open-field-identity` | lands with entry 6 |
+
+**New rules of the converter:**
+
+- A variable that gets another type in each branch of an `if` has a variable of its own in each branch, when only the branches name it.
+- A declaration of C has the type of its result, and a second method for a text whose type only the run knows.
+- The address of an own object has its type behind the call.
+- `zip` of two texts takes the letters of the second one with their exact type.
+
+**The first rough table.** The program is [WindowPicture.jl](../../tool/converter/rule/WindowPicture.jl): it draws the 113 texts of the JSON example with the driver `dummy`
+and the renderer in memory. Both languages compile the same file `program.gl` with 17,421 lines, byte for byte. Only Giulia gets 602 more lines, the functions that Julia
+has itself. Each job had 2 cores, and other jobs ran on the other cores. Measured on 2026-12-26 with Giulia 6c73b2d24 (local) and Julia 1.12.7.
+
+| | Giulia | Julia, the same text | Giulia against Julia |
+|---|---:|---:|---|
+| a later full draw, middle value | 8.8 ms | 6.9 ms | 1.3 times the time |
+| the first picture in a new process, compiled before | 28 ms | 46 ms | 0.6 times |
+| the whole process with 2 draws | 0.07 s | 0.21 s | a third |
+| memory of the process with 2 draws | 50 MB | 309 MB | a sixth |
+| memory of the process with 101 draws | 337 MB | 407 MB | 0.8 times |
+| check and compile of the whole program | 12 s | 12 s | the same |
+| the executable after it | 2 s | not measured | |
+| memory of the compile job | 800 MB | 730 MB | 1.1 times |
+| size | 2.2 MB, the whole executable without SDL | 14 MB, the image of the package without Julia itself | a sixth |
+| a small change of one method, with both tests | 0.2 to 0.4 s | not measured | |
+
+- The middle values are those of 9 runs with 101 draws for each language, in turn on the same cores.
+- "Check and compile" is `giulia set` with the whole program on the loaded library. It includes the two tests. For Julia, it is the precompile of a package with a
+  workload of three draws.
+- The control, the original packages in Julia 1.14, needs 6.1 to 6.8 ms for a later draw. So the converter does not make this program slower for Julia.
+
+**The two font tables** were the largest cause. With a computation at each use, a later draw needed 13.9 ms in Giulia and 10.8 ms in Julia. The start of the program computes them
+now (section 10), and this saves 5.1 ms and 3.9 ms.
+
+**The largest functions of a later draw**, from `giulia profile` and the profile of Julia, for the same text. A share is a part of the whole run. The program also makes a new
+document for each draw, and this work is in the shares, but not in the time of a draw.
+
+| Function | Share in Giulia | Share in Julia | Cause |
+|---|---:|---:|---|
+| the functions of SDL | 42 % | about 66 % | the same C code in both |
+| `compute_font_path`, with the calls below it | 28 % | 10 % | see the next rows |
+| - `_is_same_family` | 16 % | 9 % | the text of the converter: `zip(a, collect(b))` makes a list for each comparison (3 %). The rest is code for arguments of the open type `AbstractString`. |
+| - the loop over the list of the fonts, `iterate(AbstractVector, Tuple)` | 5 % | less than 1 % | the library of Giulia: the loop calls a method for each item of an own list |
+| `make_json_screen`, a new document | 12 % | 1 % | structs with type parameters get their fields by `args...`, and only the run knows the types |
+| the search for free memory | 11 % | 6 % | more new values, and the search itself |
+| `get_field_at` | 3 % | 0 % | a support function of the converter: `getfield(value, place)` with a place that only the run knows |
+
+The font search explains the difference of a later draw: about 2.5 ms in Giulia and 0.7 ms in Julia. The editor itself searches the same few fonts about 1,000 times in one draw.
+The causes of `_is_same_family` and `make_json_screen` are a reading of the text and of the profile. No trial measured a repair yet. The user chooses which repair comes first.
+
+**Fault 168:** the profile of a function that prints and gives `nothing` is empty. The smallest program is
+`probe/json-picture/EmptyProfile.gl` in the worktree `giulia-json-picture` of Giulia. Nobody repairs it before the JSON editor.

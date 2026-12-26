@@ -1,0 +1,96 @@
+# Values that several tasks use. All tasks of a program in Giulia share one thread, and another task runs only at a call that
+# waits. So a function here needs no lock, and a plain field gives what an atomic value of Julia gives.
+
+# `Threads.Atomic` of Julia.
+mutable struct Atomic{T}
+    value::T
+end
+
+function Base.getindex(atomic::Atomic{T})::T where {T}
+    return atomic.value
+end
+
+function Base.setindex!(atomic::Atomic{T}, value::T) where {T}
+    atomic.value = value
+    return atomic
+end
+
+function atomic_xchg!(atomic::Atomic{T}, value::T)::T where {T}
+    before = atomic.value
+    atomic.value = value
+    return before
+end
+
+function atomic_cas!(atomic::Atomic{T}, expected::T, value::T)::T where {T}
+    before = atomic.value
+    if before === expected
+        atomic.value = value
+    end
+    return before
+end
+
+# `Base.n_avail` of Julia: the values that wait in the channel, and the tasks that wait with a value.
+function count_channel_values(channel::Channel)::Int
+    return channel.count
+end
+
+# A dictionary that does not keep its keys. An entry goes away with its key, at the next write into the dictionary.
+mutable struct WeakKeyDict{K,V}
+    places::Vector{WeakRef}
+    values::Vector{V}
+end
+
+function WeakKeyDict{K,V}() where {K, V}
+    return WeakKeyDict{K,V}(WeakRef[], V[])
+end
+
+# The place of a key, or 0. Julia takes only keys that are the same object.
+function find_weak_place(table::WeakKeyDict{K,V}, key)::Int where {K, V}
+    for place in 1:length(table.places)
+        if table.places[place].value === key
+            return place
+        end
+    end
+    return 0
+end
+
+function drop_lost_keys!(table::WeakKeyDict{K,V}) where {K, V}
+    place = 1
+    while place <= length(table.places)
+        if table.places[place].value === nothing
+            deleteat!(table.places, place)
+            deleteat!(table.values, place)
+        else
+            place = place + 1
+        end
+    end
+    return nothing
+end
+
+function Base.getindex(table::WeakKeyDict{K,V}, key)::V where {K, V}
+    place = find_weak_place(table, key)
+    if place == 0
+        throw(KeyError(key))
+    end
+    return table.values[place]
+end
+
+function Base.setindex!(table::WeakKeyDict{K,V}, value::V, key::K) where {K, V}
+    drop_lost_keys!(table)
+    place = find_weak_place(table, key)
+    if place == 0
+        push!(table.places, WeakRef(key))
+        push!(table.values, value)
+    else
+        table.values[place] = value
+    end
+    return table
+end
+
+function get(table::WeakKeyDict{K,V}, key, default) where {K, V}
+    place = find_weak_place(table, key)
+    if place == 0
+        return default
+    end
+    return table.values[place]
+end

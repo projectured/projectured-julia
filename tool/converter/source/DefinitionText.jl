@@ -47,6 +47,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
     append!(reader.definitions, make_list_constructors(rules, reader.definitions))
+    append!(reader.definitions, make_start_definitions(rules, reader.definitions))
     append!(reader.definitions, make_method_answers(ProgramNames(rules, library), reader.definitions))
     definitions, tests = split_tests(rules, reader.definitions)
     declarations, part_names = take_used_declarations(rules, definitions)
@@ -72,6 +73,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
         push!(converted, haskey(replaced, index) ? use_replacement(names, result, replaced[index]) : result)
     end
     union!(names.foreign_tests, find_foreign_tests(names, converted))
+    part_name === nothing || union!(names.starts, find_start_functions(names, converted, part.tests))
     merge!(names.reached_constants, find_reached_constants(names, converted))
     for (index, test) in enumerate(converted)
         (test.thing in names.foreign_tests || haskey(names.reached_constants, test.thing)) && !(:replacement in test.forms) || continue
@@ -189,8 +191,8 @@ end
 
 "Convert a definition. `forms` has the forms that an answer of Giulia asks for, such as `:by_index`."
 function convert_definition(names::ProgramNames, definition::Definition, forms = Set{Symbol}())
-    c = Conversion(names, definition.owner, forms)
     form = definition.form
+    c = Conversion(names, definition.owner, forms; code = form)
     thing = find_defined_thing(names, definition)
     counts = 0:0
     kind = definition.kind
@@ -381,7 +383,7 @@ function write_method!(c::Conversion, form::Expr, thing)
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
         is_test = thing !== nothing && haskey(c.names.tests, thing)
         is_test && thing in c.names.foreign_tests && write_line!(c, "    declares(outside_effect)")
-        is_test || write_block!(c, body, :return)
+        is_test || write_test_scope!(() -> write_block!(c, body, :return), c, thing)
         is_test && write_test_scope!(c, thing) do
             write_block!(c, body, nothing)
             write_line!(c, "    return true")
@@ -670,6 +672,7 @@ function write_constant!(c::Conversion, form::Expr, thing)
     if thing in c.names.computed_constants
         value = STORED_VALUE in c.forms ? make_value_code(find_meaning(c.names, thing...).value) : value
         value === nothing && add_reason!(c, :computed_constant)
+        value = add_start_read(c.names, thing, value)
         # The code can call a function whose result has an open type in Giulia. The value has an exact type, so the result gets it.
         type = typeof(find_meaning(c.names, thing...).value)
         call = Expr(:call, thing[2])

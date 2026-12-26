@@ -86,7 +86,7 @@ function add_support_files!(library::GiuliaLibrary, folder::String)
                 read_operation_slot(operation.match) in library.operations || push!(library.support, strip(text))
                 continue
             end
-            head = match(r"^(struct|function|const) ([A-Za-z0-9_!]+)(.*)$"m, text)
+            head = match(r"^(?:mutable )?(struct|function|const) ([A-Za-z0-9_!]+)(.*)$"m, text)
             head === nothing && continue
             if head[2] in old_names
                 types = head[1] == "function" ? read_argument_types(head[3]) : nothing

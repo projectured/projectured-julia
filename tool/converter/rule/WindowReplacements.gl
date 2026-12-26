@@ -1,0 +1,63 @@
+# The replacements of the SDL backend and of the parts of the editor that only a window uses. documentation/guide/converter-guide.md says how to write one.
+
+# replaces ProjecturedKernel.EditorModule.record_paint_fault!(exception; origin) hash d79bcf0364109961
+# Giulia gives the calls that wait only inside of a `catch`, and this function runs in the `catch` of its caller. So the record of the fault has the calls that wait here, and not those between the paint and the place that threw.
+function record_paint_fault!(exception; origin)::Bool
+    editor = _PAINTING_EDITOR[]
+    if editor === nothing || !editor.fault_policy.is_barrier_enabled || !is_fault_exception(exception)
+        return false
+    end
+    if exception isa RecordedCellFaultException
+        return true
+    end
+    try
+        throw(exception)
+    catch
+        record_fault!(editor.faults, :print; origin = origin, exception = exception, traceback = catch_backtrace())
+    end
+    return true
+end
+
+# replaces ProjecturedPlatform.StyleModule.font_search_path() hash 56e50dfc48b2167c
+# Giulia has neither `ENV` nor the folder of the program of Julia. So a font file is only at its path in the checkout.
+function font_search_path()::Vector{String}
+    return String[]
+end
+
+# replaces ProjecturedSDL.SdlModule._render_image!(renderer::SdlRenderer, img::GraphicsImage, ox::Int, oy::Int) hash 7c8993d95b838c38
+# Giulia has no type `Ptr` without the type of its target. The address of a texture has no target type in Giulia.
+function _render_image!(renderer::SdlRenderer, img::GraphicsImage, ox::Int, oy::Int)::Nothing
+    data = img.data
+    if data isa Ptr{Nothing}
+        SDL_RenderCopy(renderer, data, C_NULL, Ref(SDL_Rect(img.x + ox, img.y + oy, img.w, img.h)))
+    elseif data isa Tuple
+        if length(data) == 3 && data[1] isa Vector{UInt8}
+            _blit_rgba!(renderer, data[1]::Vector{UInt8}, Int(data[2]), Int(data[3]), img.x + ox, img.y + oy, Int(img.w), Int(img.h))
+        end
+    elseif data isa Vector{UInt8}
+        _blit_rgba!(renderer, data, Int(img.w), Int(img.h), img.x + ox, img.y + oy, Int(img.w), Int(img.h))
+    end
+    return nothing
+end
+
+# replaces ProjecturedKernel.BackendModule.wake_backend!(backend::SdlBackend) hash f5d05559eec75883
+# The event of SDL is a struct of numbers in Giulia, and the type of the event is in its first number.
+function wake_backend!(backend::SdlBackend)::Nothing
+    if backend.wake_event_type != UInt32(0)
+        rest = UInt64(0)
+        SDL_PushEvent(Ref(SDL_Event(UInt64(backend.wake_event_type), rest, rest, rest, rest, rest, rest)))
+    end
+    return nothing
+end
+
+# replaces ProjecturedSDL.SdlModule.make_glyph_cursor_pixels(glyph::Char, glyph_size::Integer, ratio::Real) hash c04f1e84b5cc5176
+# Giulia has no matrix, and this function computes the picture of a cursor with matrices. Without a picture, the pointer keeps the arrow of the system in place of a hand.
+function make_glyph_cursor_pixels(glyph::Char, glyph_size::Integer, ratio::Real)::Any
+    return nothing
+end
+
+# replaces ProjecturedSDL.SdlModule._refuse_key_focus!(win::Ptr{SDL_Window}) hash 85d9c3092844f2f7
+# This function marks a window of macOS, and Giulia has no `@cfunction` for its answer to macOS. On Linux it does nothing in Julia too.
+function _refuse_key_focus!(win::Ptr{Nothing})::Nothing
+    return nothing
+end
