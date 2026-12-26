@@ -297,7 +297,8 @@ start_constants = [make_start_constant(ShapeModule, :CORNER_NAMES)]
 
 **This form is temporary.** When Giulia has constants with a computed value, the field goes away with
 [StartConstant.jl](../../tool/converter/source/StartConstant.jl), which has these rules. Each start of a program computes all these constants that
-it can reach, also one that it does not use. So name only a constant that a measure shows.
+it can reach, also one that it does not use. So name only a constant that a measure shows. This works too for a constant that Giulia can not
+compute, whose function gives the value of Julia as written data.
 
 ### Calls of C
 

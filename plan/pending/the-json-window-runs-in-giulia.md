@@ -473,8 +473,21 @@ run needs 6 to 9 minutes now, because each question sends only what changed.
 | make the table `_FRAME_PART_MEASUREMENT_NAMES` | 0.69 ms | 0.10 ms |
 | read the key and find its operation | 0.32 ms | 0.34 ms |
 
-`_FRAME_PART_MEASUREMENT_NAMES` is a constant in the editor and a function in the converted text, so each frame makes it again. In a trial, the start of the program made it one
-time. A key then needs 1.11 ms (mean) and 0.46 ms (middle) in Giulia. The user approved this at 08:37, so the start of the program makes this table too (section 10).
+`_FRAME_PART_MEASUREMENT_NAMES` is a constant in the editor and a function in the converted text, so each frame made it again. The user approved at 08:37 that the start of the
+program makes it one time (section 10). The table is in the text since a7d76df4d. The two texts differ only in the three starts that name it:
+
+| One key with its picture | Giulia | Julia |
+|---|---:|---:|
+| without the table at the start (698365e10, text 97d0da34), the mean of 1,001 | 1.67 ms | 0.96 ms |
+| with it (a7d76df4d, text fd8639d0), the mean of 1,001 | 1.09 ms | 0.87 ms |
+| without it, the middle key | 1.01 ms | 0.31 ms |
+| with it, the middle key | 0.45 ms | 0.26 ms |
+
+Each number is the middle of 12 runs on one processor, 2026-12-26, 09:44. The runs of the two texts alternate in Giulia. The editor is the same process for all runs of Julia, and a new
+process for each run of Giulia.
+
+**The commit 9c6c77007 named the table, and nothing changed.** Giulia can not compute this constant, so its function gives the value of Julia as written data. The converter writes this
+text after it looks for the starts that reach a constant, and a definition without a text did not count there. So no start gave the table its value. Now such a constant counts.
 
 ## 14. The forms that Giulia does not have yet
 
