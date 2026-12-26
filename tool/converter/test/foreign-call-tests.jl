@@ -106,7 +106,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         # The program changes this list. The guard for a changed constant does not hold for it, and each test starts with a new one.
         @test find_foreign(:CORNER_VISITS_AT_START).text == "const CORNER_VISITS_AT_START = ScopedValue{Union{Nothing,Vector{String}}}(nothing)"
         @test !any(reason -> reason.kind === :changed_constant, keys(find_foreign(:visit_corner!).reasons)) && isempty(find_foreign(:rename_visit!).reasons)
-        # The small library has no `empty!`, so the converter refuses the test there.
+        # The small library has no `empty!`, so this test has no text without Giulia.
         isempty(ARGS) || @test occursin("CORNER_VISITS_AT_START => CORNER_VISITS()) do\n", find_foreign(:test_process_state_a_list_that_the_program_fills, FOREIGN_PART).text)
     end
 

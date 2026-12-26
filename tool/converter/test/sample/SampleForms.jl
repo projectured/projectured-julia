@@ -1645,6 +1645,14 @@ finish_work(work::LateWork) = (wait(work.task); istaskdone(work.task::Task))
 "Lists of literals whose types have no common concrete type."
 list_mixed_literals() = (["cut it", nothing, "sort"], [1, "a"], [:a, nothing])
 
+"A search with a test, or with a text or a regular expression. Giulia has no regular expression."
+count_matches(items::Vector{String}, test) = count(test, items)
+count_matches(items::Vector{String}, query::Union{AbstractString, Regex}) = count_matches(items, item -> occursin(query, item))
+"Without `Regex`, the second method would have the signature of the first one."
+describe_query(query::AbstractString) = string("the text ", query)
+describe_query(query::Union{AbstractString, Regex}) = "a regular expression"
+is_expression(query::Union{AbstractString, Regex}) = query isa Regex
+
 "An operator that a library can have as a function with methods."
 join_rules(outer, inner) = outer ∘ inner
 
