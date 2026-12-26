@@ -1364,7 +1364,7 @@ join_tint(parts) = Tint(0.5, parts...)
 join_open(left::AbstractString, right::AbstractString) = left * right
 
 "A call of `write` with a character, and one with three values."
-function write_letters(letters)
+function write_letters(letters::String)
     io = IOBuffer()
     count = 0
     for letter in letters
@@ -1377,10 +1377,13 @@ end
 function measure_early(texts)
     measure = text -> get_size(text)
     function get_size(text)
-        return text isa Vector ? sum(Int[measure(part) for part in text]; init = 0) : length(text)
+        return text isa Vector ? sum(Int[get_size(part) for part in text]; init = 0) : length(text)
     end
     return measure(texts)
 end
+
+"Each pair gets the types of the list."
+list_shape_pairs(pairs) = collect(Pair{Type, Any}, pairs)
 
 "Only the run knows the type `kind`, and the code in front of the call handles each value that comes."
 function build_shape(kind::Type, side)

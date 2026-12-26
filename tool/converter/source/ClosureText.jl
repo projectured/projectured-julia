@@ -137,15 +137,19 @@ function join_methods(c::Conversion, name::Symbol, methods)
     return Expr(:function, Expr(:call, name, values...), Expr(:block, selection))
 end
 
+"Whether the signature has a written result type, as in `f(x)::Int` and `f(x::T)::T where {T}`."
+has_result_type(signature) = get_head(signature) === :where ? has_result_type(signature.args[1]) : get_head(signature) === :(::) && get_head(signature.args[1]) in (:call, :where)
+
 """
 Start the method with a variable for each local function of `body` that a closure in front of it
 reads, when Giulia asked for it. Julia finds such a function when the closure runs. Giulia needs a
-value on each path, so the variable has the value `nothing` until the function comes.
+value on each path, so the variable has the value `nothing` until the function comes. A function
+with a written result type has no such form, because a function without a name has none in Giulia.
 """
 function name_early_functions!(c::Conversion, body)
     has_support(c, "open_value") || return nothing
     for item in (get_head(body) === :block ? body.args : ())
-        is_local_function(item) || continue
+        is_local_function(item) && !has_result_type(item.args[1]) || continue
         name = get_signature_call(item.args[1]).args[1]
         name isa Symbol && make_early_form(c.locals[name]) in c.forms && !(c.locals[name] in c.early_functions) || continue
         push!(c.early_functions, c.locals[name])
@@ -165,7 +169,7 @@ function write_local_function!(c::Conversion, x::Expr)
     push!(c.local_functions, text)
     texts, lines = write_closure_parts!(c, signature, x.args[2])
     while get_head(signature) === :where; signature = signature.args[1]; end
-    result = get_head(signature) === :(::) ? string("::", write_type!(c, signature.args[2])) : mentions_name(x.args[2], (name,)) ? "::Any" : ""
+    result = get_head(signature) === :(::) ? string("::", write_type!(c, signature.args[2])) : mentions_name(x.args[2], (name,)) && !(text in c.early_functions) ? "::Any" : ""
     write_line!(c, string(text in c.early_functions ? string(text, " = function ") : string("function ", text), "(", join(texts, ", "), ")", result))
     append!(c.lines, lines)
     write_line!(c, "end")

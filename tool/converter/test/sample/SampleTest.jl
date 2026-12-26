@@ -446,9 +446,11 @@ function test_forms()
         @test SampleProgram.join_tint((0.25, 0.75)) == SampleProgram.Tint(0.5, 0.25, 0.75, 1.0)
     end
     @testset "two open texts and an early function" begin
-        @test SampleProgram.join_open("ab", SubString("abc", 3)) == "abc"
+        @test SampleProgram.join_open("ab", SubString("abc", 3, 3)) == "abc"
         @test SampleProgram.write_letters("baé") == (6, "b<a>é")
         @test SampleProgram.measure_early("abc") == 3 && SampleProgram.measure_early(Any["ab", Any["c"]]) == 3
+        pairs = SampleProgram.list_shape_pairs((SampleProgram.Box => 1, SampleProgram.Slot => "a"))
+        @test typeof(pairs) === Vector{Pair{Type, Any}} && pairs[1].first === SampleProgram.Box && pairs[2].second == "a"
     end
     @testset "the order of tuples" begin
         @test SampleProgram.is_rank_after(2, "a", (1, "b")) && SampleProgram.is_rank_after(1, "b", (1, "a"))
