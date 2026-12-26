@@ -168,7 +168,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `first, last = f(() -> first = 1)`, where a closure gives a variable of the method its first value | The line `first = nothing` before it. A read before the first value gives `nothing`, and an error in Julia. |
 | `Channel{Any}(1)` and `Channel{Nothing}(1)` | `Channel(1)`. The channel of Giulia has no type parameter and takes each value. The converter refuses each other type, because `put!` of Julia converts the value to it. |
 | `Channel{Task}` as the type of a field | `Channel`. The channel of Giulia has no type parameter, so nothing checks the type of a value that goes in. |
-| `Threads.Atomic{T}(value)`, `atomic_xchg!`, `atomic_cas!`, `Base.n_avail(channel)` and `WeakKeyDict{K,V}()` | The types and the functions of [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl). All tasks of a program run on one thread, so a plain field is enough. |
+| `Threads.Atomic{T}(value)`, `atomic_add!`, `atomic_xchg!`, `atomic_cas!`, `Base.n_avail(channel)` and `WeakKeyDict{K,V}()` | The types and the functions of [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl). All tasks of a program run on one thread, so a plain field is enough. |
 | `missing` and `ismissing(value)` | `Missing()`, a struct of the support code. A program can use it as a mark. `missing == 1` gives `missing` in Julia, so the converter refuses `missing` as an argument of each function of Julia but `===`, `!==`, `ismissing`, `something` and `get`. |
 | `const SIDES = FixedList([f(item) for item in items])` | A function with a loop that fills a list. The inference does not read the code of a constant, so the converter makes the list one time in Julia and takes the type of its values. |
 | `append!(list, (f(item) for item in items))`, and the same for `prepend!` | A loop that fills a list, and the call with this list. |
@@ -188,6 +188,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `0x8000000000010200`, a `UInt64` above the largest `Int` | `reinterpret(UInt64, …)` of the `Int` with the same bits |
 | `struct Table{K,V} <: AbstractDict{K,V}` | The same line. `table[key]` calls the own `haskey` and the own `get`, and throws a `KeyError` for another key. |
 | `Threads.@spawn value` | `@async value`, only when the rules say `has_one_thread`. Without it, the converter refuses the macro. |
+| `Threads.threadid()`, `Threads.threadpooltids(pool)` | `1` and `get_pool_threads(pool)`, which gives `[1]` for the group `:default` and no thread for `:interactive`. Only when the rules say `has_one_thread`. |
 | a call of a function that always throws | The same call, and an `error` behind it, because Giulia does not know that the path ends there. |
 | `find_marker(kind) = error("no marker")`, a function that only throws, when the program uses its value, as in `marker = find_marker(kind)` | `function find_marker(kind)::Any`. Another program can add a method that gives a value, so the code that uses the value stays. |
 | `["cut it", nothing]` and `[1, "a"]`, lists of literals with more than one type | `Union{Nothing,String}["cut it", nothing]` and `Any[1, "a"]`, with the type that Julia gives the elements. |
@@ -210,6 +211,7 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `<` or `>` needs two numbers, it gets two tuples | `is_before(a, b)`, whose methods compare the parts of two tuples, two numbers or two texts. `a > b` is `is_before(b, a)`. |
 | `>` needs a value of an exact type, for `(size, name) > other` | The same call of `is_before`, because a tuple stands on one side. |
 | `a path reads visit before it has a value`, for a local function that another closure names before its definition | `visit = open_value(nothing)` at the start of the method. The local function has the name `visit_2`, and `visit = visit_2` follows its definition. |
+| `an index needs Int, slots gives Vector{Int}` | `get_items_at(list, slots)` of the support functions: a new list with the items at these places. TEMPORARY until Giulia takes a list of places as an index. |
 | `a call needs a function, type gives DataType` | `make_from_values(type, list)` for the calls of the variable `type`. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
 | `a value of Union{Nothing,@NamedTuple{start::Int,stop::Int}} can be no struct with a field start` | `open_value(ends).start`, so the run finds the part. |
 | `the name of a field needs a value of an exact type` | `getproperty(value, name::Symbol)`, and the same for `getfield`, `hasfield`, `isdefined` and `setproperty!`. |
@@ -398,6 +400,7 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 | `is_available()` of a package with a library of C, such as `Xorg_libX11_jll` | The answer that Julia gives on the machine of the converter |
 | `@assert condition text` | An `if` that throws an `AssertionError` with the text |
 | `@something first second` | An `if` that computes `second` only when `first` is `nothing` |
+| `@elapsed code` | The code between two calls of `time_ns`, and the difference in seconds |
 
 [JuliaProcess.jl](../../tool/converter/source/JuliaProcess.jl) has these rules.
 

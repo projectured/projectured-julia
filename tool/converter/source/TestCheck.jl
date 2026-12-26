@@ -128,8 +128,16 @@ function write_check!(c::Conversion, x::Expr)
     return nothing
 end
 
+"The code with each macro of a library as the person wrote it."
+function restore_macro_calls(x)
+    x isa Expr || return x
+    parts = Any[restore_macro_calls(part) for part in x.args]
+    is_mark = x.head === :call && parts[1] isa LibraryMacro
+    return is_mark ? Expr(:macrocall, parts[1].name, nothing, parts[2:end]...) : Expr(x.head, parts...)
+end
+
 "The code `x` as a text in one line."
-get_code_text(x) = replace(sprint(print, remove_lines(x)), r"##?(\w+)#\d+" => s"\1", r"\s+" => " ")
+get_code_text(x) = replace(sprint(print, restore_macro_calls(remove_lines(x))), r"##?(\w+)#\d+" => s"\1", r"\s+" => " ")
 
 "The error of a check that fails, and the end of its `if`."
 function write_check_error!(c::Conversion, x)

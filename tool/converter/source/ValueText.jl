@@ -210,9 +210,12 @@ function find_open_parse(c::Conversion, value, type)
     return has_support(c, name) ? name : nothing
 end
 
-"Whether the arguments of `round` are a keyword `digits`, which the parser puts first, and one value."
-is_digits_option(arguments) = get_head(arguments[1]) === :parameters && length(arguments[1].args) == 1 &&
-    get_head(arguments[1].args[1]) === :kw && arguments[1].args[1].args[1] === :digits && !(get_head(arguments[2]) in (:kw, :...))
+"The value of the keyword `digits` in the call `round(value; digits = 2)` or `round(value; digits)`, or `nothing` for another call. The parser puts the keyword first."
+function find_digits_option(arguments)
+    get_head(arguments[1]) === :parameters && length(arguments[1].args) == 1 && !(get_head(arguments[2]) in (:kw, :...)) || return nothing
+    option = arguments[1].args[1]
+    return option === :digits ? option : get_head(option) === :kw && option.args[1] === :digits ? option.args[2] : nothing
+end
 
 """
 The number, the base and the count of digits of `string(number; base = 16, pad = 2)`, or `nothing` for another call. The
@@ -400,6 +403,9 @@ function write_index!(c::Conversion, x::Expr)
     # The lines stand in front of the statement, where `end` means nothing.
     isempty(lines) || !any(index -> mentions_name(index, (:end,)), indices) || add_reason!(c, :end_in_index)
     append!(c.lines, lines)
+    if length(texts) == 2 && has_support(c, "get_items_at") && !mentions_name(indices[1], (:end, :begin)) && make_places_form(texts[2]) in c.forms
+        return string("get_items_at(", texts[1], ", ", texts[2], ")")
+    end
     return string(texts[1], "[", join(texts[2:end], ", "), "]")
 end
 
@@ -657,6 +663,13 @@ function make_first_something(c::Conversion, arguments)
         Expr(:if, Expr(:call, :(===), variable, nothing), make_first_something(c, arguments[2:end]), something_call(variable)))
 end
 
+"The code of `@elapsed code`: the code between two questions for the time. The value is a number of seconds."
+function make_timed_code(c::Conversion, code)
+    start = make_variable!(c)
+    nanoseconds = Expr(:call, GlobalRef(Base, :-), Expr(:call, GlobalRef(Base, :time_ns)), start)
+    return Expr(:block, Expr(:(=), start, Expr(:call, GlobalRef(Base, :time_ns))), code, Expr(:call, GlobalRef(Base, :/), Expr(:call, GlobalRef(Core, :Float64), nanoseconds), 1.0e9))
+end
+
 function write_call!(c::Conversion, x::Expr)::String
     callee = x.args[1]
     arguments = Any[argument for argument in x.args[2:end] if !(argument isa LineNumberNode)]
@@ -677,6 +690,7 @@ function write_call!(c::Conversion, x::Expr)::String
             return write_assertion!(c, arguments[1], length(arguments) == 2 ? arguments[2] : nothing)
         end
         callee.name === Symbol("@something") && !isempty(arguments) && return write_value!(c, make_first_something(c, arguments))
+        callee.name === Symbol("@elapsed") && length(arguments) == 1 && return write_value!(c, make_timed_code(c, arguments[1]))
         callee.name in LOG_MACROS && return "nothing"
         kind = get(MACRO_REASONS, callee.name, :library_macro)
         add_reason!(c, kind, callee.name)
@@ -1080,13 +1094,18 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         left, right = map(part -> write_plain_type!(c, part.args[2]), arguments)
         return string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")")
     end
+    if c.names.rules.has_one_thread && value === Threads.threadid && isempty(arguments)
+        return "1"
+    elseif c.names.rules.has_one_thread && value === Threads.threadpooltids && length(arguments) == 1 && !has_splat && has_support(c, "get_pool_threads")
+        return write_value!(c, Expr(:support, "get_pool_threads", arguments[1]))
+    end
     answer = find_process_answer(c, value, arguments)
     if answer !== nothing
         return answer
     elseif is_library_question(value, thing) && isempty(arguments)
         return string(Base.invokelatest(value))
-    elseif value === round && length(arguments) == 2 && has_support(c, "round_to_digits") && is_digits_option(arguments)
-        return write_value!(c, Expr(:support, "round_to_digits", arguments[2], arguments[1].args[1].args[2]))
+    elseif value === round && length(arguments) == 2 && has_support(c, "round_to_digits") && find_digits_option(arguments) !== nothing
+        return write_value!(c, Expr(:support, "round_to_digits", arguments[2], find_digits_option(arguments)))
     elseif value === fetch && length(arguments) == 1 && !has_splat && make_present_form("Task", "fetch") in c.forms && has_support(c, "fetch_value")
         return write_value!(c, Expr(:support, "fetch_value", arguments[1]))
     elseif !has_splat && !isempty(arguments) && get_head(arguments[1]) !== :(::) && (type = find_present_type(c, value, thing[2])) !== nothing
