@@ -2145,7 +2145,16 @@ All 805 pass in Julia, and no round lost a test.
 | 54 | **not needed in Giulia:** they call the functions that only the expansion of a macro runs. 27 call the parser of the reference macros or the rules of `@reference_rules`, which no code of the editor uses. The other 27 call the plan of a cell struct. One of the 54 is the test that passes for a wrong reason |
 | 19 | **not needed in Giulia:** all test sets of `test_layering_checkers`, `test_global_state_checker`, `test_top_level_checker`, `test_changed_parts` and `test_suite_runner`. They check source files or run the suites of Julia. 2 of them pass in Giulia |
 
-The two groups that Giulia does not need are a decision of the assistant, not of the owner. The coordinator of Giulia agreed. To the goal come the tests of the functions that both forms of the tool layer must have.
+**The goal is a written list:** [KernelTestGoal.txt](../../tool/converter/rule/KernelTestGoal.txt) names each test set that is not in the goal, with its group. The numbers come from this list. The two groups that Giulia does not need are a proposal of the
+assistant and of the coordinator of Giulia. The owner saw the numbers, and did not decide on each group. To the goal come the tests of the functions that both forms of the tool layer must have.
+
+A report names three numbers: the passes of the goal, the goal, and all 805 test sets. A test set outside of the goal still runs in Giulia, so a test that stops there shows. Each change of the list is a line here:
+
+| Date | Goal | Reason |
+|---|--:|---|
+| 2026-12-26 | 740 | the first list: the tests of macros and the checkers that did not pass |
+| 2026-12-26 | 664 | the 76 test sets of the tool layer stay tests of Julia |
+| 2026-12-26 | 656 | the checkers and the suite runner by whole test functions, not only the test sets that did not pass |
 
 ### The causes
 
