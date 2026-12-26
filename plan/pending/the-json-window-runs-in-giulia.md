@@ -1,7 +1,7 @@
 # The JSON window runs in Giulia
 
-Status: APPROVED by the user on 2026-12-25, with the seven proposals of section 5. Steps 1 to 4 are done on the local
-branch `json-window`, and step 5 is at work.
+Status: DONE on 2026-12-26. The user approved the plan on 2026-12-25, with the seven proposals of section 5. All six steps
+are done. No real window opened on the desktop: each test uses the driver `dummy`, and a real window needs the word of the user.
 
 ## 1. The goal
 
@@ -98,7 +98,7 @@ numbers, size, compilation speed, peak memory in compile, runtime, running speed
   *Done when* 1,000 random keys, clicks, turns of the wheel and new sizes give the same document and the same pixels as
   in Julia. After that, a real window opens on the desktop, but only with the word of the user.
 - [x] **Step 6: the JSON editor as an executable** (2026-12-26, section 13). *Needs step 5.* The user approved its start on 2026-12-26 at 01:37, with no real window: "yes, I approve all
-  of them for this night". The same answer approves the land and the push of the branch when all checks pass.
+  of them for this night". The user approved the land and the push of the branch on 2026-12-26 at 08:37: "Yes to all questions".
   `giulia build` makes one file from the converted editor of step 5, with no new function: the file opens the JSON example of step 5.
   The fonts come with the file, so it finds them on another computer too.
   *Done when* the random keys, clicks and new sizes of step 5 give the same document and the same pixels in the executable as in Julia. A
@@ -449,23 +449,24 @@ the executable stopped. The run for the list now also looks for a font that is n
 run needs 6 to 9 minutes now, because each question sends only what changed.
 
 **The rough numbers.** Both languages compile the same converted text. The compiles had 8 cores and the runs one processor, 2026-12-26, other jobs on the other cores. "Giulia" is 1633555c4 with
-`build --small`, and "Julia" is 1.14.0-beta2.37 with a package that is compiled ahead. The session "Giuia optimization" measured the side of Julia.
+`build --small`, and "Julia" is 1.14.0-beta2.37 with a package that is compiled ahead. The rows of Giulia and the two rows of a key are from the text f3a0d5f4 of d37ba61ac. The session
+"Giuia optimization" measured the other rows of Julia with the text 390b931d, which makes the third table of section 10 again for each frame.
 
 | | Giulia | Julia |
 |---|---:|---:|
-| compile of the whole program | 19.4 s | 27 to 38 s |
-| the executable after it | 16.0 s | not measured |
+| compile of the whole program | 19.7 s | 27 to 38 s |
+| the executable after it | 15.5 s | not measured |
 | size of the executable, without SDL | 8.8 MB | not measured |
 | the same as an archive | 1.1 MB | not measured |
-| a process with one window and one input | 0.11 s, 76 MB | 0.24 s, 285 MB |
-| a process with all 1,000 inputs | 8.0 s, 281 MB | 7.1 s, 321 MB |
+| a process with one window and one input | 0.11 s, 75 MB | 0.24 s, 285 MB |
+| a process with all 1,000 inputs | 7.2 s, 280 MB | 7.1 s, 321 MB |
 | - open 40 windows | 3.4 s | 2.8 s |
-| - take 1,000 inputs | 3.3 s | 2.3 s |
+| - take 1,000 inputs | 2.5 s | 2.3 s |
 | - check the documents and 240 pictures, which only the test needs | 1.5 s | 1.5 to 1.8 s |
-| one key with its picture, the mean of 1,001 | 1.70 ms | 0.92 ms |
-| one key with its picture, the middle one | 1.02 ms | 0.27 ms |
+| one key with its picture, the mean of 1,001 | 1.06 ms | 0.84 ms |
+| one key with its picture, the middle one | 0.44 ms | 0.25 ms |
 
-**Where the time of a key goes**, from the profile of 1,000 keys. A share times the time of the run gives a rough number for each key:
+**Where the time of a key went before the third table of section 10**, from the profile of 1,000 keys. A share times the time of the run gives a rough number for each key:
 
 | Part | Giulia | Julia |
 |---|---:|---:|
@@ -478,16 +479,26 @@ program makes it one time (section 10). The table is in the text since a7d76df4d
 
 | One key with its picture | Giulia | Julia |
 |---|---:|---:|
-| without the table at the start (698365e10, text 97d0da34), the mean of 1,001 | 1.67 ms | 0.96 ms |
-| with it (a7d76df4d, text fd8639d0), the mean of 1,001 | 1.09 ms | 0.87 ms |
-| without it, the middle key | 1.01 ms | 0.31 ms |
-| with it, the middle key | 0.45 ms | 0.26 ms |
+| without the table at the start (698365e10, text 97d0da34), the mean of 1,001 | 1.64 ms | 1.00 ms |
+| with it (d37ba61ac, text f3a0d5f4), the mean of 1,001 | 1.06 ms | 0.84 ms |
+| without it, the middle key | 0.99 ms | 0.34 ms |
+| with it, the middle key | 0.44 ms | 0.25 ms |
 
-Each number is the middle of 12 runs on one processor, 2026-12-26, 09:44. The runs of the two texts alternate in Giulia. The editor is the same process for all runs of Julia, and a new
+Each number is the middle of 12 runs on one processor, 2026-12-26, 10:04. The runs of the two texts alternate in Giulia. The editor is the same process for all runs of Julia, and a new
 process for each run of Giulia.
 
 **The commit 9c6c77007 named the table, and nothing changed.** Giulia can not compute this constant, so its function gives the value of Julia as written data. The converter writes this
 text after it looks for the starts that reach a constant, and a definition without a text did not count there. So no start gave the table its value. Now such a constant counts.
+
+**The last checks**, on d37ba61ac with Giulia 1633555c4. This commit has the smaller daily run of the plan [the editor moves to Giulia](the-editor-moves-to-giulia.md):
+
+| Check | Result |
+|---|---|
+| the tests of the converter, without Giulia, with Giulia, and the calls of C | 1,381, 1,406 and 63 pass |
+| [json-window-tests.jl](../../tool/converter/rule/json-window-tests.jl) | 4 pass, 1 skips, 7 min 27 s, 4.6 GB |
+| the executable with the hidden fonts, by hand | 1,040 of 1,040 lines are equal to Julia |
+| [window-picture-tests.jl](../../tool/converter/rule/window-picture-tests.jl) | 4 pass |
+| `sdl-sample-tests.jl` | 10 pass |
 
 ## 14. The forms that Giulia does not have yet
 
