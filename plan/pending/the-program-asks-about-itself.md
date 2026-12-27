@@ -180,7 +180,7 @@ It takes some texts that `Meta.parse` refuses:
 
 **The canonical text of a marker** has the positions first and then the keywords. The code before kept the order of the text.
 
-**The parser of Giulia on the five files of the workload** (Giulia of 2026-12-27, for the later step of the macros): it refuses four of them because of `[]`, and it reads all five when `[]` is `Any[]`. It also refuses `:end`, `:+`, `0x05`, `"\e"`, `"\0"`, a text with a tag and a number that is too large. It reads `Dates.Date(…)`, tuples with and without names, characters and text that is not ASCII.
+**The parser of Giulia on the five files of the workload** (Giulia of 2026-12-27, for the later step of the macros): it refuses four of them because of `[]`, and it takes all five when `[]` is `Any[]`. It also refuses `:end`, `:+`, `0x05`, `"\e"`, `"\0"`, a text with a tag and a number that is too large. It takes `Dates.Date(…)`, tuples with and without names, characters and text that is not ASCII. This check does not compare the values.
 
 ### Formulas
 
