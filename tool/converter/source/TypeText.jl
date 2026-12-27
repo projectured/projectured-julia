@@ -241,17 +241,20 @@ mutable struct Conversion
 end
 
 Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}(); code = nothing) =
-    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), find_module_names(code), IdDict(), Set(), Set(), Set(), forms, 0, false)
+    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), find_module_names(owner, code), IdDict(), Set(), Set(), Set(), forms, 0, false)
 
 """
-The names that the code reads from a module, without those of the keywords of the method. A variable with such a name gets another one, because
-Giulia has no module in front of a name.
+The names that the code of the module `owner` reads from a module, without those of the keywords of the method. A variable with such a name gets
+another one, because Giulia has no module in front of a name.
 """
-function find_module_names(code)
+function find_module_names(owner::Module, code)
+    # The module can stand behind another one, as in `Base.Threads`. A field of a value has a value in front of it.
+    find_module(x) = x isa Module ? x : x isa Symbol ? find_inner_module(owner, x) :
+        get_head(x) === :. && length(x.args) == 2 && x.args[2] isa QuoteNode && x.args[2].value isa Symbol ? find_inner_module(find_module(x.args[1]), x.args[2].value) : nothing
     names, keywords = Set{String}(), Set{String}()
     function visit(x)
         x isa Expr || return nothing
-        x.head === :. && length(x.args) == 2 && x.args[1] in (:Base, :Core) && x.args[2] isa QuoteNode && push!(names, string(x.args[2].value))
+        x.head === :. && length(x.args) == 2 && x.args[2] isa QuoteNode && find_module(x.args[1]) !== nothing && push!(names, string(x.args[2].value))
         foreach(visit, x.args)
     end
     visit(code)
@@ -259,6 +262,13 @@ function find_module_names(code)
     signature = get_head(code) in (:function, :(=)) ? get_signature_call(code.args[1]) : nothing
     get_head(signature) === :call && length(signature.args) > 1 && get_head(signature.args[2]) === :parameters && union!(keywords, map(string, find_names_of_argument(signature.args[2])))
     return setdiff!(names, keywords)
+end
+
+"The module with the name `name` in the module `owner`, or `nothing`."
+function find_inner_module(owner::Union{Module, Nothing}, name::Symbol)
+    owner !== nothing && Base.invokelatest(isdefined, owner, name) || return nothing
+    value = Base.invokelatest(getglobal, owner, name)
+    return value isa Module ? value : nothing
 end
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =

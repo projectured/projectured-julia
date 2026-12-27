@@ -366,6 +366,89 @@ function _print_walkthrough(io::IO, layer::String, number::Int, line::String, va
     return nothing
 end
 
+# adds ProjecturedKernel.EditorModule._LOCAL_DEMANDS
+# Giulia has no store of a task. So a scoped value has the collector of `wait_for_cell!`, together with the task that waits.
+const _LOCAL_DEMANDS = ScopedValue{Union{Nothing,Tuple{Task,BackgroundDemands}}}(nothing)
+
+# replaces ProjecturedKernel.EditorModule._record_background_demand!(state::_BackgroundCellState, inputs) hash a03197103ffb9d7c
+# A new task gets the scoped values of its maker, and in Julia it has no collector. So the collector of another task does not count.
+function _record_background_demand!(state::_BackgroundCellState, inputs)
+    if !is_background_work_allowed()
+        return false
+    end
+    current = _LOCAL_DEMANDS[]
+    if current !== nothing && current[1] === current_task()
+        local_demands = current[2]
+        state.demand_count = state.demand_count + 1
+        lock(local_demands.lock) do
+            push!(local_demands.entries, (state, inputs, state.demand_count))
+            return nothing
+        end
+        return false
+    end
+    editor = find_evaluation_editor()
+    if !(editor isa Editor)
+        return false
+    end
+    if state.has_demand && isequal(state.demanded, inputs)
+        return true
+    end
+    state.has_demand = true
+    state.demanded = inputs
+    state.demand_count = state.demand_count + 1
+    demands = editor.background_demands
+    lock(demands.lock) do
+        push!(demands.entries, (state, inputs, state.demand_count))
+        return nothing
+    end
+    wake_editor!(editor)
+    return true
+end
+
+# replaces ProjecturedKernel.EditorModule._wait_for_cell_here(editor, cell::AbstractCell, deadline::Real, timeout::Real) hash 7837890a45e96ce4
+# The scoped value has the collector while the cell computes, as the store of the task does in Julia.
+function _wait_for_cell_here(editor, cell::AbstractCell, deadline::Real, timeout::Real)
+    while true
+        demands = BackgroundDemands()
+        value, is_provisional = with(_LOCAL_DEMANDS => (current_task(), demands)) do
+            return run_recomputing_provisional_cells(() -> _read_through_computation(cell))
+        end
+        if !is_provisional
+            return value
+        end
+        batches = _take_background_demands!(demands)
+        if isempty(batches)
+            error("wait_for_cell!: the value of the cell is provisional, and no background cell below it asks for a value")
+        end
+        if !(time() < deadline)
+            _throw_wait_timeout(timeout)
+        end
+        for (source, batch) in batches
+            states = Any[]
+            inputs = Any[]
+            numbers = Int[]
+            for (state, input, number) in batch
+                push!(states, state)
+                push!(inputs, input)
+                push!(numbers, number)
+            end
+            store = nothing
+            record = 0
+            if editor isa Editor
+                store = get_background_work_store(editor)
+            end
+            if store !== nothing
+                record = _start_background_work_record!(store, source, inputs)
+            end
+            answers = _run_background_work(source, inputs)
+            _write_background_answers!(editor, states, inputs, numbers, answers)
+            if store !== nothing
+                _end_background_work_record!(store, record, answers)
+            end
+        end
+    end
+end
+
 # replaces ProjecturedKernel.EditorModule._collect_wrapper_keywords(seam) hash 4e5552697a98d008
 # TEMPORARY until Giulia has a question for the methods of a function, or the editor names these keywords itself. The converter writes the names into the text. The editor calls this function with these two functions only.
 function _collect_wrapper_keywords(seam)::Vector{Symbol}
