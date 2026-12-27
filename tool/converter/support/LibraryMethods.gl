@@ -15,6 +15,10 @@ function typemax(::Type{UInt32})::UInt32
     return UInt32(4294967295)
 end
 
+function typemax(::Type{UInt64})::UInt64
+    return reinterpret(UInt64, -1)
+end
+
 function filter(test::F, items::Vector{T})::Vector{T} where {F, T}
     kept = T[]
     for item in items

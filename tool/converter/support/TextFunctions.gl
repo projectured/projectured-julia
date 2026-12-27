@@ -321,3 +321,27 @@ end
 function take_text!(value::Union{AbstractString, Symbol})::String
     return string(value)
 end
+
+# `Base.escape_raw_string`: a text for a literal without signs. The backslashes in front of a mark or of the end get one more each.
+function escape_raw_string(text::AbstractString, mark::Char = '"')::String
+    parts = IOBuffer()
+    count = 0
+    for letter in text
+        if letter == '\\'
+            count = count + 1
+        else
+            if letter == mark
+                print(parts, repeat("\\", count + 1))
+            end
+            count = 0
+        end
+        print(parts, letter)
+    end
+    print(parts, repeat("\\", count))
+    return String(take!(parts))
+end
+
+function escape_raw_string(io::IO, text::AbstractString, mark::Char = '"')::Nothing
+    print(io, escape_raw_string(text, mark))
+    return nothing
+end

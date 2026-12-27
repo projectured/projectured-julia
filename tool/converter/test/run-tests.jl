@@ -18,7 +18,7 @@ using .ConverterModule: can_be_in_program, GiuliaAnswer, GiuliaVerdict, Reason, 
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     ADDED, find_giulia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
     convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, stop_method!, restore_stopped_methods!, find_waiting_callers, join_refused_names, write_stopping_method, tests_missing_type, find_running_constants, misses_definition, find_lost_names, find_library_type, STOPPING_BODY, stop_idle_methods!, is_inside_module, Need, Conversion, write_type_value!, write_supertype!, make_program_names, TrialProgram, remove_hidden_methods, expand_macros, make_text_form, make_present_form, make_test_returns, has_name_inside, takes_types, describe_giulia_version, read_giulia_version, make_default_form,
-    send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_type_call_form, make_part_form, make_early_form, make_places_form, make_item_form, calls_own_function, read_operation_slot,
+    send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_type_call_form, make_part_form, make_early_form, make_item_form, calls_own_function, read_operation_slot,
     find_element_type, visit_generators!, find_run_methods, find_code_lines, find_last_line, gives_pair, is_unknown_list, read_method_list, write_method_list, write_list_report, collect_definition_names, TYPE_ONLY, LISTED_TYPE, find_test_part, ConvertedDefinition, ConvertedProgram
 
 isempty(ARGS) || println(describe_giulia_version(read_giulia_version(abspath(ARGS[1]))))
@@ -331,11 +331,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         asked(name, question) = convert_definition(SAMPLE.names, get_sample(name).definition, Set([make_present_form("Type", question)])).text
         @test occursin("fieldnames((T::Type))", asked(:list_content_fields, "fieldnames")) && occursin("fieldtype((T::Type), name)", asked(:get_field_kind, "fieldtype")) && occursin("hasfield((T::Type), name)", asked(:has_content_field, "hasfield"))
         @test occursin("return (Union{Nothing,String}[\"cut it\", nothing, \"sort\"], Any[1, \"a\"], Union{Nothing,Symbol}[:a, nothing])", get_sample(:list_mixed_literals).text)
-        # An answer of Giulia asks for the function that takes a list of places. An index with another text keeps its form.
-        @test find_message_kind("an index needs Int, slots gives Vector{Int}") === :places_as_index && find_message_kind("an index needs Int, slot gives String") === :value_operation
-        taken(name) = convert_definition(SAMPLE.names, get_sample(:take_names).definition, Set([make_places_form(name)])).text
-        @test occursin("return get_items_at(names, places)\n", taken("places")) && occursin("return names[places]\n", taken("others"))
-        @test occursin("    set_items_at!(changed, places, map(change, get_items_at(names, places)))\n", convert_definition(SAMPLE.names, get_sample(:change_names).definition, Set([make_places_form("places")])).text)
+        # A list of places is an index as each other one. The library and the support files have the methods for it.
+        @test occursin("return names[places]\n", get_sample(:take_names).text) && occursin("    changed[places] = map(change, names[places])\n", get_sample(:change_names).text)
+        @test occursin("function Base.setindex!(items::Vector{T}, values::V, places::P)", get_support_text(SMALL_LIBRARY))
         @test occursin("return round_to_digits(number, digits)\n", get_sample(:round_number).text)
         # `join` only reads the values, so a part of a list is as good as a view of it. `@elapsed` asks for the time before and after the code.
         @test occursin("return join(names[", get_sample(:join_part).text)
@@ -374,7 +372,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test !occursin(r"Regex|Cmd|exec|pattern|false", get_small(:measure_query).text) && occursin("text = String(query)\n    if isempty(text)\n", get_small(:measure_query).text) && isempty(get_kinds(get_small(:measure_query)))
         @test [Reason(:regular_expression, "Regex") in keys(converted.reasons) for converted in COUNTED_SAMPLE.definitions if converted.thing == (SampleProgram, :describe_query)] == [false, true]
         # With the type in the library, a pattern is a call of the type with its text and its letters, and a constant with a pattern is a function.
-        with_patterns = deepcopy(SMALL_LIBRARY); merge!(with_patterns.types, Dict("Regex" => 0, "SubstitutionString" => 1, "RegexMatch" => 1)); push!(with_patterns.names, "Regex", "SubstitutionString", "RegexMatch", "match", "drop", "ENV")
+        with_patterns = deepcopy(SMALL_LIBRARY); merge!(with_patterns.types, Dict("Regex" => 0, "SubstitutionString" => 1, "RegexMatch" => 1)); push!(with_patterns.names, "Regex", "SubstitutionString", "RegexMatch", "match", "drop", "ENV", "stdout")
         ConverterModule.add_library_method!(get!(ConverterModule.LibraryFunction, with_patterns.functions, "match"), "(pattern::Regex, text::AbstractString)")
         whole = convert_program(SAMPLE_RULES, with_patterns)
         patterns = Dict(converted.thing[2] => converted.text for converted in whole.definitions if converted.thing !== nothing)
@@ -383,7 +381,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("(SIZE_PATTERN(), text)", patterns[:read_page_size]) && occursin("return SubstitutionString(\"\\\\2 \\\\1\")\n", patterns[:make_turned_words])
         @test occursin("('\\x80', \"a\\xffb\")", get_sample(:list_loose_bytes).text) && isempty(get_kinds(get_sample(:list_loose_bytes)))
         @test occursin("return Regex(query)\n", patterns[:make_expression]) && occursin("    pattern::Regex\n", patterns[:WordRule])
-        @test occursin(" in drop(words, 1)\n", patterns[:join_other_words]) && occursin("ENV[\"HOME\"]", patterns[:is_known_process])
+        @test occursin(" in drop(words, 1)\n", patterns[:join_other_words]) && occursin("ENV[\"HOME\"]", patterns[:is_known_process]) && occursin("print_shape_session(stdout)", patterns[:print_shape_session])
         # A test that can reach the environment or another program says so. The converter does not look into the library.
         push!(with_patterns.names, "which"); ConverterModule.add_library_method!(get!(ConverterModule.LibraryFunction, with_patterns.functions, "which"), "(name::AbstractString)")
         looking = convert_program(SAMPLE_RULES, with_patterns, "forms")
@@ -905,6 +903,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             narrow, expected = call(:narrow_list, values), [value for value in values]
             @test isequal(narrow, expected) && (isempty(values) ? narrow === values : typeof(narrow) == typeof(expected))
         end
+        for text in ("", "a", "a\\", "\\\"", "a\\\\\"b\\", "\"\"", "a\\b\\\\", SubString("xañ\\\"", 2)), mark in ('"', 'a', '`')
+            @test call(:escape_raw_string, text, mark) == Base.escape_raw_string(text, mark) && sprint(io -> call(:escape_raw_string, io, text, mark)) == Base.escape_raw_string(text, mark)
+        end
+        @test call(:escape_raw_string, "\"") == Base.escape_raw_string("\"") && sprint(io -> call(:escape_raw_string, io, "\"")) == "\\\""
         # Texts with characters of one byte and of more, and with a line end.
         for text in ("", "a", "añb", "ab\n", "ab\r\n", "\n", "ñ\n", "a\n\n", "\r", SubString("xañb", 2))
             @test same(:codeunits, text) && same(:sizeof, text) && same(:chomp, text) && all(place -> same(:isvalid, text, place), -1:7)
@@ -1071,17 +1073,15 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test (list = [1, 2, 3]; call(:write_point_values!, list, 2:3, values); list == (expected = [1, 2, 3]; expected[2:3] .= values; expected))
         end
         @test call(:get_pool_threads, :default) == [1] && call(:get_pool_threads, :interactive) == Int[] && fails(:get_pool_threads, :other)
-        @test call(:get_items_at, [3, 5, 7], [2, 1, 2]) == [3, 5, 7][[2, 1, 2]] && typeof(call(:get_items_at, Any[1, 2], Int[])) == Vector{Any}
         text(run) = (try run(); "no error" catch exception; sprint(showerror, exception) end)
         for places in ([1, 3], [0], [-1, 1])
-            @test text(() -> call(:get_items_at, [7, 8], places)) == text(() -> [7, 8][places]) != "no error"
-            @test text(() -> call(:set_items_at!, [7, 8], places, places)) == text(() -> setindex!([7, 8], places, places))
+            @test text(() -> call(:set_entry!, [7, 8], places, places)) == text(() -> setindex!([7, 8], places, places)) != "no error"
         end
-        @test occursin("tried to assign 2 elements to 1 destinations", text(() -> call(:set_items_at!, [7, 8], [1], [1, 2])))
-        for (places, values) in (([3, 1], Any[8, 9]), ([1, 1], [4, 5]), (Int[], Int[]))
-            @test call(:set_items_at!, [3, 5, 7], places, values) == setindex!([3, 5, 7], values, places)
+        @test occursin("tried to assign 2 elements to 1 destinations", text(() -> call(:set_entry!, [7, 8], [1, 2], [1])))
+        for (places, values) in (([3, 1], Any[8, 9]), ([1, 1], [4, 5]), (Int[], Int[]), (2:3, [8, 9]))
+            @test call(:set_entry!, [3, 5, 7], values, places) == setindex!([3, 5, 7], values, places)
         end
-        @test (list = [1, 2, 3]; call(:set_items_at!, list, [3, 1, 2], list) === list && list == [2, 3, 1])
+        @test (list = [1, 2, 3]; call(:set_entry!, list, list, [3, 1, 2]) === list && list == [2, 3, 1])
         for list in (Pair{Type, Any}[Int => 1], Any[1])
             kept = call(:pushfirst_pair!, call(:push_pair!, list, String => 2), Bool => 3)
             call(:set_pair!, list, 2, Char => 4)
@@ -1132,7 +1132,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         for number in (2.0, 2.5, -2.5, -0.0, 2147483646.5, -2147483648.0)
             @test call(:own_floor, Int32, number) === floor(Int32, number) && call(:own_ceil, Int32, number) === ceil(Int32, number)
         end
-        @test all(number -> fails(:own_floor, Int32, number) && fails(:own_ceil, Int32, number), (2147483648.0, -2147483649.0, NaN, Inf)) && call(:own_typemax, UInt32) === typemax(UInt32)
+        @test all(number -> fails(:own_floor, Int32, number) && fails(:own_ceil, Int32, number), (2147483648.0, -2147483649.0, NaN, Inf)) && all(type -> call(:own_typemax, type) === typemax(type), (UInt32, UInt64))
         for items in ([1, 2, 3], Any[1, 2.5, 3], Int[], ["a"])
             kept = call(:own_filter, item -> item isa Int && item > 1, items)
             @test isequal(kept, filter(item -> item isa Int && item > 1, items)) && typeof(kept) == typeof(items) && kept !== items
