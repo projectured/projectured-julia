@@ -163,7 +163,9 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `now::Function = time`, a function of the language as a value | `() -> time()`. A function with a support function, such as `Base.isidentifier`, gets the name of this function. |
 | `Dict{K,V}(a => 1, (b => 2 for b in names)...)` | An empty dictionary, an assignment for each pair of the code, and a loop for each list. |
 | `Union{}` as a value, and `f(::Type{Union{}})` | `Never`, a struct of the support functions. No other type is below it, as in Julia. One difference: `Union{} <: T` is true in Julia, and `Never <: T` is false. |
-| `ENV` | `EnvDict()`, a struct of [SystemFunctions.gl](../../tool/converter/support/SystemFunctions.gl), with `get`, `haskey`, `delete!` and an index. It has no loop over all variables. |
+| `ENV` | The constant `ENV` of the library of Giulia. For a library without it, `EnvDict()`, a struct of [SystemFunctions.gl](../../tool/converter/support/SystemFunctions.gl). |
+| `r"^(\w+)$"i`, a regular expression | `Regex("^(\\w+)\$", "i")`. A constant with a regular expression is a function without arguments, so each use makes the value again, in about 0.5 µs. |
+| `Iterators.drop(items, 1)`, `Libc.strftime(format, time)`, `Base.escape_raw_string(io, text)` and other functions with the name of their module | `drop(items, 1)`, `strftime(format, time)` and `escape_raw_string(io, text)` of the library of Giulia, which has no modules. The table `INNER_FUNCTIONS` in [ListCallText.jl](../../tool/converter/source/ListCallText.jl) has them. |
 | `[items..., item]`, where `items` is a list of the program such as `ImmutableList` | `[collect(items)..., item]`, only after Giulia refused the method. |
 | `[a; b; c]` | `join_parts(Any[a, b, c])`, a support function. The list has the type of the first part, and a part of another type ends the run with an error. |
 | `Set(item.name for item in items)` | A loop that fills a list, and `Set(list)`. |
@@ -219,12 +221,13 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | a call with keywords of a function that has no method in the program | The call without the keywords, with `open_value` for its first argument. Both only throw a `MethodError`. |
 | `hypot`, `sincosd`, `isinteger`, `count_ones` and other functions for numbers | The functions of [NumberFunctions.gl](../../tool/converter/support/NumberFunctions.gl). They have the steps of Julia, so each bit of the result is the same. |
 | `codeunits`, `sizeof`, `chomp`, `eachsplit`, `isvalid`, `Base.isidentifier`, `Base.shell_split` and other functions for texts | The functions of [TextFunctions.gl](../../tool/converter/support/TextFunctions.gl). They give the results of Julia. `eachsplit` gives a list, not an iterator. |
-| `parse(Int, text; base = 16)`, and the same for `tryparse` | `parse_in_base(Int, text, 16)` and `tryparse_in_base(Int, text, 16)` of the support functions. |
+| `parse(Int, text; base = 16)`, and the same for `tryparse` | `parse_in_base(Int, text, 16)` and `tryparse_in_base(Int, text, 16)` of the support functions. When a variable has the type, `parse_in_open_base(type, text, 16)`, which takes six types of whole numbers. |
 | `length(text, first, last)` | `count_characters(text, first, last)` of the support functions. |
 | `Notes(Dict{Int,Int}(), String[])`, where the fields have the types `Dict{Int,Any}` and `Vector{Any}` | `Notes(Dict{Int,Any}(), Any[])`. The constructor of Julia converts an empty value, and that of Giulia does not. |
 | a struct without an own constructor, and with a field such as `Vector{Pair{Symbol,Any}}` | The struct has one more constructor, which takes each `AbstractVector` for such a field and calls `convert_value`. The constructor of Julia converts a list of another type, and that of Giulia does not. A list with the type of the field stays the same object. |
 | `invoke(area, Tuple{Shape}, box; scale)`, with keywords | `invoke(area, Tuple{Shape}, box; scale = scale)` |
 | a control character in a text, such as `"\e[2K"` | The sign with its number, `"\x1b[2K"`. A text with the character 0 is a call, such as `string("end", Char(0))`. |
+| a byte that is no character, such as `'\x80'` and `"a\xffb"` | The same sign with the number of the byte. Giulia takes one such byte in a character, and each count of them in a text. |
 | `f(box, ::Int = 0) = …`, a default value of an argument without a name | `f(box, unused::Int = 0)` |
 | `a ∉ items`, and `in(items)` as a function | `!(a in items)`, and `item -> item in items` |
 | `sort(items; alg = MergeSort)`, and the same for `sort!` and `sortperm` | The call without `alg`. The sort of Giulia always keeps the places of two equal items, as `MergeSort` does. |
@@ -272,6 +275,7 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `the count of a new array needs a value of an exact type` | `Vector{Any}(undef, Int[count][1])`. |
 | `Tint() needs the keyword red`, for the call of a constructor with a list, such as `Tint(parts..., 1.0)` | A call for each count of values that a method of `Tint` in Julia takes, such as `Tint(list[1], list[2], 1.0)` when the list has two values. Another count stops with an error, but it is no `MethodError`. |
 | `tryparse needs String, strip(…) gives SubString{String}`, and the same for `parse`, `Symbol`, an element of a list, a field, a variable and a result. Also `Symbol needs String, lowercase(Char) gives Char`, with `Symbol(string(lowercase(letter)))` | `tryparse(Int, String(strip(text)))`. Julia takes a part of a text there, or it changes the part into a `String`. Only the place and the value that the message names get this form. |
+| `parse needs a value of an exact type, getindex(RegexMatch, Int) where {String} gives Union{Nothing,SubString{String}}`, and the same for `tryparse` and an element of a list | `parse(Int, String(found[1]))`. A group that a regular expression did not find is `nothing`. Then `String` throws a `MethodError`, as `parse` does in Julia. |
 | `wait needs a value of an exact type, the value gives Union{Nothing,Task}` | `wait(work.task::Task)`, for the function of the message. Julia has no `wait` for `nothing`, so both programs throw there, but Julia throws a `MethodError`. `fetch` of Julia gives `nothing` back, so it becomes `fetch_value(work.task)`. |
 | `fieldnames` needs a type, T gives Any; test it with `isa Type` first | `fieldnames(T::Type)`, for the function of the message. Another value ends the run with an error, as in Julia. |
 | `there is no write(IOBuffer, Char)` | `write_open_value(io, letter)`, whose methods write a character as a text, and each other value as `write` does. A variable gets this call without the question. |
@@ -564,7 +568,8 @@ the part.
 
 The list of a function in `list_functions` can have values of many types, such as `Format[PlainFormat(), TableFormat()]` with each format that is
 loaded. Such a list alone gives no type a value, because the part would then have the code of each format. The list of a part has only the
-values whose types have a value there for another reason, and the list of the whole program has all of them. A table of names,
+values whose types have a value there for another reason, and the list of the whole program has all of them. The rule asks for each type in the
+braces too: the row `XmlFile => File{XmlFileFormat}` needs a value of `File` and one of `XmlFileFormat`. A table of names,
 `NAME_TABLE(…)` in [a replacement](#replace-a-definition), has the same rule for its types and its functions. So the code of a part must make
 a value of each type that it expects there. In the small program [ListProgram.jl](../../tool/converter/test/sample/ListProgram.jl), the
 part `one type` has the list `Format[PlainFormat()]`. A part with `whole_lists` has all values, as the whole program. Use it for

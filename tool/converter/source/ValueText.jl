@@ -101,12 +101,12 @@ end
 
 "The letters of a string between its quotes. A control character has the sign with its number."
 function write_letters!(c::Conversion, text::AbstractString)
-    isvalid(text) && !('\0' in text) || add_reason!(c, :other_form, "a text that Giulia can not write")
+    '\0' in text && add_reason!(c, :other_form, "a text that Giulia can not write")
     return join(get(() -> has_sign(letter) ? letter : write_numbered_letter(letter), TEXT_SIGNS, letter) for letter in text)
 end
 
-"The sign of a control character with its number, such as `\\x1b`, or `?` for bytes that are no character."
-write_numbered_letter(letter::Char) = !isvalid(letter) ? "?" : letter < '\x80' ? string("\\x", string(UInt32(letter); base = 16, pad = 2)) : string("\\u", string(UInt32(letter); base = 16, pad = 4))
+"The sign of a control character with its number, such as `\\x1b`, or a sign for each byte when the bytes are no character."
+write_numbered_letter(letter::Char) = !isvalid(letter) ? join(string("\\x", string(byte; base = 16, pad = 2)) for byte in codeunits(string(letter))) : letter < '\x80' ? string("\\x", string(UInt32(letter); base = 16, pad = 2)) : string("\\u", string(UInt32(letter); base = 16, pad = 4))
 
 "Whether a text can show the character `letter`."
 has_sign(letter::Char) = haskey(TEXT_SIGNS, letter) || isvalid(letter) && !iscntrl(letter)
@@ -114,6 +114,9 @@ has_sign(letter::Char) = haskey(TEXT_SIGNS, letter) || isvalid(letter) && !iscnt
 function write_character!(c::Conversion, letter::Char)
     letter == '\'' && return "'\\''"
     letter == '"' && return "'\"'"
+    # A character can hold one byte that is no character, such as `'\x80'`. Giulia has no sign for more such bytes.
+    isvalid(letter) || ncodeunits(letter) == 1 || add_reason!(c, :other_form, "a character that Giulia can not write")
+    isvalid(letter) || return string("'", write_numbered_letter(letter), "'")
     has_sign(letter) || return string("Char(", UInt32(letter), ")")
     return letter == '$' ? "'\$'" : string("'", get(TEXT_SIGNS, letter, letter), "'")
 end

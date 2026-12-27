@@ -184,6 +184,48 @@ end
 
 # `tryparse(T, text; base = 16)` for a type of whole numbers. When only the run knows the type, Giulia does not take a call `T(number)`.
 # So a method for each type changes the number.
+function tryparse_in_base(type::Type{UInt64}, text::AbstractString, base::Int)::Union{Nothing, UInt64}
+    letters = strip(text)
+    number = UInt64(0)
+    for letter in letters
+        digit = find_digit(letter, base)
+        if digit < 0 || number > div(typemax(UInt64) - UInt64(digit), UInt64(base))
+            return nothing
+        end
+        number = number * UInt64(base) + UInt64(digit)
+    end
+    if ncodeunits(letters) == 0
+        return nothing
+    end
+    return number
+end
+
+# The same for a type that only the run knows. A number of one of these types is in a text of the program.
+function tryparse_in_open_base(type, text::AbstractString, base::Int)::Any
+    if type === UInt8
+        return tryparse_in_base(UInt8, text, base)
+    elseif type === UInt16
+        return tryparse_in_base(UInt16, text, base)
+    elseif type === UInt32
+        return tryparse_in_base(UInt32, text, base)
+    elseif type === UInt64
+        return tryparse_in_base(UInt64, text, base)
+    elseif type === Int32
+        return tryparse_in_base(Int32, text, base)
+    elseif type === Int
+        return tryparse_in_base(Int, text, base)
+    end
+    throw(ArgumentError(string("no number of the type ", string(type), " from a text with a base")))
+end
+
+function parse_in_open_base(type, text::AbstractString, base::Int)::Any
+    number = tryparse_in_open_base(type, text, base)
+    if number === nothing
+        throw(ArgumentError(string("invalid number in base ", base, ": ", repr(string(text)))))
+    end
+    return number
+end
+
 function tryparse_in_base(type::Type{T}, text::AbstractString, base::Int)::Union{Nothing, T} where {T}
     number = read_whole_number(string(text), base, type === Int || type === Int32)
     if number === nothing
@@ -239,8 +281,11 @@ function fit_whole_number(::Type{UInt32}, number::Int)::Union{Nothing, UInt32}
     return UInt32(number)
 end
 
-function fit_whole_number(::Type{UInt64}, number::Int)::Union{Nothing, UInt64}
-    return UInt64(number)
+function fit_whole_number(::Type{UInt16}, number::Int)::Union{Nothing, UInt16}
+    if number > 65535
+        return nothing
+    end
+    return UInt16(number)
 end
 
 function parse_in_base(type::Type{T}, text::AbstractString, base::Int)::T where {T}

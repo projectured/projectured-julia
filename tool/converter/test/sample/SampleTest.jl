@@ -318,6 +318,8 @@ function test_forms()
         @test SampleProgram.count_open_parts(Any[(1, "a"), (2, "b"), (3, :c)]) == 3 && SampleProgram.find_other_letter(["aa", "ab"]) == 'b'
         @test SampleProgram.write_wide_sides((left = 1, right = 2)) == "2 4 3"
         @test SampleProgram.read_shade("ff0") == (4080, nothing, 2, true) && SampleProgram.list_first_words(["a 'b c'", "d e"], 3) == ["a", "b c", "d"]
+        @test SampleProgram.read_sized_shade("ff") === 0xff && SampleProgram.read_sized_shade("0ff") === 0x00ff && SampleProgram.read_sized_shade("ffffffffffffffff") === typemax(UInt64)
+        @test_throws ArgumentError SampleProgram.read_sized_shade("fg")
         @test SampleProgram.drop_middle((left = 1, middle = 2, right = "a")) === (left = 1, right = "a")
         rows = SampleProgram.split_named_sizes(Any[(:a, 1), (:b, 2), (:c, 3)])
         @test rows[1].names == [:a] && rows[1].sizes == [2] && rows[2].names == [:b, :c] && rows[2].sizes == [3, 4]
@@ -645,6 +647,7 @@ function test_forms()
         @test SampleProgram.list_word_pair("near far away") == ["near", "far"] && SampleProgram.list_word_pair("near far") isa Vector{String}
         @test_throws MethodError SampleProgram.list_word_pair("near")
         @test SampleProgram.count_marks_in("One. Two! Three?") == (3, false) && SampleProgram.count_marks_in("5 \$") == (0, true) && SampleProgram.count_marks_in("a \"b\"") == (0, true)
+        @test ((letter, text) = SampleProgram.list_loose_bytes(); !isvalid(letter) && codeunits(string(letter)) == UInt8[0x80] && codeunits(text) == UInt8[0x61, 0xff, 0x62])
     end
     @testset "functions with the name of their module" begin
         @test SampleProgram.join_other_words(["near", "far", "nearest"]) == "far nearest" && SampleProgram.find_free_number([2, 3, 5]) == 4
