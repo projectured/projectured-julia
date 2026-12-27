@@ -2554,7 +2554,7 @@ have no failure. The forms answer the first message of about 53 of the 177 metho
 |---|---:|---|
 | Dates: `DateTime`, `Date`, `UTM`, the periods, `Dates.format` | 5 | the time axis of a chart |
 | `nonmissingtype` | 2 | the filter text and the counts of a column |
-| `AbstractVector` as a value | 2 | an arranged projection |
+| `AbstractVector` as a value | 2 | an arranged projection. The rules of the editor have two replacements until Giulia has it. |
 | `range` with `length` | 1 | the samples of a function in a chart |
 | `first:last` of two `Int32` | 1 | the keys of SDL |
 | `atexit` | 1 | the end of the terminals |
