@@ -35,7 +35,7 @@ the type. The cell layout has one more type parameter for each field after them.
 """
 function count_schema_parameters(type)
     documents = ProjecturedKernel.DocumentModule
-    type <: documents.Document || return 0                          # an event or a gesture
+    type <: documents.Document || return 0                          # an event, a gesture or a file format
     documents.get_document_family(type) === type && return 0        # a document without a schema
     count = length(Base.unwrap_unionall(type).parameters)
     return type === documents.get_document_native_type(type) ? count : count - fieldcount(type)
@@ -61,8 +61,9 @@ function make_editor_rules(name::String, modules, entries, find_area; replacemen
             ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,
             ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes, ProjecturedPlatform.DomainModule.compute_document_types,
             ProjecturedPlatform.SettingsModule.compute_loaded_settings_types, ProjecturedPlatform.ApplicationModule._collect_session_explorer_entry_types],
-        # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
-        list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture}, count_schema_parameters),
+        # The editor calls the type of a document, and that of an event, a gesture or a file format, with a list of values.
+        list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture,
+            ProjecturedPlatform.SerializationModule.FileFormat}, count_schema_parameters),
         method_questions = make_method_questions(),
         fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding},
             styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,

@@ -108,8 +108,9 @@ function stop_idle_methods!(program::ConvertedProgram, run_methods::Vector{Strin
 end
 
 """
-Give each function that has no method in the program one that takes each call and stops, as a call of it throws a
-`MethodError` in Julia. Giulia refuses a call of a function without a method before the run.
+Give each function that has no method in the program one that takes no value of a run, because no value has the type `Never`. So a call of
+the function throws a `MethodError` in the run, and `hasmethod` gives `false`, both as in Julia. Giulia refuses a call of a function
+without a method before the run, and its message about this method asks for a call that selects its method in the run.
 """
 function stop_empty_functions!(answer::GiuliaAnswer, program::ConvertedProgram)
     names = program.names
@@ -117,7 +118,7 @@ function stop_empty_functions!(answer::GiuliaAnswer, program::ConvertedProgram)
     for (index, converted) in enumerate(program.definitions)
         converted.definition.kind === :function_name && converted.thing !== nothing && !(converted.thing in with_methods) || continue
         name = get_name(names, converted.thing)
-        text = string("function ", name, "(values...)::Any\n    error(\"no method of ", name, " is in the program\")\nend")
+        text = string("function ", name, "(value::Never, values...)::Any\n    error(\"no method of ", name, " is in the program\")\nend")
         answer.own_definitions[index] = converted
         program.definitions[index] = ConvertedDefinition(converted.definition, converted.thing, 0:typemax(Int), text, converted.reasons, converted.needs, union(converted.forms, (STOPPING_BODY,)))
     end

@@ -110,6 +110,14 @@ function get(options::NamedTuple, name::Symbol, default)::Any
     return default
 end
 
+# The part of a tuple with names, or the value of `make` when the tuple does not have the name.
+function get(make::Function, options::NamedTuple, name::Symbol)::Any
+    if haskey(options, name)
+        return getfield(options, name)
+    end
+    return make()
+end
+
 function first(table::Dict{K, V})::Pair{K, V} where {K, V}
     for pair in table
         return pair
@@ -272,6 +280,22 @@ function foreach(action::F, items::Tuple)::Nothing where {F}
         action(items[place])
     end
     return nothing
+end
+
+# A set, or a value whose type has an own `iterate`.
+function foreach(action::F, items::T)::Nothing where {F, T}
+    for item in items
+        action(item)
+    end
+    return nothing
+end
+
+# The first value of a set, or of a value whose type has an own `iterate`.
+function first(items::T)::Any where {T}
+    for item in items
+        return item
+    end
+    throw(ArgumentError("collection must be non-empty"))
 end
 
 function first(items::ValueIterator{D})::Any where {D}

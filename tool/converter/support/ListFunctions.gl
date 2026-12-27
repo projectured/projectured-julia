@@ -209,6 +209,37 @@ function set_items_at!(items::Vector{T}, places::Vector{Int}, values::AbstractVe
     return items
 end
 
+# `push!(items, pair)`, `pushfirst!(items, pair)` and `items[place] = pair`. In Julia, a list of pairs changes the type of the pair that it takes.
+function push_pair!(items::Vector{Pair{A,B}}, pair::Pair)::Any where {A, B}
+    push!(items, convert_value(Pair{A,B}, pair))
+    return items
+end
+
+function push_pair!(items, pair)::Any
+    push!(items, pair)
+    return items
+end
+
+function pushfirst_pair!(items::Vector{Pair{A,B}}, pair::Pair)::Any where {A, B}
+    pushfirst!(items, convert_value(Pair{A,B}, pair))
+    return items
+end
+
+function pushfirst_pair!(items, pair)::Any
+    pushfirst!(items, pair)
+    return items
+end
+
+function set_pair!(items::Vector{Pair{A,B}}, place::Int, pair::Pair)::Any where {A, B}
+    items[place] = convert_value(Pair{A,B}, pair)
+    return pair
+end
+
+function set_pair!(items, place, pair)::Any
+    items[place] = pair
+    return pair
+end
+
 # Put an item at a place. The item that has this place, and each one behind it, moves by one place.
 function insert!(items::Vector{T}, place::Int, item::S)::Vector{T} where {T, S}
     if place < 1 || place > length(items) + 1

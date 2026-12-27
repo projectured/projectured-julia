@@ -168,7 +168,7 @@ end
 
 """
 The types of the arguments of the method whose head goes on with `text` behind its name. A type parameter counts as
-its limit. A type has no types in braces here, but `Type{Int}` and `Vector{Int}` keep the type that they name.
+its limit. A type has no types in braces here, but `Type{Int}` and `Vector{Int}` keep the type that they name, and so does a list of pairs.
 """
 function read_argument_types(text::AbstractString)
     limits = Dict{String, String}()
@@ -185,7 +185,7 @@ function read_argument_types(text::AbstractString)
         end
         union = match(r"^Union\{(.*)\}$", type)
         return map(union === nothing ? [type] : split_types(union[1])) do part
-            named = match(r"^(?:Type|Vector)\{([^<{]+)\}$", part)
+            named = match(r"^(?:Type|Vector)\{([^<{]+|Pair\{.*\})\}$", part)
             named === nothing || haskey(limits, named[1]) ? String(match(r"^[^{]*", part).match) : String(part)
         end
     end
@@ -194,11 +194,15 @@ end
 "The types of the texts of Giulia."
 const TEXT_TYPES = ["String", "SubString{String}"]
 
-"Whether a method with the types `old` takes each value that a method with the types `new` takes."
+"""
+Whether a method with the types `old` takes each value that a method with the types `new` takes. A list of pairs needs the same type: the
+methods of the library with two lists take only lists whose types have a common one, and two types of pairs do not have it.
+"""
 takes_types(old, new) = length(old) == length(new) && all(zip(old, new)) do (wide, narrow)
     all(narrow) do name
         plain = first(split(name, '{'))
         name == "AbstractString" && issubset(TEXT_TYPES, wide) && return true
+        startswith(name, "Vector{Pair{") && return name in wide || "Any" in wide
         return any(other -> other in ("Any", name, plain) || other == "AbstractVector" && plain == "Vector", wide)
     end
 end

@@ -153,6 +153,31 @@ function name_item_types(c::Conversion, arguments)
     end
 end
 
+"Whether the value of `x` can be the code of a pair, also in a branch of a conditional."
+gives_pair(x) = is_pair(x) || get_head(x) in (:if, :elseif) && any(gives_pair, x.args[2:end]) || get_head(x) === :block && !isempty(x.args) && gives_pair(x.args[end])
+
+"""
+Whether the method does not say the type of the list `x`: an argument without a type or without types in braces, a field, or the value of a call.
+"""
+function is_unknown_list(c::Conversion, x)
+    x isa Symbol || return get_head(x) in (:., :call)
+    get_head(c.code) in (:function, :(=)) || return false
+    get_named(argument) = get_head(argument) === :kw ? argument.args[1] : argument
+    is_unknown(argument) = argument === x || get_head(argument) === :(::) && argument.args[1] === x && get_head(argument.args[end]) !== :curly
+    signature = get_signature_call(c.code.args[1])
+    get_head(signature) === :call || return false
+    return any(argument -> get_head(argument) === :parameters ? any(part -> is_unknown(get_named(part)), argument.args) : is_unknown(get_named(argument)), signature.args[2:end])
+end
+
+"""
+The code of `push!(list, name => value)` when only the run knows the type of the list, as calls of the support function `name`, or `nothing` for
+each other push. In Julia, a list of pairs changes the type of the pair.
+"""
+function make_pair_push(c::Conversion, name::String, arguments)
+    has_support(c, name) && any(gives_pair, arguments[2:end]) && is_unknown_list(c, arguments[1]) || return nothing
+    return foldl((list, item) -> Expr(:support, name, list, item), arguments)
+end
+
 """
 The arguments of the constructor `callee`. An empty dictionary, set or list of another type than that of the field, such as
 `Dict{Int,Int}()` for a field `Dict{Int,Any}`, gets the type of the field, because the constructor of Julia converts it.

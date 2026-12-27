@@ -1529,6 +1529,26 @@ join_rows(rows, others) = vcat(rows, others, rows)
 "The names of a function that the rules name, as a function without arguments."
 list_known_signs() = list_method_names(get_sign_text)
 
+"A list of pairs from outside changes the type of a pair that it takes."
+add_type_rows!(rows, name) = (push!(rows, Int => name); pushfirst!(rows, String => name); push!(rows, Bool => name, Char => name); rows)
+copy_type_rows(rows) = Pair{Type, Any}[String => "a", rows...]
+function change_name_sizes!(sizes, place::Int)
+    sizes[place] = sizes[1].second > 1 ? sizes[1] : :small => 0.5
+    return sizes
+end
+
+"A type in the place of a function, and the function for a part that is not there."
+sum_as_numbers(weights) = sum(Float64, weights)
+get_seed(options::NamedTuple) = get(Blank, options, :seed)
+
+"Each value with an own `iterate` has a first value."
+visit_values(visit, items) = (foreach(visit, items); first(items))
+
+"No code of the program has a method for this function."
+function find_outside_mark end
+find_mark_of(name::Symbol) = applicable(find_outside_mark, Val(name)) ? find_outside_mark(Val(name)) : "no mark"
+count_outside_mark(count::Int) = find_outside_mark(count)
+
 "The variables of the environment."
 function change_variable(name::String, value)
     old = get(ENV, name, "none")

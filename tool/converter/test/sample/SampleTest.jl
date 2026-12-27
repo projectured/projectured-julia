@@ -341,6 +341,21 @@ function test_forms()
         @test joined isa Vector{Pair{Symbol, Any}} && [pair.second for pair in joined] == Any[1, "b", 1] && SampleProgram.list_known_signs() == Any[:square, :star]
     end
 
+    @testset "pairs, types and functions from outside" begin
+        rows = SampleProgram.add_type_rows!(Pair{Type, Any}[], "a")
+        @test rows isa Vector{Pair{Type, Any}} && length(rows) == 4 && rows[1].first === String && rows[4].first === Char
+        @test length(SampleProgram.add_type_rows!(Any[], 1)) == 4
+        copied = SampleProgram.copy_type_rows([Int => 1])
+        @test copied isa Vector{Pair{Type, Any}} && length(copied) == 2 && copied[2].second === 1
+        sizes = SampleProgram.change_name_sizes!(Pair{Symbol, Any}[:a => 1, :b => 2], 2)
+        @test sizes[2].first === :small && sizes[2].second === 0.5 && SampleProgram.change_name_sizes!(Pair{Symbol, Any}[:a => 3, :b => 2], 2)[2].second === 3
+        @test SampleProgram.sum_as_numbers([1, 2]) === 3.0 && SampleProgram.get_seed((seed = 4,)) === 4 && SampleProgram.get_seed((;)) isa SampleProgram.Blank
+        found = Any[]
+        @test SampleProgram.visit_values(item -> push!(found, item), Set([3])) === 3 && found == Any[3]
+        @test SampleProgram.find_mark_of(:square) == "no mark"
+        @test_throws MethodError SampleProgram.count_outside_mark(1)
+    end
+
     @testset "a type as an argument" begin
         @test SampleProgram.check_shelves(Any[String, Union{Nothing, Int}, Any]) == Any["each", "none", "each", "none", "last", "each"]
         types = Any[SampleProgram.Box, Int]
