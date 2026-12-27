@@ -265,9 +265,9 @@ struct LevelMark{T}
     before::Union{Nothing, Int}
 end
 
-"Giulia does not read the text with this form yet, so the converter writes the table that Julia computed."
-read_levels(text) = [LevelMark(parse(Int, found[2]) / 7, String(found[1]), (parse(Int, found[2]), :level), nothing) for found in eachmatch(r"(\w+)=(\d+)", text)]
-const LEVEL_MARKS = FixedList{LevelMark{Float64}}(read_levels("low=1 top=6"))
+"Giulia has no `cumsum`, so the converter writes the table that Julia computed."
+read_levels(steps) = [LevelMark(level / 7, name, (level, :level), nothing) for (name, level) in zip(("low", "top"), cumsum(steps))]
+const LEVEL_MARKS = FixedList{LevelMark{Float64}}(read_levels([1, 5]))
 get_level_mark(place::Int) = LEVEL_MARKS[place]
 
 function add_rounded(count::Int)
