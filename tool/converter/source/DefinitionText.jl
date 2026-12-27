@@ -477,7 +477,7 @@ function write_method!(c::Conversion, form::Expr, thing)
         write_line!(c, string("function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
         head_place = length(c.lines)
         append!(c.lines, indent_lines(start))
-        foreach(name -> name_keyword_list!(c, body, name), find_keyword_lists(signature))
+        foreach(name -> body = name_keyword_list!(c, body, name), find_keyword_lists(signature))
         write_early_names!(c)
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
         is_test = thing !== nothing && haskey(c.names.tests, thing)
@@ -548,6 +548,8 @@ A keyword such as `options...` stands only behind a `;` in Giulia, and not in a 
 other use, the method starts with a tuple with names that has the keywords. A loop over `options`
 in Julia gives pairs, and one over a tuple with names gives values. So a loop, or a call that gets
 `options` as one value, takes a value of the support type `KeywordPairs`, which gives the pairs.
+When the method also gives `options...` to a call, this call takes the tuple with names, under a name of its own.
+The result is the body with this name.
 """
 function name_keyword_list!(c::Conversion, body, name::Symbol)
     is_direct(x) = get_head(x) === :parameters && Expr(:..., name) in x.args
@@ -565,14 +567,27 @@ function name_keyword_list!(c::Conversion, body, name::Symbol)
         return :other in uses ? :other : :tuple in uses ? :tuple : :direct in uses ? :direct : :none
     end
     use = find_use(body, false)
-    has_pairs = use === :other && has_support(c, "list_keywords") && !has_part(is_direct, body)
+    has_pairs = use === :other && has_support(c, "list_keywords")
     use === :other && !has_pairs && add_reason!(c, :keyword_splat)
-    if use === :tuple || has_pairs
-        text = string("(; ", c.locals[name], "...)")
-        c.locals[name] = make_temporary!(c)
-        write_line!(c, string("    ", c.locals[name], " = ", has_pairs ? string("list_keywords(", text, ")") : text))
+    use === :tuple || has_pairs || return body
+    text = string("(; ", c.locals[name], "...)")
+    if has_pairs && has_part(is_direct, body)
+        tuple_name = find_free_name(name, body, (name,))
+        c.locals[tuple_name] = make_temporary!(c)
+        write_line!(c, string("    ", c.locals[tuple_name], " = ", text))
+        text = c.locals[tuple_name]
+        body = replace_keyword_list(body, name, tuple_name)
     end
-    return nothing
+    c.locals[name] = make_temporary!(c)
+    write_line!(c, string("    ", c.locals[name], " = ", has_pairs ? string("list_keywords(", text, ")") : text))
+    return body
+end
+
+"The code `x` with `new_name...` in place of `name...` behind each `;`. A part without it stays the same object, because the converter keeps facts about it."
+function replace_keyword_list(x, name::Symbol, new_name::Symbol)
+    x isa Expr && !(x.head in (:quote, :inert)) || return x
+    parts = Any[x.head === :parameters && part == Expr(:..., name) ? Expr(:..., new_name) : replace_keyword_list(part, name, new_name) for part in x.args]
+    return all(place -> parts[place] === x.args[place], eachindex(parts)) ? x : Expr(x.head, parts...)
 end
 
 """

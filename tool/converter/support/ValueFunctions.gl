@@ -188,29 +188,93 @@ function write_open_value(io::A, letter::Char)::Int where {A}
     return write(io, string(letter))
 end
 
+function write_open_value(io::A, bytes::L)::Int where {A, L<:AbstractVector{UInt8}}
+    return write(io, collect(bytes))
+end
+
+function write_open_value(io::A, number::Int32)::Int where {A}
+    bytes = UInt8[]
+    add_number_bytes!(bytes, reinterpret(UInt32, number))
+    return write(io, bytes)
+end
+
+function write_open_value(io::A, numbers::Vector{Float32})::Int where {A}
+    bytes = UInt8[]
+    for number in numbers
+        add_number_bytes!(bytes, reinterpret(UInt32, number))
+    end
+    return write(io, bytes)
+end
+
+# The four bytes of a number, the lowest one first, as the memory of the processor has them.
+function add_number_bytes!(bytes::Vector{UInt8}, number::UInt32)::Nothing
+    rest = number
+    for place in 1:4
+        push!(bytes, UInt8(rest & UInt32(255)))
+        rest = rest >> 8
+    end
+    return nothing
+end
+
 # `Bool(value)`. The result type converts a number, and only 0 and 1 have a value of `Bool`.
 function convert_to_bool(value)::Bool
     return value
 end
 
-# `round(value; digits = digits)`, which rounds the product with a power of 10. A value that is too large for the product stays as it is.
+# `round(value; digits = digits)`, which rounds the product with a power of 10. When this power has no number, the product uses its root two times.
 function round_to_digits(number::Float64, digits::Int)::Float64
     if digits < 0
         step = 10.0 ^ (-digits)
-        if step == Inf
+        rounded = round(number / step) * step
+        if rounded - rounded == 0.0
+            return rounded
+        elseif number > 0.0
             return 0.0
+        elseif number < 0.0
+            return -0.0
         end
-        return round(number / step) * step
+        return number
     end
     factor = 10.0 ^ digits
     if factor == Inf
-        return number
+        root = 10.0 ^ (digits / 2)
+        rounded = round((number * root) * root) / root / root
+    else
+        rounded = round(number * factor) / factor
     end
-    rounded = round(number * factor) / factor
     if rounded - rounded == 0.0
         return rounded
     end
     return number
+end
+
+# `round(value; sigdigits = digits)`: the first digit that is not 0 counts as the first one.
+function round_to_significant_digits(number::Float64, digits::Int)::Float64
+    if number == 0.0
+        return round_to_digits(number, digits)
+    end
+    return round_to_digits(number, digits - 1 - floor(Int, log10(abs(number))))
+end
+
+# `tryparse(Bool, text)`: the words `true` and `false`, and the numbers 1 and 0.
+function tryparse_truth(text::A)::Union{Nothing,Bool} where {A<:AbstractString}
+    whole = String(text)
+    if whole == ""
+        return nothing
+    elseif isdigit(whole[1])
+        number = tryparse(UInt8, whole)
+        if number === nothing || number > UInt8(1)
+            return nothing
+        end
+        return number == UInt8(1)
+    end
+    word = strip(whole)
+    if word == "true"
+        return true
+    elseif word == "false"
+        return false
+    end
+    return nothing
 end
 
 # `~bits`: each bit of the number has the other value.
@@ -250,10 +314,11 @@ end
 
 # The values behind the `;` of a call when only the run knows their names: a list of pairs or of tuples with two parts, or a dictionary. A
 # name keeps its first place, and its last value wins, as in Julia.
+function make_named_values(values::N) where {N<:NamedTuple}
+    return values
+end
+
 function make_named_values(list)::NamedTuple
-    if list isa NamedTuple
-        return list
-    end
     names = Symbol[]
     values = Any[]
     for item in list
@@ -348,6 +413,16 @@ end
 # A call with a point throws it for two lists with different counts.
 struct DimensionMismatch <: Exception
     msg::AbstractString
+end
+
+# The error of a name without a value.
+struct UndefVarError <: Exception
+    var::Symbol
+end
+
+# A default value of a constructor can read a type parameter of the struct. When the constructor has no value for it, Julia throws this error.
+function read_unknown_name(name::Symbol)::Any
+    throw(UndefVarError(name))
 end
 
 # The difference is 0, and it is no number for an infinite one.

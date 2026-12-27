@@ -431,7 +431,7 @@ function test_forms()
     end
     @testset "tuples with names from a macro, and a function that gives one value" begin
         @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && SampleProgram.make_no_corner(true) === SampleProgram.make_no_corner(false) === (;)
-        @test SampleProgram.list_answers([1, 2]) == Any[false, false]
+        @test SampleProgram.list_answers([1, 2]) == Any[false, false] && SampleProgram.list_fixed_answers(["a", 2]) == Any[Any["a"], Any[2], Any[nothing]]
         @test SampleProgram.list_sign_names() == ["square!", "star!"]
     end
     @testset "a method that gives its arguments to a function of the language" begin
@@ -490,6 +490,8 @@ function test_forms()
         @test_throws DimensionMismatch SampleProgram.add_shared_products(Float32[1, 2], Float32[3])
         @test SampleProgram.sum_middle([1, 2, 3, 4]) == 36 && SampleProgram.get_checked_item([4, 5], 2) == 5 && SampleProgram.get_sample_folder() == "sample"
         @test_throws BoundsError SampleProgram.get_checked_item([4, 5], 3)
+        @test SampleProgram.write_number_file(["aé", ""], Float32[1, -2]) == UInt8[3, 0, 0, 0, 0x61, 0xc3, 0xa9, 0, 0, 0, 0, 0, 0, 0x80, 0x3f, 0, 0, 0, 0xc0]
+        @test SampleProgram.write_number_file(String[], Float32[]) == UInt8[]
         @test SampleProgram.get_kind_name(Val(:dark)) == "kind dark" && SampleProgram.get_kind_name(Val(3)) == "kind 3" && SampleProgram.has_ticket_field(:seat) && !SampleProgram.has_ticket_field(:color)
         @test SampleProgram.take_three_bytes("aé") === (Int8(97), Int8(-61), Int8(-87)) && SampleProgram.take_three_bytes("") === (Int8(0), Int8(0), Int8(0))
         @test SampleProgram.count_marked_texts(["ab", "ba b", "a"], "a") == (2, 2, 3, 1)
@@ -522,6 +524,7 @@ function test_forms()
         @test SampleProgram.draw_title("a") == "a 20 black" && SampleProgram.draw_title("a"; color = "red", size = 3) == "a 3 red"
         @test SampleProgram.draw_known("a"; color = "red") == "a 1 red" && SampleProgram.draw_known("a"; size = 7) == "a 7 black"
         @test SampleProgram.draw_later("a"; size = 5)() == "a 5 black"
+        @test SampleProgram.draw_counted("a"; size = 7, color = "red") == "a 7 1" && SampleProgram.draw_counted("a") == "a 12 0"
         @test SampleProgram.name_options(; width = 3) === (kind = "title", width = 3)
     end
     @testset "local functions and closures" begin
@@ -716,6 +719,10 @@ function test_forms()
         @test_throws BoundsError SampleProgram.take_names(["near", "far"], [1, 3])
         @test SampleProgram.change_names(["near", "far", "nearest"], [3, 1], name -> string(name, "!")) == ["near!", "far", "nearest!"]
         @test SampleProgram.round_number(2.346; digits = 2) == 2.35 && SampleProgram.round_number(2.346) == 2.3
+        @test SampleProgram.round_to_places(1234.5) == 1230.0 && SampleProgram.round_to_places(-0.0012345) == -0.00123 && SampleProgram.round_to_places(0.0) == 0.0
+        @test SampleProgram.read_truth("true") === true && SampleProgram.read_truth(" false") === false && SampleProgram.read_truth("1") === true && SampleProgram.read_truth("yes") === nothing
+        @test SampleProgram.find_home_path(" ~/a ") == string(homedir(), "/a") && SampleProgram.find_home_path("/b") == "/b"
+        @test SampleProgram.describe_error_number(2) == "No such file or directory" && startswith(SampleProgram.make_free_path("/tmp"), "/tmp/")
     end
     @testset "own methods of a conversion, and a dictionary of pairs" begin
         @test SampleProgram.make_label("ab").size == 2 && SampleProgram.make_label("ab").text == "ab"
@@ -749,6 +756,10 @@ function test_forms()
         @test list_parts(make_paper(:Sheet, (:ab,), :color => :green)) == ("ab", 3, :green, String[]) && list_parts(make_paper(:Sheet, (:ab, 6), :color => :green)) == ("ab", 6, :green, String[])
         @test list_parts(make_paper(:Sheet, (), :size => 4)) == ("empty", 4, :none, String[])
         @test_throws UndefKeywordError make_paper(:Sheet, ("ab",), :width => 5)
+        # The default value of a constructor without the type in braces reads this type, and it has no value there.
+        @test SampleProgram.Parcel(2; text = "b").text == "b" && make_paper(:Parcel, (3,), :text => "c").weight == 3
+        @test_throws UndefVarError SampleProgram.Parcel(2)
+        @test_throws UndefVarError make_paper(:Parcel, (2,))
         @test_throws TypeError make_paper(:Sheet, ("ab",), :color => "red", :lines => String[])
         # The names of a call come from a dictionary, from a list of pairs or from a tuple with names. The last value of a name wins.
         wide = SampleProgram.make_wide_paper(SampleProgram.Sheet, "ab", Dict{Symbol, Any}(:lines => ["x"]))
