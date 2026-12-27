@@ -1472,7 +1472,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             end
             @test startswith(text, "The last output of the server of Giulia:\nxxx") && endswith(text, "xxx a fault\n\n") && length(text) < 4000
             write(command, "#!/bin/sh\necho 'no store'\n")
-            @test !run_giulia_server(_ -> error("never"), command, joinpath(folder, "other"))
+            @test !run_giulia_server(_ -> error("never"), command, store)
         end
         # A request with a fault of the server is asked again in halves, so one constant can not stop the others.
         mktempdir() do folder
