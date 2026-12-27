@@ -7,7 +7,7 @@ gives the same groups for a line without a line end.
 """
 module LinePatterns
 
-export LineMatch, has_link_mark, is_character_reference, is_plain_name, match_admonition, match_code_fence, match_flowchart, match_keyword, match_list_item, match_message,
+export LineMatch, has_link_mark, is_character_reference, is_plain_name, match_admonition, match_code_fence, match_flowchart, match_first_word, match_list_item, match_message,
     match_note, match_numbered_item, match_participant, match_pie, match_rst_bullet, match_rst_field, match_rst_number, match_title, replace_line_breaks
 
 "The groups of a line that a pattern takes, each as a text. A group that takes no part of the line is `nothing`."
@@ -203,7 +203,7 @@ function match_rst_field(line::AbstractString)
 end
 
 "`^(\\w+)(?:\\s+(.*))?\$`"
-function match_keyword(line::AbstractString)
+function match_first_word(line::AbstractString)
     letters = read_letters(line)
     place = skip_letters(is_word_letter, letters, 1)
     if place == 1
@@ -218,15 +218,15 @@ end
 
 "`^participant\\s+(\\w+)(?:\\s+as\\s+(.+))?\$`, for a line with no space at its end, as the parser of Mermaid gives each line."
 function match_participant(line::AbstractString)
-    found = match_keyword(line)
+    found = match_first_word(line)
     if found === nothing || found[1] != "participant" || found[2] === nothing
         return nothing
     end
-    named = match_keyword(found[2]::String)
+    named = match_first_word(found[2]::String)
     if named === nothing || named[2] === nothing
         return named
     end
-    label = match_keyword(named[2]::String)
+    label = match_first_word(named[2]::String)
     if label === nothing || label[1] != "as" || label[2] === nothing || isempty(label[2]::String)
         return nothing
     end
@@ -288,7 +288,7 @@ end
 
 "`^flowchart\\s+(TD|TB|BT|LR|RL)\$`"
 function match_flowchart(line::AbstractString)
-    found = match_keyword(line)
+    found = match_first_word(line)
     is_flowchart = found !== nothing && found[1] == "flowchart" && found[2] in ("TD", "TB", "BT", "LR", "RL")
     return is_flowchart ? LineMatch(Any[found[2]]) : nothing
 end

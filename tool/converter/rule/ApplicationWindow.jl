@@ -9,7 +9,7 @@ computer changes the settings. The assistant and the server are off.
 module ApplicationWindow
 
 using ProjecturedKernel.BackendModule: Backend, quit_backend!, wait_for_input
-using ProjecturedKernel.CellModule: AbstractCell
+using ProjecturedKernel.CellModule: AbstractCell, RecordedCellFaultException, set_cell_computation!
 using ProjecturedKernel.EditorModule: Editor, run_measured_frame!
 using ProjecturedKernel.EventModule: Event
 using ProjecturedKernel.FaultModule: get_fault_records
@@ -17,6 +17,7 @@ using ProjecturedKernel.OperationModule: evaluate_operation
 using ProjecturedPlatform.ApplicationModule: DrawnText, WorkloadClick, WorkloadKey, WorkloadStep, WorkloadTyping, _is_window_busy, _make_application_editor,
     _make_file_edit_steps, _make_file_open_steps, _make_tool_target, find_workload_inputs, make_application_settings
 using ProjecturedPlatform.DisplayModule: WorkloadBackend, make_workload_file, send_workload_inputs!
+using ProjecturedPlatform.FileFormatModule: find_open_file_document
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsLine, GraphicsPointerShape, GraphicsRect, GraphicsText, GraphicsViewport
 using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
 using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure
@@ -162,13 +163,23 @@ end
 "The most frames that the window gets for one step."
 const STEP_FRAME_LIMIT = 400
 
+"Whether the picture has a part that a file still fills, or a part that failed when this function read it. The editor shows a mark in the place of such a part in its next frame."
+function has_unfinished_part(editor::Editor)
+    try
+        return any(text -> endswith(text, " reading"), describe_picture(editor))
+    catch exception
+        exception isa RecordedCellFaultException || rethrow()
+        return true
+    end
+end
+
 "Run frames until the window has no more work. The result is the number of the last frame."
 function run_until_quiet!(editor::Editor, number::Int)
     for count in 1:STEP_FRAME_LIMIT
         number += 1
         run_numbered_frame!(editor, number)
         yield()
-        if any(text -> endswith(text, " reading"), describe_picture(editor))
+        if has_unfinished_part(editor)
             sleep(0.01)
         elseif count > 2 && !_is_window_busy(editor)
             return number
@@ -292,6 +303,24 @@ function compute_example_formula()
     evaluate_operation(editor, ComputeFormulasOperation(FormulaEnvironment([formula])))
     quit_backend!(editor.backend)
     return string(formula.result)
+end
+
+"Open the tab of the file `a.json`, make one text of the file fail, and describe the picture. The other parts of the window must stay."
+function run_failing_part()
+    root = write_example_folder()
+    editor = open_application_window(root)
+    number = run_until_quiet!(editor, 0)
+    for step in _make_file_open_steps("a.json", "one")
+        number, inputs = find_step_inputs!(editor, step, number)
+        send_workload_inputs!(editor.backend, inputs)
+        number = run_until_quiet!(editor, number)
+    end
+    object = find_open_file_document(joinpath(root, "a.json"); editor).content.content
+    set_cell_computation!(getfield(object.entries[1].value, :value), () -> error("this part fails"))
+    run_until_quiet!(editor, number)
+    texts = describe_picture(editor)
+    quit_backend!(editor.backend)
+    return texts
 end
 
 "The start of the program. It writes the texts of the window after its start, one on each line."

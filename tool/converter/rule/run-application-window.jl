@@ -14,6 +14,8 @@ for name in ApplicationWindow.GESTURE_NAMES
 end
 println("the answer to code: ", ApplicationWindow.has_code_answer(ApplicationWindow.run_gesture("run code")))
 println("the value of a formula: ", ApplicationWindow.compute_example_formula())
+println("the number of the part that fails: ", ApplicationWindow.compute_text_number(ApplicationWindow.run_failing_part()))
+ProjecturedPlatform.TextModule.make_text_block("the text of a page whose Markdown text can not be read")
 for format in ApplicationWindow.FILE_FORMATS
     println("the number of the file ", format, ": ", ApplicationWindow.compute_text_number(ApplicationWindow.run_file_gesture(format)))
 end

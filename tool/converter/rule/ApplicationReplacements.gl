@@ -783,7 +783,7 @@ function _ends_with_semicolon(code::AbstractString)
     return endswith(rstrip(code), ";")
 end
 
-# replaces ProjecturedKernel.OperationModule.evaluate_operation(editor, operation::ComputeFormulasOperation) hash 0000000000000000
+# replaces ProjecturedKernel.OperationModule.evaluate_operation(editor, operation::ComputeFormulasOperation) hash 568f1b53a4dbdaee
 # The program has no compiler for the code of a formula. The value of each formula says so, and no task computes it.
 function evaluate_operation(editor, operation::ComputeFormulasOperation)
     env = operation.environment
@@ -796,7 +796,7 @@ function evaluate_operation(editor, operation::ComputeFormulasOperation)
     return nothing
 end
 
-# replaces ProjecturedFormula.FormulaModule.wire_result!(formula::FormulaFormula, env::FormulaEnvironment) hash 0000000000000000
+# replaces ProjecturedFormula.FormulaModule.wire_result!(formula::FormulaFormula, env::FormulaEnvironment) hash 72e63fa1c8fe5055
 # The program has no compiler for the code of a formula.
 function wire_result!(formula::FormulaFormula, env::FormulaEnvironment)
     set_cell_computation!(getfield(formula, :current_value), (() -> FormulaError("This part is not available yet: this program can not compute formulas.")))

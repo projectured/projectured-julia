@@ -41,6 +41,9 @@ test_gesture_close_with_a_key() = @test ApplicationWindow.compute_text_number(Ap
 test_gesture_run_code() = @test ApplicationWindow.has_code_answer(ApplicationWindow.run_gesture("run code"))
 test_example_formula() = @test ApplicationWindow.compute_example_formula() in ("2", "This part is not available yet: this program can not compute formulas.")
 
+# One text of the file fails. The window shows a mark in its place and all other parts.
+test_failing_part() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_failing_part()) == 458724005
+
 # One test for the file of each format. Its number also stands for the saved file.
 test_file_text() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_file_gesture("text")) == 733893005
 test_file_yaml() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_file_gesture("YAML")) == 83567653

@@ -1,6 +1,6 @@
 # The replacements of the domains with a format of files. documentation/guide/converter-guide.md says how to write one.
 
-# replaces ProjecturedYAML.YamlModule._format_yaml_path(documents) hash 0000000000000000
+# replaces ProjecturedYAML.YamlModule._format_yaml_path(documents) hash e852408be0fc03f9
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
 function _format_yaml_path(documents)
     text = ""
@@ -37,7 +37,7 @@ function _format_yaml_path(documents)
     end
 end
 
-# replaces ProjecturedXML.XmlModule._unescape(s) hash 0000000000000000
+# replaces ProjecturedXML.XmlModule._unescape(s) hash 447c628875858f83
 # Giulia has no regular expression. A part from `&` to the next `;` is a reference when it has one of the five names, or a number with `#`.
 function _unescape(s)
     text = String(s)
@@ -61,10 +61,9 @@ function _unescape(s)
             place = start + 1
         end
     end
-    error("a loop without an end ended")
 end
 
-# replaces ProjecturedMarkdown.MarkdownModule._list_marker(line::AbstractString) hash 0000000000000000
+# replaces ProjecturedMarkdown.MarkdownModule._list_marker(line::AbstractString) hash 4d1d14d006cf1508
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
 function _list_marker(line::AbstractString)
     found = match_list_item(line)
@@ -78,13 +77,13 @@ function _list_marker(line::AbstractString)
     return nothing
 end
 
-# replaces ProjecturedMarkdown.MarkdownModule._match_admonition(line::AbstractString) hash 0000000000000000
+# replaces ProjecturedMarkdown.MarkdownModule._match_admonition(line::AbstractString) hash 8f78083e1eae522d
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
 function _match_admonition(line::AbstractString)
     return match_admonition(line)
 end
 
-# replaces ProjecturedMarkdown.MarkdownModule._make_admonition_quote(m::RegexMatch, body::Vector{String}) hash 0000000000000000
+# replaces ProjecturedMarkdown.MarkdownModule._make_admonition_quote(m::RegexMatch, body::Vector{String}) hash 19a49d0bb52ca4a2
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
 function _make_admonition_quote(m::LineMatch, body::Vector{String})
     if (m.captures[2] === nothing)
@@ -97,7 +96,7 @@ function _make_admonition_quote(m::LineMatch, body::Vector{String})
     return MarkdownQuote(elements)
 end
 
-# replaces ProjecturedMarkdown.MarkdownModule._parse_blocks(lines::Vector{String}) hash 0000000000000000
+# replaces ProjecturedMarkdown.MarkdownModule._parse_blocks(lines::Vector{String}) hash 8312f2acd44571d1
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
 function _parse_blocks_MarkdownModule(lines::Vector{String})
     blocks = MarkdownDocument[]
@@ -168,14 +167,9 @@ function _parse_blocks_MarkdownModule(lines::Vector{String})
         if (lm !== nothing)
             ordered = lm.ordered
             items = MarkdownListItem[]
-            while true
-                if (i <= n)
-                    cur = _list_marker(lines[i])
-                    temporary_1 = ((cur !== nothing) && (cur.ordered == ordered))
-                else
-                    temporary_1 = false
-                end
-                if !temporary_1
+            while (i <= n)
+                cur = _list_marker(lines[i])
+                if ((cur === nothing) || (cur.ordered != ordered))
                     break
                 end
                 item_lines = String[strip(cur.text)]
@@ -205,27 +199,27 @@ function _parse_blocks_MarkdownModule(lines::Vector{String})
     return blocks
 end
 
-# replaces ProjecturedRST.RstModule._bullet_match(line::AbstractString) hash 0000000000000000
+# replaces ProjecturedRST.RstModule._bullet_match(line::AbstractString) hash 813ab5b4338dbd1c
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
 function _bullet_match(line::AbstractString)
     return match_rst_bullet(line)
 end
 
-# replaces ProjecturedRST.RstModule._enum_match(line::AbstractString) hash 0000000000000000
+# replaces ProjecturedRST.RstModule._enum_match(line::AbstractString) hash 3bb259b8ea993f52
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
 function _enum_match(line::AbstractString)
     return match_rst_number(line)
 end
 
-# replaces ProjecturedRST.RstModule._field_match(line::AbstractString) hash 0000000000000000
+# replaces ProjecturedRST.RstModule._field_match(line::AbstractString) hash bc671bad2f6391c8
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
 function _field_match(line::AbstractString)
     return match_rst_field(line)
 end
 
-# replaces ProjecturedMermaid.MermaidModule.parse_mermaid(text::AbstractString) hash 0000000000000000
+# replaces ProjecturedMermaid.MermaidModule.parse_mermaid(text::AbstractString) hash ed54c126f83df130
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
-function parse_mermaid(text::AbstractString)
+function parse_mermaid(text::AbstractString)::Union{MermaidFlowchart{ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any}},MermaidPieChart{ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any}},MermaidSequenceDiagram{ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any}},MermaidStateDiagram{ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any}}}
     lines = _get_mermaid_lines(text)
     if isempty(lines)
         error("Mermaid: the text holds no diagram")
@@ -250,19 +244,19 @@ function parse_mermaid(text::AbstractString)
     error("a call that never gives a value gave one")
 end
 
-# replaces ProjecturedMermaid.MermaidModule._read_mermaid_text(text::AbstractString) hash 0000000000000000
+# replaces ProjecturedMermaid.MermaidModule._read_mermaid_text(text::AbstractString) hash 3d0b63ee2171e7ad
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
 function _read_mermaid_text(text::AbstractString)
     return replace_line_breaks(text)
 end
 
-# replaces ProjecturedMermaid.MermaidModule._is_mermaid_link_text_quoted(text::AbstractString) hash 0000000000000000
+# replaces ProjecturedMermaid.MermaidModule._is_mermaid_link_text_quoted(text::AbstractString) hash 17fe950e5fe9db26
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
 function _is_mermaid_link_text_quoted(text::AbstractString)
     return has_link_mark(text)
 end
 
-# replaces ProjecturedMermaid.MermaidModule._parse_mermaid_sequence_diagram(lines) hash 0000000000000000
+# replaces ProjecturedMermaid.MermaidModule._parse_mermaid_sequence_diagram(lines) hash 3780f7f854f6b033
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
 function _parse_mermaid_sequence_diagram(lines)
     root = Any[]
@@ -311,7 +305,7 @@ function _parse_mermaid_sequence_diagram(lines)
             push!(statements(), MermaidParticipant((found[1]::String), _read_mermaid_text(something(found[2], "")::String)))
             continue
         end
-        found = match_keyword(line)
+        found = match_first_word(line)
         if (found === nothing)
             keyword = ""
         else
@@ -354,7 +348,7 @@ function _parse_mermaid_sequence_diagram(lines)
     return MermaidSequenceDiagram(root)
 end
 
-# replaces ProjecturedResearch.ResearchModule._make_research_row!(slots, embedded, outline, item::ResearchItem, study, prefix, place; folded::Bool = false, shows_date::Bool = false) hash 0000000000000000
+# replaces ProjecturedResearch.ResearchModule._make_research_row!(slots, embedded, outline, item::ResearchItem, study, prefix, place; folded::Bool = false, shows_date::Bool = false) hash 1ec19e2c77ab83ef
 # Giulia has no regular expression. The pattern has the words at the start of the text.
 function _make_research_row!(slots, embedded, outline, item::ResearchItem, study, prefix, place; folded::Bool = false, shows_date::Bool = false)
     body_place = vcat(place, Any[_make_field_step_ResearchModule("content")], _get_child_steps_ResearchModule(2), Any[_make_field_step_ResearchModule("child")])
@@ -546,10 +540,10 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
     return make_outline_row(outline; facts = make_outline_facts(outline, lines), body = body, menu = menu, revealed = revealed, title = item.id, compute_menu = compute_menu, keys = keys)
 end
 
-# replaces ProjecturedSequenceChart.SequenceChartModule.get_timeline_coordinates(times, ordinals, mode::Symbol; focus = nothing, minimum::Real = 0.1) hash 0000000000000000
+# replaces ProjecturedSequenceChart.SequenceChartModule.get_timeline_coordinates(times, ordinals, mode::Symbol; focus = nothing, minimum::Real = 0.1) hash ecd0325757f77498
 # Giulia has no `pi`. The number is `pi / 2`.
 function get_timeline_coordinates(times, ordinals, mode::Symbol; focus = nothing, minimum::Real = 0.1)
-    n = length(times)
+    n = length(times)::Int
     out = Vector{Float64}(undef, n)
     if (n == 0)
         return out
@@ -601,7 +595,7 @@ function get_timeline_coordinates(times, ordinals, mode::Symbol; focus = nothing
     return out
 end
 
-# replaces ProjecturedSequenceChart.SequenceChartModule._span_insert!(spans, lo::Int, hi::Int) hash 0000000000000000
+# replaces ProjecturedSequenceChart.SequenceChartModule._span_insert!(spans, lo::Int, hi::Int) hash 815989ac938c9086
 # Giulia has no `copyto!` of a list.
 function _span_insert!(spans, lo::Int, hi::Int)
     merged_lo = lo
@@ -609,10 +603,10 @@ function _span_insert!(spans, lo::Int, hi::Int)
     keep = Tuple{Int,Int}[]
     for (a, b) in spans
         if ((b < merged_lo) || (a > merged_hi))
-            push!(keep, (a, b))
+            push!(keep, (a::Int, b::Int))
         else
-            merged_lo = min(merged_lo, a)
-            merged_hi = max(merged_hi, b)
+            merged_lo = min(merged_lo, a::Int)
+            merged_hi = max(merged_hi, b::Int)
         end
     end
     push!(keep, (merged_lo, merged_hi))
@@ -623,7 +617,7 @@ function _span_insert!(spans, lo::Int, hi::Int)
     return spans
 end
 
-# replaces ProjecturedSequenceChart.SequenceChartModule._body_elements!(out, g, drawn) hash 0000000000000000
+# replaces ProjecturedSequenceChart.SequenceChartModule._body_elements!(out, g, drawn) hash 63475c42659e8eff
 # Giulia has no `splice!`. The fills go behind the first `at` elements.
 function _body_elements!(out, g, drawn)
     _zero_time_elements!(out, g)
