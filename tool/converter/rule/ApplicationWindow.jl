@@ -15,11 +15,16 @@ using ProjecturedKernel.EventModule: Event
 using ProjecturedKernel.FaultModule: get_fault_records
 using ProjecturedPlatform.ApplicationModule: DrawnText, WorkloadClick, WorkloadKey, WorkloadStep, WorkloadTyping, _is_window_busy, _make_application_editor,
     _make_file_edit_steps, _make_file_open_steps, _make_tool_target, find_workload_inputs, make_application_settings
-using ProjecturedPlatform.DisplayModule: WorkloadBackend, send_workload_inputs!
+using ProjecturedPlatform.DisplayModule: WorkloadBackend, make_workload_file, send_workload_inputs!
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsLine, GraphicsPointerShape, GraphicsRect, GraphicsText, GraphicsViewport
 using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure
 using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources
 using SimpleDirectMediaLayer.LibSDL2
+using ProjecturedBook.BookModule: BookDocument
+using ProjecturedChart.ChartModule: Chart
+using ProjecturedGraph.GraphModule: GraphGraph
+using ProjecturedResearch.ResearchModule: ResearchQuestion
+using ProjecturedWorkflow.WorkflowModule: WorkflowStep
 
 "The text of the JSON file that the window shows."
 const JSON_TEXT = "{\"name\": \"one\", \"values\": [1, 2.5, true, null]}\n"
@@ -99,6 +104,43 @@ const GESTURE_NAMES = ["menu Gestures", "menu Command palette", "menu Documents"
     "Evaluator", "Message log", "Gesture log", "Fault log", "Frame statistics", "Frame times", "Selection", "Appearance", "Settings", "name a buffer",
     "type in the palette", "close with a key"]
 
+"The text of the file that `run_file_workload` opens for a document of `type`, which Julia writes into the program."
+macro workload_text(type)
+    return make_workload_file(Core.eval(__module__, type)).text::String
+end
+
+"A file of a format, for a gesture: its name, its text, and a text that the window draws for it."
+struct ExampleFile
+    name::String
+    text::String
+    shown::String
+end
+
+"The formats whose file has a gesture, which opens it, types a key, saves it, undoes the key and opens a new tab. JSON has the gesture `edit a.json`."
+const FILE_FORMATS = ["text", "YAML", "XML", "Markdown", "RST", "SQL", "Math", "Mermaid", "book", "chart", "graph", "workflow", "research"]
+
+"The file of the format `format`."
+function get_example_file(format::String)
+    format == "text" && return ExampleFile("a.txt", "one two three\nfour\n", "four")
+    format == "YAML" && return ExampleFile("a.yaml", "name: Alice\nage: 7\n", "Alice")
+    format == "XML" && return ExampleFile("a.xml", "<person><name>Alice</name></person>\n", "Alice")
+    format == "Markdown" && return ExampleFile("a.md", "# Title\n\nAlice writes a text.\n", "Alice writes a text.")
+    format == "RST" && return ExampleFile("a.rst", "Title\n=====\n\nAlice writes a text.\n", "Alice writes a text.")
+    format == "SQL" && return ExampleFile("a.sql", "SELECT name FROM people;\n", "people")
+    format == "Math" && return ExampleFile("a.math", "a + b", "b")
+    format == "Mermaid" && return ExampleFile("a.mmd", "sequenceDiagram\n    Alice->>Bob: hello\n", "Alice")
+    format == "book" && return ExampleFile("a.pred", @workload_text(BookDocument), "1  Introduction")
+    format == "chart" && return ExampleFile("a.pred", @workload_text(Chart), "Queue delay")
+    format == "graph" && return ExampleFile("a.pred", @workload_text(GraphGraph), "alpha")
+    format == "workflow" && return ExampleFile("a.pred", @workload_text(WorkflowStep), "Survey the literature")
+    format == "research" && return ExampleFile("a.pred", @workload_text(ResearchQuestion), "Which queue capacity keeps the drop rate low?")
+    error(string("there is no file of the format ", format))
+end
+
+"The steps that open `file`, type a key into it, save it, undo the key, open a new tab, look for a kind of document, and close the tab."
+get_file_steps(file::ExampleFile) = WorkloadStep[_make_file_open_steps(file.name, file.shown)..., _make_file_edit_steps(file.shown)...,
+    WorkloadKey(:t; ctrl = true), WorkloadTyping("a"), WorkloadKey(:escape), WorkloadKey(:w; ctrl = true)]
+
 "The steps of the gesture `name`. A name that is no other gesture is the text of a tool."
 function get_gesture_steps(name::String)
     name == "menu Gestures" && return WorkloadStep[get_menu_steps("Help", "Gestures")..., WorkloadKey(:f1)]
@@ -154,11 +196,24 @@ function find_step_inputs!(editor::Editor, step::WorkloadStep, number::Int)
 end
 
 "Open the window and do the gesture `name`. The result has the texts of the picture before the first step and after each step, and a text of its own for a step with no target."
-function run_gesture(name::String)
-    editor = open_application_window(write_example_folder())
+run_gesture(name::String) = run_window_steps(write_example_folder(), get_gesture_steps(name))
+
+"Open the window on a folder with the file of the format `format`, and do the steps of the file. The last text of the result is the saved file."
+function run_file_gesture(format::String)
+    root = write_example_folder()
+    file = get_example_file(format)
+    write(joinpath(root, file.name), file.text)
+    texts = run_window_steps(root, get_file_steps(file))
+    push!(texts, string("saved ", read(joinpath(root, file.name), String)))
+    return texts
+end
+
+"Open the window on the folder `root` and do `steps`. The result has the texts of the picture before the first step and after each step, and a text of its own for a step with no target."
+function run_window_steps(root::String, steps::Vector{WorkloadStep})
+    editor = open_application_window(root)
     number = run_until_quiet!(editor, 0)
     texts = describe_picture(editor)
-    for step in get_gesture_steps(name)
+    for step in steps
         number, inputs = find_step_inputs!(editor, step, number)
         if inputs === nothing
             push!(texts, "a step has no target")
@@ -231,6 +286,12 @@ end
 "The start of the program that does one gesture. Its argument is the name of the gesture, and it writes the texts of the window, one on each line."
 function print_gesture(arguments::Vector{String})
     foreach(text -> println(text), run_gesture(arguments[1]))
+    return 0
+end
+
+"The start of the program that does the steps of a file. Its argument is the name of the format, and it writes the texts of the window and the saved file, one on each line."
+function print_file_gesture(arguments::Vector{String})
+    foreach(text -> println(text), run_file_gesture(arguments[1]))
     return 0
 end
 

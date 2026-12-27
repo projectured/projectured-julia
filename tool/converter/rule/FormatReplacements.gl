@@ -1,0 +1,643 @@
+# The replacements of the domains with a format of files. documentation/guide/converter-guide.md says how to write one.
+
+# replaces ProjecturedYAML.YamlModule._format_yaml_path(documents) hash 0000000000000000
+# Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _format_yaml_path(documents)
+    text = ""
+    for index in 2:length(documents)
+        document = documents[index]
+        owner = findlast(((above) -> (above isa YamlDocument)), documents[(1:(index - 1))])
+        if (owner === nothing)
+            parent = nothing
+        else
+            parent = documents[owner]
+        end
+        if (document isa YamlMappingEntry)
+            key = document.key
+            if is_plain_name(key)
+                if isempty(text)
+                    text = key
+                else
+                    text = string(text, ".", key)
+                end
+            else
+                text = string(text, "[", repr(key), "]")
+            end
+        elseif (parent isa YamlSequence)
+            place = findfirst(((element) -> (element === document)), collect(parent.elements))
+            if !(place === nothing)
+                text = string(text, "[", place, "]")
+            end
+        end
+    end
+    if isempty(text)
+        return "the root"
+    else
+        return text
+    end
+end
+
+# replaces ProjecturedXML.XmlModule._unescape(s) hash 0000000000000000
+# Giulia has no regular expression. A part from `&` to the next `;` is a reference when it has one of the five names, or a number with `#`.
+function _unescape(s)
+    text = String(s)
+    result = ""
+    place = 1
+    while true
+        start = findnext('&', text, place)
+        if start === nothing
+            return string(result, text[place:end])
+        end
+        stop = findnext(';', text, start)
+        if stop === nothing
+            return string(result, text[place:end])
+        end
+        reference = text[start:stop]
+        if is_character_reference(reference)
+            result = string(result, text[place:prevind(text, start)], _unescape_reference(reference))
+            place = stop + 1
+        else
+            result = string(result, text[place:start])
+            place = start + 1
+        end
+    end
+    error("a loop without an end ended")
+end
+
+# replaces ProjecturedMarkdown.MarkdownModule._list_marker(line::AbstractString) hash 0000000000000000
+# Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _list_marker(line::AbstractString)
+    found = match_list_item(line)
+    if found !== nothing
+        return (ordered = false, text = found[1]::String)
+    end
+    found = match_numbered_item(line)
+    if found !== nothing
+        return (ordered = true, text = found[1]::String)
+    end
+    return nothing
+end
+
+# replaces ProjecturedMarkdown.MarkdownModule._match_admonition(line::AbstractString) hash 0000000000000000
+# Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _match_admonition(line::AbstractString)
+    return match_admonition(line)
+end
+
+# replaces ProjecturedMarkdown.MarkdownModule._make_admonition_quote(m::RegexMatch, body::Vector{String}) hash 0000000000000000
+# Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _make_admonition_quote(m::LineMatch, body::Vector{String})
+    if (m.captures[2] === nothing)
+        title = uppercasefirst((m.captures[1]::String))
+    else
+        title = (m.captures[2]::String)
+    end
+    elements = MarkdownDocument[MarkdownParagraph([MarkdownStrong([MarkdownText(title)])])]
+    append!(elements, _parse_blocks_MarkdownModule(body))
+    return MarkdownQuote(elements)
+end
+
+# replaces ProjecturedMarkdown.MarkdownModule._parse_blocks(lines::Vector{String}) hash 0000000000000000
+# Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _parse_blocks_MarkdownModule(lines::Vector{String})
+    blocks = MarkdownDocument[]
+    n = length(lines)
+    i = 1
+    while (i <= n)
+        line = lines[i]
+        if isempty(strip(line))
+            i = (i + 1)
+            continue
+        end
+        if _is_thematic_break(strip(line))
+            push!(blocks, MarkdownThematicBreak())
+            i = (i + 1)
+            continue
+        end
+        m = match_title(line)
+        if (m !== nothing)
+            push!(blocks, MarkdownHeading(length(m.captures[1]::String), _parse_inline_MarkdownModule(m.captures[2]::String)))
+            i = (i + 1)
+            continue
+        end
+        mf = match_code_fence(line)
+        if (mf !== nothing)
+            opening_length = length(mf.captures[1]::String)
+            code_lines = String[]
+            i = (i + 1)
+            while ((i <= n) && !_is_closing_fence(lines[i], opening_length))
+                push!(code_lines, lines[i])
+                i = (i + 1)
+            end
+            if (i <= n)
+                i = (i + 1)
+            end
+            language = String(strip(mf.captures[2]::String))
+            push!(blocks, _make_fenced_block(language, join(code_lines, "\n")))
+            continue
+        end
+        ma = _match_admonition(line)
+        if (ma !== nothing)
+            body, i = _take_indented_lines(lines, (i + 1))
+            push!(blocks, _make_admonition_quote(ma, body))
+            continue
+        end
+        alignments = _match_table_start(lines, i)
+        if (alignments !== nothing)
+            column_count = length(alignments)
+            header = _make_table_row(line, column_count)
+            rows = MarkdownTableRow[]
+            i = (i + 2)
+            while ((i <= n) && (occursin('|', lines[i]) && (!_is_blank(lines[i]) && !_is_block_start(lines[i]))))
+                push!(rows, _make_table_row(lines[i], column_count))
+                i = (i + 1)
+            end
+            push!(blocks, MarkdownTable(alignments, header, rows))
+            continue
+        end
+        if startswith(lstrip(line), ">")
+            q_lines = String[]
+            while ((i <= n) && startswith(lstrip(lines[i]), ">"))
+                push!(q_lines, String(chopprefix(chopprefix(lstrip(lines[i]), ">"), " ")))
+                i = (i + 1)
+            end
+            push!(blocks, MarkdownQuote(_parse_blocks_MarkdownModule(q_lines)))
+            continue
+        end
+        lm = _list_marker(line)
+        if (lm !== nothing)
+            ordered = lm.ordered
+            items = MarkdownListItem[]
+            while true
+                if (i <= n)
+                    cur = _list_marker(lines[i])
+                    temporary_1 = ((cur !== nothing) && (cur.ordered == ordered))
+                else
+                    temporary_1 = false
+                end
+                if !temporary_1
+                    break
+                end
+                item_lines = String[strip(cur.text)]
+                i = (i + 1)
+                while ((i <= n) && _is_continuation_line(lines, i))
+                    push!(item_lines, strip(lines[i]))
+                    i = (i + 1)
+                end
+                push!(items, MarkdownListItem([MarkdownParagraph(_parse_inline_MarkdownModule(join(item_lines, " ")))]))
+            end
+            push!(blocks, MarkdownList(ordered, items))
+            continue
+        end
+        if (_get_indent_width(line) >= 4)
+            code_lines, i = _take_indented_lines(lines, i)
+            push!(blocks, MarkdownCodeBlock("", join(code_lines, "\n")))
+            continue
+        end
+        para_lines = String[strip(line)]
+        i = (i + 1)
+        while ((i <= n) && _is_continuation_line(lines, i))
+            push!(para_lines, strip(lines[i]))
+            i = (i + 1)
+        end
+        push!(blocks, MarkdownParagraph(_parse_inline_MarkdownModule(join(para_lines, " "))))
+    end
+    return blocks
+end
+
+# replaces ProjecturedRST.RstModule._bullet_match(line::AbstractString) hash 0000000000000000
+# Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _bullet_match(line::AbstractString)
+    return match_rst_bullet(line)
+end
+
+# replaces ProjecturedRST.RstModule._enum_match(line::AbstractString) hash 0000000000000000
+# Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _enum_match(line::AbstractString)
+    return match_rst_number(line)
+end
+
+# replaces ProjecturedRST.RstModule._field_match(line::AbstractString) hash 0000000000000000
+# Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _field_match(line::AbstractString)
+    return match_rst_field(line)
+end
+
+# replaces ProjecturedMermaid.MermaidModule.parse_mermaid(text::AbstractString) hash 0000000000000000
+# Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
+function parse_mermaid(text::AbstractString)
+    lines = _get_mermaid_lines(text)
+    if isempty(lines)
+        error("Mermaid: the text holds no diagram")
+    end
+    number, header = first(lines)
+    statements = lines[(2:end)]
+    if (header == "sequenceDiagram")
+        return _parse_mermaid_sequence_diagram(statements)
+    end
+    if (header == "stateDiagram-v2")
+        return _parse_mermaid_state_diagram(statements)
+    end
+    found = match_flowchart(header)
+    if !(found === nothing)
+        return _parse_mermaid_flowchart(statements, _MERMAID_DIRECTIONS()[found[1]::String])
+    end
+    found = match_pie(header)
+    if !(found === nothing)
+        return _parse_mermaid_pie_chart(statements; show_data = (found[1] !== nothing), title = something(found[2], ""))
+    end
+    _fail_mermaid_line(number, header, "names no kind of diagram")
+    error("a call that never gives a value gave one")
+end
+
+# replaces ProjecturedMermaid.MermaidModule._read_mermaid_text(text::AbstractString) hash 0000000000000000
+# Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _read_mermaid_text(text::AbstractString)
+    return replace_line_breaks(text)
+end
+
+# replaces ProjecturedMermaid.MermaidModule._is_mermaid_link_text_quoted(text::AbstractString) hash 0000000000000000
+# Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _is_mermaid_link_text_quoted(text::AbstractString)
+    return has_link_mark(text)
+end
+
+# replaces ProjecturedMermaid.MermaidModule._parse_mermaid_sequence_diagram(lines) hash 0000000000000000
+# Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _parse_mermaid_sequence_diagram(lines)
+    root = Any[]
+    frames = Tuple{Symbol,Vector{Tuple{String,Vector{Any}}}}[]
+    function statements()
+        if isempty(frames)
+            return root
+        else
+            return frames[end][2][end][2]
+        end
+    end
+    for (number, line) in lines
+        found = match_message(line)
+        if (found !== nothing)
+            _, style, head = _MERMAID_MESSAGE_ARROWS()[findfirst(((a) -> (a[1] == found[2])), _MERMAID_MESSAGE_ARROWS())]
+            push!(statements(), MermaidMessage((found[1]::String), (found[3]::String), _read_mermaid_text(found[4]::String), style, head))
+            continue
+        end
+        found = match_note(line)
+        if (found !== nothing)
+            if (found[1] == "over")
+                placement = :over
+            else
+                if (found[1] == "left of")
+                    placement = :left
+                else
+                    placement = :right
+                end
+            end
+            if (found[3] === nothing)
+                participants = [(found[2]::String)]
+            else
+                participants = [(found[2]::String), (found[3]::String)]
+            end
+            if (placement !== :over)
+                if (length(participants) == 2)
+                    _fail_mermaid_line(number, line, "puts a note beside two participants")
+                    error("a call that never gives a value gave one")
+                end
+            end
+            push!(statements(), MermaidNote(placement, participants, _read_mermaid_text(found[4]::String)))
+            continue
+        end
+        found = match_participant(line)
+        if (found !== nothing)
+            push!(statements(), MermaidParticipant((found[1]::String), _read_mermaid_text(something(found[2], "")::String)))
+            continue
+        end
+        found = match_keyword(line)
+        if (found === nothing)
+            keyword = ""
+        else
+            keyword = (found[1]::String)
+        end
+        if (found === nothing)
+            text = ""
+        else
+            text = _read_mermaid_text(something(found[2], "")::String)
+        end
+        if (Symbol(keyword) in _MERMAID_FRAME_KINDS())
+            push!(frames, (Symbol(keyword), [(text, Any[])]))
+        elseif (keyword in values(_MERMAID_SECTION_KEYWORDS()))
+            if (isempty(frames) || (get(_MERMAID_SECTION_KEYWORDS(), first(last(frames)), nothing) != keyword))
+                _fail_mermaid_line(number, line, "starts a section outside a frame that has it")
+                error("a call that never gives a value gave one")
+            end
+            push!(frames[end][2], (text, Any[]))
+        elseif ((keyword == "end") && isempty(text))
+            if isempty(frames)
+                _fail_mermaid_line(number, line, "ends no frame")
+                error("a call that never gives a value gave one")
+            end
+            kind, sections = pop!(frames)
+            temporary_3 = statements()
+            temporary_2 = kind
+            temporary_1 = Any[]
+            for (section_text, section_statements) in sections
+                push!(temporary_1, MermaidFrameSection(section_text, section_statements))
+            end
+            push!(temporary_3, MermaidFrame(temporary_2, temporary_1))
+        else
+            _fail_mermaid_line(number, line, "is no statement of a sequence diagram")
+            error("a call that never gives a value gave one")
+        end
+    end
+    if !isempty(frames)
+        error("Mermaid: a frame `$(first(last(frames)))` has no `end`")
+    end
+    return MermaidSequenceDiagram(root)
+end
+
+# replaces ProjecturedResearch.ResearchModule._make_research_row!(slots, embedded, outline, item::ResearchItem, study, prefix, place; folded::Bool = false, shows_date::Bool = false) hash 0000000000000000
+# Giulia has no regular expression. The pattern has the words at the start of the text.
+function _make_research_row!(slots, embedded, outline, item::ResearchItem, study, prefix, place; folded::Bool = false, shows_date::Bool = false)
+    body_place = vcat(place, Any[_make_field_step_ResearchModule("content")], _get_child_steps_ResearchModule(2), Any[_make_field_step_ResearchModule("child")])
+    body_rows = Any[]
+    function next_body_place()
+        return vcat(body_place, _get_child_steps_ResearchModule((length(body_rows) + 1)))
+    end
+    editing = ((study !== nothing) && (!folded && ((study.editing == item.id) && _is_caret_in_item(study, prefix))))
+    if folded
+        fields = Any[]
+    else
+        temporary_1 = Any[]
+        for (field, word, name) in _RESEARCH_TEXT_ROWS()
+            if (hasfield(typeof(item), field) && (editing || _is_filled(item, field)))
+                push!(temporary_1, (field, word, name))
+            end
+        end
+        fields = temporary_1
+    end
+    if folded
+        groups = Pair{String,Vector{Any}}[]
+    else
+        groups = _collect_relation_groups(item, study)
+    end
+    if folded
+        contents = Any[]
+    else
+        temporary_2 = Any[]
+        for field in _RESEARCH_CONTENT_FIELDS()
+            if (hasfield(typeof(item), field) && (getproperty(item, field) !== nothing))
+                push!(temporary_2, field)
+            end
+        end
+        contents = temporary_2
+    end
+    has_link = (!folded && ((item isa ResearchSource) && !isempty(item.link)))
+    if folded
+        elements = Any[]
+    else
+        elements = collect(item.elements)
+    end
+    has_under = (!isempty(fields) || (!isempty(groups) || (!isempty(contents) || (has_link || !isempty(elements)))))
+    revealed = Any[]
+    if (study === nothing)
+        fold = nothing
+    elseif (has_under || folded)
+        if folded
+            temporary_3 = :chevron_right
+        else
+            temporary_3 = :chevron_down
+        end
+        if folded
+            temporary_4 = "Unfold "
+        else
+            temporary_4 = "Fold "
+        end
+        control = make_outline_control(outline, temporary_3, (temporary_4 * item.id), (() -> _make_fold_operation_ResearchModule(study, item)))
+        push!(revealed, control)
+        fold = control
+    else
+        fold = make_outline_spacer(outline)
+    end
+    if (study === nothing)
+        compute_menu = nothing
+    else
+        compute_menu = (() -> _make_research_menu(study, item, folded))
+    end
+    if (compute_menu === nothing)
+        open_menu = (() -> nothing)
+    else
+        open_menu = (() -> make_outline_menu_operation(item.id, compute_menu))
+    end
+    mark = make_outline_mark(outline, _make_research_icon(item), string("The menu of ", item.id), open_menu)
+    id = make_outline_label(outline, item.id, :id_text)
+    temporary_5 = Any[]
+    for part in (fold, mark, id)
+        if (part !== nothing)
+            push!(temporary_5, part)
+        end
+    end
+    first_line = temporary_5
+    when = _make_research_when(outline, item)
+    if shows_date
+        day = Any[make_outline_label(outline, _format_research_day(item.time), :time_text)]
+    else
+        day = Any[]
+    end
+    if has_under
+        lines = filter(!isempty, Any[first_line, when, day])
+    else
+        lines = Any[first_line]
+    end
+    trailing = nothing
+    if !has_under
+        trailing_parts = vcat(when, day)
+        trailing = HorizontalLayout(trailing_parts; gap = outline.item_gap, vertical_align = :center)
+        set_outline_children_paths!(trailing_parts, trailing, FieldReferenceStep("children"))
+    end
+    name_field, placeholder = _get_name_field(item)
+    if (has_research_status(item) && (item.status === :rejected))
+        role = :quiet_text
+    else
+        role = :text
+    end
+    line_place = next_body_place()
+    if (trailing === nothing)
+        push!(body_rows, _make_text_part!(slots, embedded, outline, item, prefix, name_field, line_place; role = role, placeholder = placeholder))
+    else
+        text = _make_text_part!(slots, embedded, outline, item, prefix, name_field, vcat(line_place, _get_child_steps_ResearchModule(1)); role = role, placeholder = placeholder)
+        line_parts = Any[text, trailing]
+        line = FlowLayout(line_parts; horizontal_gap = outline.column_gap, vertical_align = :center)
+        set_outline_children_paths!(line_parts, line, FieldReferenceStep("children"); embedded = embedded)
+        push!(body_rows, line)
+    end
+    if (study === nothing)
+        draft = nothing
+    else
+        draft = study.deciding
+    end
+    if (draft isa ResearchDecisionDraft)
+        if (draft.item === item)
+            push!(body_rows, _make_decision_panel!(slots, embedded, outline, study, draft, next_body_place()))
+        end
+    end
+    for (field, word, name) in fields
+        value_place = vcat(next_body_place(), _get_child_steps_ResearchModule(2), Any[_make_field_step_ResearchModule("child")])
+        value = _make_text_part!(slots, embedded, outline, item, prefix, field, value_place; role = :field_text, line = :field_line, placeholder = name)
+        push!(body_rows, make_outline_field(outline, word, value; embedded = embedded))
+    end
+    if has_link
+        push!(body_rows, make_outline_field(outline, "at", make_outline_label(outline, item.link, :field_text; line = :field_line)))
+    end
+    if editing
+        for name in _collect_link_fields(item)
+            push!(body_rows, make_outline_field(outline, _get_link_word(item, Val(name)), _make_link_editor(outline, study, item, name)))
+        end
+    elseif !isempty(groups)
+        temporary_9 = body_rows
+        temporary_6 = Pair{String,Vector{Any}}[]
+        for (word, linked_items) in groups
+            temporary_8 = word
+            temporary_7 = Any[]
+            for linked in linked_items
+                push!(temporary_7, _make_relation_chip(outline, linked))
+            end
+            push!(temporary_6, (temporary_8 => temporary_7))
+        end
+        push!(temporary_9, make_outline_relations(outline, temporary_6))
+    end
+    for field in contents
+        value = getproperty(item, field)
+        if (value isa ResearchExpectation)
+            push!(body_rows, make_outline_field(outline, "predicts", make_outline_label(outline, (() -> String(chopprefix(describe_research_expectation(value), "expects "))), :field_text; line = :field_line)))
+        elseif (value isa Document)
+            push!(slots, OutlineSlot(vcat(prefix, Any[_make_field_step_ResearchModule(field)]), next_body_place()))
+            push!(embedded, value)
+            push!(body_rows, value)
+        else
+            push!(body_rows, make_outline_label(outline, string(value), :field_text))
+        end
+    end
+    for (index, element) in enumerate(elements)
+        block_place = next_body_place()
+        element_path = vcat(prefix, Any[_make_field_step_ResearchModule("elements"), _make_element_step_ResearchModule(index)])
+        push!(slots, OutlineSlot(element_path, vcat(block_place, get_outline_element_steps())))
+        push!(slots, OutlineSlot(element_path, block_place; whole = true))
+        if (element isa Document)
+            push!(embedded, element)
+        end
+        kind = string(nameof(typeof(element)))
+        control = make_outline_control(outline, :ellipsis, "The menu of the element", (() -> make_outline_menu_operation(kind, (() -> make_element_menu(item, index)))); size = :avatar_size)
+        push!(body_rows, make_outline_element(outline; content = element, menu = control, revealed = Any[control]))
+    end
+    menu = nothing
+    if (study !== nothing)
+        menu = make_outline_control(outline, :ellipsis, string("The menu of ", item.id), open_menu; size = :avatar_size)
+        push!(revealed, menu)
+    end
+    if !isempty(prefix)
+        push!(slots, OutlineSlot(prefix, place; whole = true))
+    end
+    if (study === nothing)
+        keys = GestureBinding[]
+    else
+        keys = _make_research_row_keys(study, item)
+    end
+    body = VerticalLayout(body_rows; child_width = Fill())
+    set_outline_children_paths!(body_rows, body, FieldReferenceStep("children"); embedded = embedded)
+    return make_outline_row(outline; facts = make_outline_facts(outline, lines), body = body, menu = menu, revealed = revealed, title = item.id, compute_menu = compute_menu, keys = keys)
+end
+
+# replaces ProjecturedSequenceChart.SequenceChartModule.get_timeline_coordinates(times, ordinals, mode::Symbol; focus = nothing, minimum::Real = 0.1) hash 0000000000000000
+# Giulia has no `pi`. The number is `pi / 2`.
+function get_timeline_coordinates(times, ordinals, mode::Symbol; focus = nothing, minimum::Real = 0.1)
+    n = length(times)
+    out = Vector{Float64}(undef, n)
+    if (n == 0)
+        return out
+    end
+    c = Float64(minimum)
+    if (mode === :time)
+        t0 = Float64(times[1])
+        for i in 1:n
+            out[i] = (Float64(times[i]) - t0)
+        end
+        return out
+    end
+    if (mode === :ordinal)
+        o0 = get_event_ordinal(ordinals, 1)
+        for i in 1:n
+            out[i] = (get_event_ordinal(ordinals, i) - o0)
+        end
+        return out
+    end
+    if (focus === nothing)
+        f = default_nonlinear_focus(times)
+    else
+        f = Float64(focus)
+    end
+    if !(isfinite(f) && (f > 0))
+        f = 1.0
+    end
+    out[1] = 0.0
+    previous_ordinal = get_event_ordinal(ordinals, 1)
+    for i in 2:n
+        ordinal = get_event_ordinal(ordinals, i)
+        if (ordinal == previous_ordinal)
+            out[i] = out[(i - 1)]
+            continue
+        end
+        if (mode === :step)
+            delta = 1.0
+        else
+            dt = abs((Float64(times[i]) - Float64(times[(i - 1)])))
+            if isfinite(dt)
+                delta = (c + (((1 - c) * atan((dt / f))) / 1.5707963267948966))
+            else
+                delta = 1.0
+            end
+        end
+        out[i] = (out[(i - 1)] + delta)
+        previous_ordinal = ordinal
+    end
+    return out
+end
+
+# replaces ProjecturedSequenceChart.SequenceChartModule._span_insert!(spans, lo::Int, hi::Int) hash 0000000000000000
+# Giulia has no `copyto!` of a list.
+function _span_insert!(spans, lo::Int, hi::Int)
+    merged_lo = lo
+    merged_hi = hi
+    keep = Tuple{Int,Int}[]
+    for (a, b) in spans
+        if ((b < merged_lo) || (a > merged_hi))
+            push!(keep, (a, b))
+        else
+            merged_lo = min(merged_lo, a)
+            merged_hi = max(merged_hi, b)
+        end
+    end
+    push!(keep, (merged_lo, merged_hi))
+    resize!(spans, length(keep))
+    for (index, span) in enumerate(keep)
+        spans[index] = span
+    end
+    return spans
+end
+
+# replaces ProjecturedSequenceChart.SequenceChartModule._body_elements!(out, g, drawn) hash 0000000000000000
+# Giulia has no `splice!`. The fills go behind the first `at` elements.
+function _body_elements!(out, g, drawn)
+    _zero_time_elements!(out, g)
+    _hairline_elements!(out, g)
+    _lane_elements!(out, g)
+    _band_elements!(out, g)
+    at = length(out)
+    fills = Any[]
+    _frame_box_elements!(out, g, drawn, fills)
+    _note_elements!(out, g, drawn)
+    _arrow_elements!(out, g, drawn, fills)
+    _event_elements!(out, g, drawn)
+    for (index, fill) in enumerate(fills)
+        insert!(out, at + index, fill)
+    end
+    return out
+end

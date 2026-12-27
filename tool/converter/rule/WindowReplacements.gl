@@ -271,3 +271,33 @@ function _get_native_window_place(w::WindowDocument, unit_ratio::Float64)::Tuple
     end
     return (Int32(_to_device(w.x, unit_ratio)), Int32(_to_device(w.y, unit_ratio)))
 end
+
+# replaces ProjecturedPlatform.DomainModule.make_insertion_document(::Type{T}) hash 80c751a0a901576e
+# TEMPORARY until Giulia can call a type parameter whose value only the run knows. The Julia text calls `T()`, and `make_from_values` calls the same constructor.
+function make_insertion_document(::Type{T}) where {T}
+    return make_from_values(T, Any[])
+end
+
+# replaces ProjecturedPlatform.DomainModule.insert_document_operation(::Type{I}) hash 58a83a647f7c8ea2
+# TEMPORARY until Giulia can call a type parameter whose value only the run knows. The Julia text calls `I()`, and such a call ends the program.
+function insert_document_operation(::Type{I}) where {I}
+    return make_replace_document_operation(EmptyReference(), set_selection!(make_insertion_document(I), _make_insertion_cursor()))
+end
+
+# replaces ProjecturedPlatform.DomainModule.get_insertion_candidates(kept::InsertionCandidates, root::Type) hash 4c752d13734ed17f
+# The Julia text also computes the candidates again after a change of the loaded code. The types of a program of Giulia do not change while it runs.
+function get_insertion_candidates(kept::InsertionCandidates, root::Type)::Vector{Type}
+    if !haskey(kept.types, root)
+        kept.types[root] = compute_insertion_candidates(root)
+    end
+    return kept.types[root]
+end
+
+# replaces ProjecturedPlatform.SyntaxModule._make_insertion_cancel_operation(p::InsertionToSyntaxLeaf, ins) hash 0b7ad5379d1c9a27
+# TEMPORARY until Giulia can call a type that only the run knows. The Julia text calls the type, and `make_from_values` calls the same constructor.
+function _make_insertion_cancel_operation(p::InsertionToSyntaxLeaf, ins)
+    if p.cancel !== nothing
+        return make_replace_document_operation(EmptyReference(), p.cancel(ins))
+    end
+    return make_replace_document_operation(EmptyReference(), make_from_values(get_nothing_document(typeof(ins)), Any[]))
+end

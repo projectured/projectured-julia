@@ -3,13 +3,22 @@
 
 using Logging
 Logging.disable_logging(Logging.Error)      # the edits of the window write to the log
-import ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON
+import ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON, ProjecturedYAML, ProjecturedXML, ProjecturedMarkdown, ProjecturedRST, ProjecturedSQL, ProjecturedBook, ProjecturedMath,
+    ProjecturedGraph, ProjecturedChart, ProjecturedSequenceChart, ProjecturedMermaid, ProjecturedWorkflow, ProjecturedFormula, ProjecturedJulia, ProjecturedResearch
 
 include(joinpath(@__DIR__, "ApplicationWindow.jl"))
 include(joinpath(@__DIR__, "ApplicationWindowTest.jl"))
 println("the number of the start: ", ApplicationWindow.compute_text_number(ApplicationWindow.run_application_start()))
 for name in ApplicationWindow.GESTURE_NAMES
     println("the number of the gesture ", name, ": ", ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture(name)))
+end
+for format in ApplicationWindow.FILE_FORMATS
+    println("the number of the file ", format, ": ", ApplicationWindow.compute_text_number(ApplicationWindow.run_file_gesture(format)))
+end
+redirect_stdout(devnull) do
+    ApplicationWindow.print_application_start(String[])
+    ApplicationWindow.print_gesture(["Explorer"])
+    ApplicationWindow.print_file_gesture(["text"])
 end
 ENV["SDL_VIDEODRIVER"] = "offscreen"
 ENV["SDL_RENDER_DRIVER"] = "software"

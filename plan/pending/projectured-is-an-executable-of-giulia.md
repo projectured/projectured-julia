@@ -224,8 +224,12 @@ No gesture depends on the speed of the computer. The driver of the workload wait
 - **One known difference: the printed name of a command in the gesture log.** Julia prints `ProjecturedPlatform.ShellModule.ReachPaneToolCommand(ProjecturedPlatform.SettingsModule.Settings, ProjecturedPlatform.ShellModule._find_tool_settings)`, and Giulia prints `ReachPaneToolCommand(Settings, _find_tool_settings)`. The text beside it moves with the width. So the two gestures of the gesture log accept one number of each language. The editor and Giulia do not change for it now.
 - **The clock of a gesture counts whole seconds.** The caret blinks one time in a second. With 0.05 seconds for a frame, its color depended on the count of the frames, and "edit a.json" differed only there. With one second for a frame, the caret has the same color in each picture.
 - **The complete trial of 2026-12-27, 08:50** (converter bd2be0881, Giulia 80c05cd08): 13,340 definitions, no failure, and 11 methods that only stop. Julia needs 40 seconds for the conversion and Giulia about 7 minutes for the answers. The start stopped at two forms, and the converter gets both: `File{F}(name, content)` when only the run knows `F`, and `push!(list, a => b)` for a list of pairs. With these two corrections in the store, the start is equal to Julia.
-- **All 27 gestures run in the store of this complete trial, and 25 are equal to Julia.** The other two have the known difference below. They needed two more corrections, and both belong to the converter: a local function with the name `value` got a question for a type, and `items...` did not take a `CellVector`. The fault barriers were off in this run.
+- **All 27 gestures run in the store of this complete trial, and 25 are equal to Julia.** The other two have the known difference above. They needed two more corrections, and both belong to the converter: a local function with the name `value` got a question for a type, and `items...` did not take a `CellVector`. The fault barriers were off in this run.
 - **The first window as an executable is equal to Julia in all 1,024,000 pixels** (2026-12-27, 09:34, 1280 x 800). `write_application_picture` opens the window with SDL and its driver `offscreen`, runs ten frames and writes the pixels; Julia runs the same function with one thread. The program came from the store of the fifth complete trial with four corrections, which all belong to the converter.
+- **The time of this executable** (before the five constants of decision 7): 2.3 seconds until the first picture is complete, 0.5 ms for each of the next nine frames, and 7 ms for the end. The computation of the palettes needs about 1.6 of the 2.3 seconds.
+- **The memory of this executable** is 386 MB after the first picture. 292 MB are the values of the program, 58 MB are the libraries LLVM and Mesa of the graphics driver, 22 MB are the program file, and SDL and the fonts need 2 MB.
+- **The build** needs 5 minutes and 13 seconds for a file of 30.9 MB. A second build after a change of one function needs 4 minutes and 8 seconds, so most of this time is the link.
+- **The largest question** of the program with four packages needs 3.69 GB of the 4 GB.
 - **The Giulia of all numbers above is 80c05cd08.**
 - **A wrong type name gave no error.** `Event` in a replacement was the type of the library, so a pointer went to a button that was 140 pixels away. Only the comparison of the texts showed it.
 - **Small changes of the source** that do nothing in Julia (a decision of the assistant): a read of the width or the height of a canvas has no `[]` behind the number, and the keywords of `PrimitiveToText` and `PrimitiveToSyntax` have the default value `(;)` in place of `()`.
@@ -234,7 +238,7 @@ No gesture depends on the speed of the computer. The driver of the workload wait
 
 Three things stand beside the general converter. They stay apart, because each one goes away in another way.
 
-**1. Rules of the converter.** The base is 8c90976a5. Two newer commits of the converter are in the branch, because the trial needs a rule of each one:
+**1. Rules of the converter.** The base is 8c90976a5. Three newer commits of the converter are in the branch, because the trial needs a rule of each one:
 
 | Commit | The rule that the trial needs | Without it |
 |---|---|---|
@@ -243,6 +247,11 @@ Three things stand beside the general converter. They stay apart, because each o
 | bd2be0881 | `item in list` and `sum(function, list)` for a list of the program, such as `CellVector` | the pages of the appearance and of the Help stop |
 | bd2be0881 | `Any[list...]` with a field that holds a list of the program | the page of the appearance stops |
 | bd2be0881 | the texts of the Help are functions of parts of 100 constants | one method is larger than the limit |
+| 339986616 | `push!` of a pair into a list of pairs, and `Pair{Any,Any}[list...]` | the list of the commands stops |
+| 339986616 | `findfirst` for a list of the program | the views that a window keeps stop |
+| 339986616 | `find_type(x)(a, b)`, a call of a type that only the run knows, with fewer values than fields | the start stops at `File{F}(name, content)` |
+| 339986616 | a local function with the name `value` stays a function | the first text of a page stops |
+| 339986616 | `list...` for a list of the program in a field | two pages of the appearance stop |
 
 **2. Replacements for Giulia.** [ApplicationReplacements.gl](../../tool/converter/rule/ApplicationReplacements.gl) has 49. Each one has its reason above its text. The groups:
 
@@ -264,7 +273,7 @@ Three things stand beside the general converter. They stay apart, because each o
 | [Chaining.jl](../../source/platform/projection/higherorder/Chaining.jl), [PartPicture.jl](../../source/platform/screen/PartPicture.jl), [WindowPlacement.jl](../../source/platform/screen/WindowPlacement.jl) | a walk that reaches no place gives a value of its own type | `gensym` gives another name at each call |
 | [AppearanceToWidget.jl](../../source/platform/appearance/AppearanceToWidget.jl), [AppearancePartToWidget.jl](../../source/platform/appearance/AppearancePartToWidget.jl) | the controls of the appearance are a struct with functions, in place of a tuple of closures | closures with keywords |
 | [HelpDocument.jl](../../source/platform/help/HelpDocument.jl) and 3 more | the Help asks for the type of an entry in one place | the replacement of the Help then needs one function |
-| [FileCut.jl](../../source/platform/serialization/FileCut.jl), [ObjectToSyntax.jl](../../source/platform/syntax/ObjectToSyntax.jl), [DocumentTreeToWidgetTree.jl](../../source/platform/tree/DocumentTreeToWidgetTree.jl), [JsonParser.jl](../../source/domain/json/JsonParser.jl), [ExplorerRowMenu.jl](../../source/platform/explorer/ExplorerRowMenu.jl), [TooltipNoteToLayout.jl](../../source/platform/natural/TooltipNoteToLayout.jl) | a dictionary, a list or a pair names its types | the types come from values that only the run knows. The change of `JsonParser.jl` goes away with the next commit of the converter. |
+| [FileCut.jl](../../source/platform/serialization/FileCut.jl), [ObjectToSyntax.jl](../../source/platform/syntax/ObjectToSyntax.jl), [DocumentTreeToWidgetTree.jl](../../source/platform/tree/DocumentTreeToWidgetTree.jl), [ExplorerRowMenu.jl](../../source/platform/explorer/ExplorerRowMenu.jl), [TooltipNoteToLayout.jl](../../source/platform/natural/TooltipNoteToLayout.jl) | a dictionary, a list or a pair names its types | the types come from values that only the run knows |
 | [FileSystemToWidget.jl](../../source/platform/filesystem/FileSystemToWidget.jl) | the default of `open_file` is `path -> OpenFileOperation(path)` | Giulia calls no type that only the run knows |
 
 **Small questions about the look,** which the owner answers later. Three texts name Julia, and the program is no Julia program:
@@ -282,9 +291,5 @@ Three things stand beside the general converter. They stay apart, because each o
 | a tuple that only the run knows, as the value of `T{NamedTuple}(value)`, `a => b` or `Some(value)` | `Pair{Any,Any}(a, b)`, `Some{Any}(value)`, one function for the cells | 197 |
 | `x[]` of a number in a call that only the run knows | the source has no such read now | 198 |
 | `keys` of a tuple with names that has a part of the type `Any` | a replacement | 199 |
-| `Pair{Any,Any}[swaps...]` with an argument whose type only the run knows | a loop in the replacement of `_visit_groups_after`, until the converter has the form | |
-| `findfirst(test, list)` for a list of the program, such as `CellVector` | `collect(list)` in the replacement of `_make_kept_view_operation`, until the converter has the form | |
-| `find_type(x)(a, b)`, a call of a type that only the run knows, with fewer values than fields | a correction in the store, until the converter has the form | |
-| `list...` for a list of the program in a field, such as `group.themes...` | a correction in the store, until the converter has the form | |
 | a type as the default value of a keyword that is a function | the source has a closure | |
 | a type as a value, for the types of the files and for `ObjectToSyntax` | replacements | step 4.4 and 4.5 of the plan of Giulia about calls |
