@@ -82,9 +82,10 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | a loop whose condition needs lines | `while true` with a `break` |
 | an enumeration, such as `@enum State off on` | A struct `State` with the field `number`, and a function for each value. So a use of `on` is the call `on()`. |
 | `(::typeof(f))(value) = …` | A method of `f`. |
-| `convert(T, value)` | `T[value][1]`, because an element of a list gets the type of the list. When the program has its own `convert` for the type, the converter refuses the call. |
+| `convert(T, value)` | `T[value][1]`, because an element of a list gets the type of the list. When the program has its own `convert` for the type, or when only the run knows the type, the text is `convert_value(T, value)`. The program gives its own methods to this function of the support files. It also makes a vector from another list and converts each item. Giulia does not call them at a place where Julia converts without a call, such as a field. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
-| `NamedTuple{(:x, :y)}((a, b))`, which a macro writes | `(x = a, y = b)`. The names and the values must stand in the code. `NamedTuple()` is `(;)`. |
+| `NamedTuple{(:x, :y)}((a, b))`, which a macro writes | `(x = a, y = b)`, when the names and the values stand in the code. `NamedTuple()` is `(;)`. |
+| `NamedTuple{names}(values)`, where only the run knows the names or the count of the values | The same text. A Giulia before the third group of library functions refuses it. |
 | `Returns(value)` | The struct `Returns` of the support code, whose call gives the value. It takes no keywords, because a call of a value has none in Giulia. |
 | `a:b` and `a:step:b` as a value | The same text, when the library of Giulia has the type `UnitRange`. Else the converter refuses it. |
 | `eachindex(items)` and `lastindex(items)`, as a call and as a method of the program | The same text, when the library of Giulia writes its own methods as `function Base.eachindex(…)`. The converter reads this from the library for each function of `Base`, and no table names it. |
@@ -130,6 +131,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `const COLOR = make_color(1)`, a constant with a computed value | A function without an argument, and the call `COLOR()` for each use. See [Constants with a computed value](#constants-with-a-computed-value). |
 | `Dict{K,V}(key => value, …)` | The variables for the keys and the values, an empty dictionary, and an assignment such as `dictionary[key] = value` for each pair. |
 | `Dict{K,V}(pairs...)` | `Dict{K,V}(pairs)`. Giulia does not find a type parameter of the method in a call with `...`. |
+| `Dict(pairs...)` | `Dict(pairs)`, when the library of Giulia has a method for a tuple of pairs. |
 | `T[items; item]` | An empty list, and a call of `append_part!` for each part. |
 | `[a; b; c]` | `join_parts(Any[a, b, c])`, a support function. The list has the type of the first part, and a part of another type ends the run with an error. |
 | `Set(item.name for item in items)` | A loop that fills a list, and `Set(list)`. |
@@ -207,7 +209,7 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `for needs a value of an exact type`, for a range such as `1:count` | `1:Int[count][1]`, because an element of a list has the type of the list. |
 | `right is ChainEnd, … gives ChainLink`, for the result of a fold | `right = open_value(ChainEnd())` as the start, so the loop can give the variable values of other types. |
 | `*` needs two numbers, it gets String and String | `multiply_or_join(a, b)`, whose methods select a product or one text by the types. |
-| `*` needs a value of an exact type, name gives AbstractString | `multiply_or_join(a, b)`, as in the line before. |
+| `*` needs a value of an exact type, name gives Any | `multiply_or_join(a, b)`, as in the line before. |
 | `<` or `>` needs two numbers, it gets two tuples | `is_before(a, b)`, whose methods compare the parts of two tuples, two numbers or two texts. `a > b` is `is_before(b, a)`. |
 | `>` needs a value of an exact type, for `(size, name) > other` | The same call of `is_before`, because a tuple stands on one side. |
 | `isless` needs two numbers or two characters, it gets two tuples | `(cmp((a.year, a.month), (b.year, b.month)) < 0)`, because `cmp` of the library of Giulia compares any two values. The converter writes it without the question when both values stand as tuples in the call. TEMPORARY until `isless` of Giulia takes tuples. |

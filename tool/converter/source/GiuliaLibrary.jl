@@ -202,3 +202,6 @@ takes_types(old, new) = length(old) == length(new) && all(zip(old, new)) do (wid
         return any(other -> other in ("Any", name, plain) || other == "AbstractVector" && plain == "Vector", wide)
     end
 end
+
+"Whether a function of the library has a method that takes each value of the types `types`, which have the form of `read_argument_types`."
+has_library_method(library::GiuliaLibrary, name::String, types) = haskey(library.functions, name) && any(old -> takes_types(old, types), library.functions[name].arguments)

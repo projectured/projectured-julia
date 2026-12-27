@@ -24,6 +24,24 @@ function minmax(one::Int, other::Int)::Tuple{Int, Int}
     return (one, other)
 end
 
+# `convert(T, value)` for a type with own methods in the program, and for a type that only the run knows. The program gives its methods to this
+# function. The element of a list with a type gets this type, as `convert` gives it.
+function convert_value(type::Type{T}, value)::T where {T}
+    return T[value][1]
+end
+
+# A list becomes a vector, and each item gets the type of its items. A vector of this type stays the same object.
+function convert_value(type::Type{Vector{T}}, value::AbstractVector)::Vector{T} where {T}
+    if value isa Vector{T}
+        return value
+    end
+    items = T[]
+    for item in value
+        push!(items, convert_value(T, item))
+    end
+    return items
+end
+
 # `parse(Int, value)` for a value with an open type.
 function parse_integer(text::AbstractString)::Int
     return parse(Int, string(text))
@@ -80,6 +98,14 @@ function multiply_or_join(left::A, right::B) where {A, B}
 end
 
 function multiply_or_join(left::AbstractString, right::AbstractString)::String
+    return string(left, right)
+end
+
+function multiply_or_join(left::AbstractString, right::Char)::String
+    return string(left, right)
+end
+
+function multiply_or_join(left::Char, right::AbstractString)::String
     return string(left, right)
 end
 

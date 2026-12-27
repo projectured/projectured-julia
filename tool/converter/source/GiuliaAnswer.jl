@@ -276,11 +276,14 @@ function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refuse
     return changed
 end
 
-"Whether a method calls the function that it belongs to. The needs name only the functions of the program, so the code says it for a function of a library, such as `==`."
+"""
+Whether a method calls the function that it belongs to. The needs name only the functions of the program, so the code says it
+for a function of a library, such as `==`. A macro can write the function with its module, as in `Base.length(value.items)`.
+"""
 function calls_own_function(converted::ConvertedDefinition)
     thing, form = converted.thing, converted.definition.form
     any(need -> need.thing == thing, converted.needs) && return true
-    names_function(part) = part === thing[2] || part isa GlobalRef && part.name === thing[2]
+    names_function(part) = part === thing[2] || part isa GlobalRef && part.name === thing[2] || part isa QuoteNode && part.value === thing[2]
     return converted.definition.kind === :method && form isa Expr && has_part(names_function, form.args[end])
 end
 
