@@ -2531,3 +2531,21 @@ function was written and taken out again on 2026-12-27. When that branch is on `
 
 Without a form: `LOADABLE_STANDARD_LIBRARIES`, whose values are package names of `Base.PkgId`, and the constructor `_GuideSection` with a text of an
 abstract type.
+
+### Four small forms on the branch `converter-small-forms`
+
+Each form has a sample in the tests of the converter, and Giulia 046972585 ran each sample. The count is the methods whose first message the
+form answers.
+
+- [x] **Variables in the head of a `let`**, `let part = begin first = 1; … end`: 1 method, the drag of a slider. They are variables of the `let`,
+  and an assignment to a variable of the method changes that one, as in Julia.
+- [x] **The type of a field whose name only the run knows**, `fieldtype(T, name::Symbol)`: 1 method, the documentation of a type.
+- [x] **The parts of an own list as the arguments of a call**, `Reference(get_list_parts(PREFIX())..., steps...)`: 1 method, a caret in the input
+  of a terminal. `collect` around each list was the other way. It gives a tuple an open type, and `get_list_parts` keeps a tuple and an own
+  list of Giulia as they are.
+- [x] **A tuple with open parts at a place of an open list**, `table[key] = open_value((a, b))`: 3 methods. Giulia refuses the selection of
+  `setindex!` for such a tuple, because a later part of its step 4 selects a method by the types in a tuple. With an open value, the run
+  selects the method. The form stays right when Giulia has that part.
+
+28 of the 177 messages had a form already in the converter of the branch `converter-editor-forms` (9a9f4acfb). The trial had an older
+converter, so the next trial can free some of these methods without new code.
