@@ -691,7 +691,7 @@ function test_forms()
         @test_throws UndefKeywordError make_paper(:Sheet, ("ab",), :width => 5)
         @test_throws TypeError make_paper(:Sheet, ("ab",), :color => "red", :lines => String[])
         card = make_paper(:Card, ("abc",), :size => 2)
-        @test card.text == "abc" && card.shade == 26 && make_paper(:Card, (12,), :find_shade => length).shade == 1
+        @test card.text == "abc" && card.shade == 26 && make_paper(:Card, (12,), :find_shade => value -> value + 1).shade == 13
         @test SampleProgram.find_paper_type(:Paper) === SampleProgram.Paper && SampleProgram.find_paper_type(:CountTicket) === SampleProgram.CountTicket
         ticket = make_paper(:CountTicket, (7,), :price => 5)
         @test ticket isa SampleProgram.CountTicket && ticket.price === 5 && ticket.seat == 7
