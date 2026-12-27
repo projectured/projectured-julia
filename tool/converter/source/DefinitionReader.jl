@@ -12,6 +12,9 @@ definition that they reach.
   take them, and the report names them.
 - `run_list`: the name of a list in `method_lists` of the rules, or `nothing`. With a list, each other method of the
   part only stops, as [`StoppingMethod.jl`](StoppingMethod.jl) says. So Giulia checks only what the runs of the list need.
+- `whole_modules`: with a list, the modules whose methods all stay: those that are written in them, and those that another
+  module adds to their functions. It holds for the modules inside of them too. A person can reach a method that no run of
+  the list called.
 - `stops`: whether a method that Giulia does not take gets a body that only stops, as
   [`StoppingMethod.jl`](StoppingMethod.jl) says. Then a test runs that can reach such a method and does not call it.
 - `must_run`: whether each test of the part must run in Giulia. A test that waits then needs a person, and so does a
@@ -23,12 +26,13 @@ struct ProgramPart
     entries::Vector{String}
     julia_tests::Vector{Symbol}
     run_list::Union{String, Nothing}
+    whole_modules::Vector{Module}
     stops::Bool
     must_run::Bool
 end
 
-ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing, stops = false, must_run = false) =
-    ProgramPart(tests, packages, entries, julia_tests, run_list, stops, must_run)
+ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing, whole_modules = Module[], stops = false, must_run = false) =
+    ProgramPart(tests, packages, entries, julia_tests, run_list, whole_modules, stops, must_run)
 
 """
 The function of a program that makes a value of a struct from a list, for

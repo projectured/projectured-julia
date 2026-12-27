@@ -93,19 +93,28 @@ function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgr
 end
 
 """
-Give each method that a person wrote and that is not in the list `run_methods` a body that only stops. The error of such
-a body says that the list does not have the method, so a run that calls it shows what the list lacks.
+Give each method that a person wrote and that is not in the list `run_methods` a body that only stops. A method that is
+written in one of the modules `whole_modules` keeps its own body, and so does a method that another module adds to one of
+their functions. The error of a stopping body says that the list does not have the method, so a run that calls it shows
+what the list lacks.
 """
-function stop_idle_methods!(program::ConvertedProgram, run_methods::Vector{String})
+function stop_idle_methods!(program::ConvertedProgram, run_methods::Vector{String}, whole_modules::Vector{Module})
     in_list = Set(run_methods)
     for (index, name) in collect_definition_names(program)
         name in in_list && continue
+        converted = program.definitions[index]
+        is_inside_module(converted.definition.owner, whole_modules) && continue
+        converted.thing === nothing || !is_inside_module(first(converted.thing), whole_modules) || continue
         is_foreign_module(program.names.rules, program.definitions[index].definition.owner) && continue
         stopping = write_stopping_method(program, index, :idle)
         stopping === nothing || (program.definitions[index] = stopping)
     end
     return nothing
 end
+
+"Whether `owner` is one of `modules`, or a module inside of one."
+is_inside_module(owner::Module, modules::Vector{Module}) =
+    owner in modules || parentmodule(owner) !== owner && is_inside_module(parentmodule(owner), modules)
 
 """
 Give each function that has no method in the program one that takes no value of a run, because no value has the type `Never`. So a call of

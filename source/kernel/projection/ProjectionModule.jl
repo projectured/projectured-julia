@@ -108,7 +108,7 @@ export read_projection_gesture
 export make_final_holding_cell
 export TemplateIoMap, var"@projection_template"
 export print_template_document, read_template_intent, make_template_builder,
-       find_template_value_retype, find_template_output_child
+       find_template_value_retype, find_template_output_child, find_template_edit_place
 
 include("PrinterContext.jl")
 include("ProjectionReferenceStep.jl")

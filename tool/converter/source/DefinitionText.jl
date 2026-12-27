@@ -89,7 +89,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
         converted[index] = convert_definition(names, test.definition)
     end
     program = ConvertedProgram(names, converted, reader.failures, part_name, uses)
-    part_name === nothing || part.run_list === nothing || stop_idle_methods!(program, read_method_list(rules.method_lists[part.run_list]))
+    part_name === nothing || part.run_list === nothing || stop_idle_methods!(program, read_method_list(rules.method_lists[part.run_list]), part.whole_modules)
     chosen = part_name === nothing ? converted : converted[find_test_part(program, part.tests)]
     return ConvertedProgram(names, chosen, [reader.failures; find_lost_names(names, converted, chosen)], part_name, uses)
 end

@@ -498,6 +498,12 @@ reader work with no further code: a `map_reference_forward`/`map_reference_backw
 pair and a `read_intent` method come from the template for every `bound`,
 `project` and `collection` position in the builder.
 
+**The hint of an empty value.** A value with no letter can show a hint, such as
+"enter json bool". A letter of the hint is no letter of the value, so the only place of
+the value is its start. The backward map gives this start for each range in the hint, so
+Ctrl+A and Shift with an arrow key select nothing there, and an edit at any place of the
+hint starts the value. A caret keeps its place, so an arrow key moves through the hint.
+
 **A child list that follows the document.** A node whose child list depends on
 the value of a field writes the list as a thunk: `SyntaxConcatenation(() -> [...])`.
 The constructor of the node makes the thunk the computation of its children cell.

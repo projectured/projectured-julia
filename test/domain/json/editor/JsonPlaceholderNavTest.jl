@@ -14,11 +14,11 @@
 # the JsonNothing case (which is not present in `json_example`).
 # ═══════════════════════════════════════════════════════════════════════════
 
-using ProjecturedJSON.JsonModule: JsonInsertion, JsonNothing, JsonNull, JsonNumber,
+using ProjecturedJSON.JsonModule: JsonArray, JsonInsertion, JsonNothing, JsonNull, JsonNumber,
     JsonObject, JsonString
 using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
 using ProjecturedKernel.IntentModule: Intent
-using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceSelectionOperation
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceSelectionOperation, evaluate_operation
 using ProjecturedKernel.ProjectionModule: print_document, read_intent
 using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
     FieldReferenceStep, RangeReferenceStep, strip_reference_types
@@ -27,6 +27,22 @@ using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
 _jpn_str(p) = string(strip_reference_types(p))
 const _JPN_CS       = KeyDown(:space, ModifierKeys(ctrl=true); time = 0.0)
 const _JPN_CTRL_END = KeyDown(:end, ModifierKeys(ctrl=true); time = 0.0)
+const _JPN_CTRL_HOME = KeyDown(:home, ModifierKeys(ctrl=true); time = 0.0)
+const _JPN_CTRL_A   = KeyDown(:a, ModifierKeys(ctrl=true); time = 0.0)
+const _JPN_RIGHT    = KeyDown(:right, ModifierKeys(); time = 0.0)
+const _JPN_BACKSPACE = KeyDown(:backspace, ModifierKeys(); time = 0.0)
+
+# Press `keys` one after the other on `editor`, as the window does: each key is read
+# against the print of the document that the key before it left.
+function _press_jpn_keys!(editor, projection, keys)
+    for key in keys
+        iomap = print_document(projection, editor.document)
+        operation = read_intent(projection, nothing, Intent(key), iomap).operation
+        operation === nothing || evaluate_operation(editor, operation)
+    end
+    print_document(projection, editor.document)
+    editor.document
+end
 
 function test_json_placeholder_navigation()
 @testset "json placeholder nav & Ctrl+Space" begin
@@ -85,6 +101,45 @@ function test_json_placeholder_navigation()
             selected = read_intent(proj, nothing, Intent(ctrl_a), io).operation
             @test selected isa ReplaceSelectionOperation
             @test strip_reference_types(selected.path) isa EmptyReference
+        end
+    end
+
+    @testset "an empty number takes Ctrl+A, and the next digit is its value" begin
+        eight = KeyPress('8', "8", ModifierKeys(); time = 0.0)
+        for (document, keys) in ((JsonNumber(42), [_JPN_CTRL_A, eight, _JPN_BACKSPACE, _JPN_CTRL_A]),
+                                 (JsonNumber(nothing), [_JPN_CTRL_END, _JPN_CTRL_A]),
+                                 (JsonNumber(nothing), [_JPN_CTRL_HOME, _JPN_CTRL_A]))
+            clear_selection!(document)
+            editor = (; document)
+            _press_jpn_keys!(editor, proj, vcat([_JPN_CTRL_END], keys))
+            @test document.value === nothing
+            _press_jpn_keys!(editor, proj, [eight])
+            @test document.value == 8
+            _press_jpn_keys!(editor, proj, [_JPN_CTRL_A, _JPN_BACKSPACE, _JPN_CTRL_A, _JPN_BACKSPACE])
+            @test document.value === nothing
+        end
+    end
+
+    @testset "a selection inside the hint of an empty value is a selection of the document" begin
+        # The hint has letters on the screen, and the value has none.
+        extensions = [KeyDown(name, ModifierKeys(; shift = true, ctrl); time = 0.0)
+                      for name in (:left, :right, :home, :end) for ctrl in (false, true)]
+        for (make_document, place) in ((() -> JsonNumber(nothing), "value{3}"),
+                                       (() -> JsonString(""), "value{3}"),
+                                       (() -> JsonArray(JsonNumber(nothing)), "value{3}"),
+                                       (() -> JsonArray(JsonString("")), "value{0}"),
+                                       (() -> JsonObject("" => JsonNumber(5)), "key{3}")),
+            extension in extensions
+
+            editor = (; document = make_document())
+            clear_selection!(editor.document)
+            _press_jpn_keys!(editor, proj, [_JPN_CTRL_HOME])
+            for _ in 1:60
+                occursin(place, _jpn_str(editor.document.selection)) && break
+                _press_jpn_keys!(editor, proj, [_JPN_RIGHT])
+            end
+            @test occursin(place, _jpn_str(editor.document.selection))
+            @test _press_jpn_keys!(editor, proj, [extension, extension]) === editor.document
         end
     end
 

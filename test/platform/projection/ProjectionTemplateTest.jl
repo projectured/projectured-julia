@@ -543,3 +543,47 @@ function test_projection_template_pairs()
         end
     end
 end
+
+# An empty value can show a hint, whose letters are no letters of the value: for each
+# kind of node that holds a bound value, a range in the hint is the start of the value,
+# and so is the place of an edit. A caret keeps its place, so an arrow key moves on.
+function test_projection_template_hint()
+    @testset "ProjectionTemplate selects nothing in the hint of an empty value" begin
+        P = _TemplateWiringsProbe
+        projection = RecursiveProjection(TypeDispatchingProjection(
+            P.Group => P.GroupToNode(), P.Labelled => P.LabelledToConcat(), P.Word => P.WordToLeaf()))
+        bracketed = RecursiveProjection(TypeDispatchingProjection(P.Word => P.WordToTokens()))
+        text, name = FieldReferenceStep("text"), FieldReferenceStep("name")
+        word, token, item, note = P.Word(""), P.Word(""), P.Word(""), P.Word("")
+        group = P.Group("", CellVector([item]), nothing)
+        labelled = P.Labelled("", note)
+        for (rule, document, holder, field, place) in (
+                (projection, word, word, :text, (text,)),
+                (bracketed, token, token, :text, (text,)),
+                (projection, group, group, :name, (name,)),
+                (projection, group, item, :text, (FieldReferenceStep("items"), ElementReferenceStep(1), text)),
+                (projection, labelled, labelled, :name, (name,)),
+                (projection, labelled, note, :text, (FieldReferenceStep("note"), text)))
+            iomap = print_document(rule, document)
+            get_place(range...) = Reference(place..., RangeReferenceStep(range...))
+            get_shown(range...) = map_reference_forward(iomap.projection, iomap, get_place(range...))
+            get_back(range...) =
+                strip_reference_types(map_reference_backward(iomap.projection, iomap, get_shown(range...)))
+            get_edited(range...) = strip_reference_types(ProjecturedKernel.ProjectionModule.map_operation_backward(
+                iomap.projection, iomap, ReplaceStringRangeOperation(get_shown(range...), "x")).reference)
+
+            for range in ((0, 4), (2, 3), (1, 3, :backward))
+                @test get_back(range...) == get_place(0, 0)
+                @test get_edited(range...) == get_place(0, 0)
+            end
+            @test get_back(3, 3) == get_place(3, 3)
+            @test get_edited(3, 3) == get_place(0, 0)
+
+            setproperty!(holder, field, "word")
+            for range in ((0, 4), (2, 3), (1, 3, :backward), (3, 3))
+                @test get_back(range...) == get_place(range...)
+                @test get_edited(range...) == get_place(range...)
+            end
+        end
+    end
+end
