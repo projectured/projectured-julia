@@ -44,17 +44,6 @@ function convert_value(type::Type{Pair{A,B}}, value::Pair)::Pair{A,B} where {A, 
     return Pair{A,B}(value.first, value.second)
 end
 
-# The list converts each part of a tuple, and a tuple with another count of parts does not fit.
-function convert_value(type::Type{Tuple{A,B}}, value::Tuple)::Tuple{A,B} where {A, B}
-    if value isa Tuple{A,B}
-        return value
-    end
-    if length(value) != 2
-        throw(ArgumentError(string("no conversion of a tuple with ", length(value), " parts to a tuple with 2 parts")))
-    end
-    return (convert_value(A, value[1]), convert_value(B, value[2]))
-end
-
 # A list becomes a vector, and each item gets the type of its items. A vector of this type stays the same object.
 function convert_value(type::Type{Vector{T}}, value::AbstractVector)::Vector{T} where {T}
     if value isa Vector{T}

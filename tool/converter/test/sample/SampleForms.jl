@@ -1103,6 +1103,10 @@ end
 
 make_filled(kind::Type, type::Type, value) = kind{type}(value)
 
+"An expression gives the type of the new record."
+renew_record(record::Record, text, size) = typeof(record)(text, size)
+rebuild_record(record::Record, values) = Base.typename(typeof(record)).wrapper(values...)
+
 # ── a type that only the run knows, with names for its values ──
 
 abstract type Paper end
@@ -2144,11 +2148,6 @@ multiply_safely(a::Int, b::Int) = Base.mul_with_overflow(a, b)
 encode_bytes(bytes::Vector{UInt8}) = base64encode(bytes)
 has_program(name::String) = Sys.which(name) !== nothing
 
-"A tuple of a call in a list of tuples. Julia does not know the types of its parts, and the list converts them."
-find_corner(box, across) = (box[1] + across * box[3], box[2])
-list_corners(box, other) = Tuple{Float64,Float64}[find_corner(box, 1), find_corner(other, 0)]
-add_corner!(corners::Vector{Tuple{Float64,Float64}}, box) = (push!(corners, find_corner(box, 1)); corners)
-
 "A local function with the name of a variable of a branch that ends before it."
 function place_rows(count::Int, is_short::Bool)
     if is_short
@@ -2198,6 +2197,26 @@ const COUNT_PATTERN = r"\d+[a-z]+"
 const WIDE_COUNT_PATTERN = Regex("^(?:" * COUNT_PATTERN.pattern * ") wide")
 is_wide_count(text::AbstractString) = match(WIDE_COUNT_PATTERN, text) !== nothing
 has_word(text::AbstractString, word) = contains(text, word)
+
+"The key of a value in a table that only the run knows. A dictionary and a tuple with names give a symbol, and a list gives a place."
+describe_key(key::Symbol) = string("the key ", key)
+describe_key(place::Int) = string("the place ", place)
+function find_described_key(table, wanted)
+    key = findfirst(held -> held == wanted, table)
+    return key === nothing ? "nothing" : describe_key(key)
+end
+
+"A table that never changes, with functions in its tuples."
+struct StepTable
+    steps::Vector{Tuple{String, Function}}
+end
+const STEP_TABLE = StepTable([("near", () -> string("one", " step")), ("far", () -> "two steps")])
+function describe_step(name::String)
+    for (key, describe) in STEP_TABLE.steps
+        key == name && return describe()
+    end
+    return "no step"
+end
 
 "Julia knows that each value of these rules is a text. The first rule has a condition."
 join_long_names(names::Vector{String}, least::Int) = string(join((name for name in names if length(name) >= least), "+"), " ", join((string(name, "!") for name in names), ", "))
