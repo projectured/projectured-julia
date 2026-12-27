@@ -84,7 +84,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `(::typeof(f))(value) = …` | A method of `f`. |
 | `convert(T, value)` | `T[value][1]`, because an element of a list gets the type of the list. When the program has its own `convert` for the type, or when only the run knows the type, the text is `convert_value(T, value)`. The program gives its own methods to this function of the support files. Giulia does not call them at a place where Julia converts without a call, such as a field. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
-| `NamedTuple{(:x, :y)}((a, b))`, which a macro writes | `(x = a, y = b)`. The names and the values must stand in the code. `NamedTuple()` is `(;)`. |
+| `NamedTuple{(:x, :y)}((a, b))`, which a macro writes | `(x = a, y = b)`, when the names and the values stand in the code. `NamedTuple()` is `(;)`. |
+| `NamedTuple{names}(values)`, where only the run knows the names or the count of the values | The same text. A Giulia before the third group of library functions refuses it. |
 | `Returns(value)` | The struct `Returns` of the support code, whose call gives the value. It takes no keywords, because a call of a value has none in Giulia. |
 | `a:b` and `a:step:b` as a value | The same text, when the library of Giulia has the type `UnitRange`. Else the converter refuses it. |
 | `eachindex(items)` and `lastindex(items)`, as a call and as a method of the program | The same text, when the library of Giulia writes its own methods as `function Base.eachindex(…)`. The converter reads this from the library for each function of `Base`, and no table names it. |

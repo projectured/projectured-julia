@@ -710,6 +710,8 @@ function write_call!(c::Conversion, x::Expr)::String
     place === nothing || (arguments = make_whole_texts(c, arguments, place))
     named = find_named_parts(c, callee, arguments)
     named === nothing || return write_value!(c, named)
+    open_named = write_open_named_parts!(c, callee, arguments)
+    open_named === nothing || return open_named
     counted = :counted_call in c.forms ? make_counted_call(c, callee, arguments) : nothing
     counted === nothing || return write_value!(c, counted)
     if get_head(callee) === :curly
@@ -874,6 +876,14 @@ function find_named_parts(c::Conversion, callee, arguments)
     values = arguments[1]
     names isa Tuple && is_written(values) && length(names) == length(values.args) || return nothing
     return Expr(:tuple, Expr(:parameters, (Expr(:kw, name, value) for (name, value) in zip(names, values.args))...))
+end
+
+"The text of `NamedTuple{names}(values)`, where only the run knows the names or the values, or `nothing` for another call."
+function write_open_named_parts!(c::Conversion, callee, arguments)
+    get_head(callee) === :curly && length(callee.args) == 2 && has_meaning(c, callee.args[1], NamedTuple) || return nothing
+    length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw)) || return nothing
+    names, values = write_values!(c, Any[callee.args[2], arguments[1]])
+    return string("NamedTuple{", names, "}(", values, ")")
 end
 
 "The type that a call makes a value of. The call needs a method of this type."

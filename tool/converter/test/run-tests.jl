@@ -358,6 +358,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("return Dict(pairs...)\n", write_table())
         ConverterModule.add_library_method!(get!(ConverterModule.LibraryFunction, library.functions, "Dict"), "(entries::T) where {T<:Tuple}")
         @test occursin("return Dict(pairs)\n", write_table())
+        # A tuple whose names only the run knows keeps them in its type. The names of a written tuple go to its parts.
+        write_form(form) = convert_definition(convert_program(SAMPLE_RULES, library, "forms").names, Definition(:method, SampleProgram, "", 1, form, form, nothing)).text
+        @test occursin("return NamedTuple{names}(sizes)\n", write_form(:(make_named_sizes(names, sizes) = NamedTuple{names}(sizes))))
+        @test occursin("return NamedTuple{(name,)}((size,))\n", write_form(:(make_named_size(name::Symbol, size) = NamedTuple{(name,)}((size,)))))
+        @test occursin("return NamedTuple{names}((temporary_1...,))\n", write_form(:(make_larger_sizes(names, sizes) = NamedTuple{names}(Tuple(size + 1 for size in sizes)))))
         # Giulia has two types of texts, so a method for both of them takes each `AbstractString`.
         @test takes_types([["String", "SubString{String}"]], [["AbstractString"]]) && !takes_types([["String"]], [["AbstractString"]])
         joined = only(converted for converted in convert_program(SAMPLE_RULES, library).definitions if converted.thing == (SampleProgram, :join_rules))
