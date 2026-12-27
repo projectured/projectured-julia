@@ -1175,6 +1175,7 @@ make_paper(name::Symbol, values::Vector{Any}, names::Vector{Pair{Symbol, Any}}) 
 "Calls with names that only the run knows: of a type of the run, of a type of the program, and of a function."
 make_wide_paper(type::Type{<:Paper}, title, names) = type(title; width = 30, names...)
 make_red_sheet(title, names) = Sheet(title; color = :red, names...)
+make_blue_sheet(title, names...) = Sheet(title; color = :blue, names...)
 write_other_sides(table) = write_sides(; middle = 0, table...)
 write_one_side(name::Symbol, side) = write_sides(; left = 1, right = 2, middle = 3, (name => side,)...)
 fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)
@@ -1242,6 +1243,7 @@ round_to_places(number::Float64) = round(number; sigdigits = 3)
 read_truth(text::AbstractString) = tryparse(Bool, text)
 find_home_path(path::AbstractString) = expanduser(strip(path))
 describe_error_number(code::Int) = Libc.strerror(code)
+describe_small_error(code::Int32) = Libc.strerror(-code)
 make_free_path(folder::String) = tempname(folder; cleanup = false)
 
 "The names from `first` to `last` as one text."

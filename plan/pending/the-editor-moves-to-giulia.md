@@ -2579,7 +2579,10 @@ these forms, which the converter has now (choices of the assistant):
 **Four forms for the new conversions of Giulia.** With the local branch `own-convert` (9a744b3c4), Giulia converts the values of lists, results
 and fields before the run, and it refuses nine methods of the editor that it took before. The converter has a form for each of the four
 messages. They are in the table of the messages in the converter guide. The sample program checks them only with the texts of the messages, because
-`own-convert` is not on `main` of Giulia.
+`own-convert` is not on `main` of Giulia. A question to that Giulia with small texts passed for each form. If `own-convert` can take the old texts
+again before its land, the forms go away in one step when it is on `main`.
+
+The hash of a definition with a literal command changed with the form for commands, so two replacements of SDL have a new hash.
 
 The converter still refuses the test sets with `@test_logs`, `Base.loaded_modules`, `@allocated`, `@eval`, a matrix, and a closure with keywords
 that the program gives to another function.

@@ -514,7 +514,7 @@ function _get_fault_count_bucket(count::Integer)::Int
     return bucket
 end
 
-# replaces ProjecturedSDL.SdlModule._read_x11_monitors() hash ac35ca34ab07cffa
+# replaces ProjecturedSDL.SdlModule._read_x11_monitors() hash 617ad3fa9ad1e9b0
 # TEMPORARY until a program of Giulia can start a process. The first window does not ask `xrandr`. SDL then says which displays the screen has.
 function _read_x11_monitors()::Nothing
     return nothing
@@ -574,7 +574,7 @@ function find_font_resolution(resources::String)::Float64
     return 0.0
 end
 
-# replaces ProjecturedSDL.SdlModule._detect_display_density!() hash 6bf24250d2f13e7a
+# replaces ProjecturedSDL.SdlModule._detect_display_density!() hash 53db076952f8a886
 # Giulia has neither `ENV` nor `Regex`, and a program of it can not start `xrdb`. The library of X11 gives the text that `xrdb` prints.
 function _detect_display_density!()::Bool
     if (_DISPLAY_DENSITY_PROBED[]::Ref{Bool})[]
