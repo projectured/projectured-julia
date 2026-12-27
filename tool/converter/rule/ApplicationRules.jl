@@ -16,6 +16,6 @@ let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "Proj
     make_editor_rules("the application window without a screen", [get_editor_modules(names); ApplicationWindow],
         [get_editor_entries(names); joinpath(@__DIR__, "ApplicationWindow.jl")], find_area;
         branch = "application", method_lists = Dict("application window" => joinpath(@__DIR__, "ApplicationMethods.txt")), replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "JsonReplacements.gl"],
-        parts = Dict("application" => ProgramPart([:test_application_start, :print_application_start], Module[ApplicationWindowTest],
+        parts = Dict("application" => ProgramPart([:print_application_start, :print_gesture, filter(name -> startswith(string(name), "test_"), Base.names(ApplicationWindowTest; all = true))...], Module[ApplicationWindowTest],
             [joinpath(@__DIR__, "ApplicationWindowTest.jl")]; run_list = "application window", stops = true)))
 end

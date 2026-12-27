@@ -8,3 +8,6 @@ import ProjecturedKernel, ProjecturedPlatform, ProjecturedJSON
 include(joinpath(@__DIR__, "ApplicationWindow.jl"))
 include(joinpath(@__DIR__, "ApplicationWindowTest.jl"))
 println("the number of the start: ", ApplicationWindow.compute_text_number(ApplicationWindow.run_application_start()))
+for name in ApplicationWindow.GESTURE_NAMES
+    println("the number of the gesture ", name, ": ", ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture(name)))
+end

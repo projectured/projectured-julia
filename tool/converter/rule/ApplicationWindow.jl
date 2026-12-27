@@ -13,8 +13,9 @@ using ProjecturedKernel.CellModule: AbstractCell
 using ProjecturedKernel.EditorModule: Editor, run_measured_frame!
 using ProjecturedKernel.EventModule: Event
 using ProjecturedKernel.FaultModule: get_fault_records
-using ProjecturedPlatform.ApplicationModule: _make_application_editor, make_application_settings
-using ProjecturedPlatform.DisplayModule: WorkloadBackend
+using ProjecturedPlatform.ApplicationModule: DrawnText, WorkloadClick, WorkloadKey, WorkloadStep, WorkloadTyping, _is_window_busy, _make_application_editor,
+    _make_file_edit_steps, _make_file_open_steps, _make_tool_target, find_workload_inputs, make_application_settings
+using ProjecturedPlatform.DisplayModule: WorkloadBackend, send_workload_inputs!
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsLine, GraphicsPointerShape, GraphicsRect, GraphicsText, GraphicsViewport
 using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure
 
@@ -31,17 +32,107 @@ end
 "The frames that the start of the window gets. After them, no operation waits."
 const START_FRAME_COUNT = 10
 
-"Open the window, run the frames of its start, and describe its picture."
-function run_application_start()
+"Write the folder that the window shows, with its one JSON file. The result is the path of the folder."
+function write_example_folder()
     root = joinpath(mktempdir(), "root")
     mkpath(root)
     write(joinpath(root, "a.json"), JSON_TEXT)
-    editor = open_application_window(root)
+    return root
+end
+
+"Run the frame `number` of the editor. The time of the editor is the number of the frame."
+function run_numbered_frame!(editor::Editor, number::Int)
+    wait_for_input(editor.backend, editor.devices, 0.0)
+    editor.wake_pending[] = false
+    run_measured_frame!(editor, number * 0.05)
+    return nothing
+end
+
+"Open the window, run the frames of its start, and describe its picture."
+function run_application_start()
+    editor = open_application_window(write_example_folder())
     for number in 1:START_FRAME_COUNT
-        wait_for_input(editor.backend, editor.devices, 0.0)
-        run_measured_frame!(editor, number * 0.05)
+        run_numbered_frame!(editor, number)
     end
     texts = describe_picture(editor)
+    quit_backend!(editor.backend)
+    return texts
+end
+
+# ── the gestures ──
+
+"The steps that click the item `item` of the menu `title`."
+get_menu_steps(title::String, item::String) = WorkloadStep[WorkloadClick(DrawnText(title; pick = :topmost)), WorkloadClick(DrawnText(item))]
+
+"The steps that click the tool with the text `label` in the bar of the tools."
+get_tool_steps(label::String) = WorkloadStep[WorkloadClick(_make_tool_target(label))]
+
+"The names of the gestures. Each menu, each tool and each edit that the window has in Julia is in one of them."
+const GESTURE_NAMES = ["menu Gestures", "menu Command palette", "menu Documents", "menu Projections", "menu About", "menu New tab", "menu Close tab",
+    "menu Split vertically", "menu Split horizontally", "menu Gesture log", "menu Appearance", "menu Settings", "edit a.json", "Explorer", "Files",
+    "Evaluator", "Message log", "Gesture log", "Fault log", "Frame statistics", "Frame times", "Selection", "Appearance", "Settings", "name a buffer",
+    "type in the palette", "close with a key"]
+
+"The steps of the gesture `name`. A name that is no other gesture is the text of a tool."
+function get_gesture_steps(name::String)
+    name == "menu Gestures" && return WorkloadStep[get_menu_steps("Help", "Gestures")..., WorkloadKey(:f1)]
+    name == "menu Command palette" && return WorkloadStep[get_menu_steps("Help", "Command palette")..., WorkloadKey(:escape)]
+    name in ("menu Documents", "menu Projections", "menu About") && return get_menu_steps("Help", String(name[6:end]))
+    name in ("menu New tab", "menu Close tab") && return get_menu_steps("File", String(name[6:end]))
+    startswith(name, "menu ") && return get_menu_steps("View", String(name[6:end]))
+    name == "edit a.json" && return WorkloadStep[_make_file_open_steps("a.json", "one")..., _make_file_edit_steps("one")...]
+    name == "name a buffer" && return WorkloadStep[WorkloadKey(:t; ctrl = true), WorkloadTyping("evaluator"), WorkloadKey(:return)]
+    name == "type in the palette" && return WorkloadStep[WorkloadKey(:p; ctrl = true, shift = true), WorkloadTyping("ab"), WorkloadKey(:escape)]
+    name == "close with a key" && return WorkloadStep[WorkloadKey(:w; ctrl = true)]
+    return get_tool_steps(name)
+end
+
+"The most frames that the window gets for one step."
+const STEP_FRAME_LIMIT = 400
+
+"Run frames until the window has no more work. The result is the number of the last frame."
+function run_until_quiet!(editor::Editor, number::Int)
+    for count in 1:STEP_FRAME_LIMIT
+        number += 1
+        run_numbered_frame!(editor, number)
+        yield()
+        if any(text -> endswith(text, " reading"), describe_picture(editor))
+            sleep(0.01)
+        elseif count > 2 && !_is_window_busy(editor)
+            return number
+        elseif !isempty(editor.timers)
+            sleep(max(0.0, minimum(values(editor.timers)) - time()))
+        end
+    end
+    error("the window has work after ", STEP_FRAME_LIMIT, " frames")
+end
+
+"Run frames until the window draws the target of `step`. The result is the number of the last frame and the inputs of the step, or `nothing` with no target."
+function find_step_inputs!(editor::Editor, step::WorkloadStep, number::Int)
+    for _ in 1:STEP_FRAME_LIMIT
+        inputs = find_workload_inputs(editor, step)
+        inputs === nothing || return number, inputs
+        number += 1
+        run_numbered_frame!(editor, number)
+    end
+    return number, nothing
+end
+
+"Open the window and do the gesture `name`. The result has the texts of the picture before the first step and after each step, and a text of its own for a step with no target."
+function run_gesture(name::String)
+    editor = open_application_window(write_example_folder())
+    number = run_until_quiet!(editor, 0)
+    texts = describe_picture(editor)
+    for step in get_gesture_steps(name)
+        number, inputs = find_step_inputs!(editor, step, number)
+        if inputs === nothing
+            push!(texts, "a step has no target")
+            break
+        end
+        send_workload_inputs!(editor.backend, inputs)
+        number = run_until_quiet!(editor, number)
+        append!(texts, describe_picture(editor))
+    end
     quit_backend!(editor.backend)
     return texts
 end
@@ -64,7 +155,9 @@ function describe_part!(texts::Vector{String}, part, x, y)
     if part isa AbstractCell
         describe_part!(texts, part[], x, y)
     elseif part isa GraphicsCanvas
-        foreach(element -> describe_part!(texts, element, x + part.x, y + part.y), part.elements)
+        for element in part.elements
+            describe_part!(texts, element, x + part.x, y + part.y)
+        end
     elseif part isa GraphicsViewport
         push!(texts, string("viewport ", x + part.x, " ", y + part.y, " ", part.w, " ", part.h))
         describe_part!(texts, part.content, x + part.x, y + part.y)
@@ -83,7 +176,7 @@ function describe_part!(texts::Vector{String}, part, x, y)
 end
 
 "A color in parts of 255, so that the last digits of a number do not count."
-describe_color(color) = join([string(round(Int, 255 * part)) for part in (color.red, color.green, color.blue, color.alpha)], ",")
+describe_color(color) = string(round(Int, 255 * color.red), ",", round(Int, 255 * color.green), ",", round(Int, 255 * color.blue), ",", round(Int, 255 * color.alpha))
 
 "A number that differs when one letter or the order of the letters differs."
 function compute_text_number(texts::Vector{String})
@@ -97,6 +190,12 @@ end
 "The start of the program. It writes the texts of the window after its start, one on each line."
 function print_application_start(arguments::Vector{String})
     foreach(text -> println(text), run_application_start())
+    return 0
+end
+
+"The start of the program that does one gesture. Its argument is the name of the gesture, and it writes the texts of the window, one on each line."
+function print_gesture(arguments::Vector{String})
+    foreach(text -> println(text), run_gesture(arguments[1]))
     return 0
 end
 
