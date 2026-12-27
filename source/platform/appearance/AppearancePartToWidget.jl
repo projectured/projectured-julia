@@ -117,12 +117,12 @@ print_document(p::ThemeToWidget, recursion, theme::Theme, ctx::PrinterContext) =
 # introduces, and each widget below it takes the paths of the widget that holds it,
 # from the place where `build` makes it.
 function _print_part_view(p::AppearancePartToWidget, recursion, document, ctx, build)
-    (controls, tables) = _make_view_controls(p.appearance)
+    controls = _make_view_controls(p.appearance)
     root = build(controls)
     set_output_path_computations!(root, document, path -> _get_tab_path(p, path))
     child = print_child(recursion, root, ctx)
-    AppearancePartToWidgetIoMap(p, document, Cell(@computation child.output), child, tables.commands,
-                                tables.writes, tables.edits, tables.folds)
+    AppearancePartToWidgetIoMap(p, document, Cell(@computation child.output), child, controls.commands,
+                                controls.writes, controls.edits, controls.folds)
 end
 
 # The widgets of the part read a change first, and their answer comes back as the

@@ -176,52 +176,62 @@ _get_length_part(inset::Inset, part::Symbol) = getproperty(inset, part)[]
 _get_length_part(point::Point2D, part::Symbol) = getproperty(point, part)[]
 _get_length_part(value::Real, ::Symbol) = value
 
-# The controls of a view of the appearance, and the tables that its reader reads:
-# `commands`, `writes`, `edits` and `folds` (see `AppearanceToWidgetIoMap`).
-# `controls` makes each control and puts it into its table, and holds the widget
-# theme of `appearance` and `appearance` itself.
-function _make_view_controls(appearance::Appearance)
-    commands = IdDict{Any,Any}()
-    writes = IdDict{Any,Any}()
-    edits = IdDict{Any,Any}()
-    folds = IdDict{Any,Any}()
-    theme = _get_widget_theme(appearance)
-    # A button whose press answers `operation`. Its callback evaluates the same
-    # operation, for a view that shows the tab with no reader of this projection.
-    function button(label, operation; tooltip = nothing)
-        action = Action(label; callback = editor -> evaluate_operation(editor, operation))
-        commands[action] = operation
-        WidgetButton(label; action, tooltip)
-    end
-    function spin_box(value, write; min = 0, max = 400)
-        box = WidgetSpinBox(Int(round(value)); min, max)
-        writes[box] = write
-        box
-    end
-    # A checkbox of `value` that says `label`; a click answers `write(!value)`.
-    function checkbox(value, write; label = nothing)
-        box = WidgetCheckbox(value; label)
-        writes[box] = write
-        box
-    end
-    # A choice of `labels`, with the one at `selected` chosen or, at 0, none; the
-    # choice of an index answers `write(index)`.
-    function choice(labels, write; selected = 0)
-        group = WidgetRadioGroup(labels; selected)
-        writes[group] = write
-        group
-    end
-    # The text of the colour that `read()` answers; `write(color)` is the
-    # operation that sets a new colour.
-    function color_text(read, write)
-        text = WidgetText(format_style_color(read()); validator = _is_color_input)
-        edits[text] = (start, stop, replacement) ->
-            _compute_color_edit(read, write, start, stop, replacement)
-        text
-    end
-    controls = (; button, spin_box, checkbox, choice, color_text, theme, appearance, folds,
-                defaults = IdDict{Any,Any}())
-    (controls, (; commands, writes, edits, folds))
+# The controls of a view of the appearance. The functions below make a control and
+# put it into its table: `commands`, `writes`, `edits` and `folds`, which the
+# reader of the view reads (see `AppearanceToWidgetIoMap`). `theme` is the widget
+# theme of `appearance`, and `defaults` holds the default theme of each theme
+# that a control asked for.
+struct _ViewControls
+    appearance::Appearance
+    theme::Any
+    commands::IdDict{Any,Any}
+    writes::IdDict{Any,Any}
+    edits::IdDict{Any,Any}
+    folds::IdDict{Any,Any}
+    defaults::IdDict{Any,Any}
+end
+
+_make_view_controls(appearance::Appearance) =
+    _ViewControls(appearance, _get_widget_theme(appearance), IdDict{Any,Any}(), IdDict{Any,Any}(),
+                  IdDict{Any,Any}(), IdDict{Any,Any}(), IdDict{Any,Any}())
+
+# A button whose press answers `operation`. Its callback evaluates the same
+# operation, for a view that shows the tab with no reader of this projection.
+function _make_button!(controls::_ViewControls, label, operation; tooltip = nothing)
+    action = Action(label; callback = editor -> evaluate_operation(editor, operation))
+    controls.commands[action] = operation
+    WidgetButton(label; action, tooltip)
+end
+
+# A spin box of `value`; a step answers `write(value)`.
+function _make_spin_box!(controls::_ViewControls, value, write; min = 0, max = 400)
+    box = WidgetSpinBox(Int(round(value)); min, max)
+    controls.writes[box] = write
+    box
+end
+
+# A checkbox of `value` that says `label`; a click answers `write(!value)`.
+function _make_checkbox!(controls::_ViewControls, value, write; label = nothing)
+    box = WidgetCheckbox(value; label)
+    controls.writes[box] = write
+    box
+end
+
+# A choice of `labels`, with the one at `selected` chosen or, at 0, none; the
+# choice of an index answers `write(index)`.
+function _make_choice!(controls::_ViewControls, labels, write; selected = 0)
+    group = WidgetRadioGroup(labels; selected)
+    controls.writes[group] = write
+    group
+end
+
+# The text of the colour that `read()` answers; `write(color)` is the
+# operation that sets a new colour.
+function _make_color_text!(controls::_ViewControls, read, write)
+    text = WidgetText(format_style_color(read()); validator = _is_color_input)
+    controls.edits[text] = (start, stop, replacement) ->
+        _compute_color_edit(read, write, start, stop, replacement)
+    text
 end
 
 # The tab builds the bodies of its parts with the functions that the views of the
@@ -230,10 +240,10 @@ end
 # its title and its summary, and each heading under its title.
 function print_document(p::AppearanceToWidget, recursion, appearance::Appearance,
                         ctx::PrinterContext)
-    (controls, tables) = _make_view_controls(appearance)
+    controls = _make_view_controls(appearance)
     theme = controls.theme
-    groups = Any[_make_wired_row(Any[controls.button("Save", SaveAppearanceOperation(appearance)),
-                                     controls.button("Load", LoadAppearanceOperation(appearance))];
+    groups = Any[_make_wired_row(Any[_make_button!(controls, "Save", SaveAppearanceOperation(appearance)),
+                                     _make_button!(controls, "Load", LoadAppearanceOperation(appearance))];
                                  gap = theme.button_gap),
                  _make_wired_card(; title = get_document_title(appearance.scale), description = _SCALE_SUMMARY,
                                   content = _make_scale_body(controls, appearance.scale; summary = false)),
@@ -256,8 +266,8 @@ function print_document(p::AppearanceToWidget, recursion, appearance::Appearance
     set_child_path_computations!(content, pane, FieldReferenceStep("content"))
     _follow_tab_paths!(p, appearance, pane)
     child = print_document(p.scroll_pane, recursion, pane, ctx)
-    AppearanceToWidgetIoMap(p, appearance, Cell(@computation child.output), child, tables.commands,
-                            tables.writes, tables.edits, tables.folds)
+    AppearanceToWidgetIoMap(p, appearance, Cell(@computation child.output), child, controls.commands,
+                            controls.writes, controls.edits, controls.folds)
 end
 
 # The summaries of the two cards of the settings of the appearance, which no theme
@@ -272,7 +282,7 @@ const _COLOR_SETTINGS_SUMMARY = "The mode, the contrast and the palette of the c
 # shows the summary.
 function _make_settings_body(controls, summary::Union{Nothing, String}, rows, reset)
     caption = StyleText(controls.theme.quiet_font, controls.theme.muted_foreground)
-    parts = Any[rows, controls.button("Reset all", reset)]
+    parts = Any[rows, _make_button!(controls, "Reset all", reset)]
     summary === nothing || pushfirst!(parts, WidgetLabel(summary; text_style = caption))
     _make_wired_column(parts; gap = controls.theme.section_gap)
 end
@@ -316,16 +326,16 @@ function _make_scale_body(controls, scale::AppearanceScale; summary::Bool = true
         word = lowercase(name)
         current = () -> "Now" => _get_percent_text(getproperty(scale, field))
         push!(cells, _make_name_label(controls, name),
-              controls.button("−", _make_step_operation(scale, field, -1);
-                              tooltip = _make_setting_note("Smaller", "Make the $word smaller by one step.",
-                                                           () -> [current()])),
+              _make_button!(controls, "−", _make_step_operation(scale, field, -1);
+                            tooltip = _make_setting_note("Smaller", "Make the $word smaller by one step.",
+                                                         () -> [current()])),
               WidgetLabel(_get_percent_text(getproperty(scale, field))),
-              controls.button("+", _make_step_operation(scale, field, 1);
-                              tooltip = _make_setting_note("Larger", "Make the $word larger by one step.",
-                                                           () -> [current()])),
-              controls.button("Reset", _make_step_operation(scale, field, 0);
-                              tooltip = _make_setting_note("Reset", "Set the $word back to its default.",
-                                                           () -> [current(), "Default" => _get_percent_text(1.0)])))
+              _make_button!(controls, "+", _make_step_operation(scale, field, 1);
+                            tooltip = _make_setting_note("Larger", "Make the $word larger by one step.",
+                                                         () -> [current()])),
+              _make_button!(controls, "Reset", _make_step_operation(scale, field, 0);
+                            tooltip = _make_setting_note("Reset", "Set the $word back to its default.",
+                                                         () -> [current(), "Default" => _get_percent_text(1.0)])))
     end
     rows = _make_wired_grid(cells, 5; horizontal_gap = controls.theme.label_gap,
                             vertical_gap = controls.theme.form_row_gap, vertical_align = :center)
@@ -401,7 +411,7 @@ function _make_theme_section_content(controls, theme)
     T = get_theme_type(theme)
     parts = Any[]
     presets = get_theme_presets(T)
-    isempty(presets) || push!(parts, controls.choice(first.(presets), index -> begin
+    isempty(presets) || push!(parts, _make_choice!(controls, first.(presets), index -> begin
         preset = last(presets[index])()
         CompoundOperation(Any[_write_theme_field(theme, field, getproperty(preset, field))
                               for field in get_theme_field_names(T)])
@@ -445,9 +455,9 @@ function _make_field_control(controls, theme, field::Symbol, value::ThemeLength)
     parts = Any[]
     for (part, name) in _get_length_parts(value.value)
         isempty(name) || push!(parts, WidgetLabel(name))
-        push!(parts, controls.spin_box(_get_length_part(value.value, part),
-                                       v -> _write_theme_field(theme, field,
-                                                kind(_replace_length_part(getproperty(theme, field).value, part, v)))))
+        push!(parts, _make_spin_box!(controls, _get_length_part(value.value, part),
+                                     v -> _write_theme_field(theme, field,
+                                              kind(_replace_length_part(getproperty(theme, field).value, part, v)))))
     end
     _make_wired_row(parts; gap = controls.theme.label_gap, vertical_align = :center)
 end
@@ -465,15 +475,15 @@ function _make_field_control(controls, theme, field::Symbol, value::FontStep)
     gap = controls.theme.label_gap
     kinds = (:sans, :mono)
     _make_wired_row(Any[
-        controls.choice(collect(String.(kinds)), index -> write(_with_font_step(read(); family = kinds[index]));
-                        selected = findfirst(==(value.family), kinds)),
-        controls.button("−", write(_with_font_step(value; weight = _step_font_weight(font, -1).weight));
-                        tooltip = _make_weight_note("Lighter", font, -1)),
+        _make_choice!(controls, collect(String.(kinds)), index -> write(_with_font_step(read(); family = kinds[index]));
+                      selected = findfirst(==(value.family), kinds)),
+        _make_button!(controls, "−", write(_with_font_step(value; weight = _step_font_weight(font, -1).weight));
+                      tooltip = _make_weight_note("Lighter", font, -1)),
         WidgetLabel(_get_font_weight_name(font.weight)),
-        controls.button("+", write(_with_font_step(value; weight = _step_font_weight(font, 1).weight));
-                        tooltip = _make_weight_note("Heavier", font, 1)),
-        controls.checkbox(value.italic, v -> write(_with_font_step(read(); italic = v)); label = "italic"),
-        controls.spin_box(value.size, v -> write(_with_font_step(read(); size = v)); min = 6, max = 96),
+        _make_button!(controls, "+", write(_with_font_step(value; weight = _step_font_weight(font, 1).weight));
+                      tooltip = _make_weight_note("Heavier", font, 1)),
+        _make_checkbox!(controls, value.italic, v -> write(_with_font_step(read(); italic = v)); label = "italic"),
+        _make_spin_box!(controls, value.size, v -> write(_with_font_step(read(); size = v)); min = 6, max = 96),
     ]; gap, vertical_align = :center)
 end
 
@@ -486,11 +496,11 @@ function _make_field_control(controls, theme, field::Symbol, value::String)
     write = family -> _write_theme_field(theme, field, family.family)
     gap = controls.theme.label_gap
     _make_wired_row(Any[
-        controls.button("‹", write(_step_font_family(font, -1));
-                        tooltip = _make_family_note("Previous", font, -1)),
+        _make_button!(controls, "‹", write(_step_font_family(font, -1));
+                      tooltip = _make_family_note("Previous", font, -1)),
         WidgetLabel(value),
-        controls.button("›", write(_step_font_family(font, 1));
-                        tooltip = _make_family_note("Next", font, 1)),
+        _make_button!(controls, "›", write(_step_font_family(font, 1));
+                      tooltip = _make_family_note("Next", font, 1)),
     ]; gap, vertical_align = :center)
 end
 
@@ -538,9 +548,9 @@ end
 
 # A multiple of the natural line height has a spin box in percent.
 _make_field_control(controls, theme, field::Symbol, value::MultipleSpacing) =
-    _make_wired_row(Any[controls.spin_box(round(Int, value.factor * 100),
-                                          v -> _write_theme_field(theme, field, MultipleSpacing(v / 100));
-                                          min = 50, max = 400),
+    _make_wired_row(Any[_make_spin_box!(controls, round(Int, value.factor * 100),
+                                        v -> _write_theme_field(theme, field, MultipleSpacing(v / 100));
+                                        min = 50, max = 400),
                         WidgetLabel("% of the natural line height")];
                     gap = controls.theme.label_gap, vertical_align = :center)
 
@@ -588,15 +598,15 @@ function _make_font_theme_role_control(controls, read, write)
     note(title, delta) = _make_setting_note(title, "Use the $(delta < 0 ? "previous" : "next") role of the font theme.",
         () -> ["Now" => String(role.role), "Becomes" => String(_step_font_role_name(role, delta).role)])
     _make_wired_row(Any[
-        controls.button("‹", write(_step_font_role_name(role, -1)); tooltip = note("Previous", -1)),
+        _make_button!(controls, "‹", write(_step_font_role_name(role, -1)); tooltip = note("Previous", -1)),
         WidgetLabel(String(role.role)),
-        controls.button("›", write(_step_font_role_name(role, 1)); tooltip = note("Next", 1)),
-        controls.button("−", write(_with_font_role(role; weight = _step_font_weight(font, -1).weight));
-                        tooltip = _make_weight_note("Lighter", font, -1)),
+        _make_button!(controls, "›", write(_step_font_role_name(role, 1)); tooltip = note("Next", 1)),
+        _make_button!(controls, "−", write(_with_font_role(role; weight = _step_font_weight(font, -1).weight));
+                      tooltip = _make_weight_note("Lighter", font, -1)),
         WidgetLabel(_get_font_weight_name(font.weight)),
-        controls.button("+", write(_with_font_role(role; weight = _step_font_weight(font, 1).weight));
-                        tooltip = _make_weight_note("Heavier", font, 1)),
-        controls.checkbox(font.italic, v -> write(_with_font_role(read(); italic = v)); label = "italic"),
+        _make_button!(controls, "+", write(_with_font_role(role; weight = _step_font_weight(font, 1).weight));
+                      tooltip = _make_weight_note("Heavier", font, 1)),
+        _make_checkbox!(controls, font.italic, v -> write(_with_font_role(read(); italic = v)); label = "italic"),
     ]; gap = controls.theme.label_gap, vertical_align = :center)
 end
 
@@ -609,20 +619,20 @@ function _make_font_control(controls, read, write)
     gap = controls.theme.label_gap
     _make_wired_column(Any[
         _make_wired_row(Any[
-            controls.button("‹", write(_step_font_family(font, -1));
-                            tooltip = _make_family_note("Previous", font, -1)),
+            _make_button!(controls, "‹", write(_step_font_family(font, -1));
+                          tooltip = _make_family_note("Previous", font, -1)),
             WidgetLabel(font.family),
-            controls.button("›", write(_step_font_family(font, 1));
-                            tooltip = _make_family_note("Next", font, 1)),
+            _make_button!(controls, "›", write(_step_font_family(font, 1));
+                          tooltip = _make_family_note("Next", font, 1)),
         ]; gap, vertical_align = :center),
         _make_wired_row(Any[
-            controls.button("−", write(_step_font_weight(font, -1));
-                            tooltip = _make_weight_note("Lighter", font, -1)),
+            _make_button!(controls, "−", write(_step_font_weight(font, -1));
+                          tooltip = _make_weight_note("Lighter", font, -1)),
             WidgetLabel(_get_font_weight_name(font.weight)),
-            controls.button("+", write(_step_font_weight(font, 1));
-                            tooltip = _make_weight_note("Heavier", font, 1)),
-            controls.checkbox(font.italic, v -> write(_with_font_italic(read(), v)); label = "italic"),
-            controls.spin_box(font.size, v -> write(with_font_size(read(), v)); min = 6, max = 96),
+            _make_button!(controls, "+", write(_step_font_weight(font, 1));
+                          tooltip = _make_weight_note("Heavier", font, 1)),
+            _make_checkbox!(controls, font.italic, v -> write(_with_font_italic(read(), v)); label = "italic"),
+            _make_spin_box!(controls, font.size, v -> write(with_font_size(read(), v)); min = 6, max = 96),
         ]; gap, vertical_align = :center),
     ]; gap)
 end
@@ -631,7 +641,7 @@ end
 # `write(color)` is the operation that sets a new colour.
 function _make_color_control(controls, read, write)
     _make_wired_row(Any[WidgetSwatch(read(); tooltip = _make_swatch_note(read, nothing)),
-                        controls.color_text(read, write)];
+                        _make_color_text!(controls, read, write)];
                     gap = controls.theme.label_gap, vertical_align = :center)
 end
 
@@ -668,44 +678,44 @@ function _make_theme_color_control(controls, read, write, default)
     swatch = WidgetSwatch(resolve(color); tooltip = _make_swatch_note(read, default, resolve))
     parts = Any[swatch]
     if color isa StyleColor
-        push!(parts, controls.color_text(read, write))
+        push!(parts, _make_color_text!(controls, read, write))
     elseif color isa ColorRole
-        append!(parts, Any[controls.button("‹", write(_step_color_role(color, -1));
-                                           tooltip = step_note("Previous", "Use the previous role of the colours.",
-                                                           _step_color_role(color, -1))),
+        append!(parts, Any[_make_button!(controls, "‹", write(_step_color_role(color, -1));
+                                         tooltip = step_note("Previous", "Use the previous role of the colours.",
+                                                         _step_color_role(color, -1))),
                            WidgetLabel(format_theme_color(color)),
-                           controls.button("›", write(_step_color_role(color, 1));
-                                           tooltip = step_note("Next", "Use the next role of the colours.",
-                                                           _step_color_role(color, 1)))])
+                           _make_button!(controls, "›", write(_step_color_role(color, 1));
+                                         tooltip = step_note("Next", "Use the next role of the colours.",
+                                                         _step_color_role(color, 1)))])
     else
-        append!(parts, Any[controls.button("‹", write(_step_palette_hue(color, -1));
-                                           tooltip = step_note("Previous", "Use the previous hue.",
-                                                           _step_palette_hue(color, -1))),
+        append!(parts, Any[_make_button!(controls, "‹", write(_step_palette_hue(color, -1));
+                                         tooltip = step_note("Previous", "Use the previous hue.",
+                                                         _step_palette_hue(color, -1))),
                            WidgetLabel(String(color.hue)),
-                           controls.button("›", write(_step_palette_hue(color, 1));
-                                           tooltip = step_note("Next", "Use the next hue.",
-                                                           _step_palette_hue(color, 1))),
-                           controls.button("−", write(_step_palette_step(color, -1));
-                                           tooltip = step_note("Lower step", "Use the step before this one on the ramp.",
-                                                           _step_palette_step(color, -1))),
+                           _make_button!(controls, "›", write(_step_palette_hue(color, 1));
+                                         tooltip = step_note("Next", "Use the next hue.",
+                                                         _step_palette_hue(color, 1))),
+                           _make_button!(controls, "−", write(_step_palette_step(color, -1));
+                                         tooltip = step_note("Lower step", "Use the step before this one on the ramp.",
+                                                         _step_palette_step(color, -1))),
                            WidgetLabel(string(color.step)),
-                           controls.button("+", write(_step_palette_step(color, 1));
-                                           tooltip = step_note("Higher step", "Use the step after this one on the ramp.",
-                                                           _step_palette_step(color, 1)))])
+                           _make_button!(controls, "+", write(_step_palette_step(color, 1));
+                                         tooltip = step_note("Higher step", "Use the step after this one on the ramp.",
+                                                         _step_palette_step(color, 1)))])
     end
     if color isa ColorRole
         step = _find_role_step(color, controls.appearance)
-        step === nothing || push!(parts, controls.button("Step", write(step); tooltip = _make_setting_note(
+        step === nothing || push!(parts, _make_button!(controls, "Step", write(step); tooltip = _make_setting_note(
             "Step", "Use the step of the ramp that this role names, which keeps the colour.",
             () -> ["Now" => format_theme_color(color), "Becomes" => format_theme_color(step)])))
     end
     color isa StyleColor ||
-        push!(parts, controls.button("Fix", write(resolve_theme_color(color, controls.appearance));
-                                     tooltip = _make_setting_note(
+        push!(parts, _make_button!(controls, "Fix", write(resolve_theme_color(color, controls.appearance));
+                                   tooltip = _make_setting_note(
             "Fix", "Write the colour that this setting gives, so it no longer follows the palette or the mode.",
             () -> ["Now" => format_theme_color(color), "Becomes" => format_style_color(resolve(color))])))
     default === nothing || color == default ||
-        push!(parts, controls.button("Reset", write(default); tooltip = _make_setting_note(
+        push!(parts, _make_button!(controls, "Reset", write(default); tooltip = _make_setting_note(
             "Reset", "Set this colour back to its default.",
             () -> ["Now" => format_theme_color(color), "Default" => format_theme_color(default)])))
     _make_wired_row(parts; gap = controls.theme.label_gap, vertical_align = :center)
@@ -805,11 +815,11 @@ function _make_color_settings(controls, colors::AppearanceColors)
                                                 () -> ["Now" => _format_color_setting(colors, field),
                                                        "Becomes" => string(_step_color_setting(colors, field, delta))])
         push!(cells, _make_name_label(controls, name),
-              controls.button("‹", _write_color_setting(colors, field, _step_color_setting(colors, field, -1));
-                              tooltip = note("Previous", -1)),
+              _make_button!(controls, "‹", _write_color_setting(colors, field, _step_color_setting(colors, field, -1));
+                            tooltip = note("Previous", -1)),
               WidgetLabel(_format_color_setting(colors, field)),
-              controls.button("›", _write_color_setting(colors, field, _step_color_setting(colors, field, 1));
-                              tooltip = note("Next", 1)),
+              _make_button!(controls, "›", _write_color_setting(colors, field, _step_color_setting(colors, field, 1));
+                            tooltip = note("Next", 1)),
               swatch === nothing ? WidgetLabel("") :
                                    WidgetSwatch(resolve_theme_color(swatch, appearance)))
     end
