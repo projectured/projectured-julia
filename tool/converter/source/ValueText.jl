@@ -1092,15 +1092,27 @@ function compute_named_list(c::Conversion, meaning::Meaning, x::Expr)
 end
 
 """
-Whether the list of a list function keeps `value`. A value whose type the program defines gives the definition with the list the
+Whether the list of a list function keeps `value`. A value with a type of the program in its type gives the definition with the list the
 mark `VALUE_LIST`. A type is a value too, but it makes no other value, so each list keeps it.
 """
 function keeps_listed_value!(c::Conversion, value)
-    type = value isa Type ? nothing : typeof(value)
-    thing = type isa DataType ? (type.name.module, type.name.name) : nothing
-    (thing === nothing || !is_own_thing(c.names, thing)) && return true
-    push!(c.forms, VALUE_LIST)
-    return get!(c.names.listed_things, thing, true)
+    things = value isa Type ? Thing[] : collect_type_things!(Thing[], c.names, typeof(value))
+    isempty(things) || push!(c.forms, VALUE_LIST)
+    return keeps_listed_things!(c.names, things)
+end
+
+"Whether a list or a table of names keeps a value that needs each of the `things`. A thing stays until a part of the program leaves it out."
+keeps_listed_things!(names::ProgramNames, things::Vector{Thing}) = all([get!(names.listed_things, thing, true) for thing in things])
+
+"Add the types of the program in `type` to `things`: the type itself and each type in its braces, or the function of the type of a function."
+function collect_type_things!(things::Vector{Thing}, names::ProgramNames, type)
+    plain = Base.unwrap_unionall(type isa TypeVar ? type.ub : type)
+    plain isa Union && foreach(member -> collect_type_things!(things, names, member), Base.uniontypes(plain))
+    plain isa DataType || return things
+    thing = is_function_type(plain) ? (parentmodule(plain.instance), nameof(plain.instance)) : (plain.name.module, plain.name.name)
+    is_own_thing(names, thing) && !(thing in things) && push!(things, thing)
+    foreach(part -> part isa Type && collect_type_things!(things, names, part), plain.parameters)
+    return things
 end
 
 "The body of a method without arguments that belongs to a list function: the list. Each other method has its own `body`."

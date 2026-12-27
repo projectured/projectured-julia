@@ -1238,9 +1238,12 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("in Format[PlainFormat()]\n", find_list_user(one).text) && isdisjoint(get_names(one), [:TableFormat, :get_table_ending])
         @test occursin(both, find_list_user(two).text) && issubset([:TableFormat, :get_table_ending], get_names(two))
         # A table of names in a replacement has the same rule, and a part can ask for whole lists.
-        first_row = "in Pair{Symbol,Any}[Pair{Symbol,Any}(:PlainFormat, PlainFormat)"
-        @test occursin(string(first_row, "]\n"), find_method(one, :find_format_type).text) && all(is_accepted, one.definitions)
-        @test all(program -> occursin(string(first_row, ", Pair{Symbol,Any}(:TableFormat, TableFormat)]\n"), find_method(program, :find_format_type).text), (whole, listed))
+        write_table(names, types) = string("in Pair{Symbol,Any}[", join((string("Pair{Symbol,Any}(:", name, ", ", type, ")") for (name, type) in zip(names, types)), ", "), "]\n")
+        plain_rows = write_table(("PlainFormat", "PlainFile"), ("PlainFormat", "FormatFile{PlainFormat}"))
+        all_rows = write_table(("PlainFormat", "TableFormat", "PlainFile", "TableFile"), ("PlainFormat", "TableFormat", "FormatFile{PlainFormat}", "FormatFile{TableFormat}"))
+        # The part has values of `FormatFile`, and the row of the second file needs also the second format.
+        @test occursin(plain_rows, find_method(one, :find_format_type).text) && all(is_accepted, one.definitions)
+        @test all(program -> occursin(all_rows, find_method(program, :find_format_type).text), (whole, listed))
         @test occursin(both, find_list_user(listed).text) && :get_table_ending in get_names(listed)
         # A later conversion of the same definition gives the list of the part again.
         changed = Base.invokelatest(convert_definition, one.names, find_list_user(one).definition, Set([:result_type]))
