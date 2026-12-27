@@ -265,7 +265,6 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `field result is Union{Nothing,Tuple{Float64,Vector{Int}}}, temporary_1 gives Tuple{Float64,Any}` | `value.result = (time, items)::Tuple{Float64,Vector{Int}}`. The run tests each part, and a part of another type is an error. |
 | ``write `String(copy(bytes))`, because `String(bytes)` empties the array in Julia`` | `take_text!(bytes)`, a support function that gives the text and empties the list, as Julia does. |
 | `wait needs a value of an exact type, task gives Any` | `wait_for_value(task)`, a support function that waits for a task, a condition or a timer. It gives an error for another value. |
-| `an index needs Int, slots gives Vector{Int}` | `get_items_at(list, slots)` of the support functions: a new list with the items at these places. An assignment `list[slots] = values` with the same places in the method becomes `set_items_at!(list, slots, values)`. An assignment without such a read gives no message, and it stops in the run. TEMPORARY until Giulia takes a list of places as an index. |
 | ``a method of `Base.hash` gives a UInt64, hash_open gives Any`` | `return (hash_open(bag.parts, start)::UInt64)`: a test of the type stands around each result of the method. |
 | `this array needs Pair{Symbol,Any}, the value gives Pair{Symbol,Int}`, for `push!(list, name => size)` | `push!(list, convert_value(Pair{Symbol,Any}, (name => size)))`. The message can also name a call that gives the pair. |
 | `a part with the type @NamedTuple{left::Int} in the type of a tuple with names is not in the language yet` | `(sides = open_value(sides), title = "box")`: each part that is no literal gets an open type. A tuple with names in the code of another one, such as `(sides = (left = 1,),)`, gets it without the question. |
@@ -417,7 +416,7 @@ end
 | a `Ref`, an array, a text or `C_NULL` as an argument | The same value. `pointer(values)` becomes `values`, and `GC.@preserve` goes away, because Giulia keeps the array in its place while C has it. |
 | an object with an own `Base.unsafe_convert` | `unsafe_convert(Ptr{T}, object)::Ptr{T}` with a method of the support functions. The type stands behind the call, because C needs an exact type also when only the run knows the type of the object. |
 | a struct of 4 or 8 bytes by its value | One number with the bits of its fields, when they are numbers without a sign |
-| a test that can reach a call of C | `declares(outside_effect)` as its first line. Giulia then runs the test each time and keeps no result. |
+| a test that can reach a call of C, a file, the environment or another program | `declares(outside_effect)` as its first line. Giulia then runs the test each time and keeps no result. |
 
 The converter refuses `@cfunction`, a variable number of arguments, a call without a library whose function is in
 none of the two, and `pointer(values)` outside of a call of C. One such form has a text: `unsafe_load(Ptr{T}(pointer(bytes, place)))` for a

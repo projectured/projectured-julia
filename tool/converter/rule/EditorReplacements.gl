@@ -764,8 +764,53 @@ function find_pred_fields(T::Type)
     error("a .pred file can not build $(nameof(T)) from its fields")
 end
 
-# adds ProjecturedPlatform.SerializationModule.make_from_names(type::Type, values::Vector{Any}, names::Dict{Symbol,Any})
+# adds ProjecturedPlatform.SerializationModule.make_from_names(type::Type, values::Vector{Any}, names::Dict{Symbol, Any})
 # A type without a constructor that has keywords has no other method.
 function make_from_names(type::Type, values::Vector{Any}, names::Dict{Symbol,Any})
     return nothing
+end
+
+# replaces ProjecturedPlatform.SerializationModule._evaluate_splice(project, index, call::_MarkerCall) hash 087f6a7017ded9a5
+# Giulia has no call with keywords whose names only the run knows. No function of a marker has a keyword, so such a call throws a `MethodError` in both languages.
+function _evaluate_splice(project, index, call::_MarkerCall)
+    if !(call.module_name === nothing)
+        return _build_text_value(call)
+    end
+    verb = call.name
+    positional = Any[]
+    for value in call.positional
+        push!(positional, _evaluate_splice(project, index, value))
+    end
+    keywords = Pair{Symbol,Any}[]
+    for (name, value) in call.keywords
+        push!(keywords, Pair{Symbol,Any}(name, _evaluate_splice(project, index, value)))
+    end
+    if any(value -> value === nothing, positional)
+        return nothing
+    end
+    if verb === :file
+        if !(length(positional) == 1 && positional[1] isa AbstractString)
+            error(string("file(…): expected one path string, got ", join(map(value -> repr(value), positional), ", ")))
+        end
+        return get(index, normpath(String(positional[1])), nothing)
+    elseif verb === :node
+        if !(length(positional) == 2 && positional[2] isa AbstractString)
+            error("node(…): expected a file and a path string")
+        end
+        return _evaluate_path_text(get_file_content(positional[1]), String(positional[2]))
+    elseif _is_type_name(verb)
+        type = _find_pred_type(project.names, verb)
+        if type === nothing
+            error(string("marker: ", verb, " names no loaded type that a file may build"))
+        end
+        return make_pred_document(type, positional, keywords)
+    end
+    called = get_marker_function(verb)
+    if called === nothing
+        error(string("marker: unknown function ", verb, " in ", _canonical_marker(call), " — the vocabulary is (", join(marker_function_names(), ", "), ")"))
+    end
+    if !isempty(keywords)
+        throw(MethodError(called, (project, positional...)))
+    end
+    return called(project, positional...)
 end

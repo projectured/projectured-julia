@@ -189,13 +189,16 @@ function write_function_closure!(c::Conversion, value)
     return write_value!(c, Expr(:->, name, Expr(:call, GlobalRef(Base, nameof(value)), name)))
 end
 
+"The values of Julia that are constants of the library of Giulia: the environment and the standard streams."
+const LIBRARY_VALUES = Set{Thing}((Base, name) for name in (:ENV, :stdin, :stdout, :stderr, :devnull))
+
 function write_library_value!(c::Conversion, meaning::Meaning)
     meaning.value isa Union{Bool, Int64, Float64, Float32, String, Nothing} && return write_literal!(c, meaning.value)
     # Julia changes `pi` into a `Float64` in each operation with a `Float64` or an `Int`.
     meaning.value isa AbstractIrrational && return write_literal!(c, Float64(meaning.value))
     meaning.value === C_NULL && return "C_NULL"
     meaning.value === missing && has_support(c, "Missing") && return "Missing()"
-    meaning.value === ENV && "ENV" in c.names.library.names && return "ENV"
+    meaning.thing in LIBRARY_VALUES && string(meaning.thing[2]) in c.names.library.names && return string(meaning.thing[2])
     meaning.value === ENV && has_support(c, "EnvDict") && return "EnvDict()"
     add_reason!(c, :library_value, get_label(meaning.thing))
     return make_plain_name(meaning.thing[2])
@@ -426,9 +429,6 @@ function write_index!(c::Conversion, x::Expr)
     # The lines stand in front of the statement, where `end` means nothing.
     isempty(lines) || !any(index -> mentions_name(index, (:end,)), indices) || add_reason!(c, :end_in_index)
     append!(c.lines, lines)
-    if length(texts) == 2 && has_support(c, "get_items_at") && !mentions_name(indices[1], (:end, :begin)) && make_places_form(texts[2]) in c.forms
-        return string("get_items_at(", texts[1], ", ", texts[2], ")")
-    end
     return string(texts[1], "[", join(texts[2:end], ", "), "]")
 end
 

@@ -2462,13 +2462,36 @@ count of the platform. The coordinator agreed to this order on 2026-12-27.
 - [x] **Functions that a program calls with the name of their module**, such as `Iterators.drop` and `Libc.strftime`, are functions of the library.
 - [x] **`parse(type, text; base = 16)` with the type in a variable** is a support function for six types of whole numbers. The reader of the
   `.pred` files uses it. The support function for `UInt64` now also reads the numbers above `typemax(Int)`, as Julia does.
-- [ ] **`replace`, `split`, `findfirst` and the other functions with a pattern, and `SubstitutionString`.** They were not on `main` of Giulia on
-  2026-12-27 at 17:00. The converter writes them already, so it needs only a test when they are there.
-- [ ] **A found group in a text**, such as `string(found[1])`, an interpolation, and `join(found.captures, ",")`. Giulia refuses these calls until
-  the repair of its fault 234 is on `main`. A method of the editor with such a call gets a body that only stops until then.
-- [ ] The complete tests of the converter with the newer Giulia.
+- [x] **A byte that is no character**, such as `'\x80'`. The new tests of the marker parser have one, and the converter stopped with an error.
+  Giulia has the same `Char` as Julia, so the converter writes the same sign.
+- [x] **A test that reads the environment or starts another program** has `declares(outside_effect)`, as a test that reaches C or a file. The
+  functions of the library for them call C, and the converter knows them by their names: `ENV`, `getpid`, `homedir`, `which`, `isexecutable`,
+  `withenv`, `run` and `pipeline`. Giulia 4ea9620f4 named them for small tests.
+- [x] **A support function with the name of a helper of the library.** The library got a helper `find_digit`, which reads digits up to `f`. The
+  support function with this name reads the digits of each base, and the converter dropped it. It has another name now, and the converter stops
+  with an error for each such pair with a name that Julia does not have.
+- [x] **`stdout`, `stdin`, `stderr` and `devnull`** are constants of the library now, as `ENV` is. The converter writes the name when the library
+  has it.
+- [x] **A list of places on the left side**, as in `items[places] = values`. The library reads such an index and does not write one. The support
+  files have one method `Base.setindex!` for it, so the converter needs no form of its own for a list of places any more. A trial text with five
+  tests passes with Giulia b195412a4. The session "WORKING: Giulia ranges and lists" has it on its list of functions for the library.
+- [x] **`escape_raw_string(io, text)` and `typemax(UInt64)`** are support functions, because the library does not have them. They are on the same list.
+- [ ] **A marker that calls a function**, `_evaluate_splice(project, index, call::_MarkerCall)`. It calls a function with keywords whose names only
+  the run knows, and Giulia has no such call. No function of a marker has a keyword, so the call throws a `MethodError` in Julia. The replacement
+  throws one too. Giulia did not take the replacement in a run yet.
+- [x] **`replace`, `split`, `findfirst` and the other functions with a pattern, and `SubstitutionString`** are in Giulia 046972585. The converter
+  needed no change for them. Trial texts and the tests of the sample pass.
+- [x] **A found group in a text**, such as `string(found[1])`, an interpolation, and `join(found.captures, ",")`. The repair of fault 234 is in
+  Giulia 046972585, so the converter writes these calls as they are.
+- [x] **The complete tests of the converter with the newer Giulia** (2026-12-27, branch `converter-newer-giulia` at da5ff9ea4, Giulia b195412a4,
+  which has the same files as 046972585). 2,511 checks pass, 1 failed and 3 have a mark with their reason. The run took 17 minutes with 2 cores and
+  6 GB. The failed check expected that Giulia has no `stdout`. It uses the small library of the tests now, and it passes. The file
+  `tool/converter/giulia-commit` names 046972585.
 - [ ] The support functions for tuples, such as `is_before`, go away where a test shows that Giulia does not need them any more.
 - [ ] The count of the platform tests with the newer Giulia.
+- [ ] **One replacement for each definition, before the branch `kernel-tests-stop` lands.** Its files and those of `whole-executable` have three
+  replacements of the same definitions: `_get_fault_count_bucket`, `_make_limit` and `_get_output_path_computations`. The converter refuses two
+  replacements for one definition. A small check of the merged rules files found it, before the large count.
 
 ### The size of a part with a table of names
 

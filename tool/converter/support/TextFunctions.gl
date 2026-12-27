@@ -183,12 +183,12 @@ function shell_split(text::AbstractString)::Vector{String}
 end
 
 # `tryparse(T, text; base = 16)` for a type of whole numbers. When only the run knows the type, Giulia does not take a call `T(number)`.
-# So a method for each type changes the number. The library has no `typemax(UInt64)`, and the number of -1 with the same bits is this value.
+# So a method for each type changes the number.
 function tryparse_in_base(type::Type{UInt64}, text::AbstractString, base::Int)::Union{Nothing, UInt64}
     letters = strip(text)
     number = UInt64(0)
     for letter in letters
-        digit = find_digit(letter, base)
+        digit = find_base_digit(letter, base)
         if digit < 0 || number > div(reinterpret(UInt64, -1) - UInt64(digit), UInt64(base))
             return nothing
         end
@@ -242,7 +242,7 @@ function read_whole_number(text::String, base::Int, can_be_negative::Bool)::Unio
         if count == 0 && sign == 1 && letter == '-' && can_be_negative
             sign = -1
         else
-            digit = find_digit(letter, base)
+            digit = find_base_digit(letter, base)
             if digit < 0 || number > div(typemax(Int) - digit, base)
                 return nothing
             end
@@ -296,7 +296,7 @@ function parse_in_base(type::Type{T}, text::AbstractString, base::Int)::T where 
     return number
 end
 
-function find_digit(letter::Char, base::Int)::Int
+function find_base_digit(letter::Char, base::Int)::Int
     digit = -1
     if letter >= '0' && letter <= '9'
         digit = Int(letter) - 48
@@ -320,4 +320,28 @@ end
 
 function take_text!(value::Union{AbstractString, Symbol})::String
     return string(value)
+end
+
+# `Base.escape_raw_string`: a text for a literal without signs. The backslashes in front of a mark or of the end get one more each.
+function escape_raw_string(text::AbstractString, mark::Char = '"')::String
+    parts = IOBuffer()
+    count = 0
+    for letter in text
+        if letter == '\\'
+            count = count + 1
+        else
+            if letter == mark
+                print(parts, repeat("\\", count + 1))
+            end
+            count = 0
+        end
+        print(parts, letter)
+    end
+    print(parts, repeat("\\", count))
+    return String(take!(parts))
+end
+
+function escape_raw_string(io::IO, text::AbstractString, mark::Char = '"')::Nothing
+    print(io, escape_raw_string(text, mark))
+    return nothing
 end
