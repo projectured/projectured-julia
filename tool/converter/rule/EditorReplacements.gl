@@ -404,6 +404,18 @@ function _collect_wrapper_keywords(seam)::Vector{Symbol}
     return VALUE_NAMES(get_wrapper_layers)
 end
 
+# replaces ProjecturedPlatform.SettingsModule.is_settings_target(target, group::SettingsGroup) hash bac826aceebf5692
+# TEMPORARY until Giulia has a question for the method that a call selects. The converter asks Julia and writes a method of `has_own_settings_method` for each method of `apply_settings!`.
+function is_settings_target(target, group::SettingsGroup)::Bool
+    return has_own_settings_method(target, group)
+end
+
+# replaces ProjecturedPlatform.NaturalModule._has_syntax_projection(type::Type) hash 23443f59fc419d9e
+# TEMPORARY until Giulia has the type `Union{}` as a value. No program of Giulia has this value now, and each other type gets the answer of Julia.
+function _has_syntax_projection(type::Type)::Bool
+    return has_syntax_projection_method(type)
+end
+
 # replaces ProjecturedSDL.SdlModule.SdlRenderer(handle::Ptr, fonts::SdlFonts) hash 0c7d65fdb2988b04
 # TEMPORARY until Giulia has a type `Ptr` without the type of its target. The editor gives it only the address of a renderer, which has no target type in Giulia.
 function SdlRenderer(handle::Ptr{Nothing}, fonts::SdlFonts)::SdlRenderer

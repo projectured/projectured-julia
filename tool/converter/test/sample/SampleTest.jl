@@ -299,6 +299,17 @@ function test_forms()
         @test length(sizes) == 2 && sizes["size of ab"] == 2 && sizes["size of abc"] == 3
         letters = SampleProgram.count_letters(["ab", "c", "ab"])
         @test length(letters) == 2 && letters["ab"] === 2
+        @test SampleProgram.write_marks(3) == (["<bbbb!", "ccc?", "- 1 1"], 6, 12, "1 <bbbb! ccc? - 1 1", "2")
+        @test_broken SampleProgram.write_marks(3) == "a mark"
+        @test_broken error("this check throws")
+        @test_skip "a check that never runs"
+        open_sizes = SampleProgram.list_open_sizes(Any[(:a, 1), (:b, nothing)])
+        @test open_sizes isa Dict{Symbol, Any} && open_sizes[:a] === 1 && open_sizes[:b] == "none"
+        @test SampleProgram.list_open_sizes(Any[(:a, 1), (:b, 2)]) isa Dict{Symbol, Int}
+        @test SampleProgram.count_open_parts(Any[(1, "a"), (2, "b"), (3, :c)]) == 3 && SampleProgram.find_other_letter(["aa", "ab"]) == 'b'
+        @test SampleProgram.write_wide_sides((left = 1, right = 2)) == "2 4 3"
+        @test SampleProgram.read_shade("ff0") == (4080, nothing, 2, true) && SampleProgram.list_first_words(["a 'b c'", "d e"], 3) == ["a", "b c", "d"]
+        @test SampleProgram.drop_middle((left = 1, middle = 2, right = "a")) === (left = 1, right = "a")
         @test SampleProgram.add_sizes(labels) === 15 && SampleProgram.get_most(labels) === 3 && SampleProgram.get_most_of([5, 7, 6]) === 7
         @test SampleProgram.join_texts(["a", "b"]) == "/a/b"
         @test SampleProgram.add_mark("a") == "<a" && SampleProgram.show_short(Any[1, "a"]) == "Any[1, \"a\"]"
@@ -459,6 +470,7 @@ function test_forms()
         @test occursin("SampleForms.jl:", SampleProgram.write_place())
         @test SampleProgram.write_open_name(SampleProgram.get_mark) == "get_mark" && SampleProgram.write_open_name(SampleProgram.Box) == "Box"
         @test SampleProgram.has_kind_text(:number) && !SampleProgram.has_kind_text(:text) && SampleProgram.has_type_text(SampleProgram.Box(1)) && !SampleProgram.has_type_text(1)
+        @test SampleProgram.has_text_for_type(SampleProgram.Box) && !SampleProgram.has_text_for_type(Int)
         @test SampleProgram.write_kinds([:a, :b], Dict(:c => 4)) == "a, b a-2 4" && SampleProgram.write_short([1.5, 2.0]) == "[1.5, 2.0]"
         @test SampleProgram.describe_part(Any["a", Any[1, "b"], 2.5]) == "(a + (1 + b) + 2.5)"
         @test SampleProgram.measure_steps(3) == 3110

@@ -116,6 +116,14 @@ function cosd(degrees::Float64)::Float64
     return compute_cosine_of_part(360.0 - size)
 end
 
+function rad2deg(radians::Float64)::Float64
+    return radians * 57.29577951308232
+end
+
+function iszero(number::Number)::Bool
+    return number == 0
+end
+
 # The rest of a division by 360, with the sign of the angle.
 function compute_rest_of_circle(degrees::Float64)::Float64
     if abs(degrees) == Inf
