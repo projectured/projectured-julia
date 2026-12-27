@@ -487,7 +487,7 @@ The causes of the differences:
 |---|---|
 | book, graph, workflow, research | the reader of `.pred` files asks for the fields of a type such as `TextString` without its type parameters. The text of the language of Giulia names this limit: "A struct without its type parameters gives no fields yet". Repaired in the rules after this trial: Julia writes a table with the fields of each of the 656 types that a file can name (`collect_pred_fields`), and the reader takes them from it. |
 | chart | `typeof` of a value that is a tuple, in the place of an open type. The text of the language names this limit too. |
-| graph, also after a repair of the reader | five methods of `GraphModule` put the tuple that a call gives into a list of `Tuple{Int,Int}`, and only the run knows the types in this tuple. The converter has this form for `push!` and not yet for `T[item]`. "Giulia converter 2" wrote it on its branch `converter-editor-forms`. |
+| graph, also after a repair of the reader | five methods of `GraphModule` put the tuple that a call gives into a list of `Tuple{Int,Int}`, and only the run knows the types in this tuple. Giulia changes such a tuple itself on its branch `own-convert` (0092aeff4), so the converter gets no form for it, and these methods stop until a trial uses a Giulia with this branch. |
 | Mermaid | the window always has work. The cause is not known yet. |
 | six kinds of Julia code in a new tab | they need the parser of Julia, which is a question for the owner |
 | "Cell matrix" | a matrix, which has a plan of its own in Giulia |
