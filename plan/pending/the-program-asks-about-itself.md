@@ -1,6 +1,6 @@
 # The program asks about itself
 
-> **Status (2026-12-27): a proposal of the assistant. No step is approved, and nothing is built.** The user ordered this list on 2026-12-27 at 09:28. Section 8 has the three questions for the user.
+> **Status (2026-12-27): the owner approved steps 2 and 4, and step 2 is in work on the branch `pred-reader`.** The owner ordered this list on 2026-12-27 at 09:28. Steps 1 and 3 belong to the approved step 3 of the plan of the executable. Section 8 has the questions and the answers. Step 5 has no approval yet.
 
 ## 1. The question
 
@@ -153,7 +153,8 @@ Today `Meta.parse` makes an `Expr` from the whole text. Then the code refuses ea
 |---|---|
 | **(c), the proposal** | The editor gets a reader for these forms, and two small structs in the place of `Expr` and `QuoteNode`. It takes the place of `Meta.parse` at 4 places. The 23 methods keep their form with the names of the structs. The change is good in Julia too: a later version of the parser of Julia can not change the format, and an error can name its place in the text. |
 | (a) | Not possible. Only the run knows the text. |
-| (b), `Expr` and `Meta.parse` in Giulia | *Rejected.* The parser of Julia has 11,137 lines. A value for code is also the subject of the plan of the macros (decision 11), and a choice here would come before that plan. |
+| (b), the parser of Julia in Giulia | *Rejected.* It has 11,137 lines, and these files use a small part of the language. |
+| (b), the parser of Giulia as a function of the library | **Later, with the macros (the owner).** It is a program of Giulia, and an executable has it only when the program calls it. Today it refuses `[]` without a type, which four of the five files have, and a text with a tag. It also gives the internal tree of the compiler. The plan of the macros has the type `Code` for code as a value, and the function gives this type. |
 
 **The proof** is in Julia: the new reader and `Meta.parse` give equal results for each `.pred` file of the repository and for random documents that `print_pred_text` writes. Both refuse the same broken texts.
 The repository has only 10 such files, two for each of the five formats, and none of them has a call with positions. **So the random documents carry the proof,** and they must have each form of the small language.
@@ -165,8 +166,7 @@ A formula such as `2 * width` runs as code of Julia, also when a person writes i
 ## 5. The steps
 
 The number of steps is fixed. Steps 1 to 3 belong to step 3 of the plan of the executable, "a file of each format".
-The sessions agreed on 2026-12-27 who does what: "WORKING: Giulia converter 2" takes the table of the names of step 1 and step 3, "WORKING: Giulia projectured" takes the lists for each domain of step 1 and step 4, and "WORKING: Giulia cells test" takes step 2. Steps 2 and 4 wait for the answers of the user to questions 1 and 2.
-
+The sessions agreed on 2026-12-27 who does what: "WORKING: Giulia converter 2" takes the table of the names of step 1 and step 3, "WORKING: Giulia projectured" takes the lists for each domain of step 1 and step 4, and "WORKING: Giulia cells test" takes step 2. 
 - [ ] **Step 1: the tables.** The names of group 3 with the answers of `get_pred_type`, and the list of group 2 for the root of each domain. Work in the converter, on `whole-executable`.
   *Done when* each name and each root gives in Giulia the answer of Julia, compared one by one.
 - [ ] **Step 2: the reader of a `.pred` file,** in the source of the editor.
@@ -191,11 +191,11 @@ The sessions agreed on 2026-12-27 who does what: "WORKING: Giulia converter 2" t
 | Another reader of `.pred` files takes a text that Julia refuses, or the other way round. | The comparison of step 2 has broken texts too. |
 | The numbers of G are lower than in a normal use, because the 27 gestures have one JSON file. | Step 3 of the executable runs a file of each format and reports each method that only stops. |
 
-## 8. The questions for the user
+## 8. The questions and the answers
 
-1. **The reader of `.pred` files:** the editor gets its own reader in place of the parser of Julia (section 4). The recommendation is yes.
-2. **The messages of the first program:** the memory page, each formula and code that a person runs show a message (step 4). The recommendation is yes.
-3. **The later function of Giulia:** `list_argument_keys(f, place)` completes the decision of 2026-12-22 about the loops over `methods(f)` (group 1). It can wait until step 5. The recommendation is yes.
+1. **The reader of `.pred` files. The owner: "small reader now, parser of Giulia later with the macros".** The editor gets a small reader now (step 2). The parser of Giulia becomes a function of the library that gives `Code`, after or with the plan `the-macros-are-a-program-of-their-own.md` of Giulia, and this is no step of this plan. An editor for code of Giulia, a formula and code that a person types can use it.
+2. **The messages of the first program. The owner: yes, on 2026-12-27 at 10:16.** The memory page, each formula and code that a person runs show a message (step 4).
+3. **The later function of Giulia, `list_argument_keys(f, place)`:** open. The question comes before step 5. The recommendation is yes.
 
 ## 9. The places
 
