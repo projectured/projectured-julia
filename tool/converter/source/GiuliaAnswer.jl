@@ -219,7 +219,8 @@ refused definition that needs such a changed one, also through others, waits for
 With `stops`, a refused method gets a body that only stops, and an error about a definition that is not there refuses a method too.
 `judge_program!` then gives each stopped method its text one more time.
 
-Each round gives a definition another form, stops one or leaves one out, so the rounds end.
+Each round gives a definition another form, stops one or leaves one out, so the rounds end. A round that changes nothing
+is an error, which names the definitions that Giulia still refuses, because the next answer is the same.
 """
 function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, trial::TrialProgram; keeps_refused::Bool, stops::Bool = false)
     judged = Set(judged); verdicts = result.verdicts
@@ -249,11 +250,16 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         # A call of a method with an error has no complete type, also through methods without an error. So an error of a caller can go away with the other form of the method.
         waiting = haskey(answer, "program") ? find_blocked(program, sent, changed; with_library = true) : Set{Int}()
         setdiff!(refused, changed, waiting)
-        stops && haskey(answer, "program") && setdiff!(refused, find_waiting_definitions(program, sent, refused, answer["errors"], trial.command))
+        stops && haskey(answer, "program") && setdiff!(refused, find_waiting_callers(program, sent, refused))
+        isempty(changed) && isempty(refused) && error("Giulia still refuses these definitions, and this round changes nothing: ", join_refused_names(program, errors))
         stops && filter!(index -> !stop_method!(result, program, index, GiuliaVerdict(is_missing(errors[index]) ? :unknown : :refused, errors[index])), refused)
         indices = filter(index -> !(index in refused), indices)
     end
 end
+
+"The names of the definitions with an error, each with its message, for the error of a round that changes nothing."
+join_refused_names(program::ConvertedProgram, errors::Dict{Int, String}) =
+    join((string(get_definition_name(program.names, program.definitions[index].definition, program.definitions[index].thing), ": ", first(errors[index], 200)) for index in sort!(collect(keys(errors)))), "; ")
 
 """
 Convert each definition of `refused` again that has a message that asks for another form. The result has

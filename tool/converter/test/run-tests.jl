@@ -17,7 +17,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     write_day_record, read_day_record, write_day_report, find_test_faults, find_gone_tests, find_replacement_faults, make_added_definitions, make_list_constructors, restore_own_texts!,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     ADDED, find_giulia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
-    convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, restore_stopped_methods!, find_waiting_definitions, write_stopping_method, tests_missing_type, misses_definition, find_lost_names, find_library_type, STOPPING_BODY, stop_idle_methods!, is_inside_module, Need, Conversion, write_type_value!, write_supertype!, make_program_names, TrialProgram, remove_hidden_methods, expand_macros, make_text_form, make_present_form, make_test_returns, has_name_inside, takes_types, describe_giulia_version, read_giulia_version, make_default_form,
+    convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, restore_stopped_methods!, find_waiting_callers, join_refused_names, write_stopping_method, tests_missing_type, misses_definition, find_lost_names, find_library_type, STOPPING_BODY, stop_idle_methods!, is_inside_module, Need, Conversion, write_type_value!, write_supertype!, make_program_names, TrialProgram, remove_hidden_methods, expand_macros, make_text_form, make_present_form, make_test_returns, has_name_inside, takes_types, describe_giulia_version, read_giulia_version, make_default_form,
     send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_type_call_form, make_part_form, make_early_form, make_places_form, calls_own_function, read_operation_slot,
     find_element_type, visit_generators!, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names, TYPE_ONLY, LISTED_TYPE, find_test_part, ConvertedDefinition, ConvertedProgram
 
@@ -595,12 +595,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             write(command, """
                 #!/bin/sh
                 cd "$folder"
-                [ "\$1 \$2" = "show trial" ] && { cat shown; exit; }
                 [ "\$1" = show ] && { printf '# program 0, groups: library.gl\\n\\n# group library.gl\\n'; exit; }
                 [ "\$1" = set ] || { echo '{"program": 0}'; exit; }
                 cat > text; echo "\$*" >> requests; cat answer-\$(wc -l < requests)
                 """)
-            chmod(command, 0o755); write(joinpath(folder, "shown"), "{}")
+            chmod(command, 0o755)
             sent = [find_indices(:Envelope, program); find_indices(:find_number, program); find_indices(:get_number, program); find_indices(:double_number, program); find_indices(:count_even, program)]
             kept, _ = judge_definitions!(GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[]), program, sent, sent, TrialProgram(command, "main"); keeps_refused = false)
             @test kept == sort!(setdiff(sent, find_indices(:count_even, program)))
@@ -622,25 +621,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             stopping = write_stopping_method(program, table); answer.own_definitions[table] = refused; program.definitions[table] = stopping
             @test restore_stopped_methods!(answer, program) == [wrong] && program.definitions[wrong] === own && !(:stopping_body in own.forms)
             @test program.definitions[table] === stopping && collect(keys(answer.stopping_methods)) == [table] && collect(keys(answer.own_definitions)) == [table]
-            # Giulia names the definition that blocks another one, also when the needs do not show the way. The blocked one waits, and keeps its own body when its error goes away.
-            blocked, blocking = (compute_slot(program.definitions[index]) for index in (table, wrong))
-            program = convert_program(SAMPLE_RULES, LIBRARY, "forms"); old_text = program.definitions[table].text
-            entries = [Dict{String, Any}("slot" => slot, "line" => 1, "message" => "`*` needs two numbers") for slot in (blocked, blocking)]
-            write_shown(things...) = write(joinpath(folder, "shown"), "{\"things\": [", join((string("{\"slot\": \"", slot, "\", \"blocked_by\": ", other === nothing ? "null" : "\"$other\"", "}") for (slot, other) in things), ", "), "]}")
-            find_waiting() = find_waiting_definitions(program, sent, Set([table, wrong]), entries, command)
-            @test isempty(find_waiting())
-            write_shown(blocked => "a slot between them", "a slot between them" => blocking, blocking => nothing)
-            @test find_waiting() == Set([table])
-            # A way that ends at a definition without an error, and one that comes back, show nothing.
-            write_shown(blocked => "a slot between them", "a slot between them" => nothing, blocking => nothing)
-            @test isempty(find_waiting())
-            write_shown(blocked => blocking, blocking => blocked)
-            @test isempty(find_waiting())
-            write_shown(blocked => blocking, blocking => nothing)
-            rm(joinpath(folder, "requests")); answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
-            write(joinpath(folder, "answer-1"), "{\"program\": 1, \"errors\": [", join((string("{\"slot\": \"", slot, "\", \"line\": 1, \"message\": \"`*` needs two numbers\"}") for slot in (blocked, blocking)), ", "), "]}")
-            kept, _ = judge_definitions!(answer, program, sent, sent, TrialProgram(command, "main"); keeps_refused = false, stops = true)
-            @test kept == sort(sent) && program.definitions[table].text == old_text && collect(keys(answer.stopping_methods)) == [wrong]
+            # Only the caller waits, and it does not wait for itself. So at least one method of each round does not wait.
+            @test find_waiting_callers(program, sent, Set([caller, wrong])) == Set([caller]) && isempty(find_waiting_callers(program, sent, Set([caller])))
+            # The error of a round that changes nothing names the methods.
+            @test join_refused_names(program, Dict(wrong => "`*` needs two numbers")) == "SampleProgram.get_number(values::Vector{Any}): `*` needs two numbers"
         end
         # A method that the converter refuses gets the same body. A test keeps its own one, and so does a method whose head has no form.
         program = convert_program(SAMPLE_RULES, LIBRARY); answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])

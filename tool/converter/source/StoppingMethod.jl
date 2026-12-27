@@ -112,67 +112,12 @@ end
 restore_own_texts!(answer::GiuliaAnswer, program::ConvertedProgram) = foreach(((index, own),) -> program.definitions[index] = own, answer.own_definitions)
 
 """
-The definitions of `wrong` that wait for the next answer, because their error can come from another one of `wrong`. A call of a
-method with an error has no complete type, so the error of the caller can go away with it. There are two signs of such a caller:
-
-- It needs the other definition, as [`find_waiting_callers`](@ref) says.
-- Giulia says that the other definition blocks it, as [`find_blocked_errors`](@ref) says. This sign also sees a call of a function
-  of Julia, such as `==`, which the needs do not name.
-
-At least one definition does not wait. `entries` are the errors of the answer, and `command` is the server that gave it.
+The definitions of `wrong` that need another one of `wrong`, also through other definitions, when this one does not
+need them. A call of a method with an error has no complete type, so the error of the caller can go away with it.
+At least one definition of `wrong` is not in the result.
 """
-function find_waiting_definitions(program::ConvertedProgram, sent, wrong, entries, command::String)
-    isempty(wrong) && return Set{Int}()
-    callers = find_waiting_callers(program, sent, wrong)
-    waiting = union(callers, find_blocked_errors(program, sent, wrong, entries, command))
-    return issubset(wrong, waiting) ? callers : waiting
-end
-
-"The definitions of `wrong` that need another one of `wrong`, also through other definitions, when this one does not need them."
 function find_waiting_callers(program::ConvertedProgram, sent, wrong)
     users = make_user_table(program, sent)
     callers = Dict(index => intersect!(find_blocked(program, sent, [index]; with_library = true, users), wrong) for index in wrong)
     return Set{Int}(index for index in wrong if any(other -> index in callers[other] && !(other in callers[index]), wrong))
-end
-
-"""
-The definitions of `wrong` that another definition with an error blocks. Giulia names for a definition the one that blocks it, and
-this one can have a name of its own. A way of such names that ends at a definition with an error shows it.
-"""
-function find_blocked_errors(program::ConvertedProgram, sent, wrong, entries, command::String)
-    table = make_slot_table(program, sent)
-    # Only an error of a definition of `sent` can go away with the next text.
-    faulty = Set{String}(entry["slot"] for entry in entries if haskey(entry, "slot") && haskey(table, normalize_slot(entry["slot"])))
-    slots = sort!(filter(slot -> table[normalize_slot(slot)] in wrong, collect(faulty)))
-    blocking = read_blocking_slots(command, slots)
-    return Set{Int}(table[normalize_slot(slot)] for slot in slots if find_last_blocking_slot(blocking, slot) in faulty)
-end
-
-"The end of the way from `slot` over the slots that block, or `nothing` when nothing blocks `slot` or the way comes back to a slot."
-function find_last_blocking_slot(blocking::Dict{String, Union{String, Nothing}}, slot::String)
-    seen = Set([slot]); last_slot = nothing; next = blocking[slot]
-    while next !== nothing
-        next in seen && return nothing
-        push!(seen, next); last_slot = next; next = blocking[next]
-    end
-    return last_slot
-end
-
-"The number of definitions in one question for their blocking slots."
-const SHOWN_SLOTS = 300
-
-"For each of `slots`, and for each slot on the ways from them, the slot that blocks it by the words of Giulia, or `nothing`."
-function read_blocking_slots(command::String, slots::Vector{String})
-    blocking = Dict{String, Union{String, Nothing}}()
-    while !isempty(slots)
-        for part in Iterators.partition(slots, SHOWN_SLOTS)
-            answer = ask_command(command, ["show", TRIAL_BRANCH, part...])
-            # An answer about one definition has no list. One unknown slot is an error for all of them, so then each one gets its own question.
-            things = haskey(answer, "error") ? [ask_command(command, ["show", TRIAL_BRANCH, slot]) for slot in part] : get(answer, "things", [answer])
-            foreach(thing -> haskey(thing, "slot") && (blocking[thing["slot"]] = get(thing, "blocked_by", nothing)), things)
-            foreach(slot -> get!(blocking, slot, nothing), part)
-        end
-        slots = unique(String[slot for slot in values(blocking) if slot !== nothing && !haskey(blocking, slot)])
-    end
-    return blocking
 end
