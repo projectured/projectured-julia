@@ -238,7 +238,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The small library has no dictionary, no set, no pair, no range, no `haskey`, no `reverse`, no `findfirst`, no `lastindex`, no `eachindex`, no `something`, no `occursin`, no regular expression, no `drop` and no task.
         @test refused == [:join_kinds, :choose_name, :run_work_line, :name_size, :list_sizes, :count_letters, :write_marks, :split_named_sizes, :join_named_values, :MarkTable, :sum_item_places, :write_one_side, :write_kinds, :write_short, :is_blank_part, :make_free_path, :join_part, :drop_up_to, :has_plain_fields, :make_table, :join_backwards_in_loop, :find_in_part, :list_numbers, :lastindex, :get_last_member, :has_only_numbers, :measure_team, :keys, :list_swaps, :get_sides, :take_box!, :find_moved_box, :sum_middle, :get_checked_item, :get_sample_folder, :take_three_bytes, :count_marked_texts, :add_moved_boxes!, :PlaceNotes, :PlaceNotes, :make_typed_table, :set_part!, :add_to_each!, :copy_each!, :drop_value, :make_number_row, :list_type_rows, :make_named_steps, :list_name_sizes, :make_name_size, :join_rows, :add_type_rows!, :copy_type_rows, :change_name_sizes!, :list_rest_of, :split_key_words, :take_first_text!, :make_small_symbol, :size, :drop_letters, :order_items, :pair_sizes, :measure_values, :count_lines_with, :measure_kinds,
             :collect_even_sides, :collect_numbers, :collect_kinds, :join_sides, :sum_counts, :indent_text, :underline_text, :count_by_name, :read_joined_number, :list_shape_pairs, :has_mark, :keep_known!, :sort_by_width!, :read_point_text, :find_last_word, :find_first_word, :count_matches, :describe_query, :SIZE_PATTERN, :read_page_size, :list_word_pair, :count_marks_in, :join_other_words, :find_free_number, :count_groups, :write_raw_word, :multiply_safely, :encode_bytes, :has_program, :keep_first_line!, :COUNT_PATTERN, :WIDE_COUNT_PATTERN, :is_wide_count, :print_shape_session, :test_forms_folds, :test_forms_the_start_of_an_application, :test_forms_pairs_types_and_functions_from_outside, :test_forms_a_method_that_gives_its_arguments_to_a_function_of_the_language, :test_forms_functions_for_lists_and_pairs, :test_forms_local_functions_and_closures, :test_forms_sets_joined_lists_pairs_and_digits, :test_forms_a_type_keywords_a_place_and_a_rule_as_one_value, :test_forms_two_open_texts_and_an_early_function, :test_forms_the_key_of_a_value, :test_forms_words_in_the_text_of_an_exception, :test_forms_a_type_that_only_the_run_knows_with_names_for_its_values, :make_from_names, :make_from_names,
-            :make_from_names]
+            :make_from_names, :make_from_names]
         # A local function with keywords or with `items...` has only plain arguments, and each call gives all of them.
         marks = get_sample(:write_marks).text
         @test all(text -> occursin(text, marks), ("function repeat_mark(size_2, ending, start, mark, times = 2)", "if (size_2 === NoKeyword())", "repeat_mark(NoKeyword(), \"!\", \"<\", \"b\"), repeat_mark(count, \"?\", \"\", \"c\", 1), write_all((left = \"-\", right = size), 1)",
@@ -868,6 +868,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test same(:only, ["a"]) && fails(:sum, Any[])
         @test all(((items, count),) -> typeof(call(:similar, items, count)) === typeof(similar(items, count)) && length(call(:similar, items, count)) == count, (([1, 2], 3), (Any[1], 0), (["a"], 1)))
         @test all(items -> call(:isempty, items) === isempty(items), ((), (1, 2), (;), (; size = 1)))
+        @test call(:own_last, SampleProgram.Crowd(["a", "b"])) == last(SampleProgram.Crowd(["a", "b"])) == "b" && call(:own_last, 1:3) === 3 && fails(:own_last, SampleProgram.Crowd(String[]))
         @test call(:own_only, SampleProgram.Team([7])) === 7 && fails(:own_only, SampleProgram.Team([7, 8])) && fails(:own_only, SampleProgram.Team(Int[]))
         @test Base.invokelatest(call(:Returns, 3)) === 3 && Base.invokelatest(call(:Returns, "a"), 1, 2) == "a"
         for (type, items) in ((Any, [1, 2]), (Real, [1, 2]), (Int, Any[1, 2]), (Any, (1, "a")), (String, ()), (Int, Int[]))
@@ -1518,7 +1519,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
 
     @testset "a type that only the run knows, with names for its values" begin
         made = Dict(split(converted.text, "values::")[1] => converted for converted in FORMS.definitions if converted.thing == (SampleProgram, :make_from_names))
-        @test sort!(collect(keys(made))) == ["function make_from_names(::Type{<:Card}, ", "function make_from_names(::Type{<:Sheet}, ", "function make_from_names(::Type{<:Ticket{Int}}, "]
+        @test sort!(collect(keys(made))) == ["function make_from_names(::Type{<:Card}, ", "function make_from_names(::Type{<:Parcel}, ", "function make_from_names(::Type{<:Sheet}, ", "function make_from_names(::Type{<:Ticket{Int}}, "]
         @test all(converted -> (LIBRARY === SMALL_LIBRARY || is_accepted(converted)) && converted.definition.macro_name === ADDED, values(made))
         # The constructor for each count of parts gets no lines. The default value of `find_shade` is the function of the program, so the local variable has another name.
         @test replace(made["function make_from_names(::Type{<:Card}, "].text, "Dict{Any}" => "Dict{Symbol,Any}") == """
@@ -1546,8 +1547,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test !(nothing in places) && issorted(map(first, places))
         # A name of the program stands for a struct with a fixed type parameter. Its own constructor makes the value.
         @test occursin("return Ticket{Int}(seat; price = price)", made["function make_from_names(::Type{<:Ticket{Int}}, "].text)
+        # The default value of a constructor without the type in braces reads this type, and it has no value there.
+        @test occursin("string(read_unknown_name(:T), read_unknown_name(:T))", made["function make_from_names(::Type{<:Parcel}, "].text)
         # The table has the names with a value that the program has. A set of Julia has none.
-        table = "Pair{Symbol,Any}[Pair{Symbol,Any}(:Card, Card), Pair{Symbol,Any}(:CountTicket, Ticket{Int}), Pair{Symbol,Any}(:Paper, Paper), Pair{Symbol,Any}(:Sheet, Sheet), Pair{Symbol,Any}(Symbol(\"in\"), find_shade), Pair{Symbol,Any}(:Letter, \"two papers have the name Letter\")]"
+        table = "Pair{Symbol,Any}[Pair{Symbol,Any}(:Card, Card), Pair{Symbol,Any}(:CountTicket, Ticket{Int}), Pair{Symbol,Any}(:Paper, Paper), Pair{Symbol,Any}(:Parcel, Parcel), Pair{Symbol,Any}(:Sheet, Sheet), Pair{Symbol,Any}(Symbol(\"in\"), find_shade), Pair{Symbol,Any}(:Letter, \"two papers have the name Letter\")]"
         @test fill_name_tables(FORMS.names, SampleProgram, "NAME_TABLE(list_paper_types)") == table && occursin(string("for row in ", table), get_sample(:find_paper_type, FORMS).text)
         # Only a struct below the type of the rules gets a method.
         only_card = NameConstructor(SampleProgram, :make_from_names, SampleProgram.Card)
