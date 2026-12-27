@@ -321,7 +321,7 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
     choices = form === :result_type && kind === :open_result ? ((form,), (WIDE_RESULT,)) :
         form === :open_named_parts ? ((form,), (form, :result_type), (WIDE_RESULT,)) :
         variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
-        named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])), (OPEN_RULE_LIST,)) : ((form,),)
+        named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])), (OPEN_RULE_LIST,), (:open_call,)) : ((form,),)
     for forms in choices
         issubset(forms, old.forms) && continue
         new = STOPPING_BODY in old.forms ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., forms...]) :
@@ -388,6 +388,11 @@ function find_julia_type(names::ProgramNames, text::AbstractString)
         types = [find_julia_type(names, part) for part in split_types(parts[2])]
         parts[1] == "Pair" && return Pair{types...}
         return parts[1] == "Union" ? Union{types...} : parts[1] == "Tuple" ? Tuple{types...} : parts[1] == "Vararg" ? Vararg{only(types)} : Vector{only(types)}
+    end
+    named = match(r"^@NamedTuple\{(.*)\}$", text)
+    if named !== nothing
+        fields = [split(part, "::"; limit = 2) for part in split_types(named[1])]
+        return NamedTuple{Tuple(Symbol(first(field)) for field in fields), Tuple{(length(field) == 1 ? Any : find_julia_type(names, field[2]) for field in fields)...}}
     end
     head, types... = split(text, r"[{}]"; limit = 2)
     thing = findfirst(==(head), names.names)

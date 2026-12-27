@@ -53,17 +53,19 @@ The lines of the source that show that a definition ran. These are the lines fro
 because Julia counts a call with more lines at its last line too. The code that a macro makes keeps the
 lines of the code that the macro quotes, so a line of quoted code runs at each use of the macro.
 Such a line counts only when the definition has no other one. A load of the program runs the line that starts the definition too. So this line
-counts only for a method in one line, and for a method whose other lines are all in the call of a macro. The code that this macro makes can have
-only the line of the call.
+counts only for a method in one line, for a method whose other lines are all in the call of a macro, and for a method that only gives a
+function, because a call of the method does not run the lines of this function. The code that the macro makes can have only the line of the call.
 """
 function find_code_lines(definition::Definition)
     lines, quoted_lines, own_lines = Set{Int}(definition.line), Set{Int}(), Set{Int}()
+    given = find_given_function(definition.written)
     function visit(x, is_quoted::Bool, is_body::Bool, is_in_macro::Bool)
         if x isa LineNumberNode && x.file !== nothing && normpath(string(x.file)) == definition.file
             push!(is_quoted ? quoted_lines : lines, x.line)
             is_quoted || is_in_macro || x.line == definition.line || push!(own_lines, x.line)
         elseif x isa Expr
-            is_in_macro |= is_body && x.head === :macrocall         # a macro such as `@inline` stands in front of the definition
+            # A macro such as `@inline` stands in front of the definition.
+            is_in_macro |= is_body && x.head === :macrocall || x === given
             foreach(part -> visit(part, x.head === :quote || is_quoted && x.head !== :$, is_body || x.head in (:function, :(=)), is_in_macro), x.args)
         end
         return nothing
@@ -73,6 +75,16 @@ function find_code_lines(definition::Definition)
     isempty(behind) || definition.macro_name !== nothing || union!(lines, minimum(behind):find_last_line(definition.file, definition.line))
     issubset(lines, quoted_lines) || setdiff!(lines, quoted_lines)
     return isempty(own_lines) || length(lines) == 1 ? lines : delete!(lines, definition.line)
+end
+
+"The code of the function that the method `x` only gives, as in `make_reader(name) = text -> begin … end`, or `nothing` for another method."
+function find_given_function(x)
+    while get_head(x) === :macrocall
+        x = x.args[end]
+    end
+    get_head(x) in (:function, :(=)) && length(x.args) == 2 || return nothing
+    parts = get_head(x.args[2]) === :block ? filter(part -> !(part isa LineNumberNode), x.args[2].args) : Any[x.args[2]]
+    return length(parts) == 1 && get_head(parts[1]) === :-> ? parts[1] : nothing
 end
 
 """

@@ -154,12 +154,21 @@ function find_pair_type(c::Conversion, list)
     return type isa DataType && type <: Pair && isconcretetype(type) ? values[1].args[1] : nothing
 end
 
-"The code of the item `x` of a list with the type of the list, when a message of Giulia named the item."
+"""
+The code of the item `x` of a list with the type of the list, when a message of Giulia named the item. For a list that also takes `nothing`,
+this is the type of the other items. A tuple with names gets the type of each part, because Giulia changes no such tuple as a whole.
+"""
 function name_item_type(c::Conversion, x)
     for form in c.forms
         found = match(ITEM_FORM, string(form))
         found === nothing && continue
-        type = find_julia_type(c.names, found[1])
+        types = filter(type -> type <: Union{Tuple, Pair, NamedTuple}, Base.uniontypes(find_julia_type(c.names, found[1])))
+        length(types) == 1 || continue
+        type = only(types)
+        if type <: NamedTuple
+            is_named_tuple(x) && found[2] == "the value" && has_support(c, "open_value") && return name_part_types(c, x, type)
+            continue
+        end
         if type <: Pair
             is_call = get_head(x) === :call && !is_pair(x)
             is_named = is_pair(x) || (is_call ? (meaning = find_global(c, x.args[1])) !== nothing && get_name(c.names, meaning.thing) == found[2] : x isa Symbol && get(c.locals, x, nothing) == found[2])
@@ -167,9 +176,28 @@ function name_item_type(c::Conversion, x)
             continue
         end
         is_named = get_head(x) === :tuple ? found[2] == "the value" && length(x.args) == fieldcount(type) : x isa Symbol && get(c.locals, x, nothing) == found[2]
-        is_named && return Expr(:(::), x, type)
+        is_named || continue
+        get_head(x) === :tuple && :converted_parts in c.forms && (x = Expr(:tuple, map((part, wanted) -> convert_list_part(c, part, wanted), x.args, fieldtypes(type))...))
+        return Expr(:(::), x, type)
     end
     return x
+end
+
+"The code of the part `x` of a tuple for a place of the type `type`. A message of Giulia said that a list there has other items, so it becomes a list of this type, as in Julia."
+convert_list_part(c::Conversion, x, type) = type <: Vector && has_support(c, "convert_value") ? Expr(:support, "convert_value", type, x) : x
+
+"The code of the tuple with names `x`, where each part has its type in the tuple type `type`. Each name of the code must be in the type."
+function name_part_types(c::Conversion, x::Expr, type)
+    function name_part(part)
+        get_head(part) === :parameters && return Expr(:parameters, map(name_part, part.args)...)
+        name, value = part isa Symbol ? (part, part) : get_head(part) in (:(=), :kw) ? part.args : return part
+        name isa Symbol && hasfield(type, name) || return part
+        wanted = fieldtype(type, name)
+        value isa Union{Number, String, Char, QuoteNode} && return part
+        value = wanted === Any ? Expr(:support, "open_value", value) : :converted_parts in c.forms && wanted <: Vector ? convert_list_part(c, value, wanted) : Expr(:(::), value, wanted)
+        return Expr(part isa Symbol ? :kw : part.head, name, value)
+    end
+    return Expr(x.head, map(name_part, x.args)...)
 end
 
 "Whether the value of `x` can be the code of a pair, also in a branch of a conditional."
