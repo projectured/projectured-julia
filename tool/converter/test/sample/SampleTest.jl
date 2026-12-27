@@ -390,6 +390,7 @@ function test_forms()
         crowd = SampleProgram.Crowd(Any["a", 4])
         @test Any[SampleProgram.find_indexed_item(items, 2) for items in Any[crowd, [1, 2], records[1], ("a", "b"), :a]] == Any[4, 2, nothing, "b", nothing]
         @test [SampleProgram.has_written_form(value) for value in Any[records[1], records[2], 3, "a", [1], nothing, :a]] == Bool[false, false, true, true, true, true, true]
+        @test SampleProgram.read_clock() isa Float64 && SampleProgram.read_clock(; now = () -> 2) == 2
         @test SampleProgram.list_texts([1, 20]) == ["1", "20"] && SampleProgram.get_second(["a", "b"]) == "b"
         @test SampleProgram.make_new_value(SampleProgram.ChainEnd) isa SampleProgram.ChainEnd
         @test SampleProgram.double_length(3) == SampleProgram.Length{Int}(6, "mm")

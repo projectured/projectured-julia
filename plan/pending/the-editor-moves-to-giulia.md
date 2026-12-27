@@ -2271,6 +2271,8 @@ In the whole editor, 30,041 of 32,606 methods can run. "Can run" has the meaning
 
 148 of the 287 methods with code as a value are in the files of the kernel that write macros, and 71 are in the domain of Julia. 57 methods with the type of a function have `::typeof(f)` in their head, and 56 of them are methods of `make_change`.
 
+**`time` as a value has a text now.** Four feeds of the platform have the keyword `now::Function = time`. Giulia takes no function of the language as a value, so the converter writes `now::Function = (() -> time())`. Giulia 80c05cd08 refuses the old text of a small program with this keyword, accepts the new one, and gives the values of Julia. The type of a function has a reason of its own in the report, apart from a function as a value.
+
 **The plan of the language removes few of them.** 158 methods have only causes that this plan or a fault with a number covers, and 44 more have such a cause and another one. The other 1,271 have none, and at the start it is 98 of 121.
 
 ### The families of methods that stop the editor by the strict rule

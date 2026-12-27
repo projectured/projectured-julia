@@ -35,7 +35,8 @@ end
 const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :closure_form => ReasonRow("a closure or a local function in a form that Giulia does not have", "no plan"),
     :call_of_value => ReasonRow("the call of a value with keywords", "no plan"),
-    :function_as_value => ReasonRow("the type of a function, or a function of the language that is no value", "no plan"),
+    :function_as_value => ReasonRow("a function of the language that is no value", "no plan"),
+    :function_type => ReasonRow("the type of a function, such as `::typeof(f)` in the head of a method", "no plan"),
     :type_assertion => ReasonRow("a variable with a written type", "the converter"),
     :type_parameter => ReasonRow("a type parameter in a form that Giulia does not have", "B, step 4"),
     :value_parameter => ReasonRow("a type with a value in its braces", "B, step 4"),
