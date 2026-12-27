@@ -653,6 +653,7 @@ function test_forms()
         @test SampleProgram.join_other_words(["near", "far", "nearest"]) == "far nearest" && SampleProgram.find_free_number([2, 3, 5]) == 4
         @test SampleProgram.count_groups([1, 2, 3, 4, 5], 2) == [3, 7, 5] && SampleProgram.write_raw_word("a\"b\\") == "a\\\"b\\\\"
         @test SampleProgram.multiply_safely(3, 4) == (12, false) && SampleProgram.multiply_safely(typemax(Int), 2) == (-2, true) && SampleProgram.encode_bytes(UInt8[1, 2, 3]) == "AQID"
+        @test SampleProgram.has_program("sh") && !SampleProgram.has_program("a-program-that-is-not-there")
     end
     @testset "one text and one value from a rule" begin
         @test SampleProgram.join_long_names(["near", "far", "nearest"], 4) == "near+nearest near!, far!, nearest!" && SampleProgram.join_long_names(String[], 4) == " "

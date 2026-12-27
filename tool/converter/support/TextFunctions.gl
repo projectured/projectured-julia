@@ -188,8 +188,8 @@ function tryparse_in_base(type::Type{UInt64}, text::AbstractString, base::Int)::
     letters = strip(text)
     number = UInt64(0)
     for letter in letters
-        digit = find_digit(letter, base)
-        if digit < 0 || number > div(typemax(UInt64) - UInt64(digit), UInt64(base))
+        digit = find_base_digit(letter, base)
+        if digit < 0 || number > div(reinterpret(UInt64, -1) - UInt64(digit), UInt64(base))
             return nothing
         end
         number = number * UInt64(base) + UInt64(digit)
@@ -242,7 +242,7 @@ function read_whole_number(text::String, base::Int, can_be_negative::Bool)::Unio
         if count == 0 && sign == 1 && letter == '-' && can_be_negative
             sign = -1
         else
-            digit = find_digit(letter, base)
+            digit = find_base_digit(letter, base)
             if digit < 0 || number > div(typemax(Int) - digit, base)
                 return nothing
             end
@@ -296,7 +296,7 @@ function parse_in_base(type::Type{T}, text::AbstractString, base::Int)::T where 
     return number
 end
 
-function find_digit(letter::Char, base::Int)::Int
+function find_base_digit(letter::Char, base::Int)::Int
     digit = -1
     if letter >= '0' && letter <= '9'
         digit = Int(letter) - 48
