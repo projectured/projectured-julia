@@ -220,7 +220,7 @@ The sessions agreed on 2026-12-27 who does what: "WORKING: Giulia converter 2" t
 
 ## 9. The places
 
-The count is from 2026-12-27 with Giulia 80c05cd08: `/var/tmp/error-causes/third/methods-stopped.tsv`. S and G stand behind a method that runs at the start or in the gestures.
+The count is from 2026-12-27 with Giulia 80c05cd08, from the list of the methods of the binary that the converter can not take. S and G stand behind a method that runs at the start or in the gestures.
 
 | Group | Places |
 |--:|---|
