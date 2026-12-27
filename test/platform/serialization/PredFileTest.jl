@@ -88,7 +88,7 @@ end
 
 # The value that `text`, the text of one argument of a call, reads to.
 _evaluate_pred_value(text) =
-    SerializationModule._evaluate_pred(SerializationModule._PredNames(), Meta.parse(text))
+    SerializationModule._evaluate_pred(SerializationModule._PredNames(), SerializationModule._parse_marker_value(text))
 
 function test_pred_file()
 @testset "PredFile: a document as the call that builds it" begin
