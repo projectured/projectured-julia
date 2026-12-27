@@ -35,6 +35,10 @@ function convert_value(type::Type{T}, value)::T where {T}
     return T[value][1]
 end
 
+# The type that the converter writes for the value `Union{}`, which Giulia does not have. No value has this type and no other type is below it, as in Julia.
+# But this type is not below each other type.
+struct Never end
+
 # Giulia does not convert a pair in a list.
 function convert_value(type::Type{Pair{A,B}}, value::Pair)::Pair{A,B} where {A, B}
     return Pair{A,B}(value.first, value.second)
@@ -159,6 +163,10 @@ function is_before(one::String, other::String)::Bool
         end
     end
     return ncodeunits(one) < ncodeunits(other)
+end
+
+function is_before(one::AbstractString, other::AbstractString)::Bool
+    return is_before(String(one), String(other))
 end
 
 # `write(io, value)`, when only the types of the values say whether the value is a character.

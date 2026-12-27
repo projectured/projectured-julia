@@ -323,6 +323,20 @@ function test_forms()
         @test SampleProgram.add_mark("a") == "<a" && SampleProgram.show_short(Any[1, "a"]) == "Any[1, \"a\"]"
     end
 
+    @testset "the start of an application" begin
+        @test SampleProgram.measure_stamps(2) == [true, true] && SampleProgram.measure_stamps(1; now = () -> 0) == [false] && SampleProgram.find_names(["a", "1", "b2"]) == ["a", "b2"]
+        rows = SampleProgram.list_type_rows(Any[Vector => 2.5])
+        @test rows isa Vector{Pair{Type, Any}} && length(rows) == 3 && rows[2].first === Int && rows[2].second === 1 && rows[3].second === 2.5
+        @test SampleProgram.is_after("b", "ab") && !SampleProgram.is_after("a", "ab")
+        found = SampleProgram.collect_values_of(Any[1, "a", 2], Int)
+        @test found isa Vector{Int} && found == [1, 2] && isempty(SampleProgram.collect_values_of(Any[1], String))
+        @test !SampleProgram.is_below(Int) && SampleProgram.is_below(Int, Number) && SampleProgram.make_seed(Union{}) == "" && SampleProgram.make_seed(SampleProgram.ChainEnd) isa SampleProgram.ChainEnd
+        steps = SampleProgram.make_named_steps(0.5)
+        @test length(steps) == 3 && steps[:base] === (0.5, 1.0, 2.0) && steps[:second] === (4.5, 7.5, 0.5)
+        @test SampleProgram.join_three((1, 2), ("a", "b"), (:c, :d)) == ("1ac", "2bd") && SampleProgram.measure_angle(-1.0, 0.0) === (3.141592653589793, -1.0)
+        @test SampleProgram.change_variable("CONVERTER_SAMPLE_VARIABLE", "tree é") == ("none", (true, "tree é"), false) && SampleProgram.is_known_process()
+    end
+
     @testset "a type as an argument" begin
         @test SampleProgram.check_shelves(Any[String, Union{Nothing, Int}, Any]) == Any["each", "none", "each", "none", "last", "each"]
         types = Any[SampleProgram.Box, Int]
