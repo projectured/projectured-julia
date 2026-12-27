@@ -437,3 +437,18 @@ run in Julia.
 **The first press on a menu after the start opens nothing.** The second press opens it. The window in Julia does the same in the virtual screen, so it is no fault of the executable.
 
 **Open question about the editor:** a close of the window does not ask about unsaved edits, and they are lost. The code of the editor in Julia is the same: the close button, "Exit", Ctrl+Q and Escape quit, and none of them looks for unsaved edits. The README of the folder says so.
+
+### The fourth complete trial
+
+2026-12-27. It is the first trial without a list of methods, with the reader of `.pred` files, and with the rule for the methods that come back. It uses no correction by hand.
+
+- **The conversion** gives 31,270 definitions, and no definition fails in the converter.
+- **The first answers stopped at the library of Giulia** at commit 804b17cf3: `setindex!(items::SubArray{T,P,I}, item::S, place::Int)` in its file `library/view.gl` has no written result type, and Giulia
+  reads it as a call of itself when a program adds its own `setindex!` for a list (fault 235). The old commit f54642e4d has no views, but also no `sin` and no `strftime`. So the trial waits for the repair of the library.
+- **A new check comes before each conversion of the whole program:** a small job asks only for the library and the support functions of the converter. It finds a refusal of this kind in minutes, and not after the conversion.
+
+### One command for the folder
+
+[build-program-folder.jl](../../tool/converter/rule/build-program-folder.jl) with the word `json-editor` or `projectured` makes the program and the folder for a person. Its constants name the start function, the README and the examples of each program. The command for the whole program did not run yet.
+
+**The suite of XML ran,** because the branch changes one line of [XmlToSyntax.jl](../../source/domain/xml/XmlToSyntax.jl): 7 parts, 94 checks pass, 0 fail.
