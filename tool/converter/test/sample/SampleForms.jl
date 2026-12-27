@@ -1546,6 +1546,7 @@ function change_name_sizes!(sizes, place::Int)
     sizes[place] = sizes[1].second > 1 ? sizes[1] : :small => 0.5
     return sizes
 end
+list_language_words() = (:in, :isa, :where, :inner)
 
 "A type in the place of a function, and the function for a part that is not there."
 sum_as_numbers(weights) = sum(Float64, weights)
