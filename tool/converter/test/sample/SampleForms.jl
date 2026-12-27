@@ -242,6 +242,22 @@ function shadow_let(x::Int)
     z = let; x; end
     return (x, y, z)
 end
+"The value of a `let` is a block with variables of its own. One of them has the name of a variable of the method."
+function compute_shares(sizes::Vector{Int}, place::Int)
+    total = 0
+    share = let part = begin
+            first_size = sizes[1]
+            last_size = sizes[end]
+            total = first_size + last_size
+            last_size - first_size
+        end
+        part * place
+    end
+    other = let part = (first_size = sizes[2]; first_size * 2), rest = first_size + 1
+        part + rest
+    end
+    return (share, other, total)
+end
 
 function chain(letters::Vector{String}, x::Int)
     is_sorted = 1 < note!(letters, "a", x)::Int < note!(letters, "b", 10)::Int
@@ -1087,6 +1103,23 @@ end
 
 make_filled(kind::Type, type::Type, value) = kind{type}(value)
 
+"The type without its parameters, and the names of the types above it."
+function describe_types_above(type::Type)
+    body = Base.unwrap_unionall(type)
+    body isa DataType || return "a union"
+    names = String[string(nameof(body.name.wrapper))]
+    above = supertype(body)
+    while above isa DataType && above !== Any
+        push!(names, string(nameof(above)))
+        above = supertype(above)
+    end
+    return join(names, " < ")
+end
+
+"An expression gives the type of the new record."
+renew_record(record::Record, text, size) = typeof(record)(text, size)
+rebuild_record(record::Record, values) = Base.typename(typeof(record)).wrapper(values...)
+
 # ── a type that only the run knows, with names for its values ──
 
 abstract type Paper end
@@ -1119,9 +1152,21 @@ const OpenTicket = Ticket{Any}
 CountTicket(seat; price = 2) = CountTicket(price, seat)
 OpenTicket(seat; price = "free") = OpenTicket(price, seat)
 
+"A constructor without the type in braces. The default value of the text reads the type, and it has no value there."
+struct Parcel{T<:Real} <: Paper
+    weight::T
+    text::String
+end
+Parcel(weight; text = string(T(1), T)) = Parcel(weight, text)
+
 "The type or the function of the program with this name, or a text when the name has no value."
 find_paper_type(name::Symbol) = name === :Letter ? "two papers have the name Letter" : getglobal(@__MODULE__, name)
 make_paper(name::Symbol, values::Vector{Any}, names::Vector{Pair{Symbol, Any}}) = find_paper_type(name)(values...; names...)
+"Calls with names that only the run knows: of a type of the run, of a type of the program, and of a function."
+make_wide_paper(type::Type{<:Paper}, title, names) = type(title; width = 30, names...)
+make_red_sheet(title, names) = Sheet(title; color = :red, names...)
+write_other_sides(table) = write_sides(; middle = 0, table...)
+write_one_side(name::Symbol, side) = write_sides(; left = 1, right = 2, middle = 3, (name => side,)...)
 fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)
 
 make_new_value(::Type{T}) where {T} = T()
@@ -1182,6 +1227,12 @@ end
 
 "The number with this count of digits."
 round_number(number::Float64; digits::Integer = 1) = round(number; digits)
+round_to_places(number::Float64) = round(number; sigdigits = 3)
+"The truth value of a text, a path with the home folder, the text of an error of the system, and a name for a new file."
+read_truth(text::AbstractString) = tryparse(Bool, text)
+find_home_path(path::AbstractString) = expanduser(strip(path))
+describe_error_number(code::Int) = Libc.strerror(code)
+make_free_path(folder::String) = tempname(folder; cleanup = false)
 
 "The names from `first` to `last` as one text."
 join_part(names::Vector{String}, first::Int, last::Int) = join(@view(names[first:last]), ' ')
@@ -1318,6 +1369,15 @@ end
 make_left_corner(x) = @make_named left x
 
 list_answers(items) = apply_to_all(Returns(false), items)
+"A function that gives one value for each count of arguments, in a loop and after it."
+function list_fixed_answers(items)
+    answers = Any[]
+    for item in items
+        found = item
+        push!(answers, apply_to_all((_...) -> found, [1]))
+    end
+    return push!(answers, apply_to_all((parts...) -> nothing, [1]))
+end
 
 # A macro writes such methods for each function of a list.
 struct Crowd
@@ -1357,6 +1417,12 @@ Base.keys(team::Team) = eachindex(team.members)
 Base.getindex(team::Team, place::Int) = team.members[place]
 find_members(team, wanted) = (findfirst(member -> member >= wanted, team), findlast(member -> member <= wanted, team), Any[wanted, team...])
 list_swaps(swaps; more = ()) = Pair{Any, Any}[swaps..., more...]
+make_first_team() = Team{Any}(Any[1, "near"])
+"A tuple of two arguments as the value and as the place of a list whose type only the run knows."
+put_corner!(table, key, a, b) = (table[key] = (a, b); table[(b, a)] = key; table)
+count_team_values(first, second, others...) = (first, second, length(others))
+"The parts of a list of the program as the arguments of a call, and those of a text, a tuple and a list."
+count_all_values(others) = count_team_values(make_first_team()..., others...)
 get_only_member(team) = only(team)
 count_places(items) = length(eachindex(items))
 
@@ -1419,6 +1485,39 @@ function has_same_letters(text::AbstractString, other::AbstractString)
     end
     return true
 end
+"The smallest step between two lists, and the places of a text and of two lists with one length."
+find_smallest_step(items, others) = minimum(other - item for (item, other) in zip(items, others))
+list_letter_places(text::String) = [place for place in eachindex(text) if text[place] != ' ']
+function add_shared_products(items::Vector{Float32}, others::Vector{Float32})
+    total = 0.0f0
+    @inbounds @simd for place in eachindex(items, others)
+        total += items[place] * others[place]
+    end
+    return total
+end
+"A part of a list without a copy, a check that is only a hint, and the folder of this file."
+sum_middle(items::Vector{Int}) = measure_part(@view items[2:end-1]) + measure_part(@view items[1:1])
+measure_part(items::AbstractVector) = sum(items) + 10 * length(items)
+function get_checked_item(items::Vector{Int}, place::Int)
+    @boundscheck checkbounds(items, place)
+    return items[place]
+end
+get_sample_folder() = basename(@__DIR__)
+"The bytes of texts and of a list with numbers, as a file has them."
+function write_number_file(texts::Vector{String}, numbers::Vector{Float32})
+    buffer = IOBuffer()
+    for text in texts
+        write(buffer, Int32(ncodeunits(text)))
+        write(buffer, codeunits(text))
+    end
+    write(buffer, numbers)
+    return take!(buffer)
+end
+"The value of a `Val`, the names of the fields of a type with parameters, and a tuple from a rule."
+get_kind_name(kind::Val) = string("kind ", only(typeof(kind).parameters))
+has_ticket_field(name::Symbol) = name in fieldnames(Ticket)
+take_three_bytes(text::String) = (bytes = codeunits(text); ntuple(place -> place <= length(bytes) ? reinterpret(Int8, bytes[place]) : Int8(0), 3))
+count_marked_texts(texts::Vector{String}, mark) = (count(startswith(mark), texts), count(endswith("b"), texts), count(contains(mark), texts), count(occursin("a b"), texts))
 has_same_items(items, others) = all(item === other for (item, other) in zip(items, others))
 count_own_places(items) = count(((place, item),) -> place == item, enumerate(items))
 add_moved_boxes!(boxes::Vector{NTuple{4, Int}}, others, offset) = append!(boxes, (move_box(box, offset) for box in others if box !== nothing))
@@ -1739,6 +1838,12 @@ draw_known(text::String; options...) = haskey(options, :size) ? draw_text(text; 
 draw_later(text::String; options...) = () -> draw_text(text; options...)
 name_options(; options...) = (; kind = "title", options...)
 list_options(; options...) = [name for (name, value) in options]
+"The other keywords go into a list, and a call gets them too."
+function draw_counted(text::String; options...)
+    others = [name for (name, value) in options if name !== :size]
+    more = (color = string(length(others)),)
+    return draw_text(text; options..., more...)
+end
 
 # ── local functions and closures ──
 
@@ -1811,6 +1916,7 @@ repeat_mark(count::Int) = get_mark() ^ count
 
 "The name of the field has an open type."
 read_field(value, name) = getproperty(value, name)
+describe_fields(T, names = fieldnames(T)) = join(["$name $(fieldtype(T, name))" for name in names], ", ")
 write_field!(value, name, part) = setproperty!(value, name, part)
 
 "The order of two tuples whose types are not equal."
@@ -2120,6 +2226,76 @@ write_raw_word(word::String) = sprint(Base.escape_raw_string, word)
 multiply_safely(a::Int, b::Int) = Base.mul_with_overflow(a, b)
 encode_bytes(bytes::Vector{UInt8}) = base64encode(bytes)
 has_program(name::String) = Sys.which(name) !== nothing
+
+"A local function with the name of a variable of a branch that ends before it."
+function place_rows(count::Int, is_short::Bool)
+    if is_short
+        place = count * 2
+        return place + 1
+    end
+    place(row) = row * 3
+    return place(count) + place(1)
+end
+
+"Functions of the language as a value."
+finish_tasks(tasks::Tuple) = (foreach(wait, tasks); all(istaskdone, tasks))
+
+"The lines of a text."
+measure_lines(text::AbstractString) = [length(line) for line in eachline(IOBuffer(text))]
+list_text_lines(text::AbstractString) = readlines(IOBuffer(text))
+
+"A list behind another value. A change of a place goes to the list."
+struct Tray
+    items::Vector{Any}
+end
+get_tray_items(tray::Tray) = tray.items
+get_plain_item(item) = item isa Symbol ? string(item) : item
+Base.setindex!(tray::Tray, item, place) = setindex!(get_tray_items(tray), get_plain_item(item), place)
+change_tray(items::Vector{Any}, item) = (tray = Tray(items); tray[2] = item; tray.items)
+
+"A character from the number of a text."
+function read_character(digits::AbstractString)
+    code = tryparse(UInt32, digits; base = 16)
+    return code === nothing || !isvalid(Char, code) ? "?" : string(Char(code))
+end
+
+"A field that can be `nothing`, with a part of a text."
+mutable struct FaultNote
+    text::Union{Nothing, String}
+end
+keep_first_line!(note::FaultNote, text::AbstractString) = (note.text = first(split(text, '\n')); note.text)
+
+"Two values for the output of another value."
+struct LinePrinter
+    output::IO
+end
+print_marked_line(printer::LinePrinter, text::AbstractString) = write(printer.output, text, '\n')
+
+"A pattern with the text of another one, and a function of the library with the text first."
+const COUNT_PATTERN = r"\d+[a-z]+"
+const WIDE_COUNT_PATTERN = Regex("^(?:" * COUNT_PATTERN.pattern * ") wide")
+is_wide_count(text::AbstractString) = match(WIDE_COUNT_PATTERN, text) !== nothing
+has_word(text::AbstractString, word) = contains(text, word)
+
+"The key of a value in a table that only the run knows. A dictionary and a tuple with names give a symbol, and a list gives a place."
+describe_key(key::Symbol) = string("the key ", key)
+describe_key(place::Int) = string("the place ", place)
+function find_described_key(table, wanted)
+    key = findfirst(held -> held == wanted, table)
+    return key === nothing ? "nothing" : describe_key(key)
+end
+
+"A table that never changes, with functions in its tuples."
+struct StepTable
+    steps::Vector{Tuple{String, Function}}
+end
+const STEP_TABLE = StepTable([("near", () -> string("one", " step")), ("far", () -> "two steps")])
+function describe_step(name::String)
+    for (key, describe) in STEP_TABLE.steps
+        key == name && return describe()
+    end
+    return "no step"
+end
 
 "Julia knows that each value of these rules is a text. The first rule has a condition."
 join_long_names(names::Vector{String}, least::Int) = string(join((name for name in names if length(name) >= least), "+"), " ", join((string(name, "!") for name in names), ", "))

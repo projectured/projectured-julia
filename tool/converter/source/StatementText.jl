@@ -53,8 +53,21 @@ needs_lines(x) = get_head(x) in (:if, :elseif, :let, :try, :for, :while, :return
 
 "The change `list[place] = value` of a call `setindex!(list, value, place)` whose value nothing uses, or the same code. Giulia has no call of `setindex!`."
 function write_index_change(c::Conversion, x::Expr)
-    x.head === :call && length(x.args) >= 4 && has_meaning(c, x.args[1], setindex!) && all(is_simple, x.args[3:end]) || return x
-    return Expr(:(=), Expr(:ref, x.args[2], x.args[4:end]...), x.args[3])
+    x.head === :call && length(x.args) >= 4 && has_meaning(c, x.args[1], setindex!) || return x
+    all(is_simple, x.args[3:end]) && return Expr(:(=), Expr(:ref, x.args[2], x.args[4:end]...), x.args[3])
+    any(argument -> get_head(argument) in (:..., :parameters, :kw), x.args[2:end]) && return x
+    # A call computes the list first, then the value and the places. An assignment has another order.
+    names = [gensym("part") for _ in x.args[2:end]]
+    bindings = [Expr(:(=), name, argument) for (name, argument) in zip(names, x.args[2:end])]
+    return Expr(:let, Expr(:block, bindings...), Expr(:block, Expr(:(=), Expr(:ref, names[1], names[3:end]...), names[2])))
+end
+
+"Whether `x` is the last value of a method of `setindex!`. Only assignments call such a method in Giulia, and they do not use its value."
+function is_last_index_change(c::Conversion, x::Expr)
+    get_head(c.code) in (:function, :(=)) && is_signature(c.code.args[1]) && has_meaning(c, get_signature_call(c.code.args[1]).args[1], setindex!) || return false
+    body = c.code.args[2]
+    while get_head(body) === :block && !isempty(body.args); body = body.args[end]; end
+    return body === x
 end
 
 function write_statement!(c::Conversion, x, goal::Goal)
@@ -64,6 +77,10 @@ function write_statement!(c::Conversion, x, goal::Goal)
     x isa Expr || return goal === nothing ? (write_value!(c, x); nothing) : write_goal!(c, write_value!(c, x), goal)
     is_test_mark(x) && return write_test_mark!(c, x, goal)
     x = join_type_tests(c, x)
+    if goal === :return && is_last_index_change(c, x) && (changed = write_index_change(c, x)) !== x
+        write_statement!(c, changed, nothing)
+        return write_line!(c, "return nothing")
+    end
     goal === nothing && (x = write_index_change(c, x))
     head, items = x.head, x.args
     if is_local_function(x)
@@ -325,6 +342,11 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
     check_changed_place!(c, target)
     value = make_whole_text(c, value, head === :. ? "a field" : "the element")
     head === :ref && (value = name_item_type(c, value))
+    if head === :ref && :open_tuple_place in c.forms && has_support(c, "open_value")
+        # Only the run knows the list, and Giulia selects no `setindex!` in the run by the types of the parts of a tuple.
+        open_tuple(item) = get_head(item) === :tuple ? Expr(:support, "open_value", item) : item
+        value, target = open_tuple(value), Expr(:ref, target.args[1], map(open_tuple, target.args[2:end])...)
+    end
     head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && (value = name_field_tuple(c, target.args[2].value, value))
     # The goal and the place use the value, so it gets a variable when it is no simple one.
     write_part!(item) = (text = write_value!(c, item); item === value && goal !== nothing && !is_simple(value) ? keep_value!(c, text) : text)
@@ -498,6 +520,8 @@ function write_let!(c::Conversion, items, goal::Goal)
             write_local_function!(c, part)
         else
             target, value = part.args
+            # The value can be a block with variables of its own.
+            add_scope_variables!(c, value, :let)
             text = write_value!(c, value)
             foreach(name -> add_variable!(c, name, :let), find_target_names(target))
             get_head(target) === :(::) && (add_reason!(c, :type_assertion); target = target.args[1])

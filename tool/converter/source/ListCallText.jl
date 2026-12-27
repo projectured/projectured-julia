@@ -48,7 +48,7 @@ function make_item_rule(target, value)
 end
 
 "The functions of Julia for which `f(value)` is the function that compares its argument with `value`."
-const COMPARING_FUNCTIONS = Set{Any}([==, !=, <, <=, >, >=, isequal, in])
+const COMPARING_FUNCTIONS = Set{Any}([==, !=, <, <=, >, >=, isequal, in, startswith, endswith, contains, occursin])
 
 "The closure for `==(value)`. The value is computed once, as in Julia."
 function write_comparison!(c::Conversion, compare, value)
@@ -62,7 +62,8 @@ end
 "The functions of the packages of Julia that a program names with their module, each with the function of the library or of the support files that does the same."
 const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values", Base.structdiff => "remove_named_values",
     Base.shell_split => "shell_split", Base.isidentifier => "isidentifier", Iterators.flatten => "join_lists", Iterators.take => "take_values",
-    Iterators.drop => "drop", Iterators.countfrom => "countfrom", Iterators.partition => "partition", Libc.strftime => "strftime", Sys.which => "which",
+    Iterators.drop => "drop", Iterators.countfrom => "countfrom", Iterators.partition => "partition", Libc.strftime => "strftime", Sys.which => "which", Sys.username => "username",
+    Libc.strerror => "strerror",
     Base.escape_raw_string => "escape_raw_string", Base.mul_with_overflow => "mul_with_overflow", base64encode => "base64encode",
     Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
 
@@ -71,6 +72,9 @@ function find_inner_function(c::Conversion, value)
     name = get(INNER_FUNCTIONS, value, nothing)
     return name in c.names.library.names ? name : nothing
 end
+
+"Whether Giulia said that an `eachindex` of the method gets a text. Then each `eachindex` there takes a list or a text."
+gives_text_places(c::Conversion) = :text_places in c.forms && has_support(c, "list_places")
 
 """
 The code for a call that goes through a list with a support function, or `nothing` for another call: a comparison with
@@ -85,12 +89,17 @@ function write_list_call!(c::Conversion, value, arguments)
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
     value === length && length(arguments) == 3 && has_support(c, "count_characters") && return write_value!(c, Expr(:support, "count_characters", arguments...))
     value === eachindex && length(arguments) == 1 && can_be_tuple(c, arguments[1]) && return write_value!(c, Expr(:support, "list_tuple_places", arguments[1]))
+    value === eachindex && length(arguments) == 1 && gives_text_places(c) && return write_value!(c, Expr(:support, "list_places", arguments[1]))
+    value === eachindex && length(arguments) == 2 && has_support(c, "list_shared_places") && return write_value!(c, Expr(:support, "list_shared_places", arguments...))
     # The `vcat` of Giulia starts with a list.
     value === vcat && length(arguments) > 1 && arguments[1] isa Union{Number, String, Char} && has_support(c, "join_parts") &&
         return write_value!(c, Expr(:support, "join_parts", Expr(:ref, :Any, arguments...)))
     # Two lists at a time, so each step knows its types. Giulia has a `vcat` for up to four lists.
     value === vcat && (length(arguments) > 4 || :joined_pairs in c.forms && length(arguments) > 1) && has_support(c, "join_two_lists") &&
         return write_value!(c, foldl((joined, part) -> Expr(:support, "join_two_lists", joined, part), arguments))
+    # Giulia reads no text from an `IOBuffer`. The only use of such a buffer that the converter has a form for is a loop over its lines.
+    value in (eachline, readlines) && length(arguments) == 1 && get_head(arguments[1]) === :call && length(arguments[1].args) == 2 && has_meaning(c, arguments[1].args[1], IOBuffer) &&
+        !(get_head(arguments[1].args[2]) in (:..., :parameters, :kw)) && has_support(c, "list_lines") && return write_value!(c, Expr(:support, "list_lines", arguments[1].args[2]))
     value === first && length(arguments) == 1 && is_simple_loop(arguments[1]) && return write_first_of_rule!(c, arguments[1])
     value in COMPARING_FUNCTIONS && length(arguments) == 1 && return write_comparison!(c, value, arguments[1])
     inner = find_inner_function(c, value)

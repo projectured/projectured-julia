@@ -150,18 +150,22 @@ function write_in_scope!(write, c::Conversion, kind::Symbol, parts...; arguments
     before = c.locals
     c.locals = copy(before)
     foreach(name -> is_unused_name(name) || add_variable!(c, name, kind === :closure ? :argument : kind), unique(arguments))
-    for part in parts
-        names = find_scope_names(part)
-        for name in names.assigned
-            (name in arguments || is_unused_name(name)) && continue
-            name in names.declared || !haskey(c.locals, name) || continue
-            add_variable!(c, name, kind)
-            name in c.shared_names && note_late_name!(c, part, name)
-        end
-    end
+    foreach(part -> add_scope_variables!(c, part, kind; arguments), parts)
     result = write()
     c.locals = before
     return result
+end
+
+"Add the variables that the code `x` makes in the scope of this place. A name of `arguments` and a variable of the code around it stay."
+function add_scope_variables!(c::Conversion, x, kind::Symbol; arguments = Symbol[])
+    names = find_scope_names(x)
+    for name in names.assigned
+        (name in arguments || is_unused_name(name)) && continue
+        name in names.declared || !haskey(c.locals, name) || continue
+        add_variable!(c, name, kind)
+        name in c.shared_names && note_late_name!(c, x, name)
+    end
+    return nothing
 end
 
 """

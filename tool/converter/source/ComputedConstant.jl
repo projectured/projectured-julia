@@ -51,11 +51,14 @@ has_fixed_type(fixed_types::Vector{Type}, value) = any(type -> value isa type, f
 
 """
 Whether two values have the same types and the same parts, also inside of their tables, lists and structs. A
-function that captures values has the same content when it has the same code and captures the same values.
+function that captures values has the same content when it has the same code and captures the same values. A
+tuple or a pair with a function has another type at each computation, so only their parts count.
 """
 function has_same_content(value, other)
     value === other && return true
     value isa Regex && other isa Regex && return value == other
+    value isa Tuple && other isa Tuple && return length(value) == length(other) && all(((part, second),) -> has_same_content(part, second), zip(value, other))
+    value isa Pair && other isa Pair && return has_same_content(value.first, other.first) && has_same_content(value.second, other.second)
     is_same_function = value isa Function && other isa Function && fieldcount(typeof(value)) == fieldcount(typeof(other)) && get_method_code(value) == get_method_code(other)
     typeof(value) === typeof(other) || is_same_function || return false
     value isa Dict && return length(value) == length(other) && all(((key, part),) -> haskey(other, key) && has_same_content(part, other[key]), value)

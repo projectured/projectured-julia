@@ -233,11 +233,42 @@ function only(items::T)::Any where {T}
     return only(values)
 end
 
-# The place of an item in a value whose type has an own `iterate`. In Julia, a dictionary and a tuple with names give the key.
-function findfirst(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
-    if items isa Union{AbstractDict,NamedTuple}
-        throw(ArgumentError("`findfirst` counts the places, and this value has keys"))
+# A dictionary gives the key of the first value that the test takes, and a tuple with names gives the name.
+function findfirst(test::F, table::D)::Union{Nothing, K} where {F<:Function, K, V, D<:AbstractDict{K,V}}
+    for pair in table
+        if test(pair.second)
+            return pair.first
+        end
     end
+    return nothing
+end
+
+function findfirst(test::F, values::T)::Union{Nothing, Symbol} where {F<:Function, T<:NamedTuple}
+    for name in keys(values)
+        if test(getfield(values, name))
+            return name
+        end
+    end
+    return nothing
+end
+
+function findlast(test::F, values::T)::Union{Nothing, Symbol} where {F<:Function, T<:NamedTuple}
+    names = Symbol[]
+    for name in keys(values)
+        push!(names, name)
+    end
+    place = length(names)
+    while place > 0
+        if test(getfield(values, names[place]))
+            return names[place]
+        end
+        place = place - 1
+    end
+    return nothing
+end
+
+# The place of an item in a value whose type has an own `iterate`.
+function findfirst(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
     place = 0
     for item in items
         place = place + 1
@@ -248,10 +279,10 @@ function findfirst(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T
     return nothing
 end
 
-# The same for the last item. The search starts at the end, as in Julia.
+# The same for the last item. The search starts at the end, as in Julia. A dictionary has no last value, so Julia throws an error for it too.
 function findlast(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
-    if items isa Union{AbstractDict,NamedTuple}
-        throw(ArgumentError("`findlast` counts the places, and this value has keys"))
+    if items isa AbstractDict
+        throw(ArgumentError("a dictionary has no last value"))
     end
     values = Any[]
     for item in items
@@ -403,6 +434,11 @@ function first(items::T)::Any where {T}
         return item
     end
     throw(ArgumentError("collection must be non-empty"))
+end
+
+# The last value of a value whose type has an own `getindex` and `lastindex`.
+function last(items::T)::Any where {T}
+    return items[lastindex(items)]
 end
 
 function first(items::ValueIterator{D})::Any where {D}

@@ -345,3 +345,27 @@ function escape_raw_string(io::IO, text::AbstractString, mark::Char = '"')::Noth
     print(io, escape_raw_string(text, mark))
     return nothing
 end
+
+# `eachline(IOBuffer(text))` and `readlines(IOBuffer(text))`: the lines of a text without their ends. A line end at the end of the text starts no line.
+function list_lines(text::AbstractString)::Vector{String}
+    parts = split(text, "\n")
+    lines = String[]
+    for place in 1:length(parts)
+        line = String(parts[place])
+        if place < length(parts) && endswith(line, "\r")
+            push!(lines, String(chop(line)))
+        elseif place < length(parts) || ncodeunits(line) > 0
+            push!(lines, line)
+        end
+    end
+    return lines
+end
+
+# `isvalid(Char, number)` for a number of the type `UInt32`. The numbers from 55296 to 57343 are no characters.
+function isvalid(::Type{Char}, number::UInt32)::Bool
+    return number < UInt32(55296) || number > UInt32(57343) && number < UInt32(1114112)
+end
+
+function contains(text::AbstractString, part)::Bool
+    return occursin(part, text)
+end

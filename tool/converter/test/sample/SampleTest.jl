@@ -132,7 +132,7 @@ function test_forms()
         @test SampleProgram.find_divisor(7, 2) == 4 && SampleProgram.find_divisor(7, 0) == 0
         @test SampleProgram.read_count("4", 9) == 5 && SampleProgram.read_count("a", "none") == "none"
         @test SampleProgram.find_reading(["a", "3", ""]) == 3 && SampleProgram.find_reading(["a", "", "3"]) === nothing && SampleProgram.find_reading(["a"]) == -1
-        @test SampleProgram.shadow_let(3) == (3, 16, 3)
+        @test SampleProgram.shadow_let(3) == (3, 16, 3) && SampleProgram.compute_shares([5, 6, 9], 2) == (8, 19, 14)
         @test SampleProgram.chain(String[], 0) == "falsea"
         @test SampleProgram.chain(String[], 5) == "trueab"
         @test SampleProgram.grow_once!([1, 2, 3], String[]) == "62a"
@@ -431,7 +431,7 @@ function test_forms()
     end
     @testset "tuples with names from a macro, and a function that gives one value" begin
         @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && SampleProgram.make_no_corner(true) === SampleProgram.make_no_corner(false) === (;)
-        @test SampleProgram.list_answers([1, 2]) == Any[false, false]
+        @test SampleProgram.list_answers([1, 2]) == Any[false, false] && SampleProgram.list_fixed_answers(["a", 2]) == Any[Any["a"], Any[2], Any[nothing]]
         @test SampleProgram.list_sign_names() == ["square!", "star!"]
     end
     @testset "a method that gives its arguments to a function of the language" begin
@@ -440,6 +440,8 @@ function test_forms()
         @test SampleProgram.measure_team(SampleProgram.Team([1, 2, 3]), 3) === (13, 2, true, -1) && !SampleProgram.measure_team(SampleProgram.Team([1]), 3)[3]
         @test SampleProgram.find_members(SampleProgram.Team([1, 4, 2]), 2) == (2, 3, Any[2, 1, 4, 2]) && SampleProgram.find_members(SampleProgram.Team([5]), 2) == (1, nothing, Any[2, 5])
         @test (swaps = SampleProgram.list_swaps([:a => 1]; more = ("b" => :c,)); typeof(swaps) == Vector{Pair{Any, Any}} && swaps == Any[:a => 1, "b" => :c])
+        @test (table = SampleProgram.put_corner!(Dict{Any, Any}(), 1, 2, "near"); table[1] == (2, "near") && table[("near", 2)] == 1)
+        @test SampleProgram.count_all_values((3, 4)) == (1, "near", 2) && SampleProgram.count_all_values([3]) == (1, "near", 1) && SampleProgram.count_all_values("far") == (1, "near", 3)
         @test SampleProgram.list_members(SampleProgram.Team([1, 2])) == [1, 2] && SampleProgram.write_item_type(SampleProgram.list_members(SampleProgram.Team([SampleProgram.Box(1)]))) == "Box"
         @test SampleProgram.write_item_type(SampleProgram.Team([SampleProgram.Box(1)])) == "Box" && SampleProgram.write_item_type(SampleProgram.Crowd(Any["a", 4])) == "Any"
         @test SampleProgram.get_only_member(SampleProgram.Team(["a"])) == "a" && SampleProgram.count_places((1, "a", 2.5)) == 3 && SampleProgram.count_places([4, 5]) == 2
@@ -483,6 +485,16 @@ function test_forms()
     @testset "two lists together, and calls with a point" begin
         @test SampleProgram.has_same_letters("Mono", "Mono") && !SampleProgram.has_same_letters("Mono", "Mone") && SampleProgram.has_same_letters("dé", "dé")
         @test SampleProgram.has_same_items([1, 2], (1, 2)) && !SampleProgram.has_same_items(Any[1, "a"], [1, 2]) && SampleProgram.count_own_places([1, 5, 3]) == 2
+        @test SampleProgram.find_smallest_step([1, 5], [4, 7]) == 2 && SampleProgram.list_letter_places("aé b") == [1, 2, 5] && SampleProgram.list_letter_places("") == Int[]
+        @test SampleProgram.add_shared_products(Float32[1, 2], Float32[3, 4]) === 11.0f0
+        @test_throws DimensionMismatch SampleProgram.add_shared_products(Float32[1, 2], Float32[3])
+        @test SampleProgram.sum_middle([1, 2, 3, 4]) == 36 && SampleProgram.get_checked_item([4, 5], 2) == 5 && SampleProgram.get_sample_folder() == "sample"
+        @test_throws BoundsError SampleProgram.get_checked_item([4, 5], 3)
+        @test SampleProgram.write_number_file(["aé", ""], Float32[1, -2]) == UInt8[3, 0, 0, 0, 0x61, 0xc3, 0xa9, 0, 0, 0, 0, 0, 0, 0x80, 0x3f, 0, 0, 0, 0xc0]
+        @test SampleProgram.write_number_file(String[], Float32[]) == UInt8[]
+        @test SampleProgram.get_kind_name(Val(:dark)) == "kind dark" && SampleProgram.get_kind_name(Val(3)) == "kind 3" && SampleProgram.has_ticket_field(:seat) && !SampleProgram.has_ticket_field(:color)
+        @test SampleProgram.take_three_bytes("aé") === (Int8(97), Int8(-61), Int8(-87)) && SampleProgram.take_three_bytes("") === (Int8(0), Int8(0), Int8(0))
+        @test SampleProgram.count_marked_texts(["ab", "ba b", "a"], "a") == (2, 2, 3, 1)
         @test SampleProgram.run_steps(["a", "b"]) == ["first", "a", "b", "last"]
         @test SampleProgram.add_products([1, 2, 3], (4, 5)) == 14 + 26 && SampleProgram.add_products(Any[1.5], [2]) == 29.0
         @test SampleProgram.find_long_texts(["a", "abc", "ab", "abcd"], 2) == [2, 4]
@@ -512,6 +524,7 @@ function test_forms()
         @test SampleProgram.draw_title("a") == "a 20 black" && SampleProgram.draw_title("a"; color = "red", size = 3) == "a 3 red"
         @test SampleProgram.draw_known("a"; color = "red") == "a 1 red" && SampleProgram.draw_known("a"; size = 7) == "a 7 black"
         @test SampleProgram.draw_later("a"; size = 5)() == "a 5 black"
+        @test SampleProgram.draw_counted("a"; size = 7, color = "red") == "a 7 1" && SampleProgram.draw_counted("a") == "a 12 0"
         @test SampleProgram.name_options(; width = 3) === (kind = "title", width = 3)
     end
     @testset "local functions and closures" begin
@@ -537,6 +550,7 @@ function test_forms()
         @test SampleProgram.indent_text("a", 2) == "    a" && SampleProgram.indent_text("a", 0) == "a"
         @test SampleProgram.underline_text("ab") == "ab==" && SampleProgram.repeat_mark(3) == "<<<"
         @test SampleProgram.read_field(SampleProgram.Box(4), :width) == 4
+        @test SampleProgram.describe_fields(SampleProgram.Box) == "width Int64" && SampleProgram.describe_fields(Label) == "size Int64, text String"
         counter = SampleProgram.Counter(1, Int[]); SampleProgram.write_field!(counter, :count, 5)
         @test SampleProgram.read_field(counter, :count) == 5
     end
@@ -554,6 +568,9 @@ function test_forms()
         @test SampleProgram.get_mark_size("abc"; color = :red) == 3 && SampleProgram.get_mark_size("abc"; size = 1, color = :red) == 1
         @test SampleProgram.is_run_name(SampleProgram.RUN_NAME) && !SampleProgram.is_run_name(:run)
         @test SampleProgram.change_record(SampleProgram.Note("a", 2), value -> value isa Int ? value + 1 : value) === SampleProgram.Note("a", 3)
+        @test SampleProgram.renew_record(SampleProgram.Note("a", 2), "b", 5) === SampleProgram.Note("b", 5) && SampleProgram.rebuild_record(SampleProgram.Note("a", 2), Any["c", 7]) === SampleProgram.Note("c", 7)
+        @test SampleProgram.describe_types_above(SampleProgram.Ticket) == "Ticket < Paper" && SampleProgram.describe_types_above(SampleProgram.Ticket{Int}) == "Ticket < Paper"
+        @test SampleProgram.describe_types_above(SampleProgram.Sheet) == "Sheet < Paper" && SampleProgram.describe_types_above(Union{SampleProgram.Sheet, SampleProgram.Card}) == "a union"
         @test SampleProgram.write_options(size = 3, name = "a") == "sized size=3;name=a;" && SampleProgram.write_options() == ""
         @test occursin("SampleForms.jl:", SampleProgram.write_place())
         @test SampleProgram.write_open_name(SampleProgram.get_mark) == "get_mark" && SampleProgram.write_open_name(SampleProgram.Box) == "Box"
@@ -657,6 +674,35 @@ function test_forms()
     @testset "the programs of the computer" begin
         @test SampleProgram.has_program("sh") && !SampleProgram.has_program("a-program-that-is-not-there")
     end
+    @testset "a local function with the name of an earlier variable" begin
+        @test SampleProgram.place_rows(4, true) == 9 && SampleProgram.place_rows(4, false) == 15
+    end
+    @testset "functions of the language as a value" begin
+        @test SampleProgram.finish_tasks((@async(1 + 1), @async("a"))) && SampleProgram.finish_tasks(())
+    end
+    @testset "the lines of a text" begin
+        @test SampleProgram.measure_lines("near\r\nfar\n\nnearest") == [4, 3, 0, 7] && SampleProgram.measure_lines("") == Int[]
+        @test SampleProgram.list_text_lines("near\nfar\r\n") == ["near", "far"] && SampleProgram.list_text_lines("\nnear\r") == ["", "near\r"]
+    end
+    @testset "a change of a place in a list behind another value" begin
+        @test SampleProgram.change_tray(Any[1, 2, 3], :near) == Any[1, "near", 3] && SampleProgram.change_tray(Any[1, 2], 5) == Any[1, 5]
+        @test_throws BoundsError SampleProgram.change_tray(Any[1], 5)
+    end
+    @testset "characters, parts of a text, and two values for one output" begin
+        @test SampleProgram.read_character("41") == "A" && SampleProgram.read_character("20ac") == "€"
+        @test SampleProgram.read_character("d800") == "?" && SampleProgram.read_character("110000") == "?" && SampleProgram.read_character("x") == "?"
+        @test SampleProgram.keep_first_line!(SampleProgram.FaultNote(nothing), "near\nfar") == "near"
+        @test (output = IOBuffer(); SampleProgram.print_marked_line(SampleProgram.LinePrinter(output), "né") == 4 && String(take!(output)) == "né\n")
+        @test SampleProgram.is_wide_count("12cm wide") && !SampleProgram.is_wide_count("a 12cm wide") && !SampleProgram.is_wide_count("12cm")
+        @test SampleProgram.has_word("near far", "far") && !SampleProgram.has_word("near far", "x") && SampleProgram.has_word("near", 'a')
+    end
+    @testset "the key of a value" begin
+        @test SampleProgram.find_described_key(Dict(:near => 1, :far => 2), 2) == "the key far" && SampleProgram.find_described_key(Dict{Symbol, Any}(:near => 1), 2) == "nothing"
+        @test SampleProgram.find_described_key((near = 1, far = 2), 2) == "the key far" && SampleProgram.find_described_key([5, 2, 2], 2) == "the place 2"
+    end
+    @testset "a table with functions in its tuples" begin
+        @test SampleProgram.describe_step("near") == "one step" && SampleProgram.describe_step("far") == "two steps" && SampleProgram.describe_step("up") == "no step"
+    end
     @testset "one text and one value from a rule" begin
         @test SampleProgram.join_long_names(["near", "far", "nearest"], 4) == "near+nearest near!, far!, nearest!" && SampleProgram.join_long_names(String[], 4) == " "
         @test SampleProgram.find_long_name(["near", "far", "nearest"], 5) == "nearest"
@@ -673,6 +719,10 @@ function test_forms()
         @test_throws BoundsError SampleProgram.take_names(["near", "far"], [1, 3])
         @test SampleProgram.change_names(["near", "far", "nearest"], [3, 1], name -> string(name, "!")) == ["near!", "far", "nearest!"]
         @test SampleProgram.round_number(2.346; digits = 2) == 2.35 && SampleProgram.round_number(2.346) == 2.3
+        @test SampleProgram.round_to_places(1234.5) == 1230.0 && SampleProgram.round_to_places(-0.0012345) == -0.00123 && SampleProgram.round_to_places(0.0) == 0.0
+        @test SampleProgram.read_truth("true") === true && SampleProgram.read_truth(" false") === false && SampleProgram.read_truth("1") === true && SampleProgram.read_truth("yes") === nothing
+        @test SampleProgram.find_home_path(" ~/a ") == string(homedir(), "/a") && SampleProgram.find_home_path("/b") == "/b"
+        @test SampleProgram.describe_error_number(2) == "No such file or directory" && startswith(SampleProgram.make_free_path("/tmp"), "/tmp/")
     end
     @testset "own methods of a conversion, and a dictionary of pairs" begin
         @test SampleProgram.make_label("ab").size == 2 && SampleProgram.make_label("ab").text == "ab"
@@ -706,7 +756,19 @@ function test_forms()
         @test list_parts(make_paper(:Sheet, (:ab,), :color => :green)) == ("ab", 3, :green, String[]) && list_parts(make_paper(:Sheet, (:ab, 6), :color => :green)) == ("ab", 6, :green, String[])
         @test list_parts(make_paper(:Sheet, (), :size => 4)) == ("empty", 4, :none, String[])
         @test_throws UndefKeywordError make_paper(:Sheet, ("ab",), :width => 5)
+        # The default value of a constructor without the type in braces reads this type, and it has no value there.
+        @test SampleProgram.Parcel(2; text = "b").text == "b" && make_paper(:Parcel, (3,), :text => "c").weight == 3
+        @test_throws UndefVarError SampleProgram.Parcel(2)
+        @test_throws UndefVarError make_paper(:Parcel, (2,))
         @test_throws TypeError make_paper(:Sheet, ("ab",), :color => "red", :lines => String[])
+        # The names of a call come from a dictionary, from a list of pairs or from a tuple with names. The last value of a name wins.
+        wide = SampleProgram.make_wide_paper(SampleProgram.Sheet, "ab", Dict{Symbol, Any}(:lines => ["x"]))
+        @test list_parts(wide) == ("ab", 30, :wide, ["x"]) && list_parts(SampleProgram.make_wide_paper(SampleProgram.Sheet, "ab", Any[:lines => String[], :width => 2])) == ("ab", 2, :small, String[])
+        red = SampleProgram.make_red_sheet("ab", Pair{Symbol, Any}[:lines => ["x"], :width => 7, :width => 8])
+        @test list_parts(red) == ("ab", 8, :red, ["x"]) && list_parts(SampleProgram.make_red_sheet("ab", (lines = ["y"], color = :blue))) == ("ab", 3, :blue, ["y"])
+        @test_throws UndefKeywordError SampleProgram.make_red_sheet("ab", Dict{Symbol, Any}(:width => 7))
+        @test SampleProgram.write_other_sides(Dict{Symbol, Any}(:left => 1, :right => "b")) == "1 0 b" && SampleProgram.write_other_sides(Any[(:left, 4), (:right, 5), (:middle, 6)]) == "4 6 5"
+        @test SampleProgram.write_one_side(:right, "r") == "1 3 r" && SampleProgram.write_one_side(:left, nothing) == "nothing 3 2"
         card = make_paper(:Card, ("abc",), :size => 2)
         @test card.text == "abc" && card.shade == 26 && make_paper(:Card, (12,), :find_shade => value -> value + 1).shade == 13
         @test SampleProgram.find_paper_type(:Paper) === SampleProgram.Paper && SampleProgram.find_paper_type(:CountTicket) === SampleProgram.CountTicket
