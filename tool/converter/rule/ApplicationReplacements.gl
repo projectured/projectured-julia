@@ -882,14 +882,17 @@ function _format_summary_value(row::FrameStatisticsRow, field::Symbol)::String
     row.count == 0 && return "-"
     value = Float64(getproperty(row, field))
     if row.unit === :second
-        return format_decimals(value * 1000, field === :total ? 0 : 2)
+        field === :total && return format_decimals(value * 1000, 0)
+        return format_decimals(value * 1000, 2)
     end
-    return format_decimals(value, field in (:mean, :standard_deviation) ? 1 : 0)
+    field in (:mean, :standard_deviation) && return format_decimals(value, 1)
+    return format_decimals(value, 0)
 end
 
 # replaces ProjecturedPlatform.FrameStatisticsModule._format_frame_value(unit::Symbol, value::Float64) hash 9a5e9505cbdf0164
 # Giulia has no `@sprintf`. NumberTexts has the form with a fixed count of decimals.
 function _format_frame_value(unit::Symbol, value::Float64)::String
     isnan(value) && return "-"
-    return unit === :second ? format_decimals(value * 1000, 2) : format_decimals(value, 0)
+    unit === :second && return format_decimals(value * 1000, 2)
+    return format_decimals(value, 0)
 end
