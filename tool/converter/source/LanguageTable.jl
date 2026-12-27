@@ -172,9 +172,11 @@ const PLACES_MESSAGE = r"^an index needs Int, (.+) gives Vector\{Int\}$"
 
 """
 The message about a part of a text at a place that takes only a `String`, with the place and with the value. The value is the
-name of a variable, the name of the function that a call calls, or `the value`.
+name of a variable, the name of the function that a call calls, or `the value`. A group that a pattern found is a part of the text or `nothing`.
 """
-const TEXT_PART_MESSAGE = r"^(.+?) (?:needs|is) String, (the value|[^\s({]+).* gives SubString\{String\}$|^(Symbol) needs String, (the value|[^\s({]+).* gives Char$"
+const TEXT_PART_MESSAGE = Regex(string("^(?|(.+?) (?:needs|is) String, (the value|[^\\s({]+).* gives (?:Union\\{Nothing,SubString\\{String\\}\\}|SubString\\{String\\})",
+    "|(parse|tryparse) needs a value of an exact type, (the value|[^\\s({]+).* gives Union\\{Nothing,SubString\\{String\\}\\}; test it with `isa` first",
+    "|(Symbol) needs String, (the value|[^\\s({]+).* gives Char)\$"))
 
 """
 The reasons that Giulia finds and the table does not. Most of them need the types of all
@@ -307,7 +309,7 @@ const EARLY_FORM = r"^start the variable (.+)$"
 
 "The text form that the message `found` asks for."
 function read_text_form(found::RegexMatch)
-    place, value = something(found[1], found[3], ""), something(found[2], found[4], "")
+    place, value = found[1], found[2] == "getindex" ? "the value" : found[2]
     return make_text_form(value, startswith(place, "field ") ? "a field" : startswith(place, "the result of ") ? "the result" : place)
 end
 
@@ -472,6 +474,9 @@ does with `GC.@preserve`, because in Giulia the address of a value of the progra
 const HINT_MACROS = Set{Symbol}(Symbol.((
     "@inline", "@noinline", "@nospecialize", "@specialize", "@inbounds", "@propagate_inbounds",
     "@assume_effects", "@constprop", "@nospecializeinfer", "@max_methods", "@doc", "@__doc__", "@preserve")))
+
+"The macros of Julia that make a value of a type from a text and from some letters, such as a regular expression. The value is a call of the type when the library of Giulia has the type."
+const PATTERN_MACROS = Dict{Symbol, Any}(Symbol("@r_str") => Regex, Symbol("@s_str") => SubstitutionString)
 
 "The macros of Julia that belong to a feature with a plan of its own."
 const MACRO_REASONS = Dict{Symbol, Symbol}(

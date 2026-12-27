@@ -235,9 +235,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
     @testset "the forms that Giulia has in another way" begin
         # The tests of the part run in both languages, so they compare the results. Here are the texts of a few forms.
         refused = [converted.thing[2] for converted in COUNTED_FORMS.definitions if !is_accepted(converted)]
-        # The small library has no dictionary, no set, no pair, no range, no `haskey`, no `reverse`, no `findfirst`, no `lastindex`, no `eachindex`, no `something`, no `occursin` and no task.
+        # The small library has no dictionary, no set, no pair, no range, no `haskey`, no `reverse`, no `findfirst`, no `lastindex`, no `eachindex`, no `something`, no `occursin`, no regular expression, no `drop` and no task.
         @test refused == [:join_kinds, :choose_name, :run_work_line, :name_size, :list_sizes, :count_letters, :write_marks, :split_named_sizes, :join_named_values, :MarkTable, :sum_item_places, :write_kinds, :write_short, :is_blank_part, :join_part, :drop_up_to, :has_plain_fields, :make_table, :join_backwards_in_loop, :find_in_part, :list_numbers, :lastindex, :get_last_member, :has_only_numbers, :measure_team, :keys, :list_swaps, :get_sides, :take_box!, :find_moved_box, :add_moved_boxes!, :PlaceNotes, :PlaceNotes, :make_typed_table, :set_part!, :add_to_each!, :copy_each!, :drop_value, :make_number_row, :list_type_rows, :make_named_steps, :list_name_sizes, :make_name_size, :join_rows, :add_type_rows!, :copy_type_rows, :change_name_sizes!, :list_rest_of, :split_key_words, :take_first_text!, :make_small_symbol, :size, :drop_letters, :order_items, :pair_sizes, :measure_values, :count_lines_with, :measure_kinds,
-            :collect_even_sides, :collect_numbers, :collect_kinds, :join_sides, :sum_counts, :indent_text, :underline_text, :count_by_name, :read_joined_number, :list_shape_pairs, :has_mark, :keep_known!, :sort_by_width!, :read_point_text, :find_last_word, :find_first_word, :count_matches, :describe_query, :print_shape_session, :test_forms_folds, :test_forms_the_start_of_an_application, :test_forms_pairs_types_and_functions_from_outside, :test_forms_a_method_that_gives_its_arguments_to_a_function_of_the_language, :test_forms_functions_for_lists_and_pairs, :test_forms_local_functions_and_closures, :test_forms_sets_joined_lists_pairs_and_digits, :test_forms_a_type_keywords_a_place_and_a_rule_as_one_value, :test_forms_two_open_texts_and_an_early_function, :test_forms_words_in_the_text_of_an_exception, :test_forms_a_type_that_only_the_run_knows_with_names_for_its_values, :make_from_names, :make_from_names,
+            :collect_even_sides, :collect_numbers, :collect_kinds, :join_sides, :sum_counts, :indent_text, :underline_text, :count_by_name, :read_joined_number, :list_shape_pairs, :has_mark, :keep_known!, :sort_by_width!, :read_point_text, :find_last_word, :find_first_word, :count_matches, :describe_query, :SIZE_PATTERN, :read_page_size, :list_word_pair, :count_marks_in, :join_other_words, :find_free_number, :count_groups, :write_raw_word, :multiply_safely, :encode_bytes, :print_shape_session, :test_forms_folds, :test_forms_the_start_of_an_application, :test_forms_pairs_types_and_functions_from_outside, :test_forms_a_method_that_gives_its_arguments_to_a_function_of_the_language, :test_forms_functions_for_lists_and_pairs, :test_forms_local_functions_and_closures, :test_forms_sets_joined_lists_pairs_and_digits, :test_forms_a_type_keywords_a_place_and_a_rule_as_one_value, :test_forms_two_open_texts_and_an_early_function, :test_forms_words_in_the_text_of_an_exception, :test_forms_a_type_that_only_the_run_knows_with_names_for_its_values, :make_from_names, :make_from_names,
             :make_from_names]
         # A local function with keywords or with `items...` has only plain arguments, and each call gives all of them.
         marks = get_sample(:write_marks).text
@@ -347,31 +347,51 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin(r"catch temporary_\d+\n *temporary_\d+ = occursin\(\"no marker for\", sprint\(showerror, temporary_\d+\)\)\n", checks)
         # A test that ends early passes, and a `return` of a closure stays.
         @test make_test_returns(:(f(1))) == :(f(1)) && make_test_returns(Expr(:block, Expr(:return, nothing), :(x -> return))) == Expr(:block, Expr(:return, true), :(x -> return))
-        # Giulia has no regular expression, so a union of an argument loses this type. The refusal stays when the body asks for the type, and
+        get_small(name) = get_sample(name, COUNTED_SAMPLE)
+        # The small library has no regular expression, so a union of an argument loses this type. The refusal stays when the body asks for the type, and
         # when another method has the shorter signature.
-        written = [converted for converted in SAMPLE.definitions if converted.thing == (SampleProgram, :count_matches)]
+        written = [converted for converted in COUNTED_SAMPLE.definitions if converted.thing == (SampleProgram, :count_matches)]
         @test count(converted -> startswith(converted.text, "function count_matches(items::Vector{String}, query::AbstractString)"), written) == 1
         # So does the field of a struct.
-        @test occursin(r"^mutable struct WorkState\n    process::Union\{(Nothing,Box|Box,Nothing)\}\n    count::Int\nend$", get_sample(:WorkState).text) && isempty(get_kinds(get_sample(:WorkState)))
+        @test occursin(r"^mutable struct WorkState\n    process::Union\{(Nothing,Box|Box,Nothing)\}\n    count::Int\nend$", get_small(:WorkState).text) && isempty(get_kinds(get_small(:WorkState)))
         # A field with only such a type, an abstract type without a type below it that has a value, and a constructor inside of a struct.
-        @test get_sample(:WordRule).text == "struct WordRule\n    pattern::Never\n    is_open::Bool\nend"
-        @test startswith(get_sample(:StartedRun).text, "mutable struct StartedRun\n    command::Never\n    state::Int\n    function StartedRun(command::Never)") && isempty(get_kinds(get_sample(:StartedRun)))
-        @test occursin(r"\n    run::Union\{(Nothing,StartedRun|StartedRun,Nothing)\}\n    rules::Vector\{WordRule\}\n    words::Vector\{String\}\n", get_sample(:WorkRecord).text)
-        @test occursin("String[word]", get_sample(:make_work_record).text)
+        @test get_small(:WordRule).text == "struct WordRule\n    pattern::Never\n    is_open::Bool\nend"
+        @test startswith(get_small(:StartedRun).text, "mutable struct StartedRun\n    command::Never\n    state::Int\n    function StartedRun(command::Never)") && isempty(get_kinds(get_small(:StartedRun)))
+        @test occursin(r"\n    run::Union\{(Nothing,StartedRun|StartedRun,Nothing)\}\n    rules::Vector\{WordRule\}\n    words::Vector\{String\}\n", get_small(:WorkRecord).text)
+        @test occursin("String[word]", get_small(:make_work_record).text)
         # The library of Giulia decides which types are missing, so the field has the type as soon as the library has it.
         library = add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER)
         library.types["Process"] = 0; push!(library.names, "Process")
-        with_process = convert_definition(convert_program(SAMPLE_RULES, library, "forms").names, get_sample(:WorkState).definition)
+        with_process = convert_definition(convert_program(SAMPLE_RULES, library, "forms").names, get_small(:WorkState).definition)
         @test occursin(r"\n    process::Union\{(Process|Nothing|Box|,)+\}\n", with_process.text) && occursin("Process", split(with_process.text, "count")[1][20:end]) && isempty(with_process.reasons)
         @test !any(converted -> any(reason -> reason.kind === :regular_expression, keys(converted.reasons)), written)
         # Values whose types only the run knows, and a joined list that does not start with a list.
         @test occursin("return list_values(left, right)\n", get_sample(:list_views).text) && occursin("return join_parts(Any[0, count, places])\n", get_sample(:join_edges).text)
         # A test for such a type is false, and the code that makes a value of the type stays refused.
-        @test get_kinds(get_sample(:make_expression)) == [:regular_expression]
-        @test occursin("return false\n", get_sample(:is_expression).text) && isempty(get_kinds(get_sample(:is_expression)))
-        @test get_sample(:name_outcome).text == "function name_outcome(outcome)\n    return string(outcome)\nend" && isempty(get_kinds(get_sample(:name_outcome)))
-        @test !occursin(r"Regex|Cmd|exec|pattern|false", get_sample(:measure_query).text) && occursin("text = String(query)\n    if isempty(text)\n", get_sample(:measure_query).text) && isempty(get_kinds(get_sample(:measure_query)))
-        @test [Reason(:regular_expression, "Regex") in keys(converted.reasons) for converted in SAMPLE.definitions if converted.thing == (SampleProgram, :describe_query)] == [false, true]
+        @test get_kinds(get_small(:make_expression)) == [:regular_expression]
+        @test occursin("return false\n", get_small(:is_expression).text) && isempty(get_kinds(get_small(:is_expression)))
+        @test get_small(:name_outcome).text == "function name_outcome(outcome)\n    return string(outcome)\nend" && isempty(get_kinds(get_small(:name_outcome)))
+        @test !occursin(r"Regex|Cmd|exec|pattern|false", get_small(:measure_query).text) && occursin("text = String(query)\n    if isempty(text)\n", get_small(:measure_query).text) && isempty(get_kinds(get_small(:measure_query)))
+        @test [Reason(:regular_expression, "Regex") in keys(converted.reasons) for converted in COUNTED_SAMPLE.definitions if converted.thing == (SampleProgram, :describe_query)] == [false, true]
+        # With the type in the library, a pattern is a call of the type with its text and its letters, and a constant with a pattern is a function.
+        with_patterns = deepcopy(SMALL_LIBRARY); merge!(with_patterns.types, Dict("Regex" => 0, "SubstitutionString" => 1, "RegexMatch" => 1)); push!(with_patterns.names, "Regex", "SubstitutionString", "RegexMatch", "match", "drop", "ENV")
+        ConverterModule.add_library_method!(get!(ConverterModule.LibraryFunction, with_patterns.functions, "match"), "(pattern::Regex, text::AbstractString)")
+        whole = convert_program(SAMPLE_RULES, with_patterns)
+        patterns = Dict(converted.thing[2] => converted.text for converted in whole.definitions if converted.thing !== nothing)
+        write_pattern_form(name, message) = (program = ConvertedProgram(whole.names, copy(whole.definitions), String[], nothing, whole.replacements); index = only(find_indices(name, whole)); write_other_form!(program, index, message) ? program.definitions[index].text : "")
+        @test patterns[:SIZE_PATTERN] == "function SIZE_PATTERN()::Regex\n    return Regex(\"^(\\\\d+)x(\\\\d+)([a-z]*)\\\$\", \"i\")\nend"
+        @test occursin("(SIZE_PATTERN(), text)", patterns[:read_page_size]) && occursin("return SubstitutionString(\"\\\\2 \\\\1\")\n", patterns[:make_turned_words])
+        @test occursin("return Regex(query)\n", patterns[:make_expression]) && occursin("    pattern::Regex\n", patterns[:WordRule])
+        @test occursin(" in drop(words, 1)\n", patterns[:join_other_words]) && occursin("ENV[\"HOME\"]", patterns[:is_known_process])
+        # A group that a pattern found is a part of the text or `nothing`. Julia has no `parse` of `nothing` and no `String` of it.
+        gives = "gives Union{Nothing,SubString{String}}"
+        for name in ("parse", "tryparse")
+            message = string(name, " needs a value of an exact type, getindex(RegexMatch, Int) where {String} ", gives, "; test it with `isa` first")
+            @test find_message_kind(message) === :text_part && occursin(string(name, "(Int, String(found["), write_pattern_form(:read_page_size, message))
+        end
+        message = string("this array needs String, getindex(RegexMatch, Int) where {String} ", gives)
+        @test find_message_kind(message) === :text_part && occursin("String[String(found[1]), String(found[2])]\n", write_pattern_form(:list_word_pair, message))
+        @test find_message_kind(string("length needs a value of an exact type, name ", gives, "; test it with `isa` first")) === :present_value
         # A change of a constant that is a function has no effect in Giulia.
         @test startswith(get_sample(:SIDE_NAMES).text, "function SIDE_NAMES()::Vector{SideName}\n") && occursin("SIDE_NAMES()[place].name", get_sample(:get_side_name).text)
         @test is_accepted(get_sample(:copy_side_name!))
@@ -1249,9 +1269,12 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("in Format[PlainFormat()]\n", find_list_user(one).text) && isdisjoint(get_names(one), [:TableFormat, :get_table_ending])
         @test occursin(both, find_list_user(two).text) && issubset([:TableFormat, :get_table_ending], get_names(two))
         # A table of names in a replacement has the same rule, and a part can ask for whole lists.
-        first_row = "in Pair{Symbol,Any}[Pair{Symbol,Any}(:PlainFormat, PlainFormat)"
-        @test occursin(string(first_row, "]\n"), find_method(one, :find_format_type).text) && all(is_accepted, one.definitions)
-        @test all(program -> occursin(string(first_row, ", Pair{Symbol,Any}(:TableFormat, TableFormat)]\n"), find_method(program, :find_format_type).text), (whole, listed))
+        write_table(names, types) = string("in Pair{Symbol,Any}[", join((string("Pair{Symbol,Any}(:", name, ", ", type, ")") for (name, type) in zip(names, types)), ", "), "]\n")
+        plain_rows = write_table(("PlainFormat", "PlainFile"), ("PlainFormat", "FormatFile{PlainFormat}"))
+        all_rows = write_table(("PlainFormat", "TableFormat", "PlainFile", "TableFile"), ("PlainFormat", "TableFormat", "FormatFile{PlainFormat}", "FormatFile{TableFormat}"))
+        # The part has values of `FormatFile`, and the row of the second file needs also the second format.
+        @test occursin(plain_rows, find_method(one, :find_format_type).text) && all(is_accepted, one.definitions)
+        @test all(program -> occursin(all_rows, find_method(program, :find_format_type).text), (whole, listed))
         @test occursin(both, find_list_user(listed).text) && :get_table_ending in get_names(listed)
         # A later conversion of the same definition gives the list of the part again.
         changed = Base.invokelatest(convert_definition, one.names, find_list_user(one).definition, Set([:result_type]))
@@ -1674,7 +1697,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 629 | 534 | 84.9 % |", report)
+        @test occursin("| methods that a person wrote | 639 | 534 | 83.6 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
@@ -1800,13 +1823,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 629 && count_day(first_day, "").accepted == 534
+        @test count_day(first_day, "").methods == 639 && count_day(first_day, "").accepted == 534
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 629 | 629 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 639 | 639 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -1824,7 +1847,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 532 (84.6 %) | 534 (84.9 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 532 (83.3 %) | 534 (83.6 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -1839,8 +1862,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         only_whole = first(row.name for row in limited.definitions if row.part == "" && row.kind == "method" && !any(part -> part.name == row.name, parts))
         report(record, before) = sprint(io -> write_day_report(io, "the sample program", record, before, String[]; lists = ["two" => [in_part, only_whole]], whole_program_limit = "needs more memory than there is"))
         text = report(limited, asked)
-        @test occursin("| the whole program | methods | 629 | 629 | 0 |\n|  | methods that the converter has a text for | ", text)
-        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 534 (84.9 %) | - |\n| the part `boxes` | methods | ", text)
+        @test occursin("| the whole program | methods | 639 | 639 | 0 |\n|  | methods that the converter has a text for | ", text)
+        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 534 (83.6 %) | - |\n| the part `boxes` | methods | ", text)
         @test occursin("Giulia got the whole program in only one of the two runs, so nothing compares its definitions.", text)
         @test occursin("| Definitions of the part `boxes` | Count |", text) && occursin("| Definitions of the whole program, only by the converter | Count |", report(limited, limited))
         # A method of a list has what a part found about it. A method that no part has is not measured.

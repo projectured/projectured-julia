@@ -192,6 +192,7 @@ function write_library_value!(c::Conversion, meaning::Meaning)
     meaning.value isa AbstractIrrational && return write_literal!(c, Float64(meaning.value))
     meaning.value === C_NULL && return "C_NULL"
     meaning.value === missing && has_support(c, "Missing") && return "Missing()"
+    meaning.value === ENV && "ENV" in c.names.library.names && return "ENV"
     meaning.value === ENV && has_support(c, "EnvDict") && return "EnvDict()"
     add_reason!(c, :library_value, get_label(meaning.thing))
     return make_plain_name(meaning.thing[2])
@@ -806,6 +807,9 @@ function write_call!(c::Conversion, x::Expr)::String
         callee.name === Symbol("@something") && !isempty(arguments) && return write_value!(c, make_first_something(c, arguments))
         callee.name === Symbol("@elapsed") && length(arguments) == 1 && return write_value!(c, make_timed_code(c, arguments[1]))
         callee.name in LOG_MACROS && return "nothing"
+        pattern = get(PATTERN_MACROS, callee.name, nothing)
+        pattern === nothing || find_library_type(c.names, pattern) === nothing ||
+            return string(find_library_type(c.names, pattern), "(", join((write_text!(c, text) for text in arguments), ", "), ")")
         kind = get(MACRO_REASONS, callee.name, :library_macro)
         add_reason!(c, kind, callee.name)
         kind in (:regular_expression, :c_call) || callee.name in (Symbol("@b_str"), Symbol("@v_str"), Symbol("@big_str")) || foreach(argument -> write_hidden!(c, argument), arguments)
@@ -1092,15 +1096,27 @@ function compute_named_list(c::Conversion, meaning::Meaning, x::Expr)
 end
 
 """
-Whether the list of a list function keeps `value`. A value whose type the program defines gives the definition with the list the
+Whether the list of a list function keeps `value`. A value with a type of the program in its type gives the definition with the list the
 mark `VALUE_LIST`. A type is a value too, but it makes no other value, so each list keeps it.
 """
 function keeps_listed_value!(c::Conversion, value)
-    type = value isa Type ? nothing : typeof(value)
-    thing = type isa DataType ? (type.name.module, type.name.name) : nothing
-    (thing === nothing || !is_own_thing(c.names, thing)) && return true
-    push!(c.forms, VALUE_LIST)
-    return get!(c.names.listed_things, thing, true)
+    things = value isa Type ? Thing[] : collect_type_things!(Thing[], c.names, typeof(value))
+    isempty(things) || push!(c.forms, VALUE_LIST)
+    return keeps_listed_things!(c.names, things)
+end
+
+"Whether a list or a table of names keeps a value that needs each of the `things`. A thing stays until a part of the program leaves it out."
+keeps_listed_things!(names::ProgramNames, things::Vector{Thing}) = all([get!(names.listed_things, thing, true) for thing in things])
+
+"Add the types of the program in `type` to `things`: the type itself and each type in its braces, or the function of the type of a function."
+function collect_type_things!(things::Vector{Thing}, names::ProgramNames, type)
+    plain = Base.unwrap_unionall(type isa TypeVar ? type.ub : type)
+    plain isa Union && foreach(member -> collect_type_things!(things, names, member), Base.uniontypes(plain))
+    plain isa DataType || return things
+    thing = is_function_type(plain) ? (parentmodule(plain.instance), nameof(plain.instance)) : (plain.name.module, plain.name.name)
+    is_own_thing(names, thing) && !(thing in things) && push!(things, thing)
+    foreach(part -> part isa Type && collect_type_things!(things, names, part), plain.parameters)
+    return things
 end
 
 "The body of a method without arguments that belongs to a list function: the list. Each other method has its own `body`."
