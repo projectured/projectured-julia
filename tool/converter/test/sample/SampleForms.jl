@@ -1549,6 +1549,26 @@ function find_outside_mark end
 find_mark_of(name::Symbol) = applicable(find_outside_mark, Val(name)) ? find_outside_mark(Val(name)) : "no mark"
 count_outside_mark(count::Int) = find_outside_mark(count)
 
+"Messages of Giulia about an item of a list, about the value of a symbol, and about a result."
+list_named_shapes(name, shape) = Tuple{String, Shape}[(name, shape)]
+make_small_symbol(letter::Char) = Symbol(lowercase(letter))
+hash_open(parts, start::UInt) = foldl((made, part) -> hash(part, made), parts; init = start)
+struct PartBag
+    parts::Vector{Any}
+end
+Base.hash(bag::PartBag, start::UInt) = hash_open(bag.parts, start)
+
+"The variable `reverse` has the name of a function that the method calls."
+order_items(items, reverse::Bool) = reverse ? Base.reverse(items) : items
+measure_values(table) = (minimum(values(table)), maximum(values(table)))
+function count_lines_with(text, mark)
+    found = falses(3)
+    for (place, line) in enumerate(eachsplit(text, '\n'))
+        found[place] = startswith(line, mark)
+    end
+    return count(found)
+end
+
 "The variables of the environment."
 function change_variable(name::String, value)
     old = get(ENV, name, "none")

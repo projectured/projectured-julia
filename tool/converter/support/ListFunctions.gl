@@ -209,6 +209,15 @@ function set_items_at!(items::Vector{T}, places::Vector{Int}, values::AbstractVe
     return items
 end
 
+# Julia has a list of bits here, with the same values and the same index.
+function falses(count::Int)::Vector{Bool}
+    items = Bool[]
+    for place in 1:count
+        push!(items, false)
+    end
+    return items
+end
+
 # `push!(items, pair)`, `pushfirst!(items, pair)` and `items[place] = pair`. In Julia, a list of pairs changes the type of the pair that it takes.
 function push_pair!(items::Vector{Pair{A,B}}, pair::Pair)::Any where {A, B}
     push!(items, convert_value(Pair{A,B}, pair))

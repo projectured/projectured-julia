@@ -123,13 +123,18 @@ function write_test_mark!(c::Conversion, x::Expr, goal::Goal)
     return write_goal!(c, "nothing", goal)
 end
 
-"`@test_broken code` is right when the value is not `true` or the code throws. A check that is `true` is an error, as in Julia: the mark must go."
+"""
+`@test_broken code` is right when the value is not `true` or the code throws. A check that is `true` is an error, as in Julia: the mark must go.
+A call that only throws gives no value in Giulia, so it is a statement of its own.
+"""
 function write_broken_check!(c::Conversion, x::Expr)
     length(x.args) == 2 || add_reason!(c, :other_form, "a check with an option")
     has_passed, exception = make_temporary!(c), make_variable!(c)
     write_line!(c, string(has_passed, " = false"))
     write_line!(c, "try")
-    write_in_scope!(() -> write_line!(c, string(has_passed, " = ", write_value!(c, x.args[2]), " === true")), c, :block, x.args[2])
+    write_in_scope!(c, :block, x.args[2]) do
+        ends_path(c, x.args[2]) ? write_statement!(c, x.args[2], nothing) : write_line!(c, string(has_passed, " = ", write_value!(c, x.args[2]), " === true"))
+    end
     write_line!(c, string("catch ", c.locals[exception]))
     write_line!(c, "end")
     write_line!(c, string("if ", has_passed))

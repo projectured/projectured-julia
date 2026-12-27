@@ -12,6 +12,8 @@ const COMPOUND_OPERATORS = Dict{Symbol, Symbol}(Symbol(operator, "=") => Symbol(
 
 "Give a value its goal: a `return`, an assignment, or nothing."
 function write_goal!(c::Conversion, text::String, goal::Goal)
+    result = goal === :return ? findfirst(form -> occursin(RESULT_FORM, form), map(string, collect(c.forms))) : nothing
+    result === nothing || (text = string("(", text, "::", match(RESULT_FORM, map(string, collect(c.forms))[result])[1], ")"))
     goal === nothing || write_line!(c, goal === :return ? string("return ", text) : string(goal, " = ", goal in c.open_goals ? string("open_value(", text, ")") : text))
     return nothing
 end
@@ -134,7 +136,7 @@ A call as a statement, or a value that the method gives back. A call that throws
 Giulia does not know that a function of the program always throws, so an `error` ends the path.
 """
 function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
-    if is_throw(c, x) || :stopping_call in c.forms && never_returns(c, x)
+    if ends_path(c, x)
         write_line!(c, write_value!(c, x))
         find_global(c, x.args[1]).value in (throw, error, rethrow) || write_line!(c, "error(\"a call that never gives a value gave one\")")
         return nothing
@@ -153,6 +155,9 @@ function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
     write_line!(c, is_call ? text : string(make_temporary!(c), " = ", text))
     return nothing
 end
+
+"Whether the call `x` ends the path: it throws, or a message of Giulia says that it gives no value."
+ends_path(c::Conversion, x) = is_throw(c, x) || :stopping_call in c.forms && never_returns(c, x)
 
 is_throw(c::Conversion, x) = get_head(x) === :call &&
     (meaning = find_global(c, x.args[1]); meaning !== nothing && (meaning.value in (throw, error, rethrow) || meaning.thing in c.names.stopping))

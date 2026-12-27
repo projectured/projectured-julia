@@ -91,6 +91,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :present_value => ReasonRow("a function of the language with a value that can be `nothing`", "the converter"),
     :places_as_index => ReasonRow("a list of places as an index", "the converter"),
     :empty_function => ReasonRow("a call of a function without a method", "the converter"),
+    :known_result => ReasonRow("a value of an open type as the result of a method of `hash`", "the converter"),
     :own_list_parts => ReasonRow("`[items...]` with a list of the program", "the converter"),
     :named_tuple_part => ReasonRow("a tuple with names as a part of a tuple with names", "the converter"),
     :joined_pairs => ReasonRow("`vcat` of lists with two types of pairs", "the converter"),
@@ -152,6 +153,9 @@ const PRESENT_MESSAGE = r"^(\w+!?) needs a value of an exact type, .+ gives Unio
 "The message about a call of a function that has no method in the program, with its name. The function has a method that takes no value of a run."
 const EMPTY_FUNCTION_MESSAGE = r"^there is no (\S+)\(.+\); \S+ exists as \S+\(Never, Vararg\{Any\}\)$"
 
+"The message about a method of a function such as `hash`, whose values have one type, with this type."
+const RESULT_MESSAGE = r"^a method of `\S+` gives an? (\S+), .+ gives Any$"
+
 "The message about a list of places as an index, with the text of the index."
 const PLACES_MESSAGE = r"^an index needs Int, (.+) gives Vector\{Int\}$"
 
@@ -159,7 +163,7 @@ const PLACES_MESSAGE = r"^an index needs Int, (.+) gives Vector\{Int\}$"
 The message about a part of a text at a place that takes only a `String`, with the place and with the value. The value is the
 name of a variable, the name of the function that a call calls, or `the value`.
 """
-const TEXT_PART_MESSAGE = r"^(.+?) (?:needs|is) String, (the value|[^\s({]+).* gives SubString\{String\}$"
+const TEXT_PART_MESSAGE = r"^(.+?) (?:needs|is) String, (the value|[^\s({]+).* gives SubString\{String\}$|^(Symbol) needs String, (the value|[^\s({]+).* gives Char$"
 
 """
 The reasons that Giulia finds and the table does not. Most of them need the types of all
@@ -169,6 +173,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^there is no function or struct get_type_without_braces$" => :type_parameter,
     CHARACTER_MESSAGE => :character_output,
     EMPTY_FUNCTION_MESSAGE => :empty_function,
+    RESULT_MESSAGE => :known_result,
     TEXT_PART_MESSAGE => :text_part,
     PRESENT_MESSAGE => :present_value,
     PLACES_MESSAGE => :places_as_index,
@@ -230,7 +235,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
-    :text_part => :whole_text, :present_value => :present_value, :places_as_index => :places_as_index, :empty_function => :empty_function,
+    :text_part => :whole_text, :present_value => :present_value, :places_as_index => :places_as_index, :empty_function => :empty_function, :known_result => :known_result,
     :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
@@ -248,6 +253,10 @@ make_text_form(value, place) = Symbol("a `String` of ", value, " for ", place)
 
 "The form in which an index with the text `places` is a list of places."
 make_places_form(places) = Symbol("a list of places in ", places)
+
+"The form in which a test of the type `type` stands around each result of the method."
+make_result_form(type) = Symbol("each result is ", type)
+const RESULT_FORM = r"^each result is (.+)$"
 
 "The form in which a call of the function `name`, which has no method, selects its method in the run. So it throws a `MethodError` there, as in Julia."
 make_empty_function_form(name) = Symbol("a call in the run of ", name)
@@ -279,14 +288,18 @@ make_early_form(name) = Symbol("start the variable ", name)
 const EARLY_FORM = r"^start the variable (.+)$"
 
 "The text form that the message `found` asks for."
-read_text_form(found::RegexMatch) = make_text_form(found[2], startswith(found[1], "field ") ? "a field" : startswith(found[1], "the result of ") ? "the result" : found[1])
+function read_text_form(found::RegexMatch)
+    place, value = something(found[1], found[3], ""), something(found[2], found[4], "")
+    return make_text_form(value, startswith(place, "field ") ? "a field" : startswith(place, "the result of ") ? "the result" : place)
+end
 
 "The forms that have the name of a variable, of a part, of an argument or of a function. Each one has the message with this name, and the function that makes the form from the match."
 const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
     :early_name => (r"^a path reads (\S+) before ", found -> make_early_form(found[1])), :type_call => (TYPE_CALL_MESSAGE, found -> make_type_call_form(found[1])),
     :open_part => (OPEN_PART_MESSAGE, found -> make_part_form(found[1])), :default_value => (DEFAULT_MESSAGE, found -> make_default_form(found[1])),
     :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])),
-    :places_as_index => (PLACES_MESSAGE, found -> make_places_form(found[1])), :empty_function => (EMPTY_FUNCTION_MESSAGE, found -> make_empty_function_form(found[1])))
+    :places_as_index => (PLACES_MESSAGE, found -> make_places_form(found[1])), :empty_function => (EMPTY_FUNCTION_MESSAGE, found -> make_empty_function_form(found[1])),
+    :known_result => (RESULT_MESSAGE, found -> make_result_form(found[1])))
 
 "The form in which `item`, a variable, a call or the code of a tuple or of a pair, has the type `type` where a list takes it."
 make_item_form(type, item) = Symbol("a list of ", type, " takes ", item)

@@ -134,23 +134,25 @@ but not in a list that the converter makes, which has the type of the part. A pa
 function name_item_types(c::Conversion, arguments)
     is_made = arguments[1] isa Symbol && startswith(get(c.locals, arguments[1], ""), "temporary_")
     is_made || (arguments = Any[arguments[1]; make_whole_texts(c, arguments[2:end], "this array")])
-    forms = filter(!isnothing, [match(ITEM_FORM, string(form)) for form in c.forms])
-    isempty(forms) && return arguments
-    return map(enumerate(arguments)) do (place, argument)
-        place == 1 && return argument
-        for form in forms
-            type = find_julia_type(c.names, form[1])
-            if type <: Pair
-                is_call = get_head(argument) === :call && !is_pair(argument)
-                is_named = is_pair(argument) || (is_call ? (meaning = find_global(c, argument.args[1])) !== nothing && get_name(c.names, meaning.thing) == form[2] : argument isa Symbol && get(c.locals, argument, nothing) == form[2])
-                is_named && has_support(c, "convert_value") && return Expr(:support, "convert_value", type, argument)
-                continue
-            end
-            is_named = get_head(argument) === :tuple ? form[2] == "the value" && length(argument.args) == fieldcount(type) : argument isa Symbol && get(c.locals, argument, nothing) == form[2]
-            is_named && return Expr(:(::), argument, type)
+    return Any[arguments[1]; [name_item_type(c, argument) for argument in arguments[2:end]]]
+end
+
+"The code of the item `x` of a list with the type of the list, when a message of Giulia named the item."
+function name_item_type(c::Conversion, x)
+    for form in c.forms
+        found = match(ITEM_FORM, string(form))
+        found === nothing && continue
+        type = find_julia_type(c.names, found[1])
+        if type <: Pair
+            is_call = get_head(x) === :call && !is_pair(x)
+            is_named = is_pair(x) || (is_call ? (meaning = find_global(c, x.args[1])) !== nothing && get_name(c.names, meaning.thing) == found[2] : x isa Symbol && get(c.locals, x, nothing) == found[2])
+            is_named && has_support(c, "convert_value") && return Expr(:support, "convert_value", type, x)
+            continue
         end
-        return argument
+        is_named = get_head(x) === :tuple ? found[2] == "the value" && length(x.args) == fieldcount(type) : x isa Symbol && get(c.locals, x, nothing) == found[2]
+        is_named && return Expr(:(::), x, type)
     end
+    return x
 end
 
 "Whether the value of `x` can be the code of a pair, also in a branch of a conditional."
