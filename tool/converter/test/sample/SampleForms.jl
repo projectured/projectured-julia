@@ -1170,6 +1170,7 @@ end
 has_written_form(value) = which(show, Tuple{IO, typeof(value)}).sig !== Tuple{typeof(show), IO, Any}
 apply_to_all(action, items) = [action(item) for item in items]
 list_texts(items::Vector{Int}) = apply_to_all(string, items)
+read_clock(; now::Function = time) = now()
 find_item(find, items, place) = find(items, place)
 get_second(items) = find_item(getindex, items, 2)
 
@@ -1307,6 +1308,8 @@ Base.keys(team::Team) = eachindex(team.members)
 Base.getindex(team::Team, place::Int) = team.members[place]
 find_members(team, wanted) = (findfirst(member -> member >= wanted, team), findlast(member -> member <= wanted, team), Any[wanted, team...])
 list_swaps(swaps; more = ()) = Pair{Any, Any}[swaps..., more...]
+get_only_member(team) = only(team)
+count_places(items) = length(eachindex(items))
 
 struct Length{T}
     size::T

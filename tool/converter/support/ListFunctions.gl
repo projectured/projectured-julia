@@ -494,7 +494,7 @@ function list_tuple_places(items::Tuple)::OneTo{Int}
     return OneTo(length(items))
 end
 
-function list_tuple_places(items)::Any
+function list_tuple_places(items::T) where {T}
     return eachindex(items)
 end
 

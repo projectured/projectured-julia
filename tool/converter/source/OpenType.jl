@@ -89,6 +89,27 @@ function make_open_type_methods(names::ProgramNames, definitions::Vector{Definit
     return made
 end
 
+"""
+The added methods `eltype(value::X) = eltype(typeof(value))`, one for each method `eltype(::Type{<:X})` of the program. Julia has such a method
+for each value, and Giulia gives `Any` for the value of a struct.
+"""
+function make_item_type_methods(names::ProgramNames, definitions::Vector{Definition})
+    made = Definition[]
+    for definition in definitions
+        definition.kind === :method && find_defined_thing(names, definition) == (Base, :eltype) || continue
+        argument = last(get_signature_call(definition.form.args[1]).args)
+        type = get_head(argument) === :(::) ? argument.args[end] : nothing
+        get_head(type) === :curly && type.args[1] === :Type || continue
+        owner = get_head(type.args[2]) === :<: ? type.args[2].args[end] : type.args[2]
+        owner = get_head(owner) === :curly ? owner.args[1] : owner
+        call = Expr(:call, GlobalRef(Base, :eltype), Expr(:(::), :value, owner))
+        body = Expr(:call, GlobalRef(Base, :eltype), Expr(:call, GlobalRef(Core, :typeof), :value))
+        form = Expr(:function, call, Expr(:block, Expr(:return, body)))
+        push!(made, Definition(:method, definition.owner, definition.file, definition.line, form, form, ADDED))
+    end
+    return made
+end
+
 "The name of a type parameter such as `T` or `T <: Item`."
 find_names_of_bound(bound) = (name = split_bound(bound)[1]; name isa Symbol ? name : Symbol(""))
 
