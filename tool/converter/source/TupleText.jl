@@ -269,6 +269,14 @@ function name_empty_values(c::Conversion, callee, arguments)
     end
 end
 
+"The arguments of the constructor `callee`. A message of Giulia said that a variable can be `nothing`, and that the field with this type takes no `nothing`."
+function open_absent_values(c::Conversion, callee, arguments)
+    types = [find_julia_type(c.names, found[1]) for found in (match(ABSENT_FORM, string(form)) for form in c.forms) if found !== nothing]
+    is_plain = !isempty(types) && has_support(c, "open_value") && callee isa DataType && length(arguments) == fieldcount(callee)
+    is_plain && !any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) || return arguments
+    return map((argument, field) -> argument isa Symbol && haskey(c.locals, argument) && field in types ? Expr(:support, "open_value", argument) : argument, arguments, fieldtypes(callee))
+end
+
 "Whether a tuple type names the type of each value."
 is_exact_tuple(type) = type isa DataType && type <: Tuple && isconcretetype(type)
 

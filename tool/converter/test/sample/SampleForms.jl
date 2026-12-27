@@ -2356,3 +2356,78 @@ print_shape_session(io::IO = stdout) = print_session(io, SampleProgram, SHAPE_SE
 
 "The session has a variable with the name of the argument, so it stays as it is."
 print_wrong_session(side::IO) = print_session(side, SampleProgram, SHAPE_SESSION)
+
+# ── the name of a module, functions with two values, and commands ──
+
+"A local name of a module, which a closure and a question use too."
+function list_shelf_sides(box::Box)
+    shelf = SampleProgram
+    sides = map(step -> shelf.get_side(box) + step, [1, 2])
+    isdefined(shelf, :Box) && !isdefined(shelf, :LostBox) && push!(sides, shelf.LIMIT)
+    return sides
+end
+
+has_same_objects(items, others) = length(items) == length(others) && all(map(===, items, others))
+
+"The first two numbers with the wanted sum, and the count of the sums. The `break` ends the loops over both lists."
+function find_addends(numbers::Vector{Int}, others::Vector{Int}, wanted::Int)
+    found, count = (0, 0), 0
+    for number in numbers, other in others
+        count += 1
+        number + other == wanted || continue
+        found = (number, other)
+        break
+    end
+    return found, count
+end
+
+"What `issetequal`, `allequal`, `⊇`, `diff` and `setdiff` with three lists say about two lists."
+compare_numbers(numbers::Vector{Int}, others::Vector{Int}) =
+    (issetequal(numbers, others), allequal(numbers), allequal(number > 0 for number in others), numbers ⊇ others, diff(numbers), setdiff(numbers, others, [1]))
+
+list_command_words(name::String, parts::Vector{String}) = `sh -c $name a/$(name).txt "two words" -x=1,2 $parts $(string(name, "\x60"))`.exec
+
+"The count of the lines of a file with this text."
+function count_file_lines(text::String)
+    path = tempname()
+    write(path, text)
+    count = countlines(path)
+    rm(path)
+    return count
+end
+
+# ── values that change their type in a tuple, in a list and in a struct ──
+
+"The steps from the first number of a list to another one. Behind the last number, the place has no value."
+function count_steps_to(numbers::Vector{Int}, wanted::Int)
+    count, at = 0, [numbers[1]]
+    while at !== nothing && at != [wanted]
+        count, at = count + 1, find_next_number(numbers, at)
+    end
+    return count
+end
+function find_next_number(numbers::Vector{Int}, at::Vector{Int})
+    for place in 1:length(numbers) - 1
+        numbers[place] == at[1] && return [numbers[place + 1]]
+    end
+    return nothing
+end
+
+function replace_first_path!(names::Vector{Any}, paths::Vector{Vector{Int}}, name, path)
+    names[1], paths[1] = name, path
+    return length(paths[1])
+end
+
+struct WidthRow
+    widths::Vector{Int}
+    count::Int
+end
+
+"Only a row with widths reads the variable, and it is `nothing` for each other row."
+function make_width_row(widths::Vector{Int}, has_widths::Bool)
+    measured = has_widths ? copy(widths) : nothing
+    return has_widths ? WidthRow(measured, length(widths)) : WidthRow(Int[], 0)
+end
+
+"The place of each number, or `nothing` for a number that is not positive."
+find_open_places(numbers) = [number > 0 ? (number, number + 1) : nothing for number in numbers]

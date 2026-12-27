@@ -190,8 +190,29 @@ function write_global!(c::Conversion, meaning::Meaning)
     return get_name(c.names, thing)
 end
 
+"""
+The text of a command between two backticks. Each of `words` is a tuple with the texts and the values that Julia joins to one word. A text
+with a letter that has a meaning in a command stands behind a dollar sign, as each value does.
+"""
+function write_command!(c::Conversion, words)
+    write_part(part) = part isa String && occursin(r"^[\w./:=@%+,-]+$"a, part) ? part : write_command_value!(c, part)
+    return string("`", join((join(map(write_part, word.args)) for word in words), " "), "`")
+end
+
+"The text of a value in a command. A value whose text has a backtick gets a variable before the statement, because the backtick ends the command."
+function write_command_value!(c::Conversion, x)
+    text = write_value!(c, x)
+    occursin('`', text) || return string("\$(", text, ")")
+    name = make_temporary!(c)
+    write_line!(c, string(name, " = ", text))
+    return string("\$(", name, ")")
+end
+
 "The functions of the language that a program gives to a function such as `map`, which calls them with one value."
 const ONE_VALUE_FUNCTIONS = Set{Any}([string, repr, typeof, nameof, objectid, supertype, fieldnames, isnothing, wait, fetch])
+
+"The functions of the language that a program gives to a function such as `map`, which calls them with two values."
+const TWO_VALUE_FUNCTIONS = Set{Any}([===])
 
 "The functions of the language that a program gives as a value, and that its caller calls without a value."
 const CLOCK_FUNCTIONS = Set{Any}([time, time_ns])
@@ -203,6 +224,10 @@ function write_function_closure!(c::Conversion, value)
         return write_value!(c, Expr(:->, Expr(:tuple, object, index), Expr(:ref, object, index)))
     end
     value in CLOCK_FUNCTIONS && return write_value!(c, Expr(:->, Expr(:tuple), Expr(:call, GlobalRef(Base, nameof(value)))))
+    if value in TWO_VALUE_FUNCTIONS
+        one, other = gensym("one"), gensym("other")
+        return write_value!(c, Expr(:->, Expr(:tuple, one, other), Expr(:call, nameof(value), one, other)))
+    end
     value in ONE_VALUE_FUNCTIONS || return nothing
     name = gensym("value")
     return write_value!(c, Expr(:->, name, Expr(:call, GlobalRef(Base, nameof(value)), name)))
@@ -852,6 +877,7 @@ function write_call!(c::Conversion, x::Expr)::String
         callee.name === Symbol("@something") && !isempty(arguments) && return write_value!(c, make_first_something(c, arguments))
         callee.name === Symbol("@elapsed") && length(arguments) == 1 && return write_value!(c, make_timed_code(c, arguments[1]))
         callee.name in LOG_MACROS && return "nothing"
+        callee.name === Symbol("@cmd") && find_library_type(c.names, Cmd) !== nothing && return write_command!(c, arguments)
         pattern = get(PATTERN_MACROS, callee.name, nothing)
         pattern === nothing || find_library_type(c.names, pattern) === nothing ||
             return string(find_library_type(c.names, pattern), "(", join((write_text!(c, text) for text in arguments), ", "), ")")
@@ -962,7 +988,7 @@ function write_call!(c::Conversion, x::Expr)::String
     if kind === :type || kind === :type_value
         filled = write_dictionary(c, meaning.value, callee, arguments)
         filled === nothing || return write_value!(c, filled)
-        arguments = make_set_items(meaning.value, name_empty_values(c, meaning.value, arguments))
+        arguments = make_set_items(meaning.value, open_absent_values(c, meaning.value, name_empty_values(c, meaning.value, arguments)))
         return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     if kind !== :function
@@ -1474,6 +1500,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("!", write_operand!(c, arguments[1]))
     elseif value === (∉) && length(arguments) == 2 && !has_splat
         return write_value!(c, Expr(:call, GlobalRef(Base, :!), Expr(:call, GlobalRef(Base, :in), arguments...)))
+    elseif value === (⊇) && length(arguments) == 2 && !has_splat
+        return write_value!(c, Expr(:call, GlobalRef(Base, :issubset), arguments[2], arguments[1]))
     elseif value === in && length(arguments) == 1 && arguments[1] isa Symbol
         item = gensym("item")
         return write_value!(c, Expr(:->, item, Expr(:call, GlobalRef(Base, :in), item, arguments[1])))
