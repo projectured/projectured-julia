@@ -1034,6 +1034,8 @@ end
 "A record whose fields have the values that `change` gives."
 get_note_type(::Type{<:Record}) = Note
 make_first_note(name) = get_note_type(Note)(name, 1)
+Note(text) = Note(text, 7)
+make_short_note(name) = get_note_type(Note)(name)
 
 "The constructor that Julia makes converts a list of another type."
 struct MarkTable
@@ -1301,6 +1303,10 @@ Base.iterate(team::Team, state = 1) = iterate(team.members, state)
 Base.eltype(::Type{<:Team{T}}) where {T} = T
 list_members(team) = collect(team)
 measure_team(team, wanted) = (sum(member -> member * 2, team; init = 1), sum(member -> member > 1, team), wanted in team, minimum(size -> -size, values(Dict(:first => first(team)))))
+Base.keys(team::Team) = eachindex(team.members)
+Base.getindex(team::Team, place::Int) = team.members[place]
+find_members(team, wanted) = (findfirst(member -> member >= wanted, team), findlast(member -> member <= wanted, team), Any[wanted, team...])
+list_swaps(swaps; more = ()) = Pair{Any, Any}[swaps..., more...]
 
 struct Length{T}
     size::T
@@ -1600,11 +1606,22 @@ NoteShelf(notes; make = Note) = NoteShelf(make, notes)
 add_note(shelf::NoteShelf, text, size) = Any[shelf.notes..., shelf.make(text, size)]
 make_twice(builder, text) = (builder(text, 1), builder(text, 2))
 make_two_notes(text) = make_twice(Note, text)
+function drop_letters(text::String, count::Int)
+    builder() = text
+    return builder()[(count + 1):end]
+end
 keep_long(words) = filter(word -> length(word) > 1, words)
 list_named_rows(rows) = [row::NamedTuple for row in rows]
 
 "The variable `reverse` has the name of a function that the method calls."
 order_items(items, reverse::Bool) = reverse ? Base.reverse(items) : items
+function pair_sizes(items)
+    found = Pair{String, Real}[]
+    for item in items
+        push!(found, string("item ", length(found)) => item.size)
+    end
+    return found
+end
 measure_values(table) = (minimum(values(table)), maximum(values(table)))
 function count_lines_with(text, mark)
     found = falses(3)
@@ -1947,6 +1964,11 @@ count_matches(items::Vector{String}, query::Union{AbstractString, Regex}) = coun
 "Without `Regex`, the second method would have the signature of the first one."
 describe_query(query::AbstractString) = string("the text ", query)
 describe_query(query::Union{AbstractString, Regex}) = "a regular expression"
+mutable struct WorkState
+    process::Union{Base.Process, Box, Nothing}
+    count::Int
+end
+start_work(box) = (state = WorkState(nothing, 0); state.process = box; state.count += 1; state)
 is_expression(query::Union{AbstractString, Regex}) = query isa Regex
 
 "Julia knows that each value of these rules is a text. The first rule has a condition."

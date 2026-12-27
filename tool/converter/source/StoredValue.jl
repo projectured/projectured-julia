@@ -90,7 +90,7 @@ function find_running_constants(program::ConvertedProgram, indices, command::Str
     length(indices) > LARGEST_QUESTION_COUNT &&
         return reduce(vcat, [find_running_constants(program, part, command, faults) for part in Iterators.partition(indices, LARGEST_QUESTION_COUNT)])
     answer = ask_constant_questions(program, indices, command)
-    if haskey(answer, "error")
+    if is_server_fault(answer)
         length(indices) == 1 && (faults[only(indices)] = answer["error"]; return Int[])
         middle = length(indices) ÷ 2
         return reduce(vcat, [find_running_constants(program, part, command, faults) for part in (indices[1:middle], indices[middle+1:end])])
@@ -110,7 +110,7 @@ function ask_constant_questions(program::ConvertedProgram, indices, command::Str
     haskey(answer, "errors") && !haskey(answer, "program") && error("Giulia refuses the questions for the constants: ", first(string(answer["errors"]), 1000))
     haskey(answer, "program") && (answer = ask_command(command, ["test", QUESTION_BRANCH, "--again", map(make_question_name, indices)..., "--all"]))
     ask_command(command, ["delete-branch", QUESTION_BRANCH])
-    haskey(answer, "problems") || startswith(get(answer, "error", ""), "a fault in the server") || error("Giulia does not run the questions for the constants: ", first(string(answer), 1000))
+    haskey(answer, "problems") || is_server_fault(answer) || error("Giulia does not run the questions for the constants: ", first(string(answer), 1000))
     return answer
 end
 

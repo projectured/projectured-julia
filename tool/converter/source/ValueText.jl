@@ -406,7 +406,7 @@ function write_index!(c::Conversion, x::Expr)
         end
         text = write_type!(c, target)
         fit_item(item) = has_meaning(c, target, String) ? make_whole_text(c, item, "this array") : name_item_type(c, fit_pair(c, target, item))
-        return string(text, "[", join(write_elements!(c, Any[fit_item(item) for item in indices]), ", "), "]")
+        return string(text, "[", join(write_elements!(c, Any[fit_item(item) for item in indices]; takes_each = has_meaning(c, target, Any)), ", "), "]")
     end
     isempty(indices) && return string(write_value!(c, target), "[]")
     texts, lines = capture_lines!(c) do
@@ -500,15 +500,32 @@ end
 "Whether Giulia has a text for the type."
 has_type_text(c::Conversion, type) = (trial = Conversion(c.names, c.owner); merge!(trial.type_variables, c.type_variables); write_type_value!(trial, type); isempty(trial.reasons))
 
-"The texts of the elements of a list or a tuple, where `items...` gives each element of another list."
-function write_elements!(c::Conversion, items; is_tuple::Bool = false)
+"""
+The texts of the elements of a list or a tuple, where `items...` gives each element of another list. With `takes_each`, the list takes
+each value, as `Any[items...]` does.
+"""
+function write_elements!(c::Conversion, items; is_tuple::Bool = false, takes_each::Bool = false)
     is_list(item) = get_head(item) === :...
-    # Only the run knows whether a field with an open type has an own list of the program.
-    get_part(x) = get_head(x) === :. && has_support(c, "get_list_parts") ? Expr(:support, "get_list_parts", x) : x
-    texts = write_values!(c, [is_list(item) ? get_part(make_part_list(item.args[1], is_tuple)) : item for item in items])
+    lists = Any[is_list(item) ? make_part_list(item.args[1], is_tuple) : item for item in items]
+    is_open = [is_list(item) && !is_tuple && has_support(c, "get_list_parts") && is_open_list(c, list, takes_each) for (item, list) in zip(items, lists)]
+    texts = write_values!(c, Any[open ? Expr(:support, "get_list_parts", list) : list for (open, list) in zip(is_open, lists)])
     # Giulia takes the parts of its own lists, and not those of another `AbstractVector`.
     has_own_lists = :own_list_parts in c.forms && !is_tuple && has_support(c, "narrow_list")
-    return [is_list(item) ? string(has_own_lists ? string("collect(", text, ")") : text, "...") : text for (item, text) in zip(items, texts)]
+    return [is_list(item) ? string(has_own_lists && !open ? string("collect(", text, ")") : text, "...") : text for (item, open, text) in zip(items, is_open, texts)]
+end
+
+"""
+Whether only the run knows if the list `x` is an own list of the program: a field, or an argument whose type has values of many types. With
+`takes_each`, the list around it has no use for the type, so each variable counts, also when its type is only a limit such as `AbstractVector{Int}`.
+"""
+function is_open_list(c::Conversion, x, takes_each::Bool)
+    x isa Symbol || return get_head(x) === :.
+    argument = find_argument(c, x)
+    argument === nothing && return takes_each && haskey(c.locals, x)
+    get_head(argument) === :(::) || return argument isa Symbol
+    get_head(argument.args[end]) === :curly && !takes_each && return false
+    type = compute_type(c, argument.args[end])
+    return !(type isa Type && isconcretetype(type))
 end
 
 """

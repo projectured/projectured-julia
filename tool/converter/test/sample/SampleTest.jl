@@ -345,12 +345,14 @@ function test_forms()
         rows = SampleProgram.add_type_rows!(Pair{Type, Any}[], "a")
         @test rows isa Vector{Pair{Type, Any}} && length(rows) == 4 && rows[1].first === String && rows[4].first === Char
         @test length(SampleProgram.add_type_rows!(Any[], 1)) == 4
+        @test (pairs = SampleProgram.pair_sizes(Any[(size = 1,), (size = 2.5,)]); pairs isa Vector{Pair{String, Real}} && pairs[1] == ("item 0" => 1) && pairs[2].second === 2.5)
         copied = SampleProgram.copy_type_rows([Int => 1])
         @test copied isa Vector{Pair{Type, Any}} && length(copied) == 2 && copied[2].second === 1
         sizes = SampleProgram.change_name_sizes!(Pair{Symbol, Any}[:a => 1, :b => 2], 2)
         @test sizes[2].first === :small && sizes[2].second === 0.5 && SampleProgram.change_name_sizes!(Pair{Symbol, Any}[:a => 3, :b => 2], 2)[2].second === 3
         @test SampleProgram.sum_as_numbers([1, 2]) === 3.0 && SampleProgram.get_seed((seed = 4,)) === 4 && SampleProgram.get_seed((;)) isa SampleProgram.Blank
         @test SampleProgram.move_event(SampleProgram.Event(1), 2) == SampleProgram.Event(3) && SampleProgram.move_event(SampleProgram.Note("a", 1), 2) == SampleProgram.Note("a", 3) && SampleProgram.move_event(1, 2) == 1
+        @test SampleProgram.drop_letters("abcd", 2) == "cd"
         shelf = SampleProgram.NoteShelf(SampleProgram.NoteList([SampleProgram.Note("a", 1)]))
         @test SampleProgram.add_note(shelf, "b", 2) == Any[SampleProgram.Note("a", 1), SampleProgram.Note("b", 2)] && SampleProgram.add_note(SampleProgram.NoteShelf((text, size) -> string(text, size), (1, 2)), "b", 2) == Any[1, 2, "b2"]
         @test SampleProgram.make_two_notes("a")[2] == SampleProgram.Note("a", 2) && SampleProgram.make_twice((text, size) -> string(text, size), "a") == ("a1", "a2")
@@ -424,6 +426,8 @@ function test_forms()
         @test SampleProgram.change_crowd("a") == "a33a"
         @test SampleProgram.get_last_member(SampleProgram.Crowd(Any["a", 4])) === 4
         @test SampleProgram.measure_team(SampleProgram.Team([1, 2, 3]), 3) === (13, 2, true, -1) && !SampleProgram.measure_team(SampleProgram.Team([1]), 3)[3]
+        @test SampleProgram.find_members(SampleProgram.Team([1, 4, 2]), 2) == (2, 3, Any[2, 1, 4, 2]) && SampleProgram.find_members(SampleProgram.Team([5]), 2) == (1, nothing, Any[2, 5])
+        @test (swaps = SampleProgram.list_swaps([:a => 1]; more = ("b" => :c,)); typeof(swaps) == Vector{Pair{Any, Any}} && swaps == Any[:a => 1, "b" => :c])
         @test SampleProgram.list_members(SampleProgram.Team([1, 2])) == [1, 2] && SampleProgram.write_item_type(SampleProgram.list_members(SampleProgram.Team([SampleProgram.Box(1)]))) == "Box"
         @test SampleProgram.list_members(SampleProgram.Crowd(Any["a", 4])) == Any["a", 4]
         @test SampleProgram.has_only_numbers(Any[1, 2]) && !SampleProgram.has_only_numbers(Any[1, "a"])
@@ -522,6 +526,7 @@ function test_forms()
     end
     @testset "a type, keywords, a place and a rule as one value" begin
         @test SampleProgram.make_first_note("a") === SampleProgram.Note("a", 1)
+        @test SampleProgram.make_short_note("a") === SampleProgram.Note("a", 7)
         marks = Pair{Symbol, Any}[:a => 1, :hidden => 2]; other_marks = Any[[:b => 2, :c => 3]]
         @test SampleProgram.make_mark_table(marks).marks === marks
         table = SampleProgram.make_mark_table(other_marks[1])
@@ -614,6 +619,7 @@ function test_forms()
     @testset "a union with a type that Giulia does not have" begin
         @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
         @test SampleProgram.describe_query("near") == "the text near"
+        @test SampleProgram.start_work(SampleProgram.Box(2)).process == SampleProgram.Box(2) && SampleProgram.start_work(nothing).process === nothing
     end
     @testset "one text and one value from a rule" begin
         @test SampleProgram.join_long_names(["near", "far", "nearest"], 4) == "near+nearest near!, far!, nearest!" && SampleProgram.join_long_names(String[], 4) == " "
