@@ -19,6 +19,8 @@ definition that they reach.
   [`StoppingMethod.jl`](StoppingMethod.jl) says. Then a test runs that can reach such a method and does not call it.
 - `must_run`: whether each test of the part must run in Giulia. A test that waits then needs a person, and so does a
   test that the run before had and that this run does not have.
+- `whole_lists`: whether the list of a list function and a table of names have the same values as in the whole program. Else they have only
+  the values whose types have a value in the part for another reason, as [`TestPart.jl`](TestPart.jl) says.
 """
 struct ProgramPart
     tests::Vector{Symbol}
@@ -29,10 +31,11 @@ struct ProgramPart
     whole_modules::Vector{Module}
     stops::Bool
     must_run::Bool
+    whole_lists::Bool
 end
 
-ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing, whole_modules = Module[], stops = false, must_run = false) =
-    ProgramPart(tests, packages, entries, julia_tests, run_list, whole_modules, stops, must_run)
+ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing, whole_modules = Module[], stops = false, must_run = false, whole_lists = false) =
+    ProgramPart(tests, packages, entries, julia_tests, run_list, whole_modules, stops, must_run, whole_lists)
 
 """
 The function of a program that makes a value of a struct from a list, for

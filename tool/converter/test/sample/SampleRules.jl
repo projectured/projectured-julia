@@ -19,7 +19,8 @@ count_record_parameters(type) = max(0, length(Base.unwrap_unionall(type).paramet
 make_sample_rules(root::String; has_one_thread = false) = ProgramRules("the sample program", root, Module[SampleProgram],
     [joinpath(root, "SampleProgram.jl")], path -> first(splitext(basename(path)));
     parts = Dict("boxes" => ProgramPart([:test_boxes, :test_labels, :test_library], Module[SampleTest], [joinpath(root, "SampleTest.jl")]; julia_tests = [:test_other]),
-        "forms" => ProgramPart([:test_forms], Module[SampleTest], [joinpath(root, "SampleTest.jl")])),
+        # These tests name the types of a table only by symbols.
+        "forms" => ProgramPart([:test_forms], Module[SampleTest], [joinpath(root, "SampleTest.jl")]; whole_lists = true)),
     replacements = [joinpath(root, "SampleReplacements.gl")], has_one_thread, session_function = :print_session, fixed_types = Type[SampleProgram.BoxMove, Vector{SampleProgram.SideName}],
     method_lists = Dict("two boxes" => joinpath(root, "SampleList.txt")), type_functions = Function[SampleProgram.get_stored_type], list_functions = Function[SampleProgram.list_method_names, SampleProgram.list_known_signs],
     list_constructor = ListConstructor(SampleProgram, :make_from_list, SampleProgram.Record, count_record_parameters),

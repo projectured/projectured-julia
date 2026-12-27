@@ -91,7 +91,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     end
     program = ConvertedProgram(names, converted, reader.failures, part_name, uses)
     part_name === nothing || part.run_list === nothing || stop_idle_methods!(program, read_method_list(rules.method_lists[part.run_list]), part.whole_modules)
-    chosen = part_name === nothing ? converted : converted[find_test_part(program, part.tests)]
+    chosen = part_name === nothing ? converted : converted[find_test_part(program, part.tests; part.whole_lists)]
     return ConvertedProgram(names, chosen, [reader.failures; find_lost_names(names, converted, chosen)], part_name, uses)
 end
 
@@ -123,7 +123,8 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
     needs = find_named_things(names, replace(plain, TYPE_NAMES_MARK => ""))
     listed = setdiff(find_named_things(names, text), needs)                         # the types of a list
     union!(needs, [Need(need.thing, LISTED_TYPE) for need in listed])
-    replaced = ConvertedDefinition(converted.definition, converted.thing, something(find_text_counts(text), converted.counts), text, Dict{Reason, Int}(), needs, Set([:replacement]))
+    forms = Set(occursin(NAME_TABLE_MARK, use.replacement.text) ? [:replacement, VALUE_LIST] : [:replacement])
+    replaced = ConvertedDefinition(converted.definition, converted.thing, something(find_text_counts(text), converted.counts), text, Dict{Reason, Int}(), needs, forms)
     if converted.thing === nothing                 # the call of a value has its type and its arguments in the slot, and no name
         slot = compute_slot(converted)
         compute_slot(replaced) == slot || error(get_place(use.replacement), ": the text must define ", slot)
@@ -134,6 +135,13 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
     (Base.isoperator(defined) ? make_plain_name(defined) : string(defined)) == name || error(get_place(use.replacement), ": the text must define ", name)
     delete!(replaced.needs, Need(converted.thing, -1))
     return replaced
+end
+
+"The definition again, for the lists and the tables that `listed_things` in the names of `program` asks for now."
+function write_lists_again(program::ConvertedProgram, converted::ConvertedDefinition)
+    :replacement in converted.forms || return convert_definition(program.names, converted.definition, converted.forms)
+    name = get_definition_name(program.names, converted.definition, converted.thing)
+    return use_replacement(program.names, converted, only(use for use in program.replacements if use.replacement.definition == name))
 end
 
 "The counts of values that the function in a text of Giulia takes, or `nothing` for another text."

@@ -1075,16 +1075,32 @@ function compute_named_type(c::Conversion, meaning::Meaning, x::Expr)
     return value isa Type ? value : nothing
 end
 
+"The mark of a definition with the list of a list function that can have values of the program and not only types, or with a table of names."
+const VALUE_LIST = :value_list
+
 """
 The code of the list that the call `x` of a list function of the program gives, or `nothing` for each other call. A call that names
 a variable or a type parameter has its value only in a run. A value of a package that is no part of the program is not in the list.
+A part of the program can keep fewer values, and [`find_test_part`](TestPart.jl) says which.
 """
 function compute_named_list(c::Conversion, meaning::Meaning, x::Expr)
     any(value -> value === meaning.value, c.names.rules.list_functions) || return nothing
     arguments = Any[find_global(c, argument) for argument in x.args[2:end]]
     all(argument -> argument !== nothing && argument.value isa Union{Function, Type}, arguments) || return nothing
-    list = Base.invokelatest(meaning.value, (argument.value for argument in arguments)...)
-    return make_value_code(filter(item -> can_be_in_program(c.names, item), list))
+    list = filter(item -> can_be_in_program(c.names, item), Base.invokelatest(meaning.value, (argument.value for argument in arguments)...))
+    return make_value_code(filter(item -> keeps_listed_value!(c, item), list))
+end
+
+"""
+Whether the list of a list function keeps `value`. A value whose type the program defines gives the definition with the list the
+mark `VALUE_LIST`. A type is a value too, but it makes no other value, so each list keeps it.
+"""
+function keeps_listed_value!(c::Conversion, value)
+    type = value isa Type ? nothing : typeof(value)
+    thing = type isa DataType ? (type.name.module, type.name.name) : nothing
+    (thing === nothing || !is_own_thing(c.names, thing)) && return true
+    push!(c.forms, VALUE_LIST)
+    return get!(c.names.listed_things, thing, true)
 end
 
 "The body of a method without arguments that belongs to a list function: the list. Each other method has its own `body`."

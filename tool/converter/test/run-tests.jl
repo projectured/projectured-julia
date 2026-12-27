@@ -1216,6 +1216,27 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         end
     end
 
+    @testset "a list with values of many types" begin
+        rules = include(joinpath(@__DIR__, "sample", "ListRules.jl"))
+        whole, one, two, listed = Base.invokelatest(() -> [convert_program(rules, LIBRARY, part) for part in (nothing, "one type", "two types", "whole lists")])
+        find_method(program, name) = only(converted for converted in program.definitions if converted.thing == (rules.packages[1], name))
+        find_list_user(program) = find_method(program, :find_endings)
+        get_names(program) = Set(converted.thing[2] for converted in program.definitions if converted.thing !== nothing)
+        both = "in Format[PlainFormat(), TableFormat()]\n"
+        @test occursin(both, find_list_user(whole).text) && all(values(whole.names.listed_things))
+        # The list alone gives no type a value. So the part has nothing of the second type, and its list has no value of this type.
+        @test occursin("in Format[PlainFormat()]\n", find_list_user(one).text) && isdisjoint(get_names(one), [:TableFormat, :get_table_ending])
+        @test occursin(both, find_list_user(two).text) && issubset([:TableFormat, :get_table_ending], get_names(two))
+        # A table of names in a replacement has the same rule, and a part can ask for whole lists.
+        first_row = "in Pair{Symbol,Any}[Pair{Symbol,Any}(:PlainFormat, PlainFormat)"
+        @test occursin(string(first_row, "]\n"), find_method(one, :find_format_type).text) && all(is_accepted, one.definitions)
+        @test all(program -> occursin(string(first_row, ", Pair{Symbol,Any}(:TableFormat, TableFormat)]\n"), find_method(program, :find_format_type).text), (whole, listed))
+        @test occursin(both, find_list_user(listed).text) && :get_table_ending in get_names(listed)
+        # A later conversion of the same definition gives the list of the part again.
+        changed = Base.invokelatest(convert_definition, one.names, find_list_user(one).definition, Set([:result_type]))
+        @test startswith(changed.text, "function find_endings()::Vector{String}\n") && occursin("in Format[PlainFormat()]\n", changed.text)
+    end
+
     @testset "the tests of a program" begin
         # A set with a variable of the function stays in it, and each other set is a test of its own.
         tests = filter(converted -> haskey(BOXES.names.tests, converted.thing), BOXES.definitions)

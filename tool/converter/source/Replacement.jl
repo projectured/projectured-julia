@@ -39,7 +39,8 @@
 #
 # Giulia finds no type by its name in a run. So `NAME_TABLE(list_named_values)` stands for a list of pairs, such as
 # `Pair{Symbol,Any}[Pair{Symbol,Any}(:Box, Box)]`. The function `list_named_values` of the same module gets the packages of the program and gives
-# pairs of a name and a type, a function or a text. The program can make a value of each type in the table, so a part gets the code for these values.
+# pairs of a name and a type, a function or a text. The program can make a value of each type in the table. So a part has only the rows whose
+# types and functions it has for another reason, as TestPart.jl says, unless the rules of the part ask for `whole_lists`.
 
 """
 A replacement. `definition` names the Julia definition that it replaces, as
@@ -152,7 +153,7 @@ fill_name_tables(names::ProgramNames, owner::Module, text::String) = replace(tex
     asked = Base.invokelatest(getglobal, owner, Symbol(match(NAME_TABLE_MARK, part)[1]))
     c = Conversion(names, owner)
     write_named_value(value) = value isa String ? write_text!(c, value) : value isa Type ? write_type_value!(c, value) : get_name(names, (parentmodule(value), nameof(value)))
-    is_there(value) = value isa String || haskey(names.names, (parentmodule(value), nameof(value)))
+    is_there(value) = value isa String || (thing = (parentmodule(value), nameof(value)); haskey(names.names, thing) && get!(names.listed_things, thing, true))
     rows = filter(row -> is_there(last(row)), Base.invokelatest(asked, names.rules.packages))
     string("Pair{Symbol,Any}[", join((string("Pair{Symbol,Any}(", write_quoted!(c, name), ", ", write_named_value(value), ")") for (name, value) in rows), ", "), "]")
 end)
