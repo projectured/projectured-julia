@@ -1015,6 +1015,14 @@ struct Bundle{K, V} <: Record
     Bundle{K}(name) where {K} = new{K, typeof(name)}(name)
 end
 
+"A record with a constructor that takes no values."
+struct Blank <: Record
+    text::String
+    size::Int
+end
+Blank() = Blank("blank", 1)
+make_new_record(type) = type()
+
 "A copy of a record. Its type is called with the values of its fields."
 function copy_record(record::Record)
     type = typeof(record)
@@ -1496,6 +1504,25 @@ const SAMPLE_STEPS = (first = (1, 2.5), second = (3, 4.5))
 make_named_steps(start::Float64) = Dict{Symbol, NTuple{3, Float64}}(:base => (start, 1.0, 2.0), (name => (step, step + number, start) for (name, (number, step)) in pairs(SAMPLE_STEPS))...)
 join_three(one::Tuple, other, third) = map((a, b, c) -> string(a, b, c), one, other, third)
 measure_angle(x::Float64, y::Float64) = (atan(y, x), cbrt(x))
+
+"A tuple with names that is a part of another one."
+describe_sides(size) = (title = "box", sides = (left = size, right = 2))
+get_left_side(size) = describe_sides(size).sides.left
+
+"The lists of pairs take pairs of other types."
+function list_name_sizes(names)
+    sizes = Pair{Symbol, Any}[]
+    for name in names
+        push!(sizes, name => length(string(name)))
+    end
+    push!(sizes, make_name_size(:last))
+    return sizes
+end
+make_name_size(name::Symbol) = name => 1.5
+join_rows(rows, others) = vcat(rows, others, rows)
+
+"The names of a function that the rules name, as a function without arguments."
+list_known_signs() = list_method_names(get_sign_text)
 
 "The variables of the environment."
 function change_variable(name::String, value)

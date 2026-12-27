@@ -81,11 +81,16 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
     end
 end
 
-"The methods for each call in `part` that has no method there with the count of its values. `by_thing` has the places of the definitions of each thing."
+"""
+The methods for each call in `part` that has no method there with the count of its values, and all methods of a function that `part` only names, such as
+the call in a replacement, when it has none there. `by_thing` has the places of the definitions of each thing.
+"""
 function find_methods_of_calls(definitions::Vector{ConvertedDefinition}, by_thing::Dict{Thing, Vector{Int}}, part::Set{Int})
     found = Set{Int}()
-    for need in Set(need for index in part for need in definitions[index].needs if need.count >= 0)
-        fitting = [index for index in get(by_thing, need.thing, ()) if definitions[index].definition.kind === :method && need.count in definitions[index].counts]
+    get_kind(index) = definitions[index].definition.kind
+    is_function(thing) = all(index -> get_kind(index) in (:method, :function_name), get(by_thing, thing, ()))
+    for need in Set(need for index in part for need in definitions[index].needs if need.count >= 0 || need.count == -1 && is_function(need.thing))
+        fitting = [index for index in get(by_thing, need.thing, ()) if get_kind(index) === :method && (need.count == -1 || need.count in definitions[index].counts)]
         any(in(part), fitting) || union!(found, fitting)
     end
     return found

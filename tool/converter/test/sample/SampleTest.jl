@@ -334,7 +334,11 @@ function test_forms()
         steps = SampleProgram.make_named_steps(0.5)
         @test length(steps) == 3 && steps[:base] === (0.5, 1.0, 2.0) && steps[:second] === (4.5, 7.5, 0.5)
         @test SampleProgram.join_three((1, 2), ("a", "b"), (:c, :d)) == ("1ac", "2bd") && SampleProgram.measure_angle(-1.0, 0.0) === (3.141592653589793, -1.0)
-        @test SampleProgram.change_variable("CONVERTER_SAMPLE_VARIABLE", "tree é") == ("none", (true, "tree é"), false) && SampleProgram.is_known_process()
+        @test SampleProgram.get_left_side(3) === 3 && SampleProgram.describe_sides(1).title == "box" && SampleProgram.make_new_record(SampleProgram.Blank) == SampleProgram.Blank("blank", 1)
+        named = SampleProgram.list_name_sizes([:a, :bc])
+        @test named isa Vector{Pair{Symbol, Any}} && [pair.second for pair in named] == Any[1, 2, 1.5]
+        joined = SampleProgram.join_rows(Pair{Symbol, Int}[:a => 1], Pair{Symbol, Any}[:b => "b"])
+        @test joined isa Vector{Pair{Symbol, Any}} && [pair.second for pair in joined] == Any[1, "b", 1] && SampleProgram.list_known_signs() == Any[:square, :star]
     end
 
     @testset "a type as an argument" begin

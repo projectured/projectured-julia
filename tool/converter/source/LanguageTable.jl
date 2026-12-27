@@ -91,6 +91,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :present_value => ReasonRow("a function of the language with a value that can be `nothing`", "the converter"),
     :places_as_index => ReasonRow("a list of places as an index", "the converter"),
     :own_list_parts => ReasonRow("`[items...]` with a list of the program", "the converter"),
+    :named_tuple_part => ReasonRow("a tuple with names as a part of a tuple with names", "the converter"),
     :joined_pairs => ReasonRow("`vcat` of lists with two types of pairs", "the converter"),
     :tuple_places => ReasonRow("`eachindex` of a tuple", "the converter"),
     :text_part => ReasonRow("a part of a text at a place that takes only a `String`", "the converter"),
@@ -132,8 +133,8 @@ get_reason_text(reason::Reason) =
 "The message about a character that `write` gets. It asks for another form, and not for a method of the program."
 const CHARACTER_MESSAGE = r"^there is no write\(\w+, Char\);"
 
-"The message about a tuple that does not fit into its list, with the type of the list and the name of the tuple."
-const TUPLE_ITEM_MESSAGE = r"^this array needs (Tuple\{\S*\}), (\S+|the value) gives Tuple\{"
+"The message about a tuple or a pair that does not fit into its list, with the type of the list and the name of the value. A call has the name of its function."
+const LIST_ITEM_MESSAGE = r"^this array needs ((?:Tuple|Pair)\{\S*\}), (the value|[^\s(]+)(?:\(.*\))? gives (?:Tuple|Pair)\{"
 
 "The message about a call of a type that only the run knows, with the name of the variable that has the type."
 const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType|UnionAll)\b"
@@ -190,7 +191,8 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^the name of a field needs a value of an exact type" => :open_field_name,
     r"^`\*` needs a value of an exact type" => :text_operation,
     r"needs a value of an exact type" => :open_operation,
-    r"^the result of |^a part with the type .* in the type of a tuple with names is not in the language yet; write `Any`" => :open_result,
+    r"^a part with the type .* in the type of a tuple with names is not in the language yet; write `Any`" => :named_tuple_part,
+    r"^the result of " => :open_result,
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
     r"^an array takes the type of its values, " => :open_list,
     r"calls itself (and|through) " => :result_type,
@@ -211,7 +213,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`nameof` needs a type, " => :open_name,
     TYPE_CALL_MESSAGE => :type_call,
     OPEN_PART_MESSAGE => :open_part,
-    TUPLE_ITEM_MESSAGE => :tuple_in_list,
+    LIST_ITEM_MESSAGE => :tuple_in_list,
     DEFAULT_MESSAGE => :default_value,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
@@ -224,7 +226,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
     :text_part => :whole_text, :present_value => :present_value, :places_as_index => :places_as_index,
-    :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :tuple_places => :tuple_places)
+    :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")
@@ -278,9 +280,9 @@ const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
     :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])),
     :places_as_index => (PLACES_MESSAGE, found -> make_places_form(found[1])))
 
-"The form in which `item`, a variable or the code of a tuple, has the type `type` where a list takes it."
+"The form in which `item`, a variable, a call or the code of a tuple or of a pair, has the type `type` where a list takes it."
 make_item_form(type, item) = Symbol("a list of ", type, " takes ", item)
-const ITEM_FORM = r"^a list of (Tuple\{.*\}) takes (.+)$"
+const ITEM_FORM = r"^a list of ((?:Tuple|Pair)\{.*\}) takes (.+)$"
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a

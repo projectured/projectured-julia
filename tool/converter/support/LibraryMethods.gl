@@ -201,6 +201,18 @@ function map(change::F, items::AbstractVector)::Vector where {F}
     return narrow_list(values)
 end
 
+function vcat(items::Vector{Pair{A,Any}}, others::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
+    return join_two_lists(items, others)
+end
+
+function vcat(items::Vector{Pair{A,B}}, others::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A, B}
+    return join_two_lists(items, others)
+end
+
+function vcat(items::Vector{Pair{A,Any}}, others::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A}
+    return join_two_lists(items, others)
+end
+
 function map(change::F, one::Tuple, other::Tuple, third::Tuple)::Tuple where {F}
     values = Any[]
     for place in 1:min(min(length(one), length(other)), length(third))

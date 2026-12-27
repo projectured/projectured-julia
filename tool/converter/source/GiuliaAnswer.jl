@@ -305,9 +305,10 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
     form = !is_constant || kind in CONSTANT_KINDS ? get(ANSWER_FORMS, kind, :none) : kind === :open_result ? EXACT_VALUE : :none
     variable = form === :open_start ? match(r"^(\S+) is .+, .+ gives ", message) : nothing
     named = haskey(NAMED_FORMS, form) ? match(NAMED_FORMS[form][1], message) : nothing
-    item = match(TUPLE_ITEM_MESSAGE, message)
+    item = match(LIST_ITEM_MESSAGE, message)
     (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct, :constant))) && return false
     choices = form === :result_type && kind === :open_result ? ((form,), (WIDE_RESULT,)) :
+        form === :open_named_parts ? ((form,), (form, :result_type), (WIDE_RESULT,)) :
         variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
         named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
     for forms in choices
@@ -371,9 +372,10 @@ function find_julia_type(names::ProgramNames, text::AbstractString)
     type = findfirst(==(text), GIULIA_TYPES)
     type === nothing || return type
     text == "Tuple" && return Tuple
-    parts = match(r"^(Vector|Union|Tuple|Vararg)\{(.*)\}$", text)
+    parts = match(r"^(Vector|Union|Tuple|Vararg|Pair)\{(.*)\}$", text)
     if parts !== nothing
         types = [find_julia_type(names, part) for part in split_types(parts[2])]
+        parts[1] == "Pair" && return Pair{types...}
         return parts[1] == "Union" ? Union{types...} : parts[1] == "Tuple" ? Tuple{types...} : parts[1] == "Vararg" ? Vararg{only(types)} : Vector{only(types)}
     end
     head, types... = split(text, r"[{}]"; limit = 2)

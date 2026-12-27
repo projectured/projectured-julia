@@ -1003,6 +1003,13 @@ function compute_named_list(c::Conversion, meaning::Meaning, x::Expr)
     return make_value_code(filter(item -> can_be_in_program(c.names, item), list))
 end
 
+"The body of a method without arguments that belongs to a list function: the list. Each other method has its own `body`."
+function find_listed_body(c::Conversion, thing, signature, body)
+    (thing === nothing || length(signature.args) > 1) && return body
+    list = compute_named_list(c, find_meaning(c.names, thing...), Expr(:call, thing[2]))
+    return list === nothing ? body : Expr(:block, Expr(:return, list))
+end
+
 "Whether a program can have `value`: it is a type, or has a type, of the program or of the language."
 function can_be_in_program(names::ProgramNames, value)
     type = Base.unwrap_unionall(value isa Type ? value : typeof(value))
@@ -1474,7 +1481,7 @@ function write_arguments!(c::Conversion, arguments; callee = nothing)
     function add_keyword!(keyword)
         name, value = split_keyword(keyword)
         name === nothing && (get_head(keyword) !== :... || callee !== nothing) && add_reason!(c, get_head(keyword) === :... ? :keyword_splat : :named_tuple)
-        push!(items, value)
+        push!(items, name !== nothing && :open_named_parts in c.forms && is_named_tuple(value) ? open_named_part(c, value) : value)
         names[length(items)] = name === nothing ? "" : string(make_keyword_name(name), " = ")
         name === nothing && (endings[length(items)] = "...")
     end
