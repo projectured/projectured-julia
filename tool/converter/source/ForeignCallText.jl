@@ -274,12 +274,15 @@ function collect_foreign_names!(found::Set{Symbol}, x)
     return found
 end
 
+"The text of a call that can have an effect outside of the program. In the library of Giulia, the functions for the environment, the process and other programs call C."
+const OUTSIDE_CALLS = r"\b(?:ccall|unsafe_store!|load_from_array|open|getpid|homedir|which|isexecutable|withenv|run|pipeline)\(|\bENV\b"
+
 """
-The tests of the program that can reach a call of C, a write to its memory, or a file that a call of `open` opens. A test in
-Giulia must say that it has such an effect. A call counts for each method with the count of its values, because the converter does not know the types.
+The tests of the program that can reach one of the `OUTSIDE_CALLS`: a call of C, a write to its memory, a file that a call of `open`
+opens, the environment or another program. A test in Giulia must say that it has such an effect. A call counts for each method with the count of its values, because the converter does not know the types.
 """
 function find_foreign_tests(names::ProgramNames, converted::Vector{ConvertedDefinition})
-    counts = find_callers(converted, definition -> occursin(r"\b(ccall|unsafe_store!|load_from_array|open)\(", definition.text))
+    counts = find_callers(converted, definition -> occursin(OUTSIDE_CALLS, definition.text))
     return [thing for thing in keys(names.tests) if haskey(counts, thing)]
 end
 

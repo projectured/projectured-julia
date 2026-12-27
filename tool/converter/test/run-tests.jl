@@ -384,6 +384,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("('\\x80', \"a\\xffb\")", get_sample(:list_loose_bytes).text) && isempty(get_kinds(get_sample(:list_loose_bytes)))
         @test occursin("return Regex(query)\n", patterns[:make_expression]) && occursin("    pattern::Regex\n", patterns[:WordRule])
         @test occursin(" in drop(words, 1)\n", patterns[:join_other_words]) && occursin("ENV[\"HOME\"]", patterns[:is_known_process])
+        # A test that can reach the environment or another program says so. The converter does not look into the library.
+        push!(with_patterns.names, "which"); ConverterModule.add_library_method!(get!(ConverterModule.LibraryFunction, with_patterns.functions, "which"), "(name::AbstractString)")
+        looking = convert_program(SAMPLE_RULES, with_patterns, "forms")
+        get_test_text(name) = only(converted.text for converted in looking.definitions if converted.thing !== nothing && converted.thing[2] === name)
+        @test occursin("    declares(outside_effect)\n", get_test_text(:test_forms_the_programs_of_the_computer)) && !occursin("declares(outside_effect)", get_test_text(:test_forms_folds))
         # A group that a pattern found is a part of the text or `nothing`. Julia has no `parse` of `nothing` and no `String` of it.
         gives = "gives Union{Nothing,SubString{String}}"
         for name in ("parse", "tryparse")
@@ -1973,7 +1978,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (59, 59, 433, 433)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (62, 62, 444, 444)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)
