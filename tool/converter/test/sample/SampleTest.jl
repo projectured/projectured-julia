@@ -796,7 +796,7 @@ function test_forms()
         names, paths = Any["a"], [[1]]
         @test SampleProgram.replace_first_path!(names, paths, :b, [1, 2]) == 2 && names == Any[:b] && paths == [[1, 2]]
         @test SampleProgram.make_width_row([3, 4], true).widths == [3, 4] && SampleProgram.make_width_row([3, 4], false).count == 0
-        @test SampleProgram.find_open_places([2, 0]) == [(2, 3), nothing]
+        @test SampleProgram.find_open_places([2, 0]) == Any[(2, 3), nothing]
     end
     @testset "the lines of a file" begin
         @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]
