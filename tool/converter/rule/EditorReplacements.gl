@@ -407,19 +407,94 @@ function _is_hashed_faithfully(value)::Bool
     return fieldcount(typeof(value)) > 0
 end
 
+# replaces ProjecturedKernel.FaultModule._get_fault_count_bucket(count::Integer) hash 4f28b6698abb1281
+# Giulia has no `log10`. The loop counts how many times 10 goes into the count.
+function _get_fault_count_bucket(count::Integer)::Int
+    bucket = 0
+    rest = Int(count)
+    while rest >= 10
+        rest = div(rest, 10)
+        bucket = bucket + 1
+    end
+    return bucket
+end
+
 # replaces ProjecturedSDL.SdlModule._read_x11_monitors() hash ac35ca34ab07cffa
 # TEMPORARY until a program of Giulia can start a process. The first window does not ask `xrandr`. SDL then says which displays the screen has.
 function _read_x11_monitors()::Nothing
     return nothing
 end
 
+# adds ProjecturedPlatform.StyleModule.get_environment_text(name::String)
+# The value of a variable of the environment, or an empty text. Giulia has no `ENV`, and the library of C gives the value.
+function get_environment_text(name::String)::String
+    value = ccall((:getenv, LIBRARY_OF_SUPPORT), Ptr{UInt8}, (Ptr{UInt8},), name)
+    if value == C_NULL
+        return ""
+    end
+    return unsafe_string(value)
+end
+
+# adds ProjecturedPlatform.StyleModule.read_x11_resource_text()
+# The resources of the X server, one in each line, or an empty text without an X server. Julia starts the program `xrdb`, which prints the same text.
+function read_x11_resource_text()::String
+    name = get_environment_text("DISPLAY")
+    if isempty(name)
+        return ""
+    end
+    display = ccall((:XOpenDisplay, LIBRARY_libX11_so_6), Ptr{Nothing}, (Ptr{UInt8},), name)
+    if display == C_NULL
+        return ""
+    end
+    resources = ccall((:XResourceManagerString, LIBRARY_libX11_so_6), Ptr{UInt8}, (Ptr{Nothing},), display)
+    text = ""
+    if resources != C_NULL
+        text = unsafe_string(resources)
+    end
+    ccall((:XCloseDisplay, LIBRARY_libX11_so_6), Int32, (Ptr{Nothing},), display)
+    return text
+end
+
+# adds ProjecturedPlatform.StyleModule.find_font_resolution(resources::String)
+# The number of `Xft.dpi` in the resources of an X server, or 0. Giulia has no `Regex`.
+function find_font_resolution(resources::String)::Float64
+    for part in split(resources, '\n')
+        line = lowercase(String(part))
+        if startswith(line, "xft.dpi:")
+            digits = ""
+            for character in line[9:end]
+                if isdigit(character) || (character == '.' && !isempty(digits))
+                    digits = string(digits, character)
+                elseif !isempty(digits) || !(character == ' ' || character == '\t')
+                    break
+                end
+            end
+            resolution = tryparse(Float64, digits)
+            if resolution === nothing
+                return 0.0
+            end
+            return resolution
+        end
+    end
+    return 0.0
+end
+
 # replaces ProjecturedSDL.SdlModule._detect_display_density!() hash 6bf24250d2f13e7a
-# TEMPORARY until a program of Giulia can read `ENV` and start a process. The first window asks neither the variable of the user nor `xrdb`, and then measures the density.
+# Giulia has neither `ENV` nor `Regex`, and a program of it can not start `xrdb`. The library of X11 gives the text that `xrdb` prints.
 function _detect_display_density!()::Bool
     if (_DISPLAY_DENSITY_PROBED[]::Ref{Bool})[]
         return (_DISPLAY_DENSITY_DETECTED[]::Ref{Bool})[]
     end
     (_DISPLAY_DENSITY_PROBED[]::Ref{Bool})[] = true
+    density = tryparse(Float64, get_environment_text("PROJECTURED_DISPLAY_DENSITY"))
+    if density === nothing || !(density > 0.0)
+        density = find_font_resolution(read_x11_resource_text()) / 96.0
+    end
+    if density > 0.0
+        (_PROBED_DISPLAY_DENSITY[]::Ref{Float64})[] = density
+        (_DISPLAY_DENSITY_DETECTED[]::Ref{Bool})[] = true
+        return true
+    end
     return false
 end
 

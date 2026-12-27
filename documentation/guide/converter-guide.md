@@ -514,7 +514,12 @@ function save_document!(editor::Editor)
 end
 ```
 
-The part needs nothing that only such a method uses, so Giulia checks 4,400 definitions of the window. When a run calls a method that
+A list from the runs of the tests has holes: a person can press a key that no test has, and a window on a real screen calls functions that
+the driver `dummy` never calls. So a part can also name `whole_modules`. All methods that are written in these modules stay, and so does each
+method that another module adds to one of their functions, such as what an operation of the platform does. For the JSON window, these are the modules
+on the way of a JSON document to the window: the kernel, the domain, the syntax, the text, the graphics, the screen, the styles and the backend.
+
+The part needs nothing that only a stopping method uses, so Giulia checks 7,700 definitions of the window. When a run calls a method that
 the list does not have, the test stops with this name. Then write the list again. A method of a library of C, such as
 `getproperty(event::SDL_Event, name)`, keeps its body, because the list has only files of the program. The part `json` of
 [JsonWindowRules.jl](../../tool/converter/rule/JsonWindowRules.jl) is an example, and this file has the two commands that write its list.
@@ -548,7 +553,7 @@ are in [EditorSettings.jl](../../tool/converter/rule/EditorSettings.jl). Its tes
 julia --startup-file=no --project=environment/all tool/converter/rule/window-picture-tests.jl ../giulia/giulia
 ```
 
-The bytes of the picture and the inputs must be equal in both languages.
+The bytes of the picture and the inputs must be equal in both languages. The daily run has this test too.
 
 ### Run the JSON editor in its window
 
@@ -557,48 +562,78 @@ keys, letters, clicks, turns of the wheel and new sizes. [JsonWindowEvents.jl](.
 events, which are what a person can do: each key with each modifier, letters, selections, clicks, drags and turns of the wheel, each at different
 places of the document. Each event gets a window of its own. Each input goes through the queue of SDL. The window has the driver `dummy` and the
 renderer in memory, so the run needs no screen. The daily run has this test too. This command runs it in Julia and in Giulia. It takes about
-12 minutes and 6 GB with 4 cores:
+20 minutes and 7 GB with 4 cores:
 
 ```bash
 julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia ../json-editor-program
 ```
 
-- The four tests compare a number of the documents and the pictures. Giulia gives each test 1 s, so they take the first picture, 25 inputs,
-  3 events and the sessions.
-- Then Giulia builds the executable `bin/json-editor` in the folder `../json-editor-program`. The fonts stand beside it, in `share/projectured/font`.
-- The executable runs the three sessions of [JsonWindowSession.jl](../../tool/converter/rule/JsonWindowSession.jl). A session is one window in the
-  loop of the real editor, `run_editor!`, as a person has it: keys, clicks, a new place, a new size, two faults, and a close. The editor goes on
-  after a fault and writes its message, such as `[fault] read in editor: a fault in a reader`.
-- The executable starts without an argument, as for a person. It must open the window and wait.
-- The executable gets all 4,052 events. The line of an event has its inputs, the document, the caret, the number of the picture, and the name of
-  the fault when the editor throws one. Each line must be equal to that of Julia, also the name of a fault. An event that differs runs one more
-  time alone, because the time between two clicks comes from the clock of the computer.
-- The executable gets all 1,000 inputs. It writes one line for each input and one for each of the 40 windows. A line has the document, and each
+- The six tests compare a number of the documents and the pictures. Giulia gives each test 1 s, so they take the first picture, 25 inputs,
+  3 events, and the four sessions in three tests.
+- Then the folder `../json-editor-program` gets the editor for a person and its archive, as [below](#build-the-json-editor-for-another-computer). The next
+  checks run the editor of the unpacked archive in a system that has only the library of C. So a computer without Julia, SDL, fonts and the checkout
+  can run it.
+- The executable has the message of each use of a type parameter that can end the window, such as `I()` in a method with `where {I}`. Giulia does
+  not have these uses yet in a call that selects its method in the run, and no `catch` takes this end. The check compares these messages with the three
+  that are known. When a new one comes, find the method in the text of the program by the name of the parameter, and write a replacement.
+- The editor runs the four sessions of [JsonWindowSession.jl](../../tool/converter/rule/JsonWindowSession.jl). A session is one window in the
+  loop of the real editor, `run_editor!`, as a person has it: keys, clicks, a new place, a new size, some faults, and a close. The editor goes on
+  after a fault and writes its message, such as `[fault] read in editor: a fault in a reader`. One of the faults is a method that Giulia does
+  not accept, and that only stops.
+- The editor runs the same sessions in a window of X11, in a server that has no screen: with the renderer in memory, with OpenGL, and with a
+  screen that has a scale of 2. Julia runs them in such a server too, and the lines must be equal. This check needs the programs `xvfb-run` and `xrdb`,
+  from the packages `xvfb`, `xauth` and `x11-xserver-utils` of Ubuntu. Without them, a run by hand leaves it out, and the daily run is red.
+- The editor starts without an argument, as for a person. It must open the window and wait.
+- The editor gets all 4,052 events. It goes on after a fault, as for a person, because only such an editor computes the inverse of an edit
+  before the edit. The line of an event has its inputs, the document, the caret, the number of the picture, and the message of each fault. Each line
+  must be equal to that of Julia. An event that differs runs one more time alone, because the time between two clicks comes from the clock of the computer.
+- The editor gets all 1,000 inputs. It writes one line for each input and one for each of the 40 windows. A line has the document, and each
   fifth one also has a number of the picture. Each line must be equal to that of Julia. No click stands within 10 pixels of the one before, because
   two clicks at one place are a double click only when the computer is fast enough.
-- The executable runs one more time with an empty folder in the place of the fonts of the checkout. So a computer without the checkout finds the
-  fonts too.
 
-Without an argument, the executable is the editor for a person: it opens one window with the JSON example, and it ends when the person closes the
+Without an argument, `json-editor` is the editor for a person: it opens one window with the JSON example, and it ends when the person closes the
 window. With one argument, the count of the inputs, or with `session`, it writes the lines of these checks. With two arguments, the first event and a
 step, it runs a part of the events. For example, `json-editor 1 4` runs each fourth one, so four processes can share the list, and
 `json-editor 242 5000` runs only the event 242. `JsonWindow.run_json_editor` takes the same arguments in Julia.
 
-The last check needs the program `bwrap`, and one `bwrap` does not work inside another one. So the test skips it inside `julia-worktree run`, and the
-summary then has 1 in the column `Broken`. Run this check by hand, outside of `julia-worktree run`. In a worktree, the folder of the fonts is
-`~/.cache/julia-work/projectured-julia/asset/font`, because the program has this path in it.
+The system with only the library of C needs the program `bwrap`, and one `bwrap` does not work inside another one. So in `julia-worktree run`, the editor
+also has the libraries of the computer, and the summary has 1 in the column `Broken`. The daily run is red when it can not make this system. In a
+worktree, run the editor in it by hand, outside of `julia-worktree run`, and compare the lines with those of Julia:
 
 ```bash
-export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
-export LD_LIBRARY_PATH=$(julia --project=environment/all -e 'using SimpleDirectMediaLayer; include("tool/converter/rule/LibraryFolders.jl")
-  print(find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[]))')
-program=$(realpath ../json-editor-program/bin/json-editor); fonts=$(realpath asset/font); empty=$(mktemp -d)
-bwrap --dev-bind / / --bind $empty $fonts $program 1000 > with-hidden-fonts.txt
-$program 1000 | cmp - with-hidden-fonts.txt && echo "The program finds its own fonts."
+julia --project=environment/all -e 'using SimpleDirectMediaLayer
+  include("tool/converter/source/ConverterModule.jl"); include("tool/converter/rule/JsonEditorFolder.jl")
+  run(make_bare_system_command(realpath("../json-editor-program/json-editor"), `1000`))' > bare-system.txt
 ```
 
-The executable opens the libraries of the system, such as `libSDL2-2.0.so.0` and `libSDL2_ttf-2.0.so.0`, by their names. So these libraries must
-be on the other computer.
+### Build the JSON editor for another computer
+
+This command builds the JSON editor as a folder with all that it needs, and one archive of it:
+
+```bash
+julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/build-json-editor.jl ../giulia/giulia ../json-editor-program
+```
+
+A person unpacks `json-editor.tar.gz` on a Linux computer with an x86-64 processor and starts `json-editor/bin/json-editor`. The computer needs only the
+library of C, in version 2.34 or newer. [JsonEditorFolder.jl](../../tool/converter/rule/JsonEditorFolder.jl) makes the folder:
+
+| In the folder | What it holds |
+|---|---|
+| `bin/json-editor` | the executable of Giulia, for each x86-64 processor |
+| `lib/` | SDL2, SDL2_ttf and each library that they need, from the package files of Julia. The code reads the needed names from the files and stops when one is missing. |
+| `share/X11/locale/` | the tables that libX11 needs for the title of a window |
+| `share/projectured/font/` | the fonts of the editor, each with its licence |
+| `share/licenses/` | the licence text of each other part, and an index |
+
+- The executable looks for a library first in `lib` beside its folder `bin`, and then in the system. This is a rule of Giulia.
+- The library of C comes from the system, and so does the driver of the graphics card, which SDL opens by its name.
+- The program sets `XLOCALEDIR` and `XCURSOR_PATH` before it opens the window, when the user did not set them. The SDL package does the same in Julia.
+- The program reads the scale of the screen from the variable `PROJECTURED_DISPLAY_DENSITY`, and then from the resource `Xft.dpi` of the X server, as Julia does.
+  It does not ask `xrandr` for the monitors, because a program of Giulia can not start another program.
+- A key or a click can reach a method that Giulia does not accept, or that is not in the list of the part. The editor then writes a message with the
+  name of the method and goes on, but the key does nothing.
+- After a fault, the editor writes its message to the output, such as `[fault] read in editor: a fault in a reader`, and goes on. The log of Julia has
+  the same message. For a call without a method and for a field that does not exist, Giulia writes only the first line of the message.
 
 ### Compare the cells on random graphs
 
@@ -778,7 +813,7 @@ with the newest `main` of this repository. It uses two versions of Giulia:
    next change of the table, and they make no run red.
 
 A run has two jobs beside each other. `The report of the day` makes the reports. `The tests of the converter` runs the tests of the converter, the small
-program with a window of SDL and the JSON editor in its window.
+program with a window of SDL, the picture of the JSON example, and the JSON editor in its window with its folder.
 
 The page of a run shows both day reports:
 
