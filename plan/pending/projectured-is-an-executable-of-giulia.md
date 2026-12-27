@@ -208,3 +208,28 @@ The start makes the text for the assistant two times, also with `--assistant=non
 ### The time of the gestures
 
 No gesture depends on the speed of the computer. The driver of the workload waits until no timer of the window waits, so two clicks do not join. Only the limit for a wait is a time.
+
+## 10. The facts of step 2
+
+**The first picture is equal.** On 2026-12-27 the start of the whole application ran in Giulia: the settings, the file `a.json`, all projections, all 31 wrappers, the editor, its complete first print and ten frames, with the fault barriers on. The picture has 492 texts with their places, sizes and colours, and none differs from Julia. This run was in an open store with about 45 corrections. The step is done when a complete conversion gives the same without the store.
+
+- **One question is enough.** With the list of the methods, the program of the start has about 10,100 definitions, and Giulia takes them in one question below 4 GB. But the server of a store reaches 4 GB after about 24 questions about the whole program (fault 200 of Giulia). A new start of the server on the same store repairs it.
+- **How a stop is corrected.** One complete trial needs about 12 minutes and gives an open store. In the store, a changed method and one run of the start need 0.6 to 2 seconds. So each stop is corrected in the store first. Then each correction goes to its right place: a form of the converter, a replacement of the application, or the source of the editor.
+- **The number of the methods that only stop** went from 96 to 51, 46 and 17. The start calls none of the 17.
+- **`RADIX_PALETTE` needs about 1.6 seconds of a start,** because Giulia computes a constant again at each use. As a constant of the start it is computed one time. It waits for the word of the owner with the other palettes and with `_IMAGE_SIZE_SOURCE`.
+- **The gestures are 27 tests** in [ApplicationWindowTest.jl](../../tool/converter/rule/ApplicationWindowTest.jl). Each number stands for the picture before the first step and after each step, because a gesture such as "open and close" has the first picture again at its end. Two runs in one process and a run in a second process gave the same numbers.
+- **All 27 gestures run in Giulia, and 25 are equal to Julia** (2026-12-27, in the open store, with the fault barriers on; no run records a fault). A gesture has 676 to 2,128 texts.
+- **One known difference: the printed name of a command in the gesture log.** Julia prints `ProjecturedPlatform.ShellModule.ReachPaneToolCommand(ProjecturedPlatform.SettingsModule.Settings, ProjecturedPlatform.ShellModule._find_tool_settings)`, and Giulia prints `ReachPaneToolCommand(Settings, _find_tool_settings)`. The text beside it moves with the width. So the two gestures of the gesture log accept one number of each language. The editor and Giulia do not change for it now.
+- **The clock of a gesture counts whole seconds.** The caret blinks one time in a second. With 0.05 seconds for a frame, its color depended on the count of the frames, and "edit a.json" differed only there. With one second for a frame, the caret has the same color in each picture.
+- **Small changes of the source** that do nothing in Julia (a decision of the assistant): a read of the width or the height of a canvas has no `[]` behind the number, and the keywords of `PrimitiveToText` and `PrimitiveToSyntax` have the default value `(;)` in place of `()`.
+
+### The forms that Giulia does not have yet
+
+| Form | Way around now | Number in Giulia |
+|---|---|---|
+| a struct with a dictionary of itself: `_SearchEntry`, `_FolderEntries` | the parts only stop | 193 |
+| `Val` with a symbol of other signs, in the links to git | the parts only stop | 194 |
+| a tuple that only the run knows, as the value of `T{NamedTuple}(value)`, `a => b` or `Some(value)` | `Pair{Any,Any}(a, b)`, `Some{Any}(value)`, one function for the cells | 197 |
+| `x[]` of a number in a call that only the run knows | the source has no such read now | 198 |
+| `keys` of a tuple with names that has a part of the type `Any` | a replacement | 199 |
+| a type as a value, for the types of the files and for `ObjectToSyntax` | replacements | step 4.4 and 4.5 of the plan of Giulia about calls |

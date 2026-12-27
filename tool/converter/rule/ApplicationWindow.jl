@@ -40,11 +40,11 @@ function write_example_folder()
     return root
 end
 
-"Run the frame `number` of the editor. The time of the editor is the number of the frame."
+"Run the frame `number` of the editor. The time of the editor is the number of the frame in seconds, so a caret that blinks one time in a second has the same color in each frame, and a picture does not depend on the count of the frames."
 function run_numbered_frame!(editor::Editor, number::Int)
     wait_for_input(editor.backend, editor.devices, 0.0)
     editor.wake_pending[] = false
-    run_measured_frame!(editor, number * 0.05)
+    run_measured_frame!(editor, Float64(number))
     return nothing
 end
 
@@ -101,10 +101,19 @@ function run_until_quiet!(editor::Editor, number::Int)
         elseif count > 2 && !_is_window_busy(editor)
             return number
         elseif !isempty(editor.timers)
-            sleep(max(0.0, minimum(values(editor.timers)) - time()))
+            sleep(max(0.0, find_first_timer(editor.timers) - time()))
         end
     end
-    error("the window has work after ", STEP_FRAME_LIMIT, " frames")
+    error(string("the window has work after ", STEP_FRAME_LIMIT, " frames"))
+end
+
+"The time at which the first of `timers` ends."
+function find_first_timer(timers)
+    first_time = Inf
+    for ending in values(timers)
+        first_time = min(first_time, ending)
+    end
+    return first_time
 end
 
 "Run frames until the window draws the target of `step`. The result is the number of the last frame and the inputs of the step, or `nothing` with no target."
