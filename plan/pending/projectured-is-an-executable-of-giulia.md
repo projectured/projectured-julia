@@ -53,7 +53,7 @@ The source of this list is the code of `source/platform/application`. No run mea
 4. **The program starts itself again** to get a second thread for the window (`restart_with_window_threads!`). A program of Giulia has one thread, so this step goes away.
 5. **Constants that the start computes.** Three tables have the word of the owner of 2026-12-26: `_FONT_FACES`, `_FONT_FACE_PATHS` and `_FRAME_PART_MEASUREMENT_NAMES`. The start needs five more, with the word of the owner of 2026-12-27 (decision 7).
 6. **Two calls into Julia itself:** `jl_set_task_tid` in the loop of the editor, and `jl_value_ptr` in the graph of the memory.
-7. **Files on disk:** `settings.toml`, `appearance.toml` and the content of the Explorer, which the program reads and writes; the folder `documentation` for the Help (4.1 MB); the fonts (14 MB).
+7. **Files on disk:** `settings.toml`, `appearance.toml` and the content of the Explorer, which the program reads and writes; the fonts (14 MB). The folder `documentation` (4.1 MB) is only for the tools of the assistant, so the first program does not need it.
 
 The C libraries are the same 16 files as those of the JSON editor.
 
@@ -91,7 +91,7 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
 - [ ] **Step 3: a file of each format.** 15 types of files have a list of gestures (`make_workload_file`): open the file, click a text, type a key, save, undo, and open a new tab.
   *Done when* 14 formats give the same pictures, the same documents and the same saved files in both languages. The file of Julia code opens as plain text.
   *Stop:* a format that needs a decision about the language goes to the owner, and the others go on.
-- [ ] **Step 4: one folder for a person.** The tool of the JSON editor makes the folder with the SDL window. This step also takes over the open step 4 of [the plan of the JSON editor](a-person-gets-the-json-editor-in-one-folder.md), the test of a real window at GitHub, because the JSON editor gets no more work of its own (a decision of the assistant). It also has the documentation for the Help and the file of settings.
+- [ ] **Step 4: one folder for a person.** The tool of the JSON editor makes the folder with the SDL window. This step also takes over the open step 4 of [the plan of the JSON editor](a-person-gets-the-json-editor-in-one-folder.md), the test of a real window at GitHub, because the JSON editor gets no more work of its own (a decision of the assistant). It also has the file of settings, the file of the appearance and the content of the Explorer. The Help needs no file, because [its texts are in the program](../../tool/converter/rule/HelpTable.jl).
   *Done when* the real keys and clicks of a virtual screen give the pictures of Julia, the program runs in a system with only the C library, and the owner tried it.
 - [ ] **Step 5: the numbers.** Both programs do the same work on the same computer: size, start, memory after the first picture, the time of a key press, and the time of the build with all processors.
   *Done when* [the numbers of the JSON editor](../../documentation/evidence/json-editor-in-giulia-and-julia.md) have a table for the whole program. An exact run needs a word of the owner.
@@ -456,6 +456,42 @@ run in Julia.
 
 - **The limit of 12 GB was too low for the values of the constants.** Linux stopped six processes. Giulia reports this as a fault in the server, and the converter asks again with fewer constants. A constant that has this fault alone gets the value of Julia. So the answers need 16 GB.
 - **A new check comes before each conversion of the whole program:** a small job asks only for the library and the support functions of the converter. It finds a refusal of this kind in minutes, and not after the conversion.
+- **The third answers worked, without a correction by hand** (17:51 to 18:38, Giulia 408321fd8). The conversion needed 461 s, and the largest memory of the server was 15.0 GB.
+
+  | What | Count |
+  |---|---|
+  | definitions | 31,277 |
+  | accepted by Giulia | 31,009 |
+  | refused | 167 |
+  | unknown, because of a refused one | 10 |
+  | without a text | 91 |
+  | methods that can run | 26,510 of 26,772 (99.0 %) |
+  | methods that only stop | 177 |
+
+  The methods are those that the start or a test can reach in the 18 packages, and not all methods of the binary in Julia. The rule for the methods that come back needs about 23 s for each method.
+- **One replacement was wrong and got its repair in the open store:** `_make_research_row!`, for the row of a research list. The repair is in the repository too, so the next trial needs no correction for it.
+- **The load into the store of Giulia** needed 402 s and gave no error.
+
+**The texts of Giulia against Julia.** A test in Giulia has 1 s of processor time, which is too short for a gesture. So a branch of the store, which goes into no program, has tests that make this limit longer and write the texts of each gesture into a file. A script compares the files.
+
+| Result | Count | What |
+|---|---|---|
+| equal | 35 | the start, 25 gestures, the message for a formula, the part that fails, and the files text, YAML, XML, Markdown, RST, SQL and Math |
+| different, and expected | 3 | "Gesture log" from the menu and from its button: Julia prints the modules of a type, and the program of Giulia has none. "Run code" shows the message that this part is not available. |
+| different | 1 | the kinds of a new tab: 240 open, and Julia opens 248 |
+| stops | 6 | the files Mermaid, book, chart, graph, workflow and research |
+
+The causes of the differences:
+
+| What | Cause |
+|---|---|
+| book, graph, workflow, research | the reader of `.pred` files asks for the fields of a type such as `TextString` without its type parameters. The text of the language of Giulia names this limit: "A struct without its type parameters gives no fields yet". Repaired in the rules after this trial: Julia writes a table with the fields of each of the 656 types that a file can name (`collect_pred_fields`), and the reader takes them from it. |
+| chart | `typeof` of a value that is a tuple, in the place of an open type. The text of the language names this limit too. |
+| graph, also after a repair of the reader | five methods of `GraphModule` put the tuple that a call gives into a list of `Tuple{Int,Int}`, and only the run knows the types in this tuple. Giulia changes such a tuple itself on its branch `own-convert` (0092aeff4), so the converter gets no form for it, and these methods stop until a trial uses a Giulia with this branch. |
+| Mermaid | the window always has work. The cause is not known yet. |
+| six kinds of Julia code in a new tab | they need the parser of Julia, which is a question for the owner |
+| "Cell matrix" | a matrix, which has a plan of its own in Giulia |
+| "Cell vector" | not known yet |
 
 ### One command for the folder
 
@@ -482,3 +518,21 @@ The branch also has the commit 0406866a4 of `theme-value-type`: a style of a the
 | the watch of a folder | 3 |
 
 **The library of Giulia now has regular expressions and `strftime`.** So the 24 replacements for regular expressions and a part of the 16 for dates can go. This is a step of its own after the fourth trial, because it changes many texts, and the converter must first write `r"…"` for Giulia.
+
+## 12. The facts of step 4
+
+### The files that the program reads and writes
+
+`run_application` in Julia reads three files at the start, and the first program did not read them (a decision of the assistant for the quick test):
+
+| File | What it holds | Form |
+|---|---|---|
+| `~/.config/projectured/settings.toml` | the settings that a person saved | TOML |
+| `~/.config/projectured/appearance.toml` | the zoom, the sizes, the colours and the fonts | TOML |
+| `~/.local/state/projectured/explorer/<folder>.pred` | what the Explorer showed at the last close of the window | `.pred` |
+
+- **The library of Giulia has no TOML.** Four methods of the editor read or write it, and each has one call. [TomlTexts.jl](../../tool/converter/rule/TomlTexts.jl) has a reader and a printer for the values that such a file has: tables, lists, texts, numbers and yes or no. It refuses dates and numbers with another base, and its error names the line.
+- **Against TOML of Julia** (2026-12-27): 100,000 random tables give the same text and the same values, and all 162 files of the source of Julia, of this repository and of the folder of settings of this computer give the same values.
+- **The program has this part since the trial after the fourth one.** `run_projectured` reads the settings and the appearance before the window opens, restores the content of the Explorer in the first frame, and writes this content at the close. Four replacements call the reader and the printer of TOML.
+- **One test writes each of the three files, reads it and writes it again.** In Julia, both texts of each file are equal (2026-12-27), and the test has their number.
+- **Both editors use the same three files.** So a person who starts the program sees the look of the Julia editor. The program writes `settings.toml` and `appearance.toml` only when a person presses the button for it, and the content of the Explorer at each close, as Julia does.

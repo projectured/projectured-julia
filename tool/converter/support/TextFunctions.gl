@@ -183,7 +183,7 @@ function shell_split(text::AbstractString)::Vector{String}
 end
 
 # `tryparse(T, text; base = 16)` for a type of whole numbers. When only the run knows the type, Giulia does not take a call `T(number)`.
-# So a method for each type changes the number. The library has no `typemax(UInt64)`, and the number of -1 with the same bits is this value.
+# So a method for each type changes the number.
 function tryparse_in_base(type::Type{UInt64}, text::AbstractString, base::Int)::Union{Nothing, UInt64}
     letters = strip(text)
     number = UInt64(0)

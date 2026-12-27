@@ -1532,9 +1532,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
     end
 
     @testset "a session" begin
-        started, other = (SAMPLE.definitions[index] for index in find_indices(:print_shape_session))
+        started, other = first(SAMPLE.definitions[index] for index in find_indices(:print_shape_session)), last([COUNTED_SAMPLE.definitions[index] for index in find_indices(:print_shape_session, COUNTED_SAMPLE)])
         @test started.counts == 1:1 && is_accepted(started) && startswith(started.text, "function print_shape_session(io::IO)\n    print_session(io, \"SampleProgram\", 1, ")
-        # Giulia has no `stdout`, so only the method with the default value is refused.
+        # The small library has no `stdout`, so only the method with the default value is refused there.
         @test other.counts == 0:0 && collect(keys(other.reasons)) == [Reason(:library_value, "stdout")]
         # An assignment gives its variable as the value of the line. A plain function stays in the method, and it reads the variables.
         @test occursin("\n    side = (side + 1)\n    print_session(io, \"SampleProgram\", 3, \"side = side + 1\", side)\n    function add_side(number::Int)\n", started.text)
