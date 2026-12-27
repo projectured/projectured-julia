@@ -436,6 +436,11 @@ function first(items::T)::Any where {T}
     throw(ArgumentError("collection must be non-empty"))
 end
 
+# The last value of a value whose type has an own `getindex` and `lastindex`.
+function last(items::T)::Any where {T}
+    return items[lastindex(items)]
+end
+
 function first(items::ValueIterator{D})::Any where {D}
     for item in items
         return item
