@@ -716,18 +716,6 @@ function _read_page_key(p::Union{TextBlockToGraphicsCanvas,TextToGraphics}, ioma
     return KeepPointOperation(ReplaceSelectionOperation(selection), (0, Int(move)))
 end
 
-# replaces ProjecturedKernel.FaultModule._get_fault_count_bucket(count::Integer) hash 4f28b6698abb1281
-# Giulia has no `log10`. The loop counts how many times 10 goes into the count.
-function _get_fault_count_bucket(count::Integer)::Int
-    bucket = 0
-    rest = Int(count)
-    while rest >= 10
-        rest = div(rest, 10)
-        bucket = bucket + 1
-    end
-    return bucket
-end
-
 # replaces ProjecturedKernel.GestureModule._make_limit(::Type{T}, limit::Real) hash 553a3701b32437fa
 # TEMPORARY until Giulia has a call of a type that only the run knows. For a number, `convert` gives the same value as the call of the type.
 function _make_limit(::Type{T}, limit::Real)::T where {T}
