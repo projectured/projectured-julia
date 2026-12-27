@@ -209,6 +209,11 @@ function set_items_at!(items::Vector{T}, places::Vector{Int}, values::AbstractVe
     return items
 end
 
+# `eltype(list)[a, b]`, a list whose type only the run knows. Each value gets this type.
+function make_list_of_type(::Type{T}, items::Vector{Any})::Vector{T} where {T}
+    return convert_value(Vector{T}, items)
+end
+
 # Julia has a list of bits here, with the same values and the same index.
 function falses(count::Int)::Vector{Bool}
     items = Bool[]

@@ -261,7 +261,10 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :parameters && return write_tuple!(c, Any[x])
     head === :(::) && return length(items) == 2 ? string("(", write_value!(c, items[1]), "::", write_type!(c, items[2]), ")") : add_form!(c, :other_form, "0", detail = "`::Type` as a value")
     head === :curly && length(items) == 1 && has_meaning(c, items[1], Union) && has_support(c, "Never") && return "Never"
-    head === :curly && return write_type!(c, x)
+    if head === :curly
+        open_type = make_open_type_call(c, x, nothing)
+        return open_type === nothing ? write_type!(c, x) : write_value!(c, open_type)
+    end
     if head === :do
         # The closure is the first value of the call.
         call = items[1]
@@ -395,6 +398,7 @@ function write_index!(c::Conversion, x::Expr)
     target, indices = x.args[1], x.args[2:end]
     meaning = find_global(c, target)
     is_parameter = target isa Symbol && haskey(c.typed_arguments, target)
+    gives_item_type(c, target) && return write_value!(c, Expr(:support, "make_list_of_type", target, Expr(:ref, :Any, indices...)))
     if is_parameter || meaning !== nothing && meaning.kind in (:type, :type_value) || get_head(target) === :curly
         if takes_open_pairs(c, target) && any(item -> get_head(item) === :..., indices) && has_support(c, "convert_value")
             return write_value!(c, Expr(:support, "convert_value", Expr(:curly, GlobalRef(Base, :Vector), target), Expr(:ref, :Any, indices...)))
@@ -532,6 +536,8 @@ needs the inference only when it is empty, and then an unknown type is an error.
 function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
     is_argument = x.head in (:generator, :flatten)
     is_argument && (x = Expr(:comprehension, x))
+    x.head === :typed_comprehension && gives_item_type(c, x.args[1]) &&
+        return write_value!(c, Expr(:support, "make_list_of_type", x.args[1], Expr(:typed_comprehension, GlobalRef(Core, :Any), x.args[2:end]...)))
     generator = x.args[end]
     type, is_unknown, has_closures = nothing, false, false
     if x.head === :typed_comprehension
@@ -786,6 +792,8 @@ function write_call!(c::Conversion, x::Expr)::String
     counted = :counted_call in c.forms ? make_counted_call(c, callee, arguments) : nothing
     counted === nothing || return write_value!(c, counted)
     if get_head(callee) === :curly
+        open_value = make_open_type_call(c, callee, arguments)
+        open_value === nothing || return write_value!(c, open_value)
         filled = mentions_name(callee, keys(c.locals)) ? nothing : write_dictionary(c, compute_type(c, callee), callee, arguments)
         filled === nothing || return write_value!(c, filled)
         mentions_name(callee, keys(c.locals)) || (arguments = make_set_items(compute_type(c, callee), arguments))

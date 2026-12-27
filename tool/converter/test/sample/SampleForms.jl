@@ -1558,6 +1558,26 @@ struct PartBag
 end
 Base.hash(bag::PartBag, start::UInt) = hash_open(bag.parts, start)
 
+"Types with a part that only the run knows."
+struct RowKeep{T}
+    items::Vector{T}
+    count::Int
+end
+struct ItemKind{T} end
+struct ShapeKeep{T <: Shape}
+    shape::T
+end
+keep_items(items, others) = RowKeep{eltype(items)}(others, length(others))
+keep_first(items, others) = RowKeep{isempty(others) ? Any : typeof(first(others))}(items, 1)
+function keep_shape(shape)
+    type = typeof(shape)
+    return ShapeKeep{type}(shape)
+end
+find_item_kind(item) = ItemKind{typeof(item)}
+is_kind_of(kind, item) = kind === find_item_kind(item) && ItemKind{typeof(item)}() isa kind
+choose_items(items, places) = eltype(items)[items[place] for place in places]
+list_same_type(items, a, b) = eltype(items)[a, b]
+
 "The variable `reverse` has the name of a function that the method calls."
 order_items(items, reverse::Bool) = reverse ? Base.reverse(items) : items
 measure_values(table) = (minimum(values(table)), maximum(values(table)))
