@@ -55,6 +55,7 @@ function that captures values has the same content when it has the same code and
 """
 function has_same_content(value, other)
     value === other && return true
+    value isa Regex && other isa Regex && return value == other
     is_same_function = value isa Function && other isa Function && fieldcount(typeof(value)) == fieldcount(typeof(other)) && get_method_code(value) == get_method_code(other)
     typeof(value) === typeof(other) || is_same_function || return false
     value isa Dict && return length(value) == length(other) && all(((key, part),) -> haskey(other, key) && has_same_content(part, other[key]), value)

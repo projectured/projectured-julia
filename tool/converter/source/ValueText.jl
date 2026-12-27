@@ -192,6 +192,7 @@ function write_library_value!(c::Conversion, meaning::Meaning)
     meaning.value isa AbstractIrrational && return write_literal!(c, Float64(meaning.value))
     meaning.value === C_NULL && return "C_NULL"
     meaning.value === missing && has_support(c, "Missing") && return "Missing()"
+    meaning.value === ENV && "ENV" in c.names.library.names && return "ENV"
     meaning.value === ENV && has_support(c, "EnvDict") && return "EnvDict()"
     add_reason!(c, :library_value, get_label(meaning.thing))
     return make_plain_name(meaning.thing[2])
@@ -806,6 +807,9 @@ function write_call!(c::Conversion, x::Expr)::String
         callee.name === Symbol("@something") && !isempty(arguments) && return write_value!(c, make_first_something(c, arguments))
         callee.name === Symbol("@elapsed") && length(arguments) == 1 && return write_value!(c, make_timed_code(c, arguments[1]))
         callee.name in LOG_MACROS && return "nothing"
+        pattern = get(PATTERN_MACROS, callee.name, nothing)
+        pattern === nothing || find_library_type(c.names, pattern) === nothing ||
+            return string(find_library_type(c.names, pattern), "(", join((write_text!(c, text) for text in arguments), ", "), ")")
         kind = get(MACRO_REASONS, callee.name, :library_macro)
         add_reason!(c, kind, callee.name)
         kind in (:regular_expression, :c_call) || callee.name in (Symbol("@b_str"), Symbol("@v_str"), Symbol("@big_str")) || foreach(argument -> write_hidden!(c, argument), arguments)
