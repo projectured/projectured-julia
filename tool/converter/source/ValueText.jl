@@ -400,7 +400,7 @@ function write_index!(c::Conversion, x::Expr)
             return write_value!(c, Expr(:support, "convert_value", Expr(:curly, GlobalRef(Base, :Vector), target), Expr(:ref, :Any, indices...)))
         end
         text = write_type!(c, target)
-        fit_item(item) = has_meaning(c, target, String) ? make_whole_text(c, item, "this array") : fit_pair(c, target, item)
+        fit_item(item) = has_meaning(c, target, String) ? make_whole_text(c, item, "this array") : name_item_type(c, fit_pair(c, target, item))
         return string(text, "[", join(write_elements!(c, Any[fit_item(item) for item in indices]), ", "), "]")
     end
     isempty(indices) && return string(write_value!(c, target), "[]")
@@ -603,7 +603,8 @@ function open_first_argument(c::Conversion, callee, arguments)
 end
 
 """
-The code `String(x)` for a value `x` that a message of Giulia named at the place `place`, or `x` for each other value. Julia changes a part
+The code `String(x)` for a value `x` that a message of Giulia named at the place `place`, or `x` for each other value. `Symbol` also takes a
+character in Julia, so its value gets `string(x)`. Julia changes a part
 of a text into a `String` at a place such as `tryparse(Int, strip(text))` and `lines[1] = strip(text)`, and Giulia does not. The message
 gives a variable and a call their name, and it calls a part such as `parts[1]` "the value". [`make_text_form`](@ref) has the places.
 For a conditional, the message names the value of one of its branches.
@@ -619,7 +620,7 @@ function make_whole_text(c::Conversion, x, place)
     meaning = head === :call ? find_global(c, x.args[1]) : nothing
     name = x isa Symbol ? get(c.locals, x, "") : head in (:ref, :.) ? "the value" : meaning === nothing ? "" :
         is_own_thing(c.names, meaning.thing) ? get_name(c.names, meaning.thing) : string(meaning.thing[2])
-    return !isempty(name) && make_text_form(name, place) in c.forms ? Expr(:call, GlobalRef(Core, :String), x) : x
+    return !isempty(name) && make_text_form(name, place) in c.forms ? Expr(:call, place == "Symbol" ? GlobalRef(Base, :string) : GlobalRef(Core, :String), x) : x
 end
 
 "The arguments of a call with [`make_whole_text`](@ref) for each value."

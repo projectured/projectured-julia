@@ -290,6 +290,14 @@ function foreach(action::F, items::T)::Nothing where {F, T}
     return nothing
 end
 
+function minimum(items::ValueIterator{D})::Any where {D}
+    return minimum(collect(items))
+end
+
+function maximum(items::ValueIterator{D})::Any where {D}
+    return maximum(collect(items))
+end
+
 # The first value of a set, or of a value whose type has an own `iterate`.
 function first(items::T)::Any where {T}
     for item in items

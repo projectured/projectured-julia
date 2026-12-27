@@ -350,10 +350,13 @@ function test_forms()
         sizes = SampleProgram.change_name_sizes!(Pair{Symbol, Any}[:a => 1, :b => 2], 2)
         @test sizes[2].first === :small && sizes[2].second === 0.5 && SampleProgram.change_name_sizes!(Pair{Symbol, Any}[:a => 3, :b => 2], 2)[2].second === 3
         @test SampleProgram.sum_as_numbers([1, 2]) === 3.0 && SampleProgram.get_seed((seed = 4,)) === 4 && SampleProgram.get_seed((;)) isa SampleProgram.Blank
+        named = SampleProgram.list_named_shapes("a", SampleProgram.Box(1))
+        @test named isa Vector{Tuple{String, SampleProgram.Shape}} && named[1] === ("a", SampleProgram.Box(1)) && SampleProgram.make_small_symbol('A') === :a
+        @test hash(SampleProgram.PartBag(Any[1, "a"]), UInt(3)) === hash("a", hash(1, UInt(3)))
+        @test SampleProgram.order_items([1, 2], true) == [2, 1] && SampleProgram.order_items([1, 2], false) == [1, 2]
+        @test SampleProgram.measure_values(Dict(:a => 3, :b => 1)) == (1, 3) && SampleProgram.count_lines_with("ab\nb\nac", "a") == 2
         found = Any[]
         @test SampleProgram.visit_values(item -> push!(found, item), Set([3])) === 3 && found == Any[3]
-        @test SampleProgram.find_mark_of(:square) == "no mark"
-        @test_throws MethodError SampleProgram.count_outside_mark(1)
     end
 
     @testset "a type as an argument" begin

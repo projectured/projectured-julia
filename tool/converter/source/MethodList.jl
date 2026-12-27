@@ -52,24 +52,27 @@ end
 The lines of the source that show that a definition ran. These are the lines from the first statement to the end of the definition,
 because Julia counts a call with more lines at its last line too. The code that a macro makes keeps the
 lines of the code that the macro quotes, so a line of quoted code runs at each use of the macro.
-Such a line counts only when the definition has no other one. The line that starts the definition counts only for a
-method in one line, because a load of the program runs it too.
+Such a line counts only when the definition has no other one. A load of the program runs the line that starts the definition too. So this line
+counts only for a method in one line, and for a method whose other lines are all in the call of a macro. The code that this macro makes can have
+only the line of the call.
 """
 function find_code_lines(definition::Definition)
-    lines, quoted_lines = Set{Int}(definition.line), Set{Int}()
-    function visit(x, is_quoted::Bool)
+    lines, quoted_lines, own_lines = Set{Int}(definition.line), Set{Int}(), Set{Int}()
+    function visit(x, is_quoted::Bool, is_body::Bool, is_in_macro::Bool)
         if x isa LineNumberNode && x.file !== nothing && normpath(string(x.file)) == definition.file
             push!(is_quoted ? quoted_lines : lines, x.line)
+            is_quoted || is_in_macro || x.line == definition.line || push!(own_lines, x.line)
         elseif x isa Expr
-            foreach(part -> visit(part, x.head === :quote || is_quoted && x.head !== :$), x.args)
+            is_in_macro |= is_body && x.head === :macrocall         # a macro such as `@inline` stands in front of the definition
+            foreach(part -> visit(part, x.head === :quote || is_quoted && x.head !== :$, is_body || x.head in (:function, :(=)), is_in_macro), x.args)
         end
         return nothing
     end
-    visit(definition.written, false)
+    visit(definition.written, false, false, false)
     behind = filter(>(definition.line), lines)
     isempty(behind) || definition.macro_name !== nothing || union!(lines, minimum(behind):find_last_line(definition.file, definition.line))
     issubset(lines, quoted_lines) || setdiff!(lines, quoted_lines)
-    return length(lines) > 1 ? delete!(lines, definition.line) : lines
+    return isempty(own_lines) || length(lines) == 1 ? lines : delete!(lines, definition.line)
 end
 
 """
