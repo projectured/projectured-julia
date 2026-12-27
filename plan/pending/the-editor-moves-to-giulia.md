@@ -2198,22 +2198,22 @@ Both columns count the methods, the structs and the constants in the same way. T
 | Methods of the binary | First way of the count | As a build |
 |---|---:|---:|
 | all | 31,799 | 31,803 |
-| can run | 28,560 (90 %) | 29,469 (93 %) |
-| call one that stops | 1,432 | 851 |
-| do not work: an error of Giulia | 739 | 422 |
+| can run | 28,560 (90 %) | 29,502 (93 %) |
+| call one that stops | 1,432 | 825 |
+| do not work: an error of Giulia | 739 | 415 |
 | do not work: the converter has no text | 1,068 | 1,061 |
 
-In the whole editor, 30,008 of 32,606 methods can run. "Can run" has the meaning of the first table: a call that selects at run time needs one method that can run.
+In the whole editor, 30,041 of 32,606 methods can run. "Can run" has the meaning of the first table: a call that selects at run time needs one method that can run.
 
 - **The first way counts too many errors.** There, a definition with an error stays in the program, and other definitions get false errors from it (fault 187 of Giulia). A build has no such error at its end.
-- **18 methods still stop by a false error in the build of today.** They work when a small group of methods gets its own text again on the program with 0 errors. The program with all 18 has 0 errors, and the table counts them as methods that can run. The converter does not find them itself yet.
+- **25 methods still stop by a false error in the build of today** ([fault 187](#three-points-for-the-whole-editor-in-giulia)). The program with their own texts has 0 errors, so the table counts them as methods that can run.
 - **322 methods are not in the program at all**, because their head has no text, such as `f(x::Expr)`. The table counts them as methods that do not work.
-- **The program does not need 152 of the 1,483 methods that do not work.** They build the code of a macro, and Julia calls them only when it expands the macro. The converter gives Giulia the expanded code. No definition that a start of the program reaches names one of them, and none of them ran in the gestures. 142 of them are in the kernel.
-  So 1,331 methods are left, 414 with an error of Giulia and 917 without a text.
+- **The program does not need 152 of the 1,476 methods that do not work.** They build the code of a macro, and Julia calls them only when it expands the macro. The converter gives Giulia the expanded code. No definition that a start of the program reaches names one of them, and none of them ran in the gestures. 142 of them are in the kernel.
+  So 1,324 methods are left, 407 with an error of Giulia and 917 without a text.
 
 | Package | Methods | Can run | Calls one that stops | Error of Giulia | No text | Can run |
 |---|---:|---:|---:|---:|---:|---:|
-| `ProjecturedPlatform` | 15,894 | 14,714 | 540 | 237 | 403 | 93 % |
+| `ProjecturedPlatform` | 15,894 | 14,746 | 514 | 231 | 403 | 93 % |
 | `ProjecturedKernel` | 2,342 | 2,010 | 40 | 37 | 255 | 86 % |
 | `ProjecturedRST` | 1,640 | 1,606 | 16 | 8 | 10 | 98 % |
 | `ProjecturedJulia` | 1,635 | 1,533 | 20 | 5 | 77 | 94 % |
@@ -2229,7 +2229,7 @@ In the whole editor, 30,008 of 32,606 methods can run. "Can run" has the meaning
 | `ProjecturedProcess` | 481 | 478 | 1 | 1 | 1 | 99 % |
 | `ProjecturedGraph` | 446 | 405 | 14 | 18 | 9 | 91 % |
 | `ProjecturedFSM` | 377 | 375 | 0 | 0 | 2 | 99 % |
-| `ProjecturedSDL` | 360 | 299 | 30 | 4 | 27 | 83 % |
+| `ProjecturedSDL` | 360 | 300 | 30 | 3 | 27 | 83 % |
 | `ProjecturedWorkflow` | 325 | 299 | 11 | 0 | 15 | 92 % |
 | `ProjecturedYAML` | 325 | 314 | 5 | 3 | 3 | 97 % |
 | `ProjecturedFormula` | 317 | 281 | 25 | 1 | 10 | 89 % |
@@ -2247,11 +2247,11 @@ In the whole editor, 30,008 of 32,606 methods can run. "Can run" has the meaning
 | `ProjecturedOllama` | 25 | 11 | 0 | 1 | 13 | 44 % |
 | `ProjecturedMCP` | 24 | 10 | 1 | 4 | 9 | 42 % |
 | `ProjecturedAnthropic` | 22 | 8 | 0 | 5 | 9 | 36 % |
-| **The binary** | 31,803 | 29,469 | 851 | 422 | 1,061 | 93 % |
+| **The binary** | 31,803 | 29,502 | 825 | 415 | 1,061 | 93 % |
 | Not in the binary | 803 | 539 | 38 | 26 | 200 | 67 % |
-| All | 32,606 | 30,008 | 889 | 448 | 1,261 | 92 % |
+| All | 32,606 | 30,041 | 863 | 441 | 1,261 | 92 % |
 
-**A start of the program reaches 124 methods that do not work,** of 2,733 that the record of Julia names for sure. The second count had 191. The gestures of the record reach 220 of 4,682, where the second count had 341.
+**A start of the program reaches 121 methods that do not work,** of 2,733 that the record of Julia names for sure. The second count had 191. The gestures of the record reach 217 of 4,682, where the second count had 341.
 
 **The causes of the methods of the binary that do not work.** A method can have more than one cause.
 
@@ -2266,12 +2266,12 @@ In the whole editor, 30,008 of 32,606 methods can run. "Can run" has the meaning
 | the packages for the agents | 76 | 64 |
 | small functions for texts and numbers | 70 | 50 |
 | a constant with a computed value | 68 | 63 |
-| a function of the library that does not take these types | 64 | 64 |
+| a function of the library that does not take these types | 61 | 61 |
 | a type that only the run knows, as a value or in braces | 59 | 34 |
 
 148 of the 287 methods with code as a value are in the files of the kernel that write macros, and 71 are in the domain of Julia. 57 methods with the type of a function have `::typeof(f)` in their head, and 56 of them are methods of `make_change`.
 
-**The plan of the language removes few of them.** 158 methods have only causes that this plan or a fault with a number covers, and 44 more have such a cause and another one. The other 1,278 have none, and at the start it is 101 of 124.
+**The plan of the language removes few of them.** 158 methods have only causes that this plan or a fault with a number covers, and 44 more have such a cause and another one. The other 1,271 have none, and at the start it is 98 of 121.
 
 ### The families of methods that stop the editor by the strict rule
 
@@ -2375,6 +2375,32 @@ return (steps[1:(end - 1)]...,)    # now: "`...` needs a tuple, …, the value g
 ```
 
 Without the second half of the condition, the function has no error. In the third count, 41 methods have this message. The first error is in `length(MarkdownParagraph)`, which `==(AbstractVector, CellVector)` reaches through `length(CellVector)`.
+
+**The proof of a repair: 25 methods of the whole editor have no error of their own.** The build as a program with 0 errors stops each of them because of a false error. I gave 257 refused methods their own text again on the program with 0 errors, first in small groups and then 239 of them alone. These 25 had no error. The other refused methods only miss a definition that is not there. The program with all 25 has 0 errors too.
+
+| File | Methods, each with its line |
+|---|---|
+| `backend/sdl/SdlBackend.jl` | `_print_image_canvas` (4862) |
+| `domain/sequencechart/SequenceChartGeometry.jl` | `tick_common_prefix` (301) |
+| `kernel/operation/Description.jl` | `_find_titled_reference` (100) |
+| `kernel/operation/Operations.jl` | `_find_cell_anchor` (466) |
+| `platform/arrangement/ArrangementProgram.jl` | `_find_arranged_path` (510) |
+| `platform/arrangement/Arranging.jl` | `_replace_picked_index` (254) |
+| `platform/assistant/ExternalAgentTurn.jl` | `_run_external_agent_turn!` (129) |
+| `platform/conversation/ConversationEditor.jl` | `_find_selection_prefix` (184) |
+| `platform/explorer/DashboardToWidget.jl` | `map_reference_forward` (331) |
+| `platform/filesystem/FileSystemChooserToWidget.jl` | `map_reference_backward` (101) |
+| `platform/filesystem/FileSystemToWidget.jl` | `_map_row_part_forward` (265), `_map_explorer_path_backward` (296), `map_reference_backward` (326) |
+| `platform/projection/higherorder/Viewing.jl` | `make_content_edit` (187), `_make_view_path` (312), `_make_plain_path` (336), `_find_caret_part_route` (347), `_make_printed_edit` (380) |
+| `platform/roster/RosterToGraphics.jl` | `_map_rows_forward` (525) |
+| `platform/task/TaskGroup.jl` | `_drive!` (500) |
+| `platform/widget/ObjectToWidget.jl` | `map_reference_forward` (286), `map_reference_backward` (303) |
+| `platform/widget/WidgetToGraphics.jl` | `_push_text_block!` (1341), `_measure_link_lines` (3123), `print_document` (7587) |
+
+**In 8 more methods the false error hides the question for a written result type.** Alone, each of them has the message "calls itself and has no written result type", for which the converter has a form. In the build they have another message, so the converter stops them. They are `_collect_rule_child_iomaps!`, `_own_inline_walk!`,
+`_decode_appearance_value`, `_map_content_into_view`, `_find_work_plan_step_path`, `_resolve_click`, `wrap_task_group_document` and `layout_graph`.
+
+**The converter can not find these methods well.** The test of each method alone needs 50 minutes for 239 methods. Groups of 30 methods need 8 minutes, but they miss 7 of the 25, because the true errors of a group give false errors to its other methods.
 
 ### The memory of the server over many questions (fault 200 of Giulia)
 
