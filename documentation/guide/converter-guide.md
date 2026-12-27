@@ -110,6 +110,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `repr(value; context = :limit => true)`, and the same for `sprint` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))` |
 | `join((describe(part) for part in parts), " + ")` | `join` of a list with the text `string(describe(part))` of each part, because `join` prints each value in this way. A rule whose values are texts fills the list with them. |
 | `only(part for part in parts if is_good(part))` | `only` of a list that a loop fills |
+| `first(part for part in parts if is_good(part))` | A loop that ends at the first value, as in Julia. Without a value, it throws the same `ArgumentError`. |
+| `collect_rows(name => size for (name, size) in rows)`, a rule as an argument of another function | A list that a loop fills. The function gets a list in place of the rule, so a function that counts on the lazy values of the rule is a fault of the converted text. The list has the type `Any` or the nearest type above its values when the inference of Julia knows no type. |
 | `nameof(value)`, where only the run knows whether `value` is a function or a type | `get_name_of(value)` of the support functions, with one method for a function and one for a type |
 | `hasmethod(f, Tuple{Val{kind}})`, where `kind` is a variable | `temporary_1 = Val(kind)`, and then `hasmethod(f, Tuple{typeof(temporary_1)})`. |
 | `hasmethod(f, Tuple{Type{typeof(value)}})` | `has_backend_output(typeof(value))`, an added function that the rules name for `f`. See [Questions for a method](#questions-for-a-method). |
@@ -131,12 +133,16 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `(::Type{Box{Int}})(size) = …` | `function Box{Int}(size)`. It is the same method in Julia. |
 | `all(f, items)`, `any(f, items)` and `count(f, items)` for a dictionary, a set or a pair | The same text. The support functions take each value that a `for` takes. |
 | a call of a function that computes a type from types | The type itself, when Julia knows it for this method. The rules name these functions in `type_functions`. |
+| `get_note_type(Note)(name, 1)`, the call of a type that a function gives | The type gets a variable, and the call has the form for [a type that only the run knows](#call-a-type-that-only-the-run-knows). |
+| a field with the type `Type{<:Shape}` | A field with the type `Type`, because Giulia has no limit there. A wrong type gives no error at the constructor. |
 | a call of a function that reads the methods of a function, such as `list_method_names(get_sign_text)` | The list that Julia gives, without the types of a package that the program does not have. The rules name these functions in `list_functions`. A call with a variable stays as it is. |
 | `const COLOR = make_color(1)`, a constant with a computed value | A function without an argument, and the call `COLOR()` for each use. See [Constants with a computed value](#constants-with-a-computed-value). |
 | `Dict{K,V}(key => value, …)` | The variables for the keys and the values, an empty dictionary, and an assignment such as `dictionary[key] = value` for each pair. |
 | `Dict{K,V}(pairs...)` | `Dict{K,V}(pairs)`. Giulia does not find a type parameter of the method in a call with `...`. |
 | `Dict(pairs...)` | `Dict(pairs)`, when the library of Giulia has a method for a tuple of pairs. |
 | `T[items; item]` | An empty list, and a call of `append_part!` for each part. |
+| `vcat(a, b, c, d, e)`, and a `vcat` that the checker of Giulia refuses | `join_two_lists(join_two_lists(a, b), c)` and so on, a support function. The list has the common type of the values of both lists, also for two types of pairs. |
+| `[items..., item]`, where `items` is a list of the program such as `ImmutableList` | `[collect(items)..., item]`, only after Giulia refused the method. |
 | `[a; b; c]` | `join_parts(Any[a, b, c])`, a support function. The list has the type of the first part, and a part of another type ends the run with an error. |
 | `Set(item.name for item in items)` | A loop that fills a list, and `Set(list)`. |
 | `pairs(options)` of a tuple with names, and `pairs(dictionary)` | The same call of a support function. The first one gives a list of the pairs, and the second one the dictionary itself. |
