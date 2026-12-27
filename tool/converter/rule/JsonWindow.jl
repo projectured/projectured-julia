@@ -17,13 +17,13 @@ using ProjecturedKernel.ClockModule: get_clock_time
 using ProjecturedKernel.DocumentModule: get_wrapped_document
 using ProjecturedKernel.EditorModule: Editor, build_editor, post_operation!, run_editor!, run_measured_frame!
 using ProjecturedKernel.EventModule: Event, MouseMove, WindowInput
-using ProjecturedKernel.FaultModule: FaultPolicy, make_fault_record, make_strict_fault_policy
+using ProjecturedKernel.FaultModule: FaultPolicy, get_fault_records, make_fault_record, make_strict_fault_policy
 using ProjecturedKernel.FeedModule: FeedModule, Feed
 using ProjecturedKernel.OperationModule: OperationModule, Operation
 using ProjecturedKernel.ReferenceModule: AFieldReferenceStep, ARangeReferenceStep, ReferenceStep, get_reference_steps
 using ProjecturedKernel.SelectionModule: get_stored_selection
 using ProjecturedPlatform.GraphicsModule: GraphicsModule
-using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources, _get_held_mouse_buttons, _has_queued_event
+using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources, _get_held_mouse_buttons, _has_queued_event, _set_x11_cursor_path!, _set_x11_locale_directory!
 using SimpleDirectMediaLayer.LibSDL2
 
 const EXAMPLE_FOLDER = joinpath(@__DIR__, "..", "..", "..", "example", "domain", "json")
@@ -50,6 +50,9 @@ After a fault, the editor writes its message and goes on. With arguments, the pr
 """
 function run_json_editor(arguments::Vector{String})
     isempty(arguments) || return print_json_windows(arguments)
+    # The SDL package does this at its load in Julia. An executable of Giulia loads no package.
+    _set_x11_locale_directory!()
+    _set_x11_cursor_path!()
     run_editor!(open_json_window(; fault_policy = FaultPolicy()))
     return 0
 end
@@ -325,7 +328,7 @@ include("JsonWindowEvents.jl")
 
 """
 Give each event from the number `first`, in steps of `step`, a window of its own. Each text has the event, the document, the caret and the number of the
-picture after it. When an event ends in a fault, the text has the fault and what the window has then. The texts go to `take_text` one by one.
+picture after it. The editor goes on after a fault, as for a person, and the text has the message of each fault. The texts go to `take_text` one by one.
 """
 function run_json_events(take_text, first::Int, step::Int)
     events = list_events()
@@ -336,20 +339,16 @@ function run_json_events(take_text, first::Int, step::Int)
 end
 
 function run_json_event(event::String)
-    editor = open_json_window()
+    editor = open_json_window(; fault_policy = FaultPolicy())
     run_input_frames!(editor, 0)
-    fault = ""
     held_buttons = 0
-    try
-        for (number, line) in enumerate(split(event, ';'))
-            push_input_line(editor, String(line))
-            held_buttons = get_held_buttons(String(line), held_buttons)
-            run_input_frames!(editor, number, held_buttons)
-        end
-    catch exception
-        fault = exception isa ErrorException ? string(" | ", exception.msg) : string(" | ", nameof(typeof(exception)))
+    for (number, line) in enumerate(split(event, ';'))
+        push_input_line(editor, String(line))
+        held_buttons = get_held_buttons(String(line), held_buttons)
+        run_input_frames!(editor, number, held_buttons)
     end
-    text = string(event, " | ", describe_window(editor), fault)
+    messages = [string(" | ", record.message) for record in get_fault_records(editor.faults)]
+    text = string(event, " | ", describe_window(editor), join(messages))
     quit_backend!(editor.backend)
     return text
 end
