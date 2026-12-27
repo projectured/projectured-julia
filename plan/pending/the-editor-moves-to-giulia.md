@@ -2290,6 +2290,38 @@ return (steps[1:(end - 1)]...,)    # now: "`...` needs a tuple, …, the value g
 
 Without the second half of the condition, the function has no error. In the third count, 41 methods have this message. The first error is in `length(MarkdownParagraph)`, which `==(AbstractVector, CellVector)` reaches through `length(CellVector)`.
 
+### The memory of the server over many questions (fault 200 of Giulia)
+
+**One server of Giulia reaches its limit of 4 GB after a few or up to 29 questions about the whole editor.** For the count as a build, the converter gives the whole program to one server many times. Each time, only a part of the definitions differs. At the limit, the answer is this message:
+
+```
+a fault in the server: the run used 4294967296 bytes of memory
+```
+
+This is the memory of the server in one run, measured after the question:
+
+| Question | Memory (MB) | What the question changed |
+|---:|---:|---|
+| 3 | 2,590 | |
+| 4 | 3,028 | |
+| 5 | 3,200 | |
+| 10 | 3,368 | |
+| 15 | 3,380 | |
+| 20 | 3,423 | |
+| 25 | 3,374 | |
+| 26 | 3,933 | the answer names 128 definitions that changed |
+| 27 | 4,090 | the answer names 495 |
+| 28 | 4,180 | the answer names 289 |
+| 29 | the message above | |
+
+- **The memory does not grow by the same amount with each question.** It stays between 3,200 and 3,450 MB for 20 questions. Then a question that changes many definitions adds up to 560 MB, and the memory does not go down after it.
+- **At least 1.2 GB of it is memory of the process and not of the program.** A new start of the server on the same store went from 4,178 to 2,951 MB. After it, 13 more questions needed 3,041 to 3,262 MB.
+- **A program with fewer errors can need more memory.** One run started from the forms of the run before, so its program had only 51 errors. The first question alone needed 4,160 MB, and the fourth ended with the message. My explanation, which I did not measure, is that Giulia checks more of such a program.
+- **The store can already hold the edit when the message comes.** The number of the program was then one higher than the last answer said, and the same `set --from` with the old number gave `conflicts`. A client must ask `branches` for the number before it asks again.
+- A small program does not show the fault: the JSON editor needed 259 MB at question 4 and 312 MB at question 8.
+
+The count works around the fault with a new start of the server on the same store when its memory is near the limit. The forms that Giulia already asked for stay in a file, so the next run starts from them.
+
 ### The limits of this count
 
 - **Each count can be too low.** A method with an error can have more errors behind it that Giulia does not show yet.
