@@ -256,6 +256,7 @@ const test_platform = TestSuite("ProjecturedPlatform", [
     test_window_input_unwrapping,
     test_versioning_to_any,
     test_text_file,
+    test_marker_parser,
     test_marker_language,
     test_pred_file,
     test_file_format,
@@ -522,7 +523,7 @@ export test_collection, test_table_interface, test_mouse_target_field, test_mous
 export test_switching, test_window_input_unwrapping, test_empty_nesting
 export test_versioning_to_any
 export test_held_memory
-export test_text_file, test_marker_language, test_pred_file, test_file_format
+export test_text_file, test_marker_parser, test_marker_language, test_pred_file, test_file_format
 export _text_leaf_length, _walk_document, collect_position_selections, collect_tree_selections
 export find_iomap_of_type, collect_unwired_output_documents, test_output_path_check
 export test_point_reference

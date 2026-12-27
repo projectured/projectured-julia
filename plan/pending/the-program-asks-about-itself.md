@@ -174,7 +174,9 @@ It takes some texts that `Meta.parse` refuses:
 
 **The comparison** (2026-12-27, 26 s) has the 10 files of the repository, about 40,000 random calls, 40,000 broken ones, and all short numbers, strings, characters, operators and tagged texts of a small alphabet: no text has another value.
 
-**One fault of the code before goes away.** `(;)` is the empty mapping of names to values. The code before read it as the empty tuple `()`.
+**One fault of the code before goes away.** `(;)` is the empty mapping of names to values. The code before read it as the empty tuple `()`. The editor writes this form: a table of records with an empty record is saved as `RecordTable("Ledger", columns = ["number"], records = [(number = 1,), (;)])`, and `main` reads the second record as `()`.
+
+**The time of one parse** is 2.4 to 4.1 times shorter than with `Meta.parse`: 5.9 to 43.7 µs for the five files of the workload, which have 400 to 1,807 bytes. This is the text to the tree only, without the check of the shape that the code before also needed.
 
 **The canonical text of a marker** has the positions first and then the keywords. The code before kept the order of the text.
 
