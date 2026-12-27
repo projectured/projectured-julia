@@ -1,6 +1,6 @@
 # A person gets the JSON editor in one folder
 
-> **Status (2026-12-26): step 1 is on `main`. Step 3 is on the branch `json-editor-package`; it lands after step 2 is on `main` of Giulia and the pin of the converter moved to it. Step 4 is open.** The user ordered this plan on 2026-12-26 at 15:23: "Make the small plan for an executable with it's dependencies then."
+> **Status (2026-12-27): steps 1, 2 and 3 are complete. Step 4 is open.** The user ordered this plan on 2026-12-26 at 15:23: "Make the small plan for an executable with it's dependencies then."
 > The user decided six decisions of section 4 on the same day:
 >
 > - at 17:31, decisions 1 and 2, with the words "I agree with the design decisions with your recommendations"
@@ -31,14 +31,14 @@ A window opens with the JSON example. The person edits it with the keys and the 
 
 | In the folder | What it holds | Size |
 |---|---|---:|
-| `bin/json-editor` | the executable of Giulia | 12.3 MB |
+| `bin/json-editor` | the executable of Giulia | 12.5 MB |
 | `lib/` | SDL2, SDL2_ttf and the 14 files that they need, without the names for a debugger | 8.4 MB |
 | `share/X11/locale/` | the tables of the languages that libX11 reads | 1.1 MB |
 | `share/projectured/font/` | the fonts of the editor | 14.3 MB |
 | `share/licenses/` | the licence text of each part | 0.2 MB |
-| **together** | | **36 MB** |
+| **together** | | **37 MB** |
 
-The sizes are those of the folder that the command made on 2026-12-26, as the sum of the bytes of its files. For comparison, the folder of the same editor in Julia has 316 MB *without* SDL and the fonts, or 177 MB without the compiler of Julia.
+The sizes are those of the folder that the command made on 2026-12-27 with Giulia 19dfe50c1, as the sum of the bytes of its files. For comparison, the folder of the same editor in Julia has 316 MB *without* SDL and the fonts, or 177 MB without the compiler of Julia.
 
 ## 3. What the parts need
 
@@ -85,8 +85,8 @@ Decision 4 of the Giulia plan "a program becomes an executable" stays: an execut
   - While no input comes, the program in Giulia uses 2.2 % of one processor, and the editor in Julia 2.3 %, in a rough measure of 20 s. The first text of this plan asked for less than 1 %. This is not possible while the editor draws 30 pictures in a second (section 6).
   - The full test passes with the pinned Giulia 1633555c4: the four tests, the sessions, the start, all 4,052 events and all 1,000 inputs. The check without the fonts of the checkout ran by hand, because `bwrap` does not work inside `julia-worktree run`.
   - The list of the methods that run has 64 more methods: 4,460 in place of 4,396 lines.
-- [ ] **Step 2: one option in Giulia.** The run process of the executables gets the folder `../lib`. *Check:* a test builds a program with a small library in C and puts it into `lib`. The program finds it, also after a move of the whole folder,
-  and finds the library of the system when `lib` is empty. *This step is a land in the Giulia repository.* Built on 2026-12-26 on the branch `libraries-beside-executable` of Giulia, not landed: the size of an executable is the same, and its start needs 1.1 % more instructions. The folder `lib` comes before `LD_LIBRARY_PATH`.
+- [x] **Step 2: one option in Giulia.** The run process of the executables gets the folder `../lib`. *Check:* a test builds a program with a small library in C and puts it into `lib`. The program finds it, also after a move of the whole folder,
+  and finds the library of the system when `lib` is empty. *This step is a land in the Giulia repository.* It is on `main` of Giulia since 2026-12-26 (b375e5c95): the size of an executable is the same, and its start needs 1.1 % more instructions. The folder `lib` comes before `LD_LIBRARY_PATH`.
 - [x] **Step 3: the folder and the archive.** One command builds the folder of section 2. It reads the needed names from the files, copies each one, removes the names for a debugger, and copies the fonts, the tables of X11 and the licence texts.
   It stops with an error when a needed file or a licence text is missing. Before the first call of SDL, the program sets `XLOCALEDIR` and `XCURSOR_PATH` when they are not set, as the SDL package does in Julia. Without the second one, the pointer has a wrong size. *Check:* a container that has only the C library and the folder runs all 4,052 keys and clicks, and the lines are equal
   to Julia. The test at GitHub makes the same check.
@@ -97,14 +97,14 @@ Decision 4 of the Giulia plan "a program becomes an executable" stays: an execut
   - `XLOCALEDIR` and `XCURSOR_PATH` have the same values as in Julia, and a value of the user stays. The check of the title and of the pointer needs a real X11 screen, so it belongs to step 4.
   - Decisions of the assistant: `bwrap` makes the system, not a container, because it needs no image. The executable is for each x86-64 processor and has no names for a debugger. `libz` has its licence text in `asset/licence/`, because Julia ships this library without a text in its package files.
   - The test at GitHub is red when it can not make the system with only the C library, so it leaves nothing out in silence. The daily run also has the picture tests now, which it did not have before: their count was old since the window takes letters that are not ASCII, and no run showed it.
-  - The pin 1633555c4 does not know the folder `lib`. So the tests of this step can not pass with it.
+  - The tests of this step need the fixed commit 19dfe50c1 of Giulia or a newer one. The one before it, 1633555c4, does not know the folder `lib`.
 
   *A fault on the desktop of the user, 2026-12-26 at about 20:30, and its repair:*
   - **What happened:** the program ended at the start with the message "the list of the methods that run does not have ProjecturedSDL.SdlModule._get_x11_window_id". The list of the methods came only from runs with the driver `dummy`, which opens no window of X11.
     The proof in the bare system used `dummy` too, so it did not show the fault.
   - **The list now:** the methods that the tests run, and each method of the modules that the part names in `whole_modules`: the kernel, the SDL backend, the JSON domain, and the nine modules of the platform on the way of a JSON document to the window.
     A method that the platform adds to a function of the kernel stays too, because a person reaches it, such as what an operation does.
-    The executable has 12.3 MB in place of 8.9 MB. A method outside of the list still stops, with a message. 85 methods that Giulia does not accept stop too.
+    The executable had 12.3 MB after this repair, in place of 8.9 MB. A method outside of the list still stops, with a message. 85 methods that Giulia does not accept stop too.
   - **Each method that Giulia accepts, without a list,** is the goal and not possible now. The program then has 18,654 definitions in place of 7,725, and one question to the server of Giulia stops at its limit of 4,294,967,296 bytes.
     The next smaller step is the list plus each method of the platform that a wrapper of this window can reach.
   - **A second gap, found with real keys in the program of the full test:** Control+A, Delete, the text `0./` and Escape gave a fault, because `_insert_gesture_binding` was not in the list. No event has these keys one after the other.
@@ -117,7 +117,7 @@ Decision 4 of the Giulia plan "a program becomes an executable" stays: an execut
   - **The new check:** the sessions run in Julia and in Giulia in an X server without a screen (`xvfb`), in memory, with the graphics driver, and with a scale of 2. The first session has three equal faults, and a method that only stops in Giulia.
   - **The program of this repair in the system with only the library of C:** by hand on 2026-12-27, the sessions, all 1,000 inputs and all 4,052 events are equal to those of the same program outside of it. The test itself leaves this system out here, because `bwrap` does not work
     inside `julia-worktree run`. So the first green run at GitHub is the first one that tests it.
-  - **The full test passes with two builds of Giulia:** b375e5c95, and 19dfe50c1, which is the next pin.
+  - **The full test passes with two builds of Giulia:** b375e5c95, and the fixed commit 19dfe50c1.
   - `xrandr` stays out: the program asks SDL for the monitors. When SDL shows several monitors as one, a menu can open on another one.
 
   *A known limit: what can still end the window.* The policy for the faults takes each exception, but not these ends, because no `catch` in Giulia takes them:
@@ -128,10 +128,12 @@ Decision 4 of the Giulia plan "a program becomes an executable" stays: an execut
   - 4,200 random keys in six windows reached none of them on 2026-12-26.
 
   *Two faults that the editor in Julia has too,* so they are faults of ProjecturEd and not of this program:
-  - **Old lines stay in the window** after a new value replaces the whole document, for example after Control+A and `1`. The branch `old-lines-leave-window` has the repair.
+  - **Old lines stay in the window** after a new value replaces the whole document, for example after Control+A and `1`. The partial paint of the SDL backend has a repair since 2026-12-27, and the folder has it too. So the number of the fourth session changed from 23360385 to 360475911: its picture has no old lines now.
   - **Control+A in an empty number** gives a message with `SelectionMismatchException`, and the editor goes on. An example of the keys: Control+A, `8`, Backspace, Control+A. It has no repair yet.
 - [ ] **Step 4: a real window.** The test at GitHub presses real keys and buttons in a virtual X11 screen, and compares the title, the pointer and the picture with those of Julia. While no input comes, the program uses not more of a processor than the editor in Julia. The report gives both numbers.
-  Then the user starts the archive on a real desktop. *This last part needs the word of the user.*
+  Then the user starts the archive on a real desktop.
+
+  *The user did this last part on 2026-12-27* and wrote: "I tested the JSON editor with the live window and it works! Yay!" The test at GitHub and the numbers without input are open.
 
   *A trial by hand on 2026-12-26,* with the program of step 3 in `xvfb`: real keys, clicks, the wheel, a move, a new size and the close work, and six pictures are equal to those of Julia, in memory and with a scale of 2. Only the caret, which blinks, differs in two of them, by 48 and 32 points. About 230 more keys and clicks gave no fault. 4,200 random keys in six windows gave one message, the one of Control+A in an empty number.
 
