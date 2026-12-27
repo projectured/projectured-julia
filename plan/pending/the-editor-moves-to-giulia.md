@@ -2548,7 +2548,7 @@ abstract type.
 **The tests of these forms.** At 3ca63f215, the part `forms` of the sample passes in Giulia 046972585 with 69 of 69 test sets, and the short tests
 have no failure. The forms answer the first message of about 53 of the 177 methods. Giulia 046972585 frees about 9 more.
 
-**Three faults that only the run shows.** I compared the problems of the third platform run with the forms and the replacements on 2026-12-27:
+**Four faults that only the run shows.** I compared the problems of the third platform run with the forms and the replacements on 2026-12-27:
 
 - [x] **A tuple with names at a place of an open list**, `appearance.themes[type] = (theme = theme, scaled = scaled)`. The form for a tuple did not know the message
   for a tuple with names. This is `set_theme!`, which stopped 230 test sets. The replacement for it was only in the rules of the application.
@@ -2556,6 +2556,10 @@ have no failure. The forms answer the first message of about 53 of the 177 metho
   `copy_fields_by_kind` now counts the declared types of the document. 10 test sets stopped there.
 - [x] **`String.(values)` for an empty list** gave a `Vector{Nothing}`, and `BuildCommandTask` needs a `Vector{String}`. 9 test sets stopped there. The
   function or the type now says the type of the list. Julia gives a `Vector{Any}` when it does not know the types of the values, so the types differ in this case.
+- [x] **The call of a type parameter**, `get_file_format(::File{F}) where {F} = F()`. Giulia takes `F()` only when it knows `F` before the run. 23 test sets
+  stopped there. The code now tests the type and calls `make_from_values`. This form also reaches `make_insertion_document` and
+  `insert_document_operation`, and the replacement of `get_file_format` in the rules of the application is not necessary. `_make_limit` calls a type
+  of a number, so it keeps its replacement.
 
 **What waits for the library or the language of Giulia**, by the first message of each method. The coordinator brings this list to the user:
 
