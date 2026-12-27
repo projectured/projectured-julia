@@ -6,7 +6,7 @@
 # - <giulia>: the file `giulia` in the root folder of a checkout of Giulia, after its build
 # - <folder>: gets the folder and the archive with the name of the program. An older folder with this name there goes away.
 #
-# The whole editor needs about 90 minutes and 14 GB. The script runs no test of the program.
+# The whole editor needs about 90 minutes and 16 GB: the largest memory is that of the server while it answers the questions. The script runs no test of the program.
 
 include(joinpath(@__DIR__, "LibraryFolders.jl"))
 include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
