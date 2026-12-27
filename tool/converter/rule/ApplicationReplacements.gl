@@ -764,3 +764,41 @@ function compute_insertion_candidates(root::Type; types = nothing)::Vector{Type}
     root === SequenceChartDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedSequenceChart.SequenceChartModule.SequenceChartDocument)
     error(string("compute_insertion_candidates: the program has no list for ", root))
 end
+
+# replaces ProjecturedPlatform.ConversationModule._evaluate_form_code(set, editor, text, by_expression, expression, describe_value) hash 0000000000000000
+# The program has no compiler for the code that a person writes. The result of a form says so.
+function _evaluate_form_code(set, editor, text, by_expression, expression, describe_value)
+    return EvaluationResult("This part is not available yet: this program can not run code.", nothing, nothing)
+end
+
+# replaces ProjecturedPlatform.ConversationModule._release_evaluation_editor!(session::_EvaluatorSession) hash 0000000000000000
+# No form runs its code, so the session has no namespace.
+function _release_evaluation_editor!(session::_EvaluatorSession)
+    return nothing
+end
+
+# replaces ProjecturedPlatform.ConversationModule._ends_with_semicolon(code::AbstractString) hash 0000000000000000
+# Giulia has no reader of the syntax of Julia. The result says only that no code runs, so a comment at the end does not count.
+function _ends_with_semicolon(code::AbstractString)
+    return endswith(rstrip(code), ";")
+end
+
+# replaces ProjecturedKernel.OperationModule.evaluate_operation(editor, operation::ComputeFormulasOperation) hash 0000000000000000
+# The program has no compiler for the code of a formula. The value of each formula says so, and no task computes it.
+function evaluate_operation(editor, operation::ComputeFormulasOperation)
+    env = operation.environment
+    for formula in _order_formulas(env, operation.formulas)
+        key = compute_formula_key(formula, env)
+        if formula.result_key != key
+            evaluate_operation(editor, ReplaceFormulaResultOperation(formula, env, FormulaError("This part is not available yet: this program can not compute formulas."), key))
+        end
+    end
+    return nothing
+end
+
+# replaces ProjecturedFormula.FormulaModule.wire_result!(formula::FormulaFormula, env::FormulaEnvironment) hash 0000000000000000
+# The program has no compiler for the code of a formula.
+function wire_result!(formula::FormulaFormula, env::FormulaEnvironment)
+    set_cell_computation!(getfield(formula, :current_value), (() -> FormulaError("This part is not available yet: this program can not compute formulas.")))
+    return formula
+end

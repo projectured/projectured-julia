@@ -1,9 +1,11 @@
 # ProjecturEd is an executable of Giulia
 
-> **Status (2026-12-27): the owner agreed to this way. Step 1 is done, and step 2 is near its end.** The words of the owner on 2026-12-27:
+> **Status (2026-12-27): the owner agreed to this way. Step 1 is done. Step 2 needs only its last proof, a complete trial without a correction by hand. Step 3 runs.** The words of the owner on 2026-12-27:
 >
 > - at 01:31: "Don't develop the json editor any further. Our goal from now on is the projectured binary executable porting."
 > - at 01:48: "yes to both", for this way with the lists that the converter writes, and for the start on a branch without a land
+> - at 09:28: "yes to all questions, including the lands and the push", for decisions 7 and 8
+> - at 10:16: "yes to both, typeof(f) in Giulia and the three messages", for decision 9
 >
 > Section 4 says which decision comes from the owner and which one is a proposal of the assistant.
 
@@ -67,6 +69,7 @@ The C libraries are the same 16 files as those of the JSON editor.
 | 6 | The gestures of `warm_application` are the proof. The Julia build runs them already, so both languages run the same list. | proposal of the assistant |
 | 7 | The start computes `RADIX_PALETTE`, `TAILWIND_PALETTE`, `SOLARIZED_PALETTE`, `OKLCH_PALETTE` and `_IMAGE_SIZE_SOURCE` one time. This list is only a way until the branch `computed-constants` of Giulia is on its `main` and in the fixed commit of the converter. Another constant needs a new word of the owner. | the owner, 2026-12-27 |
 | 8 | The first program has no text and no names of functions for the assistant. | the owner, 2026-12-27 |
+| 9 | Three parts of the first program give a message such as "this part is not available yet": the memory report, formulas, and code that a person runs. All other parts work without them. Another part with a message needs a new word of the owner. | the owner, 2026-12-27 |
 
 **Rejected:**
 
@@ -238,7 +241,7 @@ No gesture depends on the speed of the computer. The driver of the workload wait
 
 Three things stand beside the general converter. They stay apart, because each one goes away in another way.
 
-**1. Rules of the converter.** The base is 8c90976a5. Three newer commits of the converter are in the branch, because the trial needs a rule of each one:
+**1. Rules of the converter.** The base is 8c90976a5. Four newer commits of the converter are in the branch, because the trial needs a rule of each one:
 
 | Commit | The rule that the trial needs | Without it |
 |---|---|---|
@@ -252,6 +255,8 @@ Three things stand beside the general converter. They stay apart, because each o
 | 339986616 | `find_type(x)(a, b)`, a call of a type that only the run knows, with fewer values than fields | the start stops at `File{F}(name, content)` |
 | 339986616 | a local function with the name `value` stays a function | the first text of a page stops |
 | 339986616 | `list...` for a list of the program in a field | two pages of the appearance stop |
+| faea41d5f | the number of the rounds with Giulia has no fixed limit | the first trial with 18 packages needed more than 20 rounds, and then a correct method that waited got a body that stops |
+| faea41d5f | `eltype`, `only` and `eachindex` for a list of the program | one path of the formats stops for each |
 
 **2. Replacements for Giulia.** [ApplicationReplacements.gl](../../tool/converter/rule/ApplicationReplacements.gl) has 49. Each one has its reason above its text. The groups:
 
@@ -293,3 +298,47 @@ Three things stand beside the general converter. They stay apart, because each o
 | `keys` of a tuple with names that has a part of the type `Any` | a replacement | 199 |
 | a type as the default value of a keyword that is a function | the source has a closure | |
 | a type as a value, for the types of the files and for `ObjectToSyntax` | replacements | step 4.4 and 4.5 of the plan of Giulia about calls |
+
+## 11. The facts of step 3
+
+**The program has 18 packages now:** the kernel, the platform, SDL, and 15 domains (JSON, YAML, XML, Markdown, RST, SQL, book, math, graph, chart, sequence chart, Mermaid, workflow, formula, research). The converter also loads the package of the Julia domain, because the platform names its file format. The four other domains of the binary (pivot, FSM, process, git) come after the first formats.
+
+### The tests
+
+- **13 files have a test each** in [ApplicationWindowTest.jl](../../tool/converter/rule/ApplicationWindowTest.jl): text, YAML, XML, Markdown, RST, SQL, math, Mermaid, book, chart, graph, workflow and research. JSON has the gesture "edit a.json". The steps open the file, type a key, save, undo, open a new tab, look for a kind of document, and close the tab. The number of a test stands for the picture after each step and for the saved file.
+- **The numbers of the 27 gestures changed,** because the lists of the Help and of the kinds have more rows with all domains.
+- **Two tests give a value in Julia and a message in the program** (decision 9): "run code" types `1+1` into an evaluator, and `compute_example_formula` lets the editor compute a formula. The program must not record a fault in them.
+- **The memory report has no page in the editor.** Only code that a person or the assistant runs can reach it. So the message for code covers it.
+- **A formula sheet with a formula** can come only from a `.pred` file or from code. So its test calls the editor directly until the reader of `.pred` files works.
+
+### The first complete trial with 18 packages
+
+2026-12-27, 10:02 to 10:22, converter 339986616, Giulia f54642e4d (a trial version with a limit of 8 GB for the server; the land of it waits).
+
+| What | Value |
+|---|---|
+| methods in the list | 7,815, against 6,341 with 4 packages |
+| definitions | 21,753; no failure of the converter |
+| accepted / refused / unknown | 21,607 / 66 / 12 |
+| methods that only stop | 75 |
+| largest process of Giulia | 3.37 GB, below the 4 GB of one question |
+| time | 378 s for the conversion with the list, 854 s for the answers, 126 s for the store, 249 s for the tests |
+| tests | 41 of 41 pass in Julia; none passes in Giulia |
+
+**All 41 tests stopped at one place.** The start page is a Markdown text. The reader of Markdown uses regular expressions, so it stopped. The editor caught this error and showed the text without a style, with a method that was not in the list. Three results:
+
+- [LinePatterns.jl](../../tool/converter/rule/LinePatterns.jl) has a small function in the place of each of the 17 patterns of the text formats, and [FormatReplacements.gl](../../tool/converter/rule/FormatReplacements.gl) calls them. 200,000 random lines for each pattern gave the captures of Julia. One pattern differs for a label of only spaces, which its reader never gives. The engine for regular expressions of Giulia takes both files away when it comes.
+- The run that makes the list also uses the path of an error, because an error of one page must not stop the window. A test makes one part fail and looks at the rest of the window.
+- The start uses more of the program with all domains than with JSON alone, so a trial with few packages does not prove the start.
+
+### The methods that only stop
+
+| Group | Count | Who gets it |
+|---|---|---|
+| the reader and the printer of `.pred` files: names of types, `Expr`, `Meta.parse` | 12 | the converter writes a table of the names; "Giulia cells test" writes the reader |
+| regular expressions | 14 | done, with LinePatterns.jl |
+| a symbol such as `:in`, which stopped the reader of math | 6 | the converter |
+| a tuple or a pair with an open part into a list with an exact type: graph, chart, sequence chart, research, XML | 15 | the converter |
+| functions of the library: `sin`, `cos`, `pi`, `hypot`, `eps`, `floatmin`, `copyto!`, `splice!`, `empty`, `show_default`, `CapturedException` | 11 | the library of Giulia; replacements for the three of the sequence chart until then |
+| dates and `strftime`: chart, workflow, research | 9 | open; the library of Giulia has no dates |
+| other: `CellMatrix`, the terminal, the folder monitor, questions about modules | 8 | small replacements when a gesture reaches them |

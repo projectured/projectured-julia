@@ -13,15 +13,18 @@ using ProjecturedKernel.CellModule: AbstractCell
 using ProjecturedKernel.EditorModule: Editor, run_measured_frame!
 using ProjecturedKernel.EventModule: Event
 using ProjecturedKernel.FaultModule: get_fault_records
+using ProjecturedKernel.OperationModule: evaluate_operation
 using ProjecturedPlatform.ApplicationModule: DrawnText, WorkloadClick, WorkloadKey, WorkloadStep, WorkloadTyping, _is_window_busy, _make_application_editor,
     _make_file_edit_steps, _make_file_open_steps, _make_tool_target, find_workload_inputs, make_application_settings
 using ProjecturedPlatform.DisplayModule: WorkloadBackend, make_workload_file, send_workload_inputs!
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsLine, GraphicsPointerShape, GraphicsRect, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
 using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure
 using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources
 using SimpleDirectMediaLayer.LibSDL2
 using ProjecturedBook.BookModule: BookDocument
 using ProjecturedChart.ChartModule: Chart
+using ProjecturedFormula.FormulaModule: ComputeFormulasOperation, FormulaEnvironment, FormulaFormula
 using ProjecturedGraph.GraphModule: GraphGraph
 using ProjecturedResearch.ResearchModule: ResearchQuestion
 using ProjecturedWorkflow.WorkflowModule: WorkflowStep
@@ -150,6 +153,7 @@ function get_gesture_steps(name::String)
     startswith(name, "menu ") && return get_menu_steps("View", String(name[6:end]))
     name == "edit a.json" && return WorkloadStep[_make_file_open_steps("a.json", "one")..., _make_file_edit_steps("one")...]
     name == "name a buffer" && return WorkloadStep[WorkloadKey(:t; ctrl = true), WorkloadTyping("evaluator"), WorkloadKey(:return)]
+    name == "run code" && return WorkloadStep[WorkloadKey(:t; ctrl = true), WorkloadTyping("evaluator"), WorkloadKey(:return), WorkloadTyping("1+1"), WorkloadKey(:return)]
     name == "type in the palette" && return WorkloadStep[WorkloadKey(:p; ctrl = true, shift = true), WorkloadTyping("ab"), WorkloadKey(:escape)]
     name == "close with a key" && return WorkloadStep[WorkloadKey(:w; ctrl = true)]
     return get_tool_steps(name)
@@ -275,6 +279,19 @@ function compute_text_number(texts::Vector{String})
         total = (total * 31 + Int(letter)) % 1000000007
     end
     return total
+end
+
+"Whether the texts of the gesture `run code` have no fault, and have the value of the code `1+1` or the message that the program can not run code."
+has_code_answer(texts::Vector{String}) = !any(startswith("fault "), texts) &&
+    any(text -> endswith(text, " 2") || endswith(text, "This part is not available yet: this program can not run code."), texts)
+
+"The value of a formula with the code `2` as a text, after the editor computed it. A program that can not compute formulas gives a message."
+function compute_example_formula()
+    editor = open_application_window(write_example_folder())
+    formula = FormulaFormula("a", PrimitiveNumber(2))
+    evaluate_operation(editor, ComputeFormulasOperation(FormulaEnvironment([formula])))
+    quit_backend!(editor.backend)
+    return string(formula.result)
 end
 
 "The start of the program. It writes the texts of the window after its start, one on each line."

@@ -37,6 +37,10 @@ test_gesture_name_a_buffer() = @test ApplicationWindow.compute_text_number(Appli
 test_gesture_type_in_the_palette() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture("type in the palette")) == 96345419
 test_gesture_close_with_a_key() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture("close with a key")) == 170917531
 
+# The two parts that the program does not have yet. In Julia they give a value, and in the program they give a message.
+test_gesture_run_code() = @test ApplicationWindow.has_code_answer(ApplicationWindow.run_gesture("run code"))
+test_example_formula() = @test ApplicationWindow.compute_example_formula() in ("2", "This part is not available yet: this program can not compute formulas.")
+
 # One test for the file of each format. Its number also stands for the saved file.
 test_file_text() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_file_gesture("text")) == 733893005
 test_file_yaml() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_file_gesture("YAML")) == 83567653

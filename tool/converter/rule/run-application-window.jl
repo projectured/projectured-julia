@@ -12,6 +12,8 @@ println("the number of the start: ", ApplicationWindow.compute_text_number(Appli
 for name in ApplicationWindow.GESTURE_NAMES
     println("the number of the gesture ", name, ": ", ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture(name)))
 end
+println("the answer to code: ", ApplicationWindow.has_code_answer(ApplicationWindow.run_gesture("run code")))
+println("the value of a formula: ", ApplicationWindow.compute_example_formula())
 for format in ApplicationWindow.FILE_FORMATS
     println("the number of the file ", format, ": ", ApplicationWindow.compute_text_number(ApplicationWindow.run_file_gesture(format)))
 end
