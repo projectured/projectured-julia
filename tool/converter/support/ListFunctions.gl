@@ -337,16 +337,25 @@ function make_number_list(first::Int, last::Int)::Vector{Int}
     return items
 end
 
-# One part of `T[a; b]`: a list gives its items, and each other value is one item.
+# One part of `T[a; b]`: a list gives its items, and each other value is one item. As in Julia, each item becomes a `T`, such as a
+# `Pair{Type,Any}` from a pair with other types.
 function append_part!(items::Vector{T}, part::Vector{S})::Nothing where {T, S}
     for item in part
-        push!(items, item)
+        if item isa T
+            push!(items, item)
+        else
+            push!(items, convert_value(T, item))
+        end
     end
     return nothing
 end
 
 function append_part!(items::Vector{T}, part::S)::Nothing where {T, S}
-    push!(items, part)
+    if part isa T
+        push!(items, part)
+    else
+        push!(items, convert_value(T, part))
+    end
     return nothing
 end
 

@@ -606,6 +606,7 @@ function visit_all(boxes::Vector{Box})
 end
 
 join_lists(first_items::Vector{Int}, item::Int) = Int[first_items; item; [8, 9]]
+join_kinds(kinds, label) = Pair{Type, Any}[kinds; Label => label; [Box => label.text]]
 
 "`getindex` as a function reads each place, and as a call it is an index."
 Base.getindex(slot::Slot) = (push!(slot.letters, "r"); length(slot.letters))
