@@ -525,6 +525,29 @@ function list_tuple_places(items::T) where {T}
     return eachindex(items)
 end
 
+# The places of a list, and the places of a text, where each character starts.
+function list_places(text::S)::Vector{Int} where {S<:AbstractString}
+    places = Int[]
+    place = 1
+    while place <= ncodeunits(text)
+        push!(places, place)
+        place = nextind(text, place)
+    end
+    return places
+end
+
+function list_places(items::T)::OneTo{Int} where {T<:AbstractVector}
+    return OneTo(length(items))
+end
+
+# The places of two lists, which must have the same length.
+function list_shared_places(items::S, others::T)::OneTo{Int} where {S<:AbstractVector, T<:AbstractVector}
+    if length(items) != length(others)
+        throw(DimensionMismatch("the two lists have $(length(items)) and $(length(others)) values"))
+    end
+    return OneTo(length(items))
+end
+
 # `Iterators.flatten(lists)` and `Iterators.take(items, count)`. In Julia, both find a value when the loop asks for it.
 function join_lists(lists)::Any
     joined = Any[]

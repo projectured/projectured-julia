@@ -1087,6 +1087,19 @@ end
 
 make_filled(kind::Type, type::Type, value) = kind{type}(value)
 
+"The type without its parameters, and the names of the types above it."
+function describe_types_above(type::Type)
+    body = Base.unwrap_unionall(type)
+    body isa DataType || return "a union"
+    names = String[string(nameof(body.name.wrapper))]
+    above = supertype(body)
+    while above isa DataType && above !== Any
+        push!(names, string(nameof(above)))
+        above = supertype(above)
+    end
+    return join(names, " < ")
+end
+
 "An expression gives the type of the new record."
 renew_record(record::Record, text, size) = typeof(record)(text, size)
 rebuild_record(record::Record, values) = Base.typename(typeof(record)).wrapper(values...)
@@ -1126,6 +1139,11 @@ OpenTicket(seat; price = "free") = OpenTicket(price, seat)
 "The type or the function of the program with this name, or a text when the name has no value."
 find_paper_type(name::Symbol) = name === :Letter ? "two papers have the name Letter" : getglobal(@__MODULE__, name)
 make_paper(name::Symbol, values::Vector{Any}, names::Vector{Pair{Symbol, Any}}) = find_paper_type(name)(values...; names...)
+"Calls with names that only the run knows: of a type of the run, of a type of the program, and of a function."
+make_wide_paper(type::Type{<:Paper}, title, names) = type(title; width = 30, names...)
+make_red_sheet(title, names) = Sheet(title; color = :red, names...)
+write_other_sides(table) = write_sides(; middle = 0, table...)
+write_one_side(name::Symbol, side) = write_sides(; left = 1, right = 2, middle = 3, (name => side,)...)
 fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)
 
 make_new_value(::Type{T}) where {T} = T()
@@ -1423,6 +1441,29 @@ function has_same_letters(text::AbstractString, other::AbstractString)
     end
     return true
 end
+"The smallest step between two lists, and the places of a text and of two lists with one length."
+find_smallest_step(items, others) = minimum(other - item for (item, other) in zip(items, others))
+list_letter_places(text::String) = [place for place in eachindex(text) if text[place] != ' ']
+function add_shared_products(items::Vector{Float32}, others::Vector{Float32})
+    total = 0.0f0
+    @inbounds @simd for place in eachindex(items, others)
+        total += items[place] * others[place]
+    end
+    return total
+end
+"A part of a list without a copy, a check that is only a hint, and the folder of this file."
+sum_middle(items::Vector{Int}) = measure_part(@view items[2:end-1]) + measure_part(@view items[1:1])
+measure_part(items::AbstractVector) = sum(items) + 10 * length(items)
+function get_checked_item(items::Vector{Int}, place::Int)
+    @boundscheck checkbounds(items, place)
+    return items[place]
+end
+get_sample_folder() = basename(@__DIR__)
+"The value of a `Val`, the names of the fields of a type with parameters, and a tuple from a rule."
+get_kind_name(kind::Val) = string("kind ", only(typeof(kind).parameters))
+has_ticket_field(name::Symbol) = name in fieldnames(Ticket)
+take_three_bytes(text::String) = (bytes = codeunits(text); ntuple(place -> place <= length(bytes) ? reinterpret(Int8, bytes[place]) : Int8(0), 3))
+count_marked_texts(texts::Vector{String}, mark) = (count(startswith(mark), texts), count(endswith("b"), texts), count(contains(mark), texts), count(occursin("a b"), texts))
 has_same_items(items, others) = all(item === other for (item, other) in zip(items, others))
 count_own_places(items) = count(((place, item),) -> place == item, enumerate(items))
 add_moved_boxes!(boxes::Vector{NTuple{4, Int}}, others, offset) = append!(boxes, (move_box(box, offset) for box in others if box !== nothing))

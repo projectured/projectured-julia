@@ -88,6 +88,8 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :open_name => ReasonRow("`nameof` of a value with an open type", "operations"),
     :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
     :open_part => ReasonRow("a part of a value that is a tuple with names or `nothing`", "another form"),
+    :text_places => ReasonRow("`eachindex` of a text", "the converter"),
+    :named_values => ReasonRow("a list of pairs or a dictionary behind a `;`", "another form"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
     :tuple_in_field => ReasonRow("a tuple with parts of an open type in a field", "the converter"),
     :present_value => ReasonRow("a function of the language with a value that can be `nothing`", "the converter"),
@@ -191,6 +193,8 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     PRESENT_MESSAGE => :present_value,
     TYPE_VALUE_MESSAGE => :open_type_value,
     r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
+    r"^`\.\.\.` behind a `;` needs a tuple with names, " => :named_values,
+    r"^`eachindex` needs an array, the value gives (String|SubString|AbstractString)" => :text_places,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
     r" is not in the language yet: (part 3|a later part) of step 4 " => :open_type_parameter,
@@ -252,7 +256,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
     :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :empty_function => :empty_function, :known_result => :known_result,
     :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
-    :converted_value => :converted_parts)
+    :converted_value => :converted_parts, :named_values => :named_values, :text_places => :text_places)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")
@@ -469,7 +473,8 @@ does with `GC.@preserve`, because in Giulia the address of a value of the progra
 """
 const HINT_MACROS = Set{Symbol}(Symbol.((
     "@inline", "@noinline", "@nospecialize", "@specialize", "@inbounds", "@propagate_inbounds",
-    "@assume_effects", "@constprop", "@nospecializeinfer", "@max_methods", "@doc", "@__doc__", "@preserve")))
+    "@assume_effects", "@constprop", "@nospecializeinfer", "@max_methods", "@doc", "@__doc__", "@preserve",
+    "@boundscheck", "@simd")))
 
 "The macros of Julia that make a value of a type from a text and from some letters, such as a regular expression. The value is a call of the type when the library of Giulia has the type."
 const PATTERN_MACROS = Dict{Symbol, Any}(Symbol("@r_str") => Regex, Symbol("@s_str") => SubstitutionString)

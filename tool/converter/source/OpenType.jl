@@ -154,12 +154,15 @@ function collect_type_value_names!(names::ProgramNames, definitions::Vector{Defi
     return nothing
 end
 
+"Whether the code gives the variable `callee` the type `Type`, as in an argument `type::Type{<:Box}`."
+is_type_argument(c::Conversion, callee) = has_part(x -> get_head(x) === :(::) && length(x.args) == 2 && x.args[1] === callee && names_type_of_types(x.args[2]), c.code)
+
 """
 Whether the value `callee` of a call can be a type and also a function: a variable or a field with a name of `type_value_names`. An argument
 `type::Type` is always a type, and a function that the method defines itself is never one.
 """
 function can_be_type(c::Conversion, callee)
-    has_part(x -> get_head(x) === :(::) && length(x.args) == 2 && x.args[1] === callee && names_type_of_types(x.args[2]), c.code) && return false
+    is_type_argument(c, callee) && return false
     has_part(x -> is_local_function(x) && get_signature_call(x.args[1]).args[1] === callee, c.code) && return false
     name = get_head(callee) === :. && length(callee.args) == 2 && callee.args[2] isa QuoteNode ? callee.args[2].value : callee
     return name isa Symbol && name in c.names.type_value_names && (callee !== name || haskey(c.locals, name))
@@ -178,6 +181,37 @@ function write_call_of_type_or_function!(c::Conversion, callee, arguments)
     end
     made = Expr(:call, GlobalRef(constructor.owner, constructor.name), value, Expr(:ref, GlobalRef(Core, :Any), arguments...))
     return write_value!(c, Expr(:if, Expr(:call, GlobalRef(Core, :isa), value, GlobalRef(Core, :Type)), made, Expr(:value_call, value, arguments...)))
+end
+
+"""
+The code of a call with keywords of a type that only the run knows, or `nothing` for another call. The constructor function with names of the
+rules ([`NameConstructor.jl`](NameConstructor.jl)) makes the value from a list and a dictionary. A value that is no type has no method there.
+"""
+function find_named_type_call(c::Conversion, callee, arguments)
+    constructor = c.names.rules.name_constructor
+    is_named(argument) = get_head(argument) in (:parameters, :kw)
+    constructor !== nothing && callee isa Symbol && any(is_named, arguments) && has_support(c, "take_made_value") || return nothing
+    is_type_argument(c, callee) || can_be_type(c, callee) || return nothing
+    words = Any[word for argument in filter(is_named, arguments) for word in (argument.head === :kw ? (argument,) : argument.args)]
+    parts = Any[get_head(word) === :... ? Expr(:..., convert_named_values(c, word.args[1])) : word for word in words]
+    names = Expr(:support, "list_named_values", Expr(:tuple, Expr(:parameters, parts...)))
+    list = Expr(:ref, GlobalRef(Core, :Any), filter(!is_named, arguments)...)
+    return Expr(:support, "take_made_value", Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list, names))
+end
+
+"The code of a tuple with names from the list `x` behind a `;`. The keywords `options...` of the method are one already."
+function convert_named_values(c::Conversion, x)
+    signature = get_head(c.code) in (:function, :(=)) ? get_signature_call(c.code.args[1]) : nothing
+    is_own_list = get_head(signature) === :call && x in find_keyword_lists(signature)
+    return is_own_list || !has_support(c, "make_named_values") ? x : Expr(:support, "make_named_values", x)
+end
+
+"""
+Whether the variable `x` gets its value from `Base.unwrap_unionall` or from `supertype`. In Julia, this value is a `DataType` for each type
+that is no union. In Giulia, it is a type without its braces, which can be a `UnionAll`.
+"""
+is_unwrapped_type(c::Conversion, x) = x isa Symbol && has_part(c.code) do part
+    get_head(part) === :(=) && part.args[1] === x && get_head(part.args[2]) === :call && any(value -> has_meaning(c, part.args[2].args[1], value), (Base.unwrap_unionall, supertype))
 end
 
 "Whether `x` is a call that gives the type of the items of a list, as `eltype(list)[a, b]` has it."

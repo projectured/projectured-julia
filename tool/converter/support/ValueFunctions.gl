@@ -12,6 +12,16 @@ function stop_call(text::String)::Any
     error(text)
 end
 
+# Whether a type is no union. In Julia, `Base.unwrap_unionall` gives a `DataType` for such a type.
+function is_no_union(type)::Bool
+    return type isa DataType || type isa UnionAll
+end
+
+# The value in the braces of a `Val`.
+function get_value_of_val(value::Val{V})::Any where {V}
+    return V
+end
+
 # The two sides of a pair.
 function first(pair::Pair{A, B})::A where {A, B}
     return pair.first
@@ -236,6 +246,47 @@ function list_keywords(options::NamedTuple)::KeywordPairs
         push!(values, getfield(options, name))
     end
     return KeywordPairs(names, values)
+end
+
+# The values behind the `;` of a call when only the run knows their names: a list of pairs or of tuples with two parts, or a dictionary. A
+# name keeps its first place, and its last value wins, as in Julia.
+function make_named_values(list)::NamedTuple
+    if list isa NamedTuple
+        return list
+    end
+    names = Symbol[]
+    values = Any[]
+    for item in list
+        name = first(item)::Symbol
+        place = 1
+        while place <= length(names) && names[place] !== name
+            place = place + 1
+        end
+        if place > length(names)
+            push!(names, name)
+            push!(values, last(item))
+        else
+            values[place] = last(item)
+        end
+    end
+    return NamedTuple{(names...,)}((values...,))
+end
+
+# The same values as a dictionary, for the constructor function with names.
+function list_named_values(values::NamedTuple)::Dict{Symbol, Any}
+    table = Dict{Symbol,Any}()
+    for name in keys(values)
+        table[name] = getfield(values, name)
+    end
+    return table
+end
+
+# The value that the constructor function with names made. It gives `nothing` when no constructor takes the values and the names.
+function take_made_value(value)::Any
+    if value === nothing
+        throw(ArgumentError("no constructor of the type takes these values and these names"))
+    end
+    return value
 end
 
 function Base.length(options::KeywordPairs)::Int

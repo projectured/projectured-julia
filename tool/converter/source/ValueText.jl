@@ -466,7 +466,7 @@ The list `[first, last]`. A variable that a closure can change has an open type 
 list gets the type of its values when the program runs.
 """
 function write_list!(c::Conversion, items)
-    type = find_literal_type(c, items)
+    type = something(find_literal_type(c, items), find_function_row_type(items), Some(nothing))
     type === nothing || return string(write_type_value!(c, type), "[", join(write_elements!(c, items), ", "), "]")
     has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
     has_variables = all(item -> item isa Symbol && haskey(c.locals, item), items)
@@ -486,6 +486,20 @@ function find_literal_type(c::Conversion, items)
     values = Any[is_nothing(item) ? nothing : item isa QuoteNode ? item.value : item for item in items]
     type = eltype([values...])
     return isempty(items) || isconcretetype(type) ? nothing : type
+end
+
+"""
+The type that Julia gives the elements of a list such as `[("near", () -> 1), ("far", () -> 2)]`, here `Tuple{String,Function}`, or `nothing` for
+another list. Each function has a type of its own, and the other parts must have one type in all tuples.
+"""
+function find_function_row_type(items)
+    is_function(part) = get_head(part) === :->
+    is_part(part) = part isa Union{Number, String, Char} || part isa QuoteNode && part.value isa Symbol || is_function(part)
+    is_row(item) = get_head(item) === :tuple && !isempty(item.args) && all(is_part, item.args)
+    length(items) > 1 && all(is_row, items) && allequal(length(item.args) for item in items) || return nothing
+    find_part_type(part) = is_function(part) ? Function : part isa QuoteNode ? Symbol : typeof(part)
+    columns = [unique(find_part_type(item.args[place]) for item in items) for place in eachindex(items[1].args)]
+    return Any[Function] in columns && all(column -> length(column) == 1, columns) ? Tuple{map(only, columns)...} : nothing
 end
 
 """
@@ -735,7 +749,7 @@ end
 function write_iterated!(c::Conversion, x)
     is_range = get_head(x) === :call && is_colon(c, x.args[1]) && length(x.args) in (3, 4)
     is_places = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eachindex)
-    is_places && return string(can_be_tuple(c, x.args[2]) ? "list_tuple_places(" : "eachindex(", write_value!(c, x.args[2]), ")")
+    is_places && return string(can_be_tuple(c, x.args[2]) ? "list_tuple_places(" : gives_text_places(c) ? "list_places(" : "eachindex(", write_value!(c, x.args[2]), ")")
     # The loop reads a copy, so a loop that changes its list would see the old values. Giulia has no other form.
     is_backwards = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], Iterators.reverse)
     is_backwards && return write_value!(c, Expr(:call, GlobalRef(Base, :reverse), x.args[2]))
@@ -797,6 +811,9 @@ function write_call!(c::Conversion, x::Expr)::String
     callee isa UnexpandedMacro && return add_form!(c, :unexpanded_macro, "@macro_call()", detail = callee.name)
     arguments = Any[write_out_keywords(argument) for argument in arguments]
     if callee isa LibraryMacro
+        callee.name === Symbol("@__DIR__") && x.args[2] isa LineNumberNode && return write_value!(c, dirname(abspath(string(x.args[2].file))))
+        view_call = make_view_call(c, callee, arguments)
+        view_call === nothing || return write_value!(c, view_call)
         if length(arguments) == 1 && get_head(arguments[1]) === :call
             # Each call of Giulia runs the newest code, so `invokelatest` is only a call.
             callee.name === Symbol("@invokelatest") && return write_value!(c, arguments[1])
@@ -1170,6 +1187,8 @@ function write_value_call!(c::Conversion, callee, arguments)
             (item = find_free_name(:item, items, ()); Expr(:generator, item, Expr(:(=), item, items))))
         return write_value!(c, Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list))
     end
+    named = find_named_type_call(c, callee, arguments)
+    named === nothing || return write_value!(c, named)
     any(argument -> get_head(argument) in (:parameters, :kw), arguments) && add_reason!(c, :call_of_value)
     constructor !== nothing && can_be_type(c, callee) && !any(argument -> get_head(argument) in (:parameters, :kw, :...), arguments) && return write_call_of_type_or_function!(c, callee, arguments)
     return write_arguments!(c, arguments; callee)
@@ -1309,6 +1328,31 @@ function copy_view(c::Conversion, x)
     return is_view && get_head(x.args[3]) === :call && is_colon(c, x.args[3].args[1]) ? Expr(:ref, x.args[2:3]...) : x
 end
 
+"The struct of the program that the code `x` names without its type parameters, or `nothing`. Giulia gives the names of the fields only for a type with its parameters."
+function find_open_struct(c::Conversion, x)
+    meaning = find_global(c, x)
+    is_open = meaning !== nothing && meaning.value isa UnionAll && isstructtype(meaning.value) && is_own_thing(c.names, meaning.thing)
+    return is_open ? meaning.value : nothing
+end
+
+"The argument `name` with the type `Val` when the code `x` is `typeof(name).parameters`, or `nothing`."
+function find_value_of_val(c::Conversion, x)
+    get_head(x) === :. && x.args[2] == QuoteNode(:parameters) && get_head(x.args[1]) === :call && length(x.args[1].args) == 2 && has_meaning(c, x.args[1].args[1], typeof) || return nothing
+    name = x.args[1].args[2]
+    is_val = name isa Symbol && has_part(part -> get_head(part) === :(::) && length(part.args) == 2 && part.args[1] === name && has_meaning(c, part.args[2], Val), c.code)
+    return is_val && has_support(c, "get_value_of_val") ? name : nothing
+end
+
+"The call `view(list, 2:3)` for `@view list[2:3]`, or `nothing` for another macro. A list with a name can also have `end` in its places."
+function make_view_call(c::Conversion, callee::LibraryMacro, arguments)
+    callee.name === Symbol("@view") && length(arguments) == 1 && get_head(arguments[1]) === :ref && length(arguments[1].args) == 2 || return nothing
+    list, places = arguments[1].args
+    has_end = mentions_name(places, (:end,))
+    has_end && !(list isa Symbol) && return nothing
+    replace_end(x) = x === :end ? Expr(:call, GlobalRef(Base, :lastindex), list) : x isa Expr && x.head !== :ref ? Expr(x.head, map(replace_end, x.args)...) : x
+    return Expr(:call, GlobalRef(Base, :view), list, has_end ? replace_end(places) : places)
+end
+
 function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     meaning.value in READING_FUNCTIONS && (arguments = map(argument -> copy_view(c, argument), arguments))
     value, thing = meaning.value, meaning.thing
@@ -1330,7 +1374,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     end
     if value in (minimum, maximum) && length(arguments) == 1 && is_simple_generator(arguments[1]) && takes_values(c, thing, 2)
         test, part = arguments[1].args
-        return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), make_item_rule(part.args[1], test), part.args[2]))
+        return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), make_item_rule(part.args[1], test), simplify_iterated(c, part.args[2], false)))
     end
     fold = haskey(FOLD_FUNCTIONS, value) ? find_fold(c, value, arguments) : nothing
     fold === nothing || return write_value!(c, fold)
@@ -1382,6 +1426,14 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("(", write_value!(c, arguments[1]), " === nothing)")
     elseif value === nfields && length(arguments) == 1 && !has_splat
         return write_value!(c, Expr(:call, GlobalRef(Base, :fieldcount), Expr(:call, GlobalRef(Core, :typeof), arguments[1])))
+    elseif value === ntuple && length(arguments) == 2 && !has_splat && (rule = add_number_type(c, arguments[1])) !== arguments[1]
+        return write_value!(c, Expr(:call, GlobalRef(Base, :ntuple), rule, arguments[2]))
+    elseif value === fieldnames && length(arguments) == 1 && !has_splat && (type = find_open_struct(c, arguments[1])) !== nothing
+        return write_value!(c, Expr(:tuple, map(QuoteNode, fieldnames(type))...))
+    elseif value === only && length(arguments) == 1 && !has_splat && (name = find_value_of_val(c, arguments[1])) !== nothing
+        return write_value!(c, Expr(:support, "get_value_of_val", name))
+    elseif value === Base.unwrap_unionall && length(arguments) == 1 && !has_splat && has_support(c, "is_no_union")
+        return write_value!(c, arguments[1])
     elseif value === Base.issingletontype && length(arguments) == 1 && get_head(arguments[1]) === :call && has_meaning(c, arguments[1].args[1], typeof) && has_support(c, "is_single_value")
         return write_value!(c, Expr(:support, "is_single_value", arguments[1].args[2]))
     elseif value === Base.fieldindex && length(arguments) == 3 && arguments[3] === false && has_support(c, "find_field_index")
@@ -1389,6 +1441,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value === (isa) && length(arguments) == 2
         value_text = write_value!(c, arguments[1])
         type = drop_module_type(c, arguments[2])
+        has_meaning(c, type, DataType) && is_unwrapped_type(c, arguments[1]) && has_support(c, "is_no_union") && return string("is_no_union(", value_text, ")")
         return string("(", value_text, " isa ", names_type(c, type) ? write_type!(c, type) : write_value!(c, type), ")")
     elseif value === (!) && length(arguments) == 1
         return string("!", write_operand!(c, arguments[1]))
@@ -1621,6 +1674,7 @@ function write_arguments!(c::Conversion, arguments; callee = nothing)
     endings = Dict{Int, String}(); names = Dict{Int, String}()          # by the places of the items
     function add_keyword!(keyword)
         name, value = split_keyword(keyword)
+        get_head(keyword) === :... && :named_values in c.forms && (value = convert_named_values(c, value))
         name === nothing && (get_head(keyword) !== :... || callee !== nothing) && add_reason!(c, get_head(keyword) === :... ? :keyword_splat : :named_tuple)
         push!(items, name !== nothing && :open_named_parts in c.forms && is_named_tuple(value) ? open_named_part(c, value) : value)
         names[length(items)] = name === nothing ? "" : string(make_keyword_name(name), " = ")
