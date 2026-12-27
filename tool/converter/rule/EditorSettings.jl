@@ -50,7 +50,7 @@ the values of the kernel that this function names. The other arguments are those
 function make_kernel_rules(name::String, modules, entries, find_area; replacements::Vector{String}, fixed_types = Type[],
         start_constants = [], method_questions = MethodQuestion[], list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys], options...)
     add_editor_functions()
-    documents, lists = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule
+    documents, lists, bindings = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule, ProjecturedKernel.GestureBindingModule
     return ProgramRules(name, EDITOR_ROOT, modules, entries, find_area;
         replacements = [joinpath(@__DIR__, file) for file in replacements],
         has_one_thread = true, # all tasks of a program run on one thread in Giulia
@@ -59,7 +59,7 @@ function make_kernel_rules(name::String, modules, entries, find_area; replacemen
         # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
         list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture}, count_schema_parameters),
         method_questions = [make_method_questions(); method_questions],
-        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, Vector{ProjecturedKernel.GestureBindingModule.GestureBinding}, fixed_types...],
+        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding}, fixed_types...],
         # Each frame reads the names of its measures.
         start_constants = [make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES), start_constants...],
         macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type],
@@ -74,11 +74,13 @@ function make_editor_rules(name::String, modules, entries, find_area; start_cons
     Core.eval(settings, Expr(:function, :has_own_settings_method))
     return make_kernel_rules(name, modules, entries, find_area;
         foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
-        fixed_types = Type[styles.TablePalette],
+        fixed_types = Type[styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,
+            ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels],
         method_questions = [MethodQuestion(naturals, :has_syntax_projection_method, naturals.make_syntax_projection, [nothing]),
             MethodQuestion(settings, :has_own_settings_method, settings.apply_settings!, [nothing, nothing], Tuple{Any, settings.SettingsGroup})],
-        # Each search for a font reads these two lists, and one draw of the JSON example searches about 1,000 times.
-        start_constants = [make_start_constant(styles, :_FONT_FACES), make_start_constant(styles, :_FONT_FACE_PATHS), start_constants...],
+        # Each search for a font reads the first two lists, and one draw of the JSON example searches about 1,000 times. The work of the image sizes has
+        # one place in the program, because an editor keeps its demands for each such work.
+        start_constants = [make_start_constant(styles, :_FONT_FACES), make_start_constant(styles, :_FONT_FACE_PATHS), make_start_constant(styles, :_IMAGE_SIZE_SOURCE), start_constants...],
         # They read the methods of a function or the types of the loaded modules, which Giulia can not do.
         list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
             ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,

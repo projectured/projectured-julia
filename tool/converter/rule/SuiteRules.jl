@@ -22,13 +22,13 @@ end
 """
 The rules of a program with the tests of `suite`. `make_rules` is `make_kernel_rules` or `make_editor_rules`, `packages` has the names of the
 packages with the code, and `test_packages` those of the packages with the tests and the examples. The program has the name `branch` in a store,
-and its part has the name `<branch> tests`. Only Julia runs the functions `julia_tests`. `test_constants` has the names of the constants of the test
-package `test_module` that a test changes, or that have a computed value. Each test starts with a new value.
+and its part has the name `<branch> tests`. Only Julia runs the functions `julia_tests`. `test_constants` has the names of the constants of each test
+module that a test changes, or that have a computed value. Each test starts with a new value.
 """
 function make_suite_rules(make_rules::Function, branch::String, suite, packages::Vector{String}, test_packages::Vector{String};
-        replacements::Vector{String}, julia_tests::Vector{Symbol} = Symbol[], test_module::Union{Module, Nothing} = nothing, test_constants = ())
+        replacements::Vector{String}, julia_tests::Vector{Symbol} = Symbol[], test_constants = Pair{Module, Tuple}[])
     tests = setdiff(find_test_functions(suite), julia_tests)
     part = ProgramPart(tests, get_editor_modules(test_packages), get_editor_entries(test_packages); julia_tests, stops = true)
     return make_rules(string("the tests of the ", branch), get_editor_modules(packages), get_editor_entries(packages), find_suite_area;
-        branch, replacements, start_constants = [make_start_constant(test_module, name) for name in test_constants], parts = Dict(string(branch, " tests") => part))
+        branch, replacements, start_constants = [make_start_constant(test_module, name) for (test_module, names) in test_constants for name in names], parts = Dict(string(branch, " tests") => part))
 end
