@@ -252,6 +252,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head, items = x.head, x.args
     head === :call && return write_call!(c, x)
     head === :. && return write_dot!(c, x)
+    head === :value_call && return write_arguments!(c, items[2:end]; callee = items[1])
     head === :ref && return write_index!(c, x)
     (head === :&& || head === :||) && return write_junction!(c, x)
     head === :comparison && return write_comparison!(c, items)
@@ -496,10 +497,15 @@ function find_made_struct(c::Conversion, x::Expr)
     return plain isa DataType && isstructtype(plain) && is_own_module(c.names.rules, plain.name.module) ? plain.name.wrapper : nothing
 end
 
+"Whether Giulia has a text for the type."
+has_type_text(c::Conversion, type) = (trial = Conversion(c.names, c.owner); merge!(trial.type_variables, c.type_variables); write_type_value!(trial, type); isempty(trial.reasons))
+
 "The texts of the elements of a list or a tuple, where `items...` gives each element of another list."
 function write_elements!(c::Conversion, items; is_tuple::Bool = false)
     is_list(item) = get_head(item) === :...
-    texts = write_values!(c, [is_list(item) ? make_part_list(item.args[1], is_tuple) : item for item in items])
+    # Only the run knows whether a field with an open type has an own list of the program.
+    get_part(x) = get_head(x) === :. && has_support(c, "get_list_parts") ? Expr(:support, "get_list_parts", x) : x
+    texts = write_values!(c, [is_list(item) ? get_part(make_part_list(item.args[1], is_tuple)) : item for item in items])
     # Giulia takes the parts of its own lists, and not those of another `AbstractVector`.
     has_own_lists = :own_list_parts in c.forms && !is_tuple && has_support(c, "narrow_list")
     return [is_list(item) ? string(has_own_lists ? string("collect(", text, ")") : text, "...") : text for (item, text) in zip(items, texts)]
@@ -549,6 +555,8 @@ function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
         is_unknown = !is_hidden && type === nothing && !has_closures && has_support(c, "narrow_filled_list")
         is_argument && has_closures && (is_hidden = true)
         is_unknown && (type = Any)
+        # A list whose item type has no text in Giulia, or whose items Giulia refused for this type, takes each value first.
+        type === nothing || (OPEN_RULE_LIST in c.forms || !has_type_text(c, widen_limits(type))) && (is_hidden || has_support(c, "narrow_list")) && (type = Any)
         type === nothing || (element = write_type_value!(c, widen_limits(type)))
     end
     if is_hidden && type === nothing        # nothing sees the type of this list
@@ -1091,6 +1099,7 @@ function write_value_call!(c::Conversion, callee, arguments)
         return write_value!(c, Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list))
     end
     any(argument -> get_head(argument) in (:parameters, :kw), arguments) && add_reason!(c, :call_of_value)
+    constructor !== nothing && can_be_type(c, callee) && !any(argument -> get_head(argument) in (:parameters, :kw, :...), arguments) && return write_call_of_type_or_function!(c, callee, arguments)
     return write_arguments!(c, arguments; callee)
 end
 

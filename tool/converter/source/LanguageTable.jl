@@ -264,6 +264,9 @@ make_empty_function_form(name) = Symbol("a call in the run of ", name)
 "The form of a method in which a result without a written type has the type `Any`, because Giulia does not take the type that Julia finds."
 const WIDE_RESULT = :wide_result
 
+"The form of a method in which each list from a rule takes each value, because Giulia knows a wider type for an item than Julia."
+const OPEN_RULE_LIST = :open_rule_list
+
 "The form of a constant with a computed value in which the value gets the type of the constant."
 const EXACT_VALUE = :exact_value
 

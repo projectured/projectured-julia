@@ -63,6 +63,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     names = make_program_names(rules, library, definitions, tests)
     find_stopping_functions!(names, definitions)
     collect_property_names!(names)
+    rules.list_constructor === nothing || collect_type_value_names!(names, definitions)
     union!(names.property_names, part_names)
     collect_generator_methods!(names, reader.definitions)
     replaced, uses = match_replacements(names, definitions, replacements)
@@ -114,7 +115,7 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
         reasons = merge(converted.reasons, Dict(Reason(:old_replacement) => 1))
         return ConvertedDefinition(converted.definition, converted.thing, converted.counts, converted.text, reasons, converted.needs, Set([:replacement]))
     end
-    plain = fill_value_names(converted.definition.owner, use.replacement.text)
+    plain = fill_value_names(converted.definition.owner, fill_program_types(names, converted.definition.owner, use.replacement.text))
     text = fill_type_names(names, converted.definition.owner, plain)
     needs = find_named_things(names, replace(plain, TYPE_NAMES_MARK => ""))
     listed = setdiff(find_named_things(names, text), needs)                         # the types of a list

@@ -116,6 +116,19 @@ fill_value_names(owner::Module, text::String) = replace(text, r"\bVALUE_NAMES\((
     string("Symbol[", join((string(":", name) for name in listed), ", "), "]")
 end)
 
+"The words of a text of Giulia that can be the name of a type, and the parts of the text that have no names: a character, a text and a comment."
+const TYPE_WORDS = r"'(?:[^'\\]|\\.)+'|\"(?:[^\"\\]++|\\.)*+\"|#[^\n]*|(?<![\w.])(?<![^:]:)[A-Z]\w*"
+
+"""
+The text of a replacement for a definition of the module `owner`. A replacement names a type of the program as Julia does. A type with
+the name of a type in the library of Giulia has another name in Giulia, so this name takes its place.
+"""
+fill_program_types(names::ProgramNames, owner::Module, text::String) = replace(text, TYPE_WORDS => word -> begin
+    isletter(first(word)) || return word
+    meaning = find_meaning(names, owner, Symbol(word))
+    meaning.kind === :type ? get(names.names, meaning.thing, word) : word
+end)
+
 "The mark in a replacement that stands for the types that a function gives for a type."
 const TYPE_NAMES_MARK = r"\bTYPE_NAMES\((\w+), ([\w.]+)\)"
 

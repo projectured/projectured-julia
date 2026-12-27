@@ -77,6 +77,15 @@ function make_filled(kind::Type, type::Type, value)
     return make_typed_holder(kind, type, value)
 end
 
+# replaces SampleProgram.move_event(event::Union{Event, Note}, step::Int) hash e09d62e28226f69b
+# Giulia has no type whose name only the run knows. The library of Giulia has a type `Event` too, so the converter gives this one another name.
+function move_event(event::Union{Event, Note}, step::Int)::Union{Event, Note}
+    if event isa Note
+        return Note(event.text, event.size + step)
+    end
+    return Event(event.place + step)
+end
+
 # replaces SampleProgram.has_written_form(value) hash c78a973b23971470
 # Giulia has no question for the method that a call selects. The converter writes the answer of Julia as methods of `has_own_show`.
 function has_written_form(value)

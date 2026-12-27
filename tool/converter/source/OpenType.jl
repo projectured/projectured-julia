@@ -92,5 +92,71 @@ end
 "The name of a type parameter such as `T` or `T <: Item`."
 find_names_of_bound(bound) = (name = split_bound(bound)[1]; name isa Symbol ? name : Symbol(""))
 
+"Whether the code `x` is `Type` or `Type{T}`, which an argument has when each of its values is a type."
+names_type_of_types(x) = x === :Type || get_head(x) === :curly && x.args[1] === :Type
+
+"Whether the code `x` is the name of a type of the program."
+is_own_type_name(c::Conversion, x) = (x isa Union{Symbol, GlobalRef} || get_head(x) === :.) && (meaning = find_global(c, x)) !== nothing &&
+    meaning.kind in (:type, :type_value) && is_own_thing(c.names, meaning.thing)
+
+"""
+Find the arguments, the keywords and the fields that get a type of the program as their value, such as `open_file` in
+`make_tree(; open_file = OpenFileOperation)`. A call `tree.open_file(name)` can be a call of a type then, which Giulia does not
+have. The names of the arguments of a function come from the places of the types in its calls.
+"""
+function collect_type_value_names!(names::ProgramNames, definitions::Vector{Definition})
+    places = Dict{Symbol, Set{Int}}()
+    get_argument_name(x) = x isa Symbol ? x : get_head(x) === :kw ? get_argument_name(x.args[1]) :
+        get_head(x) === :(::) && length(x.args) == 2 && x.args[1] isa Symbol && !names_type_of_types(x.args[2]) ? x.args[1] : nothing
+    add!(name) = name === nothing || push!(names.type_value_names, name)
+    function visit(c, x)
+        x isa Expr || return nothing
+        x.head === :kw && is_own_type_name(c, x.args[2]) && add!(get_argument_name(x.args[1]))
+        if x.head === :call && x.args[1] isa Union{Symbol, GlobalRef}
+            name = x.args[1] isa Symbol ? x.args[1] : x.args[1].name
+            for (place, value) in enumerate(filter(value -> !(get_head(value) in (:parameters, :kw)), x.args[2:end]))
+                is_own_type_name(c, value) && push!(get!(() -> Set{Int}(), places, name), place)
+            end
+        end
+        foreach(part -> visit(c, part), x.args)
+    end
+    methods_of_program = filter(definition -> definition.kind === :method, definitions)
+    foreach(definition -> visit(Conversion(names, definition.owner), definition.form), methods_of_program)
+    for definition in methods_of_program
+        call = get_signature_call(definition.form.args[1])
+        get_head(call) === :call && call.args[1] isa Union{Symbol, GlobalRef} || continue
+        arguments = filter(value -> get_head(value) !== :parameters, call.args[2:end])
+        for place in get(places, call.args[1] isa Symbol ? call.args[1] : call.args[1].name, ())
+            place <= length(arguments) && add!(get_argument_name(arguments[place]))
+        end
+    end
+    return nothing
+end
+
+"""
+Whether the value `callee` of a call can be a type and also a function: a variable or a field with a name of `type_value_names`. An argument
+`type::Type` is always a type.
+"""
+function can_be_type(c::Conversion, callee)
+    has_part(x -> get_head(x) === :(::) && length(x.args) == 2 && x.args[1] === callee && names_type_of_types(x.args[2]), c.code) && return false
+    name = get_head(callee) === :. && length(callee.args) == 2 && callee.args[2] isa QuoteNode ? callee.args[2].value : callee
+    return name isa Symbol && name in c.names.type_value_names && (callee !== name || haskey(c.locals, name))
+end
+
+"""
+The call of a value that can be a type. The run tests this: a type makes its value with the constructor function of the rules, and each
+other value is called.
+"""
+function write_call_of_type_or_function!(c::Conversion, callee, arguments)
+    constructor = c.names.rules.list_constructor
+    value = callee
+    if !(callee isa Symbol)
+        value = make_variable!(c)
+        write_line!(c, string(c.locals[value], " = ", write_value!(c, callee)))
+    end
+    made = Expr(:call, GlobalRef(constructor.owner, constructor.name), value, Expr(:ref, GlobalRef(Core, :Any), arguments...))
+    return write_value!(c, Expr(:if, Expr(:call, GlobalRef(Core, :isa), value, GlobalRef(Core, :Type)), made, Expr(:value_call, value, arguments...)))
+end
+
 "Whether `x` is a call that gives the type of the items of a list, as `eltype(list)[a, b]` has it."
 gives_item_type(c::Conversion, x) = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eltype) && has_support(c, "make_list_of_type")
