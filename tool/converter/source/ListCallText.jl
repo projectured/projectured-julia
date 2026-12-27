@@ -195,7 +195,22 @@ function write_point_call!(c::Conversion, callee, arguments)
     names = [gensym("part") for _ in arguments]
     is_operator = callee isa GlobalRef && Base.isoperator(callee.name) || is_type_name(c, callee)
     rule = is_operator ? Expr(:->, Expr(:tuple, names...), Expr(:call, callee, names...)) : callee
+    type = length(arguments) == 1 && has_support(c, "broadcast_to_type") ? find_point_type(c, callee) : nothing
+    type === nothing || return write_value!(c, Expr(:support, "broadcast_to_type", type, rule, arguments...))
     return write_value!(c, Expr(:support, "broadcast_values", rule, arguments...))
+end
+
+"The functions of Julia whose results have one type for each value, with this type."
+const ONE_TYPE_FUNCTIONS = (string => GlobalRef(Core, :String), repr => GlobalRef(Core, :String), length => GlobalRef(Core, :Int))
+
+"""
+The code of the type that each result of `callee.(items)` has, or `nothing` when `callee` does not say it. A type gives values of
+this type. The list for no items needs the type, because no result shows it.
+"""
+function find_point_type(c::Conversion, callee)
+    place = findfirst(row -> has_meaning(c, callee, first(row)), ONE_TYPE_FUNCTIONS)
+    place === nothing || return last(ONE_TYPE_FUNCTIONS[place])
+    return is_type_name(c, callee) && isconcretetype(compute_type(c, callee)) ? callee : nothing
 end
 
 """

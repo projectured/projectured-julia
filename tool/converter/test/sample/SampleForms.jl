@@ -1418,8 +1418,8 @@ Base.getindex(team::Team, place::Int) = team.members[place]
 find_members(team, wanted) = (findfirst(member -> member >= wanted, team), findlast(member -> member <= wanted, team), Any[wanted, team...])
 list_swaps(swaps; more = ()) = Pair{Any, Any}[swaps..., more...]
 make_first_team() = Team{Any}(Any[1, "near"])
-"A tuple of two arguments as the value and as the place of a list whose type only the run knows."
-put_corner!(table, key, a, b) = (table[key] = (a, b); table[(b, a)] = key; table)
+"A tuple of two arguments as the value and as the place of a list whose type only the run knows, and one with names."
+put_corner!(table, key, a, b) = (table[key] = (a, b); table[(b, a)] = key; table[:named] = (left = a, right = b); table)
 count_team_values(first, second, others...) = (first, second, length(others))
 "The parts of a list of the program as the arguments of a call, and those of a text, a tuple and a list."
 count_all_values(others) = count_team_values(make_first_team()..., others...)
@@ -1556,6 +1556,10 @@ list_kinds(items) = unique(item isa Int for item in items)
 subtract_sides(left::NTuple{2, Int}, right::NTuple{2, Int}) = max.(0, left .- right)
 has_sides(sides) = sides .> 0
 measure_texts(texts::Vector{String}) = length.(texts)
+
+"The names as texts. The list of no names has the type of the texts too."
+list_name_texts(names) = String.(names)
+has_text_list(names) = list_name_texts(names) isa Vector{String}
 
 # ── tuples whose parts have types that only the run knows ──
 
