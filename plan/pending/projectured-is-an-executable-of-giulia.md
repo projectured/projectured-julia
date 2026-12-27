@@ -380,3 +380,60 @@ The owner asked on 2026-12-27 at 12:44: "How far are we from me starting project
 - Each module that gives the window its parts is whole (`WINDOW_MODULES`), because a person can press what no gesture has. The domains have only the methods of their gestures.
 - The folder uses the libraries and the fonts of the folder of the JSON editor. Step 4 makes its own tool for them.
 
+The user tested the window on a real desktop on 2026-12-27 at about 14:39, and it works there.
+
+### The third complete trial and its three builds
+
+2026-12-27, 13:20 to 15:16, converter 341daeb65, Giulia f54642e4d.
+
+| Step | Number |
+|---|---|
+| definitions of the program | 27,862 |
+| time to the last answer, about 110 rounds | 2,061 s |
+| time to the store | 2,337 s |
+| accepted | 27,602 |
+| methods that only stop | 144, of which 41 are in the list of the methods |
+| largest process of Giulia / largest size of the whole job | 4 GB / 14.2 GB |
+| build 1, build 2, build 3, each with one processor | 28 min 28 s, 23 min 0 s, 19 min 58 s |
+| size of the program | 107,009 functions |
+
+Build 3 compiled only 12 functions, and it still needed 20 minutes. So the compiler of single functions is not the reason for the time.
+
+**How a program comes from the source to an executable:**
+
+1. The converter makes the program from [ApplicationRules.jl](../../tool/converter/rule/ApplicationRules.jl), and Giulia answers in rounds until it takes each definition. A method that it refuses only stops.
+2. After the last round, each method that stopped gets its own text again, first all of them together and then one after the other. Only a method that Giulia refuses alone still stops.
+3. `giulia save` writes the program into a folder. A new server loads this folder into a new store.
+4. `giulia build application "run_projectured(Vector{String})" <file> --processor x86-64 --small` writes the executable. A client that ends also ends the build, so the command has no time limit.
+5. The folder for a person has the executable, the libraries of SDL, the fonts, the icons, the examples and a README.
+
+**The corrections by hand of the third trial, and where each one is now:**
+
+| Correction | Now |
+|---|---|
+| about 20 methods that Giulia refused only because of another method, such as the titles, a new text in a cell, and the rows of a table | a rule of the converter (step 2 of the list above) |
+| five functions of the gestures that were lost, because the lines of their file had moved | the program has no list of methods any more |
+| methods for the end of the program, and those of the tabs that showed a red line | the same |
+
+### What the window of the third trial can do
+
+The assistant tested build 3 with real keys and clicks in a virtual screen of 1500 x 940. The start needs 1.5 s and about 500 MB. After the close, the exit code is 0.
+
+| Result | What | Cause |
+|---|---|---|
+| works | JSON, YAML, XML and plain text: open, type, save, undo | |
+| works | the menus File, View and Help; a new tab; the list of the keys; the tabs Explorer, Files, Assistant, Evaluator, Log, Gestures, Faults, Selection, Appearance, Settings | |
+| a red line in the tab | Frame statistics, Frame times, the list of the assistants | methods that were not in the list, and `@sprintf` |
+| no reaction | Ctrl+O, Ctrl+P | methods that were not in the list |
+| ends the program | a click into most of the tool tabs, on an arrow of the Explorer, and on the "+" of a new tab | fault 197 of Giulia, which its `main` has repaired |
+| ends the program | a start with a Markdown, RST or SQL file with lists or numbers | methods that were not in the list |
+| ends the program | a start with a Math, a Mermaid or a `.pred` file | the reader needs a table of names, and math needs a conversion of a tuple |
+
+**A list of methods from runs is not enough for a window.** Each of the three groups with this cause was a method that no run of the assistant called. A first try with
+all modules of the window and of the formats left only 80 methods outside, and two of them run at each close of the window. So the program has no list any more (a decision of
+the assistant): it has each method that `run_projectured` or a test can reach. The file `ApplicationMethods.txt` and the script that wrote it are gone, and a new build needs no
+run in Julia.
+
+**The first press on a menu after the start opens nothing.** The second press opens it. The window in Julia does the same in the virtual screen, so it is no fault of the executable.
+
+**Open question about the editor:** a close of the window does not ask about unsaved edits, and they are lost. The code of the editor in Julia is the same: the close button, "Exit", Ctrl+Q and Escape quit, and none of them looks for unsaved edits. The README of the folder says so.
