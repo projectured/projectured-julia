@@ -1052,6 +1052,16 @@ end
 Blank() = Blank("blank", 1)
 make_new_record(type::Type) = type()
 
+"The type of its records is a type parameter. Only the run knows it when the file comes from a list."
+struct RecordFile{T}
+    name::String
+end
+make_file_record(::RecordFile{T}) where {T} = T()
+list_file_records(files) = Any[make_file_record(file) for file in files]
+make_sized_record(::Type{T}, text, size) where {T <: Record} = T(text, size)
+"No type of the limit is a record, so the call stays as it is."
+make_number(::Type{T}, value) where {T <: Number} = T(value)
+
 "A copy of a record. Its type is called with the values of its fields."
 function copy_record(record::Record)
     type = typeof(record)

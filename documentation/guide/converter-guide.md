@@ -118,6 +118,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `hasmethod(f, Tuple{Val{kind}})`, where `kind` is a variable | `temporary_1 = Val(kind)`, and then `hasmethod(f, Tuple{typeof(temporary_1)})`. |
 | `hasmethod(f, Tuple{Type{typeof(value)}})` | `has_backend_output(typeof(value))`, an added function that the rules name for `f`. See [Questions for a method](#questions-for-a-method). |
 | `T(values...)`, where only the run knows the type `T` | `make_from_values(T, list)`. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
+| `F()`, where `F` is a type parameter | A test in the run: `make_from_values(F, Any[])` for a type of the rules, and `F()` for another type. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
 | the place of a macro call, which a macro gives to a check | `LineNumberNode(12, Symbol("source/File.jl"))`, a struct of the support functions. The path starts at the root folder of the program. |
 | `all(place -> is_good(place), 1:count)` | The closure gets the type of the numbers, as in `(place::Int) -> is_good(place)`. |
 | `fieldcount(T)` in a method `f(a::T, b::T) where {T}` | `fieldcount(typeof(a))`, when each use of `T` in the signature is the plain type of an argument. Then both are the same type in Julia. |
@@ -857,6 +858,23 @@ The rules name the function, the type and the count of the type parameters that 
 calls the function in the place of `base(arguments...)`. The converter writes the call itself for `T(values...)`, when Giulia says that
 only the run knows `T`. The report counts these methods in a row of their own, because the Julia program does not have them. When the
 last function gives `nothing` for a struct, the struct gets no method.
+
+A type parameter is a case of its own. Giulia takes `F()` for `where {F}` when it knows `F` before the run. In a method that the run selects,
+`F()` ends the run, and no message comes before. So the converter tests the type in the code:
+
+```
+function get_file_format(::File{F}) where {F}
+    if (F <: Union{Document,Event,Gesture,FileFormat})
+        temporary_1 = make_from_values(F, Any[])
+    else
+        temporary_1 = F()
+    end
+    return temporary_1
+end
+```
+
+When the limit of the type parameter is below the type in the rules, the code has only the call of `make_from_values`. When no type of
+the limit is there, as for `where {T <: Number}`, the code has only `T(value)`, and the run ends when only the run knows `T`.
 
 The type in the rules can be a union. For the editor it has the documents, the events and the gestures, because a wrapper
 moves an event with a call of its type: `typeof(event)(fields...)`.

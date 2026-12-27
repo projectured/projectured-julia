@@ -346,6 +346,9 @@ function test_forms()
         @test length(steps) == 3 && steps[:base] === (0.5, 1.0, 2.0) && steps[:second] === (4.5, 7.5, 0.5)
         @test SampleProgram.join_three((1, 2), ("a", "b"), (:c, :d)) == ("1ac", "2bd") && SampleProgram.measure_angle(-1.0, 0.0) === (3.141592653589793, -1.0)
         @test SampleProgram.get_left_side(3) === 3 && SampleProgram.describe_sides(1).title == "box" && SampleProgram.make_new_record(SampleProgram.Blank) == SampleProgram.Blank("blank", 1)
+        @test SampleProgram.make_file_record(SampleProgram.RecordFile{SampleProgram.Blank}("a")) === SampleProgram.Blank("blank", 1)
+        @test only(SampleProgram.list_file_records(Any[SampleProgram.RecordFile{SampleProgram.Blank}("a")])) === SampleProgram.Blank("blank", 1)
+        @test SampleProgram.make_sized_record(SampleProgram.Note, "a", 2) === SampleProgram.Note("a", 2) && SampleProgram.make_number(Float64, 2) === 2.0
         named = SampleProgram.list_name_sizes([:a, :bc])
         @test named isa Vector{Pair{Symbol, Any}} && [pair.second for pair in named] == Any[1, 2, 1.5]
         joined = SampleProgram.join_rows(Pair{Symbol, Int}[:a => 1], Pair{Symbol, Any}[:b => "b"])

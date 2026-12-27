@@ -168,6 +168,32 @@ function can_be_type(c::Conversion, callee)
     return name isa Symbol && name in c.names.type_value_names && (callee !== name || haskey(c.locals, name))
 end
 
+"The call of the constructor function of the rules that makes a value of the type `callee` from the `arguments` of its constructor."
+function make_list_constructor_call(constructor::ListConstructor, callee, arguments)
+    is_list = length(arguments) == 1 && get_head(arguments[1]) === :...
+    items = is_list ? arguments[1].args[1] : nothing
+    list = !is_list ? Expr(:ref, GlobalRef(Core, :Any), arguments...) : Expr(:typed_comprehension, GlobalRef(Core, :Any), get_head(items) === :generator ? items :
+        (item = find_free_name(:item, items, ()); Expr(:generator, item, Expr(:(=), item, items))))
+    return Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list)
+end
+
+"""
+The call of the type parameter `name`. Giulia takes `T()` only when it knows `T` before the run. A type below the supertype of the
+constructor function of the rules also makes its value with this function, and then a method that the run selects can make the value. The
+code tests the type when the limit of the type parameter lets it be another type too.
+"""
+function write_type_parameter_call!(c::Conversion, name::Symbol, arguments)
+    constructor = c.names.rules.list_constructor
+    limit = c.type_variables[name].ub
+    is_direct = constructor === nothing || Base.has_free_typevars(limit) || typeintersect(limit, constructor.supertype) === Union{} ||
+        any(argument -> get_head(argument) in (:parameters, :kw), arguments)
+    direct = Expr(:parameter_call, name, arguments...)
+    is_direct && return write_value!(c, direct)
+    made = make_list_constructor_call(constructor, name, arguments)
+    limit <: constructor.supertype && return write_value!(c, made)
+    return write_value!(c, Expr(:if, Expr(:<:, name, constructor.supertype), made, direct))
+end
+
 """
 The call of a value that can be a type. The run tests this: a type makes its value with the constructor function of the rules, and each
 other value is called.

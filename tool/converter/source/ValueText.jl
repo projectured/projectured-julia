@@ -287,6 +287,8 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :call && return write_call!(c, x)
     head === :. && return write_dot!(c, x)
     head === :value_call && return write_arguments!(c, items[2:end]; callee = items[1])
+    # Giulia calls a type parameter, and not a value that is a type.
+    head === :parameter_call && return string(make_plain_name(items[1]), "(", write_arguments!(c, items[2:end]), ")")
     head === :ref && return write_index!(c, x)
     (head === :&& || head === :||) && return write_junction!(c, x)
     head === :comparison && return write_comparison!(c, items)
@@ -893,8 +895,7 @@ function write_call!(c::Conversion, x::Expr)::String
         return string(type, "(", write_arguments!(c, arguments), ")")
     end
     if callee isa Symbol && !haskey(c.locals, callee) && haskey(c.type_variables, callee)
-        # Giulia calls a type parameter, and not a value that is a type.
-        return string(make_plain_name(callee), "(", write_arguments!(c, arguments), ")")
+        return write_type_parameter_call!(c, callee, arguments)
     end
     # Julia reads the function first, so the arguments have no effect.
     callee isa Symbol && !haskey(c.locals, callee) && is_missing_parameter(c, callee) && return write_name!(c, callee)
@@ -1206,11 +1207,7 @@ function write_value_call!(c::Conversion, callee, arguments)
     question = find_type_question(c, callee)
     is_type_call = gives_type(callee) || question !== nothing && make_type_call_form(question) in c.forms || callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
     if is_type_call && constructor !== nothing && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
-        is_list = length(arguments) == 1 && get_head(arguments[1]) === :...
-        items = is_list ? arguments[1].args[1] : nothing
-        list = !is_list ? Expr(:ref, :Any, arguments...) : Expr(:typed_comprehension, GlobalRef(Core, :Any), get_head(items) === :generator ? items :
-            (item = find_free_name(:item, items, ()); Expr(:generator, item, Expr(:(=), item, items))))
-        return write_value!(c, Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list))
+        return write_value!(c, make_list_constructor_call(constructor, callee, arguments))
     end
     named = find_named_type_call(c, callee, arguments)
     named === nothing || return write_value!(c, named)
