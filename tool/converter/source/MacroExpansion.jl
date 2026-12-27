@@ -68,6 +68,7 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         # `@doc name` is the documentation of `name`, and `@doc text definition` is the definition.
         name in HINT_MACROS && length(arguments) > (name === Symbol("@doc")) && return arguments[end]
         name === Symbol("@raw_str") && return arguments[1]
+        name === Symbol("@cmd") && return Expr(:call, LibraryMacro(name), list_command_words(owner, x)...)
         # `@async value` is a task with a function without arguments, and `@lock` is a `try` with a `finally`.
         name === Symbol("@async") && length(arguments) == 1 && !has_interpolation(arguments[1]) &&
             return Expr(:call, GlobalRef(Base, :schedule), Expr(:call, GlobalRef(Core, :Task), Expr(:->, Expr(:tuple), Expr(:block, arguments[1]))))
@@ -83,6 +84,10 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
     end
     return Expr(x.head, Any[mark_library_macros(rules, owner, argument) for argument in x.args]...)
 end
+
+"The words of a literal command, as Julia splits its text. Each word is a tuple with its texts and its values."
+list_command_words(owner::Module, x) =
+    [Expr(:tuple, (part isa AbstractString ? String(part) : part for part in word.args)...) for word in Base.invokelatest(macroexpand, owner, x).args[end].args]
 
 """
 Whether the form behind `@atomic` is the field of a struct, a read of a field or a write of a field. A

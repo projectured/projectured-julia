@@ -361,6 +361,21 @@ function list_lines(text::AbstractString)::Vector{String}
     return lines
 end
 
+# The count of the lines of a file. A last line without an end counts too.
+function countlines(path::AbstractString)::Int
+    text = read(String(path), String)
+    count = 0
+    for letter in text
+        if letter == '\n'
+            count = count + 1
+        end
+    end
+    if ncodeunits(text) > 0 && !endswith(text, "\n")
+        count = count + 1
+    end
+    return count
+end
+
 # `isvalid(Char, number)` for a number of the type `UInt32`. The numbers from 55296 to 57343 are no characters.
 function isvalid(::Type{Char}, number::UInt32)::Bool
     return number < UInt32(55296) || number > UInt32(57343) && number < UInt32(1114112)
