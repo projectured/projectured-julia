@@ -2415,20 +2415,26 @@ function find_next_number(numbers::Vector{Int}, at::Vector{Int})
     return nothing
 end
 
-function replace_first_path!(names::Vector{Any}, paths::Vector{Vector{Int}}, name, path)
-    names[1], paths[1] = name, path
-    return length(paths[1])
+"The paths of a list of pairs replace the first path, one after the other."
+function replace_first_path!(names::Vector{Any}, paths::Vector{Vector{Int}}, rows)
+    count = 0
+    for (name, path) in rows
+        names[1], paths[1] = name, path
+        count += length(path)
+    end
+    return count
 end
 
 struct WidthRow
+    side::Any
     widths::Vector{Int}
     count::Int
 end
 
 "Only a row with widths reads the variable, and it is `nothing` for each other row."
 function make_width_row(widths::Vector{Int}, has_widths::Bool)
-    measured = has_widths ? copy(widths) : nothing
-    return has_widths ? WidthRow(measured, length(widths)) : WidthRow(Int[], 0)
+    measured, side = has_widths ? copy(widths) : nothing, has_widths ? :left : nothing
+    return has_widths ? WidthRow(side, measured, length(widths)) : WidthRow(side, Int[], 0)
 end
 
 "The place of each number, or `nothing` for a number that is not positive."

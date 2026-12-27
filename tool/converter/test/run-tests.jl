@@ -704,10 +704,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         convert_after(name, messages...) = (index = only(find_indices(name, program)); all(message -> write_other_form!(program, index, message), messages) ? program.definitions[index].text : "")
         message = "the selection of convert(Type{#1}, #1) for a value of the type Tuple{Any,Any} is not in the language yet: a later part of step 4 of the plan gives it"
         @test occursin(" = Any[]\n", convert_after(:find_open_places, message)) && occursin(")::Any\n", convert_after(:find_open_places, message))
-        @test occursin("names[1] = temporary_1[1]\n    paths[1] = temporary_1[2]\n",
+        # Only the tuple for the elements changes, and not the tuple of the loop.
+        @test occursin(r"for \(name, path\) in rows\n        temporary_1 = \(name, path\)\n        names\[1\] = temporary_1\[1\]\n        paths\[1\] = temporary_1\[2\]\n",
             convert_after(:replace_first_path!, "the element is Vector{Int}, path gives Any, and a part of a tuple changes by no method of `convert` yet; give the part to a variable first, as in `a, b = value`"))
         @test occursin("count, at = (0, open_value([numbers[1]]))\n", convert_after(:count_steps_to, "at is Vector, find_next_number(Vector, Any) gives Union{Nothing,Vector{Int}}"))
-        @test occursin("WidthRow(open_value(measured), length(widths))", convert_after(:make_width_row, "there is no method convert(Type{Vector{Int}}, Nothing); the language changes only numbers"))
+        # The message has only the type of the field, and a field of another type stays as it is, also when the converter does not know the type.
+        @test convert_after(:make_width_row, "there is no method convert(Type{Dict{Int,Any}}, Nothing); the language changes only numbers") == ""
+        @test occursin("WidthRow(side, open_value(measured), length(widths))", convert_after(:make_width_row, "there is no method convert(Type{Vector{Int}}, Nothing); the language changes only numbers"))
         # A round with a large program writes a line, and a small one writes none.
         @test occursin(r"^\d\d:\d\d:\d\d round 2: 31009 definitions asked, 177 refused, 40 s\n$", sprint(ConverterModule.write_round_line, 2, 31009, 177, 39.6)) && sprint(ConverterModule.write_round_line, 1, 20, 0, 0.1) == ""
         # Giulia names one method of a circle, and each method of the function that calls the function gets the form.

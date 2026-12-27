@@ -795,7 +795,7 @@ function test_forms()
     @testset "values that change their type" begin
         @test SampleProgram.count_steps_to([4, 5, 6], 6) == 2 && SampleProgram.count_steps_to([4, 5, 6], 7) == 3
         names, paths = Any["a"], [[1]]
-        @test SampleProgram.replace_first_path!(names, paths, :b, [1, 2]) == 2 && names == Any[:b] && paths == [[1, 2]]
+        @test SampleProgram.replace_first_path!(names, paths, Any[(:a, [3]), (:b, [1, 2])]) == 3 && names == Any[:b] && paths == [[1, 2]]
         @test SampleProgram.make_width_row([3, 4], true).widths == [3, 4] && SampleProgram.make_width_row([3, 4], false).count == 0
         @test SampleProgram.find_open_places([2, 0]) == Any[(2, 3), nothing]
     end

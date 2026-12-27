@@ -2565,7 +2565,7 @@ have no failure. The forms answer the first message of about 53 of the 177 metho
 library of Giulia has only ranges of `Int` and `Char`, and a range of `Float64` is not planned there now. So the support functions of the converter have the type
 `FractionRange` with the results of Julia.
 
-**Six more forms for tests of the platform.** At 94eb2f03b the converter refused 147 test sets of the platform. About 60 of them need only
+**Seven more forms for tests of the platform.** At 94eb2f03b the converter refused 147 test sets of the platform. About 60 of them need only
 these forms, which the converter has now (choices of the assistant):
 
 - **A local name of a module**, such as `tools = ProjecturedKernel.ToolModule`. The module stands in each place of the name. This is a step on
@@ -2575,6 +2575,8 @@ these forms, which the converter has now (choices of the assistant):
 - **A literal command**, such as `` `git add $path` ``. Giulia has them since 046972585.
 - **`issetequal`, `allequal`, `diff`, `countlines` and `setdiff` with three lists**: support functions.
 - **`a ⊇ b`**: `issubset(b, a)`.
+- **The question whether a package is loaded**, `any(id -> id.name == "X", keys(Base.loaded_modules))`: the converter answers whether the program has
+  the package. A program of Giulia loads no package later, so the answer does not change in the run.
 
 **Four forms for the new conversions of Giulia.** With the local branch `own-convert` (9a744b3c4), Giulia converts the values of lists, results
 and fields before the run, and it refuses nine methods of the editor that it took before. The converter has a form for each of the four
@@ -2582,9 +2584,16 @@ messages. They are in the table of the messages in the converter guide. The samp
 `own-convert` is not on `main` of Giulia. A question to that Giulia with small texts passed for each form. If `own-convert` can take the old texts
 again before its land, the forms go away in one step when it is on `main`.
 
+The trial in the real program found two faults in these forms, and both are repaired:
+
+- **A tuple for elements of lists**, such as `(paths[i], names[i]) = …`, takes its parts one by one only at that place. A loop such as
+  `for (a, b) in rows` keeps its form.
+- **A value that can be `nothing`** opens only for the field whose type is in the message. The converter compares the text of the type. Before the
+  repair, a type that the converter did not know became `Any`, and another argument was opened.
+
 The hash of a definition with a literal command changed with the form for commands, so two replacements of SDL have a new hash.
 
-The converter still refuses the test sets with `@test_logs`, `Base.loaded_modules`, `@allocated`, `@eval`, a matrix, and a closure with keywords
+The converter still refuses the test sets with `@test_logs`, `@allocated`, `@eval`, a matrix, and a closure with keywords
 that the program gives to another function.
 
 **What waits for the library or the language of Giulia**, by the first message of each method. The coordinator brings this list to the user:
