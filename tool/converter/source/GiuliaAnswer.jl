@@ -313,7 +313,7 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
     choices = form === :result_type && kind === :open_result ? ((form,), (WIDE_RESULT,)) :
         form === :open_named_parts ? ((form,), (form, :result_type), (WIDE_RESULT,)) :
         variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
-        named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
+        named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])), (OPEN_RULE_LIST,)) : ((form,),)
     for forms in choices
         issubset(forms, old.forms) && continue
         new = STOPPING_BODY in old.forms ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., forms...]) :
@@ -495,7 +495,7 @@ not sent, because the server of Giulia fails on a field of the value after the t
 other name after `isa` is a type that is there, a type parameter, or a variable with a type.
 """
 function tests_missing_type(converted::ConvertedDefinition, missing_names)
-    text = replace(converted.text, r"\"(?:[^\"\\]|\\.)*\"" => "\"\"")               # the message of a check has its code
+    text = replace(converted.text, r"\"(?:[^\"\\]++|\\.)*+\"" => "\"\"")               # the message of a check has its code
     return any(test -> any(name -> name.match in missing_names, eachmatch(r"\w+\b(?!::)", test[1])), eachmatch(r" isa ([^()]+)\)", text))
 end
 

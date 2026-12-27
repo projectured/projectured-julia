@@ -77,20 +77,41 @@ end
 "The branch of the new store that has the questions for the constants."
 const QUESTION_BRANCH = "questions"
 
-"Those of the constants `indices` whose function gives a value when Giulia runs it. The trial branch has the program."
-function find_running_constants(program::ConvertedProgram, indices, command::String)
+"The most questions of one request. Giulia answers a request in one memory region, which a large program fills almost."
+const LARGEST_QUESTION_COUNT = 100
+
+"""
+Those of the constants `indices` whose function gives a value when Giulia runs it. The trial branch has the program. When
+the server has a fault, such as a full memory region, each half of the constants gets a request of its own. A constant that
+has a fault alone gives no value, and `faults` gets the text of this fault.
+"""
+function find_running_constants(program::ConvertedProgram, indices, command::String, faults::Dict{Int, String} = Dict{Int, String}())
     isempty(indices) && return Int[]
-    make_name(index) = string("test_constant_value_", index)
-    question(index) = string("function ", make_name(index), "()\n    value = ", get_name(program.names, program.definitions[index].thing), "()\n    return true\nend\n\n")
+    length(indices) > LARGEST_QUESTION_COUNT &&
+        return reduce(vcat, [find_running_constants(program, part, command, faults) for part in Iterators.partition(indices, LARGEST_QUESTION_COUNT)])
+    answer = ask_constant_questions(program, indices, command)
+    if haskey(answer, "error")
+        length(indices) == 1 && (faults[only(indices)] = answer["error"]; return Int[])
+        middle = length(indices) ÷ 2
+        return reduce(vcat, [find_running_constants(program, part, command, faults) for part in (indices[1:middle], indices[middle+1:end])])
+    end
+    without_value = Set(entry["test"] for entry in [answer["problems"]; answer["blocked"]])
+    return filter(index -> !(string(make_question_name(index), "()") in without_value), indices)
+end
+
+make_question_name(index::Int) = string("test_constant_value_", index)
+
+"The answer of Giulia to one question for each of the constants `indices`: a run of their functions, or the fault of the server."
+function ask_constant_questions(program::ConvertedProgram, indices, command::String)
+    question(index) = string("function ", make_question_name(index), "()\n    value = ", get_name(program.names, program.definitions[index].thing), "()\n    return true\nend\n\n")
     ask_command(command, ["delete-branch", QUESTION_BRANCH])
     number = ask_command(command, ["branch", QUESTION_BRANCH, TRIAL_BRANCH])["program"]
     answer = ask_command(command, ["set", QUESTION_BRANCH, "--from", string(number), "--all"]; input = join(question(index) for index in indices))
-    haskey(answer, "program") || error("Giulia refuses the questions for the constants: ", first(string(get(answer, "errors", answer)), 1000))
-    answer = ask_command(command, ["test", QUESTION_BRANCH, "--again", map(make_name, indices)..., "--all"])
+    haskey(answer, "errors") && !haskey(answer, "program") && error("Giulia refuses the questions for the constants: ", first(string(answer["errors"]), 1000))
+    haskey(answer, "program") && (answer = ask_command(command, ["test", QUESTION_BRANCH, "--again", map(make_question_name, indices)..., "--all"]))
     ask_command(command, ["delete-branch", QUESTION_BRANCH])
-    haskey(answer, "problems") || error("Giulia does not run the questions for the constants: ", first(string(answer), 1000))
-    without_value = Set(entry["test"] for entry in [answer["problems"]; answer["blocked"]])
-    return filter(index -> !(string(make_name(index), "()") in without_value), indices)
+    haskey(answer, "problems") || startswith(get(answer, "error", ""), "a fault in the server") || error("Giulia does not run the questions for the constants: ", first(string(answer), 1000))
+    return answer
 end
 
 """
@@ -128,9 +149,11 @@ definitions of the program in the trial branch. The result has the indices of th
 """
 function store_missing_values!(answer::GiuliaAnswer, program::ConvertedProgram, kept::Vector{Int}, command::String)
     stored = write_stored_values(program)
-    running = find_running_constants(program, sort!([index for index in keys(stored) if index in kept]), command)
+    faults = Dict{Int, String}()
+    running = find_running_constants(program, sort!([index for index in keys(stored) if index in kept]), command, faults)
     changed = sort!(setdiff!(collect(keys(stored)), running))
     foreach(index -> answer.stored_values[index] = find_missing_parts(program, answer, kept, index), changed)
+    foreach(((index, fault),) -> pushfirst!(answer.stored_values[index], string("a request for this constant alone gives ", fault)), faults)
     foreach(index -> program.definitions[index] = stored[index], changed)
     return changed
 end

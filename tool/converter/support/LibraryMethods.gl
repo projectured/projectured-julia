@@ -25,6 +25,16 @@ function filter(test::F, items::Vector{T})::Vector{T} where {F, T}
     return kept
 end
 
+function filter(test::F, items::Tuple)::Tuple where {F}
+    kept = Any[]
+    for item in items
+        if test(item)
+            push!(kept, item)
+        end
+    end
+    return (kept...,)
+end
+
 function haskey(table::WeakKeyDict{K,V}, key)::Bool where {K, V}
     return find_weak_place(table, key) > 0
 end
@@ -296,6 +306,35 @@ end
 
 function maximum(items::ValueIterator{D})::Any where {D}
     return maximum(collect(items))
+end
+
+function minimum(measure::F, items::ValueIterator{D})::Any where {F, D}
+    return minimum(measure, collect(items))
+end
+
+function maximum(measure::F, items::ValueIterator{D})::Any where {F, D}
+    return maximum(measure, collect(items))
+end
+
+# The sum for a set, or for a value whose type has an own `iterate`. The first number becomes an `Int` or a `UInt64` when it is a smaller whole number, as in Julia.
+function sum(measure::F, items::T; init = nothing)::Any where {F, T}
+    total = init
+    for item in items
+        value = measure(item)
+        if total !== nothing
+            total = total + value
+        elseif value isa Union{Bool,Int8,Int16,Int32}
+            total = Int(value)
+        elseif value isa Union{UInt8,UInt16,UInt32}
+            total = UInt64(value)
+        else
+            total = value
+        end
+    end
+    if total === nothing
+        throw(ArgumentError("reducing over an empty collection is not allowed; consider supplying `init` to the reducer"))
+    end
+    return total
 end
 
 # The first value of a set, or of a value whose type has an own `iterate`.

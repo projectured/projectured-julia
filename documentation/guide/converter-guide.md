@@ -149,6 +149,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `f(items, T::Type)` with a list `T[]` in the method | `f(items, T::Type{T_value}) where {T_value}` and `T_value[]`. Both signatures take the same types. |
 | `push!(rows, name => value)`, where the method does not say the type of the list | `push_pair!(rows, (name => value))`, a support function. A list of pairs changes the type of the pair, as in Julia. The same is true for `pushfirst_pair!`, and for `set_pair!(rows, place, pair)` in place of `rows[place] = pair`. |
 | `CellVector{eltype(input)}(rule)`, a struct with a part in its braces that only the run knows | `make_CellVector_value(eltype(input), rule)`. The converter adds the method `make_CellVector_value(::Type{T1}, value_1) where {T1}`, which returns `CellVector{T1}(value_1)`. The type itself, such as `File{typeof(format)}`, has the method `get_File_type(::Type{T1})`. [OpenType.jl](../../tool/converter/source/OpenType.jl) has the rules. |
+| `shelf.make(text)`, where `make` gets a type of the program somewhere, such as `NoteShelf(notes; make = Note)` | A test in the run: `make_from_list(shelf.make, Any[text])` for a type, with the constructor function of the rules, and `shelf.make(text)` for each other value. The converter collects the names of these arguments, keywords and fields. |
+| `Any[shelf.notes..., note]`, with a field after `...` | `Any[get_list_parts(shelf.notes)..., note]`. A list with an own type of the program becomes a list of Giulia, and each other value stays. |
 | `eltype(list)[a, b]`, and `eltype(list)[f(item) for item in items]` | `make_list_of_type(eltype(list), Any[a, b])`, a support function. Each value gets the type, as in Julia. |
 | `Pair{Type,Any}[A => b, rows...]` | `convert_value(Vector{Pair{Type,Any}}, Any[(A => b), rows...])`, so each pair of `rows` gets the type of the list. |
 | `sum(Float64, items)`, `get(Blank, options, name)`, a type in the place of a function | A closure that calls the type: `item -> Float64(item)` and `() -> Blank()`. Giulia calls no type that only the run knows. |
@@ -305,6 +307,9 @@ function LEVEL_MARKS()::FixedList{LevelMark{Float64}}
 end
 ```
 
+- One request asks for at most 100 constants, because Giulia answers a request in one memory region of 4 GB. After a fault of the
+  server, each half of the constants gets a request of its own. A constant that has a fault alone gets the value of Julia, and the
+  report names it with the text of the fault.
 - The report has the section "The constants with a value that Julia computed". It names each such constant, and the nearest
   definitions that Giulia does not take, with their reasons.
 - A value has such a text when all its parts are numbers, texts, symbols, types, named functions, tuples, lists, dictionaries
@@ -736,6 +741,9 @@ const _OPEN_SECTIONS = ScopedValue{Union{Nothing,Tuple{Task,Vector{String}}}}(no
 
 Giulia has no `methods` too. So `VALUE_NAMES(find_shape)` in the text of a replacement stands for the list of the symbols `name` for which the
 function `find_shape` of the same module has a method with the argument `::Val{name}`. The converter asks Julia for them in each run.
+
+A replacement names a type of the program as Julia does. When the library of Giulia has a type with this name, such as `Event`, the
+type of the program has another name in Giulia, such as `Event_EventModule`. The converter writes this name into the text.
 
 Giulia lists no types of a program. So `TYPE_NAMES(find_shape_types, SampleProgram.Shape)` stands for the list of the types that the function
 `find_shape_types` of the same module gives in Julia for the type `Shape`. The path of the type starts with its package. Such a list needs only

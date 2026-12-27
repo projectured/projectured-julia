@@ -209,6 +209,22 @@ function set_items_at!(items::Vector{T}, places::Vector{Int}, values::AbstractVe
     return items
 end
 
+# The value of a field in `Any[object.items...]`. Giulia takes the parts of its own lists, and an own list of the program becomes one.
+function get_list_parts(items::Tuple)
+    return items
+end
+
+function get_list_parts(items::Vector{T})::Vector{T} where {T}
+    return items
+end
+
+function get_list_parts(items)::Any
+    if items isa AbstractVector
+        return collect(items)
+    end
+    return items
+end
+
 # `eltype(list)[a, b]`, a list whose type only the run knows. Each value gets this type.
 function make_list_of_type(::Type{T}, items::Vector{Any})::Vector{T} where {T}
     return convert_value(Vector{T}, items)
@@ -502,6 +518,14 @@ end
 function Base.in(item, items::Tuple)::Bool
     for place in 1:length(items)
         items[place] == item && return true
+    end
+    return false
+end
+
+# The same for a value whose type has an own `iterate`.
+function Base.in(item, items::T)::Bool where {T}
+    for other in items
+        item == other && return true
     end
     return false
 end

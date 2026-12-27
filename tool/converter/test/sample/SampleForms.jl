@@ -1300,6 +1300,7 @@ Base.length(team::Team) = length(team.members)
 Base.iterate(team::Team, state = 1) = iterate(team.members, state)
 Base.eltype(::Type{<:Team{T}}) where {T} = T
 list_members(team) = collect(team)
+measure_team(team, wanted) = (sum(member -> member * 2, team; init = 1), sum(member -> member > 1, team), wanted in team, minimum(size -> -size, values(Dict(:first => first(team)))))
 
 struct Length{T}
     size::T
@@ -1577,6 +1578,30 @@ find_item_kind(item) = ItemKind{typeof(item)}
 is_kind_of(kind, item) = kind === find_item_kind(item) && ItemKind{typeof(item)}() isa kind
 choose_items(items, places) = eltype(items)[items[place] for place in places]
 list_same_type(items, a, b) = eltype(items)[a, b]
+
+"A type with the name of a type in the library of Giulia, which a replacement names."
+struct Event
+    place::Int
+end
+move_event(event, step) = event
+move_event(event::Union{Event, Note}, step::Int) = Base.typename(typeof(event)).wrapper((name === :text ? event.text : getfield(event, name) + step for name in fieldnames(typeof(event)))...)
+
+"A type in the place of a function, and an own list in a field with an open type."
+struct NoteList <: AbstractVector{Note}
+    notes::Vector{Note}
+end
+Base.size(list::NoteList) = (length(list.notes),)
+Base.getindex(list::NoteList, place::Int) = list.notes[place]
+struct NoteShelf
+    make::Any
+    notes::Any
+end
+NoteShelf(notes; make = Note) = NoteShelf(make, notes)
+add_note(shelf::NoteShelf, text, size) = Any[shelf.notes..., shelf.make(text, size)]
+make_twice(builder, text) = (builder(text, 1), builder(text, 2))
+make_two_notes(text) = make_twice(Note, text)
+keep_long(words) = filter(word -> length(word) > 1, words)
+list_named_rows(rows) = [row::NamedTuple for row in rows]
 
 "The variable `reverse` has the name of a function that the method calls."
 order_items(items, reverse::Bool) = reverse ? Base.reverse(items) : items
