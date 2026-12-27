@@ -350,6 +350,11 @@ function test_forms()
         sizes = SampleProgram.change_name_sizes!(Pair{Symbol, Any}[:a => 1, :b => 2], 2)
         @test sizes[2].first === :small && sizes[2].second === 0.5 && SampleProgram.change_name_sizes!(Pair{Symbol, Any}[:a => 3, :b => 2], 2)[2].second === 3
         @test SampleProgram.sum_as_numbers([1, 2]) === 3.0 && SampleProgram.get_seed((seed = 4,)) === 4 && SampleProgram.get_seed((;)) isa SampleProgram.Blank
+        kept = SampleProgram.keep_items([1, 2], [3])
+        @test kept isa SampleProgram.RowKeep{Int} && kept.count == 1 && SampleProgram.keep_items(Any["a"], Any[]) isa SampleProgram.RowKeep{Any}
+        @test SampleProgram.keep_first(["a"], ("b",)) isa SampleProgram.RowKeep{String} && SampleProgram.keep_shape(SampleProgram.Box(1)) isa SampleProgram.ShapeKeep{SampleProgram.Box}
+        @test SampleProgram.is_kind_of(SampleProgram.find_item_kind(1), 2) && !(SampleProgram.find_item_kind(1) === SampleProgram.find_item_kind("a"))
+        @test SampleProgram.choose_items([5, 6, 7], [3, 1])::Vector{Int} == [7, 5] && SampleProgram.list_same_type(Any[], 1, "a") isa Vector{Any}
         named = SampleProgram.list_named_shapes("a", SampleProgram.Box(1))
         @test named isa Vector{Tuple{String, SampleProgram.Shape}} && named[1] === ("a", SampleProgram.Box(1)) && SampleProgram.make_small_symbol('A') === :a
         @test hash(SampleProgram.PartBag(Any[1, "a"]), UInt(3)) === hash("a", hash(1, UInt(3)))
