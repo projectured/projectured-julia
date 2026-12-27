@@ -89,7 +89,42 @@ function find_functions_with_gaps(program::ConvertedProgram, kept)
         if converted.definition.kind === :method && converted.thing !== nothing && is_own_thing(program.names, converted.thing) && !(index in kept))
 end
 
-is_same_outcome(row::TestRow) = can_giulia_run(row) && row.julia != "absent" && (row.julia == "passed") == (row.giulia == "passed")
+is_same_outcome(row::TestRow) = can_giulia_run(row) && row.giulia != "fault" && row.julia != "absent" && (row.julia == "passed") == (row.giulia == "passed")
+
+"The most tests of one request, after a request for all tests had a fault of the server."
+const LARGEST_TEST_COUNT = 200
+
+"""
+What Giulia says about all tests of the program in its branch. After a fault of the server, such as a full memory region, the
+tests run in parts, and each half of a part with a fault is a part of its own. A test that has a fault alone gets the outcome
+`fault`, with the text of the fault as its reason.
+"""
+function run_giulia_tests(program::ConvertedProgram, giulia_answer::GiuliaAnswer, command::String)
+    branch = program.names.rules.branch
+    answer = ask_command(command, ["test", branch, "--all"])
+    is_server_fault(answer) || return answer
+    things = unique(program.definitions[index].thing for index in giulia_answer.kept)
+    names = [get_name(program.names, thing) for thing in things if thing !== nothing && haskey(program.names.tests, thing)]
+    outcomes = Dict{String, Any}("passed" => 0, "problems" => Any[], "blocked" => Any[])
+    foreach(part -> add_test_outcomes!(outcomes, command, branch, collect(part)), Iterators.partition(names, LARGEST_TEST_COUNT))
+    return outcomes
+end
+
+"Run the tests with the `names`, and add what Giulia says about them to `outcomes`."
+function add_test_outcomes!(outcomes, command::String, branch::String, names::Vector{String})
+    answer = ask_command(command, ["test", branch, names..., "--all"])
+    if !is_server_fault(answer)
+        haskey(answer, "problems") || error("Giulia does not run the tests: ", first(string(answer), 1000))
+        outcomes["passed"] += answer["passed"]
+        foreach(kind -> append!(outcomes[kind], answer[kind]), ("problems", "blocked"))
+    elseif length(names) == 1
+        push!(outcomes["problems"], Dict{String, Any}("test" => string(only(names), "()"), "outcome" => "fault", "reason" => answer["error"]))
+    else
+        middle = length(names) ÷ 2
+        foreach(part -> add_test_outcomes!(outcomes, command, branch, part), (names[1:middle], names[middle+1:end]))
+    end
+    return nothing
+end
 
 "The rows for all tests of a part of the program. `answer` is what `giulia test` said about the program in a store."
 function compare_test_outcomes(program::ConvertedProgram, giulia_answer::GiuliaAnswer, answer)

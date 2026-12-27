@@ -52,7 +52,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     reader = write_sessions!(read_program_definitions(rules))
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
-    rules.list_constructor === nothing || append!(reader.definitions, make_list_constructors(rules.list_constructor, reader.definitions))
+    rules.list_constructor === nothing || append!(reader.definitions, make_list_constructors(rules.list_constructor, reader.definitions, find_called_types(ProgramNames(rules, library), reader.definitions)))
     append!(reader.definitions, make_start_definitions(rules, reader.definitions))
     append!(reader.definitions, make_method_answers(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_open_type_methods(ProgramNames(rules, library), reader.definitions))
@@ -799,7 +799,7 @@ function write_field!(c::Conversion, field)
     # Giulia has no limit for a type in a field, as in `Type{<:Theme}`. So the field takes each type.
     drop_limit(x) = !(x isa Expr) ? x : get_head(x) === :curly && length(x.args) == 2 && get_head(x.args[2]) === :<: && length(x.args[2].args) == 1 && has_meaning(c, x.args[1], Type) ? x.args[1] :
         Expr(x.head, map(drop_limit, x.args)...)
-    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), "::", name_types_only!(() -> write_type!(c, drop_limit(field.args[2])), c)))
+    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), "::", name_types_only!(() -> write_type!(c, leave_out_missing_types(c, drop_limit(field.args[2]))), c)))
     if get_head(field) === :call && field.args[1] isa LibraryMacro
         add_reason!(c, get(MACRO_REASONS, field.args[1].name, :library_macro), field.args[1].name)
         return write_field!(c, field.args[end])

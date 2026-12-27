@@ -135,10 +135,11 @@ end
 
 """
 Whether the value `callee` of a call can be a type and also a function: a variable or a field with a name of `type_value_names`. An argument
-`type::Type` is always a type.
+`type::Type` is always a type, and a function that the method defines itself is never one.
 """
 function can_be_type(c::Conversion, callee)
     has_part(x -> get_head(x) === :(::) && length(x.args) == 2 && x.args[1] === callee && names_type_of_types(x.args[2]), c.code) && return false
+    has_part(x -> is_local_function(x) && get_signature_call(x.args[1]).args[1] === callee, c.code) && return false
     name = get_head(callee) === :. && length(callee.args) == 2 && callee.args[2] isa QuoteNode ? callee.args[2].value : callee
     return name isa Symbol && name in c.names.type_value_names && (callee !== name || haskey(c.locals, name))
 end

@@ -528,14 +528,45 @@ get_group_name(program::ConvertedProgram, file::String) = replace(get_source_pat
 """
 Send a command to a server of Giulia, and return its answer. The exit code says no more than
 the answer. The lists of an answer have a limit, and `--all` gives each entry. An answer that
-leaves entries out is an error here, because a definition without a message counts as accepted.
+leaves entries out is an error here, because a definition without a message counts as accepted. A command without an answer after
+`limit` seconds is an error too, with the processes of the server in its message.
 """
-function ask_command(command::String, arguments; input = "")
-    answer = read_json(read(pipeline(ignorestatus(`$command $arguments`); stdin = IOBuffer(input)), String))
+function ask_command(command::String, arguments; input = "", limit = compute_time_limit(input))
+    answer = read_json(run_request(command, arguments, input, limit))
     answer isa Dict || error("`giulia ", join(arguments, ' '), "` gives no answer, which means that it does not know this form of the command")
     haskey(answer, "left_out") && error("the answer of `giulia ", join(arguments, ' '), "` is not complete: ", answer["left_out"])
     return answer
 end
+
+"The seconds that a request with the text `input` can take: 20 minutes, and one minute more for each megabyte."
+compute_time_limit(input::String) = 1200 + 60 * sizeof(input) ÷ 1_000_000
+
+"The output of a command to a server of Giulia. After `limit` seconds, the command ends with an error."
+function run_request(command::String, arguments, input::String, limit::Real)
+    output = IOBuffer(); state = Ref("")
+    request = run(pipeline(ignorestatus(`$command $arguments`); stdin = IOBuffer(input), stdout = output); wait = false)
+    timer = Timer(_ -> (state[] = list_own_processes(); kill(request)), limit)
+    try
+        wait(request)
+    finally
+        close(timer)
+    end
+    isempty(state[]) || error("`giulia ", first(join(arguments, ' '), 300), "` with ", sizeof(input), " bytes of input gave no answer in ", limit, " s. The processes at that time:\n", state[])
+    return String(take!(output))
+end
+
+"The processes that this one started, and those that they started: the number, the number of the parent, the state, the age in seconds, the memory in KB and the command of each one."
+function list_own_processes()
+    rows = [split(line; limit = 6) for line in eachline(`ps -eo pid=,ppid=,stat=,etimes=,rss=,args=`)]
+    own = Set([string(getpid())])
+    while any(row -> row[2] in own && !(row[1] in own), rows)
+        foreach(row -> row[2] in own && push!(own, row[1]), rows)
+    end
+    return join((first(join(row, ' '), 250) for row in rows if row[1] in own && row[1] != string(getpid())), '\n')
+end
+
+"Whether the answer of a request is a fault of the server, such as a full memory region. A smaller request can work then."
+is_server_fault(answer) = startswith(get(answer, "error", ""), "a fault in the server")
 
 """
 Give the definitions of a program to Giulia as one text, and return its answer. The text goes

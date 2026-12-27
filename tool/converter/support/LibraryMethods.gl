@@ -200,6 +200,33 @@ function findfirst(test::F, text::String)::Union{Nothing, Int} where {F<:Functio
     return nothing
 end
 
+# The place of an item in a value whose type has an own `iterate`. In Julia, a dictionary and a tuple with names give the key.
+function findfirst(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
+    if items isa Union{AbstractDict,NamedTuple}
+        throw(ArgumentError("`findfirst` counts the places, and this value has keys"))
+    end
+    place = 0
+    for item in items
+        place = place + 1
+        if test(item)
+            return place
+        end
+    end
+    return nothing
+end
+
+# The same for the last item. The search starts at the end, as in Julia.
+function findlast(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
+    if items isa Union{AbstractDict,NamedTuple}
+        throw(ArgumentError("`findlast` counts the places, and this value has keys"))
+    end
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    return findlast(test, values)
+end
+
 function only(items::ValueIterator{D})::Any where {D}
     values = Any[]
     for item in items
