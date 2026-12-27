@@ -167,8 +167,6 @@ const PLATFORM_LAYERING_KNOWN = Pair{String,String}[
         "on main 2026-11-20, not studied yet",
     "filesystem/FileSystemModule.jl uses `using ..AgentModule: run_on_editor_task!` — a symbol list on a `using` says nothing; `import` the names this code extends and name the module bare for the rest" =>
         "on main 2026-11-20, not studied yet",
-    "filesystem/FileSystemModule.jl uses `using ..ToolModule: get_evaluation_editor` — a symbol list on a `using` says nothing; `import` the names this code extends and name the module bare for the rest" =>
-        "on main 2026-11-20, not studied yet",
     "roster/RosterModule.jl imports decode_image from BackendModule and extends it nowhere — an import list states what this code implements, so move it to `using ..BackendModule`" =>
         "on main 2026-11-20, not studied yet",
     "roster/RosterModule.jl imports is_fault_exception from FaultModule and extends it nowhere — an import list states what this code implements, so move it to `using ..FaultModule`" =>
