@@ -525,6 +525,19 @@ end
 
 get_early_sign() = @sign_text star
 get_sign_text(::Val{:star}) = "star"
+
+"The names that a function has a method for, from its methods."
+function list_method_names(asked)
+    names = Any[]
+    for method in methods(asked)
+        type = Base.unwrap_unionall(method.sig).parameters[2]
+        type isa DataType && type <: Val && type.parameters[1] isa Symbol && push!(names, type.parameters[1])
+    end
+    return sort!(names; by = string)
+end
+
+list_sign_names() = [string(name, "!") for name in list_method_names(get_sign_text)]
+count_method_names(asked) = length(list_method_names(asked))
 get_late_sign() = @sign_text star
 
 "Defines a function with a docstring, and a method of `apply_power` by the type of this function."

@@ -741,6 +741,8 @@ function write_call!(c::Conversion, x::Expr)::String
     kind === :function && is_foreign_module(c.names.rules, thing[1]) && (arguments = Any[use_whole_array(c, argument) for argument in arguments])
     computed = compute_named_type(c, meaning, x)
     computed === nothing || return write_type_value!(c, computed)
+    listed = compute_named_list(c, meaning, x)
+    listed === nothing || return write_value!(c, listed)
     is_options(argument) = get_head(argument) === :parameters
     if meaning.value === Base.invokelatest
         values = filter(!is_options, arguments)
@@ -907,6 +909,25 @@ function compute_named_type(c::Conversion, meaning::Meaning, x::Expr)
     any(argument -> mentions_name(argument, keys(c.locals)) || mentions_name(argument, keys(c.type_variables)), x.args[2:end]) && return nothing
     value = compute_type(c, x)
     return value isa Type ? value : nothing
+end
+
+"""
+The code of the list that the call `x` of a list function of the program gives, or `nothing` for each other call. A call that names
+a variable or a type parameter has its value only in a run. A value of a package that is no part of the program is not in the list.
+"""
+function compute_named_list(c::Conversion, meaning::Meaning, x::Expr)
+    any(value -> value === meaning.value, c.names.rules.list_functions) || return nothing
+    arguments = Any[find_global(c, argument) for argument in x.args[2:end]]
+    all(argument -> argument !== nothing && argument.value isa Union{Function, Type}, arguments) || return nothing
+    list = Base.invokelatest(meaning.value, (argument.value for argument in arguments)...)
+    return make_value_code(filter(item -> can_be_in_program(c.names, item), list))
+end
+
+"Whether a program can have `value`: it is a type, or has a type, of the program or of the language."
+function can_be_in_program(names::ProgramNames, value)
+    type = Base.unwrap_unionall(value isa Type ? value : typeof(value))
+    type isa DataType || return true
+    return is_own_thing(names, (type.name.module, type.name.name)) || Base.moduleroot(type.name.module) in (Base, Core)
 end
 
 "A `new` with fewer values than the struct has fields leaves the last fields without a value."

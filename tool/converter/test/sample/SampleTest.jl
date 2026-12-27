@@ -352,6 +352,7 @@ function test_forms()
     @testset "tuples with names from a macro, and a function that gives one value" begin
         @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && SampleProgram.make_no_corner(true) === SampleProgram.make_no_corner(false) === (;)
         @test SampleProgram.list_answers([1, 2]) == Any[false, false]
+        @test SampleProgram.list_sign_names() == ["square!", "star!"]
     end
     @testset "a method that gives its arguments to a function of the language" begin
         @test SampleProgram.change_crowd("a") == "a33a"
