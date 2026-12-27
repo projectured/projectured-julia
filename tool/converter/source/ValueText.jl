@@ -710,6 +710,8 @@ function write_call!(c::Conversion, x::Expr)::String
     place === nothing || (arguments = make_whole_texts(c, arguments, place))
     named = find_named_parts(c, callee, arguments)
     named === nothing || return write_value!(c, named)
+    open_named = write_open_named_parts!(c, callee, arguments)
+    open_named === nothing || return open_named
     counted = :counted_call in c.forms ? make_counted_call(c, callee, arguments) : nothing
     counted === nothing || return write_value!(c, counted)
     if get_head(callee) === :curly
@@ -739,6 +741,8 @@ function write_call!(c::Conversion, x::Expr)::String
     kind === :function && is_foreign_module(c.names.rules, thing[1]) && (arguments = Any[use_whole_array(c, argument) for argument in arguments])
     computed = compute_named_type(c, meaning, x)
     computed === nothing || return write_type_value!(c, computed)
+    listed = compute_named_list(c, meaning, x)
+    listed === nothing || return write_value!(c, listed)
     is_options(argument) = get_head(argument) === :parameters
     if meaning.value === Base.invokelatest
         values = filter(!is_options, arguments)
@@ -818,6 +822,10 @@ types in braces, the inference of Julia must know them, and only a rule has this
 function write_dictionary(c::Conversion, type, callee, arguments)
     type isa Type && type <: Union{Dict, IdDict} && !isempty(arguments) || return nothing
     type isa DataType && all(is_pair, arguments) && return write_filled_dictionary(callee, arguments)
+    # Without the types in braces, Giulia takes them from a list of the pairs.
+    type === Dict && length(arguments) > 1 && all(is_pair, arguments) && return Expr(:call, callee, Expr(:vect, arguments...))
+    # No call gets a list whose count only the run knows, and a library with a method for a tuple of pairs takes the list itself.
+    type === Dict && length(arguments) == 1 && get_head(arguments[1]) === :... && has_library_method(c.names.library, "Dict", [["Tuple"]]) && return Expr(:call, callee, arguments[1].args[1])
     # Giulia does not find a type parameter of the method in `Dict{K,V}(pairs...)`. A part that is no pair is an error in both forms.
     type isa DataType && type <: Dict && length(arguments) == 1 && get_head(arguments[1]) === :... && return Expr(:call, callee, arguments[1].args[1])
     length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return nothing
@@ -872,6 +880,14 @@ function find_named_parts(c::Conversion, callee, arguments)
     return Expr(:tuple, Expr(:parameters, (Expr(:kw, name, value) for (name, value) in zip(names, values.args))...))
 end
 
+"The text of `NamedTuple{names}(values)`, where only the run knows the names or the values, or `nothing` for another call."
+function write_open_named_parts!(c::Conversion, callee, arguments)
+    get_head(callee) === :curly && length(callee.args) == 2 && has_meaning(c, callee.args[1], NamedTuple) || return nothing
+    length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw)) || return nothing
+    names, values = write_values!(c, Any[callee.args[2], arguments[1]])
+    return string("NamedTuple{", names, "}(", values, ")")
+end
+
 "The type that a call makes a value of. The call needs a method of this type."
 function write_constructor!(c::Conversion, value, arguments)
     plain = Base.unwrap_unionall(value)
@@ -893,6 +909,25 @@ function compute_named_type(c::Conversion, meaning::Meaning, x::Expr)
     any(argument -> mentions_name(argument, keys(c.locals)) || mentions_name(argument, keys(c.type_variables)), x.args[2:end]) && return nothing
     value = compute_type(c, x)
     return value isa Type ? value : nothing
+end
+
+"""
+The code of the list that the call `x` of a list function of the program gives, or `nothing` for each other call. A call that names
+a variable or a type parameter has its value only in a run. A value of a package that is no part of the program is not in the list.
+"""
+function compute_named_list(c::Conversion, meaning::Meaning, x::Expr)
+    any(value -> value === meaning.value, c.names.rules.list_functions) || return nothing
+    arguments = Any[find_global(c, argument) for argument in x.args[2:end]]
+    all(argument -> argument !== nothing && argument.value isa Union{Function, Type}, arguments) || return nothing
+    list = Base.invokelatest(meaning.value, (argument.value for argument in arguments)...)
+    return make_value_code(filter(item -> can_be_in_program(c.names, item), list))
+end
+
+"Whether a program can have `value`: it is a type, or has a type, of the program or of the language."
+function can_be_in_program(names::ProgramNames, value)
+    type = Base.unwrap_unionall(value isa Type ? value : typeof(value))
+    type isa DataType || return true
+    return is_own_thing(names, (type.name.module, type.name.name)) || Base.moduleroot(type.name.module) in (Base, Core)
 end
 
 "A `new` with fewer values than the struct has fields leaves the last fields without a value."
@@ -1165,6 +1200,9 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value === convert && length(arguments) == 2 && !has_splat && names_type(c, arguments[1]) && !has_own_conversion(c, arguments[1])
         # The element of a list with a type gets this type, as `convert` gives it.
         return string(write_type!(c, arguments[1]), "[", write_value!(c, arguments[2]), "][1]")
+    elseif value === convert && length(arguments) == 2 && !has_splat && has_support(c, "convert_value")
+        add_need!(c, thing, 2)
+        return write_value!(c, Expr(:support, "convert_value", arguments...))
     elseif value in (parse, tryparse) && length(arguments) == 2 && !has_splat && make_whole_text(c, arguments[2], thing[2]) !== arguments[2]
         return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), arguments[1], make_whole_text(c, arguments[2], thing[2])))
     elseif value in (parse, tryparse) && :open_call in c.forms && length(arguments) == 2 && !has_splat && find_open_parse(c, value, arguments[1]) !== nothing
@@ -1323,7 +1361,7 @@ names_type(c::Conversion, x) = is_type_name(c, x) || !mentions_name(x, keys(c.lo
 
 """
 Whether the program has its own method of `convert` for the type that `x` names. A list of Giulia does
-not call it. A type parameter without a limit stands for each type, so it has none: for a type with a
+not call it, and `convert_value` does. A type parameter without a limit stands for each type, so it has none: for a type with a
 method of its own, the program throws the `MethodError` of `convert`.
 """
 function has_own_conversion(c::Conversion, x)

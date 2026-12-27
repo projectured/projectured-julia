@@ -352,6 +352,7 @@ function test_forms()
     @testset "tuples with names from a macro, and a function that gives one value" begin
         @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && SampleProgram.make_no_corner(true) === SampleProgram.make_no_corner(false) === (;)
         @test SampleProgram.list_answers([1, 2]) == Any[false, false]
+        @test SampleProgram.list_sign_names() == ["square!", "star!"]
     end
     @testset "a method that gives its arguments to a function of the language" begin
         @test SampleProgram.change_crowd("a") == "a33a"
@@ -482,6 +483,8 @@ function test_forms()
     end
     @testset "two open texts and an early function" begin
         @test SampleProgram.join_open("ab", SubString("abc", 3, 3)) == "abc"
+        @test SampleProgram.add_open_mark("ab") == "<ab" && SampleProgram.add_open_mark(SubString("abc", 3)) == "<c" && SampleProgram.add_open_mark('c') == "<c"
+        @test_throws MethodError SampleProgram.add_open_mark(nothing)
         @test SampleProgram.read_joined_number("1", SubString("a2", 2, 2)) === 12 && SampleProgram.read_joined_number("1", ".5") === 1.5
         @test SampleProgram.read_joined_number("", "") === nothing && SampleProgram.read_joined_number("1", "a") === nothing
         @test SampleProgram.write_letters("baé") == (6, "b<a>é")
@@ -548,6 +551,12 @@ function test_forms()
         @test SampleProgram.take_names(["near"], Int[]) == String[]
         @test_throws BoundsError SampleProgram.take_names(["near", "far"], [1, 3])
         @test SampleProgram.round_number(2.346; digits = 2) == 2.35 && SampleProgram.round_number(2.346) == 2.3
+    end
+    @testset "own methods of a conversion, and a dictionary of pairs" begin
+        @test SampleProgram.make_label("ab").size == 2 && SampleProgram.make_label("ab").text == "ab"
+        @test SampleProgram.convert_part(Any[1.5, 2], 1) === 2.0 && SampleProgram.convert_part(Any[SampleProgram.make_label("a"), "abc"], 1).size == 3
+        @test_throws MethodError SampleProgram.convert_part(Any[1, "a"], 1)
+        @test SampleProgram.name_size(:medium) == "M" && SampleProgram.name_size(:huge) == "?"
     end
     @testset "a number that several tasks change" begin
         line = SampleProgram.WorkLine(1)

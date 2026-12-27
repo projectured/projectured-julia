@@ -87,6 +87,8 @@ What the converter must know about one program.
   methods that one use of the program runs. [`MethodList.jl`](MethodList.jl) reads and writes it.
 - `type_functions`: the functions that compute a type from types and read nothing else. A call with
   types that the code names becomes its value, because a run of Giulia makes no new type.
+- `list_functions`: the functions that read the methods of a function and give a list. A call whose arguments are functions
+  or types that the code names becomes the list that Julia gives, because a program of Giulia can not ask for methods.
 - `foreign_packages`: the packages with the declarations of a library of C, each with its first file. The
   converter takes only the declarations that the program names.
 - `list_constructor`: the function that makes a value of a struct from a list, or `nothing`.
@@ -115,6 +117,7 @@ struct ProgramRules
     session_function::Union{Symbol, Nothing}
     method_lists::Dict{String, String}
     type_functions::Vector{Function}
+    list_functions::Vector{Function}
     foreign_packages::Vector{Pair{Module, String}}
     list_constructor::Union{ListConstructor, Nothing}
     method_questions::Vector{MethodQuestion}
@@ -125,12 +128,12 @@ struct ProgramRules
     whole_program_limit::Union{String, Nothing}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], build_macros = Symbol[], whole_program_limit = nothing) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types, macro_questions, start_constants, build_macros, whole_program_limit)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], list_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], build_macros = Symbol[], whole_program_limit = nothing) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, list_functions, foreign_packages, list_constructor, method_questions, fixed_types, macro_questions, start_constants, build_macros, whole_program_limit)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.build_macros, rules.whole_program_limit)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.list_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.build_macros, rules.whole_program_limit)
 
 "The path of a file relative to the folder of the program. The file of a package with declarations of C is in a folder `declaration`."
 get_source_path(rules::ProgramRules, file::String) = startswith(file, rules.root) ? relpath(file, rules.root) : joinpath("declaration", basename(file))
