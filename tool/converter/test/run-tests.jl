@@ -326,7 +326,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test find_message_kind("an index needs Int, slots gives Vector{Int}") === :places_as_index && find_message_kind("an index needs Int, slot gives String") === :value_operation
         taken(name) = convert_definition(SAMPLE.names, get_sample(:take_names).definition, Set([make_places_form(name)])).text
         @test occursin("return get_items_at(names, places)\n", taken("places")) && occursin("return names[places]\n", taken("others"))
-        @test occursin("    set_items_at!(changed, places, others)\n", convert_definition(SAMPLE.names, get_sample(:change_names).definition, Set([make_places_form("places")])).text)
+        @test occursin("    set_items_at!(changed, places, map(change, get_items_at(names, places)))\n", convert_definition(SAMPLE.names, get_sample(:change_names).definition, Set([make_places_form("places")])).text)
         @test occursin("return round_to_digits(number, digits)\n", get_sample(:round_number).text)
         # `join` only reads the values, so a part of a list is as good as a view of it. `@elapsed` asks for the time before and after the code.
         @test occursin("return join(names[", get_sample(:join_part).text)

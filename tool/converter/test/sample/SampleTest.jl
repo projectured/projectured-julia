@@ -599,7 +599,7 @@ function test_forms()
         @test SampleProgram.take_names(["near", "far", "nearest"], [3, 1, 3]) == ["nearest", "near", "nearest"]
         @test SampleProgram.take_names(["near"], Int[]) == String[]
         @test_throws BoundsError SampleProgram.take_names(["near", "far"], [1, 3])
-        @test SampleProgram.change_names(["near", "far", "nearest"], [3, 1], ["a", "b"]) == ["b", "far", "a"]
+        @test SampleProgram.change_names(["near", "far", "nearest"], [3, 1], name -> string(name, "!")) == ["near!", "far", "nearest!"]
         @test SampleProgram.round_number(2.346; digits = 2) == 2.35 && SampleProgram.round_number(2.346) == 2.3
     end
     @testset "own methods of a conversion, and a dictionary of pairs" begin

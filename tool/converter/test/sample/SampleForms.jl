@@ -1021,7 +1021,7 @@ struct Blank <: Record
     size::Int
 end
 Blank() = Blank("blank", 1)
-make_new_record(type) = type()
+make_new_record(type::Type) = type()
 
 "A copy of a record. Its type is called with the values of its fields."
 function copy_record(record::Record)
@@ -1123,9 +1123,9 @@ is_blank_part(letters::Vector{Char}, first::Int, last::Int) = all(isspace, @view
 
 "The names at these places, in the order of the places."
 take_names(names::Vector{String}, places::Vector{Int}) = names[places]
-function change_names(names::Vector{String}, places::Vector{Int}, others)
+function change_names(names::Vector{String}, places::Vector{Int}, change)
     changed = copy(names)
-    changed[places] = others
+    changed[places] = map(change, names[places])
     return changed
 end
 
