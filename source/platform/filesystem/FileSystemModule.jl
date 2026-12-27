@@ -43,7 +43,7 @@ using ..SettingsModule
 using ..StyleModule
 using ..SyntaxModule
 using ..TextModule
-using ..ToolModule: find_evaluation_editor, get_evaluation_editor
+using ..ToolModule
 using ..TooltipModule
 using ..UndoModule
 using ..TreeModule
