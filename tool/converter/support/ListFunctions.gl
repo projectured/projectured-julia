@@ -191,6 +191,94 @@ function get_items_at(items::A, places::Vector{Int})::Vector{T} where {T, A<:Abs
     return list
 end
 
+# `items[places] = values` with a list of places. The values take the places in their order, also when the values are the changed list itself.
+# TEMPORARY until Giulia takes a list of places as an index.
+function set_items_at!(items::Vector{T}, places::Vector{Int}, values::AbstractVector)::Vector{T} where {T}
+    if length(values) != length(places)
+        throw(DimensionMismatch(string("tried to assign ", length(values), " elements to ", length(places), " destinations")))
+    end
+    for place in places
+        if place < 1 || place > length(items)
+            throw(BoundsError(items, (places,)))
+        end
+    end
+    kept = copy(values)
+    for index in 1:length(places)
+        items[places[index]] = convert_value(T, kept[index])
+    end
+    return items
+end
+
+# The list in `Any[items...]` when only the run knows its type. Giulia takes the parts of its own lists, and an own list of the program becomes one.
+function get_list_parts(items::Tuple)
+    return items
+end
+
+function get_list_parts(items::Vector{T})::Vector{T} where {T}
+    return items
+end
+
+function get_list_parts(items)::Any
+    if items isa Union{AbstractString,Char,Number,Pair}
+        return items
+    end
+    return collect_each_value(items)
+end
+
+# The values of a `for`, also when the type of the list has an own `iterate`.
+function collect_each_value(items::T)::Vector{Any} where {T}
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    return values
+end
+
+# `eltype(list)[a, b]`, a list whose type only the run knows. Each value gets this type.
+function make_list_of_type(::Type{T}, items::Vector{Any})::Vector{T} where {T}
+    return convert_value(Vector{T}, items)
+end
+
+# Julia has a list of bits here, with the same values and the same index.
+function falses(count::Int)::Vector{Bool}
+    items = Bool[]
+    for place in 1:count
+        push!(items, false)
+    end
+    return items
+end
+
+# `push!(items, pair)`, `pushfirst!(items, pair)` and `items[place] = pair`. In Julia, a list of pairs changes the type of the pair that it takes.
+function push_pair!(items::Vector{Pair{A,B}}, pair::Pair)::Any where {A, B}
+    push!(items, convert_value(Pair{A,B}, pair))
+    return items
+end
+
+function push_pair!(items, pair)::Any
+    push!(items, pair)
+    return items
+end
+
+function pushfirst_pair!(items::Vector{Pair{A,B}}, pair::Pair)::Any where {A, B}
+    pushfirst!(items, convert_value(Pair{A,B}, pair))
+    return items
+end
+
+function pushfirst_pair!(items, pair)::Any
+    pushfirst!(items, pair)
+    return items
+end
+
+function set_pair!(items::Vector{Pair{A,B}}, place::Int, pair::Pair)::Any where {A, B}
+    items[place] = convert_value(Pair{A,B}, pair)
+    return pair
+end
+
+function set_pair!(items, place, pair)::Any
+    items[place] = pair
+    return pair
+end
+
 # Put an item at a place. The item that has this place, and each one behind it, moves by one place.
 function insert!(items::Vector{T}, place::Int, item::S)::Vector{T} where {T, S}
     if place < 1 || place > length(items) + 1
@@ -301,12 +389,85 @@ function narrow_list(items::Vector{T})::Any where {T}
     return narrow_to_first(items, first)
 end
 
+# The same for a rule whose type the inference of Julia does not know.
+function narrow_filled_list(items::Vector{Any})::Any
+    if length(items) == 0
+        error("the converter does not know the type of this empty list")
+    end
+    return narrow_list(items)
+end
+
+# `vcat` of two lists. In Julia, `Pair{Symbol,Any}` is the common type of `Pair{Symbol,Any}` and `Pair{Symbol,Int}`.
+function join_two_lists(first, rest)::Any
+    return vcat(first, rest)
+end
+
+function join_two_lists(first::Vector{T}, rest::Vector{T})::Vector{T} where {T}
+    return append!(append!(T[], first), rest)
+end
+
+function join_two_lists(first::Vector{Pair{A,Any}}, rest::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
+    return append_open_pairs!(copy(first), rest)
+end
+
+function join_two_lists(first::Vector{Pair{A,B}}, rest::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A, B}
+    return append!(append_open_pairs!(Pair{A,Any}[], first), rest)
+end
+
+function join_two_lists(first::Vector{Pair{A,Any}}, rest::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A}
+    return append!(copy(first), rest)
+end
+
+# `vcat(lists...)`
+function join_all_lists(lists::Vector{Any})::Any
+    if isempty(lists)
+        return Any[]
+    end
+    joined = open_value(copy(lists[1]))
+    for place in 2:length(lists)
+        joined = join_two_lists(joined, lists[place])
+    end
+    return joined
+end
+
+function append_open_pairs!(items::Vector{Pair{A,Any}}, pairs::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
+    for pair in pairs
+        push!(items, convert_value(Pair{A,Any}, pair))
+    end
+    return items
+end
+
 function narrow_to_first(items::Vector{T}, first::S)::Vector{S} where {T, S}
     narrow = S[]
     for item in items
         push!(narrow, item)
     end
     return narrow
+end
+
+# A dictionary from a rule when only the run knows the types of its pairs. The types of the keys and of the values are the nearest
+# types above them, as in Julia. An empty dictionary has the types of the two empty lists.
+function make_open_dictionary(keys::Vector{K}, values::Vector{V})::Any where {K, V}
+    if length(keys) == 0
+        return Dict{K,V}()
+    end
+    return fill_open_dictionary(narrow_list(keys), narrow_list(values))
+end
+
+# The same for a rule whose types the inference of Julia does not know either.
+function make_filled_dictionary(keys::Vector{Any}, values::Vector{Any})::Any
+    if length(keys) == 0
+        error("the converter does not know the types of this empty dictionary")
+    end
+    return fill_open_dictionary(narrow_list(keys), narrow_list(values))
+end
+
+function fill_open_dictionary(keys::Vector{K}, values::Vector{V})::Dict{K,V} where {K, V}
+    dictionary = Dict{K,V}()
+    for place in 1:length(keys)
+        dictionary[keys[place]] = values[place]
+    end
+    return dictionary
 end
 
 # `[a, b]`, when only the run knows the types of the values. Numbers become numbers of one type, as in Julia.
@@ -328,10 +489,52 @@ function isempty(items::NamedTuple)::Bool
     return length(items) == 0
 end
 
+# `eachindex(items)` for a tuple, such as the arguments `steps...` of a function. Giulia has it only for a list.
+function list_tuple_places(items::Tuple)::OneTo{Int}
+    return OneTo(length(items))
+end
+
+function list_tuple_places(items::T) where {T}
+    return eachindex(items)
+end
+
+# `Iterators.flatten(lists)` and `Iterators.take(items, count)`. In Julia, both find a value when the loop asks for it.
+function join_lists(lists)::Any
+    joined = Any[]
+    for list in lists
+        for item in list
+            push!(joined, item)
+        end
+    end
+    return joined
+end
+
+function take_values(items, count::Int)::Any
+    taken = Any[]
+    if count == 0
+        return taken
+    end
+    for item in items
+        push!(taken, item)
+        if length(taken) == count
+            return taken
+        end
+    end
+    return taken
+end
+
 # `item in items` for a tuple, such as `mode in (:light, :dark)`.
 function Base.in(item, items::Tuple)::Bool
     for place in 1:length(items)
         items[place] == item && return true
+    end
+    return false
+end
+
+# The same for a value whose type has an own `iterate`.
+function Base.in(item, items::T)::Bool where {T}
+    for other in items
+        item == other && return true
     end
     return false
 end
@@ -448,6 +651,20 @@ function replace_value(values::Tuple, value, place::Int)::Any
     parts = Any[values...]
     parts[place] = value
     return (parts...,)
+end
+
+# `Base.structdiff(values, others)`: the named tuple without the names of another one.
+function remove_named_values(values::NamedTuple, others::NamedTuple)::Any
+    names = Symbol[]
+    parts = Any[]
+    for name in keys(values)
+        if !(name in keys(others))
+            push!(names, name)
+            push!(parts, getproperty(values, name::Symbol))
+        end
+    end
+    kept = (names...,)
+    return NamedTuple{kept}((parts...,))
 end
 
 # `f.(values)`: the function for each part of a tuple or of a list.

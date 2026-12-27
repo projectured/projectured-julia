@@ -1,0 +1,40 @@
+# The functions and the values that ask the system for a fact of the process.
+
+# The number of this process.
+function getpid()::Int32
+    return ccall((:getpid, LIBRARY_OF_SUPPORT), Int32, ())
+end
+
+# The home folder of the user, as the variable `HOME` names it. Without this variable, Julia asks the system for the user, and this function stops.
+function homedir()::String
+    home = read_environment_text("HOME")
+    if home === nothing
+        error("the environment has no variable HOME")
+    end
+    return home
+end
+
+# The value of a variable of the environment, or `nothing`.
+function read_environment_text(name::String)::Union{Nothing,String}
+    value = ccall((:getenv, LIBRARY_OF_SUPPORT), Ptr{UInt8}, (Ptr{UInt8},), name)
+    if value == C_NULL
+        return nothing
+    end
+    return unsafe_string(value)
+end
+
+# The type of `ENV`: the variables of the environment as a dictionary. The converter writes `EnvDict()` for `ENV`. It has no loop over all variables.
+struct EnvDict <: AbstractDict{String,String} end
+
+function Base.getindex(environment::EnvDict, name::AbstractString)::String
+    value = read_environment_text(String(name))
+    if value === nothing
+        throw(KeyError(String(name)))
+    end
+    return value
+end
+
+function Base.setindex!(environment::EnvDict, value, name::AbstractString)::EnvDict
+    ccall((:setenv, LIBRARY_OF_SUPPORT), Int32, (Ptr{UInt8}, Ptr{UInt8}, Int32), String(name), string(value), Int32(1))
+    return environment
+end

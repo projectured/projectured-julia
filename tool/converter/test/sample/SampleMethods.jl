@@ -52,6 +52,7 @@ get_largest(a::Int, b::Int, c::Int, d::Int, e::Int) = max(a, b, c, d, e)
 get_mixed(a::Int, b::Float64) = max(a, b)
 is_vowel(letter::Char) = letter in ('a', 'e', 'i', 'o', 'u')
 has_letter(text::String, letter::Char) = letter in text
+starts_with_mark(text::String) = startswith(text, ('<', '>'))
 is_continuation(label::Label) = isempty(label.text) || isempty(Texts(["a"]))
 
 call_newest(box::Box) = Base.invokelatest(get_area, box) + @invokelatest(get_area(box))

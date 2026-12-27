@@ -525,6 +525,19 @@ end
 
 get_early_sign() = @sign_text star
 get_sign_text(::Val{:star}) = "star"
+
+"The names that a function has a method for, from its methods."
+function list_method_names(asked)
+    names = Any[]
+    for method in methods(asked)
+        type = Base.unwrap_unionall(method.sig).parameters[2]
+        type isa DataType && type <: Val && type.parameters[1] isa Symbol && push!(names, type.parameters[1])
+    end
+    return sort!(names; by = string)
+end
+
+list_sign_names() = [string(name, "!") for name in list_method_names(get_sign_text)]
+count_method_names(asked) = length(list_method_names(asked))
 get_late_sign() = @sign_text star
 
 "Defines a function with a docstring, and a method of `apply_power` by the type of this function."
@@ -909,6 +922,66 @@ get_most_of(sizes) = maximum(sizes; init = 1)
 join_texts(texts) = reduce((text, other) -> string(text, "/", other), texts; init = "")
 list_sizes(texts) = Dict{String, Any}(string("size of ", text) => length(text) for text in texts if text != "")
 count_letters(texts::Vector{String}) = Dict(text => length(text) for text in texts)
+
+"Local functions with keywords: a default value of the code, one that the function computes, one that a call must give, and keywords for another call."
+function write_marks(count::Int)
+    size = 1
+    repeat_mark(mark, times = 2; size = size + 1, ending = "!", start) = string(start, repeat(mark, times * size), ending)
+    write_all(count; options...) = write_sides(; middle = count, options...)
+    join_all(first, others...; between = "") = string(first, (string(between, other) for other in others)...)
+    function add_two(first, second; by::Int = 1)
+        by > 1 || return first + second
+        return (first + second) * by
+    end
+    texts = [repeat_mark("b"; start = "<"), repeat_mark("c", 1; ending = "?", start = "", size = count), write_all(1; left = "-", right = size)]
+    return texts, foldl(add_two, [1, 2, count]), add_two(size, count; by = 3), join_all(1, texts...; between = " "), join_all(2)
+end
+
+"Only the run knows the types of the values, so the pairs decide the types of the dictionary."
+list_open_sizes(parts) = Dict(name => (size === nothing ? "none" : size) for (name, size) in parts)
+count_open_parts(parts) = length(Base.IdSet{Any}(part for (_, part) in parts))
+find_other_letter(texts) = only(letter for text in texts for letter in text if letter != 'a')
+
+"The rule gives one keyword for each name."
+write_wide_sides(sides) = write_sides(; (name => getproperty(sides, name) + 1 for name in (:left, :right))..., middle = 4)
+write_sides(; left, right, middle) = string(left, " ", middle, " ", right)
+drop_middle(sides) = Base.structdiff(sides, (middle = 0,))
+read_shade(text) = (parse(Int, text; base = 16), tryparse(UInt8, text; base = 16), length(text, 2, 3), Base.isidentifier(text))
+list_first_words(texts, count) = [word for word in Iterators.take(Iterators.flatten(map(Base.shell_split, texts)), count)]
+
+"The names and the sizes of a list of pairs."
+struct NamedSizes
+    names::Vector{Symbol}
+    sizes::Vector{Int}
+end
+
+function NamedSizes(pairs)
+    table = NamedSizes(Symbol[], Int[])
+    for (name, size) in pairs
+        push!(table.names, name)
+        push!(table.sizes, size)
+    end
+    return table
+end
+
+"The inference knows no type for the rule of the local function, which is an argument of a constructor."
+function split_named_sizes(rows)
+    collect_rows(items) = NamedSizes(name => size + 1 for (name, size) in items)
+    return collect_rows(rows[1:1]), collect_rows(rows[2:end])
+end
+
+"The rule throws at its last text, so the search must end before it."
+find_first_long(texts, count) = first(text for text in texts if (text == "" ? error("an empty text") : length(text)) > count)
+
+"The common type of the pairs is `Pair{Symbol,Any}`."
+join_named_values(names, sizes) = vcat(Pair{Symbol, Any}[name => "a" for name in names], [:count => length(names)], Pair{Symbol, Any}[], Pair{Symbol, Int}[:size => size for size in sizes], [:last => 0])
+
+"A field with a value or with a type."
+struct ShapeChoice
+    kind::Union{Shape, Type{<:Shape}}
+end
+
+is_type_choice(choice::ShapeChoice) = getfield(choice, :kind) isa Type
 get_mark() = "<"
 add_mark(text::String) = get_mark() * text
 add_open_mark(value) = get_mark() * value
@@ -942,6 +1015,14 @@ struct Bundle{K, V} <: Record
     Bundle{K}(name) where {K} = new{K, typeof(name)}(name)
 end
 
+"A record with a constructor that takes no values."
+struct Blank <: Record
+    text::String
+    size::Int
+end
+Blank() = Blank("blank", 1)
+make_new_record(type::Type) = type()
+
 "A copy of a record. Its type is called with the values of its fields."
 function copy_record(record::Record)
     type = typeof(record)
@@ -951,6 +1032,41 @@ function copy_record(record::Record)
 end
 
 "A record whose fields have the values that `change` gives."
+get_note_type(::Type{<:Record}) = Note
+make_first_note(name) = get_note_type(Note)(name, 1)
+Note(text) = Note(text, 7)
+make_short_note(name) = get_note_type(Note)(name)
+
+"The constructor that Julia makes converts a list of another type."
+struct MarkTable
+    title::String
+    marks::Vector{Pair{Symbol, Any}}
+end
+make_mark_table(marks) = MarkTable("marks", marks)
+
+join_mark_lists(lists) = vcat(lists...)
+
+"The rest of the values is a tuple."
+function sum_item_places(items...)
+    sum = 0
+    for place in eachindex(items)
+        sum += place
+    end
+    return sum, collect(eachindex(items))
+end
+
+"The other keywords have no name."
+get_mark_size(name; size = length(name), _...) = size
+
+"The computation of the constant makes a new function each time, with the same code."
+struct MarkFilter
+    accepts::Function
+end
+MarkFilter(; accepts = Returns(true)) = MarkFilter(accepts)
+const SHOWN_MARKS = MarkFilter(; accepts = (name, value) -> name !== :hidden && value !== nothing)
+count_shown_marks(table::MarkTable) = count(((name, value),) -> SHOWN_MARKS.accepts(name, value), table.marks)
+is_run_name(name) = name === RUN_NAME
+
 function change_record(record::Record, change)
     type = typeof(record)
     return type((change(getfield(record, name)) for name in fieldnames(type))...)
@@ -985,6 +1101,7 @@ get_kind_text(::Val{:number}) = "a number"
 has_kind_text(kind::Symbol) = hasmethod(get_kind_text, Tuple{Val{kind}})
 get_type_text(::Type{Box}) = "a box"
 has_type_text(value) = hasmethod(get_type_text, Tuple{Type{typeof(value)}})
+has_text_for_type(type::Type) = hasmethod(get_type_text, Tuple{Type{type}})
 write_kinds(kinds::Vector{Symbol}, counts::Dict{Symbol, Int}) = string(join(kinds, ", "), " ", join((:a, 2), "-"), " ", last(first(counts)))
 write_short(values) = sprint(show, values; context = :compact => true)
 describe_part(parts::Vector{Any}) = string("(", join((describe_part(part) for part in parts), " + "), ")")
@@ -1008,6 +1125,11 @@ is_blank_part(letters::Vector{Char}, first::Int, last::Int) = all(isspace, @view
 
 "The names at these places, in the order of the places."
 take_names(names::Vector{String}, places::Vector{Int}) = names[places]
+function change_names(names::Vector{String}, places::Vector{Int}, change)
+    changed = copy(names)
+    changed[places] = map(change, names[places])
+    return changed
+end
 
 "The number with this count of digits."
 round_number(number::Float64; digits::Integer = 1) = round(number; digits)
@@ -1048,6 +1170,7 @@ end
 has_written_form(value) = which(show, Tuple{IO, typeof(value)}).sig !== Tuple{typeof(show), IO, Any}
 apply_to_all(action, items) = [action(item) for item in items]
 list_texts(items::Vector{Int}) = apply_to_all(string, items)
+read_clock(; now::Function = time) = now()
 find_item(find, items, place) = find(items, place)
 get_second(items) = find_item(getindex, items, 2)
 
@@ -1180,6 +1303,13 @@ Base.length(team::Team) = length(team.members)
 Base.iterate(team::Team, state = 1) = iterate(team.members, state)
 Base.eltype(::Type{<:Team{T}}) where {T} = T
 list_members(team) = collect(team)
+measure_team(team, wanted) = (sum(member -> member * 2, team; init = 1), sum(member -> member > 1, team), wanted in team, minimum(size -> -size, values(Dict(:first => first(team)))))
+Base.keys(team::Team) = eachindex(team.members)
+Base.getindex(team::Team, place::Int) = team.members[place]
+find_members(team, wanted) = (findfirst(member -> member >= wanted, team), findlast(member -> member <= wanted, team), Any[wanted, team...])
+list_swaps(swaps; more = ()) = Pair{Any, Any}[swaps..., more...]
+get_only_member(team) = only(team)
+count_places(items) = length(eachindex(items))
 
 struct Length{T}
     size::T
@@ -1358,6 +1488,161 @@ function make_two_slots()
     left[] = 5
     return (left[], right[])
 end
+
+# ── forms for the start of an application ──
+
+"A function of the library as the default value of a keyword, and a function that `Base` does not export as a value."
+measure_stamps(count::Int; now::Function = time) = [now() > 0 for _ in 1:count]
+find_names(texts::Vector{String}) = filter(Base.isidentifier, texts)
+
+"The pair of a call has the type `Pair{DataType, Int}`, and Julia converts it."
+make_number_row() = Int => 1
+list_type_rows(others) = Pair{Type, Any}[String => "a", make_number_row(), others[1]]
+
+is_after(one::String, other::String) = one > other
+
+"Only a call gives the type of the list."
+function collect_values_of(items, T::Type)
+    found = T[]
+    for item in items
+        item isa T && push!(found, item)
+    end
+    return found
+end
+
+"No type is the domain of a plain text, so its seed is an empty text."
+is_below(type::Type, limit::Type = Union{}) = type <: limit
+make_seed(::Type{Union{}}) = ""
+make_seed(type::Type) = type()
+
+const SAMPLE_STEPS = (first = (1, 2.5), second = (3, 4.5))
+make_named_steps(start::Float64) = Dict{Symbol, NTuple{3, Float64}}(:base => (start, 1.0, 2.0), (name => (step, step + number, start) for (name, (number, step)) in pairs(SAMPLE_STEPS))...)
+join_three(one::Tuple, other, third) = map((a, b, c) -> string(a, b, c), one, other, third)
+measure_angle(x::Float64, y::Float64) = (atan(y, x), cbrt(x))
+
+"A tuple with names that is a part of another one."
+describe_sides(size) = (title = "box", sides = (left = size, right = 2))
+get_left_side(size) = describe_sides(size).sides.left
+
+"The lists of pairs take pairs of other types."
+function list_name_sizes(names)
+    sizes = Pair{Symbol, Any}[]
+    for name in names
+        push!(sizes, name => length(string(name)))
+    end
+    push!(sizes, make_name_size(:last))
+    return sizes
+end
+make_name_size(name::Symbol) = name => 1.5
+join_rows(rows, others) = vcat(rows, others, rows)
+
+"The names of a function that the rules name, as a function without arguments."
+list_known_signs() = list_method_names(get_sign_text)
+
+"A list of pairs from outside changes the type of a pair that it takes."
+add_type_rows!(rows, name) = (push!(rows, Int => name); pushfirst!(rows, String => name); push!(rows, Bool => name, Char => name); rows)
+copy_type_rows(rows) = Pair{Type, Any}[String => "a", rows...]
+function change_name_sizes!(sizes, place::Int)
+    sizes[place] = sizes[1].second > 1 ? sizes[1] : :small => 0.5
+    return sizes
+end
+
+"A type in the place of a function, and the function for a part that is not there."
+sum_as_numbers(weights) = sum(Float64, weights)
+get_seed(options::NamedTuple) = get(Blank, options, :seed)
+
+"Each value with an own `iterate` has a first value."
+visit_values(visit, items) = (foreach(visit, items); first(items))
+
+"No code of the program has a method for this function."
+function find_outside_mark end
+find_mark_of(name::Symbol) = applicable(find_outside_mark, Val(name)) ? find_outside_mark(Val(name)) : "no mark"
+count_outside_mark(count::Int) = find_outside_mark(count)
+
+"Messages of Giulia about an item of a list, about the value of a symbol, and about a result."
+list_named_shapes(name, shape) = Tuple{String, Shape}[(name, shape)]
+make_small_symbol(letter::Char) = Symbol(lowercase(letter))
+hash_open(parts, start::UInt) = foldl((made, part) -> hash(part, made), parts; init = start)
+struct PartBag
+    parts::Vector{Any}
+end
+Base.hash(bag::PartBag, start::UInt) = hash_open(bag.parts, start)
+
+"Types with a part that only the run knows."
+struct RowKeep{T}
+    items::Vector{T}
+    count::Int
+end
+struct ItemKind{T} end
+struct ShapeKeep{T <: Shape}
+    shape::T
+end
+keep_items(items, others) = RowKeep{eltype(items)}(others, length(others))
+keep_first(items, others) = RowKeep{isempty(others) ? Any : typeof(first(others))}(items, 1)
+function keep_shape(shape)
+    type = typeof(shape)
+    return ShapeKeep{type}(shape)
+end
+find_item_kind(item) = ItemKind{typeof(item)}
+is_kind_of(kind, item) = kind === find_item_kind(item) && ItemKind{typeof(item)}() isa kind
+choose_items(items, places) = eltype(items)[items[place] for place in places]
+list_same_type(items, a, b) = eltype(items)[a, b]
+
+"A type with the name of a type in the library of Giulia, which a replacement names."
+struct Event
+    place::Int
+end
+move_event(event, step) = event
+move_event(event::Union{Event, Note}, step::Int) = Base.typename(typeof(event)).wrapper((name === :text ? event.text : getfield(event, name) + step for name in fieldnames(typeof(event)))...)
+
+"A type in the place of a function, and an own list in a field with an open type."
+struct NoteList <: AbstractVector{Note}
+    notes::Vector{Note}
+end
+Base.size(list::NoteList) = (length(list.notes),)
+Base.getindex(list::NoteList, place::Int) = list.notes[place]
+struct NoteShelf
+    make::Any
+    notes::Any
+end
+NoteShelf(notes; make = Note) = NoteShelf(make, notes)
+add_note(shelf::NoteShelf, text, size) = Any[shelf.notes..., shelf.make(text, size)]
+make_twice(builder, text) = (builder(text, 1), builder(text, 2))
+make_two_notes(text) = make_twice(Note, text)
+function drop_letters(text::String, count::Int)
+    builder() = text
+    return builder()[(count + 1):end]
+end
+keep_long(words) = filter(word -> length(word) > 1, words)
+list_named_rows(rows) = [row::NamedTuple for row in rows]
+
+"The variable `reverse` has the name of a function that the method calls."
+order_items(items, reverse::Bool) = reverse ? Base.reverse(items) : items
+function pair_sizes(items)
+    found = Pair{String, Real}[]
+    for item in items
+        push!(found, string("item ", length(found)) => item.size)
+    end
+    return found
+end
+measure_values(table) = (minimum(values(table)), maximum(values(table)))
+function count_lines_with(text, mark)
+    found = falses(3)
+    for (place, line) in enumerate(eachsplit(text, '\n'))
+        found[place] = startswith(line, mark)
+    end
+    return count(found)
+end
+
+"The variables of the environment."
+function change_variable(name::String, value)
+    old = get(ENV, name, "none")
+    ENV[name] = value
+    changed = (haskey(ENV, name), ENV[name])
+    delete!(ENV, name)
+    return old, changed, haskey(ENV, name)
+end
+is_known_process() = getpid() > 0 && homedir() == ENV["HOME"]
 
 # ── lists as arguments ──
 
@@ -1682,6 +1967,11 @@ count_matches(items::Vector{String}, query::Union{AbstractString, Regex}) = coun
 "Without `Regex`, the second method would have the signature of the first one."
 describe_query(query::AbstractString) = string("the text ", query)
 describe_query(query::Union{AbstractString, Regex}) = "a regular expression"
+mutable struct WorkState
+    process::Union{Base.Process, Box, Nothing}
+    count::Int
+end
+start_work(box) = (state = WorkState(nothing, 0); state.process = box; state.count += 1; state)
 is_expression(query::Union{AbstractString, Regex}) = query isa Regex
 
 "Julia knows that each value of these rules is a text. The first rule has a condition."

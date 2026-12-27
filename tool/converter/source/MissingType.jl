@@ -1,6 +1,7 @@
 # The unions in the signature of a method that name a type which Giulia does not have, such as `Regex` in
 # `query::Union{AbstractString,Regex}`. No code can make a value of such a type in Giulia, so no call there needs this part of the union.
-# The method gets the signature `query::AbstractString`. Its body keeps the refusal of each use of the type.
+# The method gets the signature `query::AbstractString`. Its body keeps the refusal of each use of the type. The field of a struct,
+# such as `process::Union{Base.Process,Nothing}`, loses the type in the same way.
 
 """
 The signature of a method without the types that have no value in Giulia, in the unions of its arguments. It stays as it is when

@@ -25,8 +25,35 @@ function filter(test::F, items::Vector{T})::Vector{T} where {F, T}
     return kept
 end
 
+function filter(test::F, items::Tuple)::Tuple where {F}
+    kept = Any[]
+    for item in items
+        if test(item)
+            push!(kept, item)
+        end
+    end
+    return (kept...,)
+end
+
 function haskey(table::WeakKeyDict{K,V}, key)::Bool where {K, V}
     return find_weak_place(table, key) > 0
+end
+
+function haskey(environment::EnvDict, name::AbstractString)::Bool
+    return read_environment_text(String(name)) !== nothing
+end
+
+function get(environment::EnvDict, name::AbstractString, default)::Any
+    value = read_environment_text(String(name))
+    if value === nothing
+        return default
+    end
+    return value
+end
+
+function delete!(environment::EnvDict, name::AbstractString)::EnvDict
+    ccall((:unsetenv, LIBRARY_OF_SUPPORT), Int32, (Ptr{UInt8},), String(name))
+    return environment
 end
 
 function max(a::Int32, b::Int32)::Int32
@@ -91,6 +118,14 @@ function get(options::NamedTuple, name::Symbol, default)::Any
         return getfield(options, name)
     end
     return default
+end
+
+# The part of a tuple with names, or the value of `make` when the tuple does not have the name.
+function get(make::Function, options::NamedTuple, name::Symbol)::Any
+    if haskey(options, name)
+        return getfield(options, name)
+    end
+    return make()
 end
 
 function first(table::Dict{K, V})::Pair{K, V} where {K, V}
@@ -165,6 +200,42 @@ function findfirst(test::F, text::String)::Union{Nothing, Int} where {F<:Functio
     return nothing
 end
 
+# The value of a list with one value, whose type has an own `iterate`.
+function only(items::T)::Any where {T}
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    return only(values)
+end
+
+# The place of an item in a value whose type has an own `iterate`. In Julia, a dictionary and a tuple with names give the key.
+function findfirst(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
+    if items isa Union{AbstractDict,NamedTuple}
+        throw(ArgumentError("`findfirst` counts the places, and this value has keys"))
+    end
+    place = 0
+    for item in items
+        place = place + 1
+        if test(item)
+            return place
+        end
+    end
+    return nothing
+end
+
+# The same for the last item. The search starts at the end, as in Julia.
+function findlast(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
+    if items isa Union{AbstractDict,NamedTuple}
+        throw(ArgumentError("`findlast` counts the places, and this value has keys"))
+    end
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    return findlast(test, values)
+end
+
 function only(items::ValueIterator{D})::Any where {D}
     values = Any[]
     for item in items
@@ -184,6 +255,26 @@ function map(change::F, items::AbstractVector)::Vector where {F}
     return narrow_list(values)
 end
 
+function vcat(items::Vector{Pair{A,Any}}, others::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
+    return join_two_lists(items, others)
+end
+
+function vcat(items::Vector{Pair{A,B}}, others::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A, B}
+    return join_two_lists(items, others)
+end
+
+function vcat(items::Vector{Pair{A,Any}}, others::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A}
+    return join_two_lists(items, others)
+end
+
+function map(change::F, one::Tuple, other::Tuple, third::Tuple)::Tuple where {F}
+    values = Any[]
+    for place in 1:min(min(length(one), length(other)), length(third))
+        push!(values, change(one[place], other[place], third[place]))
+    end
+    return (values...,)
+end
+
 function join(numbers::Vector{Int}, delimiter::String)::String
     io = IOBuffer()
     for place in 1:length(numbers)
@@ -193,4 +284,123 @@ function join(numbers::Vector{Int}, delimiter::String)::String
         print(io, string(numbers[place]))
     end
     return String(take!(io))
+end
+
+# Numbers of two types become numbers of one type, as in Julia.
+function clamp(number::Float64, low::Int, high::Int)::Float64
+    return clamp(number, Float64(low), Float64(high))
+end
+
+function clamp(number::Int, low::Float64, high::Float64)::Float64
+    return clamp(Float64(number), low, high)
+end
+
+function clamp(number::Float64, low::Int, high::Float64)::Float64
+    return clamp(number, Float64(low), high)
+end
+
+function clamp(number::Float64, low::Float64, high::Int)::Float64
+    return clamp(number, low, Float64(high))
+end
+
+function mod(number::Float64, divisor::Int)::Float64
+    return mod(number, Float64(divisor))
+end
+
+function mod(number::Int, divisor::Float64)::Float64
+    return mod(Float64(number), divisor)
+end
+
+function append!(items::Vector{T}, others, more)::Vector{T} where {T}
+    for item in others
+        push!(items, item)
+    end
+    for item in more
+        push!(items, item)
+    end
+    return items
+end
+
+function foreach(action::F, items::Tuple)::Nothing where {F}
+    for place in 1:length(items)
+        action(items[place])
+    end
+    return nothing
+end
+
+# A set, or a value whose type has an own `iterate`.
+function foreach(action::F, items::T)::Nothing where {F, T}
+    for item in items
+        action(item)
+    end
+    return nothing
+end
+
+function minimum(items::ValueIterator{D})::Any where {D}
+    return minimum(collect(items))
+end
+
+function maximum(items::ValueIterator{D})::Any where {D}
+    return maximum(collect(items))
+end
+
+function minimum(measure::F, items::ValueIterator{D})::Any where {F, D}
+    return minimum(measure, collect(items))
+end
+
+function maximum(measure::F, items::ValueIterator{D})::Any where {F, D}
+    return maximum(measure, collect(items))
+end
+
+# The sum for a set, or for a value whose type has an own `iterate`. The first number becomes an `Int` or a `UInt64` when it is a smaller whole number, as in Julia.
+function sum(measure::F, items::T; init = nothing)::Any where {F, T}
+    total = init
+    for item in items
+        value = measure(item)
+        if total !== nothing
+            total = total + value
+        elseif value isa Union{Bool,Int8,Int16,Int32}
+            total = Int(value)
+        elseif value isa Union{UInt8,UInt16,UInt32}
+            total = UInt64(value)
+        else
+            total = value
+        end
+    end
+    if total === nothing
+        throw(ArgumentError("reducing over an empty collection is not allowed; consider supplying `init` to the reducer"))
+    end
+    return total
+end
+
+# The first value of a set, or of a value whose type has an own `iterate`.
+function first(items::T)::Any where {T}
+    for item in items
+        return item
+    end
+    throw(ArgumentError("collection must be non-empty"))
+end
+
+function first(items::ValueIterator{D})::Any where {D}
+    for item in items
+        return item
+    end
+    throw(ArgumentError("collection must be non-empty"))
+end
+
+# In Julia, `map` ends with the shortest list.
+function map(change::F, items::AbstractVector, others::AbstractVector)::Vector where {F}
+    values = Any[]
+    for place in 1:min(length(items), length(others))
+        push!(values, change(items[place], others[place]))
+    end
+    return narrow_list(values)
+end
+
+function map(change::F, items::AbstractVector, others::AbstractVector, more::AbstractVector)::Vector where {F}
+    values = Any[]
+    for place in 1:min(min(length(items), length(others)), length(more))
+        push!(values, change(items[place], others[place], more[place]))
+    end
+    return narrow_list(values)
 end

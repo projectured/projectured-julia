@@ -43,6 +43,8 @@ The work has these steps, one fragment or more for each:
   the methods that can run, compare the answer with the table, and write the report.
 - [`ListConstructor.jl`](ListConstructor.jl) — the methods that make a value of a struct from a
   list, which the Julia program does not have.
+- [`OpenType.jl`](OpenType.jl) — the methods for a type with a part that only the run knows, such as
+  `CellVector{eltype(input)}`.
 - [`MethodQuestion.jl`](MethodQuestion.jl) — the methods that answer whether a function of Julia has a
   method for some values.
 - [`ThingNumber.jl`](ThingNumber.jl) and [`StoreProgram.jl`](StoreProgram.jl) — give each
@@ -77,6 +79,7 @@ include("ValueText.jl")
 include("ListCallText.jl")
 include("TupleText.jl")
 include("ClosureText.jl")
+include("LocalSignature.jl")
 include("StatementText.jl")
 include("SessionCode.jl")
 include("TestCheck.jl")
@@ -84,6 +87,7 @@ include("Replacement.jl")
 include("ComputedConstant.jl")
 include("ListConstructor.jl")
 include("MethodQuestion.jl")
+include("OpenType.jl")
 include("MissingType.jl")
 include("DefinitionText.jl")
 include("ForeignCallText.jl")
