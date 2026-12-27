@@ -908,3 +908,67 @@ function _evaluate_splice(project, index, call::_MarkerCall)
     end
     return called(project, positional...)
 end
+
+# adds ProjecturedPlatform.ArrangementModule._find_pattern_entry(entries, relative)
+# TEMPORARY until Giulia has the type `AbstractVector` as a value. The answer is that of `_find_entry_at(entries, relative, AbstractVector)`.
+function _find_pattern_entry(entries, relative)
+    for entry in entries
+        at = entry.at
+        if at isa AbstractVector && _is_entry_at(at, relative)
+            return entry
+        end
+    end
+    return nothing
+end
+
+# replaces ProjecturedPlatform.ArrangementModule.find_arranged_projection(reference, context, default; bar = nothing) hash e55260eb7e7d30bd
+# TEMPORARY until Giulia has the type `AbstractVector` as a value. `_find_pattern_entry` asks for a pattern.
+function find_arranged_projection(reference, context, default; bar = nothing)
+    arrangement = get_property(context, :arrangement, nothing)
+    if arrangement === nothing
+        return default
+    end
+    place = _find_relative_reference(arrangement.base[], reference)
+    if place === nothing
+        return default
+    end
+    picks = get_property(context, :arranged_picks, Any[])
+    for pick in picks
+        if pick.paths[].source == place && pick.rows[] !== nothing
+            return default
+        end
+    end
+    relative = _find_source_reference(place, picks)
+    entries = arrangement.arrangement.entries
+    entry = something(_find_entry_at(entries, relative, Reference), _find_pattern_entry(entries, relative), Some(nothing))
+    if entry === nothing
+        return default
+    end
+    descriptions = Any[]
+    for description in entry.projections
+        push!(descriptions, description)
+    end
+    if isempty(descriptions)
+        return default
+    end
+    return _get_entry_chain(arrangement, entry, descriptions, default, bar)
+end
+
+# replaces ProjecturedPlatform.ArrangementModule.find_arranged_entry(context) hash ee39234c9f65742b
+# TEMPORARY until Giulia has the type `AbstractVector` as a value. `_find_pattern_entry` asks for a pattern.
+function find_arranged_entry(context)
+    found = _find_printed_place(context)
+    if found === nothing
+        return nothing
+    end
+    place = found[2]
+    picks = get_property(context, :arranged_picks, Any[])
+    own = findlast(pick -> pick.paths[].place == place, picks)
+    if own !== nothing
+        place = picks[own].paths[].source
+        picks = picks[1:(own - 1)]
+    end
+    relative = _find_source_reference(place, picks)
+    entries = found[1].arrangement.entries
+    return something(_find_entry_at(entries, relative, Reference), _find_pattern_entry(entries, relative), Some(nothing))
+end
