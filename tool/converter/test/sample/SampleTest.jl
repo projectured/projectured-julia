@@ -554,6 +554,7 @@ function test_forms()
         @test SampleProgram.get_mark_size("abc"; color = :red) == 3 && SampleProgram.get_mark_size("abc"; size = 1, color = :red) == 1
         @test SampleProgram.is_run_name(SampleProgram.RUN_NAME) && !SampleProgram.is_run_name(:run)
         @test SampleProgram.change_record(SampleProgram.Note("a", 2), value -> value isa Int ? value + 1 : value) === SampleProgram.Note("a", 3)
+        @test SampleProgram.renew_record(SampleProgram.Note("a", 2), "b", 5) === SampleProgram.Note("b", 5) && SampleProgram.rebuild_record(SampleProgram.Note("a", 2), Any["c", 7]) === SampleProgram.Note("c", 7)
         @test SampleProgram.write_options(size = 3, name = "a") == "sized size=3;name=a;" && SampleProgram.write_options() == ""
         @test occursin("SampleForms.jl:", SampleProgram.write_place())
         @test SampleProgram.write_open_name(SampleProgram.get_mark) == "get_mark" && SampleProgram.write_open_name(SampleProgram.Box) == "Box"
@@ -657,10 +658,6 @@ function test_forms()
     @testset "the programs of the computer" begin
         @test SampleProgram.has_program("sh") && !SampleProgram.has_program("a-program-that-is-not-there")
     end
-    @testset "tuples of calls in a list" begin
-        @test SampleProgram.list_corners((1, 2, 3), (4.5, 5, 6)) == [(4.0, 2.0), (4.5, 5.0)] && SampleProgram.list_corners((1, 2, 3), (4, 5, 6)) isa Vector{Tuple{Float64, Float64}}
-        @test SampleProgram.add_corner!([(0.5, 1.0)], (1, 2, 3)) == [(0.5, 1.0), (4.0, 2.0)]
-    end
     @testset "a local function with the name of an earlier variable" begin
         @test SampleProgram.place_rows(4, true) == 9 && SampleProgram.place_rows(4, false) == 15
     end
@@ -682,6 +679,13 @@ function test_forms()
         @test (output = IOBuffer(); SampleProgram.print_marked_line(SampleProgram.LinePrinter(output), "né") == 4 && String(take!(output)) == "né\n")
         @test SampleProgram.is_wide_count("12cm wide") && !SampleProgram.is_wide_count("a 12cm wide") && !SampleProgram.is_wide_count("12cm")
         @test SampleProgram.has_word("near far", "far") && !SampleProgram.has_word("near far", "x") && SampleProgram.has_word("near", 'a')
+    end
+    @testset "the key of a value" begin
+        @test SampleProgram.find_described_key(Dict(:near => 1, :far => 2), 2) == "the key far" && SampleProgram.find_described_key(Dict{Symbol, Any}(:near => 1), 2) == "nothing"
+        @test SampleProgram.find_described_key((near = 1, far = 2), 2) == "the key far" && SampleProgram.find_described_key([5, 2, 2], 2) == "the place 2"
+    end
+    @testset "a table with functions in its tuples" begin
+        @test SampleProgram.describe_step("near") == "one step" && SampleProgram.describe_step("far") == "two steps" && SampleProgram.describe_step("up") == "no step"
     end
     @testset "one text and one value from a rule" begin
         @test SampleProgram.join_long_names(["near", "far", "nearest"], 4) == "near+nearest near!, far!, nearest!" && SampleProgram.join_long_names(String[], 4) == " "

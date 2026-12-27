@@ -126,9 +126,9 @@ function make_editor_rules(name::String, modules, entries, find_area; replacemen
             ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,
             ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes, ProjecturedPlatform.DomainModule.compute_document_types,
             ProjecturedPlatform.SettingsModule.compute_loaded_settings_types, ProjecturedPlatform.ApplicationModule._collect_session_explorer_entry_types],
-        # The editor calls the type of a document, and that of an event, a gesture or a file format, with a list of values.
+        # The editor calls the type of a document, and that of an event, a gesture, a file format, a part of an answer or a length of a theme, with a list of values.
         list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture,
-            ProjecturedPlatform.SerializationModule.FileFormat, make_file_type()}, count_schema_parameters, find_file_counts),
+            ProjecturedPlatform.SerializationModule.FileFormat, ProjecturedKernel.LlmModule.LlmEvent, styles.ThemeLength, make_file_type()}, count_schema_parameters, find_file_counts),
         # The reader of a `.pred` file calls a type with the names of its values.
         name_constructor = NameConstructor(ProjecturedPlatform.SerializationModule, :make_from_names, make_file_type(), type -> ProjecturedPlatform.SerializationModule._get_schema_type(type) === type),
         method_questions = make_method_questions(),

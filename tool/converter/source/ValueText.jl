@@ -1153,14 +1153,16 @@ end
 """
 The text of a call of a value, such as a function in a variable or a type. A type that only the run knows makes its
 value with the constructor function of the rules ([`ListConstructor.jl`](ListConstructor.jl)). The method can call other
-values too, so the message of Giulia names the variable with the type. A type without a variable has a temporary one there.
+values too, so the message of Giulia names the variable with the type. A type without a variable has a temporary one there, and
+the type of `typeof(value)` or of `Base.typename(T).wrapper` has the name of this function.
 """
 function write_value_call!(c::Conversion, callee, arguments)
     constructor = c.names.rules.list_constructor
     has_temporary = !(callee isa Symbol) || any(argument -> get_head(argument) === :..., arguments)
     gives_type(x) = get_head(x) === :call && (meaning = find_global(c, x.args[1])) !== nothing && is_own_thing(c.names, meaning.thing) &&
         any(form -> startswith(string(form), string(make_type_call_form(get_name(c.names, meaning.thing)), "(")), c.forms)
-    is_type_call = gives_type(callee) || callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
+    question = find_type_question(c, callee)
+    is_type_call = gives_type(callee) || question !== nothing && make_type_call_form(question) in c.forms || callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
     if is_type_call && constructor !== nothing && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
         is_list = length(arguments) == 1 && get_head(arguments[1]) === :...
         items = is_list ? arguments[1].args[1] : nothing
@@ -1171,6 +1173,12 @@ function write_value_call!(c::Conversion, callee, arguments)
     any(argument -> get_head(argument) in (:parameters, :kw), arguments) && add_reason!(c, :call_of_value)
     constructor !== nothing && can_be_type(c, callee) && !any(argument -> get_head(argument) in (:parameters, :kw, :...), arguments) && return write_call_of_type_or_function!(c, callee, arguments)
     return write_arguments!(c, arguments; callee)
+end
+
+"The function of Giulia that gives the type for `typeof(value)` or for `Base.typename(T).wrapper`, or `nothing` for other code."
+function find_type_question(c::Conversion, x)
+    get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], typeof) && return "typeof"
+    return get_head(x) === :. && length(x.args) == 2 && x.args[2] == QuoteNode(:wrapper) && find_typename_argument(c, x.args[1]) !== nothing ? "get_type_without_braces" : nothing
 end
 
 "The types and the values of the arguments of `@invoke f(a::Int, b)`. An argument without a type gives `typeof(b)`."
