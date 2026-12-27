@@ -21,4 +21,6 @@ const TEST_CONSTANTS = [
 make_suite_rules(make_editor_rules, "platform", ProjecturedPlatformTest.test_platform,
     ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedJSON", "ProjecturedPDF"],
     ["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest"];
-    replacements = ["EditorReplacements.gl"], julia_tests = [:test_shell_completeness], test_constants = TEST_CONSTANTS)
+    replacements = ["EditorReplacements.gl"], julia_tests = [:test_shell_completeness], test_constants = TEST_CONSTANTS,
+    # A test makes the steps of a text with a type in a variable.
+    called_types = Type[ProjecturedKernel.ReferenceModule.ReferenceStep])
