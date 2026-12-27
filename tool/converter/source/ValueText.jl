@@ -487,7 +487,9 @@ end
 function write_elements!(c::Conversion, items; is_tuple::Bool = false)
     is_list(item) = get_head(item) === :...
     texts = write_values!(c, [is_list(item) ? make_part_list(item.args[1], is_tuple) : item for item in items])
-    return [string(text, is_list(item) ? "..." : "") for (item, text) in zip(items, texts)]
+    # Giulia takes the parts of its own lists, and not those of another `AbstractVector`.
+    has_own_lists = :own_list_parts in c.forms && !is_tuple && has_support(c, "narrow_list")
+    return [is_list(item) ? string(has_own_lists ? string("collect(", text, ")") : text, "...") : text for (item, text) in zip(items, texts)]
 end
 
 """
@@ -513,15 +515,25 @@ A list from a rule: a loop that fills a list. The code can give the type of its 
 the inference of Julia knows it. When this type has values of many types, the list gets the type
 of the values that it has, as in Julia. With `is_hidden`, only a function that goes through the
 values sees the list, so its own type has no effect.
+
+A rule can also be an argument, as in `make_table(size => 1 for size in sizes)`. In Julia it is no list and has no type for its
+values, so the call gets a list with the type of its values also when the inference knows nothing. The list of a rule in brackets
+needs the inference only when it is empty, and then an unknown type is an error.
 """
 function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
+    is_argument = x.head in (:generator, :flatten)
+    is_argument && (x = Expr(:comprehension, x))
     generator = x.args[end]
-    type = nothing
+    type, is_unknown, has_closures = nothing, false, false
     if x.head === :typed_comprehension
         element = write_type!(c, x.args[1])
     elseif x.head === :comprehension
         type = find_element_type(c.names, get_inner_generator(generator))
-        (type === Union{} || has_closure_type(type)) && (type = nothing)
+        has_closures = has_closure_type(type)
+        (type === Union{} || has_closures) && (type = nothing)
+        is_unknown = !is_hidden && type === nothing && !has_closures && has_support(c, "narrow_filled_list")
+        is_argument && has_closures && (is_hidden = true)
+        is_unknown && (type = Any)
         type === nothing || (element = write_type_value!(c, widen_limits(type)))
     end
     if is_hidden && type === nothing        # nothing sees the type of this list
@@ -537,7 +549,7 @@ function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
     body === nothing && return write_missing_comprehension!(c, x)
     write_line!(c, string(c.locals[list], " = ", element, "[]"))
     write_statement!(c, body, nothing)
-    return is_exact ? c.locals[list] : string("narrow_list(", c.locals[list], ")")
+    return is_exact ? c.locals[list] : string(is_unknown && !is_argument ? "narrow_filled_list(" : "narrow_list(", c.locals[list], ")")
 end
 
 """
@@ -987,7 +999,9 @@ values too, so the message of Giulia names the variable with the type. A type wi
 function write_value_call!(c::Conversion, callee, arguments)
     constructor = c.names.rules.list_constructor
     has_temporary = !(callee isa Symbol) || any(argument -> get_head(argument) === :..., arguments)
-    is_type_call = callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
+    gives_type(x) = get_head(x) === :call && (meaning = find_global(c, x.args[1])) !== nothing && is_own_thing(c.names, meaning.thing) &&
+        any(form -> startswith(string(form), string(make_type_call_form(get_name(c.names, meaning.thing)), "(")), c.forms)
+    is_type_call = gives_type(callee) || callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
     if is_type_call && constructor !== nothing && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
         is_list = length(arguments) == 1 && get_head(arguments[1]) === :...
         items = is_list ? arguments[1].args[1] : nothing

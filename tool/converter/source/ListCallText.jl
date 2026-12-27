@@ -73,6 +73,10 @@ function write_list_call!(c::Conversion, value, arguments)
     based === nothing || return based
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
     value === length && length(arguments) == 3 && has_support(c, "count_characters") && return write_value!(c, Expr(:support, "count_characters", arguments...))
+    # Two lists at a time, so each step knows its types. Giulia has a `vcat` for up to four lists.
+    value === vcat && (length(arguments) > 4 || :joined_pairs in c.forms && length(arguments) > 1) && has_support(c, "join_two_lists") &&
+        return write_value!(c, foldl((joined, part) -> Expr(:support, "join_two_lists", joined, part), arguments))
+    value === first && length(arguments) == 1 && is_simple_loop(arguments[1]) && return write_first_of_rule!(c, arguments[1])
     value in COMPARING_FUNCTIONS && length(arguments) == 1 && return write_comparison!(c, value, arguments[1])
     haskey(INNER_FUNCTIONS, value) && has_support(c, INNER_FUNCTIONS[value]) && return write_value!(c, Expr(:support, INNER_FUNCTIONS[value], arguments...))
     if value in (append!, prepend!) && length(arguments) == 2 && get_head(arguments[2]) === :generator
@@ -81,6 +85,22 @@ function write_list_call!(c::Conversion, value, arguments)
     length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return nothing
     value in (minimum, maximum) && !is_simple_generator(arguments[1]) || value in (unique, only) || return nothing
     return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), Expr(:hidden_list, Expr(:comprehension, arguments[1]))))
+end
+
+"Whether `x` is a rule over one list, with or without a condition."
+is_simple_loop(x) = get_head(x) === :generator && length(x.args) == 2 && !(get_head(x.args[1]) in (:generator, :flatten)) &&
+    (get_head(x.args[2]) === :(=) || get_head(x.args[2]) === :filter && length(x.args[2].args) == 2)
+
+"The first value of a rule: a loop that ends at this value, because the rule can have an effect or throw at a later one."
+function write_first_of_rule!(c::Conversion, x::Expr)
+    found, value = make_variable!(c), make_variable!(c)
+    write_line!(c, string(c.locals[found], " = false"))
+    write_line!(c, string(c.locals[value], " = open_value(nothing)"))
+    write_statement!(c, write_generator_loop(item -> Expr(:block, Expr(:(=), value, item), Expr(:(=), found, true), Expr(:break)), x), nothing)
+    write_line!(c, string("if !", c.locals[found]))
+    write_line!(c, "throw(ArgumentError(\"collection must be non-empty\"))")
+    write_line!(c, "end")
+    return c.locals[value]
 end
 
 "The text of `parse(Int, text; base = 16)` or `tryparse` with a support function, or `nothing` for another call."

@@ -301,6 +301,42 @@ function narrow_list(items::Vector{T})::Any where {T}
     return narrow_to_first(items, first)
 end
 
+# The same for a rule whose type the inference of Julia does not know.
+function narrow_filled_list(items::Vector{Any})::Any
+    if length(items) == 0
+        error("the converter does not know the type of this empty list")
+    end
+    return narrow_list(items)
+end
+
+# `vcat` of two lists. In Julia, `Pair{Symbol,Any}` is the common type of `Pair{Symbol,Any}` and `Pair{Symbol,Int}`.
+function join_two_lists(first, rest)::Any
+    return vcat(first, rest)
+end
+
+function join_two_lists(first::Vector{T}, rest::Vector{T})::Vector{T} where {T}
+    return append!(append!(T[], first), rest)
+end
+
+function join_two_lists(first::Vector{Pair{A,Any}}, rest::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
+    return append_open_pairs!(copy(first), rest)
+end
+
+function join_two_lists(first::Vector{Pair{A,B}}, rest::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A, B}
+    return append!(append_open_pairs!(Pair{A,Any}[], first), rest)
+end
+
+function join_two_lists(first::Vector{Pair{A,Any}}, rest::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A}
+    return append!(copy(first), rest)
+end
+
+function append_open_pairs!(items::Vector{Pair{A,Any}}, pairs::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
+    for pair in pairs
+        push!(items, Pair{A,Any}(pair.first, pair.second))
+    end
+    return items
+end
+
 function narrow_to_first(items::Vector{T}, first::S)::Vector{S} where {T, S}
     narrow = S[]
     for item in items

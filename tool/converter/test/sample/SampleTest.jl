@@ -310,6 +310,14 @@ function test_forms()
         @test SampleProgram.write_wide_sides((left = 1, right = 2)) == "2 4 3"
         @test SampleProgram.read_shade("ff0") == (4080, nothing, 2, true) && SampleProgram.list_first_words(["a 'b c'", "d e"], 3) == ["a", "b c", "d"]
         @test SampleProgram.drop_middle((left = 1, middle = 2, right = "a")) === (left = 1, right = "a")
+        rows = SampleProgram.split_named_sizes(Any[(:a, 1), (:b, 2), (:c, 3)])
+        @test rows[1].names == [:a] && rows[1].sizes == [2] && rows[2].names == [:b, :c] && rows[2].sizes == [3, 4]
+        @test SampleProgram.find_first_long(["a", "abc", ""], 1) == "abc"
+        @test_throws ErrorException SampleProgram.find_first_long(["a", ""], 1)
+        @test_throws ArgumentError SampleProgram.find_first_long(["a", "b"], 1)
+        joined = SampleProgram.join_named_values([:a, :b], [4])
+        @test joined isa Vector{Pair{Symbol, Any}} && length(joined) == 5 && joined[2].second == "a" && joined[3].second === 2 && joined[4].second === 4 && joined[5].first === :last
+        @test SampleProgram.is_type_choice(SampleProgram.ShapeChoice(SampleProgram.Box)) && !SampleProgram.is_type_choice(SampleProgram.ShapeChoice(SampleProgram.Box(1)))
         @test SampleProgram.add_sizes(labels) === 15 && SampleProgram.get_most(labels) === 3 && SampleProgram.get_most_of([5, 7, 6]) === 7
         @test SampleProgram.join_texts(["a", "b"]) == "/a/b"
         @test SampleProgram.add_mark("a") == "<a" && SampleProgram.show_short(Any[1, "a"]) == "Any[1, \"a\"]"
@@ -465,6 +473,7 @@ function test_forms()
         @test SampleProgram.read_field(counter, :count) == 5
     end
     @testset "a type, keywords, a place and a rule as one value" begin
+        @test SampleProgram.make_first_note("a") === SampleProgram.Note("a", 1)
         @test SampleProgram.change_record(SampleProgram.Note("a", 2), value -> value isa Int ? value + 1 : value) === SampleProgram.Note("a", 3)
         @test SampleProgram.write_options(size = 3, name = "a") == "sized size=3;name=a;" && SampleProgram.write_options() == ""
         @test occursin("SampleForms.jl:", SampleProgram.write_place())
