@@ -2565,6 +2565,25 @@ have no failure. The forms answer the first message of about 53 of the 177 metho
 library of Giulia has only ranges of `Int` and `Char`, and a range of `Float64` is not planned there now. So the support functions of the converter have the type
 `FractionRange` with the results of Julia.
 
+**Six more forms for tests of the platform.** At 94eb2f03b the converter refused 147 test sets of the platform. About 60 of them need only
+these forms, which the converter has now (choices of the assistant):
+
+- **A local name of a module**, such as `tools = ProjecturedKernel.ToolModule`. The module stands in each place of the name. This is a step on
+  the form of the method before the converter reads it, so no other part of the converter knows a module as a value.
+- **`===` as a value**, such as `map(===, items, others)`: a closure.
+- **A `break` in a loop over two lists**: a variable that the outer loop asks.
+- **A literal command**, such as `` `git add $path` ``. Giulia has them since 046972585.
+- **`issetequal`, `allequal`, `diff`, `countlines` and `setdiff` with three lists**: support functions.
+- **`a ⊇ b`**: `issubset(b, a)`.
+
+**Four forms for the new conversions of Giulia.** With the local branch `own-convert` (9a744b3c4), Giulia converts the values of lists, results
+and fields before the run, and it refuses nine methods of the editor that it took before. The converter has a form for each of the four
+messages. They are in the table of the messages in the converter guide. The sample program checks them only with the texts of the messages, because
+`own-convert` is not on `main` of Giulia.
+
+The converter still refuses the test sets with `@test_logs`, `Base.loaded_modules`, `@allocated`, `@eval`, a matrix, and a closure with keywords
+that the program gives to another function.
+
 **What waits for the library or the language of Giulia**, by the first message of each method. The coordinator brings this list to the user:
 
 | Function or type | Methods | Place in the editor |

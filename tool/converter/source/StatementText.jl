@@ -37,6 +37,14 @@ function open_name!(c::Conversion, name::String)
     return true
 end
 
+"The tuple `value` for the variables of the tuple `target`, where the first value of a variable has an open type when a message of Giulia asks for it."
+function open_first_parts!(c::Conversion, target, value)
+    get_head(value) === :tuple && length(value.args) == length(target.args) || return value
+    any(part -> get_head(part) in (:..., :parameters, :(=)), value.args) && return value
+    needs_open(place) = place isa Symbol && make_open_form(get(c.locals, place, "")) in c.forms && open_name!(c, c.locals[place])
+    return Expr(:tuple, (needs_open(place) ? Expr(:support, "open_value", part) : part for (place, part) in zip(target.args, value.args))...)
+end
+
 function write_block!(c::Conversion, x, goal::Goal)
     c.depth += 1
     write_statement!(c, x, goal)
@@ -334,7 +342,7 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         add_reason!(c, :other_form, "a type with parameters as a local name")
         return write_goal!(c, "nothing", goal)
     elseif head === :tuple || head === :parameters
-        text = write_value!(c, write_out_rule(target, value))
+        text = write_value!(c, open_first_parts!(c, target, write_out_rule(target, value)))
         goal === nothing || is_simple(value) || (text = keep_value!(c, text))
         write_parts!(c, target, text)
         return write_goal!(c, text, goal)
@@ -393,19 +401,36 @@ function write_global_target!(c::Conversion, target::Symbol)
     return make_plain_name(target)
 end
 
+"""
+Write a loop. In Julia, a `break` in `for a in x, b in y` ends the loops over both lists. In Giulia, these are loops of their own, so
+a variable says that the inner loop met a `break`, and the loop around it then ends too.
+"""
 function write_loop!(c::Conversion, iteration, body)
     parts = get_loop_parts(iteration)
-    length(parts) > 1 && has_break(body) && add_reason!(c, :break_of_two_loops)
-    write_loop_part!(c, parts, body)
+    if length(parts) == 1 || !has_break(body)
+        write_loop_part!(c, parts, body)
+        return nothing
+    end
+    is_ended = make_variable!(c)
+    write_statement!(c, Expr(:(=), is_ended, false), nothing)
+    write_loop_part!(c, parts, mark_breaks(c.names, body, is_ended); is_ended)
     return nothing
+end
+
+"The body of a loop that gives the variable `is_ended` the value `true` before each `break` of this loop."
+function mark_breaks(names::ProgramNames, x, is_ended::Symbol)
+    x isa Expr && !(x.head in (:for, :while, :->, :function, :quote, :inert)) || return x
+    x.head === :break && return Expr(:block, Expr(:(=), is_ended, true), x)
+    return map_code(part -> mark_breaks(names, part, is_ended), names, x)
 end
 
 """
 The loop over the first list of `parts`, with the loops over the others inside. `outer` has the
 variables of the loops around the last one. In `for a in x, b in y`, Julia gives `a` its value
-again for each `b`, so a body that assigns `a` gets a copy of it.
+again for each `b`, so a body that assigns `a` gets a copy of it. `is_ended` is the variable of a
+`break` that ends all these loops, or `nothing`.
 """
-function write_loop_part!(c::Conversion, parts, body; outer = Symbol[])
+function write_loop_part!(c::Conversion, parts, body; outer = Symbol[], is_ended::Union{Symbol, Nothing} = nothing)
     if isempty(parts)
         changed = intersect(outer, find_scope_names(body; is_deep = true).assigned)
         values = [write_target_name!(c, name) for name in changed]
@@ -432,7 +457,8 @@ function write_loop_part!(c::Conversion, parts, body; outer = Symbol[])
         c.depth += 1
         foreach(((temporary, part),) -> write_parts!(c, part, temporary), inner)
         names = filter(name -> !is_unused_name(name), find_target_names(target))
-        write_loop_part!(c, parts[2:end], body; outer = length(parts) == 1 ? setdiff(outer, names) : union(outer, names))
+        write_loop_part!(c, parts[2:end], body; outer = length(parts) == 1 ? setdiff(outer, names) : union(outer, names), is_ended)
+        is_ended === nothing || length(parts) == 1 || write_statement!(c, Expr(:if, is_ended, Expr(:break)), nothing)
         c.depth -= 1
         write_line!(c, "end")
     end

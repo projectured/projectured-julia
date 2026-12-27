@@ -865,3 +865,47 @@ function searchsortedlast(items::Vector{T}, item::T)::Int where {T}
     end
     return low
 end
+
+# Whether two lists have the same items, without their order and their counts.
+function issetequal(first::A, second::B)::Bool where {A, B}
+    return issubset(first, second) && issubset(second, first)
+end
+
+# Whether all items are equal. A list without items has no other item.
+function allequal(items::T)::Bool where {T}
+    has_first = false
+    first = nothing
+    for item in items
+        if !has_first
+            first = item
+            has_first = true
+        elseif !isequal(first, item)
+            return false
+        end
+    end
+    return true
+end
+
+# The step from each item to the next one.
+function diff(items::Vector{T})::Vector{T} where {T}
+    steps = T[]
+    for place in 2:length(items)
+        push!(steps, items[place] - items[place - 1])
+    end
+    return steps
+end
+
+# The items of the first list that no other list has, each one time.
+function setdiff(first::Vector{T}, second, third, others...)::Vector{T} where {T}
+    kept = T[]
+    for item in first
+        is_kept = !(item in kept) && !(item in second) && !(item in third)
+        for other in others
+            is_kept = is_kept && !(item in other)
+        end
+        if is_kept
+            push!(kept, item)
+        end
+    end
+    return kept
+end

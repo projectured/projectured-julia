@@ -782,6 +782,25 @@ function test_forms()
         ticket = make_paper(:CountTicket, (7,), :price => 5)
         @test ticket isa SampleProgram.CountTicket && ticket.price === 5 && ticket.seat == 7
     end
+    @testset "the name of a module, functions with two values, and commands" begin
+        @test SampleProgram.list_shelf_sides(SampleProgram.Box(3)) == [4, 5, 10]
+        note = SampleProgram.Slot(["a"])
+        @test SampleProgram.has_same_objects(Any[note, 1], Any[note, 1]) && !SampleProgram.has_same_objects([note], [SampleProgram.Slot(["a"])])
+        @test SampleProgram.find_addends([1, 2, 3], [4, 5], 7) == ((2, 5), 4) && SampleProgram.find_addends([1, 2], [4, 5], 1) == ((0, 0), 4)
+        @test SampleProgram.compare_numbers([1, 2, 4, 2], [4, 1, 2]) == (true, false, true, true, [1, 2, -2], Int[])
+        @test SampleProgram.compare_numbers([3, 3], [-1, 5]) == (false, true, false, false, [0], [3])
+        @test SampleProgram.list_command_words("b", ["c d", "e"]) == ["sh", "-c", "b", "a/b.txt", "two words", "-x=1,2", "c d", "e", string("b", Char(96))]
+    end
+    @testset "values that change their type" begin
+        @test SampleProgram.count_steps_to([4, 5, 6], 6) == 2 && SampleProgram.count_steps_to([4, 5, 6], 7) == 3
+        names, paths = Any["a"], [[1]]
+        @test SampleProgram.replace_first_path!(names, paths, :b, [1, 2]) == 2 && names == Any[:b] && paths == [[1, 2]]
+        @test SampleProgram.make_width_row([3, 4], true).widths == [3, 4] && SampleProgram.make_width_row([3, 4], false).count == 0
+        @test SampleProgram.find_open_places([2, 0]) == [(2, 3), nothing]
+    end
+    @testset "the lines of a file" begin
+        @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end
