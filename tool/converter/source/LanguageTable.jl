@@ -90,6 +90,8 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
     :present_value => ReasonRow("a function of the language with a value that can be `nothing`", "the converter"),
     :places_as_index => ReasonRow("a list of places as an index", "the converter"),
+    :own_list_parts => ReasonRow("`[items...]` with a list of the program", "the converter"),
+    :joined_pairs => ReasonRow("`vcat` of lists with two types of pairs", "the converter"),
     :text_part => ReasonRow("a part of a text at a place that takes only a `String`", "the converter"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
@@ -181,6 +183,8 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^only a tuple or an array gives its parts, " => :open_parts,
     r"^this array needs a value of an exact type" => :open_list,
     r"^`\.\.\.` in a tuple needs a tuple or an array" => :splat_in_tuple,
+    r"^`\.\.\.` needs a tuple, a pair, an array, " => :own_list_parts,
+    r"^there is no vcat\(" => :joined_pairs,
     r"^the name of a field needs a value of an exact type" => :open_field_name,
     r"^`\*` needs a value of an exact type" => :text_operation,
     r"needs a value of an exact type" => :open_operation,
@@ -217,7 +221,8 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
-    :text_part => :whole_text, :present_value => :present_value, :places_as_index => :places_as_index)
+    :text_part => :whole_text, :present_value => :present_value, :places_as_index => :places_as_index,
+    :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")

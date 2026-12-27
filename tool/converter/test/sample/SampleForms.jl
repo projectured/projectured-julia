@@ -948,6 +948,40 @@ write_sides(; left, right, middle) = string(left, " ", middle, " ", right)
 drop_middle(sides) = Base.structdiff(sides, (middle = 0,))
 read_shade(text) = (parse(Int, text; base = 16), tryparse(UInt8, text; base = 16), length(text, 2, 3), Base.isidentifier(text))
 list_first_words(texts, count) = [word for word in Iterators.take(Iterators.flatten(map(Base.shell_split, texts)), count)]
+
+"The names and the sizes of a list of pairs."
+struct NamedSizes
+    names::Vector{Symbol}
+    sizes::Vector{Int}
+end
+
+function NamedSizes(pairs)
+    table = NamedSizes(Symbol[], Int[])
+    for (name, size) in pairs
+        push!(table.names, name)
+        push!(table.sizes, size)
+    end
+    return table
+end
+
+"The inference knows no type for the rule of the local function, which is an argument of a constructor."
+function split_named_sizes(rows)
+    collect_rows(items) = NamedSizes(name => size + 1 for (name, size) in items)
+    return collect_rows(rows[1:1]), collect_rows(rows[2:end])
+end
+
+"The rule throws at its last text, so the search must end before it."
+find_first_long(texts, count) = first(text for text in texts if (text == "" ? error("an empty text") : length(text)) > count)
+
+"The common type of the pairs is `Pair{Symbol,Any}`."
+join_named_values(names, sizes) = vcat(Pair{Symbol, Any}[name => "a" for name in names], [:count => length(names)], Pair{Symbol, Any}[], Pair{Symbol, Int}[:size => size for size in sizes], [:last => 0])
+
+"A field with a value or with a type."
+struct ShapeChoice
+    kind::Union{Shape, Type{<:Shape}}
+end
+
+is_type_choice(choice::ShapeChoice) = getfield(choice, :kind) isa Type
 get_mark() = "<"
 add_mark(text::String) = get_mark() * text
 add_open_mark(value) = get_mark() * value
@@ -990,6 +1024,9 @@ function copy_record(record::Record)
 end
 
 "A record whose fields have the values that `change` gives."
+get_note_type(::Type{<:Record}) = Note
+make_first_note(name) = get_note_type(Note)(name, 1)
+
 function change_record(record::Record, change)
     type = typeof(record)
     return type((change(getfield(record, name)) for name in fieldnames(type))...)

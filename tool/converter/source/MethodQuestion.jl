@@ -60,6 +60,7 @@ end
 
 "Whether Giulia has a name for each of the types. A method of Julia with another type, such as `BigInt`, can answer for no value in Giulia."
 function can_name_types(names::ProgramNames, types)
+    any(==(Type{Union{}}), Base.unwrap_unionall(types).parameters) && return false
     c = Conversion(names, Main)
     foreach(part -> write_type_value!(c, Base.rewrap_unionall(part, types)), Base.unwrap_unionall(types).parameters)
     return isempty(c.reasons)
