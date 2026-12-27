@@ -7,6 +7,14 @@ struct PlainFormat <: Format end
 
 struct TableFormat <: Format end
 
+"A file of one format. The type of each file has a name of its own."
+struct FormatFile{F <: Format}
+    format::F
+end
+
+const PlainFile = FormatFile{PlainFormat}
+const TableFile = FormatFile{TableFormat}
+
 get_ending(::PlainFormat) = "txt"
 get_ending(::TableFormat) = get_table_ending()
 

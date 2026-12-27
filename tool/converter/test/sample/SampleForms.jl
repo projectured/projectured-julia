@@ -956,6 +956,10 @@ write_wide_sides(sides) = write_sides(; (name => getproperty(sides, name) + 1 fo
 write_sides(; left, right, middle) = string(left, " ", middle, " ", right)
 drop_middle(sides) = Base.structdiff(sides, (middle = 0,))
 read_shade(text) = (parse(Int, text; base = 16), tryparse(UInt8, text; base = 16), length(text, 2, 3), Base.isidentifier(text))
+function read_sized_shade(digits::String)
+    type = length(digits) <= 2 ? UInt8 : length(digits) <= 4 ? UInt16 : UInt64
+    return parse(type, digits; base = 16)
+end
 list_first_words(texts, count) = [word for word in Iterators.take(Iterators.flatten(map(Base.shell_split, texts)), count)]
 
 "The names and the sizes of a list of pairs."
@@ -2044,7 +2048,7 @@ has_content_field(T, name::Symbol) = hasfield(T, name)
 "Lists of literals whose types have no common concrete type."
 list_mixed_literals() = (["cut it", nothing, "sort"], [1, "a"], [:a, nothing])
 
-"A search with a test, or with a text or a regular expression. Giulia has no regular expression."
+"A search with a test, or with a text or a regular expression. The small library has no regular expression."
 count_matches(items::Vector{String}, test) = count(test, items)
 count_matches(items::Vector{String}, query::Union{AbstractString, Regex}) = count_matches(items, item -> occursin(query, item))
 "Without `Regex`, the second method would have the signature of the first one."
@@ -2090,6 +2094,31 @@ end
 make_work_record(word) = WorkRecord(nothing, WordRule[], Union{String, Regex}[word])
 is_started(record::WorkRecord) = record.run !== nothing && record.run.state >= 0
 count_open_rules(record::WorkRecord) = count(rule -> rule.is_open, record.rules)
+
+"Patterns, and the groups that a pattern finds. A group can be `nothing`."
+const SIZE_PATTERN = r"^(\d+)x(\d+)([a-z]*)$"i
+function read_page_size(text::AbstractString)
+    found = match(SIZE_PATTERN, text)
+    found === nothing && return nothing
+    return (parse(Int, found[1]), tryparse(Int, found[2]), String(found[3]))
+end
+function list_word_pair(text::AbstractString)
+    found = match(r"(\w+)(?: (\w+))?", text)
+    return String[found[1], found[2]]
+end
+count_marks_in(text::AbstractString) = (count(_ -> true, eachmatch(r"[.!?]", text)), occursin(r"\$|\"", text))
+make_turned_words() = s"\2 \1"
+
+"A character and a text with a byte that is no character."
+list_loose_bytes() = ('\x80', "a\xffb")
+
+"Functions that a program calls with the name of their module."
+join_other_words(words::Vector{String}) = join([word for word in Iterators.drop(words, 1)], " ")
+find_free_number(numbers::Vector{Int}) = (for number in Iterators.countfrom(2); number in numbers || return number; end)
+count_groups(items::Vector{Int}, size::Int) = [sum(group) for group in Iterators.partition(items, size)]
+write_raw_word(word::String) = sprint(Base.escape_raw_string, word)
+multiply_safely(a::Int, b::Int) = Base.mul_with_overflow(a, b)
+encode_bytes(bytes::Vector{UInt8}) = base64encode(bytes)
 
 "Julia knows that each value of these rules is a text. The first rule has a condition."
 join_long_names(names::Vector{String}, least::Int) = string(join((name for name in names if length(name) >= least), "+"), " ", join((string(name, "!") for name in names), ", "))

@@ -67,6 +67,7 @@ module ConverterModule
 import Test
 using Base.Libc: Libdl
 using Base.ScopedValues: ScopedValues, ScopedValue
+using Base64: base64encode
 using Dates: today
 using InteractiveUtils: subtypes
 using SHA: sha256

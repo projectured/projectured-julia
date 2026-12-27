@@ -59,9 +59,11 @@ function write_comparison!(c::Conversion, compare, value)
     return write_value!(c, Expr(:let, Expr(:(=), fixed, value), Expr(:block, make_rule(fixed))))
 end
 
-"The functions of `Base` that no package exports, each with the support function that does the same."
+"The functions of the packages of Julia that a program names with their module, each with the function of the library or of the support files that does the same."
 const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values", Base.structdiff => "remove_named_values",
     Base.shell_split => "shell_split", Base.isidentifier => "isidentifier", Iterators.flatten => "join_lists", Iterators.take => "take_values",
+    Iterators.drop => "drop", Iterators.countfrom => "countfrom", Iterators.partition => "partition", Libc.strftime => "strftime",
+    Base.escape_raw_string => "escape_raw_string", Base.mul_with_overflow => "mul_with_overflow", base64encode => "base64encode",
     Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
 
 "The function of Giulia that does the same as the inner function `value` of `Base`, or `nothing`. The support files have it, or the library."
@@ -117,15 +119,15 @@ function write_first_of_rule!(c::Conversion, x::Expr)
     return c.locals[value]
 end
 
-"The text of `parse(Int, text; base = 16)` or `tryparse` with a support function, or `nothing` for another call."
+"The text of `parse(Int, text; base = 16)` or `tryparse` with a support function, or `nothing` for another call. The type can be the value of a variable."
 function write_based_number!(c::Conversion, value, arguments)
     value in (parse, tryparse) && length(arguments) == 3 && has_support(c, "parse_in_base") || return nothing
     place = findfirst(argument -> get_head(argument) in (:parameters, :kw), arguments)
     word = place === nothing ? nothing : get_head(arguments[place]) === :kw ? arguments[place] : length(arguments[place].args) == 1 ? arguments[place].args[1] : nothing
     base = word === :base ? word : get_head(word) === :kw && word.args[1] === :base ? word.args[2] : nothing
     others = deleteat!(copy(arguments), something(place, 1))
-    base !== nothing && is_type_name(c, others[1]) && get_head(others[2]) !== :... || return nothing
-    return write_value!(c, Expr(:support, value === parse ? "parse_in_base" : "tryparse_in_base", others..., base))
+    base !== nothing && get_head(others[2]) !== :... && (is_type_name(c, others[1]) || others[1] isa Symbol) || return nothing
+    return write_value!(c, Expr(:support, string(nameof(value), is_type_name(c, others[1]) ? "_in_base" : "_in_open_base"), others..., base))
 end
 
 """

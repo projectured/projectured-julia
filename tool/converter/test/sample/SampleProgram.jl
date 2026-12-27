@@ -2,6 +2,7 @@
 module SampleProgram
 
 using Base.ScopedValues: ScopedValue, with
+using Base64: base64encode
 using Test: Test
 
 "Defines a function that reads one field of a `Label`."
