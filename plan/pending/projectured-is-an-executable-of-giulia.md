@@ -1,6 +1,6 @@
 # ProjecturEd is an executable of Giulia
 
-> **Status (2026-12-27): the owner agreed to this way, and step 1 can start on a branch.** The words of the owner on 2026-12-27:
+> **Status (2026-12-27): the owner agreed to this way. Step 1 is done, and its new constants wait for the word of the owner.** The words of the owner on 2026-12-27:
 >
 > - at 01:31: "Don't develop the json editor any further. Our goal from now on is the projectured binary executable porting."
 > - at 01:48: "yes to both", for this way with the lists that the converter writes, and for the start on a branch without a land
@@ -76,16 +76,17 @@ The C libraries are the same 16 files as those of the JSON editor.
 
 The number of steps is fixed. Each step works on a branch. Each land needs a word of the owner.
 
-- [ ] **Step 1: the measure, only in Julia.** One run of `run_application` with one JSON file, the SDL window with its driver `dummy`, no assistant, no MCP and no settings file. A second run uses the gestures of `run_window_workload`.
+- [x] **Step 1: the measure, only in Julia.** Done on 2026-12-27; [section 9](#9-the-facts-of-step-1) has the facts. The new constants wait for the word of the owner. One run of `run_application` with one JSON file, the SDL window with its driver `dummy`, no assistant, no MCP and no settings file. A second run uses the gestures of `run_window_workload`.
   *Done when* this plan has: the number of the methods for each package, each place that needs a list of section 3, each constant that the start computes, and each program of the system that the start calls.
   *Stop:* the new constants go to the owner in one list, before step 2 uses them.
 - [ ] **Step 2: the window without a screen.** The converter writes the lists of decision 2. The application starts in Giulia with `WorkloadBackend`, which has no screen, and runs the gestures of `run_window_workload`.
+  The work has this order, a decision of the assistant: the window opens and closes; then the gestures come one after the other, because all of them together are near the limit of 4 GB.
   *Done when* the pictures and the documents after each gesture are equal in both languages.
   *Stop:* when the build needs more than the 4 GB of one question also with the list of methods.
 - [ ] **Step 3: a file of each format.** 15 types of files have a list of gestures (`make_workload_file`): open the file, click a text, type a key, save, undo, and open a new tab.
   *Done when* 14 formats give the same pictures, the same documents and the same saved files in both languages. The file of Julia code opens as plain text.
   *Stop:* a format that needs a decision about the language goes to the owner, and the others go on.
-- [ ] **Step 4: one folder for a person.** The tool of the JSON editor makes the folder with the SDL window. It also has the documentation for the Help and the file of settings.
+- [ ] **Step 4: one folder for a person.** The tool of the JSON editor makes the folder with the SDL window. This step also takes over the open step 4 of [the plan of the JSON editor](a-person-gets-the-json-editor-in-one-folder.md), the test of a real window at GitHub, because the JSON editor gets no more work of its own (a decision of the assistant). It also has the documentation for the Help and the file of settings.
   *Done when* the real keys and clicks of a virtual screen give the pictures of Julia, the program runs in a system with only the C library, and the owner tried it.
 - [ ] **Step 5: the numbers.** Both programs do the same work on the same computer: size, start, memory after the first picture, the time of a key press, and the time of the build with all processors.
   *Done when* [the numbers of the JSON editor](../../documentation/evidence/json-editor-in-giulia-and-julia.md) have a table for the whole program. An exact run needs a word of the owner.
@@ -114,3 +115,96 @@ The methods that a start reaches come first in both.
 - The parts of the second table of section 2. Each one gets its own step in the plan of the move, or a plan of its own.
 - An update of the program while it runs, and the development of the editor from within.
 - The switch, after which the Julia sources go.
+
+## 9. The facts of step 1
+
+The run was in Julia on 2026-12-27: `run_application_command` with one JSON file, the SDL window with the driver `dummy`, no assistant, and empty folders for the settings. The second run used the gestures of `run_window_workload` with the
+backend without a screen. The packages of the environment are the 34 packages of the repository, with 917 source files. The start runs code of 664 files, and the gestures run code of 778.
+
+### The methods of each package
+
+"Sure" counts a method that has a line of its own that ran. "At most" adds each method that shares its line with others, such as the 25 methods that one `@document` writes: the record of the lines does not say which of them ran.
+
+| Package | Start: sure | Start: at most | Gestures: sure | Gestures: at most |
+|---|---|---|---|---|
+| Platform | 1,817 | 5,249 | 3,578 | 10,021 |
+| Kernel | 541 | 617 | 802 | 909 |
+| SDL | 181 | 181 | 0 | 0 |
+| Julia | 9 | 224 | 29 | 1,355 |
+| RST | 9 | 181 | 10 | 1,137 |
+| SQL | 7 | 147 | 10 | 813 |
+| Chart | 6 | 76 | 93 | 588 |
+| Markdown | 30 | 211 | 35 | 567 |
+| Math | 9 | 101 | 9 | 526 |
+| Mermaid | 7 | 105 | 8 | 470 |
+| JSON | 24 | 262 | 7 | 390 |
+| Sequence chart | 2 | 72 | 2 | 350 |
+| Process | 0 | 45 | 4 | 329 |
+| Pivot | 8 | 59 | 8 | 295 |
+| Research | 5 | 14 | 12 | 263 |
+| FSM | 0 | 45 | 1 | 260 |
+| Graph | 10 | 35 | 10 | 255 |
+| YAML | 5 | 93 | 5 | 221 |
+| Book | 2 | 47 | 3 | 196 |
+| Workflow | 15 | 68 | 23 | 166 |
+| Git | 9 | 46 | 9 | 158 |
+| XML | 5 | 84 | 5 | 142 |
+| Database catalog | 0 | 0 | 0 | 113 |
+| Formula | 7 | 7 | 7 | 92 |
+| Database | 0 | 0 | 1 | 63 |
+| Language server | 9 | 9 | 9 | 59 |
+| Precompile | 3 | 3 | 3 | 3 |
+| **All** | **2,720** | **7,981** | **4,683** | **19,741** |
+
+- The JSON window has 7,725 definitions, and the build of 18,654 stopped at the 4 GB. So the start alone fits, and the gestures are near the limit. Step 2 opens the window first, and then takes the gestures one after the other.
+- At most 191 of the sure methods of the start only stop in Giulia, and at most 341 of the gestures. The real numbers are lower: in the count of 2026-12-26 a method with an error made correct callers wrong too. A new count comes. The most frequent causes are the lists of the next section, a type as a value, the environment and the files of the system, `match` with a regular expression, and the log of Julia.
+
+### The places that need a list
+
+No person writes a list. The converter gets each one from the function that Julia runs at the start.
+
+| Place | What it gives | Used by |
+|---|---|---|
+| `collect_method_keys` | the renderers, the fallback rows, the palettes, the root of the Help, the texts of the assistant | the start |
+| `collect_file_formats` | the file formats | the start |
+| `collect_graphics_projection_types`, `_collect_syntax_projection_types` | the projections of each type | the start |
+| `_collect_wrapper_keywords` | the wrappers of the editor | the start |
+| `compute_loaded_settings_types` | the groups of settings | the start |
+| `_collect_session_explorer_entry_types` | the entries of the Explorer | the start |
+| `compute_document_types` | the list of the Help | the gestures |
+| `compute_insertion_candidates` | the types that a person can insert, one list for each domain | the start |
+
+Other places ask whether a function has a method for a value, such as `get_palette(Val(name))` or `get_icon_renderer(Val(name))`. The converter has a form for such a question.
+
+### The constants
+
+100 constants with a computed value are on a line that the start runs, and 49 more only on a line of the gestures. The converter makes a function of such a constant, so each use computes it again. This is wrong or slow for these:
+
+| Constant | Problem | What we do |
+|---|---|---|
+| `RADIX_PALETTE`, `TAILWIND_PALETTE`, `SOLARIZED_PALETTE`, `OKLCH_PALETTE` | one computation takes 64, 240, 83 and 87 µs in Julia, and each colour of a theme reads the palette of the appearance. The start reads `RADIX_PALETTE` 96,082 times until the window is quiet, which is 6 s of computation. The other three cost the same when a person selects them. All four together take 0.5 ms at the start. | the start computes them. **This needs the word of the owner.** |
+| `_FONT_FACES`, `_FONT_FACE_PATHS`, `_FRAME_PART_MEASUREMENT_NAMES` | each frame reads them often | the start computes them, with the word of the owner of 2026-12-26 |
+| `_NO_NODE`, `_NO_PART` | `gensym` gives another name each time, and the code compares with `===` | the two constants get a type of their own, as `_NOT_REACHED` in 12 files of the source. This changes two files of the Julia source, and no person sees it. |
+| `CODE_FORMATS`, `BINARY_OPERATORS`, `UNARY_OPERATORS`, `_NON_TYPING_KEYS`, `COMMAND_PALETTE_GESTURE`, `WINDOW_LAYER_MORE_KEY`, `WINDOW_LAYER_FEWER_KEY`, `_DRAFT_CARD_PRESS` | the value holds a set, a list or a function, so Julia can not prove that a second computation gives the same value | the rules of the program name the types `ImmutableSet`, `GesturePattern` and `GestureBinding` as types with a fixed content, as `ImmutableTable` |
+| `_SOURCE_FILE_EXTENSIONS` | the same, for a `Tuple` | it belongs to the language server, which is not in the first program |
+
+Each other constant takes less than 2 µs. The constants that change, such as `_SESSION` and those of the display density, have a form already.
+
+### The programs of the system
+
+| Program | Who starts it | When |
+|---|---|---|
+| `xrdb -query` | [SdlBackend.jl](../../source/backend/sdl/SdlBackend.jl), the display density | when `DISPLAY` is set and no other source has the density |
+| `gsettings get`, or `gdbus call` | [SystemColorQuery.jl](../../source/backend/sdl/SystemColorQuery.jl), the light or the dark colours | at the start, and at each focus of the window |
+| `xrandr --listmonitors` | [SdlBackend.jl](../../source/backend/sdl/SdlBackend.jl), the monitors | only with a real X screen; the run with `dummy` did not use it |
+| `projectured` itself | `restart_with_window_threads!` | not in Giulia, which has one thread |
+
+The JSON editor has replacements for the density and for the colours, which start no program. The first whole program uses the same ones. The calls into Julia itself are `jl_generating_output` at the start, `jl_set_task_tid` only in the gestures, and `jl_value_ptr` in neither of the two runs.
+
+### The text of the assistant
+
+The start makes the text for the assistant two times, also with `--assistant=none`. It comes from the docstrings of all modules. A program of Giulia has no docstrings.
+
+### The time of the gestures
+
+No gesture depends on the speed of the computer. The driver of the workload waits until no timer of the window waits, so two clicks do not join. Only the limit for a wait is a time.
