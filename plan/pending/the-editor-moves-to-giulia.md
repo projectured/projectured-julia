@@ -2561,6 +2561,10 @@ have no failure. The forms answer the first message of about 53 of the 177 metho
   `insert_document_operation`, and the replacement of `get_file_format` in the rules of the application is not necessary. `_make_limit` calls a type
   of a number, so it keeps its replacement.
 
+**Ranges of `Float64`.** Three groups of settings of the editor and the tests have a range such as `0.1:0.05:1.0`, and about 10 test sets stopped there. The
+library of Giulia has only ranges of `Int` and `Char`, and a range of `Float64` is not planned there now. So the support functions of the converter have the type
+`FractionRange` with the results of Julia.
+
 **What waits for the library or the language of Giulia**, by the first message of each method. The coordinator brings this list to the user:
 
 | Function or type | Methods | Place in the editor |

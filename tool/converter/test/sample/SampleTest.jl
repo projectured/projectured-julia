@@ -587,6 +587,8 @@ function test_forms()
         @test SampleProgram.make_open_record(true, value -> value + 1) === SampleProgram.Note("ab", 3) && SampleProgram.make_open_record(false, value -> value) === SampleProgram.Note("ab", 2)
         @test SampleProgram.read_named_part(SampleProgram.Box(5), SampleProgram.FieldName(:width)) == 5 && SampleProgram.read_named_part(SampleProgram.Box(5), SampleProgram.FieldName(:other)) === nothing
         @test SampleProgram.is_blank_part(['a', ' ', ' '], 2, 3) && !SampleProgram.is_blank_part(['a', ' ', ' '], 1, 3) && SampleProgram.drop_up_to(["a", "b", "c"], 1) == ["b", "c"]
+        @test [SampleProgram.describe_limits(limits) for limits in SampleProgram.list_limits()] == ["0.1 to 1.0 by 0.05", "1 to 5 by 1", "no limits"]
+        @test SampleProgram.list_axis_values() == [1.0, 0.75, 0.5, 0.25, 0.0]
         @test sprint(SampleProgram.write_marked, "a") == "<a>"
         @test SampleProgram.measure_ends(3, true) == 3 && SampleProgram.measure_ends(0, true) == 0 && SampleProgram.measure_ends(3, false) == 1
         @test SampleProgram.get_place_line(SampleProgram.CodePlace(nothing, 4)) == 4

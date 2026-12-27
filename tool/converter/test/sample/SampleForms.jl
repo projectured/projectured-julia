@@ -1247,6 +1247,10 @@ make_free_path(folder::String) = tempname(folder; cleanup = false)
 "The names from `first` to `last` as one text."
 join_part(names::Vector{String}, first::Int, last::Int) = join(@view(names[first:last]), ' ')
 drop_up_to(items::Vector{String}, first) = items[(first + 1):end]
+"The limits of a number are a range of `Float64`, and only the run knows its type."
+list_limits() = Any[0.1:0.05:1.0, 1:5, nothing]
+describe_limits(limits) = limits isa AbstractRange ? string(first(limits), " to ", last(limits), " by ", step(limits)) : "no limits"
+list_axis_values() = collect(1.0:-0.25:0.0)
 function write_marked(io::IO, text::String)
     write(io, "<", text, ">")
     return nothing
