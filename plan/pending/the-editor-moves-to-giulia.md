@@ -2187,6 +2187,88 @@ Both columns count the methods, the structs and the constants in the same way. T
 | 11 | functions for numbers | 243 | 44 |
 | 12 | functions for texts | 151 | 69 |
 
+### The third count as a build
+
+**A build of the whole editor can run 93 % of the methods of the binary `projectured`** (2026-12-27, Giulia 80c05cd08). In a build, the program has no error: a method that Giulia refuses gets a body that stops, and its callers stay. The steps are those of `judge_program!`:
+
+1. The rounds of the forms, until the program has 0 errors.
+2. The constants whose computation Giulia can not run get the value of Julia: 6 more constants.
+3. Each method that stops because of Giulia gets its own text again, until no more of them can work.
+
+| Methods of the binary | First way of the count | As a build |
+|---|---:|---:|
+| all | 31,799 | 31,803 |
+| can run | 28,560 (90 %) | 29,469 (93 %) |
+| call one that stops | 1,432 | 851 |
+| do not work: an error of Giulia | 739 | 422 |
+| do not work: the converter has no text | 1,068 | 1,061 |
+
+In the whole editor, 30,008 of 32,606 methods can run. "Can run" has the meaning of the first table: a call that selects at run time needs one method that can run.
+
+- **The first way counts too many errors.** There, a definition with an error stays in the program, and other definitions get false errors from it (fault 187 of Giulia). A build has no such error at its end.
+- **18 methods still stop by a false error in the build of today.** They work when a small group of methods gets its own text again on the program with 0 errors. The program with all 18 has 0 errors, and the table counts them as methods that can run. The converter does not find them itself yet.
+- **322 methods are not in the program at all**, because their head has no text, such as `f(x::Expr)`. The table counts them as methods that do not work.
+
+| Package | Methods | Can run | Calls one that stops | Error of Giulia | No text | Can run |
+|---|---:|---:|---:|---:|---:|---:|
+| `ProjecturedPlatform` | 15,894 | 14,714 | 540 | 237 | 403 | 93 % |
+| `ProjecturedKernel` | 2,342 | 2,010 | 40 | 37 | 255 | 86 % |
+| `ProjecturedRST` | 1,640 | 1,606 | 16 | 8 | 10 | 98 % |
+| `ProjecturedJulia` | 1,635 | 1,533 | 20 | 5 | 77 | 94 % |
+| `ProjecturedSQL` | 1,084 | 1,051 | 28 | 4 | 1 | 97 % |
+| `ProjecturedMarkdown` | 847 | 828 | 5 | 5 | 9 | 98 % |
+| `ProjecturedChart` | 791 | 766 | 3 | 3 | 19 | 97 % |
+| `ProjecturedMath` | 749 | 711 | 26 | 12 | 0 | 95 % |
+| `ProjecturedSequenceChart` | 647 | 626 | 2 | 6 | 13 | 97 % |
+| `ProjecturedMermaid` | 578 | 564 | 3 | 0 | 11 | 98 % |
+| `ProjecturedJSON` | 498 | 492 | 1 | 2 | 3 | 99 % |
+| `ProjecturedPivot` | 494 | 443 | 24 | 7 | 20 | 90 % |
+| `ProjecturedResearch` | 488 | 445 | 15 | 3 | 25 | 91 % |
+| `ProjecturedProcess` | 481 | 478 | 1 | 1 | 1 | 99 % |
+| `ProjecturedGraph` | 446 | 405 | 14 | 18 | 9 | 91 % |
+| `ProjecturedFSM` | 377 | 375 | 0 | 0 | 2 | 99 % |
+| `ProjecturedSDL` | 360 | 299 | 30 | 4 | 27 | 83 % |
+| `ProjecturedWorkflow` | 325 | 299 | 11 | 0 | 15 | 92 % |
+| `ProjecturedYAML` | 325 | 314 | 5 | 3 | 3 | 97 % |
+| `ProjecturedFormula` | 317 | 281 | 25 | 1 | 10 | 89 % |
+| `ProjecturedGit` | 310 | 286 | 13 | 4 | 7 | 92 % |
+| `ProjecturedBook` | 223 | 218 | 3 | 1 | 1 | 98 % |
+| `ProjecturedXML` | 203 | 197 | 1 | 2 | 3 | 97 % |
+| `ProjecturedDBCatalog` | 183 | 183 | 0 | 0 | 0 | 100 % |
+| `ProjecturedACP` | 124 | 46 | 6 | 21 | 51 | 37 % |
+| `ProjecturedLanguageServer` | 104 | 73 | 7 | 14 | 10 | 70 % |
+| `ProjecturedDatabase` | 80 | 80 | 0 | 0 | 0 | 100 % |
+| `ProjecturedWeb` | 61 | 42 | 2 | 5 | 12 | 69 % |
+| `ProjecturedPDF` | 44 | 33 | 4 | 4 | 3 | 75 % |
+| `ProjecturedConsole` | 43 | 31 | 2 | 2 | 8 | 72 % |
+| `ProjecturedPrecompile` | 39 | 11 | 3 | 3 | 22 | 28 % |
+| `ProjecturedOllama` | 25 | 11 | 0 | 1 | 13 | 44 % |
+| `ProjecturedMCP` | 24 | 10 | 1 | 4 | 9 | 42 % |
+| `ProjecturedAnthropic` | 22 | 8 | 0 | 5 | 9 | 36 % |
+| **The binary** | 31,803 | 29,469 | 851 | 422 | 1,061 | 93 % |
+| Not in the binary | 803 | 539 | 38 | 26 | 200 | 67 % |
+| All | 32,606 | 30,008 | 889 | 448 | 1,261 | 92 % |
+
+**A start of the program reaches 124 methods that do not work,** of 2,733 that the record of Julia names for sure. The second count had 191. The gestures of the record reach 220 of 4,682, where the second count had 341.
+
+**The causes of the methods of the binary that do not work.** A method can have more than one cause.
+
+| Cause | Methods | Only this cause |
+|---|---:|---:|
+| code of Julia as a value | 287 | 258 |
+| regular expressions | 132 | 119 |
+| programs of the system, their streams and the environment | 128 | 107 |
+| questions about the modules, the methods and the memory of the program that runs | 108 | 56 |
+| functions for lists | 87 | 50 |
+| the type of a function of Julia, and an operator as a value | 81 | 79 |
+| the packages for the agents | 76 | 64 |
+| small functions for texts and numbers | 70 | 50 |
+| a constant with a computed value | 68 | 63 |
+| a function of the library that does not take these types | 64 | 64 |
+| a type that only the run knows, as a value or in braces | 59 | 34 |
+
+**The plan of the language removes few of them.** 158 methods have only causes that this plan or a fault with a number covers, and 44 more have such a cause and another one. The other 1,278 have none, and at the start it is 101 of 124.
+
 ### The families of methods that stop the editor by the strict rule
 
 **The definitions that the strict rule stops hang on a few families of methods, and not on single ones.** A trial repaired them one after the other in a copy of the store of the second count. Giulia names for a definition only the first error that stops it,
