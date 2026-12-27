@@ -44,6 +44,10 @@ end
     gap::Spacing = Spacing(4)
 end
 
+@theme struct ThOptional
+    frame::Union{Nothing,StyleColor} = nothing
+end
+
 # Each method that `@theme` writes, and each method of the `@document` that it
 # expands to, must name the line of the declaration.
 const th_lines_line = @__LINE__() + 1
@@ -252,6 +256,15 @@ end
     end
 end
 
+@testset "a style whose default is nothing holds any value" begin
+    theme = ThOptional()
+    frame = make_style_field(ThOptional, theme; name = :frame)
+    @test frame isa UntrackedCell{Any} && frame[] === nothing
+    theme.frame = color_red
+    @test frame[] == color_red
+    @test make_style_field(ThOptional, nothing; name = :frame) === nothing
+end
+
 @testset "two appearances are independent" begin
     first_appearance = Appearance()
     second_appearance = Appearance()
@@ -278,8 +291,9 @@ _format_theme_value(value) =
 
 Each default value of each loaded theme is the same when it is read from the
 declaration of the theme, `get_theme_value(T, name)`, and from a theme that is made,
-`get_theme_value(T(), name)`. So no default reads another field of its theme. The
-umbrella package runs it with each domain loaded.
+`get_theme_value(T(), name)`. So no default reads another field of its theme.
+`get_theme_value_type(T, name)` is the type of that value, and a style field of the
+theme holds it. The umbrella package runs it with each domain loaded.
 """
 function test_theme_defaults()
     @testset "the defaults of the themes" begin
@@ -296,7 +310,18 @@ function test_theme_defaults()
                     _format_theme_value(defaults[name]) != _format_theme_value(made)
             end
             @test (T, differing) == (T, ())
+            mistyped = filter(names) do name
+                type = typeof(get_theme_value(T, name))
+                StyleModule.get_theme_value_type(T, name) !== type ||
+                    !(make_style_field(T, theme; name) isa UntrackedCell{type === Nothing ? Any : type})
+            end
+            @test (T, mistyped) == (T, ())
         end
         @test_throws ArgumentError get_theme_value(ThSample, :missing_field)
+        # A role names its type with no look at the font theme or the colour theme.
+        @test_throws ArgumentError resolve_font_role(FontRole(:missing_role), nothing)
+        @test StyleModule._get_scaled_value_type(FontRole(:missing_role)) === StyleFont
+        @test StyleModule._get_scaled_value_type(TextRole(:missing_role)) === StyleText
+        @test StyleModule._get_scaled_value_type(ColorRole(:missing_role)) === StyleColor
     end
 end
