@@ -421,4 +421,4 @@ end
 # title and no content.
 _measure_card_chrome(theme, measure) =
     Int(print_document(WidgetCardToGraphicsCanvas(theme; measure), nothing, WidgetCard(; title = "Card"),
-                       PrinterContext()).output.h[])
+                       PrinterContext()).output.h)
