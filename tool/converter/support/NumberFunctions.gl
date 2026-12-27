@@ -320,6 +320,7 @@ end
 
 # The value of `start:step:stop` for `Float64`, which the library of Giulia does not have. Julia computes the items from whole numbers when the three numbers are simple
 # fractions, as 1/10, 1/20 and 1. So 0.1:0.05:1.0 has the items 2/20, 3/20 and so on, and no error adds up. Other numbers give an error here.
+# This type and its functions stand here only because the library has no method `Base.:(:)(start::Float64, step::Float64, stop::Float64)`. Delete them when it has one.
 struct FractionRange <: AbstractRange{Float64}
     start_count::Int
     step_count::Int
