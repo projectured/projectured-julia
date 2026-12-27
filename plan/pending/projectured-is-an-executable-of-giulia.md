@@ -521,6 +521,27 @@ a click beside the table of the assistants, and the two tabs with the times of t
 **How the assistant found the functions.** A stop at a limit of the language has no list of calls in Giulia. A private build with a change of a few lines writes the list, also at the time limit. It keeps the
 version of the original, so the store keeps its machine code, and a question needs 10 to 60 s. A debugger on the executable shows no names, because `--small` leaves them out.
 
+### The fifth complete trial
+
+It ran on 2026-12-27 from 20:49 to 22:39 with Giulia 9a744b3c4. This Giulia has the methods of `convert` that a program writes by itself.
+
+| | Fourth trial | Fifth trial |
+|---|---|---|
+| Definitions of the converter | about 31,300 | 31,336 |
+| Definitions in the program | | 31,246 |
+| Methods that only stop | 177 | 113: 83 by the converter, 30 by Giulia |
+| Time of the conversion and of the answers | 8 min and 45 min | 8 min and 102 min |
+| Largest memory | 15 GB | 12 to 13.4 GB in the programs, 16 GB with file pages |
+
+- **The answers have 57 common rounds, and then one question for each method that Giulia refuses.** These 30 questions needed 34 minutes, and no method came back.
+- **77 methods do not stop any more, and 14 are new.** 9 of the 14 matter: `Base.iterate` of a fixed table and of a fixed set (4), `_count_wtree_rows_before`, `_print_vector_column_parts`, `layout_graph` and two of Mermaid. Their text did not change. The Giulia of this trial changes the type of a value with `convert` at more places, so it refuses a result type that does not fit. The arrow of the explorer tree calls `_count_wtree_rows_before`. So the folder waits for the forms of the converter for these 9.
+- **The load of the program into a store ran for 10 minutes and did not end,** because it also checks the 45 tests, and each test starts the whole editor. The assistant stopped it. The next folder loads the program without the tests, and the tests run after it.
+- **Three general forms replaced three replacements:** `get_file_format`, `make_insertion_document` and `insert_document_operation`.
+
+**Before a person gets a folder, these gestures must pass in a window:** a click on three free places and a letter after it, each of the 13 tool buttons with a click into its tab, an arrow of the explorer tree, the open menu File with moves of the mouse, Ctrl+O, and a Math file. Each of them ended the folder of the fourth trial or was near such a stop.
+
+**The 45 tests leave the program after this folder** (a decision of the assistant with the coordinator). 40 of them exceed the limit of 1 s, because each one starts the whole editor. Their gestures then run one time against the executable. In the program stay only tests that do not start the editor.
+
 ### One command for the folder
 
 [build-program-folder.jl](../../tool/converter/rule/build-program-folder.jl) with the word `json-editor` or `projectured` makes the program and the folder for a person. Its constants name the start function, the README and the examples of each program. The command for the whole program did not run yet.
