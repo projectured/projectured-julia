@@ -92,6 +92,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :named_values => ReasonRow("a list of pairs or a dictionary behind a `;`", "another form"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
     :converted_tuple => ReasonRow("a tuple that Giulia must convert for a list or for a result", "the converter"),
+    :converted_part => ReasonRow("a part of a tuple that Giulia must convert for an element", "the converter"),
     :absent_value => ReasonRow("a value that can be `nothing`, for a field that takes no `nothing`", "the converter"),
     :tuple_in_field => ReasonRow("a tuple with parts of an open type in a field", "the converter"),
     :tuple_at_place => ReasonRow("a tuple with parts of an open type at a place of a list with an open type", "the converter"),
@@ -205,7 +206,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^the selection of setindex!\(.* for a value of the type (?:Tuple\b|@NamedTuple\{)" => :tuple_at_place,
     r"^the selection of convert\(.* for a value of the type Tuple\{" => :converted_tuple,
     r" is not in the language yet: (part 3|a later part) of step 4 " => :open_type_parameter,
-    r"^the element is .+, and a part of a tuple changes by no method of `convert` yet; " => :open_parts,
+    r"^the element is .+, and a part of a tuple changes by no method of `convert` yet; " => :converted_part,
     ABSENT_MESSAGE => :absent_value,
     r"^the type (Type|Val)\b.* is not in the language yet: " => :type_as_argument,
     r"^the type .* as a value is not in the language yet: |^a union is no value in the language|^\S+ is a variable here$" => :type_as_value,
@@ -265,7 +266,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
     :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :empty_function => :empty_function, :known_result => :known_result,
     :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
-    :converted_value => :converted_parts, :named_values => :named_values, :text_places => :text_places, :converted_tuple => :open_rule_list, :absent_value => :absent_value)
+    :converted_value => :converted_parts, :named_values => :named_values, :text_places => :text_places, :converted_tuple => :open_rule_list, :converted_part => :parts_alone, :absent_value => :absent_value)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")

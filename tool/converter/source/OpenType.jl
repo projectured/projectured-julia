@@ -228,12 +228,14 @@ end
 """
 The code of a tuple with names from the list `x` behind a `;`. The keywords `options...` of the method are one already. A message of Giulia
 says when the list has another type. For an argument without a type, only the run knows it, so this argument always goes through the support function.
+So do the pairs of an argument `fields...`, which are a tuple.
 """
 function convert_named_values(c::Conversion, x; is_needed::Bool = :named_values in c.forms)
     signature = get_head(c.code) in (:function, :(=)) ? get_signature_call(c.code.args[1]) : nothing
-    arguments = get_head(signature) === :call ? Any[part for argument in signature.args[2:end] for part in (get_head(argument) === :parameters ? argument.args : (argument,))] : Any[]
-    is_open = any(argument -> (get_head(argument) === :kw ? argument.args[1] : argument) === x, arguments)
-    is_own_list = Expr(:..., x) in arguments
+    arguments = get_head(signature) === :call ? signature.args[2:end] : Any[]
+    keywords = Any[part for argument in arguments if get_head(argument) === :parameters for part in argument.args]
+    is_open = Expr(:..., x) in arguments || any(argument -> (get_head(argument) === :kw ? argument.args[1] : argument) === x, [arguments; keywords])
+    is_own_list = Expr(:..., x) in keywords
     return (is_needed || is_open) && !is_own_list && has_support(c, "make_named_values") ? Expr(:support, "make_named_values", x) : x
 end
 

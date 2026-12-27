@@ -49,7 +49,7 @@ function write_parts!(c::Conversion, target::Expr, text::String)
     # Julia computes the value before the places.
     isempty(lines) || (text = keep_value!(c, text))
     append!(c.lines, lines)
-    if :by_index in c.forms
+    if :by_index in c.forms || :parts_alone in c.forms && any(part -> get_head(part) === :ref, target.args)
         list = occursin(r"^\w+$", text) ? text : keep_value!(c, text)
         foreach(((place, name),) -> name == "_" || write_line!(c, string(name, " = ", list, "[", place, "]")), enumerate(names))
     else
@@ -271,10 +271,11 @@ end
 
 "The arguments of the constructor `callee`. A message of Giulia said that a variable can be `nothing`, and that the field with this type takes no `nothing`."
 function open_absent_values(c::Conversion, callee, arguments)
-    types = [find_julia_type(c.names, found[1]) for found in (match(ABSENT_FORM, string(form)) for form in c.forms) if found !== nothing]
+    types = [found[1] for found in (match(ABSENT_FORM, string(form)) for form in c.forms) if found !== nothing]
+    is_closed(field) = write_type_value!(Conversion(c.names, c.owner), field) in types
     is_plain = !isempty(types) && has_support(c, "open_value") && callee isa DataType && length(arguments) == fieldcount(callee)
     is_plain && !any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) || return arguments
-    return map((argument, field) -> argument isa Symbol && haskey(c.locals, argument) && field in types ? Expr(:support, "open_value", argument) : argument, arguments, fieldtypes(callee))
+    return map((argument, field) -> argument isa Symbol && haskey(c.locals, argument) && is_closed(field) ? Expr(:support, "open_value", argument) : argument, arguments, fieldtypes(callee))
 end
 
 "Whether a tuple type names the type of each value."

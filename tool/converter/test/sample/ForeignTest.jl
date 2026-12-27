@@ -78,7 +78,7 @@ function test_process_state()
     end
 
     @testset "questions to Julia" begin
-        @test ForeignProgram.measure_work(() -> 3) === (3, true, nothing) && !ForeignProgram.is_compiling()
+        @test ForeignProgram.measure_work(() -> 3) === (3, true, nothing) && !ForeignProgram.is_compiling() && !ForeignProgram.has_lost_package()
         @test ForeignProgram.name_system() == "Linux"
     end
 
