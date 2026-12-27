@@ -496,6 +496,7 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 |---|---|
 | `@debug`, `@info`, `@warn`, `@error`, `@logmsg` | Nothing. Giulia has no error output for a program yet, and the report counts these lines. The values in such a line are not computed. The window program writes the message of a fault to its output, by a replacement. |
 | `Base.generating_output()`, `ccall(:jl_generating_output, Cint, ())` | `false`, and 0 as an `Int32` |
+| `any(id -> id.name == "Tools", keys(Base.loaded_modules))` | `true` when the program has this package, and else `false`. A program of Giulia loads no package in its run. |
 | `Base.cumulative_compile_time_ns()` and `Base.gc_time_ns()` | 0, because no compiler runs, and Giulia gives a program no time of its search for free memory |
 | `Base.gc_bytes()` | 0, because Giulia gives a program no count of its memory. So a measure of the memory of a program is always 0. |
 | `Base.Experimental.task_running_time_ns(task)` | `nothing`, as in Julia without the option `--task-metrics=yes` |
