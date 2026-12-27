@@ -10,17 +10,21 @@ module ApplicationWindow
 
 using ProjecturedKernel.BackendModule: Backend, quit_backend!, wait_for_input
 using ProjecturedKernel.CellModule: AbstractCell, RecordedCellFaultException, set_cell_computation!
+using ProjecturedKernel.DocumentModule: Document
 using ProjecturedKernel.EditorModule: Editor, run_measured_frame!
 using ProjecturedKernel.EventModule: Event
 using ProjecturedKernel.FaultModule: get_fault_records
 using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
 using ProjecturedPlatform.ApplicationModule: DrawnText, WorkloadClick, WorkloadKey, WorkloadStep, WorkloadTyping, _is_window_busy, _make_application_editor,
     _make_file_edit_steps, _make_file_open_steps, _make_tool_target, find_workload_inputs, make_application_settings
 using ProjecturedPlatform.DisplayModule: WorkloadBackend, make_workload_file, send_workload_inputs!
+using ProjecturedPlatform.DomainModule: compute_insertion_candidates, make_insertion_document
 using ProjecturedPlatform.FileFormatModule: find_open_file_document
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsLine, GraphicsPointerShape, GraphicsRect, GraphicsText, GraphicsViewport
 using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
 using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure
+using ProjecturedPlatform.WidgetModule: make_insertion_choice
 using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources
 using SimpleDirectMediaLayer.LibSDL2
 using ProjecturedBook.BookModule: BookDocument
@@ -321,6 +325,18 @@ function run_failing_part()
     texts = describe_picture(editor)
     quit_backend!(editor.backend)
     return texts
+end
+
+"The number of the kinds of documents that a person can choose in a new tab. The function makes a document of each kind."
+function count_chosen_documents()
+    editor = open_application_window(write_example_folder())
+    count = run_with_evaluation_editor(editor) do
+        choices = [make_insertion_choice(type) for type in compute_insertion_candidates(Document)]
+        documents = Any[make_insertion_document(choice.value) for choice in choices]
+        return length(documents)
+    end
+    quit_backend!(editor.backend)
+    return count
 end
 
 "The start of the program. It writes the texts of the window after its start, one on each line."

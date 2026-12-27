@@ -98,7 +98,7 @@ end
 
 # replaces ProjecturedMarkdown.MarkdownModule._parse_blocks(lines::Vector{String}) hash 8312f2acd44571d1
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
-function _parse_blocks_MarkdownModule(lines::Vector{String})
+function _parse_blocks_MarkdownModule(lines::Vector{String})::Vector{MarkdownDocument}
     blocks = MarkdownDocument[]
     n = length(lines)
     i = 1
@@ -172,10 +172,10 @@ function _parse_blocks_MarkdownModule(lines::Vector{String})
                 if ((cur === nothing) || (cur.ordered != ordered))
                     break
                 end
-                item_lines = String[strip(cur.text)]
+                item_lines = String[String(strip(cur.text))]
                 i = (i + 1)
                 while ((i <= n) && _is_continuation_line(lines, i))
-                    push!(item_lines, strip(lines[i]))
+                    push!(item_lines, String(strip(lines[i])))
                     i = (i + 1)
                 end
                 push!(items, MarkdownListItem([MarkdownParagraph(_parse_inline_MarkdownModule(join(item_lines, " ")))]))
@@ -188,10 +188,10 @@ function _parse_blocks_MarkdownModule(lines::Vector{String})
             push!(blocks, MarkdownCodeBlock("", join(code_lines, "\n")))
             continue
         end
-        para_lines = String[strip(line)]
+        para_lines = String[String(strip(line))]
         i = (i + 1)
         while ((i <= n) && _is_continuation_line(lines, i))
-            push!(para_lines, strip(lines[i]))
+            push!(para_lines, String(strip(lines[i])))
             i = (i + 1)
         end
         push!(blocks, MarkdownParagraph(_parse_inline_MarkdownModule(join(para_lines, " "))))
@@ -634,4 +634,152 @@ function _body_elements!(out, g, drawn)
         insert!(out, at + index, fill)
     end
     return out
+end
+
+# replaces ProjecturedChart.ChartModule.is_date_column(column) hash 74e8bdcb524cdcb7
+# Giulia has no dates, so no column has one.
+function is_date_column(column)
+    return false
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule.get_workflow_time() hash 0000000000000000
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function get_workflow_time()
+    # `localtime_r` of the library of C fills a `struct tm` of 56 bytes: the second, the minute, the hour, the day, the month from 0, the year from 1900, and more.
+    parts = Int32[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    ccall((:localtime_r, LIBRARY_OF_SUPPORT), Ptr{Int32}, (Ptr{Int}, Ptr{Int32}), Int[floor(Int, time())], parts)
+    return format_date_time(DateParts(Int(parts[6]) + 1900, Int(parts[5]) + 1, Int(parts[4]), Int(parts[3]), Int(parts[2]), Int(parts[1])))
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule.find_workflow_time(entry::WorkflowEntry) hash 15264e6b0e9bb469
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function find_workflow_time(entry::WorkflowEntry)
+    return find_date_parts(entry.time)
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule._format_readable_time(text::AbstractString) hash c2204b06bae6ce38
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function _format_readable_time(text::AbstractString)
+    time = find_date_parts(text)
+    if time === nothing
+        return String(text)
+    end
+    return string(format_date_day(time), " ", format_date_clock(time))
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule._find_workflow_text_time(text::AbstractString) hash d4cf9803cd194a8f
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function _find_workflow_text_time(text::AbstractString)
+    return find_date_parts(text)
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule._get_workflow_day(text::AbstractString) hash 0ecae8e3bdfee986
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function _get_workflow_day(text::AbstractString)
+    time = find_date_parts(text)
+    if time === nothing
+        return nothing
+    end
+    return format_date_day(time)
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule._format_workflow_day(text::AbstractString) hash 0000000000000000
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function _format_workflow_day(text::AbstractString)
+    time = find_date_parts(text)
+    if time === nothing
+        return String(text)
+    end
+    return format_short_day(time)
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule._format_workflow_when(text::AbstractString, shows_date::Bool) hash a4f8884a0b39c89c
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function _format_workflow_when(text::AbstractString, shows_date::Bool)
+    time = find_date_parts(text)
+    if time === nothing
+        return String(text)
+    end
+    if shows_date
+        return string(format_short_day(time), " ", format_date_clock(time))
+    end
+    return format_date_clock(time)
+end
+
+# replaces ProjecturedResearch.ResearchModule.get_research_time() hash 27f0ee4705ae157d
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function get_research_time()
+    return string(format_date_time(make_date_parts(floor(Int, time()))), "Z")
+end
+
+# replaces ProjecturedResearch.ResearchModule.find_research_time(text::AbstractString) hash 01f32017ac478f37
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function find_research_time(text::AbstractString)
+    return find_date_parts(rstrip(text, 'Z'))
+end
+
+# replaces ProjecturedResearch.ResearchModule._find_research_local_time(text::AbstractString) hash 62668ebe9c0b4f37
+# Giulia has no dates and no `strftime`. DateTexts has the forms of a time that the editor uses.
+function _find_research_local_time(text::AbstractString)
+    time = find_date_parts(rstrip(text, 'Z'))
+    if time === nothing
+        return nothing
+    end
+    # `localtime_r` of the library of C fills a `struct tm` of 56 bytes: the second, the minute, the hour, the day, the month from 0, the year from 1900, and more.
+    parts = Int32[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    ccall((:localtime_r, LIBRARY_OF_SUPPORT), Ptr{Int32}, (Ptr{Int}, Ptr{Int32}), Int[compute_unix_seconds(time)], parts)
+    return DateParts(Int(parts[6]) + 1900, Int(parts[5]) + 1, Int(parts[4]), Int(parts[3]), Int(parts[2]), Int(parts[1]))
+end
+
+# replaces ProjecturedResearch.ResearchModule._format_local_time(text::AbstractString) hash 0000000000000000
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function _format_local_time(text::AbstractString)
+    time = _find_research_local_time(text)
+    if time === nothing
+        return String(text)
+    end
+    return string(format_date_day(time), " ", format_date_clock(time))
+end
+
+# replaces ProjecturedResearch.ResearchModule._format_research_clock(text::AbstractString) hash dbce958aa4ddca7a
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function _format_research_clock(text::AbstractString)
+    time = _find_research_local_time(text)
+    if time === nothing
+        return ""
+    end
+    return format_date_clock(time)
+end
+
+# replaces ProjecturedResearch.ResearchModule._get_research_day(text::AbstractString) hash 0000000000000000
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function _get_research_day(text::AbstractString)
+    time = _find_research_local_time(text)
+    if time === nothing
+        return nothing
+    end
+    return format_date_day(time)
+end
+
+# replaces ProjecturedResearch.ResearchModule._format_research_day(text::AbstractString) hash 5edc77d2207ffa95
+# Giulia has no dates. DateTexts has the forms of a time that the editor uses.
+function _format_research_day(text::AbstractString)
+    time = _find_research_local_time(text)
+    if time === nothing
+        return ""
+    end
+    return format_short_day(time)
+end
+
+# replaces ProjecturedPlatform.PlotModule._get_smallest_window_span(lo::Real, hi::Real) hash 0000000000000000
+# Giulia has no `eps` and no `floatmin`. The distance to the next number is `eps` of a number that is not below `floatmin`.
+function _get_smallest_window_span(lo::Real, hi::Real)::Float64
+    size = max(abs(Float64(lo)), abs(Float64(hi)), 2.2250738585072014e-308)
+    return 1e4 * (reinterpret(Float64, reinterpret(UInt64, size) + UInt64(1)) - size)
+end
+
+# replaces ProjecturedPlatform.SerializationModule.get_file_format_extensions(::JuliaFileFormat) hash 0000000000000000
+# The program has no parser of Julia. So it opens a file of Julia code as a text.
+function get_file_format_extensions(::JuliaFileFormat)
+    return ()
 end
