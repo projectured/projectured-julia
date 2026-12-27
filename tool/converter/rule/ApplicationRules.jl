@@ -1,0 +1,21 @@
+# The rules of the program that opens the application window of ProjecturEd without a screen. The last value of the file is the `ProgramRules`.
+#
+# The program has the kernel, the platform, the SDL backend and the JSON domain. No test opens a window of SDL. Its list has the methods that the tests run in Julia. Each other method only stops.
+# These two commands write the list. The first one loads the packages from their source, because the constants of the editor call methods at the load too.
+#
+#     julia -O1 --startup-file=no --compiled-modules=no --project=environment/all --code-coverage=<file>.info tool/converter/rule/run-application-window.jl
+#     julia --project=environment/all tool/converter/write-method-list.jl tool/converter/rule/ApplicationRules.jl <giulia> "application window" <file>.info
+
+import ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON
+include(joinpath(@__DIR__, "EditorSettings.jl"))
+include(joinpath(@__DIR__, "ApplicationWindow.jl"))
+include(joinpath(@__DIR__, "ApplicationWindowTest.jl"))
+
+let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "ProjecturedJSON"]
+    find_area(path) = (parts = splitpath(path); length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[1])
+    make_editor_rules("the application window without a screen", [get_editor_modules(names); ApplicationWindow],
+        [get_editor_entries(names); joinpath(@__DIR__, "ApplicationWindow.jl")], find_area;
+        branch = "application", method_lists = Dict("application window" => joinpath(@__DIR__, "ApplicationMethods.txt")), replacements = ["EditorReplacements.gl"],
+        parts = Dict("application" => ProgramPart([:test_application_start, :print_application_start], Module[ApplicationWindowTest],
+            [joinpath(@__DIR__, "ApplicationWindowTest.jl")]; run_list = "application window", stops = true)))
+end
