@@ -151,13 +151,34 @@ Today `Meta.parse` makes an `Expr` from the whole text. Then the code refuses ea
 
 | Way | |
 |---|---|
-| **(c), the proposal** | The editor gets a reader for these forms, and two small structs in the place of `Expr` and `QuoteNode`. It takes the place of `Meta.parse` at 4 places. The 23 methods keep their form with the names of the structs. The change is good in Julia too: a later version of the parser of Julia can not change the format, and an error can name its place in the text. |
+| **(c), the proposal** | The editor gets a reader for these forms, `MarkerParser.jl`, and one small struct for each form in the place of `Expr` and `QuoteNode`. It takes the place of `Meta.parse` at 4 places. The checks of the shape of an `Expr` go away, because the tree can hold no other form. The change is good in Julia too: a later version of the parser of Julia can not change the format, and an error can name its place in the text. |
 | (a) | Not possible. Only the run knows the text. |
 | (b), the parser of Julia in Giulia | *Rejected.* It has 11,137 lines, and these files use a small part of the language. |
 | (b), the parser of Giulia as a function of the library | **Later, with the macros (the owner).** It is a program of Giulia, and an executable has it only when the program calls it. Today it refuses `[]` without a type, which four of the five files have, and a text with a tag. It also gives the internal tree of the compiler. The plan of the macros has the type `Code` for code as a value, and the function gives this type. |
 
 **The proof** is in Julia: the new reader and `Meta.parse` give equal results for each `.pred` file of the repository and for random documents that `print_pred_text` writes. Both refuse the same broken texts.
 The repository has only 10 such files, two for each of the five formats, and none of them has a call with positions. **So the random documents carry the proof,** and they must have each form of the small language.
+
+**The differences that stay.** The new reader takes no text to which Julia gives another value. It refuses some texts that `Meta.parse` takes, and no writer of the editor writes one of them:
+
+- a string that continues on the next line behind a `\`, and a `\` before a carriage return
+- `:(+)`, because `repr` prints `:+`
+- a number in the octal or the binary form, `0x0_0`, `+0x05`, and a number that is too small for a `Float64`, such as `1e-999`
+- an assignment as a value, `f((a = 1))`: the check of the code before let it pass, and the reader then made a reference to a call `a(1)` of it
+
+It takes some texts that `Meta.parse` refuses:
+
+- nine new operators as symbols, such as `:+%`, and `public` as the name of a module
+- a tag with a letter that is not ASCII, for which the code before raised an error
+- empty lines behind the call
+
+**The comparison** (2026-12-27, 26 s) has the 10 files of the repository, about 40,000 random calls, 40,000 broken ones, and all short numbers, strings, characters, operators and tagged texts of a small alphabet: no text has another value.
+
+**One fault of the code before goes away.** `(;)` is the empty mapping of names to values. The code before read it as the empty tuple `()`.
+
+**The canonical text of a marker** has the positions first and then the keywords. The code before kept the order of the text.
+
+**The parser of Giulia on the five files of the workload** (Giulia of 2026-12-27, for the later step of the macros): it refuses four of them because of `[]`, and it reads all five when `[]` is `Any[]`. It also refuses `:end`, `:+`, `0x05`, `"\e"`, `"\0"`, a text with a tag and a number that is too large. It reads `Dates.Date(…)`, tuples with and without names, characters and text that is not ASCII.
 
 ### Formulas
 
