@@ -442,9 +442,9 @@ run in Julia.
 
 2026-12-27. It is the first trial without a list of methods, with the reader of `.pred` files, and with the rule for the methods that come back. It uses no correction by hand.
 
-- **The conversion** gives 31,270 definitions, and no definition fails in the converter.
+- **The conversion** gives 31,277 definitions after 711 s in a new session, and no definition fails in the converter.
 - **The first answers stopped at the library of Giulia** at commit 804b17cf3: `setindex!(items::SubArray{T,P,I}, item::S, place::Int)` in its file `library/view.gl` has no written result type, and Giulia
-  reads it as a call of itself when a program adds its own `setindex!` for a list (fault 235). The old commit f54642e4d has no views, but also no `sin` and no `strftime`. So the trial waits for the repair of the library.
+  reads it as a call of itself when a program adds its own `setindex!` for a list (fault 235). The old commit f54642e4d has no views, but also no `sin` and no `strftime`. The commit 408321fd8 of the branch `view-result-type` repairs the library, and the trial uses it.
 - **A new check comes before each conversion of the whole program:** a small job asks only for the library and the support functions of the converter. It finds a refusal of this kind in minutes, and not after the conversion.
 
 ### One command for the folder
@@ -455,7 +455,7 @@ run in Julia.
 
 The branch also has the commit 0406866a4 of `theme-value-type`: a style of a theme takes the type of its default value and does not compute the value, so the start is faster. The owner approved this change of the editor and its trial on 2026-12-27.
 
-**The texts of Julia come from the same source.** One run in Julia writes the texts of all gestures and files again before the comparison, and it checks each number of [ApplicationWindowTest.jl](../../tool/converter/rule/ApplicationWindowTest.jl).
+**The texts of Julia come from the same source.** One run in Julia writes the texts of all gestures and files again before the comparison, and it checks each number of [ApplicationWindowTest.jl](../../tool/converter/rule/ApplicationWindowTest.jl). On 2026-12-27 at 17:00 all 28 gestures, 13 files, the start and the part that fails gave the numbers of the tests, also with the faster start.
 
 ### The replacements
 
