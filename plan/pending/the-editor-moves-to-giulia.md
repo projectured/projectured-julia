@@ -2565,8 +2565,8 @@ have no failure. The forms answer the first message of about 53 of the 177 metho
 library of Giulia has only ranges of `Int` and `Char`, and a range of `Float64` is not planned there now. So the support functions of the converter have the type
 `FractionRange` with the results of Julia.
 
-**Seven more forms for tests of the platform.** At 94eb2f03b the converter refused 147 test sets of the platform. About 60 of them need only
-these forms, which the converter has now (choices of the assistant):
+**Seven more forms for tests of the platform.** At 94eb2f03b the converter refused 147 test sets of the platform. With
+these forms it takes 70 of them, and 77 stay refused (choices of the assistant):
 
 - **A local name of a module**, such as `tools = ProjecturedKernel.ToolModule`. The module stands in each place of the name. This is a step on
   the form of the method before the converter reads it, so no other part of the converter knows a module as a value.
