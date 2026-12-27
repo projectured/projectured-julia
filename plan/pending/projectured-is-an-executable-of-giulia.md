@@ -445,6 +445,16 @@ run in Julia.
 - **The conversion** gives 31,277 definitions after 711 s in a new session, and no definition fails in the converter.
 - **The first answers stopped at the library of Giulia** at commit 804b17cf3: `setindex!(items::SubArray{T,P,I}, item::S, place::Int)` in its file `library/view.gl` has no written result type, and Giulia
   reads it as a call of itself when a program adds its own `setindex!` for a list (fault 235). The old commit f54642e4d has no views, but also no `sin` and no `strftime`. The commit 408321fd8 of the branch `view-result-type` repairs the library, and the trial uses it.
+- **The second answers gave a program with holes, and then the rule for the methods that come back stopped them.** They needed 28 minutes and up to 13 GB. The causes and the repairs:
+
+  | Cause | Repair |
+  |---|---|
+  | The rule put the short body of `Base.push!(x::ReferencedDocument, values...)` back into the trial program after a refused try, and Giulia then refused this body, which it took before. | The rule tries each method in a branch of its own, and the trial program takes it only without an error. The cause in Giulia is open. |
+  | The new library has `ENV`, and the converter had only its own `EnvDict` for it. So `read_settings_environment!` had no text at all, and `make_application_settings` stopped, which the start of the window calls. | The commit 6551bf173 of `converter-newer-giulia`, which also writes regular expressions. And a method whose default value the converter refuses now gets a body that stops too. |
+  | Five replacements had a form that Giulia does not take: an `if` that gives a value, a number with hexadecimal digits, a value without an exact type in `*` and in `error`. | The replacements have other forms now. |
+  | `FileSystemModule` uses `find_evaluation_editor` and does not import it. This is a fault of the editor: `get_session_workspace_file_list()` without an editor fails in Julia too. | One word in the import and a test, in a commit of its own (c7dec5a8b). The one caller gives the editor, so no person can see the fault. |
+
+- **The limit of 12 GB was too low for the values of the constants.** Linux stopped six processes. Giulia reports this as a fault in the server, and the converter asks again with fewer constants. A constant that has this fault alone gets the value of Julia. So the answers need 16 GB.
 - **A new check comes before each conversion of the whole program:** a small job asks only for the library and the support functions of the converter. It finds a refusal of this kind in minutes, and not after the conversion.
 
 ### One command for the folder
