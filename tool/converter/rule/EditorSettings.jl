@@ -15,6 +15,8 @@ function add_editor_functions()
         Core.eval(ProjecturedKernel.SelectionModule, Expr(:function, name))
     end
     Core.eval(ProjecturedKernel.EditorModule, Expr(:function, :has_backend_output))
+    Core.eval(ProjecturedPlatform.NaturalModule, Expr(:function, :has_syntax_projection_method))
+    Core.eval(ProjecturedPlatform.SettingsModule, Expr(:function, :has_own_settings_method))
     return nothing
 end
 
@@ -23,7 +25,9 @@ make_method_questions() = [
     MethodQuestion(ProjecturedKernel.DocumentModule, :has_own_show, show, [IO, nothing], Tuple{IO, Any}),
     MethodQuestion(ProjecturedKernel.SelectionModule, :has_length, length, [nothing]),
     MethodQuestion(ProjecturedKernel.SelectionModule, :has_index, getindex, [nothing, nothing]),
-    MethodQuestion(ProjecturedKernel.EditorModule, :has_backend_output, ProjecturedKernel.EditorModule.get_backend_output, [nothing])]
+    MethodQuestion(ProjecturedKernel.EditorModule, :has_backend_output, ProjecturedKernel.EditorModule.get_backend_output, [nothing]),
+    MethodQuestion(ProjecturedPlatform.NaturalModule, :has_syntax_projection_method, ProjecturedPlatform.NaturalModule.make_syntax_projection, [nothing]),
+    MethodQuestion(ProjecturedPlatform.SettingsModule, :has_own_settings_method, ProjecturedPlatform.SettingsModule.apply_settings!, [nothing, nothing], Tuple{Any, ProjecturedPlatform.SettingsModule.SettingsGroup})]
 
 """
 The number of the type parameters of a document that its schema has. A copy keeps them, so `make_from_values` takes them from
@@ -55,7 +59,8 @@ function make_editor_rules(name::String, modules, entries, find_area; replacemen
         # They read the methods of a function or the types of the loaded modules, which Giulia can not do.
         list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
             ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,
-            ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes],
+            ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes, ProjecturedPlatform.DomainModule.compute_document_types,
+            ProjecturedPlatform.SettingsModule.compute_loaded_settings_types, ProjecturedPlatform.ApplicationModule._collect_session_explorer_entry_types],
         # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
         list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture}, count_schema_parameters),
         method_questions = make_method_questions(),

@@ -922,6 +922,32 @@ get_most_of(sizes) = maximum(sizes; init = 1)
 join_texts(texts) = reduce((text, other) -> string(text, "/", other), texts; init = "")
 list_sizes(texts) = Dict{String, Any}(string("size of ", text) => length(text) for text in texts if text != "")
 count_letters(texts::Vector{String}) = Dict(text => length(text) for text in texts)
+
+"Local functions with keywords: a default value of the code, one that the function computes, one that a call must give, and keywords for another call."
+function write_marks(count::Int)
+    size = 1
+    repeat_mark(mark, times = 2; size = size + 1, ending = "!", start) = string(start, repeat(mark, times * size), ending)
+    write_all(count; options...) = write_sides(; middle = count, options...)
+    join_all(first, others...; between = "") = string(first, (string(between, other) for other in others)...)
+    function add_two(first, second; by::Int = 1)
+        by > 1 || return first + second
+        return (first + second) * by
+    end
+    texts = [repeat_mark("b"; start = "<"), repeat_mark("c", 1; ending = "?", start = "", size = count), write_all(1; left = "-", right = size)]
+    return texts, foldl(add_two, [1, 2, count]), add_two(size, count; by = 3), join_all(1, texts...; between = " "), join_all(2)
+end
+
+"Only the run knows the types of the values, so the pairs decide the types of the dictionary."
+list_open_sizes(parts) = Dict(name => (size === nothing ? "none" : size) for (name, size) in parts)
+count_open_parts(parts) = length(Base.IdSet{Any}(part for (_, part) in parts))
+find_other_letter(texts) = only(letter for text in texts for letter in text if letter != 'a')
+
+"The rule gives one keyword for each name."
+write_wide_sides(sides) = write_sides(; (name => getproperty(sides, name) + 1 for name in (:left, :right))..., middle = 4)
+write_sides(; left, right, middle) = string(left, " ", middle, " ", right)
+drop_middle(sides) = Base.structdiff(sides, (middle = 0,))
+read_shade(text) = (parse(Int, text; base = 16), tryparse(UInt8, text; base = 16), length(text, 2, 3), Base.isidentifier(text))
+list_first_words(texts, count) = [word for word in Iterators.take(Iterators.flatten(map(Base.shell_split, texts)), count)]
 get_mark() = "<"
 add_mark(text::String) = get_mark() * text
 add_open_mark(value) = get_mark() * value
@@ -998,6 +1024,7 @@ get_kind_text(::Val{:number}) = "a number"
 has_kind_text(kind::Symbol) = hasmethod(get_kind_text, Tuple{Val{kind}})
 get_type_text(::Type{Box}) = "a box"
 has_type_text(value) = hasmethod(get_type_text, Tuple{Type{typeof(value)}})
+has_text_for_type(type::Type) = hasmethod(get_type_text, Tuple{Type{type}})
 write_kinds(kinds::Vector{Symbol}, counts::Dict{Symbol, Int}) = string(join(kinds, ", "), " ", join((:a, 2), "-"), " ", last(first(counts)))
 write_short(values) = sprint(show, values; context = :compact => true)
 describe_part(parts::Vector{Any}) = string("(", join((describe_part(part) for part in parts), " + "), ")")

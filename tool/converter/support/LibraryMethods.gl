@@ -194,3 +194,69 @@ function join(numbers::Vector{Int}, delimiter::String)::String
     end
     return String(take!(io))
 end
+
+# Numbers of two types become numbers of one type, as in Julia.
+function clamp(number::Float64, low::Int, high::Int)::Float64
+    return clamp(number, Float64(low), Float64(high))
+end
+
+function clamp(number::Int, low::Float64, high::Float64)::Float64
+    return clamp(Float64(number), low, high)
+end
+
+function clamp(number::Float64, low::Int, high::Float64)::Float64
+    return clamp(number, Float64(low), high)
+end
+
+function clamp(number::Float64, low::Float64, high::Int)::Float64
+    return clamp(number, low, Float64(high))
+end
+
+function mod(number::Float64, divisor::Int)::Float64
+    return mod(number, Float64(divisor))
+end
+
+function mod(number::Int, divisor::Float64)::Float64
+    return mod(Float64(number), divisor)
+end
+
+function append!(items::Vector{T}, others, more)::Vector{T} where {T}
+    for item in others
+        push!(items, item)
+    end
+    for item in more
+        push!(items, item)
+    end
+    return items
+end
+
+function foreach(action::F, items::Tuple)::Nothing where {F}
+    for place in 1:length(items)
+        action(items[place])
+    end
+    return nothing
+end
+
+function first(items::ValueIterator{D})::Any where {D}
+    for item in items
+        return item
+    end
+    throw(ArgumentError("collection must be non-empty"))
+end
+
+# In Julia, `map` ends with the shortest list.
+function map(change::F, items::AbstractVector, others::AbstractVector)::Vector where {F}
+    values = Any[]
+    for place in 1:min(length(items), length(others))
+        push!(values, change(items[place], others[place]))
+    end
+    return narrow_list(values)
+end
+
+function map(change::F, items::AbstractVector, others::AbstractVector, more::AbstractVector)::Vector where {F}
+    values = Any[]
+    for place in 1:min(min(length(items), length(others)), length(more))
+        push!(values, change(items[place], others[place], more[place]))
+    end
+    return narrow_list(values)
+end

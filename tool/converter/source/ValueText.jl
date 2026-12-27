@@ -670,6 +670,21 @@ function make_timed_code(c::Conversion, code)
     return Expr(:block, Expr(:(=), start, Expr(:call, GlobalRef(Base, :time_ns))), code, Expr(:call, GlobalRef(Base, :/), Expr(:call, GlobalRef(Core, :Float64), nanoseconds), 1.0e9))
 end
 
+"""
+The arguments of a call after its `;`, where a rule over written names, such as `(name => find(name) for name in (:first, :last))...`,
+becomes one keyword for each name: `first = find(:first), last = find(:last)`. Each other argument stays as it is.
+"""
+write_out_keywords(x) = get_head(x) !== :parameters ? x : Expr(:parameters, (keyword for argument in x.args for keyword in list_rule_keywords(argument))...)
+
+function list_rule_keywords(x)
+    get_head(x) === :... && is_simple_generator(x.args[1]) || return Any[x]
+    pair, loop = x.args[1].args
+    name, names = loop.args
+    is_name(part) = part isa QuoteNode && part.value isa Symbol
+    is_pair(pair) && name isa Symbol && pair.args[2] === name && get_head(names) in (:tuple, :vect) && all(is_name, names.args) && allunique(names.args) || return Any[x]
+    return Any[Expr(:kw, part.value, Expr(:let, Expr(:(=), name, part), Expr(:block, pair.args[3]))) for part in names.args]
+end
+
 function write_call!(c::Conversion, x::Expr)::String
     callee = x.args[1]
     arguments = Any[argument for argument in x.args[2:end] if !(argument isa LineNumberNode)]
@@ -678,6 +693,7 @@ function write_call!(c::Conversion, x::Expr)::String
     foreign_call = read_foreign_call(c, callee, arguments)
     foreign_call === nothing || return write_foreign_call!(c, foreign_call)
     callee isa UnexpandedMacro && return add_form!(c, :unexpanded_macro, "@macro_call()", detail = callee.name)
+    arguments = Any[write_out_keywords(argument) for argument in arguments]
     if callee isa LibraryMacro
         if length(arguments) == 1 && get_head(arguments[1]) === :call
             # Each call of Giulia runs the newest code, so `invokelatest` is only a call.
@@ -809,7 +825,7 @@ The arguments of the constructor of a set, where `Set(name(item) for item in ite
 converts each value, so the type of its list has no effect.
 """
 function make_set_items(type, arguments)
-    type isa Type && type <: Set && length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return arguments
+    type isa Type && type <: Union{Set, Base.IdSet} && length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return arguments
     list = Expr(:comprehension, arguments[1])
     return Any[type isa DataType ? Expr(:hidden_list, list) : list]
 end
@@ -833,7 +849,7 @@ function write_dictionary(c::Conversion, type, callee, arguments)
     is_pair(pair) || return nothing
     if !(type isa DataType)
         element = find_element_type(c.names, get_inner_generator(arguments[1]))
-        element isa DataType && element <: Pair && isconcretetype(element) || return nothing
+        element isa DataType && element <: Pair && isconcretetype(element) && !has_closure_type(element) || return type === Dict ? write_open_dictionary(c, element, arguments[1]) : nothing
         callee = Expr(:curly, callee, element.parameters...)
     end
     dictionary, key, value = gensym("dictionary"), gensym("key"), gensym("value")
@@ -842,6 +858,25 @@ function write_dictionary(c::Conversion, type, callee, arguments)
         Expr(:block, Expr(:(=), key, pair.args[2]), Expr(:(=), value, pair.args[3]), Expr(:(=), Expr(:ref, dictionary, key), value))
     end
     return loop === nothing ? nothing : Expr(:let, Expr(:(=), dictionary, Expr(:call, callee)), Expr(:block, loop, dictionary))
+end
+
+"""
+The code for `Dict(key => value for item in items)` when only the run knows the types of the pairs. `element` is the type that
+the inference of Julia finds for a pair, or `nothing`. A dictionary with pairs takes its types from them, as in Julia. An empty one
+has the types of the inference, and it is an error when they are not known.
+"""
+function write_open_dictionary(c::Conversion, element, generator)
+    has_support(c, "make_open_dictionary") || return nothing
+    is_known = element isa DataType && element <: Pair && !has_closure_type(element)
+    keys, values = gensym("keys"), gensym("values")
+    make_list(place) = Expr(:ref, is_known ? widen_limits(element.parameters[place]) : GlobalRef(Core, :Any))
+    # A pair computes its key first.
+    loop = write_generator_loop(generator) do pair
+        Expr(:block, Expr(:call, GlobalRef(Base, :push!), keys, pair.args[2]), Expr(:call, GlobalRef(Base, :push!), values, pair.args[3]))
+    end
+    loop === nothing && return nothing
+    return Expr(:let, Expr(:block, Expr(:(=), keys, make_list(1)), Expr(:(=), values, make_list(2))),
+        Expr(:block, loop, Expr(:support, is_known ? "make_open_dictionary" : "make_filled_dictionary", keys, values)))
 end
 
 """
@@ -1293,11 +1328,12 @@ is_pair(x) = get_head(x) === :call && length(x.args) == 3 && x.args[1] in (:(=>)
 `hasmethod` asks for a method of a function of the program or of the library, with the types in the text. The type
 `Val{name}` of a variable `name` is the type of the value `Val(name)`.
 
-Giulia does not ask for a type whose name only the run knows, as in `Type{typeof(value)}`. The rules of the program can name a
-function for this question ([`MethodQuestion.jl`](MethodQuestion.jl)), which gets the type `typeof(value)` itself.
+Giulia does not ask for a type whose name only the run knows, as in `Type{typeof(value)}` and in `Type{type}` with a variable `type`. The
+rules of the program can name a function for this question ([`MethodQuestion.jl`](MethodQuestion.jl)), which gets `typeof(value)` or `type` itself.
 """
 function write_method_question!(c::Conversion, callee, types)
-    is_type_of_value(type) = get_head(type) === :curly && length(type.args) == 2 && has_meaning(c, type.args[1], Type) && get_head(type.args[2]) === :call && has_meaning(c, type.args[2].args[1], typeof)
+    is_open_type(x) = x isa Symbol ? haskey(c.locals, x) : get_head(x) === :call && has_meaning(c, x.args[1], typeof)
+    is_type_of_value(type) = get_head(type) === :curly && length(type.args) == 2 && has_meaning(c, type.args[1], Type) && is_open_type(type.args[2])
     meaning = find_global(c, callee)
     question = meaning === nothing || !all(is_type_of_value, types) ? nothing : find_method_question(c.names, meaning.value, length(types))
     question === nothing || return write_value!(c, Expr(:call, GlobalRef(question.owner, question.name), [type.args[2] for type in types]...))

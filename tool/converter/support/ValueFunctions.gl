@@ -343,6 +343,10 @@ function write_in_base(number::T, base::Int, pad::Int)::String where {T}
     return text
 end
 
+# The value that a call gives to a local function for a keyword that the call does not name. The function then computes the default value.
+struct NoKeyword
+end
+
 # A `MethodError`, as from a call without a method for its values. A program can not make this exception, so the run makes it: no value of the program is a `MissingMethod`.
 struct MissingMethod
 end

@@ -1,4 +1,4 @@
-# The tests of a program: the macros `@test`, `@test_throws` and `@testset` of Julia.
+# The tests of a program: the macros `@test`, `@test_throws`, `@test_broken`, `@test_skip` and `@testset` of Julia.
 #
 # In Giulia, a function without an argument whose name starts with `test_` is a test, and it
 # gives `true`. So a check that fails throws an error with the text of the check, and a
@@ -8,7 +8,7 @@
 # A test set that uses no variable of the function around it becomes a test of its own. So
 # one form that Giulia does not have refuses one test set, and not the whole function.
 
-const CHECK_MACROS = (Symbol("@test"), Symbol("@test_throws"))
+const CHECK_MACROS = (Symbol("@test"), Symbol("@test_throws"), Symbol("@test_broken"), Symbol("@test_skip"))
 const TEST_SET_MACRO = Symbol("@testset")
 
 is_test_mark(x) = get_head(x) === :call && x.args[1] isa LibraryMacro && (x.args[1].name in CHECK_MACROS || x.args[1].name === TEST_SET_MACRO)
@@ -117,8 +117,24 @@ end
 # ── the text of a check ─────────────────────────────────────────────────────
 
 function write_test_mark!(c::Conversion, x::Expr, goal::Goal)
-    is_test_set(x) ? write_test_set!(c, x) : x.args[1].name === Symbol("@test") ? write_check!(c, x) : write_throw_check!(c, x)
+    name = x.args[1].name
+    is_test_set(x) ? write_test_set!(c, x) : name === Symbol("@test") ? write_check!(c, x) : name === Symbol("@test_throws") ? write_throw_check!(c, x) :
+        name === Symbol("@test_broken") && write_broken_check!(c, x)            # `@test_skip` runs nothing
     return write_goal!(c, "nothing", goal)
+end
+
+"`@test_broken code` is right when the value is not `true` or the code throws. A check that is `true` is an error, as in Julia: the mark must go."
+function write_broken_check!(c::Conversion, x::Expr)
+    length(x.args) == 2 || add_reason!(c, :other_form, "a check with an option")
+    has_passed, exception = make_temporary!(c), make_variable!(c)
+    write_line!(c, string(has_passed, " = false"))
+    write_line!(c, "try")
+    write_in_scope!(() -> write_line!(c, string(has_passed, " = ", write_value!(c, x.args[2]), " === true")), c, :block, x.args[2])
+    write_line!(c, string("catch ", c.locals[exception]))
+    write_line!(c, "end")
+    write_line!(c, string("if ", has_passed))
+    write_check_error!(c, x.args[2]; problem = "this check is marked as broken and passes")
+    return nothing
 end
 
 function write_check!(c::Conversion, x::Expr)
@@ -139,12 +155,12 @@ end
 "The code `x` as a text in one line."
 get_code_text(x) = replace(sprint(print, restore_macro_calls(remove_lines(x))), r"##?(\w+)#\d+" => s"\1", r"\s+" => " ")
 
-"The error of a check that fails, and the end of its `if`."
-function write_check_error!(c::Conversion, x)
+"The error of a check that is not right, and the end of its `if`."
+function write_check_error!(c::Conversion, x; problem::String = "this check failed")
     text = get_code_text(x)
     text = length(text) > 100 ? string(first(text, 100), "...") : text
     c.depth += 1
-    write_line!(c, string("error(", write_text!(c, string("this check failed: ", text)), ")"))
+    write_line!(c, string("error(", write_text!(c, string(problem, ": ", text)), ")"))
     c.depth -= 1
     write_line!(c, "end")
     return nothing

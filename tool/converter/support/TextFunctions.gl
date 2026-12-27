@@ -1,0 +1,203 @@
+# Functions for texts that the library of Giulia does not have. Each one gives the result of the function of Julia with the same name,
+# and an error where this file says so.
+
+# The bytes of a text. In Julia, `codeunits` gives a list that reads the text, and here it gives a copy, so no code can write into it.
+function codeunits(text::AbstractString)::Vector{UInt8}
+    bytes = UInt8[]
+    for place in 1:ncodeunits(text)
+        push!(bytes, codeunit(text, place))
+    end
+    return bytes
+end
+
+function sizeof(text::AbstractString)::Int
+    return ncodeunits(text)
+end
+
+# `length(text, first, last)`: the count of the characters that start between two places.
+function count_characters(text::AbstractString, first::Int, last::Int)::Int
+    if first < 1 || first > ncodeunits(text) + 1 || last < 0 || last > ncodeunits(text)
+        error("a place is outside of the text")
+    end
+    found = 0
+    for place in first:last
+        if thisind(text, place) == place
+            found = found + 1
+        end
+    end
+    return found
+end
+
+function isvalid(text::AbstractString, place::Int)::Bool
+    return place >= 1 && place <= ncodeunits(text) && thisind(text, place) == place
+end
+
+# In Julia, `eachsplit` finds a part when the loop asks for it.
+function eachsplit(text::AbstractString, separator)::Vector{SubString{String}}
+    return split(text, separator)
+end
+
+function chomp(text::AbstractString)::String
+    count = ncodeunits(text)
+    if count == 0 || codeunit(text, count) != 0x0a
+        return string(text)
+    end
+    if count > 1 && codeunit(text, count - 1) == 0x0d
+        count = count - 1
+    end
+    if count == 1
+        return ""
+    end
+    return string(text[1:thisind(text, count - 1)])
+end
+
+function Base.in(letter::Char, text::String)::Bool
+    for other in text
+        if other == letter
+            return true
+        end
+    end
+    return false
+end
+
+# Whether a name can stand in the code of Julia without marks. For a character outside of ASCII, only a letter is known.
+function isidentifier(name::AbstractString)::Bool
+    if name == "" || name == "true" || name == "false"
+        return false
+    end
+    is_first = true
+    for letter in name
+        if !(letter == '_' || is_letter_of_name(letter) || !is_first && (isdigit(letter) || letter == '!'))
+            return false
+        end
+        is_first = false
+    end
+    return true
+end
+
+function isidentifier(name::Symbol)::Bool
+    return isidentifier(string(name))
+end
+
+function is_letter_of_name(letter::Char)::Bool
+    if isletter(letter)
+        return true
+    end
+    if letter > '~'
+        error("the converter does not know whether a name can have this character")
+    end
+    return false
+end
+
+# The words of a command, as a shell takes them apart. A `$` has no meaning here, as in `Base.shell_split`.
+function shell_split(text::AbstractString)::Vector{String}
+    letters = Char[]
+    for letter in text
+        push!(letters, letter)
+    end
+    words = String[]
+    word = ""
+    has_word = false
+    in_single = false
+    in_double = false
+    place = 1
+    while place <= length(letters)
+        letter = letters[place]
+        place = place + 1
+        if !in_single && !in_double && isspace(letter)
+            if has_word
+                push!(words, word)
+            end
+            word = ""
+            has_word = false
+        elseif letter == '\'' && !in_double
+            in_single = !in_single
+            has_word = true
+        elseif letter == '"' && !in_single
+            in_double = !in_double
+            has_word = true
+        elseif letter == '\\' && !in_single
+            has_word = true
+            if place > length(letters)
+                if in_double
+                    error("unterminated double quote")
+                end
+                error("dangling backslash")
+            end
+            next = letters[place]
+            if next == '\n' || next == '\r'
+                place = place + 1
+                if next == '\r' && place <= length(letters) && letters[place] == '\n'
+                    place = place + 1
+                end
+                while place <= length(letters) && (letters[place] == ' ' || letters[place] == '\t')
+                    place = place + 1
+                end
+            elseif in_double && next != '"' && next != '$' && next != '\\'
+                word = string(word, letter)
+            else
+                word = string(word, next)
+                place = place + 1
+            end
+        else
+            word = string(word, letter)
+            has_word = true
+        end
+    end
+    if in_single
+        error("unterminated single quote")
+    end
+    if in_double
+        error("unterminated double quote")
+    end
+    if has_word
+        push!(words, word)
+    end
+    return words
+end
+
+# `tryparse(T, text; base = 16)` for a type of whole numbers.
+function tryparse_in_base(::Type{T}, text::AbstractString, base::Int)::Union{Nothing, T} where {T}
+    sign = 1
+    count = 0
+    number = 0
+    for letter in strip(text)
+        if count == 0 && sign == 1 && letter == '-' && typemin(T) < T(0)
+            sign = -1
+        else
+            digit = find_digit(letter, base)
+            if digit < 0 || number > div(typemax(Int) - digit, base)
+                return nothing
+            end
+            number = number * base + digit
+            count = count + 1
+        end
+    end
+    if count == 0 || number > typemax(T)
+        return nothing
+    end
+    return T(sign * number)
+end
+
+function parse_in_base(type::Type{T}, text::AbstractString, base::Int)::T where {T}
+    number = tryparse_in_base(type, text, base)
+    if number === nothing
+        throw(ArgumentError(string("invalid number in base ", base, ": ", repr(string(text)))))
+    end
+    return number
+end
+
+function find_digit(letter::Char, base::Int)::Int
+    digit = -1
+    if letter >= '0' && letter <= '9'
+        digit = Int(letter) - 48
+    elseif letter >= 'a' && letter <= 'z'
+        digit = Int(letter) - 87
+    elseif letter >= 'A' && letter <= 'Z'
+        digit = Int(letter) - 55
+    end
+    if digit >= base
+        return -1
+    end
+    return digit
+end

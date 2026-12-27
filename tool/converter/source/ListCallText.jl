@@ -60,7 +60,8 @@ function write_comparison!(c::Conversion, compare, value)
 end
 
 "The functions of `Base` that no package exports, each with the support function that does the same."
-const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values",
+const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values", Base.structdiff => "remove_named_values",
+    Base.shell_split => "shell_split", Base.isidentifier => "isidentifier", Iterators.flatten => "join_lists", Iterators.take => "take_values",
     Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
 
 """
@@ -68,15 +69,29 @@ The code for a call that goes through a list with a support function, or `nothin
 one fixed value, the values of a rule at the end or the start of a list, and `unique`, `only`, `minimum` or `maximum` of the values of a rule.
 """
 function write_list_call!(c::Conversion, value, arguments)
+    based = write_based_number!(c, value, arguments)
+    based === nothing || return based
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
+    value === length && length(arguments) == 3 && has_support(c, "count_characters") && return write_value!(c, Expr(:support, "count_characters", arguments...))
     value in COMPARING_FUNCTIONS && length(arguments) == 1 && return write_comparison!(c, value, arguments[1])
     haskey(INNER_FUNCTIONS, value) && has_support(c, INNER_FUNCTIONS[value]) && return write_value!(c, Expr(:support, INNER_FUNCTIONS[value], arguments...))
     if value in (append!, prepend!) && length(arguments) == 2 && get_head(arguments[2]) === :generator
         return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:hidden_list, Expr(:comprehension, arguments[2]))))
     end
-    length(arguments) == 1 && get_head(arguments[1]) === :generator || return nothing
+    length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return nothing
     value in (minimum, maximum) && !is_simple_generator(arguments[1]) || value in (unique, only) || return nothing
     return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), Expr(:hidden_list, Expr(:comprehension, arguments[1]))))
+end
+
+"The text of `parse(Int, text; base = 16)` or `tryparse` with a support function, or `nothing` for another call."
+function write_based_number!(c::Conversion, value, arguments)
+    value in (parse, tryparse) && length(arguments) == 3 && has_support(c, "parse_in_base") || return nothing
+    place = findfirst(argument -> get_head(argument) in (:parameters, :kw), arguments)
+    word = place === nothing ? nothing : get_head(arguments[place]) === :kw ? arguments[place] : length(arguments[place].args) == 1 ? arguments[place].args[1] : nothing
+    base = word === :base ? word : get_head(word) === :kw && word.args[1] === :base ? word.args[2] : nothing
+    others = deleteat!(copy(arguments), something(place, 1))
+    base !== nothing && is_type_name(c, others[1]) && get_head(others[2]) !== :... || return nothing
+    return write_value!(c, Expr(:support, value === parse ? "parse_in_base" : "tryparse_in_base", others..., base))
 end
 
 "The code for `list[places] .= values` with a support function, or `nothing` for another assignment with a point."

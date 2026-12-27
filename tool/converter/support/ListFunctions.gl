@@ -309,6 +309,31 @@ function narrow_to_first(items::Vector{T}, first::S)::Vector{S} where {T, S}
     return narrow
 end
 
+# A dictionary from a rule when only the run knows the types of its pairs. The types of the keys and of the values are the nearest
+# types above them, as in Julia. An empty dictionary has the types of the two empty lists.
+function make_open_dictionary(keys::Vector{K}, values::Vector{V})::Any where {K, V}
+    if length(keys) == 0
+        return Dict{K,V}()
+    end
+    return fill_open_dictionary(narrow_list(keys), narrow_list(values))
+end
+
+# The same for a rule whose types the inference of Julia does not know either.
+function make_filled_dictionary(keys::Vector{Any}, values::Vector{Any})::Any
+    if length(keys) == 0
+        error("the converter does not know the types of this empty dictionary")
+    end
+    return fill_open_dictionary(narrow_list(keys), narrow_list(values))
+end
+
+function fill_open_dictionary(keys::Vector{K}, values::Vector{V})::Dict{K,V} where {K, V}
+    dictionary = Dict{K,V}()
+    for place in 1:length(keys)
+        dictionary[keys[place]] = values[place]
+    end
+    return dictionary
+end
+
 # `[a, b]`, when only the run knows the types of the values. Numbers become numbers of one type, as in Julia.
 function make_value_list(items::Vector{Any})::Any
     for item in items
@@ -326,6 +351,36 @@ end
 
 function isempty(items::NamedTuple)::Bool
     return length(items) == 0
+end
+
+# The places of a tuple, such as the arguments `steps...` of a function.
+function Base.eachindex(items::Tuple)::OneTo{Int}
+    return OneTo(length(items))
+end
+
+# `Iterators.flatten(lists)` and `Iterators.take(items, count)`. In Julia, both find a value when the loop asks for it.
+function join_lists(lists)::Any
+    joined = Any[]
+    for list in lists
+        for item in list
+            push!(joined, item)
+        end
+    end
+    return joined
+end
+
+function take_values(items, count::Int)::Any
+    taken = Any[]
+    if count == 0
+        return taken
+    end
+    for item in items
+        push!(taken, item)
+        if length(taken) == count
+            return taken
+        end
+    end
+    return taken
 end
 
 # `item in items` for a tuple, such as `mode in (:light, :dark)`.
@@ -448,6 +503,20 @@ function replace_value(values::Tuple, value, place::Int)::Any
     parts = Any[values...]
     parts[place] = value
     return (parts...,)
+end
+
+# `Base.structdiff(values, others)`: the named tuple without the names of another one.
+function remove_named_values(values::NamedTuple, others::NamedTuple)::Any
+    names = Symbol[]
+    parts = Any[]
+    for name in keys(values)
+        if !(name in keys(others))
+            push!(names, name)
+            push!(parts, getproperty(values, name))
+        end
+    end
+    kept = (names...,)
+    return NamedTuple{kept}((parts...,))
 end
 
 # `f.(values)`: the function for each part of a tuple or of a list.
