@@ -48,7 +48,7 @@ function make_item_rule(target, value)
 end
 
 "The functions of Julia for which `f(value)` is the function that compares its argument with `value`."
-const COMPARING_FUNCTIONS = Set{Any}([==, !=, <, <=, >, >=, isequal, in])
+const COMPARING_FUNCTIONS = Set{Any}([==, !=, <, <=, >, >=, isequal, in, startswith, endswith, contains, occursin])
 
 "The closure for `==(value)`. The value is computed once, as in Julia."
 function write_comparison!(c::Conversion, compare, value)
@@ -72,6 +72,9 @@ function find_inner_function(c::Conversion, value)
     return name in c.names.library.names ? name : nothing
 end
 
+"Whether Giulia said that an `eachindex` of the method gets a text. Then each `eachindex` there takes a list or a text."
+gives_text_places(c::Conversion) = :text_places in c.forms && has_support(c, "list_places")
+
 """
 The code for a call that goes through a list with a support function, or `nothing` for another call: a comparison with
 one fixed value, the values of a rule at the end or the start of a list, and `unique`, `only`, `minimum` or `maximum` of the values of a rule.
@@ -85,6 +88,8 @@ function write_list_call!(c::Conversion, value, arguments)
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
     value === length && length(arguments) == 3 && has_support(c, "count_characters") && return write_value!(c, Expr(:support, "count_characters", arguments...))
     value === eachindex && length(arguments) == 1 && can_be_tuple(c, arguments[1]) && return write_value!(c, Expr(:support, "list_tuple_places", arguments[1]))
+    value === eachindex && length(arguments) == 1 && gives_text_places(c) && return write_value!(c, Expr(:support, "list_places", arguments[1]))
+    value === eachindex && length(arguments) == 2 && has_support(c, "list_shared_places") && return write_value!(c, Expr(:support, "list_shared_places", arguments...))
     # The `vcat` of Giulia starts with a list.
     value === vcat && length(arguments) > 1 && arguments[1] isa Union{Number, String, Char} && has_support(c, "join_parts") &&
         return write_value!(c, Expr(:support, "join_parts", Expr(:ref, :Any, arguments...)))

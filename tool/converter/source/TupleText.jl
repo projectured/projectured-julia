@@ -7,6 +7,7 @@ function write_tuple!(c::Conversion, items)
         return length(texts) == 1 ? string("(", texts[1], ",)") : string("(", join(texts, ", "), ")")
     end
     parts = [part for item in items for part in (get_head(item) === :parameters ? item.args : (item,))]
+    :named_values in c.forms && (parts = Any[get_head(part) === :... ? Expr(:..., convert_named_values(c, part.args[1])) : part for part in parts])
     split = map(split_keyword, parts)
     for (part, (name, _)) in zip(parts, split)
         name === nothing && get_head(part) !== :... && add_reason!(c, :named_tuple)

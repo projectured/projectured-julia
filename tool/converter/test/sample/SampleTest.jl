@@ -485,6 +485,14 @@ function test_forms()
     @testset "two lists together, and calls with a point" begin
         @test SampleProgram.has_same_letters("Mono", "Mono") && !SampleProgram.has_same_letters("Mono", "Mone") && SampleProgram.has_same_letters("dé", "dé")
         @test SampleProgram.has_same_items([1, 2], (1, 2)) && !SampleProgram.has_same_items(Any[1, "a"], [1, 2]) && SampleProgram.count_own_places([1, 5, 3]) == 2
+        @test SampleProgram.find_smallest_step([1, 5], [4, 7]) == 2 && SampleProgram.list_letter_places("aé b") == [1, 2, 5] && SampleProgram.list_letter_places("") == Int[]
+        @test SampleProgram.add_shared_products(Float32[1, 2], Float32[3, 4]) === 11.0f0
+        @test_throws DimensionMismatch SampleProgram.add_shared_products(Float32[1, 2], Float32[3])
+        @test SampleProgram.sum_middle([1, 2, 3, 4]) == 36 && SampleProgram.get_checked_item([4, 5], 2) == 5 && SampleProgram.get_sample_folder() == "sample"
+        @test_throws BoundsError SampleProgram.get_checked_item([4, 5], 3)
+        @test SampleProgram.get_kind_name(Val(:dark)) == "kind dark" && SampleProgram.get_kind_name(Val(3)) == "kind 3" && SampleProgram.has_ticket_field(:seat) && !SampleProgram.has_ticket_field(:color)
+        @test SampleProgram.take_three_bytes("aé") === (Int8(97), Int8(-61), Int8(-87)) && SampleProgram.take_three_bytes("") === (Int8(0), Int8(0), Int8(0))
+        @test SampleProgram.count_marked_texts(["ab", "ba b", "a"], "a") == (2, 2, 3, 1)
         @test SampleProgram.run_steps(["a", "b"]) == ["first", "a", "b", "last"]
         @test SampleProgram.add_products([1, 2, 3], (4, 5)) == 14 + 26 && SampleProgram.add_products(Any[1.5], [2]) == 29.0
         @test SampleProgram.find_long_texts(["a", "abc", "ab", "abcd"], 2) == [2, 4]
@@ -558,6 +566,8 @@ function test_forms()
         @test SampleProgram.is_run_name(SampleProgram.RUN_NAME) && !SampleProgram.is_run_name(:run)
         @test SampleProgram.change_record(SampleProgram.Note("a", 2), value -> value isa Int ? value + 1 : value) === SampleProgram.Note("a", 3)
         @test SampleProgram.renew_record(SampleProgram.Note("a", 2), "b", 5) === SampleProgram.Note("b", 5) && SampleProgram.rebuild_record(SampleProgram.Note("a", 2), Any["c", 7]) === SampleProgram.Note("c", 7)
+        @test SampleProgram.describe_types_above(SampleProgram.Ticket) == "Ticket < Paper" && SampleProgram.describe_types_above(SampleProgram.Ticket{Int}) == "Ticket < Paper"
+        @test SampleProgram.describe_types_above(SampleProgram.Sheet) == "Sheet < Paper" && SampleProgram.describe_types_above(Union{SampleProgram.Sheet, SampleProgram.Card}) == "a union"
         @test SampleProgram.write_options(size = 3, name = "a") == "sized size=3;name=a;" && SampleProgram.write_options() == ""
         @test occursin("SampleForms.jl:", SampleProgram.write_place())
         @test SampleProgram.write_open_name(SampleProgram.get_mark) == "get_mark" && SampleProgram.write_open_name(SampleProgram.Box) == "Box"
@@ -740,6 +750,14 @@ function test_forms()
         @test list_parts(make_paper(:Sheet, (), :size => 4)) == ("empty", 4, :none, String[])
         @test_throws UndefKeywordError make_paper(:Sheet, ("ab",), :width => 5)
         @test_throws TypeError make_paper(:Sheet, ("ab",), :color => "red", :lines => String[])
+        # The names of a call come from a dictionary, from a list of pairs or from a tuple with names. The last value of a name wins.
+        wide = SampleProgram.make_wide_paper(SampleProgram.Sheet, "ab", Dict{Symbol, Any}(:lines => ["x"]))
+        @test list_parts(wide) == ("ab", 30, :wide, ["x"]) && list_parts(SampleProgram.make_wide_paper(SampleProgram.Sheet, "ab", Any[:lines => String[], :width => 2])) == ("ab", 2, :small, String[])
+        red = SampleProgram.make_red_sheet("ab", Pair{Symbol, Any}[:lines => ["x"], :width => 7, :width => 8])
+        @test list_parts(red) == ("ab", 8, :red, ["x"]) && list_parts(SampleProgram.make_red_sheet("ab", (lines = ["y"], color = :blue))) == ("ab", 3, :blue, ["y"])
+        @test_throws UndefKeywordError SampleProgram.make_red_sheet("ab", Dict{Symbol, Any}(:width => 7))
+        @test SampleProgram.write_other_sides(Dict{Symbol, Any}(:left => 1, :right => "b")) == "1 0 b" && SampleProgram.write_other_sides(Any[(:left, 4), (:right, 5), (:middle, 6)]) == "4 6 5"
+        @test SampleProgram.write_one_side(:right, "r") == "1 3 r" && SampleProgram.write_one_side(:left, nothing) == "nothing 3 2"
         card = make_paper(:Card, ("abc",), :size => 2)
         @test card.text == "abc" && card.shade == 26 && make_paper(:Card, (12,), :find_shade => value -> value + 1).shade == 13
         @test SampleProgram.find_paper_type(:Paper) === SampleProgram.Paper && SampleProgram.find_paper_type(:CountTicket) === SampleProgram.CountTicket

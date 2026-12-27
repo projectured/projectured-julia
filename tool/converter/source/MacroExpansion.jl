@@ -77,6 +77,8 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         # The tasks of a program share one thread, so a plain field gives what an atomic field gives.
         name === Symbol("@atomic") && length(arguments) == 1 && is_plain_atomic(arguments[1]) && return arguments[1]
         name in (Symbol("@NamedTuple"), Symbol("@lock")) && return Base.invokelatest(macroexpand, owner, Expr(:macrocall, x.args[1], x.args[2], arguments...))
+        # The place of the call says which folder `@__DIR__` gives.
+        name === Symbol("@__DIR__") && return Expr(:call, LibraryMacro(name), x.args[2])
         return Expr(:call, LibraryMacro(name), arguments...)
     end
     return Expr(x.head, Any[mark_library_macros(rules, owner, argument) for argument in x.args]...)
