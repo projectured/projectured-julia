@@ -2596,6 +2596,19 @@ The hash of a definition with a literal command changed with the form for comman
 The converter still refuses the test sets with `@test_logs`, `@allocated`, `@eval`, a matrix, and a closure with keywords
 that the program gives to another function.
 
+**A proposal for the log (not decided, and not built).** The largest group of the 77 test sets is the log: 14 test sets use `@test_logs`, and 3 use
+`global_logger`. The converter leaves out all 115 lines such as `@warn` of the editor. So the page of the messages in the editor also stays empty in
+Giulia. Giulia has `stderr` now, so the reason in the converter guide is no longer true. The proposal has three parts:
+
+- Giulia gets `AbstractLogger`, `ConsoleLogger`, `global_logger` and `with_logger` with the meaning of Julia. The editor extends four functions of
+  them for its own logger, in `source/platform/log/MessageLogCapture.jl`.
+- The converter writes a line such as `@warn "text" value` as a call that asks the logger first. So a line that nobody reads computes no value, as in
+  Julia.
+- `@test_logs` becomes a logger that keeps the messages, and a check of the kept messages.
+
+The user decides whether the first part belongs to the library of Giulia or to the support functions of the converter. The store of the global logger is
+a value that the program changes, so it needs a start constant, and a new start constant also needs the word of the user.
+
 **What waits for the library or the language of Giulia**, by the first message of each method. The coordinator brings this list to the user:
 
 | Function or type | Methods | Place in the editor |
