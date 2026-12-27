@@ -2544,3 +2544,26 @@ function was written and taken out again on 2026-12-27. When that branch is on `
 
 Without a form: `LOADABLE_STANDARD_LIBRARIES`, whose values are package names of `Base.PkgId`, and the constructor `_GuideSection` with a text of an
 abstract type.
+
+**The tests of these forms.** At 3ca63f215, the part `forms` of the sample passes in Giulia 046972585 with 69 of 69 test sets, and the short tests
+have no failure. The forms answer the first message of about 53 of the 177 methods. Giulia 046972585 frees about 9 more.
+
+**What waits for the library or the language of Giulia**, by the first message of each method. The coordinator brings this list to the user:
+
+| Function or type | Methods | Place in the editor |
+|---|---:|---|
+| Dates: `DateTime`, `Date`, `UTM`, the periods, `Dates.format` | 5 | the time axis of a chart |
+| `nonmissingtype` | 2 | the filter text and the counts of a column |
+| `AbstractVector` as a value | 2 | an arranged projection |
+| `range` with `length` | 1 | the samples of a function in a chart |
+| `first:last` of two `Int32` | 1 | the keys of SDL |
+| `atexit` | 1 | the end of the terminals |
+| `global_logger` | 1 | the message log |
+| `isprint` | 1 | a key in a reference |
+| `Base.Fix1` and `Base.Fix2` | 1 | a comparison in a filter |
+| `applicable` of a function value of the run | 1 | a button of a task |
+
+**One stop text has two cases.** The text is "a type parameter as a type, when its value is a tuple in the place of an open type". When the type
+parameter has the value `NamedTuple`, Giulia 046972585 passes it. This is the case of at least 208 of the 213 test sets of the third run. When a
+type parameter gets its value from a tuple in the run, as in `name => value` and `Some(value)`, the run still ends. Part 6.2b of the values of
+Giulia gives it. The converter has no form for it. The rules of the editor have replacements for single methods, and they go away with 6.2b.
