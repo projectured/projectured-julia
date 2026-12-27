@@ -110,7 +110,7 @@ Five of the 14 methods run at the start, because the start makes the text for th
 | `make_pred_document`: does the constructor take these names? | (c). See below. |
 | the hint "`f` takes a part there" behind a `MethodError`, three methods | (d). The error of Giulia has no such line. |
 
-`make_pred_document` calls `T(; keywords...)` with a type and with names that only the run knows. **Way:** one function `make_from_names(T, values)`, with a method for each document that a file can hold. The converter writes these methods now, as it writes `make_from_values`. Before the Julia sources go away, `@document` writes them.
+`make_pred_document` calls `T` at four places, with a type and with names that only the run knows: with positions, with positions and names, with names, and with the fields in their order. The five files need the last two. **Way:** one function `make_from_names(T, values)`, with a method for each document that a file can hold. The converter writes these methods now, as it writes `make_from_values`. Before the Julia sources go away, `@document` writes them.
 *Rejected: (b),* `hasmethod` and `applicable` for a type or a value that only the run knows. It extends decision 111 for three places, and the call behind the question still needs a list of keywords for such a type.
 
 ### Groups 8 to 12
@@ -156,6 +156,7 @@ Today `Meta.parse` makes an `Expr` from the whole text. Then the code refuses ea
 | (b), `Expr` and `Meta.parse` in Giulia | *Rejected.* The parser of Julia has 11,137 lines. A value for code is also the subject of the plan of the macros (decision 11), and a choice here would come before that plan. |
 
 **The proof** is in Julia: the new reader and `Meta.parse` give equal results for each `.pred` file of the repository and for random documents that `print_pred_text` writes. Both refuse the same broken texts.
+The repository has only 10 such files, two for each of the five formats, and none of them has a call with positions. **So the random documents carry the proof,** and they must have each form of the small language.
 
 ### Formulas
 
@@ -164,6 +165,7 @@ A formula such as `2 * width` runs as code of Julia, also when a person writes i
 ## 5. The steps
 
 The number of steps is fixed. Steps 1 to 3 belong to step 3 of the plan of the executable, "a file of each format".
+The sessions agreed on 2026-12-27 who does what: "WORKING: Giulia converter 2" takes the table of the names of step 1 and step 3, "WORKING: Giulia projectured" takes the lists for each domain of step 1 and step 4, and "WORKING: Giulia cells test" takes step 2. Steps 2 and 4 wait for the answers of the user to questions 1 and 2.
 
 - [ ] **Step 1: the tables.** The names of group 3 with the answers of `get_pred_type`, and the list of group 2 for the root of each domain. Work in the converter, on `whole-executable`.
   *Done when* each name and each root gives in Giulia the answer of Julia, compared one by one.
