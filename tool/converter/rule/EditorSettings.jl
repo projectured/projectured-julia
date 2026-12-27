@@ -62,7 +62,8 @@ function make_editor_rules(name::String, modules, entries, find_area; replacemen
         # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
         list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture}, count_schema_parameters),
         method_questions = make_method_questions(),
-        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, ProjecturedPlatform.StyleModule.TablePalette, Vector{ProjecturedKernel.GestureBindingModule.GestureBinding}],
+        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedPlatform.StyleModule.TablePalette, ProjecturedKernel.GestureModule.GesturePattern,
+            ProjecturedKernel.GestureBindingModule.GestureBinding, Vector{ProjecturedKernel.GestureBindingModule.GestureBinding}],
         # Each search for a font reads the first two lists, and one draw of the JSON example searches about 1,000 times. Each frame reads the names of its measures.
         start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, :_FONT_FACES), make_start_constant(ProjecturedPlatform.StyleModule, :_FONT_FACE_PATHS),
             make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES)],

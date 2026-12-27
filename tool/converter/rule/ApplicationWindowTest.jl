@@ -4,6 +4,6 @@ module ApplicationWindowTest
 using Test
 using ..ApplicationWindow
 
-test_application_start() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_application_start()) == 0
+test_application_start() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_application_start()) == 21173806
 
 end # module
