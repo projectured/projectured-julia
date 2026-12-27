@@ -238,8 +238,12 @@ end
 
 map_reference_forward(::PrimitiveStringToTextBlock, iomap::SimpleIoMap, reference) =
     _forward_value(reference, () -> something(iomap.input.value, ""))
-map_reference_backward(::PrimitiveStringToTextBlock, iomap::SimpleIoMap, reference) =
-    _backward_string(iomap.output, reference)
+function map_reference_backward(::PrimitiveStringToTextBlock, iomap::SimpleIoMap, reference)
+    mapped = _backward_string(iomap.output, reference)
+    # An empty value shows the placeholder, and any place in it is the start of the value.
+    mapped isa ConcreteReference && isempty(something(iomap.input.value, "")) ?
+        (@reference ::PrimitiveString.value::String{0}::Position) : mapped
+end
 
 function print_document(p::PrimitiveStringToTextBlock, recursion, s::PrimitiveString,
                         ctx::PrinterContext)

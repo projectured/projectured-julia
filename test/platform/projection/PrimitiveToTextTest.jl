@@ -82,6 +82,20 @@ end
     @test _run(out).font_color == resolve_theme_color(ColorRole(:string_literal), Appearance())
 end
 
+@testset "each place in the placeholder of an empty string is the start of the string" begin
+    s = PrimitiveString("")
+    p = PrimitiveStringToTextBlock(; placeholder = "a name")
+    iomap = print_document(p, nothing, s, PrinterContext())
+    get_flat(range...) = Reference(RangeReferenceStep(range...))
+    get_place(range...) = Reference(FieldReferenceStep("value"), RangeReferenceStep(range...))
+    get_back(range...) = strip_reference_types(map_reference_backward(p, iomap, get_flat(range...)))
+    @test get_back(0, 6) == get_place(0, 0)
+    @test get_back(4, 4) == get_place(0, 0)
+    s.value = "name"
+    @test get_back(0, 4) == get_place(0, 4)
+    @test get_back(4, 4) == get_place(4, 4)
+end
+
 @testset "string reacts to value change" begin
     s = PrimitiveString("hi")
     p = PrimitiveStringToTextBlock()
