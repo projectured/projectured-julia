@@ -128,6 +128,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `(::Type{Box{Int}})(size) = …` | `function Box{Int}(size)`. It is the same method in Julia. |
 | `all(f, items)`, `any(f, items)` and `count(f, items)` for a dictionary, a set or a pair | The same text. The support functions take each value that a `for` takes. |
 | a call of a function that computes a type from types | The type itself, when Julia knows it for this method. The rules name these functions in `type_functions`. |
+| a call of a function that reads the methods of a function, such as `list_method_names(get_sign_text)` | The list that Julia gives, without the types of a package that the program does not have. The rules name these functions in `list_functions`. A call with a variable stays as it is. |
 | `const COLOR = make_color(1)`, a constant with a computed value | A function without an argument, and the call `COLOR()` for each use. See [Constants with a computed value](#constants-with-a-computed-value). |
 | `Dict{K,V}(key => value, …)` | The variables for the keys and the values, an empty dictionary, and an assignment such as `dictionary[key] = value` for each pair. |
 | `Dict{K,V}(pairs...)` | `Dict{K,V}(pairs)`. Giulia does not find a type parameter of the method in a call with `...`. |
