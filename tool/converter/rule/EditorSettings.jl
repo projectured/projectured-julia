@@ -48,17 +48,14 @@ The rules of a program with the kernel of the editor and with no platform. Its m
 the values of the kernel that this function names. The other arguments are those of `ProgramRules` that only this program has.
 """
 function make_kernel_rules(name::String, modules, entries, find_area; replacements::Vector{String}, fixed_types = Type[],
-        start_constants = [], options...)
+        start_constants = [], list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys], options...)
     add_editor_functions()
     documents, lists = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule
     return ProgramRules(name, EDITOR_ROOT, modules, entries, find_area;
         replacements = [joinpath(@__DIR__, file) for file in replacements],
         has_one_thread = true, # all tasks of a program run on one thread in Giulia
         type_functions = Function[documents._get_cell_layout_value_type],
-        # They read the methods of a function or the types of the loaded modules, which Giulia can not do.
-        list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
-            ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,
-            ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes],
+        list_functions,
         # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
         list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture}, count_schema_parameters),
         method_questions = make_method_questions(),
@@ -77,5 +74,9 @@ function make_editor_rules(name::String, modules, entries, find_area; start_cons
         foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
         fixed_types = Type[styles.TablePalette],
         # Each search for a font reads these two lists, and one draw of the JSON example searches about 1,000 times.
-        start_constants = [make_start_constant(styles, :_FONT_FACES), make_start_constant(styles, :_FONT_FACE_PATHS), start_constants...], options...)
+        start_constants = [make_start_constant(styles, :_FONT_FACES), make_start_constant(styles, :_FONT_FACE_PATHS), start_constants...],
+        # They read the methods of a function or the types of the loaded modules, which Giulia can not do.
+        list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
+            ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,
+            ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes], options...)
 end
