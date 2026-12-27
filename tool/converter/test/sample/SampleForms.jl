@@ -1466,6 +1466,47 @@ function make_two_slots()
     return (left[], right[])
 end
 
+# ── forms for the start of an application ──
+
+"A function of the library as the default value of a keyword, and a function that `Base` does not export as a value."
+measure_stamps(count::Int; now::Function = time) = [now() > 0 for _ in 1:count]
+find_names(texts::Vector{String}) = filter(Base.isidentifier, texts)
+
+"The pair of a call has the type `Pair{DataType, Int}`, and Julia converts it."
+make_number_row() = Int => 1
+list_type_rows(others) = Pair{Type, Any}[String => "a", make_number_row(), others[1]]
+
+is_after(one::String, other::String) = one > other
+
+"Only a call gives the type of the list."
+function collect_values_of(items, T::Type)
+    found = T[]
+    for item in items
+        item isa T && push!(found, item)
+    end
+    return found
+end
+
+"No type is the domain of a plain text, so its seed is an empty text."
+is_below(type::Type, limit::Type = Union{}) = type <: limit
+make_seed(::Type{Union{}}) = ""
+make_seed(type::Type) = type()
+
+const SAMPLE_STEPS = (first = (1, 2.5), second = (3, 4.5))
+make_named_steps(start::Float64) = Dict{Symbol, NTuple{3, Float64}}(:base => (start, 1.0, 2.0), (name => (step, step + number, start) for (name, (number, step)) in pairs(SAMPLE_STEPS))...)
+join_three(one::Tuple, other, third) = map((a, b, c) -> string(a, b, c), one, other, third)
+measure_angle(x::Float64, y::Float64) = (atan(y, x), cbrt(x))
+
+"The variables of the environment."
+function change_variable(name::String, value)
+    old = get(ENV, name, "none")
+    ENV[name] = value
+    changed = (haskey(ENV, name), ENV[name])
+    delete!(ENV, name)
+    return old, changed, haskey(ENV, name)
+end
+is_known_process() = getpid() > 0 && homedir() == ENV["HOME"]
+
 # ── lists as arguments ──
 
 count_others(first, others...) = (first, length(others))

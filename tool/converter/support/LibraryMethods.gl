@@ -29,6 +29,23 @@ function haskey(table::WeakKeyDict{K,V}, key)::Bool where {K, V}
     return find_weak_place(table, key) > 0
 end
 
+function haskey(environment::EnvDict, name::AbstractString)::Bool
+    return read_environment_text(String(name)) !== nothing
+end
+
+function get(environment::EnvDict, name::AbstractString, default)::Any
+    value = read_environment_text(String(name))
+    if value === nothing
+        return default
+    end
+    return value
+end
+
+function delete!(environment::EnvDict, name::AbstractString)::EnvDict
+    ccall((:unsetenv, LIBRARY_OF_SUPPORT), Int32, (Ptr{UInt8},), String(name))
+    return environment
+end
+
 function max(a::Int32, b::Int32)::Int32
     if a < b
         return b
@@ -182,6 +199,14 @@ function map(change::F, items::AbstractVector)::Vector where {F}
         push!(values, change(item))
     end
     return narrow_list(values)
+end
+
+function map(change::F, one::Tuple, other::Tuple, third::Tuple)::Tuple where {F}
+    values = Any[]
+    for place in 1:min(min(length(one), length(other)), length(third))
+        push!(values, change(one[place], other[place], third[place]))
+    end
+    return (values...,)
 end
 
 function join(numbers::Vector{Int}, delimiter::String)::String

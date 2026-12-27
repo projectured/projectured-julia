@@ -146,7 +146,7 @@ function write_global!(c::Conversion, meaning::Meaning)
     kind === :unknown && (add_reason!(c, :other_form, string("the unknown name ", thing[2])); return make_plain_name(thing[2]))
     is_own = is_own_thing(c.names, thing)
     if kind === :function
-        call = write_function_closure!(c, meaning.value)
+        call = something(find_inner_function(c, meaning.value), Some(write_function_closure!(c, meaning.value)))
         call === nothing || return call
         if is_own || is_library_function(c.names, meaning)
             add_need!(c, thing)
@@ -171,12 +171,16 @@ end
 "The functions of the language that a program gives to a function such as `map`, which calls them with one value."
 const ONE_VALUE_FUNCTIONS = Set{Any}([string, repr, typeof, nameof, objectid, supertype, fieldnames, isnothing])
 
+"The functions of the language that a program gives as a value, and that its caller calls without a value."
+const CLOCK_FUNCTIONS = Set{Any}([time, time_ns])
+
 "The closure that calls a function of the language, which is no value in Giulia, or `nothing` for another function."
 function write_function_closure!(c::Conversion, value)
     if value === getindex
         object, index = gensym("object"), gensym("index")
         return write_value!(c, Expr(:->, Expr(:tuple, object, index), Expr(:ref, object, index)))
     end
+    value in CLOCK_FUNCTIONS && return write_value!(c, Expr(:->, Expr(:tuple), Expr(:call, GlobalRef(Base, nameof(value)))))
     value in ONE_VALUE_FUNCTIONS || return nothing
     name = gensym("value")
     return write_value!(c, Expr(:->, name, Expr(:call, GlobalRef(Base, nameof(value)), name)))
@@ -186,6 +190,7 @@ function write_library_value!(c::Conversion, meaning::Meaning)
     meaning.value isa Union{Bool, Int64, Float64, Float32, Nothing} && return write_literal!(c, meaning.value)
     meaning.value === C_NULL && return "C_NULL"
     meaning.value === missing && has_support(c, "Missing") && return "Missing()"
+    meaning.value === ENV && has_support(c, "EnvDict") && return "EnvDict()"
     add_reason!(c, :library_value, get_label(meaning.thing))
     return make_plain_name(meaning.thing[2])
 end
@@ -255,6 +260,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :tuple && return write_tuple!(c, items)
     head === :parameters && return write_tuple!(c, Any[x])
     head === :(::) && return length(items) == 2 ? string("(", write_value!(c, items[1]), "::", write_type!(c, items[2]), ")") : add_form!(c, :other_form, "0", detail = "`::Type` as a value")
+    head === :curly && length(items) == 1 && has_meaning(c, items[1], Union) && has_support(c, "Never") && return "Never"
     head === :curly && return write_type!(c, x)
     if head === :do
         # The closure is the first value of the call.
@@ -554,11 +560,15 @@ end
 
 """
 The code `Pair{A,B}(a, b)` for the element `a => b` of a list with the type `Pair{A,B}`, or `x` for each other element. Julia converts
-the pair when it goes into the list, and Giulia has no `convert` for a pair.
+the pair when it goes into the list, and Giulia has no `convert` for a pair. When `A` or `B` takes values of many types, each other
+element can be a pair of another type too, such as the result of a call. So `convert_value` converts it.
 """
 function fit_pair(c::Conversion, type, x)
-    is_typed = get_head(type) === :curly && length(type.args) == 3 && has_meaning(c, type.args[1], Pair)
-    return is_typed && is_pair(x) ? Expr(:call, type, x.args[2:3]...) : x
+    get_head(type) === :curly && length(type.args) == 3 && has_meaning(c, type.args[1], Pair) || return x
+    is_pair(x) && return Expr(:call, type, x.args[2:3]...)
+    pair = compute_type(c, type)
+    is_open = pair isa DataType && !any(part -> part isa TypeVar, pair.parameters) && !all(isconcretetype, pair.parameters)
+    return is_open && get_head(x) !== :... && has_support(c, "convert_value") ? Expr(:support, "convert_value", type, x) : x
 end
 
 """
@@ -843,7 +853,7 @@ function make_set_items(type, arguments)
 end
 
 """
-The code that fills a dictionary from pairs, such as `Dict{K,V}(key => value)` and `Dict{K,V}(pairs...)`, or from a rule, such as
+The code that fills a dictionary from pairs, such as `Dict{K,V}(key => value)` and `Dict{K,V}(pairs...)`, from both side by side, or from a rule, such as
 `Dict{K,V}(key => value for item in items)`. The result is `nothing` for another call. Without the
 types in braces, the inference of Julia must know them, and only a rule has this form then.
 """
@@ -856,6 +866,8 @@ function write_dictionary(c::Conversion, type, callee, arguments)
     type === Dict && length(arguments) == 1 && get_head(arguments[1]) === :... && has_library_method(c.names.library, "Dict", [["Tuple"]]) && return Expr(:call, callee, arguments[1].args[1])
     # Giulia does not find a type parameter of the method in `Dict{K,V}(pairs...)`. A part that is no pair is an error in both forms.
     type isa DataType && type <: Dict && length(arguments) == 1 && get_head(arguments[1]) === :... && return Expr(:call, callee, arguments[1].args[1])
+    is_joined = type isa DataType && any(is_pair, arguments) && all(argument -> is_pair(argument) || get_head(argument) === :..., arguments)
+    is_joined && return write_joined_dictionary(callee, arguments)
     length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return nothing
     pair = get_inner_generator(arguments[1]).args[1]
     is_pair(pair) || return nothing
@@ -905,6 +917,27 @@ function write_filled_dictionary(callee, pairs)
     entries = [(compute_part!(pair.args[2], "key"), compute_part!(pair.args[3], "value")) for pair in pairs]
     writes = [Expr(:(=), Expr(:ref, dictionary, key), value) for (key, value) in entries]
     return Expr(:let, Expr(:block), Expr(:block, lines..., Expr(:(=), dictionary, Expr(:call, callee)), writes..., dictionary))
+end
+
+"""
+The code that fills a new dictionary from pairs and from lists of pairs side by side, such as `Dict{K,V}(a => 1, (b => 2 for b in names)...)`,
+or `nothing` for a rule whose loop the converter does not have.
+"""
+function write_joined_dictionary(callee, arguments)
+    dictionary = gensym("dictionary")
+    function write_entry(pair)
+        is_pair(pair) || return Expr(:(=), Expr(:ref, dictionary, Expr(:call, GlobalRef(Base, :first), pair)), Expr(:call, GlobalRef(Base, :last), pair))
+        key, value = gensym("key"), gensym("value")         # a pair computes its key first
+        return Expr(:block, Expr(:(=), key, pair.args[2]), Expr(:(=), value, pair.args[3]), Expr(:(=), Expr(:ref, dictionary, key), value))
+    end
+    entry = gensym("entry")
+    lines = map(arguments) do argument
+        is_pair(argument) && return write_entry(argument)
+        is_rule = get_head(argument.args[1]) in (:generator, :flatten)
+        return is_rule ? write_generator_loop(pair -> is_pair(pair) ? write_entry(pair) : Expr(:block, Expr(:(=), entry, pair), write_entry(entry)), argument.args[1]) :
+            Expr(:for, Expr(:(=), entry, argument.args[1]), Expr(:block, write_entry(entry)))
+    end
+    return nothing in lines ? nothing : Expr(:let, Expr(:(=), dictionary, Expr(:call, callee)), Expr(:block, lines..., dictionary))
 end
 
 """
@@ -1196,6 +1229,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), Expr(:(::), arguments[1], type), arguments[2:end]...))
     elseif value === nameof && :open_name in c.forms && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
         return write_value!(c, Expr(:support, "get_name_of", arguments[1]))
+    elseif value === string && has_splat && :counted_call in c.forms && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
+        return write_value!(c, Expr(:call, GlobalRef(Base, :join), Expr(:ref, :Any, arguments...)))
     elseif value === string && has_support(c, "write_in_base") && (number = find_number_options(arguments)) !== nothing
         return write_value!(c, Expr(:support, "write_in_base", number...))
     elseif value === (~) && length(arguments) == 1 && !has_splat && has_support(c, "flip_bits")

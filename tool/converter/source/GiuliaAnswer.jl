@@ -294,7 +294,8 @@ when there is no other form. A message about a variable with values of two types
 so each such variable has forms of its own, and so has each tuple that does not fit into its list.
 Such a variable gets one of its own in each branch when the code permits it, because its type stays
 exact then. Else, or when the message comes again, it gets an open type. The forms of `NAMED_FORMS`
-have the name of a variable, a part, an argument or a function too. A constant has only the form with
+have the name of a variable, a part, an argument or a function too. A result that does not fit to the type that Julia finds
+gets the type `Any`. A constant has only the form with
 an exact value and those of `CONSTANT_KINDS`. A method that only stops has no other body, so only its signature gets the form.
 """
 function write_other_form!(program::ConvertedProgram, index::Int, message::String)
@@ -306,7 +307,8 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
     named = haskey(NAMED_FORMS, form) ? match(NAMED_FORMS[form][1], message) : nothing
     item = match(TUPLE_ITEM_MESSAGE, message)
     (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct, :constant))) && return false
-    choices = variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
+    choices = form === :result_type && kind === :open_result ? ((form,), (WIDE_RESULT,)) :
+        variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
         named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
     for forms in choices
         issubset(forms, old.forms) && continue

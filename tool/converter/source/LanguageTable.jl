@@ -83,7 +83,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
     :open_field_name => ReasonRow("the name of a field that is a value with an open type", "D"),
     :character_output => ReasonRow("a character that `write` gets", "A, step 5"),
-    :tuple_order => ReasonRow("a comparison of two tuples with `<` or `>`", "operations"),
+    :tuple_order => ReasonRow("a comparison of two tuples or of two texts with `<` or `>`", "operations"),
     :open_name => ReasonRow("`nameof` of a value with an open type", "operations"),
     :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
     :open_part => ReasonRow("a part of a value that is a tuple with names or `nothing`", "another form"),
@@ -190,7 +190,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^the name of a field needs a value of an exact type" => :open_field_name,
     r"^`\*` needs a value of an exact type" => :text_operation,
     r"needs a value of an exact type" => :open_operation,
-    r"^the result of " => :open_result,
+    r"^the result of |^a part with the type .* in the type of a tuple with names is not in the language yet; write `Any`" => :open_result,
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
     r"^an array takes the type of its values, " => :open_list,
     r"calls itself (and|through) " => :result_type,
@@ -207,7 +207,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^field \S+ needs |^the value gives .*, which is never a " => :converted_value,
     r"`: write `object\[index\]` for `getindex`, " => :other_form,
     r"^`[*^]` needs .*, it gets (String|SubString|Char)" => :text_operation,
-    r"^`[<>]` needs two numbers, it gets Tuple" => :tuple_order,
+    r"^`[<>]` needs two numbers, it gets (Tuple|String|SubString)" => :tuple_order,
     r"^`nameof` needs a type, " => :open_name,
     TYPE_CALL_MESSAGE => :type_call,
     OPEN_PART_MESSAGE => :open_part,
@@ -241,6 +241,9 @@ make_text_form(value, place) = Symbol("a `String` of ", value, " for ", place)
 
 "The form in which an index with the text `places` is a list of places."
 make_places_form(places) = Symbol("a list of places in ", places)
+
+"The form of a method in which a result without a written type has the type `Any`, because Giulia does not take the type that Julia finds."
+const WIDE_RESULT = :wide_result
 
 "The form of a constant with a computed value in which the value gets the type of the constant."
 const EXACT_VALUE = :exact_value

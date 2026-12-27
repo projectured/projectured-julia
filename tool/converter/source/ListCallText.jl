@@ -64,6 +64,12 @@ const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.s
     Base.shell_split => "shell_split", Base.isidentifier => "isidentifier", Iterators.flatten => "join_lists", Iterators.take => "take_values",
     Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
 
+"The function of Giulia that does the same as the inner function `value` of `Base`, or `nothing`. The support files have it, or the library."
+function find_inner_function(c::Conversion, value)
+    name = get(INNER_FUNCTIONS, value, nothing)
+    return name in c.names.library.names ? name : nothing
+end
+
 """
 The code for a call that goes through a list with a support function, or `nothing` for another call: a comparison with
 one fixed value, the values of a rule at the end or the start of a list, and `unique`, `only`, `minimum` or `maximum` of the values of a rule.
@@ -71,7 +77,8 @@ one fixed value, the values of a rule at the end or the start of a list, and `un
 function write_list_call!(c::Conversion, value, arguments)
     based = write_based_number!(c, value, arguments)
     based === nothing || return based
-    value === vcat && :joined_pairs in c.forms && any(argument -> get_head(argument) === :..., arguments) && has_support(c, "join_all_lists") &&
+    # Giulia selects the method of `vcat` for a list of lists when the program runs, and it has none for open types.
+    value === vcat && any(argument -> get_head(argument) === :..., arguments) && has_support(c, "join_all_lists") &&
         return write_value!(c, Expr(:support, "join_all_lists", Expr(:ref, :Any, arguments...)))
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
     value === length && length(arguments) == 3 && has_support(c, "count_characters") && return write_value!(c, Expr(:support, "count_characters", arguments...))
@@ -81,7 +88,8 @@ function write_list_call!(c::Conversion, value, arguments)
         return write_value!(c, foldl((joined, part) -> Expr(:support, "join_two_lists", joined, part), arguments))
     value === first && length(arguments) == 1 && is_simple_loop(arguments[1]) && return write_first_of_rule!(c, arguments[1])
     value in COMPARING_FUNCTIONS && length(arguments) == 1 && return write_comparison!(c, value, arguments[1])
-    haskey(INNER_FUNCTIONS, value) && has_support(c, INNER_FUNCTIONS[value]) && return write_value!(c, Expr(:support, INNER_FUNCTIONS[value], arguments...))
+    inner = find_inner_function(c, value)
+    inner === nothing || return write_value!(c, Expr(:support, inner, arguments...))
     if value in (append!, prepend!) && length(arguments) == 2 && get_head(arguments[2]) === :generator
         return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:hidden_list, Expr(:comprehension, arguments[2]))))
     end

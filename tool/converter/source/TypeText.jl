@@ -332,6 +332,7 @@ function write_type_value!(c::Conversion, value)
     plain = Base.unwrap_unionall(value)
     inside = find_type_inside(plain)
     if inside !== nothing
+        inside === Union{} && has_support(c, "Never") && return "Type{Never}"
         return string("Type{", write_type_part!(c, inside, find_own_variables(value)), "}")
     end
     (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)

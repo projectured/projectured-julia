@@ -402,8 +402,34 @@ function gives_type_for_types(c::Conversion, signature, body)
     return given isa Union{Symbol, GlobalRef, Type} || get_head(given) in (:curly, :.)
 end
 
+"""
+The form of a method with a type parameter `D` for each argument `T::Type` whose type the body gives to a list, as in `T[]`. Giulia must know
+the type of a list before the run. The argument `T::Type{D}` takes the same types, and `D[]` is the list.
+"""
+function name_list_types(c::Conversion, form::Expr)
+    length(form.args) == 2 || return form
+    head, body = form.args
+    makes_list(part, name) = get_head(part) === :ref && part.args[1] === name
+    names = Pair{Symbol, Symbol}[]
+    function name_argument(argument)
+        get_head(argument) === :(::) && length(argument.args) == 2 && argument.args[1] isa Symbol && compute_type(c, argument.args[2]) === Type || return argument
+        name = argument.args[1]
+        has_part(part -> makes_list(part, name), body) && !(name in find_scope_names(body; is_deep = true).assigned) || return argument
+        push!(names, name => find_free_name(Symbol(name, "_value"), form, map(last, names)))
+        return Expr(:(::), name, Expr(:curly, argument.args[2], last(last(names))))
+    end
+    name_arguments(part) = get_head(part) in (:where, :(::)) ? Expr(part.head, name_arguments(part.args[1]), part.args[2:end]...) :
+        get_head(part) === :call ? Expr(:call, map(name_argument, part.args)...) : part
+    head = name_arguments(head)
+    isempty(names) && return form
+    write_lists(part) = !(part isa Expr) ? part :
+        Expr(part.head, (index == 1 && part.head === :ref ? get(Dict(names), item, write_lists(item)) : write_lists(item) for (index, item) in enumerate(part.args))...)
+    return Expr(form.head, Expr(:where, head, map(last, names)...), write_lists(body))
+end
+
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
+    form = name_list_types(c, form)
     signature = name_open_parameters(c, Expr(:function, name_foreign_arguments(c, form), form.args[2:end]...), thing)
     result_type = nothing; parameters = String[]
     set_field_count!(c, thing)
@@ -577,6 +603,7 @@ function write_missing_result!(c::Conversion, thing, signature, body)
     is_print = thing !== nothing && find_meaning(c.names, thing...).value in PRINT_FUNCTIONS
     is_own_function = thing !== nothing && is_own_thing(c.names, thing) && find_meaning(c.names, thing...).kind === :function
     is_own_function && (!(thing in c.names.stopping) || thing in c.names.used_stopping) && !(STOPPING_BODY in c.forms) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
+    WIDE_RESULT in c.forms && return "::Any"
     :result_type in c.forms || is_print || return ""
     thing !== nothing && haskey(FIXED_RESULTS, find_meaning(c.names, thing...).value) && return string("::", FIXED_RESULTS[find_meaning(c.names, thing...).value])
     arguments = signature.args[2:end]
