@@ -46,9 +46,9 @@ function stop_defaults(x, text::String)
 end
 
 """
-Give the definition `index` a body that only stops, and write down the `verdict` about its own body. When Giulia refuses such a body
-too, the default values of the method stop. A constant gets the value that Julia computed. The result is `false` when the definition
-has no such text.
+Give the definition `index` a body that only stops, and write down the `verdict` about its own body. When the converter or Giulia
+refuses the method with such a body too, the default values of the method stop. A constant gets the value that Julia computed. The
+result is `false` when the definition has no such text.
 """
 function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::Int, verdict::GiuliaVerdict)
     stored = STORED_VALUE in program.definitions[index].forms ? nothing : write_stored_value(program, index)
@@ -60,6 +60,7 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
     old = program.definitions[index]
     is_stopped = STOPPING_BODY in old.forms
     stopping = is_stopped ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., STOPPING_DEFAULTS]) : write_stopping_method(program, index)
+    stopping === nothing && !is_stopped && (stopping = write_stopping_method(program, index; forms = [STOPPING_DEFAULTS]))
     stopping === nothing && return false
     program.definitions[index] = stopping
     is_stopped && return true
@@ -100,11 +101,11 @@ end
 
 "Send the own text of the method `index` alone, also in another form when the answer asks for it. When Giulia refuses it, the method keeps the body that only stops, and the result is `false`."
 function restore_accepted_method!(answer::GiuliaAnswer, program::ConvertedProgram, trial::TrialProgram, index::Int)
-    stopping, verdict = program.definitions[index], answer.stopping_methods[index]
+    stopping = program.definitions[index]
     program.definitions[index] = answer.own_definitions[index]
     slot = compute_slot(stopping)
     while true
-        entries = send_definition!(trial, program.definitions[index].text)
+        entries = try_definition!(trial, program.definitions[index].text)
         if isempty(entries)
             delete!(answer.stopping_methods, index); delete!(answer.own_definitions, index)
             answer.verdicts[index] = GiuliaVerdict(:accepted, "")
@@ -114,7 +115,6 @@ function restore_accepted_method!(answer::GiuliaAnswer, program::ConvertedProgra
         count(message -> write_other_form!(program, index, message), messages) > 0 && is_accepted(program.definitions[index]) || break
     end
     program.definitions[index] = stopping
-    isempty(send_definition!(trial, stopping.text)) || error("Giulia refuses the body that only stops, which it took before, of ", get_definition_name(program.names, stopping.definition, stopping.thing), ": ", verdict.message)
     return false
 end
 

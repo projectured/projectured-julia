@@ -124,6 +124,9 @@ end
 "The branch of the new store with the program of the last request."
 const TRIAL_BRANCH = "trial"
 
+"The branch of the new store with the trial program and the own text of one method that only stops."
+const METHOD_BRANCH = "method"
+
 "The branch of the new store with the library of Giulia and the support functions."
 const LIBRARY_BRANCH = "library"
 
@@ -614,11 +617,18 @@ function send_program!(trial::TrialProgram, text::String)
     return answer
 end
 
-"Give the text of one definition, which the trial program has already, to Giulia, and return the errors of its answer. The other definitions stay as they are."
-function send_definition!(trial::TrialProgram, text::String)
-    answer = ask_command(trial.command, ["set", TRIAL_BRANCH, "--from", string(trial.number), "--all"]; input = text)
-    haskey(answer, "program") && (trial.number = answer["program"])
-    haskey(answer, "program") || haskey(answer, "errors") || error("Giulia gives no answer about a definition: ", first(string(answer), 1000))
+"""
+Give the text of one definition, which the trial program has already, to Giulia, and return the errors of its answer. The text goes into
+a branch of its own. The trial branch takes the program of this branch only when there is no error, so a refused text never changes it.
+"""
+function try_definition!(trial::TrialProgram, text::String)
+    ask_command(trial.command, ["delete-branch", METHOD_BRANCH])
+    number = ask_command(trial.command, ["branch", METHOD_BRANCH, TRIAL_BRANCH])["program"]
+    answer = ask_command(trial.command, ["set", METHOD_BRANCH, "--from", string(number), "--all"]; input = text)
+    haskey(answer, "errors") || error("Giulia gives no answer about a definition: ", first(string(answer), 1000))
+    isempty(answer["errors"]) || return answer["errors"]
+    ask_command(trial.command, ["delete-branch", TRIAL_BRANCH])
+    trial.number = ask_command(trial.command, ["branch", TRIAL_BRANCH, METHOD_BRANCH])["program"]
     return answer["errors"]
 end
 

@@ -789,11 +789,12 @@ function _find_pred_type(names::_PredNames, name::Symbol)
     end
     for row in NAME_TABLE(collect_pred_names)
         if row.first === name
-            if row.second isa String
-                error(row.second)
+            found = row.second
+            if found isa String
+                error(found)
             end
-            names.found[name] = row.second
-            return row.second
+            names.found[name] = found
+            return found
         end
     end
     return nothing

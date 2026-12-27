@@ -405,7 +405,7 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
         else
             temporary_4 = "Fold "
         end
-        control = make_outline_control(outline, temporary_3, (temporary_4 * item.id), (() -> _make_fold_operation_ResearchModule(study, item)))
+        control = make_outline_control(outline, temporary_3, string(temporary_4, item.id), (() -> _make_fold_operation_ResearchModule(study, item)))
         push!(revealed, control)
         fold = control
     else
@@ -776,7 +776,7 @@ end
 function _get_smallest_window_span(lo::Real, hi::Real)::Float64
     size = max(abs(Float64(lo)), abs(Float64(hi)), 2.2250738585072014e-308)
     isfinite(size) || return NaN
-    power = reinterpret(Float64, reinterpret(UInt64, size) & 0x7ff0000000000000)
+    power = reinterpret(Float64, reinterpret(UInt64, size) & UInt64(9218868437227405312))
     return 1e4 * (power * 2.220446049250313e-16)
 end
 
