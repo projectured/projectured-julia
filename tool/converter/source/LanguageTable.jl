@@ -88,6 +88,8 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :open_name => ReasonRow("`nameof` of a value with an open type", "operations"),
     :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
     :open_part => ReasonRow("a part of a value that is a tuple with names or `nothing`", "another form"),
+    :text_places => ReasonRow("`eachindex` of a text", "the converter"),
+    :named_values => ReasonRow("a list of pairs or a dictionary behind a `;`", "another form"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
     :tuple_in_field => ReasonRow("a tuple with parts of an open type in a field", "the converter"),
     :present_value => ReasonRow("a function of the language with a value that can be `nothing`", "the converter"),
@@ -136,8 +138,8 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
 get_reason_text(reason::Reason) =
     isempty(reason.detail) ? REASON_ROWS[reason.kind].text : string(REASON_ROWS[reason.kind].text, ": `", reason.detail, "`")
 
-"The message about a character that `write` gets. It asks for another form, and not for a method of the program."
-const CHARACTER_MESSAGE = r"^there is no write\(\w+, Char\);"
+"The message about a value for which Giulia has no `write`: a character, a number, or a list with bytes or with numbers. It asks for another form, and not for a method of the program."
+const CHARACTER_MESSAGE = r"^there is no write\(\w+, (?:Char|Int32|Vector\{Float32\}|\w+\{UInt8\})\);"
 
 "The message about a tuple or a pair that does not fit into its list, with the type of the list and the name of the value. A call has the name of its function."
 const LIST_ITEM_MESSAGE = r"^(?:this array needs|the element is) ((?:Tuple|Pair|Union|@NamedTuple)\{\S*\}), (the value|[^\s(]+)(?:\(.*\)(?: where \{.*\})?)? gives (?:Tuple|Pair|@NamedTuple)\{"
@@ -163,6 +165,9 @@ const TYPE_VALUE_MESSAGE = r"^`((?!nameof`)\w+)` needs a type, .+ gives Any; tes
 "The message about a call of a function that has no method in the program, with its name. The function has a method that takes no value of a run."
 const EMPTY_FUNCTION_MESSAGE = r"^(?|there is no (\S+)\(.+\); \S+ exists as \S+\(Never, Vararg\{Any\}\)|(\S+)\(Never, Vararg\{Any\}\) has no keyword \S+)$"
 
+"The message about a variable that a local function reads too early, or that has a value before a local function with its name, with the name of the variable."
+const EARLY_NAME_MESSAGE = r"^(?|a path reads (\S+) before it has a value|`function .+`: (\S+) has a value before this place, so a local function needs another name)$"
+
 "The message about a method of a function such as `hash`, whose values have one type, with this type."
 const RESULT_MESSAGE = r"^a method of `\S+` gives an? (\S+), .+ gives Any$"
 
@@ -171,6 +176,7 @@ The message about a part of a text at a place that takes only a `String`, with t
 name of a variable, the name of the function that a call calls, or `the value`. A group that a pattern found is a part of the text or `nothing`.
 """
 const TEXT_PART_MESSAGE = Regex(string("^(?|(.+?) (?:needs|is) String, (the value|[^\\s({]+).* gives (?:Union\\{Nothing,SubString\\{String\\}\\}|SubString\\{String\\})",
+    "|(field \\S+) is Union\\{Nothing,String\\}, (the value|[^\\s({]+).* gives SubString\\{String\\}",
     "|(parse|tryparse) needs a value of an exact type, (the value|[^\\s({]+).* gives Union\\{Nothing,SubString\\{String\\}\\}; test it with `isa` first",
     "|(Symbol) needs String, (the value|[^\\s({]+).* gives Char)\$"))
 
@@ -187,6 +193,8 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     PRESENT_MESSAGE => :present_value,
     TYPE_VALUE_MESSAGE => :open_type_value,
     r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
+    r"^`\.\.\.` behind a `;` needs a tuple with names, " => :named_values,
+    r"^`eachindex` needs an array, .+ gives (String|SubString|AbstractString)" => :text_places,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
     r" is not in the language yet: (part 3|a later part) of step 4 " => :open_type_parameter,
@@ -222,7 +230,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r", which has no part \d+$" => :type_of_variable,
     r"^only the run knows whether .* by the types in a tuple" => :open_tuple_call,
     r"only a variable, a field or an element can get a value" => :global_state,
-    r"^a path reads \S+ before it has a value$" => :closure_before_value,
+    EARLY_NAME_MESSAGE => :closure_before_value,
     r"^write `String\(copy\(bytes\)\)`, because " => :emptied_list,
     r"`(rethrow|catch_backtrace)\(\)` is only in a `catch` block$" => :outside_catch,
     r"^`getfield` finds a field by its name" => :field_by_name,
@@ -248,7 +256,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
     :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :empty_function => :empty_function, :known_result => :known_result,
     :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
-    :converted_value => :converted_parts)
+    :converted_value => :converted_parts, :named_values => :named_values, :text_places => :text_places)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")
@@ -307,7 +315,7 @@ end
 
 "The forms that have the name of a variable, of a part, of an argument or of a function. Each one has the message with this name, and the function that makes the form from the match."
 const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
-    :early_name => (r"^a path reads (\S+) before ", found -> make_early_form(found[1])), :type_call => (TYPE_CALL_MESSAGE, found -> make_type_call_form(found[1])),
+    :early_name => (EARLY_NAME_MESSAGE, found -> make_early_form(found[1])), :type_call => (TYPE_CALL_MESSAGE, found -> make_type_call_form(found[1])),
     :open_part => (OPEN_PART_MESSAGE, found -> make_part_form(found[1])), :default_value => (DEFAULT_MESSAGE, found -> make_default_form(found[1])),
     :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])),
     :type_value => (TYPE_VALUE_MESSAGE, found -> make_present_form("Type", found[1])),
@@ -465,7 +473,8 @@ does with `GC.@preserve`, because in Giulia the address of a value of the progra
 """
 const HINT_MACROS = Set{Symbol}(Symbol.((
     "@inline", "@noinline", "@nospecialize", "@specialize", "@inbounds", "@propagate_inbounds",
-    "@assume_effects", "@constprop", "@nospecializeinfer", "@max_methods", "@doc", "@__doc__", "@preserve")))
+    "@assume_effects", "@constprop", "@nospecializeinfer", "@max_methods", "@doc", "@__doc__", "@preserve",
+    "@boundscheck", "@simd")))
 
 "The macros of Julia that make a value of a type from a text and from some letters, such as a regular expression. The value is a call of the type when the library of Giulia has the type."
 const PATTERN_MACROS = Dict{Symbol, Any}(Symbol("@r_str") => Regex, Symbol("@s_str") => SubstitutionString)

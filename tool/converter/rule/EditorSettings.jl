@@ -159,11 +159,11 @@ function make_editor_rules(name::String, modules, entries, find_area; start_cons
     styles, naturals, settings, files = ProjecturedPlatform.StyleModule, ProjecturedPlatform.NaturalModule, ProjecturedPlatform.SettingsModule, ProjecturedPlatform.SerializationModule
     return make_kernel_rules(name, modules, entries, find_area;
         foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
-        called_types = Type[files.FileFormat, make_file_type()], find_other_counts = find_file_counts,
+        called_types = Type[files.FileFormat, ProjecturedKernel.LlmModule.LlmEvent, styles.ThemeLength, make_file_type()], find_other_counts = find_file_counts,
         # The reader of a `.pred` file calls a type with the names of its values.
         name_constructor = NameConstructor(files, :make_from_names, make_file_type(), type -> files._get_schema_type(type) === type),
         fixed_types = Type[styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,
-            ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels],
+            ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels, Regex],
         method_questions = [MethodQuestion(naturals, :has_syntax_projection_method, naturals.make_syntax_projection, [nothing]),
             MethodQuestion(settings, :has_own_settings_method, settings.apply_settings!, [nothing, nothing], Tuple{Any, settings.SettingsGroup})],
         # Each search for a font reads these two lists, and one draw of the JSON example searches about 1,000 times.
@@ -172,5 +172,6 @@ function make_editor_rules(name::String, modules, entries, find_area; start_cons
         list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
             ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,
             ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes, ProjecturedPlatform.DomainModule.compute_document_types,
-            settings.compute_loaded_settings_types, ProjecturedPlatform.ApplicationModule._collect_session_explorer_entry_types], options...)
+            settings.compute_loaded_settings_types, ProjecturedPlatform.ApplicationModule._collect_session_explorer_entry_types,
+            ProjecturedKernel.LlmModule.get_llm_backend_names, ProjecturedKernel.AgentModule._collect_val_kinds, ProjecturedKernel.EditorModule.collect_backend_types], options...)
 end

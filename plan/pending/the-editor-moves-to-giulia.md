@@ -2500,3 +2500,47 @@ definitions in place of 6,901. The cause was a row such as `XmlFile => File{XmlF
 and it gave the XML format a value too. Then the code of this format came into the part, with its own types. Now a row stays only when each
 type in its braces has a value in the part, and so does a value in the list of all file formats. The part has 6,972 definitions, counted with
 b8b033388 on 2026-12-27. 170 of the 796 types and functions of the tables stay in it.
+
+## 28. The methods of the whole editor that only stop
+
+The session "WORKING: Giulia projectured" asked Giulia 408321fd8 for the whole editor on 2026-12-27, with the converter 6551bf173. Giulia took
+31,009 of 31,277 definitions, and 177 methods only stop. The answers are in `/var/tmp/re-trial-4`. This section has the forms for the general
+converter, on the branch `converter-editor-forms`. A form counts only the methods whose first message it answers. A method can stop at a second
+message after it, so the next trial of the whole editor gives the real count.
+
+Giulia 046972585 frees some of the methods without a new form: `split` and `findall` with a pattern, `addenv` with a pair or a dictionary, and `stderr`.
+
+- [ ] **The lines of a text**, `eachline(IOBuffer(text))`: 3 methods, in the guides, in the rules of `.gitignore` and in the time of the start.
+- [ ] **A table with functions in its tuples**, `_JULIA_KEYWORD_SCAFFOLDS`: 2 methods. Each computation of the table gives its functions new
+  types, so the check of the same content compares a tuple and a pair by their parts.
+- [ ] **A computed regular expression**, `_ESCAPE_SEQUENCE_AT_START`: 1 method. `Regex` is one of the `fixed_types` of the editor.
+- [ ] **A local function with the name of an earlier variable**: 1 method, the toggle of a row in a tree.
+- [ ] **`wait` and `fetch` as a value**: 1 method, the end of a terminal.
+- [ ] **A change of a place as the last value of a method of `setindex!`**: 1 method.
+- [ ] **`isvalid(Char, number)` for a `UInt32`**: 1 method, the references in an XML text.
+- [ ] **A part of a text for a field that can be `nothing`**: 1 method.
+- [ ] **`write` of two values to the output of another value**: 1 method, the input of a terminal.
+- [ ] **`contains` as a function of the library**: the constant `_COMPARISON_OPERATORS`.
+- [ ] **`findfirst` of a dictionary and of a tuple with names**: 1 method. It gives the key, as in Julia.
+- [ ] **A type from an expression**, `typeof(x)(text)` and `Base.typename(T).wrapper(values...)`: 3 methods. One of them is the general copy of each
+  document. The constructor function of the list also takes the parts of an answer of a model and the lengths of a theme.
+- [ ] **A call with names that only the run knows**, `draw(; names...)` with a list of pairs, a dictionary or an argument without a type: 6 methods.
+  A type of the run with such names goes to the constructor function with names.
+- [ ] **A type without its parameters**, `Base.unwrap_unionall(type)` and `type isa DataType`: 5 methods. Giulia has a `UnionAll` there.
+- [ ] **Keywords in a loop and in a call of the same method**, `build_editor(document; keywords...)`: 1 method. 10 test sets of the platform stop there.
+- [ ] **A default value that reads a type parameter without a value**, the constructors of `File`: 4 methods. In Julia, `File("a.json")` without a type
+  in braces throws an `UndefVarError`, and the form does the same. This is also a gap of the editor, because the default value of `content` reads `F`.
+- [ ] **`write` of bytes, of an `Int32` and of a `Vector{Float32}`**: 1 method, the records of the search by meaning.
+- [ ] **Three functions that ask Julia for a list of types or methods**: 3 methods. The converter computes their values, by the rules of the editor.
+- [ ] **Small forms of the library**, 1 or 2 methods each: `@boundscheck` and `@simd`, `@view`, `@__DIR__`, `eachindex` of a text and of two lists, `ntuple`
+  with a place, `fieldnames` of a type with parameters, the parameter of a `Val`, `minimum` over `zip`, and `startswith(text)` with one value.
+- [ ] **A closure for each count of arguments**, `(_...) -> inner`: 1 method, the press of a widget with parts that no part answers.
+- [ ] **Small functions of Julia that the library of Giulia does not have**, 1 method each: `round` with `sigdigits`, `tryparse` of a `Bool`, `expanduser`,
+  `Libc.strerror`, and `tempname` with `cleanup = false`. `Sys.username` needs a newer Giulia, because the library has it since 444945075.
+
+**A tuple of a call in a list of tuples has no form here.** Five methods of the layout of a graph stop at `Tuple{Int,Int}[_border_point(…), …]`.
+The branch `own-convert` of Giulia changes such a tuple at its place (0092aeff4), so the converter needs nothing. A first form with a support
+function was written and taken out again on 2026-12-27. When that branch is on `main` of Giulia, add a sample of such a list to the tests.
+
+Without a form: `LOADABLE_STANDARD_LIBRARIES`, whose values are package names of `Base.PkgId`, and the constructor `_GuideSection` with a text of an
+abstract type.

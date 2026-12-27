@@ -53,8 +53,21 @@ needs_lines(x) = get_head(x) in (:if, :elseif, :let, :try, :for, :while, :return
 
 "The change `list[place] = value` of a call `setindex!(list, value, place)` whose value nothing uses, or the same code. Giulia has no call of `setindex!`."
 function write_index_change(c::Conversion, x::Expr)
-    x.head === :call && length(x.args) >= 4 && has_meaning(c, x.args[1], setindex!) && all(is_simple, x.args[3:end]) || return x
-    return Expr(:(=), Expr(:ref, x.args[2], x.args[4:end]...), x.args[3])
+    x.head === :call && length(x.args) >= 4 && has_meaning(c, x.args[1], setindex!) || return x
+    all(is_simple, x.args[3:end]) && return Expr(:(=), Expr(:ref, x.args[2], x.args[4:end]...), x.args[3])
+    any(argument -> get_head(argument) in (:..., :parameters, :kw), x.args[2:end]) && return x
+    # A call computes the list first, then the value and the places. An assignment has another order.
+    names = [gensym("part") for _ in x.args[2:end]]
+    bindings = [Expr(:(=), name, argument) for (name, argument) in zip(names, x.args[2:end])]
+    return Expr(:let, Expr(:block, bindings...), Expr(:block, Expr(:(=), Expr(:ref, names[1], names[3:end]...), names[2])))
+end
+
+"Whether `x` is the last value of a method of `setindex!`. Only assignments call such a method in Giulia, and they do not use its value."
+function is_last_index_change(c::Conversion, x::Expr)
+    get_head(c.code) in (:function, :(=)) && is_signature(c.code.args[1]) && has_meaning(c, get_signature_call(c.code.args[1]).args[1], setindex!) || return false
+    body = c.code.args[2]
+    while get_head(body) === :block && !isempty(body.args); body = body.args[end]; end
+    return body === x
 end
 
 function write_statement!(c::Conversion, x, goal::Goal)
@@ -64,6 +77,10 @@ function write_statement!(c::Conversion, x, goal::Goal)
     x isa Expr || return goal === nothing ? (write_value!(c, x); nothing) : write_goal!(c, write_value!(c, x), goal)
     is_test_mark(x) && return write_test_mark!(c, x, goal)
     x = join_type_tests(c, x)
+    if goal === :return && is_last_index_change(c, x) && (changed = write_index_change(c, x)) !== x
+        write_statement!(c, changed, nothing)
+        return write_line!(c, "return nothing")
+    end
     goal === nothing && (x = write_index_change(c, x))
     head, items = x.head, x.args
     if is_local_function(x)
