@@ -223,6 +223,49 @@ No gesture depends on the speed of the computer. The driver of the workload wait
 - **The clock of a gesture counts whole seconds.** The caret blinks one time in a second. With 0.05 seconds for a frame, its color depended on the count of the frames, and "edit a.json" differed only there. With one second for a frame, the caret has the same color in each picture.
 - **Small changes of the source** that do nothing in Julia (a decision of the assistant): a read of the width or the height of a canvas has no `[]` behind the number, and the keywords of `PrimitiveToText` and `PrimitiveToSyntax` have the default value `(;)` in place of `()`.
 
+### What a complete conversion needs
+
+Three things stand beside the general converter. They stay apart, because each one goes away in another way.
+
+**1. Rules of the converter.** The base is 8c90976a5. Two newer commits of the converter are in the branch, because the trial needs a rule of each one:
+
+| Commit | The rule that the trial needs | Without it |
+|---|---|---|
+| b11d1f74f | a struct with a type that only the run knows gets a small method, so `ACStyleText`, `MCWidgetLabel` and the others can be made; a list takes the type of the items of another list | the start stops at the first styled text |
+| bd2be0881 | a replacement can name a type as Julia does | the pointer goes to a wrong button: `Event` in a replacement was the type of the library, and not the event of the editor, and no error showed it |
+| bd2be0881 | `item in list` and `sum(function, list)` for a list of the program, such as `CellVector` | the pages of the appearance and of the Help stop |
+| bd2be0881 | `Any[list...]` with a field that holds a list of the program | the page of the appearance stops |
+| bd2be0881 | the texts of the Help are functions of parts of 100 constants | one method is larger than the limit |
+
+**2. Replacements for Giulia.** [ApplicationReplacements.gl](../../tool/converter/rule/ApplicationReplacements.gl) has 49. Each one has its reason above its text. The groups:
+
+| Group | Count | When it goes away |
+|---|---|---|
+| Giulia has no docstrings, no names of modules, no list of its types and no question about its methods: the Help, the About page and the checks of the tools | 15 | never; [HelpTable.jl](../../tool/converter/rule/HelpTable.jl) has the texts that Julia gives |
+| Giulia has no `Regex` | 9 | when Giulia has it |
+| A type or a tuple with names that only the run knows | 10 | with the plan of Giulia about calls that select when the program runs |
+| No folder monitor, no log, no store of a task, no `_readdirx`, and only Linux | 6 | never, or with a library function of Giulia |
+| A range of numbers of the type `Float64` | 2 | when Giulia has it; [FloatRange.jl](../../tool/converter/rule/FloatRange.jl) stands for it |
+| Small forms: a comparison of tuples, a list with a tuple with names, `findfirst` for a list of the program, `[list...]` | 7 | two of them with the next commit of the converter |
+
+**3. Changes in the source of the editor.** Each one does the same in Julia. The narrow tests of Julia ran after each change; the complete platform suite runs before a land.
+
+| Place | Change | Reason |
+|---|---|---|
+| [WidgetToGraphics.jl](../../source/platform/widget/WidgetToGraphics.jl), [LayoutToGraphics.jl](../../source/platform/layout/LayoutToGraphics.jl), [SdlBackend.jl](../../source/backend/sdl/SdlBackend.jl) and 4 more | a read of the width or the height of a canvas has no `[]` behind the number | Giulia has no `x[]` of a number |
+| [PrimitiveToText.jl](../../source/platform/text/PrimitiveToText.jl), [PrimitiveToSyntax.jl](../../source/platform/syntax/PrimitiveToSyntax.jl) | the keywords have the default value `(;)` in place of `()` | both are empty; only the first one is a tuple with names |
+| [Chaining.jl](../../source/platform/projection/higherorder/Chaining.jl), [PartPicture.jl](../../source/platform/screen/PartPicture.jl), [WindowPlacement.jl](../../source/platform/screen/WindowPlacement.jl) | a walk that reaches no place gives a value of its own type | `gensym` gives another name at each call |
+| [AppearanceToWidget.jl](../../source/platform/appearance/AppearanceToWidget.jl), [AppearancePartToWidget.jl](../../source/platform/appearance/AppearancePartToWidget.jl) | the controls of the appearance are a struct with functions, in place of a tuple of closures | closures with keywords |
+| [HelpDocument.jl](../../source/platform/help/HelpDocument.jl) and 3 more | the Help asks for the type of an entry in one place | the replacement of the Help then needs one function |
+| [FileCut.jl](../../source/platform/serialization/FileCut.jl), [ObjectToSyntax.jl](../../source/platform/syntax/ObjectToSyntax.jl), [DocumentTreeToWidgetTree.jl](../../source/platform/tree/DocumentTreeToWidgetTree.jl), [JsonParser.jl](../../source/domain/json/JsonParser.jl), [ExplorerRowMenu.jl](../../source/platform/explorer/ExplorerRowMenu.jl), [TooltipNoteToLayout.jl](../../source/platform/natural/TooltipNoteToLayout.jl) | a dictionary, a list or a pair names its types | the types come from values that only the run knows. The change of `JsonParser.jl` goes away with the next commit of the converter. |
+| [FileSystemToWidget.jl](../../source/platform/filesystem/FileSystemToWidget.jl) | the default of `open_file` is `path -> OpenFileOperation(path)` | Giulia calls no type that only the run knows |
+
+**Open proposals.** They are on the branch, and each one waits for the word of the owner:
+
+- the four palettes and `_IMAGE_SIZE_SOURCE` as constants of the start
+- no text for the assistant in the first program
+- the About page names the Julia of the conversion
+
 ### The forms that Giulia does not have yet
 
 | Form | Way around now | Number in Giulia |

@@ -1,16 +1,9 @@
 # The replacements that name a part of the JSON domain. documentation/guide/converter-guide.md says how to write one.
 
 # replaces ProjecturedPlatform.DomainModule.make_insertion_document(::Type{T}) hash 80c751a0a901576e
-# TEMPORARY until Giulia can call a type parameter whose value only the run knows. An empty place of a JSON document takes the insertion document of JSON, and an empty document takes the one of every domain.
+# TEMPORARY until Giulia can call a type parameter whose value only the run knows. The Julia text calls `T()`, and `make_from_values` calls the same constructor.
 function make_insertion_document(::Type{T}) where {T}
-    if T <: JsonInsertion
-        return JsonInsertion()
-    elseif T <: JsonNull
-        return JsonNull()
-    elseif T <: DocumentInsertion
-        return DocumentInsertion()
-    end
-    error("make_insertion_document: the window of the JSON editor makes only documents of JSON")
+    return make_from_values(T, Any[])
 end
 
 # replaces ProjecturedPlatform.DomainModule.insert_document_operation(::Type{I}) hash 58a83a647f7c8ea2

@@ -12,7 +12,7 @@ test_application_start() = @test ApplicationWindow.compute_text_number(Applicati
 test_gesture_menu_gestures() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture("menu Gestures")) == 41627460
 test_gesture_menu_command_palette() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture("menu Command palette")) == 959799854
 test_gesture_menu_documents() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture("menu Documents")) == 795907527
-test_gesture_menu_projections() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture("menu Projections")) == 623238585
+test_gesture_menu_projections() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture("menu Projections")) == 808637040
 test_gesture_menu_about() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture("menu About")) == 462234518
 test_gesture_menu_new_tab() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture("menu New tab")) == 848435629
 test_gesture_menu_close_tab() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture("menu Close tab")) == 109569632

@@ -8,7 +8,7 @@ computer changes the settings. The assistant and the server are off.
 """
 module ApplicationWindow
 
-using ProjecturedKernel.BackendModule: quit_backend!, wait_for_input
+using ProjecturedKernel.BackendModule: Backend, quit_backend!, wait_for_input
 using ProjecturedKernel.CellModule: AbstractCell
 using ProjecturedKernel.EditorModule: Editor, run_measured_frame!
 using ProjecturedKernel.EventModule: Event
@@ -18,14 +18,16 @@ using ProjecturedPlatform.ApplicationModule: DrawnText, WorkloadClick, WorkloadK
 using ProjecturedPlatform.DisplayModule: WorkloadBackend, send_workload_inputs!
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsLine, GraphicsPointerShape, GraphicsRect, GraphicsText, GraphicsViewport
 using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure
+using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources
+using SimpleDirectMediaLayer.LibSDL2
 
 "The text of the JSON file that the window shows."
 const JSON_TEXT = "{\"name\": \"one\", \"values\": [1, 2.5, true, null]}\n"
 
 "The application window with the file `a.json` of the folder `root`."
-function open_application_window(root::String)
+function open_application_window(root::String; backend::Backend = WorkloadBackend(; events = Event[]))
     settings = make_application_settings(nothing; assistant = :none, mcp = false)
-    return _make_application_editor([joinpath(root, "a.json")], settings; backend = WorkloadBackend(; events = Event[]), root = root,
+    return _make_application_editor([joinpath(root, "a.json")], settings; backend = backend, root = root,
         width = 1280, height = 800, measure = FontFileMeasure(), appearance = Appearance(), llm = nothing)
 end
 
@@ -57,6 +59,30 @@ function run_application_start()
     texts = describe_picture(editor)
     quit_backend!(editor.backend)
     return texts
+end
+
+"The bytes of the window of SDL, four for each pixel, and its width and height in pixels."
+function read_window_pixels(backend::SdlBackend)
+    renderer = (first(values(backend.windows))::SdlWindowResources).renderer
+    width, height = Ref{Cint}(0), Ref{Cint}(0)
+    SDL_GetRendererOutputSize(renderer, width, height)
+    bytes = [0x00 for _ in 1:4*Int(width[])*Int(height[])]
+    GC.@preserve bytes SDL_RenderReadPixels(renderer, C_NULL, UInt32(SDL_PIXELFORMAT_ARGB8888), pointer(bytes), Cint(4 * width[]))
+    return bytes, Int(width[]), Int(height[])
+end
+
+"The start of the program that draws the window with SDL. After the frames of the start, it writes the bytes of the picture into the file `arguments[1]` and prints the size of the picture."
+function write_application_picture(arguments::Vector{String})
+    backend = SdlBackend()
+    editor = open_application_window(write_example_folder(); backend = backend)
+    for number in 1:START_FRAME_COUNT
+        run_numbered_frame!(editor, number)
+    end
+    bytes, width, height = read_window_pixels(backend)
+    write(arguments[1], bytes)
+    println(width, " ", height)
+    quit_backend!(backend)
+    return 0
 end
 
 # ── the gestures ──

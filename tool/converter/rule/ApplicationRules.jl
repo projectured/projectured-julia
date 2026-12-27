@@ -1,6 +1,6 @@
 # The rules of the program that opens the application window of ProjecturEd without a screen. The last value of the file is the `ProgramRules`.
 #
-# The program has the kernel, the platform, the SDL backend and the JSON domain. No test opens a window of SDL. Its list has the methods that the tests run in Julia. Each other method only stops.
+# The program has the kernel, the platform, the SDL backend and the JSON domain. No test opens a window of SDL: only `write_application_picture` draws with SDL. Its list has the methods that the tests run in Julia. Each other method only stops.
 # These two commands write the list. The first one loads the packages from their source, because the constants of the editor call methods at the load too.
 #
 #     julia -O1 --startup-file=no --compiled-modules=no --project=environment/all --code-coverage=<file>.info tool/converter/rule/run-application-window.jl
@@ -25,7 +25,7 @@ let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "Proj
     make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; FloatRanges; ApplicationWindow],
         [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "FloatRange.jl", "ApplicationWindow.jl")]], find_area;
         branch = "application", method_lists = Dict("application window" => joinpath(@__DIR__, "ApplicationMethods.txt")), replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "JsonReplacements.gl", "ApplicationReplacements.gl"],
-        parts = Dict("application" => ProgramPart([:print_application_start, :print_gesture, filter(name -> startswith(string(name), "test_"), Base.names(ApplicationWindowTest; all = true))...], Module[ApplicationWindowTest],
+        parts = Dict("application" => ProgramPart([:print_application_start, :print_gesture, :write_application_picture, filter(name -> startswith(string(name), "test_"), Base.names(ApplicationWindowTest; all = true))...], Module[ApplicationWindowTest],
             [joinpath(@__DIR__, "ApplicationWindowTest.jl")]; run_list = "application window", stops = true,
             # Only Giulia calls the functions of these modules, so the run in Julia does not have them.
             whole_modules = Module[HelpTable, FloatRanges, ProjecturedPlatform.FileChangeModule])))

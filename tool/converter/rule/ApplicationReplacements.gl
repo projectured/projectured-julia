@@ -17,22 +17,22 @@ end
 # replaces ProjecturedPlatform.HelpModule._get_package_version() hash 0abded630d06f3eb
 # Giulia has no packages. The version is the one that Julia gives when the program is written.
 function _get_package_version()::String
-    return PACKAGE_VERSION
+    return PACKAGE_VERSION()
 end
 
 # replaces ProjecturedPlatform.HelpModule._get_language_text() hash d342bbe18505d9bb
 # PROPOSAL: the About page names the Julia of the conversion, because the texts of both programs are then equal. The user decides what it says.
 function _get_language_text()::String
-    return LANGUAGE_TEXT
+    return LANGUAGE_TEXT()
 end
 
 # replaces ProjecturedPlatform.HelpModule.update_help_groups!(list::_HelpList) hash f2a950b53a79d619
 # Giulia has no list of its types. `HelpTable.jl` has the tree of the types that Julia gives, and the types of a program do not change.
 function update_help_groups!(list::Union{DocumentTypeList,ProjectionList})::Any
     if list isa DocumentTypeList
-        _write_help_children!(list, make_help_groups(DOCUMENT_TEXT))
+        _write_help_children!(list, make_help_groups(DOCUMENT_TEXT()))
     else
-        _write_help_children!(list, make_help_groups(PROJECTION_TEXT))
+        _write_help_children!(list, make_help_groups(PROJECTION_TEXT()))
     end
     return list
 end
@@ -290,7 +290,7 @@ function _refuse_helper_names(entries::Vector{ApiEntry})::Nothing
     return nothing
 end
 
-# replaces ProjecturedKernel.EditorModule._record_background_demand!(state::_BackgroundCellState, inputs) hash 0000000000000000
+# replaces ProjecturedKernel.EditorModule._record_background_demand!(state::_BackgroundCellState, inputs) hash a03197103ffb9d7c
 # Giulia has no store of a task, and no part of the window gives a task its own list of demands. So each demand goes to the editor.
 function _record_background_demand!(state::_BackgroundCellState, inputs)::Bool
     if !is_background_work_allowed()
@@ -314,7 +314,7 @@ function _record_background_demand!(state::_BackgroundCellState, inputs)::Bool
     return true
 end
 
-# replaces ProjecturedKernel.EditorModule._write_background_answers!(editor, states, inputs, numbers, answers) hash 0000000000000000
+# replaces ProjecturedKernel.EditorModule._write_background_answers!(editor, states, inputs, numbers, answers) hash f042a489ea119de2
 # Giulia writes a tuple with names into a cell of an open type only when the code gives it as an open value.
 function _write_background_answers!(editor, states, inputs, numbers, answers)::Nothing
     for index in eachindex(states)
@@ -351,7 +351,7 @@ function _write_background_answers!(editor, states, inputs, numbers, answers)::N
     return nothing
 end
 
-# replaces ProjecturedPlatform.SettingsModule.get_setting_descriptions(::Type{PointerSettings}) hash 0000000000000000
+# replaces ProjecturedPlatform.SettingsModule.get_setting_descriptions(::Type{PointerSettings}) hash 95602d3a1353de09
 # Giulia has no range of numbers of the type `Float64`. `FloatRange` has its two ends and its step.
 function get_setting_descriptions(::Type{PointerSettings})
     return (SettingDescription(:multi_click_max_interval, "Double click time", "The most seconds between the clicks of a double click.",
@@ -362,7 +362,7 @@ function get_setting_descriptions(::Type{PointerSettings})
                                Float64, 0.5, FloatRange(0.1, 0.1, 3.0)))
 end
 
-# replaces ProjecturedPlatform.SettingsModule.get_setting_descriptions(::Type{RenderSettings}) hash 0000000000000000
+# replaces ProjecturedPlatform.SettingsModule.get_setting_descriptions(::Type{RenderSettings}) hash 2484ccd82b8dbce4
 # Giulia has no range of numbers of the type `Float64`. `FloatRange` has its two ends and its step.
 function get_setting_descriptions(::Type{RenderSettings})
     return (SettingDescription(:partial_render, "Partial render", "Repaint only the parts of a window that changed.", Bool, true, nothing),
@@ -374,7 +374,7 @@ function get_setting_descriptions(::Type{RenderSettings})
                                1:4))
 end
 
-# replaces ProjecturedPlatform.SerializationModule.format_home_path(path::AbstractString) hash 0000000000000000
+# replaces ProjecturedPlatform.SerializationModule.format_home_path(path::AbstractString) hash 1e4c1542344ae262
 # Giulia runs on Linux only, so `/` is the only separator of a path.
 function format_home_path(path::AbstractString)::String
     variable = read_environment_text("HOME")
@@ -391,7 +391,7 @@ function format_home_path(path::AbstractString)::String
     return String(path)
 end
 
-# replaces ProjecturedPlatform.SerializationModule._rebuild(cut::_FileCut, node, path::Reference) hash 0000000000000000
+# replaces ProjecturedPlatform.SerializationModule._rebuild(cut::_FileCut, node, path::Reference) hash 1fd76850dee3ccf2
 # TEMPORARY until Giulia has a call of a type that only the run knows. `make_from_values` makes the document.
 function _rebuild(cut::_FileCut, node, path::Reference)::Any
     T = typeof(node)
@@ -419,7 +419,7 @@ function _rebuild(cut::_FileCut, node, path::Reference)::Any
     return make_from_values(T, values)
 end
 
-# replaces ProjecturedPlatform.SerializationModule._cut_field(cut::_FileCut, name::Symbol, value, path::Reference) hash 0000000000000000
+# replaces ProjecturedPlatform.SerializationModule._cut_field(cut::_FileCut, name::Symbol, value, path::Reference) hash 32863ce55cffe447
 # TEMPORARY until Giulia has a call of a type that only the run knows. The text names the lists that a file of the window has, and it stops at each other one.
 function _cut_field(cut::_FileCut, name::Symbol, value, path::Reference)::Any
     if is_element_collection(value) || value isa AbstractVector
@@ -446,7 +446,7 @@ function _cut_field(cut::_FileCut, name::Symbol, value, path::Reference)::Any
     return value
 end
 
-# replaces ProjecturedKernel.DocumentModule.get_document_title(theme::Theme) hash 0000000000000000
+# replaces ProjecturedKernel.DocumentModule.get_document_title(theme::Theme) hash c6900eb7f9d6adb5
 # Giulia has no `Regex`. A word starts at each large letter, and at each sign that is no letter and no digit.
 function get_document_title(theme::Theme)::String
     name = string(nameof(get_theme_type(theme)))
@@ -472,7 +472,7 @@ function get_document_title(theme::Theme)::String
     return uppercasefirst(lowercase(join(words, " ")))
 end
 
-# replaces ProjecturedPlatform.GraphicsModule._find_node_children(node) hash 0000000000000000
+# replaces ProjecturedPlatform.GraphicsModule._find_node_children(node) hash 0ef6c5bf34f3bb41
 # Giulia has no generator as the value of a function that also gives a tuple. So the function gives a list.
 function _find_node_children(node)
     children = Any[]
@@ -489,7 +489,7 @@ function _find_node_children(node)
     return children
 end
 
-# replaces ProjecturedPlatform.TextModule._map_folded_offset(places::_FoldPlaces, input::TextBlock, kept::Vector{Int}, flat::Int, opens::Bool) hash 0000000000000000
+# replaces ProjecturedPlatform.TextModule._map_folded_offset(places::_FoldPlaces, input::TextBlock, kept::Vector{Int}, flat::Int, opens::Bool) hash 4aa5244f10b94c52
 # Giulia has no list whose element type is a tuple with names and an open part. So the list holds each value.
 function _map_folded_offset(places::_FoldPlaces, input::TextBlock, kept::Vector{Int}, flat::Int, opens::Bool)
     found = _find_flat_line(places.input, flat)
@@ -505,7 +505,7 @@ function _map_folded_offset(places::_FoldPlaces, input::TextBlock, kept::Vector{
     return _map_flat_over_runs(runs, flat, opens)
 end
 
-# replaces ProjecturedPlatform.TextModule._map_unfolded_offset(places::_FoldPlaces, input::TextBlock, kept::Vector{Int}, flat::Int, opens::Bool) hash 0000000000000000
+# replaces ProjecturedPlatform.TextModule._map_unfolded_offset(places::_FoldPlaces, input::TextBlock, kept::Vector{Int}, flat::Int, opens::Bool) hash bfbc8cfb7cf0b3e6
 # Giulia has no list whose element type is a tuple with names and an open part. So the list holds each value.
 function _map_unfolded_offset(places::_FoldPlaces, input::TextBlock, kept::Vector{Int}, flat::Int, opens::Bool)
     found = _find_flat_line(places.output, flat)
@@ -522,7 +522,7 @@ function _map_unfolded_offset(places::_FoldPlaces, input::TextBlock, kept::Vecto
     return _map_flat_over_runs(runs, flat, opens)
 end
 
-# replaces ProjecturedPlatform.GraphicsModule.map_operation_position(operation::OpenTooltipOperation, move) hash 0000000000000000
+# replaces ProjecturedPlatform.GraphicsModule.map_operation_position(operation::OpenTooltipOperation, move) hash 9f596ecc0e0dd4fc
 # Giulia calls a value with a list only when the count of the list is known. A point has two numbers.
 function map_operation_position(operation::OpenTooltipOperation, move)
     if operation.point === nothing
@@ -533,7 +533,7 @@ function map_operation_position(operation::OpenTooltipOperation, move)
     return OpenTooltipOperation(operation.layers, operation.source, (Int(x), Int(y)))
 end
 
-# replaces ProjecturedKernel.OperationModule.evaluate_operation(editor, op::InvokeActionOperation) hash 0000000000000000
+# replaces ProjecturedKernel.OperationModule.evaluate_operation(editor, op::InvokeActionOperation) hash 1312f96a4125e735
 # Giulia has no `hasmethod` of a value. Each action of the window has a function that takes the editor.
 function evaluate_operation(editor, op::InvokeActionOperation)
     action = op.action
@@ -544,14 +544,14 @@ function evaluate_operation(editor, op::InvokeActionOperation)
     return callback(editor)
 end
 
-# replaces ProjecturedPlatform.WidgetModule.OpenContextMenuOperation(layers, source, point) hash 0000000000000000
+# replaces ProjecturedPlatform.WidgetModule.OpenContextMenuOperation(layers, source, point) hash 0b72828a142c77be
 # Giulia selects no method by the types in a tuple that only the run knows. So the text names the type of each argument.
 function OpenContextMenuOperation(layers, source, point)
     return OpenContextMenuOperation(layers::Vector{Tuple{String,Document,Int}}, source::Reference, point::Union{Nothing,Tuple{Int,Int}},
                                     nothing, false)
 end
 
-# replaces ProjecturedPlatform.WidgetModule._cut_choice_note(text::AbstractString) hash 0000000000000000
+# replaces ProjecturedPlatform.WidgetModule._cut_choice_note(text::AbstractString) hash 520f901f02411d38
 # Giulia has no `Regex`. The first sentence ends at the first space after a point.
 function _cut_choice_note(text::AbstractString)
     words = String(text)
@@ -572,7 +572,7 @@ function _cut_choice_note(text::AbstractString)
     return string(String(first(sentence, 59)), "…")
 end
 
-# replaces ProjecturedPlatform.FileSystemModule._read_folder_listing(path::String) hash 0000000000000000
+# replaces ProjecturedPlatform.FileSystemModule._read_folder_listing(path::String) hash 7bfc31b8d15f9820
 # Giulia has no `_readdirx`. This is the way of the same function for a Julia that has none.
 function _read_folder_listing(path::String)::Any
     entries = @NamedTuple{name::String,is_folder::Bool}[]
@@ -588,14 +588,14 @@ function _read_folder_listing(path::String)::Any
     return listing
 end
 
-# replaces ProjecturedPlatform.ApplicationModule.DrawnText hash 0000000000000000
+# replaces ProjecturedPlatform.ApplicationModule.DrawnText hash be8201d9a85a6f89
 # Giulia has no `Regex`. So a step finds a whole text only.
 struct DrawnText
     text::String
     pick::Symbol
 end
 
-# replaces ProjecturedPlatform.ApplicationModule.DrawnText(text::Union{AbstractString, Regex}; pick::Symbol = :first) hash 0000000000000000
+# replaces ProjecturedPlatform.ApplicationModule.DrawnText(text::Union{AbstractString, Regex}; pick::Symbol = :first) hash 88b6edda856b6ed2
 # Giulia has no `Regex`. So a step finds a whole text only.
 function DrawnText(text::AbstractString; pick::Symbol = :first)
     if !(pick in (:first, :leftmost, :topmost))
@@ -623,7 +623,7 @@ function is_plain_key(text::String)::Bool
     return !is_first
 end
 
-# replaces ProjecturedPlatform.ApplicationModule._find_target_place(editor, target::DrawnText) hash 0000000000000000
+# replaces ProjecturedPlatform.ApplicationModule._find_target_place(editor, target::DrawnText) hash db2e07dc71bb362f
 # Giulia compares no two tuples. So a loop finds the place that `target.pick` names.
 function _find_target_place(editor, target::DrawnText)::Union{Nothing,Tuple{Any,Int,Int}}
     windows = collect(get_iomap_output(editor.iomap).windows)
@@ -648,7 +648,7 @@ function _find_target_place(editor, target::DrawnText)::Union{Nothing,Tuple{Any,
     return nothing
 end
 
-# replaces ProjecturedPlatform.ApplicationModule._collect_drawn_text_places!(places::Vector{Tuple{Int, Int}}, node, text::Union{String, Regex}, x0::Int, y0::Int) hash 0000000000000000
+# replaces ProjecturedPlatform.ApplicationModule._collect_drawn_text_places!(places::Vector{Tuple{Int, Int}}, node, text::Union{String, Regex}, x0::Int, y0::Int) hash e416279827dac907
 # Giulia has no `Regex`. So a step finds a whole text only.
 function _collect_drawn_text_places!(places::Vector{Tuple{Int,Int}}, node, text::String, x0::Int,
                                      y0::Int)::Vector{Tuple{Int,Int}}
@@ -675,7 +675,7 @@ function _collect_drawn_text_places!(places::Vector{Tuple{Int,Int}}, node, text:
     return places
 end
 
-# replaces ProjecturedJSON.JsonModule._format_json_path(documents) hash 0000000000000000
+# replaces ProjecturedJSON.JsonModule._format_json_path(documents) hash 2b770c295af5f525
 # Giulia has no `Regex`. `is_plain_key` looks at the signs of a key.
 function _format_json_path(documents)::String
     text = ""
@@ -714,7 +714,7 @@ function _format_json_path(documents)::String
     return text
 end
 
-# replaces ProjecturedKernel.CellModule.UntrackedCell hash 0000000000000000
+# replaces ProjecturedKernel.CellModule.UntrackedCell hash 0f6134c3893cdeeb
 # Giulia has no test of a value against the open type `NamedTuple` when the type comes as a parameter. A value for such a cell always is a tuple with names.
 struct UntrackedCell{T} <: AbstractCell{T}
     computation::Function
@@ -736,5 +736,78 @@ struct UntrackedCell{T} <: AbstractCell{T}
             return new{T}(_UntrackedValue(value))
         end
         return new{T}(_UntrackedValue(T[value][1]))
+    end
+end
+
+# replaces ProjecturedPlatform.PaneModule._visit_groups_after(visit, tree::PaneTree, swaps; subs = _NO_SUBSTITUTIONS) hash df30de8118a5cfd2
+# Giulia takes no elements of an `ImmutableList` with `...`. The two lists of pairs come from a loop.
+function _visit_groups_after(visit, tree::PaneTree, swaps; subs = _NO_SUBSTITUTIONS())
+    lists = Pair{Any,Any}[]
+    for swap in swaps
+        push!(lists, Pair{Any,Any}(first(swap), last(swap)))
+    end
+    nodes = Pair{Any,Any}[]
+    for sub in subs
+        push!(nodes, Pair{Any,Any}(first(sub), last(sub)))
+    end
+    root = _take_after!(lists, tree, tree.root)
+    return _visit_groups_after!(visit, root, Any[(tree, FieldReferenceStep("root"))], lists, nodes)
+end
+
+# replaces ProjecturedPlatform.PaneModule._make_kept_view_operation(tree::PaneTree, swaps; subs = _NO_SUBSTITUTIONS) hash fae11369148e1d89
+# TEMPORARY until the converter writes `findfirst` for a list of the program. Only a `Vector` has `findfirst` in Giulia, so `collect` makes one of the tabs.
+function _make_kept_view_operation(tree::PaneTree, swaps; subs = _NO_SUBSTITUTIONS())
+    focused = _focused_tab(tree)
+    shown = _shown_tabs(tree)
+    if focused === nothing
+        focus_path = nothing
+    else
+        focus_path = get_pane_path(tree, focused)
+    end
+    live = get_selection(tree)
+    if focus_path === nothing || live === nothing
+        inside = nothing
+    else
+        inside = _find_path_after(strip_reference_types(live), strip_reference_types(focus_path))
+    end
+    operations = Any[]
+    focus = nothing
+    _visit_groups_after(tree, swaps; subs) do group, pairs, tabs
+        if focused === nothing
+            index = nothing
+        else
+            index = findfirst(tab -> tab === focused, collect(tabs))
+        end
+        if index !== nothing
+            moved = _reference_from(vcat(pairs,
+                                         Any[(group, FieldReferenceStep("tabs")),
+                                             (tabs, ElementReferenceStep(index))]), focused)
+            if !_has_same_steps(moved, focus_path)
+                if inside isa ConcreteReference
+                    temporary_1 = concat_references(moved, copy_reference(inside))
+                else
+                    temporary_1 = moved
+                end
+                focus = ReplaceSelectionOperation(temporary_1)
+            end
+        else
+            index = findfirst(tab -> any(other -> other === tab, shown), collect(tabs))
+        end
+        if index === nothing || index == get_pane_shown_tab_index(group)
+            return nothing
+        end
+        push!(operations,
+              _make_dormant_selection_write(tree, group,
+                                            extend_reference(EmptyReference(), FieldReferenceStep("tabs"), ElementReferenceStep(index));
+                                            node_path = _reference_from(pairs, group)))
+        return operations
+    end
+    if !(focus === nothing)
+        push!(operations, focus)
+    end
+    if isempty(operations)
+        return nothing
+    else
+        return CompoundOperation(operations)
     end
 end
