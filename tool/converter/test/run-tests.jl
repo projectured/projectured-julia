@@ -580,6 +580,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test length(calling) > 1 && write_other_forms!(program, collect(eachindex(program.definitions)), Set(calling[1]), errors) == Set(calling)
             @test all(index -> occursin(")::Bool\n", program.definitions[index].text), calling)
         end
+        # A macro can write the function of such a call with its module.
+        convert_crowd(form) = convert_definition(program.names, Definition(:method, SampleProgram, "", 1, form, form, nothing))
+        @test calls_own_function(convert_crowd(:(Base.length(crowd::Crowd) = Base.length(Base.getproperty(crowd, :members)))))
+        @test !calls_own_function(convert_crowd(:(Base.length(crowd::Crowd) = Base.lastindex(Base.getproperty(crowd, :members)))))
         # A definition with an error waits for the next answer when it needs the changed method through a method without an error. The others go away.
         mktempdir() do folder
             program = convert_program(SAMPLE_RULES, LIBRARY, "forms")
