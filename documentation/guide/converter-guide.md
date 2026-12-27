@@ -142,6 +142,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `Dict(pairs...)` | `Dict(pairs)`, when the library of Giulia has a method for a tuple of pairs. |
 | `T[items; item]` | An empty list, and a call of `append_part!` for each part. |
 | `vcat(a, b, c, d, e)`, and a `vcat` that the checker of Giulia refuses | `join_two_lists(join_two_lists(a, b), c)` and so on, a support function. The list has the common type of the values of both lists, also for two types of pairs. |
+| `vcat(lists...)`, when the checker of Giulia refuses it | `join_all_lists(Any[lists...])`, a support function that joins two lists at a time. |
 | `[items..., item]`, where `items` is a list of the program such as `ImmutableList` | `[collect(items)..., item]`, only after Giulia refused the method. |
 | `[a; b; c]` | `join_parts(Any[a, b, c])`, a support function. The list has the type of the first part, and a part of another type ends the run with an error. |
 | `Set(item.name for item in items)` | A loop that fills a list, and `Set(list)`. |
@@ -163,6 +164,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `f.(items)`, `a .- b` and `max.(0, a)` | `broadcast_values(f, items)`, a support function for one value or two values. Each of them is a tuple, a list, a `Ref` or a plain value. Another value ends the run with an `ArgumentError`. |
 | `==(value)`, `!=(value)`, `<(value)` and `in(items)` as a function | `item -> item == fixed`, where `fixed` holds the value from the time of the call. |
 | `Tuple(items)` | `(items...,)` |
+| `eachindex(items)` for a tuple, such as the argument `items...` | `list_tuple_places(items)`, a support function, after the message of Giulia. |
 | `Base.tail(values)` and `Base.setindex(values, value, place)` | The support functions `get_rest_values(values)` and `replace_value(values, value, place)`. |
 | `a, b = (Ref(0) for _ in 1:2)` | `a, b = (Ref(0), Ref(0))`, when the rule does not use its variable and the counts are equal. |
 | `minimum(f(item) for item in items)` | `minimum(item -> f(item), items)`, when the library has this method. |
@@ -193,6 +195,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `parse(Int, text; base = 16)`, and the same for `tryparse` | `parse_in_base(Int, text, 16)` and `tryparse_in_base(Int, text, 16)` of the support functions. |
 | `length(text, first, last)` | `count_characters(text, first, last)` of the support functions. |
 | `Notes(Dict{Int,Int}(), String[])`, where the fields have the types `Dict{Int,Any}` and `Vector{Any}` | `Notes(Dict{Int,Any}(), Any[])`. The constructor of Julia converts an empty value, and that of Giulia does not. |
+| a struct without an own constructor, and with a field such as `Vector{Pair{Symbol,Any}}` | The struct has one more constructor, which takes each `AbstractVector` for such a field and calls `convert_value`. The constructor of Julia converts a list of another type, and that of Giulia does not. A list with the type of the field stays the same object. |
 | `invoke(area, Tuple{Shape}, box; scale)`, with keywords | `invoke(area, Tuple{Shape}, box; scale = scale)` |
 | a control character in a text, such as `"\e[2K"` | The sign with its number, `"\x1b[2K"`. A text with the character 0 is a call, such as `string("end", Char(0))`. |
 | `f(box, ::Int = 0) = …`, a default value of an argument without a name | `f(box, unused::Int = 0)` |
@@ -254,7 +257,11 @@ no use can see a difference:
 
 - The inference of Julia proves that the computation has no effect, and that it always gives the same
   value.
-- A second computation in Julia gives a value that `===` can not tell from the first one.
+- A second computation in Julia gives a value with the same content. Two closures have the same content when they have the
+  same code and captured the same values.
+
+A constant such as `const NO_PART = gensym(:no_part)` has a symbol that no other code has. Its function gives the symbol
+`Symbol("##NO_PART##ScreenModule")`, because the number in the name of `gensym` changes with each load of the packages.
 
 When another run can give another value, but the value itself is a plain one, the constant has the value of this load
 of the packages. Examples are a preference, a variable of the environment and a path that starts at `@__DIR__`. So the text
@@ -263,8 +270,7 @@ of such a program belongs to the machine that converted it.
 A table that never changes is also a value that Julia can not prove to be the same. So the rules of a program name such
 types in the field `fixed_types`: no code of the program changes a value of these types after its constructor. For a
 constant of such a type, the converter computes the value a second time, and both must have the same content. The
-function then makes a new table at each use, which costs time. Two closures have the same content when they have the same
-code and captured the same values.
+function then makes a new table at each use, which costs time.
 
 A change of such a table has no effect in Giulia, because the next use makes a new table. So the converter refuses a definition
 that changes one, for example with `push!(TABLE, item)`, `filter!(test, TABLE)`, `TABLE[1] = item` or `TABLE[1].name = "a"`. The reason
@@ -539,7 +545,8 @@ the list does not have, the test stops with this name. Then write the list again
 Such a part is a program for a run, and not for a count. So a method that Giulia refuses also gets a body that only stops
 with its name, and so does a function that has no method in the part. An error of another method can be the reason of such an
 answer. So after the last question, each refused method gets its own body one more time, and only a second refusal counts. A call
-of a function without a method throws a `MethodError` in Julia, and Giulia refuses the caller before the run.
+of a function without a method throws a `MethodError` in Julia, and Giulia refuses the caller before the run. When Giulia refuses the text of the stop too,
+each default value of the method stops with the same error. After the last answer, the methods and all definitions that stayed out get their own text one more time.
 
 A test function of Julia becomes one test of Giulia or more:
 

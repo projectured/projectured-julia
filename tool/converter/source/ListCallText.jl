@@ -71,8 +71,11 @@ one fixed value, the values of a rule at the end or the start of a list, and `un
 function write_list_call!(c::Conversion, value, arguments)
     based = write_based_number!(c, value, arguments)
     based === nothing || return based
+    value === vcat && :joined_pairs in c.forms && any(argument -> get_head(argument) === :..., arguments) && has_support(c, "join_all_lists") &&
+        return write_value!(c, Expr(:support, "join_all_lists", Expr(:ref, :Any, arguments...)))
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
     value === length && length(arguments) == 3 && has_support(c, "count_characters") && return write_value!(c, Expr(:support, "count_characters", arguments...))
+    value === eachindex && length(arguments) == 1 && :tuple_places in c.forms && has_support(c, "list_tuple_places") && return write_value!(c, Expr(:support, "list_tuple_places", arguments[1]))
     # Two lists at a time, so each step knows its types. Giulia has a `vcat` for up to four lists.
     value === vcat && (length(arguments) > 4 || :joined_pairs in c.forms && length(arguments) > 1) && has_support(c, "join_two_lists") &&
         return write_value!(c, foldl((joined, part) -> Expr(:support, "join_two_lists", joined, part), arguments))

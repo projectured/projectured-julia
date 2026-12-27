@@ -161,8 +161,11 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
     if !isempty(stored)
         kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), sort!(union(kept, stored)), trial; keeps_refused = false, stops)
     end
-    if !isempty(restore_stopped_methods!(answer, program, written))
-        kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), kept, trial; keeps_refused = false, stops)
+    # The first answers can also leave out a definition, such as a test, because of another one that has its own text again.
+    restored = restore_stopped_methods!(answer, program, written)
+    if stops && !(isempty(restored) && issubset(accepted, kept))
+        every = sort!(union(accepted, stored))
+        kept, stand_ins = judge_definitions!(answer, program, every, every, trial; keeps_refused = false, stops)
     end
     append!(answer.kept, kept)
     merge!(verdicts, answer.stopping_methods)
@@ -292,12 +295,13 @@ so each such variable has forms of its own, and so has each tuple that does not 
 Such a variable gets one of its own in each branch when the code permits it, because its type stays
 exact then. Else, or when the message comes again, it gets an open type. The forms of `NAMED_FORMS`
 have the name of a variable, a part, an argument or a function too. A constant has only the form with
-an exact value.
+an exact value and those of `CONSTANT_KINDS`. A method that only stops has no other body, so only its signature gets the form.
 """
 function write_other_form!(program::ConvertedProgram, index::Int, message::String)
     old = program.definitions[index]
     is_constant = old.definition.kind === :constant
-    form = !is_constant ? get(ANSWER_FORMS, find_message_kind(message), :none) : find_message_kind(message) === :open_result ? EXACT_VALUE : :none
+    kind = find_message_kind(message)
+    form = !is_constant || kind in CONSTANT_KINDS ? get(ANSWER_FORMS, kind, :none) : kind === :open_result ? EXACT_VALUE : :none
     variable = form === :open_start ? match(r"^(\S+) is .+, .+ gives ", message) : nothing
     named = haskey(NAMED_FORMS, form) ? match(NAMED_FORMS[form][1], message) : nothing
     item = match(TUPLE_ITEM_MESSAGE, message)
@@ -306,8 +310,9 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
         named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
     for forms in choices
         issubset(forms, old.forms) && continue
-        new = convert_definition(program.names, old.definition, union(old.forms, forms))
-        is_accepted(new) && new.text != old.text || continue
+        new = STOPPING_BODY in old.forms ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., forms...]) :
+            convert_definition(program.names, old.definition, union(old.forms, forms))
+        new !== nothing && is_accepted(new) && new.text != old.text || continue
         program.definitions[index] = new
         return true
     end

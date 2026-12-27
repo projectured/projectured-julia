@@ -7,6 +7,11 @@ function open_value(value)::Any
     return value
 end
 
+# A default value that only stops.
+function stop_call(text::String)::Any
+    error(text)
+end
+
 # The two sides of a pair.
 function first(pair::Pair{A, B})::A where {A, B}
     return pair.first
@@ -28,6 +33,11 @@ end
 # function. The element of a list with a type gets this type, as `convert` gives it.
 function convert_value(type::Type{T}, value)::T where {T}
     return T[value][1]
+end
+
+# Giulia does not convert a pair in a list.
+function convert_value(type::Type{Pair{A,B}}, value::Pair)::Pair{A,B} where {A, B}
+    return Pair{A,B}(value.first, value.second)
 end
 
 # A list becomes a vector, and each item gets the type of its items. A vector of this type stays the same object.

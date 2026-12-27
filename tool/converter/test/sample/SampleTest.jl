@@ -474,6 +474,16 @@ function test_forms()
     end
     @testset "a type, keywords, a place and a rule as one value" begin
         @test SampleProgram.make_first_note("a") === SampleProgram.Note("a", 1)
+        marks = Pair{Symbol, Any}[:a => 1, :hidden => 2]; other_marks = Any[[:b => 2, :c => 3]]
+        @test SampleProgram.make_mark_table(marks).marks === marks
+        table = SampleProgram.make_mark_table(other_marks[1])
+        @test table.marks isa Vector{Pair{Symbol, Any}} && length(table.marks) == 2 && table.marks[2].second === 3
+        @test SampleProgram.count_shown_marks(SampleProgram.make_mark_table(marks)) == 1 && SampleProgram.count_shown_marks(table) == 2
+        joined = SampleProgram.join_mark_lists(Any[marks, other_marks[1], marks])
+        @test joined isa Vector{Pair{Symbol, Any}} && length(joined) == 6 && joined[4].second === 3
+        @test SampleProgram.sum_item_places(:a, 1, "b") == (6, [1, 2, 3]) && SampleProgram.sum_item_places() == (0, Int[])
+        @test SampleProgram.get_mark_size("abc"; color = :red) == 3 && SampleProgram.get_mark_size("abc"; size = 1, color = :red) == 1
+        @test SampleProgram.is_run_name(SampleProgram.RUN_NAME) && !SampleProgram.is_run_name(:run)
         @test SampleProgram.change_record(SampleProgram.Note("a", 2), value -> value isa Int ? value + 1 : value) === SampleProgram.Note("a", 3)
         @test SampleProgram.write_options(size = 3, name = "a") == "sized size=3;name=a;" && SampleProgram.write_options() == ""
         @test occursin("SampleForms.jl:", SampleProgram.write_place())

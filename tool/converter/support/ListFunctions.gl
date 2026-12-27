@@ -330,6 +330,18 @@ function join_two_lists(first::Vector{Pair{A,Any}}, rest::Vector{Pair{A,Any}})::
     return append!(copy(first), rest)
 end
 
+# `vcat(lists...)`
+function join_all_lists(lists::Vector{Any})::Any
+    if isempty(lists)
+        return Any[]
+    end
+    joined = open_value(copy(lists[1]))
+    for place in 2:length(lists)
+        joined = join_two_lists(joined, lists[place])
+    end
+    return joined
+end
+
 function append_open_pairs!(items::Vector{Pair{A,Any}}, pairs::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
     for pair in pairs
         push!(items, Pair{A,Any}(pair.first, pair.second))
@@ -389,9 +401,13 @@ function isempty(items::NamedTuple)::Bool
     return length(items) == 0
 end
 
-# The places of a tuple, such as the arguments `steps...` of a function.
-function Base.eachindex(items::Tuple)::OneTo{Int}
+# `eachindex(items)` for a tuple, such as the arguments `steps...` of a function. Giulia has it only for a list.
+function list_tuple_places(items::Tuple)::OneTo{Int}
     return OneTo(length(items))
+end
+
+function list_tuple_places(items)::Any
+    return eachindex(items)
 end
 
 # `Iterators.flatten(lists)` and `Iterators.take(items, count)`. In Julia, both find a value when the loop asks for it.
@@ -548,7 +564,7 @@ function remove_named_values(values::NamedTuple, others::NamedTuple)::Any
     for name in keys(values)
         if !(name in keys(others))
             push!(names, name)
-            push!(parts, getproperty(values, name))
+            push!(parts, getproperty(values, name::Symbol))
         end
     end
     kept = (names...,)

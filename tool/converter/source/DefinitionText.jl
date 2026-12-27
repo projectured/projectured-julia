@@ -645,7 +645,9 @@ function write_signature!(c::Conversion, arguments)
     least, most = 0, 0
     for argument in arguments
         if get_head(argument) === :parameters
-            foreach(keyword -> push!(named, write_argument!(c, keyword)), argument.args)
+            # Giulia has `::Any...` only for the values before the keywords.
+            has_no_name(keyword) = get_head(keyword) === :... && is_unused_name(keyword.args[1])
+            foreach(keyword -> push!(named, has_no_name(keyword) ? string(make_temporary!(c), "...") : write_argument!(c, keyword)), argument.args)
         else
             texts, lines = write_argument_parts!(c, (argument,))
             append!(positional, texts)
@@ -730,11 +732,35 @@ function write_struct!(c::Conversion, form::Expr, thing)
         field isa LineNumberNode || field isa String ? nothing :
         get_head(field) === :function || is_short_method(field) ? (push!(inner, field); nothing) : write_field!(c, field)
     foreach(collect_field, form.args[3].args)
+    converting = isempty(inner) ? make_list_constructor(c, thing) : nothing
+    converting === nothing || push!(inner, converting)
     for method in inner
         write_method!(c, method, thing)
     end
     c.depth -= 1
     write_line!(c, "end")
+end
+
+"""
+The constructor that converts the lists of the struct `thing`, or `nothing`. Julia gives a struct without an own constructor one that converts
+each value to the type of its field, and Giulia does not. For a field such as `Vector{Pair{Symbol,Any}}`, many callers give a list
+of another type. So this constructor takes each list, and converts it as Julia does. A list with the type of the field stays the same object.
+"""
+function make_list_constructor(c::Conversion, thing)
+    type = thing === nothing ? nothing : find_meaning(c.names, thing...).value
+    type isa DataType && has_support(c, "convert_value") || return nothing
+    is_open(item) = item isa Type && (!isconcretetype(item) || any(is_open, item.parameters))
+    is_open_list(field) = field isa DataType && field <: Vector && is_open(eltype(field))
+    fields = Any[fieldtypes(type)...]; taken = Any[is_open_list(field) ? AbstractVector : field for field in fields]
+    get_types(method) = Any[Base.unwrap_unionall(method.sig).parameters[2:end]...]
+    makes_value(method) = any(line -> has_part(part -> get_head(part) === :new, line), Base.uncompressed_ast(method).code)
+    methods_of_type = collect(Base.invokelatest(methods, type))
+    any(is_open_list, fields) && any(method -> all(==(Any), get_types(method)) && makes_value(method), methods_of_type) || return nothing
+    any(method -> get_types(method) == taken, methods_of_type) && return nothing
+    names = [Symbol("value_", place) for place in eachindex(fields)]
+    values = Any[is_open_list(field) ? Expr(:support, "convert_value", field, name) : name for (name, field) in zip(names, fields)]
+    call = Expr(:call, thing[2], map((name, field) -> Expr(:(::), name, field), names, taken)...)
+    return Expr(:function, Expr(:(::), call, type), Expr(:block, Expr(:return, Expr(:call, GlobalRef(thing...), values...))))
 end
 
 function write_field!(c::Conversion, field)
@@ -759,6 +785,7 @@ function write_constant!(c::Conversion, form::Expr, thing)
     value = find_constant_value(form)
     if thing in c.names.computed_constants
         value = STORED_VALUE in c.forms ? make_value_code(find_meaning(c.names, thing...).value) : value
+        makes_unique_symbol(value, find_meaning(c.names, thing...).value) && (value = QuoteNode(make_unique_symbol(thing)))
         value === nothing && add_reason!(c, :computed_constant)
         value = add_start_read(c.names, thing, value)
         # The code can call a function whose result has an open type in Giulia. The value has an exact type, so the result gets it.
