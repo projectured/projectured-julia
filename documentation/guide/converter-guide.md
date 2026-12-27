@@ -227,6 +227,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | a struct without an own constructor, and with a field such as `Vector{Pair{Symbol,Any}}` | The struct has one more constructor, which takes each `AbstractVector` for such a field and calls `convert_value`. The constructor of Julia converts a list of another type, and that of Giulia does not. A list with the type of the field stays the same object. |
 | `invoke(area, Tuple{Shape}, box; scale)`, with keywords | `invoke(area, Tuple{Shape}, box; scale = scale)` |
 | a control character in a text, such as `"\e[2K"` | The sign with its number, `"\x1b[2K"`. A text with the character 0 is a call, such as `string("end", Char(0))`. |
+| a byte that is no character, such as `'\x80'` and `"a\xffb"` | The same sign with the number of the byte. Giulia takes one such byte in a character, and each count of them in a text. |
 | `f(box, ::Int = 0) = …`, a default value of an argument without a name | `f(box, unused::Int = 0)` |
 | `a ∉ items`, and `in(items)` as a function | `!(a in items)`, and `item -> item in items` |
 | `sort(items; alg = MergeSort)`, and the same for `sort!` and `sortperm` | The call without `alg`. The sort of Giulia always keeps the places of two equal items, as `MergeSort` does. |

@@ -2109,6 +2109,9 @@ end
 count_marks_in(text::AbstractString) = (count(_ -> true, eachmatch(r"[.!?]", text)), occursin(r"\$|\"", text))
 make_turned_words() = s"\2 \1"
 
+"A character and a text with a byte that is no character."
+list_loose_bytes() = ('\x80', "a\xffb")
+
 "Functions that a program calls with the name of their module."
 join_other_words(words::Vector{String}) = join([word for word in Iterators.drop(words, 1)], " ")
 find_free_number(numbers::Vector{Int}) = (for number in Iterators.countfrom(2); number in numbers || return number; end)

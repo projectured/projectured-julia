@@ -647,6 +647,7 @@ function test_forms()
         @test SampleProgram.list_word_pair("near far away") == ["near", "far"] && SampleProgram.list_word_pair("near far") isa Vector{String}
         @test_throws MethodError SampleProgram.list_word_pair("near")
         @test SampleProgram.count_marks_in("One. Two! Three?") == (3, false) && SampleProgram.count_marks_in("5 \$") == (0, true) && SampleProgram.count_marks_in("a \"b\"") == (0, true)
+        @test ((letter, text) = SampleProgram.list_loose_bytes(); !isvalid(letter) && codeunits(string(letter)) == UInt8[0x80] && codeunits(text) == UInt8[0x61, 0xff, 0x62])
     end
     @testset "functions with the name of their module" begin
         @test SampleProgram.join_other_words(["near", "far", "nearest"]) == "far nearest" && SampleProgram.find_free_number([2, 3, 5]) == 4
