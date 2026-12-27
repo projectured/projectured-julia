@@ -2148,6 +2148,45 @@ converter leaves its own ones out. The next move of the commit brings the rule f
 
 The job needed 40 minutes on one core beside other work, and 8.9 GB at most.
 
+### The third count
+
+**The whole editor with Giulia 80c05cd08** (2026-12-27, the rules of the converter up to ef8401e9d, seven rounds, each in a new store). The last round changed no form. In this way of the count, a definition with an error stays in the program with its error.
+
+| | Second count | Third count |
+|---|---:|---:|
+| Definitions that Giulia gets | 36,618 | 36,668 |
+| Definitions with no text | 1,390 | 1,340 |
+| Definitions with an error of Giulia | 928 | 849 |
+| Both together, each one time | 2,318 | 2,189 |
+| Methods that can run when one method is enough for a call that selects at run time | 28,349 | 29,061 |
+| Definitions that can run by the strict rule of Giulia | 14,108 | 14,133 |
+
+Both columns count the methods, the structs and the constants in the same way. The table of the second count has 7 definitions fewer in its second row, and 11 fewer in its fourth.
+
+- **The largest gain comes from one form**: a tuple with a name that only the run knows (`computed-names`). It was the first cause of the second count, and no definition has it now.
+- **137 definitions are better, and 9 are worse.** Five of the 9 are methods of `MarkdownParagraph` (`length`, `lastindex`, `eachindex`, `push!`, `pop!`), and one is `getindex` of `_DeletedValueVector`: "calls itself and has no written result type".
+  The macro `@forward_protocol` writes the function as `Base.length`, and the rule for such a circle did not see this form. The rule sees it since 01e8506a2, which came after this count.
+  The other three are `_make_language_server_message`, `_read_mermaid_bracket_text` and `_parse_mermaid_link!`.
+- **Two of these circles are the main reason for the strict number.** `length(MarkdownParagraph)` stands at the end of 4,493 ways that Giulia names, and `getindex(_DeletedValueVector, Int)` at the end of 3,386. The next definition stops 351. The error of `isless` is gone.
+- **Of the eleven definitions that got a new error in the second count, the six methods of `MarkdownTableRow` can run now.** The other five still only stop. Four of them call a function without a text, and `get_task_output` calls `last(list, count::Integer)`.
+
+**The next causes in the order**, each with the methods that it frees at its place:
+
+| | Cause | Next | Definitions |
+|---:|---|---:|---:|
+| 1 | code of Julia as a value | 293 | 299 |
+| 2 | programs of the system, their streams and the environment | 223 | 143 |
+| 3 | regular expressions | 166 | 143 |
+| 4 | questions about the modules, the methods and the memory of the program that runs | 131 | 171 |
+| 5 | a constant with a computed value | 130 | 52 |
+| 6 | functions for lists | 129 | 121 |
+| 7 | a type that only the run knows, as a value or in braces | 168 | 79 |
+| 8 | the type `Union{}` | 178 | 31 |
+| 9 | matrices and own types of arrays | 146 | 48 |
+| 10 | a list from a rule whose element type the converter does not know | 227 | 62 |
+| 11 | functions for numbers | 243 | 44 |
+| 12 | functions for texts | 151 | 69 |
+
 ### The families of methods that stop the editor by the strict rule
 
 **The definitions that the strict rule stops hang on a few families of methods, and not on single ones.** A trial repaired them one after the other in a copy of the store of the second count. Giulia names for a definition only the first error that stops it,
