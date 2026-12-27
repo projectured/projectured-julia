@@ -91,7 +91,6 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
     :tuple_in_field => ReasonRow("a tuple with parts of an open type in a field", "the converter"),
     :present_value => ReasonRow("a function of the language with a value that can be `nothing`", "the converter"),
-    :places_as_index => ReasonRow("a list of places as an index", "the converter"),
     :empty_function => ReasonRow("a call of a function without a method", "the converter"),
     :open_wait => ReasonRow("`wait` for a value with an open type", "the converter"),
     :open_type_value => ReasonRow("a question about a type that only the run knows", "the converter"),
@@ -167,9 +166,6 @@ const EMPTY_FUNCTION_MESSAGE = r"^(?|there is no (\S+)\(.+\); \S+ exists as \S+\
 "The message about a method of a function such as `hash`, whose values have one type, with this type."
 const RESULT_MESSAGE = r"^a method of `\S+` gives an? (\S+), .+ gives Any$"
 
-"The message about a list of places as an index, with the text of the index."
-const PLACES_MESSAGE = r"^an index needs Int, (.+) gives Vector\{Int\}$"
-
 """
 The message about a part of a text at a place that takes only a `String`, with the place and with the value. The value is the
 name of a variable, the name of the function that a call calls, or `the value`. A group that a pattern found is a part of the text or `nothing`.
@@ -190,7 +186,6 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     TEXT_PART_MESSAGE => :text_part,
     PRESENT_MESSAGE => :present_value,
     TYPE_VALUE_MESSAGE => :open_type_value,
-    PLACES_MESSAGE => :places_as_index,
     r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
@@ -251,7 +246,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples, :tuple_in_field => :tuple_in_field,
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
-    :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :places_as_index => :places_as_index, :empty_function => :empty_function, :known_result => :known_result,
+    :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :empty_function => :empty_function, :known_result => :known_result,
     :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
     :converted_value => :converted_parts)
 
@@ -267,9 +262,6 @@ The form in which the value with the name `value` becomes a `String` at the plac
 the name of a function or of a variable, `this array`, `the element`, `a field` or `the result`.
 """
 make_text_form(value, place) = Symbol("a `String` of ", value, " for ", place)
-
-"The form in which an index with the text `places` is a list of places."
-make_places_form(places) = Symbol("a list of places in ", places)
 
 "The form in which a test of the type `type` stands around each result of the method."
 make_result_form(type) = Symbol("each result is ", type)
@@ -319,7 +311,7 @@ const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
     :open_part => (OPEN_PART_MESSAGE, found -> make_part_form(found[1])), :default_value => (DEFAULT_MESSAGE, found -> make_default_form(found[1])),
     :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])),
     :type_value => (TYPE_VALUE_MESSAGE, found -> make_present_form("Type", found[1])),
-    :places_as_index => (PLACES_MESSAGE, found -> make_places_form(found[1])), :empty_function => (EMPTY_FUNCTION_MESSAGE, found -> make_empty_function_form(found[1])),
+    :empty_function => (EMPTY_FUNCTION_MESSAGE, found -> make_empty_function_form(found[1])),
     :known_result => (RESULT_MESSAGE, found -> make_result_form(found[1])), :tuple_in_field => (FIELD_TUPLE_MESSAGE, found -> make_field_form(found[1], found[2])))
 
 "The form in which a tuple for the field `name` has the type `type` of the field."

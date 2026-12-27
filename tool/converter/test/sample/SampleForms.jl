@@ -2119,6 +2119,7 @@ count_groups(items::Vector{Int}, size::Int) = [sum(group) for group in Iterators
 write_raw_word(word::String) = sprint(Base.escape_raw_string, word)
 multiply_safely(a::Int, b::Int) = Base.mul_with_overflow(a, b)
 encode_bytes(bytes::Vector{UInt8}) = base64encode(bytes)
+has_program(name::String) = Sys.which(name) !== nothing
 
 "Julia knows that each value of these rules is a text. The first rule has a condition."
 join_long_names(names::Vector{String}, least::Int) = string(join((name for name in names if length(name) >= least), "+"), " ", join((string(name, "!") for name in names), ", "))

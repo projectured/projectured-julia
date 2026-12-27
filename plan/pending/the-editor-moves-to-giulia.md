@@ -2464,6 +2464,18 @@ count of the platform. The coordinator agreed to this order on 2026-12-27.
   `.pred` files uses it. The support function for `UInt64` now also reads the numbers above `typemax(Int)`, as Julia does.
 - [x] **A byte that is no character**, such as `'\x80'`. The new tests of the marker parser have one, and the converter stopped with an error.
   Giulia has the same `Char` as Julia, so the converter writes the same sign.
+- [x] **A test that reads the environment or starts another program** has `declares(outside_effect)`, as a test that reaches C or a file. The
+  functions of the library for them call C, and the converter knows them by their names: `ENV`, `getpid`, `homedir`, `which`, `isexecutable`,
+  `withenv`, `run` and `pipeline`. Giulia 4ea9620f4 named them for small tests.
+- [x] **A support function with the name of a helper of the library.** The library got a helper `find_digit`, which reads digits up to `f`. The
+  support function with this name reads the digits of each base, and the converter dropped it. It has another name now, and the converter stops
+  with an error for each such pair with a name that Julia does not have.
+- [x] **`stdout`, `stdin`, `stderr` and `devnull`** are constants of the library now, as `ENV` is. The converter writes the name when the library
+  has it.
+- [ ] **A list of places on the left side**, as in `items[places] = values`. The library reads such an index and does not write one. The support
+  files have one method `Base.setindex!` for it, so the converter needs no form of its own for a list of places any more. A trial text with five
+  tests passes with Giulia b195412a4. The session "WORKING: Giulia ranges and lists" has it on its list of functions for the library.
+- [ ] **`escape_raw_string(io, text)` and `typemax(UInt64)`** are support functions, because the library does not have them. They are on the same list.
 - [ ] **A marker that calls a function**, `_evaluate_splice(project, index, call::_MarkerCall)`. It calls a function with keywords whose names only
   the run knows, and Giulia has no such call. No function of a marker has a keyword, so the call throws a `MethodError` in Julia. The replacement
   throws one too. Giulia did not take the replacement in a run yet.
