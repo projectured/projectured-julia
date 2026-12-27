@@ -264,12 +264,12 @@ make_style_field(::Type{K}, theme, ::Type{T}; name::Symbol) where {K,T} =
     make_style_field(K, theme; name) -> value or UntrackedCell
 
 [`make_style_field`](@ref) of the type of the default value of the field `name`
-of `K`, or of `Any` when that default is `nothing`.
+of `K` ([`get_theme_value_type`](@ref)), or of `Any` when that default is `nothing`.
 """
 function make_style_field(::Type{K}, theme; name::Symbol) where {K}
-    default = get_theme_value(K, name)
-    theme === nothing && return default
-    make_style_field(K, theme, default === nothing ? Any : typeof(default); name)
+    theme === nothing && return get_theme_value(K, name)
+    T = get_theme_value_type(K, name)
+    make_style_field(K, theme, T === Nothing ? Any : T; name)
 end
 
 # The default value `value` of a field of the declared type `T`, in that type.

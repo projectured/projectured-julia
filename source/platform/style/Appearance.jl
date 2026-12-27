@@ -307,6 +307,28 @@ get_theme_value(theme::Theme, name::Symbol) =
 get_theme_value(T::Type{<:Theme}, name::Symbol) =
     scale_theme_value(make_theme_field_default(T, name), T, nothing)
 
+"""
+    get_theme_value_type(T, name) -> Type
+
+The type of [`get_theme_value`](@ref)`(T, name)`, the value of the field `name` of
+the default theme `T`. A builder reads the type of each style that it gives, so a
+role answers the type of what it gives and finds no font and no colour.
+
+# Example
+
+    get_theme_value_type(ColorTheme, :text)      # StyleColor
+"""
+get_theme_value_type(T::Type{<:Theme}, name::Symbol) =
+    _get_scaled_value_type(make_theme_field_default(T, name))
+
+# The type of what `scale_theme_value` gives for the default `value` of a field. A
+# role and a step of a ramp have a type each, so no font and no colour is found for
+# them. For any other value it is the type of the result, which takes no scale here.
+_get_scaled_value_type(value) = typeof(scale_theme_value(value, nothing))
+_get_scaled_value_type(::FontRole) = StyleFont
+_get_scaled_value_type(::TextRole) = StyleText
+_get_scaled_value_type(::Union{PaletteColor, ColorRole}) = StyleColor
+
 # The values of a theme that is not scaled, or of the default theme of a type, by the
 # names of its fields.
 struct _ThemeValues
