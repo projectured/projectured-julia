@@ -1449,6 +1449,17 @@ write_field!(value, name, part) = setproperty!(value, name, part)
 "The order of two tuples whose types are not equal."
 is_rank_after(size, name, other) = (size, name) > other
 
+"A struct with an order of its own, which compares two tuples."
+struct ReleaseMonth
+    year::Int
+    month::Int
+end
+
+Base.isless(a::ReleaseMonth, b::ReleaseMonth) = isless((a.year, a.month), (b.year, b.month))
+
+"Whether the first release comes before the second one."
+is_released_before(one::ReleaseMonth, other::ReleaseMonth) = isless(one, other)
+
 "The count of the new array has an open type."
 function list_open_items(items)
     result = Vector{Any}(undef, length(items))

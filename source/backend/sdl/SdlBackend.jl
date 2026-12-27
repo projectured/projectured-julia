@@ -109,7 +109,7 @@ _start_sdl_video!() = SDL_WasInit(SDL_INIT_VIDEO) != 0 || SDL_Init(SDL_INIT_VIDE
 # the mark that it was painted), the box, the content and the transform of a
 # viewport and the edges that its content was recorded between, relative to the
 # content origin (`nothing` when the edges showed none of it), the keys of the
-# elements that a canvas drew, and the signature of each leaf
+# elements or of the nodes that a canvas drew, and the signature of each leaf
 # (`_compute_leaf_signature`). `scaled_boxes` holds the box of each viewport with a
 # scale as the walk had it, which `_extend_over_scaled_viewports!` reads. `whole`
 # holds the axes on which the last recording found each canvas whole
@@ -2263,10 +2263,14 @@ end
 # to the screen and is painted. A graphic that was painted and now lies past the
 # layout early-stop is not drawn, and its old place is cleared. A graphic that
 # was painted and that its canvas no longer holds is cleared too. The walk finds
-# it by the keys of what the canvas draws, compared with the keys it painted, and
-# not by a stale cell: the size of a canvas reads its elements, so a layout that
-# reads the size before the walk computes a new element list, and the walk finds
-# the list valid.
+# it by the keys of what the canvas draws, compared with the keys it painted.
+#
+# A stale cell alone does not show every change. A layout that reads a size before
+# the walk computes a new element list, a new value of a node or a new text, and
+# the walk finds the cell valid. Only the guard of each canvas around it is still
+# not valid, so the walk enters the canvas and compares there by value: the keys
+# of the elements and of the nodes, the key of the value of a node, and the
+# signature of a leaf (`_has_other_signature`).
 #
 # For each dirty unit the region gets its *new* bounds and its *previous*
 # rendered bounds (cached in `res.dirty_bounds`) so content that moved, shrank or
@@ -2553,10 +2557,25 @@ function _compute_leaf_signature(elem)::Union{UInt,Nothing}
         (is_view_state_field(f) || f === :prev || f === :next) && continue
         c = getfield(elem, f)
         value = c isa AbstractCell ? c[] : c
-        _is_hashed_faithfully(value) || return nothing
-        signature = hash(value, signature)
+        # Most values of a leaf are its place and its size. The branch gives them a
+        # type, so they need no dispatch.
+        if value isa Int32
+            signature = hash(value, signature)
+        else
+            _is_hashed_faithfully(value) || return nothing
+            signature = hash(value, signature)
+        end
     end
     signature
+end
+
+# Whether the leaf `elem`, whose cells are all valid, draws something else than the
+# last paint drew at `key`. A reader before the walk can compute a stale cell, and
+# the cell is then valid with a new value. This read computes nothing. A leaf that
+# was painted with no signature answers false.
+function _has_other_signature(res::SdlWindowResources, elem, key::UInt)::Bool
+    painted = get(res.painted.signatures, key, nothing)
+    painted !== nothing && painted != _compute_leaf_signature(elem)
 end
 
 # True for a value whose hash changes whenever what it holds changes: a plain
@@ -2588,6 +2607,7 @@ function _record_painted_canvas!(res::SdlWindowResources, canvas::GraphicsCanvas
     layout = canvas.layout
     early = _is_early_stop_layout(canvas)
     acc = _DirtyAcc()
+    members = UInt[]
     # A list is whole on no axis: it can be endless.
     whole = 0x00
     if elements isa ListNode
@@ -2596,11 +2616,11 @@ function _record_painted_canvas!(res::SdlWindowResources, canvas::GraphicsCanvas
         _record_whole!(res, key, 0x00)
         early || return _record_bounds!(res, key, nothing, bx, by)
         for node in _collect_drawn_nodes(elements, ox, oy, edges, layout, early)
+            push!(members, _make_placement_key(node, key))
             b = _record_painted_node!(res, node, node.value, key, ox, oy, edges)
             b === nothing || _acc_extend!(acc, b)
         end
     else
-        members = UInt[]
         first = _compute_first_drawn_index(canvas, ox, oy, edges)
         whole = first == 1 ? _ACROSS_BOTH : _ACROSS_BOTH & ~_get_layout_axes(layout)
         for i in first:length(elements)
@@ -2616,8 +2636,8 @@ function _record_painted_canvas!(res::SdlWindowResources, canvas::GraphicsCanvas
             b === nothing || _acc_extend!(acc, b)
             whole &= _compute_whole_axes(res, elem, elem_key, edges, b)
         end
-        res.painted.members[key] = members
     end
+    res.painted.members[key] = members
     _record_whole!(res, key, whole)
     _record_bounds!(res, key, _acc_tuple_or_nothing(acc), bx, by)
 end
@@ -3154,7 +3174,7 @@ function _collect_dirty_elem!(res::SdlWindowResources, elem, key::UInt, ox::Int,
     # A leaf new to the screen, or one with an in-place-mutated (stale) field cell.
     record = () -> _record_painted_element!(res, elem, key, ox, oy, edges)
     _is_painted(res, key) || return _union_unit!(res, walk, key, ox, oy, record)
-    (leaf_dirty || walk.by_value) || return false
+    (leaf_dirty || walk.by_value || _has_other_signature(res, elem, key)) || return false
     # A leaf that draws what it drew, where it drew it, is not painted.
     _defer!(walk, () -> begin
         old = _find_window_bounds(res, key, ox, oy)
@@ -3346,6 +3366,7 @@ function _record_moved_canvas!(res::SdlWindowResources, canvas::GraphicsCanvas, 
             b === nothing || _acc_extend!(acc, b)
         end
         remade |= length(drawn) != length(drawn_before) || any(a !== b for (a, b) in zip(drawn, drawn_before))
+        res.painted.members[key] = UInt[_make_placement_key(node, key) for node in drawn]
         shown = Base.IdSet{ListNode}(drawn)
         for node in drawn_before
             node in shown && continue
@@ -3609,29 +3630,6 @@ function _collect_drawn_nodes(head::ListNode, ox::Int, oy::Int, edges::_ClipEdge
     nodes
 end
 
-# Clear each node from `node` on, along the `link` field, that was painted and
-# that the render no longer reaches. A value that the render does not draw
-# (`_is_drawn_element`) was never painted and is passed. A link that is not valid
-# was not read by the render, so nothing past it was drawn. The nodes were
-# recorded at the content origin `old_origin` of the list. True when a node was
-# cleared.
-function _clear_left_view_nodes!(res::SdlWindowResources, walk::_DirtyWalk, node, list::UInt,
-                                 link::Symbol, ox::Int, oy::Int, edges::_ClipEdges,
-                                 old_origin::NTuple{2,Int})::Bool
-    cleared = false
-    while node !== nothing
-        if _clear_left_view!(res, walk, _make_placement_key(node, list), old_origin...)
-            cleared = true
-        elseif _is_drawn_element(getfield(node, :value)[], ox, oy, edges)
-            break
-        end
-        next = getfield(node, link)
-        is_cell_valid(next) || break
-        node = next[]
-    end
-    cleared
-end
-
 # The value of `node`, and whether that value or the cells of a leaf value are
 # stale. The test comes before a walk reads the place of the node, as a leaf is
 # tested for stale cells before the box of an image reads them.
@@ -3642,31 +3640,21 @@ function _read_dirty_list_node(node::ListNode)
     (elem, stale || (_is_leaf_graphic(elem) && _node_dirty(elem)))
 end
 
-# The dirty walk at `node` of the list at `list`, whose value `elem` it read and
-# found `stale` or not. A node that the render draws joins `visited`. A node that
-# the walk skips, and an image outside the clip, leaves its place when it was
-# painted. True when a place was cleared.
-function _visit_dirty_list_node!(res::SdlWindowResources, walk::_DirtyWalk, visited, node::ListNode,
-                                 list::UInt, elem, stale::Bool, skipped::Bool, ox::Int, oy::Int,
-                                 edges::_ClipEdges, old_origin::NTuple{2,Int})::Bool
-    node_key = _make_placement_key(node, list)
-    if !skipped && _is_drawn_element(elem, ox, oy, edges)
-        push!(visited, (node, node_key, elem, stale))
-        return false
-    end
-    _clear_left_view!(res, walk, node_key, old_origin...)
-end
-
 # Walk a `ListNode`-backed element list the same way `_render_canvas!` does
 # (prev links, then next links, with the layout early-stop), visiting only the
 # nodes the renderer would draw: a node outside the edges on the axis is skipped
 # (`_is_skipped_list_node`), and nothing in it is read. A change confined to one
 # node's value is a per-node dirty unit (one edited line stays tight, with old∪new bounds so a
-# shrinking line clears its tail), and so is a node new to the screen. A spine
+# shrinking line clears its tail), and so is a node new to the screen, and a node
+# whose value is another graphic than the one it painted. A spine
 # change (line inserted/removed), or a `reflow` the caller asks for, reflows
 # everything below it, so the dirty region is extended down to the viewport
-# bottom — which also clears a removed last line's vacated pixels. The nodes that
-# were painted and that the render no longer reaches have their places cleared.
+# bottom — which also clears a removed last line's vacated pixels.
+#
+# The keys of the nodes drawn are compared with the keys that were painted, as
+# for the elements of a vector, and what the list no longer draws is cleared: a
+# node that left the view or the list, and every node of a list that another one
+# replaced. No cell says this when a reader before the walk computed the new list.
 function _collect_listnode_dirty!(res::SdlWindowResources, head::ListNode, key::UInt,
                                   ox::Int, oy::Int, edges::_ClipEdges,
                                   layout::LayoutDirection, early::Bool, walk::_DirtyWalk;
@@ -3677,6 +3665,11 @@ function _collect_listnode_dirty!(res::SdlWindowResources, head::ListNode, key::
     changed = false
     near, far = _get_list_edges(edges, layout)
     start_of(elem) = early ? _find_list_start(elem, ox, oy, layout) : nothing
+    function visit!(node, elem, stale, skipped)
+        skipped || !_is_drawn_element(elem, ox, oy, edges) ||
+            push!(visited, (node, _make_placement_key(node, key), elem, stale))
+        nothing
+    end
     # Each node is tested for stale cells before the walk reads its place. The head
     # comes first, because the place of a node before it can follow its place.
     head_elem, head_stale = _read_dirty_list_node(head)
@@ -3688,18 +3681,12 @@ function _collect_listnode_dirty!(res::SdlWindowResources, head::ListNode, key::
     is_cell_valid(pcell) || (spine_dirty = true)
     node = pcell[]
     following = head_start
-    above = nothing                        # the first node the render does not reach back
     while node !== nothing
         elem, stale = _read_dirty_list_node(node)
         start = start_of(elem)
         pc = getfield(node, :prev)
-        changed |= _visit_dirty_list_node!(res, walk, visited, node, key, elem, stale,
-                                           _is_skipped_list_node(start, following, near, far),
-                                           ox, oy, edges, old_origin)
-        if start !== nothing && start < near
-            above = is_cell_valid(pc) ? pc[] : nothing
-            break
-        end
+        visit!(node, elem, stale, _is_skipped_list_node(start, following, near, far))
+        start !== nothing && start < near && break
         is_cell_valid(pc) || (spine_dirty = true)
         following = start
         node = pc[]
@@ -3709,17 +3696,11 @@ function _collect_listnode_dirty!(res::SdlWindowResources, head::ListNode, key::
     # for the start of the node after it.
     node, elem, stale, start = head, head_elem, head_stale, head_start
     pending, pending_elem, pending_stale, pending_start = nothing, nothing, false, nothing
-    below = nothing                        # the first node the render does not reach forward
     while true
         pending === nothing ||
-            (changed |= _visit_dirty_list_node!(res, walk, visited, pending, key, pending_elem, pending_stale,
-                                                _is_skipped_list_node(pending_start, start, near, far),
-                                                ox, oy, edges, old_origin))
+            visit!(pending, pending_elem, pending_stale, _is_skipped_list_node(pending_start, start, near, far))
         pending = nothing
-        if start !== nothing && start >= far
-            below = node
-            break
-        end
+        start !== nothing && start >= far && break
         pending, pending_elem, pending_stale, pending_start = node, elem, stale, start
         nc = getfield(node, :next)
         is_cell_valid(nc) || (spine_dirty = true)
@@ -3729,12 +3710,15 @@ function _collect_listnode_dirty!(res::SdlWindowResources, head::ListNode, key::
         start = start_of(elem)
     end
     pending === nothing ||
-        (changed |= _visit_dirty_list_node!(res, walk, visited, pending, key, pending_elem, pending_stale,
-                                            _is_skipped_list_node(pending_start, nothing, near, far),
-                                            ox, oy, edges, old_origin))
+        visit!(pending, pending_elem, pending_stale, _is_skipped_list_node(pending_start, nothing, near, far))
 
-    changed |= _clear_left_view_nodes!(res, walk, above, key, :prev, ox, oy, edges, old_origin)
-    changed |= _clear_left_view_nodes!(res, walk, below, key, :next, ox, oy, edges, old_origin)
+    members = UInt[node_key for (_, node_key, _, _) in visited]
+    painted = get(res.painted.members, key, nothing)
+    if painted !== nothing && painted != members
+        _clear_members_not_drawn!(res, walk, false, painted, members, old_origin...)
+        changed = true
+    end
+    res.painted.members[key] = members
 
     if spine_dirty
         # A changed link takes nodes off the list, and the walk no longer reaches
@@ -3758,11 +3742,11 @@ function _collect_listnode_dirty!(res::SdlWindowResources, head::ListNode, key::
         end)
     else
         for (n, nkey, val, stale) in visited
-            if stale || !_is_painted(res, nkey)
+            value_key = _make_placement_key(val, nkey)
+            if stale || !_is_painted(res, nkey) || !_is_painted(res, value_key)
                 changed = _union_unit!(res, walk, nkey, ox, oy,
                                        () -> _record_painted_node!(res, n, val, key, ox, oy, edges))
             else
-                value_key = _make_placement_key(val, nkey)
                 # Something changed inside the value: the node's record follows it.
                 _collect_dirty_elem!(res, val, value_key, ox, oy, edges, walk, false) &&
                     (changed = _defer_refresh!(walk, () ->
@@ -4455,7 +4439,7 @@ end
 # (old∪new). The records of graphics that are gone collect until they are
 # forgotten, and a full paint records again what is there.
 function _walk_window_change!(res::SdlWindowResources, canvas::GraphicsCanvas)
-    if _is_painted_geometry_full(res)
+    if _is_painted_geometry_full(res) || _shows_other_canvas(res, canvas)
         _forget_painted_geometry!(res)
         res.first_paint = true
     end
@@ -4465,6 +4449,11 @@ function _walk_window_change!(res::SdlWindowResources, canvas::GraphicsCanvas)
     res.painted.baseline == 0 && (res.painted.baseline = _count_painted_records(res))
     change
 end
+
+# Whether the last paint of the window drew another canvas than `canvas`. The
+# records say nothing of the place of the old one, so the window is painted whole.
+_shows_other_canvas(res::SdlWindowResources, canvas::GraphicsCanvas) =
+    !isempty(res.painted.origins) && !_is_painted(res, _make_placement_key(canvas, UInt(0)))
 
 # The rectangles that a partial copy copies from the target of `res` to a back
 # buffer that the window showed `age` frames ago: the rectangles that this frame
@@ -5056,12 +5045,7 @@ painted.
 function render_offscreen_changes!(off, state::_OffscreenPaintState, canvas::GraphicsCanvas;
                                    background::NTuple{4,UInt8})
     res = state.res
-    if _is_painted_geometry_full(res)
-        _forget_painted_geometry!(res)
-        res.first_paint = true
-    end
-    computed, moves = _compute_dirty_change(res, canvas)
-    res.painted.baseline == 0 && (res.painted.baseline = _count_painted_records(res))
+    computed, moves = _walk_window_change!(res, canvas)
     rects = res.first_paint ? [(0, 0, res.width, res.height)] : _limit_dirty_rects(computed)
     records = res.first_paint ? nothing : res.dirty_bounds
     res.first_paint = false

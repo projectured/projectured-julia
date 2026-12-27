@@ -2099,12 +2099,85 @@ Now it does, and the method gets `String(first(split(text, '\n')))`. No test run
 | the same, and the branch after it, in which 30 functions of the library take a part of a text | 28,247 |
 | the same, and `computed-names`, a tuple whose names only the run knows | 28,614 |
 
-The branch after `small-functions` has a reason. The new `strip` gives a part of a text, as in Julia, and `startswith`, `lowercase` and 28 other functions of the library refuse this part. 31 definitions of the editor have such a use, by a search of
-their texts. So the fixed commit of Giulia (`tool/converter/giulia-commit`) must move past `small-functions` only together with that branch, `parts-of-texts`. Until then, the converter has a `strip` of its own, which gives a `String`.
+The branch after `small-functions` has a reason. The new `strip` gives a part of a text, as in Julia, and `startswith`, `lowercase` and 28 other functions of the library refused this part. 31 definitions of the editor have such a use, by a search of
+their texts. So the fixed commit moved past `small-functions` together with `parts-of-texts`.
 
-**The next move of the fixed commit** goes to the first commit of the `main` of Giulia that has `small-functions`, `parts-of-texts` and `libraries-beside-executable`. The JSON editor needs the third one for the folder of its libraries. When `computed-names`
-is there too, the same step brings its rule, because the forms of the converter must fit the fixed commit. After the move, one run gives the whole editor to Giulia in six or seven rounds, and its count replaces the numbers of the graph. The job needs at most 10 GB and
-about 30 minutes on one core. Giulia repaired fault 188 in its commit 29b22f797, so one store can take all rounds: three `set` requests of the whole program needed 251 s, 88 s and 33 s there.
+**The fixed commit of Giulia is 19dfe50c1** (2026-12-26). It has `small-functions`, `parts-of-texts` and `libraries-beside-executable`, which the JSON editor needs for the folder of its libraries, and the repair of fault 188. The library now has 20 functions of the support files, so the
+converter leaves its own ones out. The next move of the commit brings the rule for `computed-names`, when that branch is on `main` of Giulia.
+
+### The second count
+
+**The whole editor with Giulia 19dfe50c1** (2026-12-26, the rules of the converter up to a2258c3e3, seven rounds, each in a new store). The last round changed no form.
+
+| | First count | Second count |
+|---|---:|---:|
+| Definitions that Giulia gets | 36,356 | 36,618 |
+| Definitions with no text | 1,739 | 1,383 |
+| Definitions with an error of Giulia | 1,158 | 928 |
+| Both together, each one time | 2,893 | 2,307 |
+| Methods that can run when one method is enough for a call that selects at run time | 27,765 | 28,349 |
+| Definitions that can run by the strict rule of Giulia | 14,119 | 14,108 |
+
+- **512 definitions are better.** The functions for texts stopped 230 definitions and stop 83 now, the functions for lists 231 and 147. These numbers count each name one time, so the next table has a few more.
+- **Four causes have no definition now**: a constant with fixed documents (60 before), `invoke` (36), `!isempty` (17), and a keyword with a type that gets a value of an open type (16).
+- **Eleven definitions have an error that they did not have before.** Six are the methods `length`, `lastindex`, `eachindex`, `setindex!`, `push!` and `pop!` of `MarkdownTableRow`: Giulia says that each one calls itself and has no written result type.
+  The converter writes the result types of such a circle in one round since 2d937e0b3, which came after this count. Four call a function that has no text: `search_api`, `wrap_editor!` of the message log, `wait_for_task_group!` and `_read_agent_terminal_output`.
+  The last one, `get_task_output`, calls `last(list, count::Integer)`.
+- **The strict rule shows no progress, and two methods are the main reason.** Giulia names for 9,639 definitions the definition whose error stops them. Two definitions stand at the end of 7,984 of these ways:
+
+  | Definition | Stops | The error |
+  |---|---:|---|
+  | `isless(PivotMonth, PivotMonth)` | 4,815 | `isless` takes no tuples: `isless((a.year, a.month), (b.year, b.month))` |
+  | `length(MarkdownTableRow)` | 3,169 | the circle above |
+
+  The next one stops 148. Each call of `isless` or `length` with a value of an open type can select these methods, so an error in one of them stops all these callers. Giulia names only the first way, so a repair shows another one behind it.
+- The graph said 28,247 for these two branches of Giulia. The count with Giulia gives 102 more. It also has the rules for the tests of the kernel, which the graph did not have.
+
+**The next causes in the order**, each with the methods that it frees at its place:
+
+| | Cause | Next | Definitions |
+|---:|---|---:|---:|
+| 1 | a tuple with a name that only the run knows (`computed-names`) | 380 | 8 |
+| 2 | code of Julia as a value | 288 | 299 |
+| 3 | programs of the system, their streams and the environment | 197 | 146 |
+| 4 | functions for lists | 195 | 149 |
+| 5 | regular expressions | 180 | 143 |
+| 6 | functions for texts | 148 | 86 |
+| 7 | functions for numbers | 168 | 58 |
+| 8 | matrices and own types of arrays | 236 | 48 |
+
+The job needed 40 minutes on one core beside other work, and 8.9 GB at most.
+
+### The families of methods that stop the editor by the strict rule
+
+**The definitions that the strict rule stops hang on a few families of methods, and not on single ones.** A trial repaired them one after the other in a copy of the store of the second count. Giulia names for a definition only the first error that stops it,
+so the number falls slowly until the last family is gone.
+
+| Step | Definitions that Giulia names as stopped | The next one stops |
+|---|---:|---|
+| the store of the second count | 9,634 | `isless(PivotMonth, PivotMonth)`: 4,814 |
+| `isless` of two tuples works, and six methods of `MarkdownTableRow` have the result type `Any` | 9,544 | `length(RstBulletList)`: 4,666 |
+| `length` of `RstBulletList` and of `RstFieldList` only stops | 9,542 | `length(MarkdownParagraph)`: 4,664 |
+| 264 methods get the result type `Any`: those that only give `getindex`, `iterate`, `length`, `lastindex`, `eachindex`, `setindex!`, `push!` or `pop!` to a part of a struct, and others that call their own name | 9,070 | `==(AbstractVector, CellVector)`: 7,490 |
+| 24 more methods of 14 other functions get it, such as `copy_document` | 9,058 | `==(AbstractVector, CellVector)`: 6,931 |
+
+- **No person must write these result types.** When Giulia names one method of such a circle, the converter writes the type for all methods of the function in one round (2d937e0b3).
+- **The trial did not repair the circle of `==`**, where `==(AbstractVector, CellVector)` and `==(CellVector, AbstractVector)` call each other. Behind it stand `font_file` (145 definitions), `make_from_values` of a matrix of cells (141) and `format_url` (103).
+- The count of all definitions that can not run was 21,574 at the start and 21,539 at the end, because each of them reaches more than one of these errors. **The next count of the whole editor gives the true number**, because the rules for the circles and for `isless` are then in it.
+
+### The checks with the fixed commit 19dfe50c1
+
+| Check | Result |
+|---|---|
+| Report of a day, compared with that of d80edb765 | nothing needs a person, no definition got worse, 220 tests before and now |
+| Definitions that only stop | whole program 1,588 → 1,365, `key press` 252 → 233, `cells` 6 → 6, `thin chain` 38 → 38 |
+| Tests of the converter | 1,549 checks; one had an old count and has the new one now. Calls of C: 66 |
+| Tests of the kernel in Giulia | 456 of the goal of 656, 424 before, none lost. The run also had a replacement for `_get_fault_count_bucket`, which gives 6 to 8 of them and is not in this step |
+| JSON editor in its window | 10 checks, 1 skipped; no method got worse, 42 definitions have no text, and Giulia refuses 8 |
+| Calls of SDL, picture of the window | 10 checks, 4 checks |
+
+**One check of the JSON editor depended on the speed of the computer.** Two of the 1,000 inputs were clicks at almost one place, with four inputs between them. They are a double click only when these inputs need less than 0.3 s, and the picture shows the difference.
+The inputs now have at least 10 pixels between two clicks that follow each other, and the check prints the lines that differ.
 
 **The memory of the rounds, for fault 188.** Each round gave the whole program to a new store with one `set`. The process of Giulia had 2,790, 2,876, 2,904 and 2,868 MB at the end of rounds 2 to 5.
 The converter had 4.1 to 4.2 GB, so both together need a job of 10 GB.

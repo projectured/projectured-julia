@@ -139,7 +139,9 @@ Logging.disable_logging(Logging.Info)
         @testset "the executable with $INPUT_COUNT inputs" begin
             expected = JsonWindow.run_json_windows(INPUT_COUNT)
             command = `$executable $INPUT_COUNT`
-            @test readlines(command) == expected
+            lines = readlines(command)
+            foreach(place -> println("Julia:  ", expected[place], "\nGiulia: ", lines[place]), first(findall(lines .!= expected), 5))
+            @test lines == expected
             empty_folder = mktempdir()
             if Sys.which("bwrap") !== nothing && success(pipeline(hide_checkout_fonts(`true`, empty_folder); stderr = devnull))
                 @test readlines(hide_checkout_fonts(command, empty_folder)) == expected

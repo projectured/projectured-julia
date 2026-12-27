@@ -212,6 +212,7 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `*` needs a value of an exact type, name gives Any | `multiply_or_join(a, b)`, as in the line before. |
 | `<` or `>` needs two numbers, it gets two tuples | `is_before(a, b)`, whose methods compare the parts of two tuples, two numbers or two texts. `a > b` is `is_before(b, a)`. |
 | `>` needs a value of an exact type, for `(size, name) > other` | The same call of `is_before`, because a tuple stands on one side. |
+| `isless` needs two numbers or two characters, it gets two tuples | `(cmp((a.year, a.month), (b.year, b.month)) < 0)`, because `cmp` of the library of Giulia compares any two values. The converter writes it without the question when both values stand as tuples in the call. TEMPORARY until `isless` of Giulia takes tuples. |
 | `a path reads visit before it has a value`, for a local function that another closure names before its definition | `visit = open_value(nothing)` at the start of the method. The local function has the name `visit_2`, and `visit = visit_2` follows its definition. |
 | `an index needs Int, slots gives Vector{Int}` | `get_items_at(list, slots)` of the support functions: a new list with the items at these places. TEMPORARY until Giulia takes a list of places as an index. |
 | `a call needs a function, type gives DataType` | `make_from_values(type, list)` for the calls of the variable `type`. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
@@ -575,7 +576,8 @@ julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/conve
   the fault when the editor throws one. Each line must be equal to that of Julia, also the name of a fault. An event that differs runs one more
   time alone, because the time between two clicks comes from the clock of the computer.
 - The executable gets all 1,000 inputs. It writes one line for each input and one for each of the 40 windows. A line has the document, and each
-  fifth one also has a number of the picture. Each line must be equal to that of Julia.
+  fifth one also has a number of the picture. Each line must be equal to that of Julia. No click stands within 10 pixels of the one before, because
+  two clicks at one place are a double click only when the computer is fast enough.
 - The executable runs one more time with an empty folder in the place of the fonts of the checkout. So a computer without the checkout finds the
   fonts too.
 
