@@ -392,9 +392,8 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
     end
     has_under = (!isempty(fields) || (!isempty(groups) || (!isempty(contents) || (has_link || !isempty(elements)))))
     revealed = Any[]
-    if (study === nothing)
-        fold = nothing
-    elseif (has_under || folded)
+    first_line = Any[]
+    if (study !== nothing) && (has_under || folded)
         if folded
             temporary_3 = :chevron_right
         else
@@ -407,9 +406,9 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
         end
         control = make_outline_control(outline, temporary_3, string(temporary_4, item.id), (() -> _make_fold_operation_ResearchModule(study, item)))
         push!(revealed, control)
-        fold = control
-    else
-        fold = make_outline_spacer(outline)
+        push!(first_line, control)
+    elseif (study !== nothing)
+        push!(first_line, make_outline_spacer(outline))
     end
     if (study === nothing)
         compute_menu = nothing
@@ -423,13 +422,11 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
     end
     mark = make_outline_mark(outline, _make_research_icon(item), string("The menu of ", item.id), open_menu)
     id = make_outline_label(outline, item.id, :id_text)
-    temporary_5 = Any[]
-    for part in (fold, mark, id)
+    for part in (mark, id)
         if (part !== nothing)
-            push!(temporary_5, part)
+            push!(first_line, part)
         end
     end
-    first_line = temporary_5
     when = _make_research_when(outline, item)
     if shows_date
         day = Any[make_outline_label(outline, _format_research_day(item.time), :time_text)]
