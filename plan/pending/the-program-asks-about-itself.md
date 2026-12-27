@@ -1,6 +1,6 @@
 # The program asks about itself
 
-> **Status (2026-12-27): the owner approved steps 2 and 4, and step 2 is in work on the branch `pred-reader`.** The owner ordered this list on 2026-12-27 at 09:28. Steps 1 and 3 belong to the approved step 3 of the plan of the executable. Section 8 has the questions and the answers. Step 5 has no approval yet.
+> **Status (2026-12-27): the owner approved steps 2 and 4, and step 2 is done.** The owner ordered this list on 2026-12-27 at 09:28. Steps 1 and 3 belong to the approved step 3 of the plan of the executable. Section 8 has the questions and the answers. Step 5 has no approval yet.
 
 ## 1. The question
 
@@ -192,8 +192,9 @@ The number of steps is fixed. Steps 1 to 3 belong to step 3 of the plan of the e
 The sessions agreed on 2026-12-27 who does what: "WORKING: Giulia converter 2" takes the table of the names of step 1 and step 3, "WORKING: Giulia projectured" takes the lists for each domain of step 1 and step 4, and "WORKING: Giulia cells test" takes step 2. 
 - [ ] **Step 1: the tables.** The names of group 3 with the answers of `get_pred_type`, and the list of group 2 for the root of each domain. Work in the converter, on `whole-executable`.
   *Done when* each name and each root gives in Giulia the answer of Julia, compared one by one.
-- [ ] **Step 2: the reader of a `.pred` file,** in the source of the editor.
+- [x] **Step 2: the reader of a `.pred` file,** in the source of the editor.
   *Done when* the proof of section 4 has no difference, and the suite of the platform passes.
+  *Done on 2026-12-27.* The suite of the platform has 311 parts with 242,005 passes, no `Fail` and no `Error`. Five parts of the package above it, which open and save files with markers in each format, have 673 passes, no `Fail` and no `Error`.
 - [ ] **Step 3: `make_from_names`,** written by the converter.
   *Done when* the five `.pred` files of the workload load and save in Giulia with the text of Julia.
 - [ ] **Step 4: the messages.** The memory page, a formula and code that a person runs show a text that says what is missing. No gesture ends in a fault.
