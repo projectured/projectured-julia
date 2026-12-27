@@ -658,7 +658,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 #!/bin/sh
                 cd "$folder"
                 [ "\$1" = show ] && { printf '# program 0, groups: library.gl\\n\\n# group library.gl\\n'; exit; }
-                [ "\$1" = set ] || { echo '{"program": 0}'; exit; }
+                [ "\$1" = set ] || { echo "\$*" >> branches; echo '{"program": 0}'; exit; }
                 cat > text; echo "\$*" >> requests; cat answer-\$(wc -l < requests)
                 """)
             chmod(command, 0o755)
@@ -689,13 +689,17 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             foreach(index -> stop_method!(answer, program, index, GiuliaVerdict(:refused, "`*` needs two numbers")), (caller, wrong)); rm(joinpath(folder, "requests"))
             refusal(index) = "{\"program\": 3, \"errors\": [{\"slot\": \"$(compute_slot(program.definitions[index]))\", \"message\": \"`*` needs two numbers\"}]}"
             first_one, second_one = minmax(caller, wrong); accepted = "{\"program\": 4, \"errors\": []}"
-            foreach(((number, text),) -> write(joinpath(folder, "answer-$number"), text), enumerate([refusal(first_one), accepted, accepted, accepted]))
-            trial = TrialProgram(command, "main"); rm(joinpath(folder, "requests"); force = true); trial.number = 2
+            foreach(((number, text),) -> write(joinpath(folder, "answer-$number"), text), enumerate([refusal(first_one), accepted, accepted]))
+            trial = TrialProgram(command, "main"); foreach(name -> rm(joinpath(folder, name); force = true), ("requests", "branches")); trial.number = 2
             @test restore_accepted_methods!(answer, program, trial) == [first_one, second_one] && program.definitions[wrong] === own && program.definitions[caller].text == old_text
-            @test collect(keys(answer.stopping_methods)) == [table] && trial.number == 4 && readlines(joinpath(folder, "requests")) == ["set trial --from $number --all" for number in (2, 3, 4, 4)]
-            # A method that Giulia refuses alone too has the body that only stops again.
-            stop_method!(answer, program, wrong, GiuliaVerdict(:refused, "`*` needs two numbers")); write(joinpath(folder, "answer-5"), refusal(wrong)); write(joinpath(folder, "answer-6"), accepted)
+            @test collect(keys(answer.stopping_methods)) == [table] && trial.number == 0 && readlines(joinpath(folder, "requests")) == fill("set method --from 0 --all", 3)
+            # Each text goes into a branch of its own, and the trial branch takes this branch only after an answer without an error.
+            start = ["delete-branch method", "branch method trial"]; finish = ["delete-branch trial", "branch trial method"]
+            @test readlines(joinpath(folder, "branches")) == [start; start; finish; start; finish]
+            # A method that Giulia refuses alone too keeps the body that only stops, and the trial branch does not change.
+            stop_method!(answer, program, wrong, GiuliaVerdict(:refused, "`*` needs two numbers")); write(joinpath(folder, "answer-4"), refusal(wrong)); rm(joinpath(folder, "branches"))
             @test isempty(restore_accepted_methods!(answer, program, trial)) && :stopping_body in program.definitions[wrong].forms && haskey(answer.stopping_methods, wrong)
+            @test readlines(joinpath(folder, "branches")) == start
             # The error of a round that changes nothing names the methods.
             @test join_refused_names(program, Dict(wrong => "`*` needs two numbers")) == "SampleProgram.get_number(values::Vector{Any}): `*` needs two numbers"
         end
@@ -715,6 +719,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test stop_method!(answer, program, size_method, GiuliaVerdict(:refused, "a wrong default value")) && startswith(program.definitions[size_method].text, "function get_mark_size(name; size = stop_call(\"the program has no text for ")
         @test answer.stopping_methods[size_method] === first_verdict && !stop_method!(answer, program, size_method, GiuliaVerdict(:refused, "a wrong name"))
         program.definitions[size_method] = own_text; delete!(answer.stopping_methods, size_method); delete!(answer.own_definitions, size_method)
+        # A default value that the converter refuses stops too, so such a method has a text and its callers do not stop.
+        form = :(get_family(value, owner = SampleProgram) = owner)
+        push!(program.definitions, convert_definition(program.names, Definition(:method, SampleProgram, "", 1, form, form, nothing))); place = lastindex(program.definitions)
+        @test !is_accepted(program.definitions[place]) && stop_method!(answer, program, place, first_verdict) && occursin("owner = stop_call(\"the program has no text for ", program.definitions[place].text)
+        pop!(program.definitions); delete!(answer.stopping_methods, place); delete!(answer.own_definitions, place)
         for name in (:get_family, :get_run_type)
             @test startswith(write_stopping_method(program, only(find_indices(name, program))).text, "function $name(value)::Any\n    error(")
         end
