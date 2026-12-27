@@ -1216,6 +1216,16 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         end
     end
 
+    @testset "a package with code of the program" begin
+        # The rules of a program can ask whether a package has code in a folder, and not only text about it or a computed path.
+        mktempdir() do folder
+            write_entry(name, line) = write(mkpath(joinpath(folder, "package", name)) * "/Main.jl", "module $name\n# include(\"../../source/Box.jl\")\n$line\nend\n")
+            write_entry("Code", "include(\"../../source/Box.jl\")"); write_entry("Measure", "include(\"../../measure/Box.jl\")"); write_entry("Alias", "using Test")
+            has_code(name) = includes_file_of(joinpath(folder, "package", name, "Main.jl"), joinpath(folder, "source"))
+            @test map(has_code, ("Code", "Measure", "Alias")) == (true, false, false)
+        end
+    end
+
     @testset "a list with values of many types" begin
         rules = include(joinpath(@__DIR__, "sample", "ListRules.jl"))
         whole, one, two, listed = Base.invokelatest(() -> [convert_program(rules, LIBRARY, part) for part in (nothing, "one type", "two types", "whole lists")])

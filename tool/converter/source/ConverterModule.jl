@@ -72,7 +72,7 @@ using InteractiveUtils: subtypes
 using SHA: sha256
 
 export ProgramRules, ProgramPart, ListConstructor, NameConstructor, MethodQuestion, make_start_constant, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports,
-    find_run_methods, write_method_list
+    find_run_methods, write_method_list, includes_file_of
 
 include("LanguageTable.jl")
 include("DefinitionReader.jl")
