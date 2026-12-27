@@ -165,17 +165,19 @@ function name_item_type(c::Conversion, x)
         types = filter(type -> type <: Union{Tuple, Pair, NamedTuple}, Base.uniontypes(find_julia_type(c.names, found[1])))
         length(types) == 1 || continue
         type = only(types)
+        is_call = get_head(x) === :call && !is_pair(x)
+        has_name = is_call ? (meaning = find_global(c, x.args[1])) !== nothing && get_name(c.names, meaning.thing) == found[2] : x isa Symbol && get(c.locals, x, nothing) == found[2]
         if type <: NamedTuple
             is_named_tuple(x) && found[2] == "the value" && has_support(c, "open_value") && return name_part_types(c, x, type)
             continue
         end
         if type <: Pair
-            is_call = get_head(x) === :call && !is_pair(x)
-            is_named = is_pair(x) || (is_call ? (meaning = find_global(c, x.args[1])) !== nothing && get_name(c.names, meaning.thing) == found[2] : x isa Symbol && get(c.locals, x, nothing) == found[2])
-            is_named && has_support(c, "convert_value") && return Expr(:support, "convert_value", type, x)
+            (is_pair(x) || has_name) && has_support(c, "convert_value") && return Expr(:support, "convert_value", type, x)
             continue
         end
-        is_named = get_head(x) === :tuple ? found[2] == "the value" && length(x.args) == fieldcount(type) : x isa Symbol && get(c.locals, x, nothing) == found[2]
+        # The list converts the parts of a tuple that a call gives, as in `Tuple{Float64,Float64}[find_corner(box)]`.
+        is_call && has_name && has_support(c, "convert_value") && return Expr(:support, "convert_value", type, x)
+        is_named = get_head(x) === :tuple ? found[2] == "the value" && length(x.args) == fieldcount(type) : x isa Symbol && has_name
         is_named || continue
         get_head(x) === :tuple && :converted_parts in c.forms && (x = Expr(:tuple, map((part, wanted) -> convert_list_part(c, part, wanted), x.args, fieldtypes(type))...))
         return Expr(:(::), x, type)

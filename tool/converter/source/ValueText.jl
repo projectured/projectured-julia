@@ -172,7 +172,7 @@ function write_global!(c::Conversion, meaning::Meaning)
 end
 
 "The functions of the language that a program gives to a function such as `map`, which calls them with one value."
-const ONE_VALUE_FUNCTIONS = Set{Any}([string, repr, typeof, nameof, objectid, supertype, fieldnames, isnothing])
+const ONE_VALUE_FUNCTIONS = Set{Any}([string, repr, typeof, nameof, objectid, supertype, fieldnames, isnothing, wait, fetch])
 
 "The functions of the language that a program gives as a value, and that its caller calls without a value."
 const CLOCK_FUNCTIONS = Set{Any}([time, time_ns])
@@ -1329,8 +1329,11 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     list_call = write_list_call!(c, value, arguments)
     list_call === nothing || return list_call
     # Each value gets a call of its own, and the result is the count of all bytes. A sum can not be a statement in Giulia, and a call can.
-    value === write && !has_splat && length(arguments) > 2 && arguments[1] isa Symbol &&
-        return write_value!(c, foldl((left, right) -> Expr(:support, "add_counts", left, right), [Expr(:call, GlobalRef(Base, :write), arguments[1], part) for part in arguments[2:end]]))
+    if value === write && !has_splat && length(arguments) > 2
+        output = arguments[1] isa Symbol ? arguments[1] : gensym("output")
+        counts = foldl((left, right) -> Expr(:support, "add_counts", left, right), [Expr(:call, GlobalRef(Base, :write), output, part) for part in arguments[2:end]])
+        return write_value!(c, output === arguments[1] ? counts : Expr(:let, Expr(:(=), output, Expr(:support, "take_output", arguments[1])), Expr(:block, counts)))
+    end
     # Giulia has no `write` of a character, and only the run can know that a variable has one.
     value === write && !has_splat && length(arguments) == 2 && has_support(c, "write_open_value") &&
         (:open_output in c.forms || arguments[2] isa Symbol && haskey(c.locals, arguments[2])) && return write_value!(c, Expr(:support, "write_open_value", arguments...))

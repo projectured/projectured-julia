@@ -657,6 +657,32 @@ function test_forms()
     @testset "the programs of the computer" begin
         @test SampleProgram.has_program("sh") && !SampleProgram.has_program("a-program-that-is-not-there")
     end
+    @testset "tuples of calls in a list" begin
+        @test SampleProgram.list_corners((1, 2, 3), (4.5, 5, 6)) == [(4.0, 2.0), (4.5, 5.0)] && SampleProgram.list_corners((1, 2, 3), (4, 5, 6)) isa Vector{Tuple{Float64, Float64}}
+        @test SampleProgram.add_corner!([(0.5, 1.0)], (1, 2, 3)) == [(0.5, 1.0), (4.0, 2.0)]
+    end
+    @testset "a local function with the name of an earlier variable" begin
+        @test SampleProgram.place_rows(4, true) == 9 && SampleProgram.place_rows(4, false) == 15
+    end
+    @testset "functions of the language as a value" begin
+        @test SampleProgram.finish_tasks((@async(1 + 1), @async("a"))) && SampleProgram.finish_tasks(())
+    end
+    @testset "the lines of a text" begin
+        @test SampleProgram.measure_lines("near\r\nfar\n\nnearest") == [4, 3, 0, 7] && SampleProgram.measure_lines("") == Int[]
+        @test SampleProgram.list_text_lines("near\nfar\r\n") == ["near", "far"] && SampleProgram.list_text_lines("\nnear\r") == ["", "near\r"]
+    end
+    @testset "a change of a place in a list behind another value" begin
+        @test SampleProgram.change_tray(Any[1, 2, 3], :near) == Any[1, "near", 3] && SampleProgram.change_tray(Any[1, 2], 5) == Any[1, 5]
+        @test_throws BoundsError SampleProgram.change_tray(Any[1], 5)
+    end
+    @testset "characters, parts of a text, and two values for one output" begin
+        @test SampleProgram.read_character("41") == "A" && SampleProgram.read_character("20ac") == "€"
+        @test SampleProgram.read_character("d800") == "?" && SampleProgram.read_character("110000") == "?" && SampleProgram.read_character("x") == "?"
+        @test SampleProgram.keep_first_line!(SampleProgram.FaultNote(nothing), "near\nfar") == "near"
+        @test (output = IOBuffer(); SampleProgram.print_marked_line(SampleProgram.LinePrinter(output), "né") == 4 && String(take!(output)) == "né\n")
+        @test SampleProgram.is_wide_count("12cm wide") && !SampleProgram.is_wide_count("a 12cm wide") && !SampleProgram.is_wide_count("12cm")
+        @test SampleProgram.has_word("near far", "far") && !SampleProgram.has_word("near far", "x") && SampleProgram.has_word("near", 'a')
+    end
     @testset "one text and one value from a rule" begin
         @test SampleProgram.join_long_names(["near", "far", "nearest"], 4) == "near+nearest near!, far!, nearest!" && SampleProgram.join_long_names(String[], 4) == " "
         @test SampleProgram.find_long_name(["near", "far", "nearest"], 5) == "nearest"

@@ -163,6 +163,9 @@ const TYPE_VALUE_MESSAGE = r"^`((?!nameof`)\w+)` needs a type, .+ gives Any; tes
 "The message about a call of a function that has no method in the program, with its name. The function has a method that takes no value of a run."
 const EMPTY_FUNCTION_MESSAGE = r"^(?|there is no (\S+)\(.+\); \S+ exists as \S+\(Never, Vararg\{Any\}\)|(\S+)\(Never, Vararg\{Any\}\) has no keyword \S+)$"
 
+"The message about a variable that a local function reads too early, or that has a value before a local function with its name, with the name of the variable."
+const EARLY_NAME_MESSAGE = r"^(?|a path reads (\S+) before it has a value|`function .+`: (\S+) has a value before this place, so a local function needs another name)$"
+
 "The message about a method of a function such as `hash`, whose values have one type, with this type."
 const RESULT_MESSAGE = r"^a method of `\S+` gives an? (\S+), .+ gives Any$"
 
@@ -171,6 +174,7 @@ The message about a part of a text at a place that takes only a `String`, with t
 name of a variable, the name of the function that a call calls, or `the value`. A group that a pattern found is a part of the text or `nothing`.
 """
 const TEXT_PART_MESSAGE = Regex(string("^(?|(.+?) (?:needs|is) String, (the value|[^\\s({]+).* gives (?:Union\\{Nothing,SubString\\{String\\}\\}|SubString\\{String\\})",
+    "|(field \\S+) is Union\\{Nothing,String\\}, (the value|[^\\s({]+).* gives SubString\\{String\\}",
     "|(parse|tryparse) needs a value of an exact type, (the value|[^\\s({]+).* gives Union\\{Nothing,SubString\\{String\\}\\}; test it with `isa` first",
     "|(Symbol) needs String, (the value|[^\\s({]+).* gives Char)\$"))
 
@@ -222,7 +226,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r", which has no part \d+$" => :type_of_variable,
     r"^only the run knows whether .* by the types in a tuple" => :open_tuple_call,
     r"only a variable, a field or an element can get a value" => :global_state,
-    r"^a path reads \S+ before it has a value$" => :closure_before_value,
+    EARLY_NAME_MESSAGE => :closure_before_value,
     r"^write `String\(copy\(bytes\)\)`, because " => :emptied_list,
     r"`(rethrow|catch_backtrace)\(\)` is only in a `catch` block$" => :outside_catch,
     r"^`getfield` finds a field by its name" => :field_by_name,
@@ -307,7 +311,7 @@ end
 
 "The forms that have the name of a variable, of a part, of an argument or of a function. Each one has the message with this name, and the function that makes the form from the match."
 const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
-    :early_name => (r"^a path reads (\S+) before ", found -> make_early_form(found[1])), :type_call => (TYPE_CALL_MESSAGE, found -> make_type_call_form(found[1])),
+    :early_name => (EARLY_NAME_MESSAGE, found -> make_early_form(found[1])), :type_call => (TYPE_CALL_MESSAGE, found -> make_type_call_form(found[1])),
     :open_part => (OPEN_PART_MESSAGE, found -> make_part_form(found[1])), :default_value => (DEFAULT_MESSAGE, found -> make_default_form(found[1])),
     :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])),
     :type_value => (TYPE_VALUE_MESSAGE, found -> make_present_form("Type", found[1])),

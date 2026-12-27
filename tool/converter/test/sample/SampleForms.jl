@@ -2121,6 +2121,61 @@ multiply_safely(a::Int, b::Int) = Base.mul_with_overflow(a, b)
 encode_bytes(bytes::Vector{UInt8}) = base64encode(bytes)
 has_program(name::String) = Sys.which(name) !== nothing
 
+"A tuple of a call in a list of tuples. Julia does not know the types of its parts, and the list converts them."
+find_corner(box, across) = (box[1] + across * box[3], box[2])
+list_corners(box, other) = Tuple{Float64,Float64}[find_corner(box, 1), find_corner(other, 0)]
+add_corner!(corners::Vector{Tuple{Float64,Float64}}, box) = (push!(corners, find_corner(box, 1)); corners)
+
+"A local function with the name of a variable of a branch that ends before it."
+function place_rows(count::Int, is_short::Bool)
+    if is_short
+        place = count * 2
+        return place + 1
+    end
+    place(row) = row * 3
+    return place(count) + place(1)
+end
+
+"Functions of the language as a value."
+finish_tasks(tasks::Tuple) = (foreach(wait, tasks); all(istaskdone, tasks))
+
+"The lines of a text."
+measure_lines(text::AbstractString) = [length(line) for line in eachline(IOBuffer(text))]
+list_text_lines(text::AbstractString) = readlines(IOBuffer(text))
+
+"A list behind another value. A change of a place goes to the list."
+struct Tray
+    items::Vector{Any}
+end
+get_tray_items(tray::Tray) = tray.items
+get_plain_item(item) = item isa Symbol ? string(item) : item
+Base.setindex!(tray::Tray, item, place) = setindex!(get_tray_items(tray), get_plain_item(item), place)
+change_tray(items::Vector{Any}, item) = (tray = Tray(items); tray[2] = item; tray.items)
+
+"A character from the number of a text."
+function read_character(digits::AbstractString)
+    code = tryparse(UInt32, digits; base = 16)
+    return code === nothing || !isvalid(Char, code) ? "?" : string(Char(code))
+end
+
+"A field that can be `nothing`, with a part of a text."
+mutable struct FaultNote
+    text::Union{Nothing, String}
+end
+keep_first_line!(note::FaultNote, text::AbstractString) = (note.text = first(split(text, '\n')); note.text)
+
+"Two values for the output of another value."
+struct LinePrinter
+    output::IO
+end
+print_marked_line(printer::LinePrinter, text::AbstractString) = write(printer.output, text, '\n')
+
+"A pattern with the text of another one, and a function of the library with the text first."
+const COUNT_PATTERN = r"\d+[a-z]+"
+const WIDE_COUNT_PATTERN = Regex("^(?:" * COUNT_PATTERN.pattern * ") wide")
+is_wide_count(text::AbstractString) = match(WIDE_COUNT_PATTERN, text) !== nothing
+has_word(text::AbstractString, word) = contains(text, word)
+
 "Julia knows that each value of these rules is a text. The first rule has a condition."
 join_long_names(names::Vector{String}, least::Int) = string(join((name for name in names if length(name) >= least), "+"), " ", join((string(name, "!") for name in names), ", "))
 find_long_name(names::Vector{String}, least::Int) = only(name for name in names if length(name) >= least)
