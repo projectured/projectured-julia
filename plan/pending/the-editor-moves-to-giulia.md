@@ -2208,6 +2208,8 @@ In the whole editor, 30,008 of 32,606 methods can run. "Can run" has the meaning
 - **The first way counts too many errors.** There, a definition with an error stays in the program, and other definitions get false errors from it (fault 187 of Giulia). A build has no such error at its end.
 - **18 methods still stop by a false error in the build of today.** They work when a small group of methods gets its own text again on the program with 0 errors. The program with all 18 has 0 errors, and the table counts them as methods that can run. The converter does not find them itself yet.
 - **322 methods are not in the program at all**, because their head has no text, such as `f(x::Expr)`. The table counts them as methods that do not work.
+- **The program does not need 152 of the 1,483 methods that do not work.** They build the code of a macro, and Julia calls them only when it expands the macro. The converter gives Giulia the expanded code. No definition that a start of the program reaches names one of them, and none of them ran in the gestures. 142 of them are in the kernel.
+  So 1,331 methods are left, 414 with an error of Giulia and 917 without a text.
 
 | Package | Methods | Can run | Calls one that stops | Error of Giulia | No text | Can run |
 |---|---:|---:|---:|---:|---:|---:|
@@ -2266,6 +2268,8 @@ In the whole editor, 30,008 of 32,606 methods can run. "Can run" has the meaning
 | a constant with a computed value | 68 | 63 |
 | a function of the library that does not take these types | 64 | 64 |
 | a type that only the run knows, as a value or in braces | 59 | 34 |
+
+148 of the 287 methods with code as a value are in the files of the kernel that write macros, and 71 are in the domain of Julia. 57 methods with the type of a function have `::typeof(f)` in their head, and 56 of them are methods of `make_change`.
 
 **The plan of the language removes few of them.** 158 methods have only causes that this plan or a fault with a number covers, and 44 more have such a cause and another one. The other 1,278 have none, and at the start it is 101 of 124.
 
