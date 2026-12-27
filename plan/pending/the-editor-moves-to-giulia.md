@@ -2472,18 +2472,21 @@ count of the platform. The coordinator agreed to this order on 2026-12-27.
   with an error for each such pair with a name that Julia does not have.
 - [x] **`stdout`, `stdin`, `stderr` and `devnull`** are constants of the library now, as `ENV` is. The converter writes the name when the library
   has it.
-- [ ] **A list of places on the left side**, as in `items[places] = values`. The library reads such an index and does not write one. The support
+- [x] **A list of places on the left side**, as in `items[places] = values`. The library reads such an index and does not write one. The support
   files have one method `Base.setindex!` for it, so the converter needs no form of its own for a list of places any more. A trial text with five
   tests passes with Giulia b195412a4. The session "WORKING: Giulia ranges and lists" has it on its list of functions for the library.
-- [ ] **`escape_raw_string(io, text)` and `typemax(UInt64)`** are support functions, because the library does not have them. They are on the same list.
+- [x] **`escape_raw_string(io, text)` and `typemax(UInt64)`** are support functions, because the library does not have them. They are on the same list.
 - [ ] **A marker that calls a function**, `_evaluate_splice(project, index, call::_MarkerCall)`. It calls a function with keywords whose names only
   the run knows, and Giulia has no such call. No function of a marker has a keyword, so the call throws a `MethodError` in Julia. The replacement
   throws one too. Giulia did not take the replacement in a run yet.
-- [ ] **`replace`, `split`, `findfirst` and the other functions with a pattern, and `SubstitutionString`.** They were not on `main` of Giulia on
-  2026-12-27 at 17:00. The converter writes them already, so it needs only a test when they are there.
-- [ ] **A found group in a text**, such as `string(found[1])`, an interpolation, and `join(found.captures, ",")`. Giulia refuses these calls until
-  the repair of its fault 234 is on `main`. A method of the editor with such a call gets a body that only stops until then.
-- [ ] The complete tests of the converter with the newer Giulia.
+- [x] **`replace`, `split`, `findfirst` and the other functions with a pattern, and `SubstitutionString`** are in Giulia 046972585. The converter
+  needed no change for them. Trial texts and the tests of the sample pass.
+- [x] **A found group in a text**, such as `string(found[1])`, an interpolation, and `join(found.captures, ",")`. The repair of fault 234 is in
+  Giulia 046972585, so the converter writes these calls as they are.
+- [x] **The complete tests of the converter with the newer Giulia** (2026-12-27, branch `converter-newer-giulia` at da5ff9ea4, Giulia b195412a4,
+  which has the same files as 046972585). 2,511 checks pass, 1 failed and 3 have a mark with their reason. The run took 17 minutes with 2 cores and
+  6 GB. The failed check expected that Giulia has no `stdout`. It uses the small library of the tests now, and it passes. The file
+  `tool/converter/giulia-commit` names 046972585.
 - [ ] The support functions for tuples, such as `is_before`, go away where a test shows that Giulia does not need them any more.
 - [ ] The count of the platform tests with the newer Giulia.
 - [ ] **One replacement for each definition, before the branch `kernel-tests-stop` lands.** Its files and those of `whole-executable` have three

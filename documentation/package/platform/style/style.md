@@ -202,8 +202,11 @@ the declaration, so a default must read no other field of the theme. The functio
 `get_theme_value`, `get_theme_values` and `compute_theme_defaults` take a theme type
 for its defaults. Nothing keeps them: an inset, a point and a theme of colours hold
 cells, so a kept value could change, and each reader would depend on it. One default
-costs a few microseconds. With no appearance, a theme is read at no scale, with the
-default colours and the default font roles.
+costs a few microseconds, and a natural renderer asks for thousands of styles when it
+is built. So a style of a theme that is given takes only the type of
+the default, `get_theme_value_type(T, name)`: a role answers `StyleFont`, `StyleText`
+or `StyleColor`, and finds no font and no colour. With no appearance, a theme is read
+at no scale, with the default colours and the default font roles.
 
 A plain struct holds a style in an `Any`
 field and reads it with `unwrap_cell`. `make_theme_values_field(K, theme)` gives
