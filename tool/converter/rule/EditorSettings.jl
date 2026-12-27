@@ -154,12 +154,12 @@ function make_file_type()
 end
 
 "The rules of a program with the kernel and the platform of the editor, with the arguments of `make_kernel_rules`."
-function make_editor_rules(name::String, modules, entries, find_area; start_constants = [], options...)
+function make_editor_rules(name::String, modules, entries, find_area; start_constants = [], called_types = Type[], options...)
     add_platform_functions()
     styles, naturals, settings, files = ProjecturedPlatform.StyleModule, ProjecturedPlatform.NaturalModule, ProjecturedPlatform.SettingsModule, ProjecturedPlatform.SerializationModule
     return make_kernel_rules(name, modules, entries, find_area;
         foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
-        called_types = Type[files.FileFormat, ProjecturedKernel.LlmModule.LlmEvent, styles.ThemeLength, make_file_type()], find_other_counts = find_file_counts,
+        called_types = Type[files.FileFormat, ProjecturedKernel.LlmModule.LlmEvent, styles.ThemeLength, make_file_type(), called_types...], find_other_counts = find_file_counts,
         # The reader of a `.pred` file calls a type with the names of its values.
         name_constructor = NameConstructor(files, :make_from_names, make_file_type(), type -> files._get_schema_type(type) === type),
         fixed_types = Type[styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,
