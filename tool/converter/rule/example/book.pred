@@ -1,0 +1,43 @@
+BookChapter(
+    title = "Introduction",
+    numbering = "x1",
+    elements = [
+        BookParagraph(
+            content = TextBlock(
+                elements = [
+                    TextLine(
+                        elements = [
+                            TextString(
+                                content = "Alice writes a book.",
+                                font = StyleFont(
+                                    family = "Ubuntu Mono",
+                                    size = 20,
+                                    weight = 400,
+                                    italic = false,
+                                ),
+                                font_color = StyleColor(
+                                    red = 0.00392156862745098,
+                                    green = 0.00392156862745098,
+                                    blue = 0.00392156862745098,
+                                    alpha = 1.0,
+                                ),
+                                fill_color = nothing,
+                                line_color = nothing,
+                                padding = nothing,
+                                pointer_shape = nothing,
+                            ),
+                        ],
+                        indentation = 0,
+                        gutter = nothing,
+                        fold = nothing,
+                        soft_breaks = [],
+                        wraps = true,
+                    ),
+                ],
+            ),
+            alignment = :left,
+            collapsed = false,
+        ),
+    ],
+    collapsed = false,
+)

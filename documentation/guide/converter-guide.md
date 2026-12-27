@@ -676,8 +676,8 @@ worktree, run the editor in it by hand, outside of `julia-worktree run`, and com
 
 ```bash
 julia --project=environment/all -e 'using SimpleDirectMediaLayer
-  include("tool/converter/source/ConverterModule.jl"); include("tool/converter/rule/JsonEditorFolder.jl")
-  run(make_bare_system_command(realpath("../json-editor-program/json-editor"), `1000`))' > bare-system.txt
+  include("tool/converter/source/ConverterModule.jl"); include("tool/converter/rule/ProgramFolder.jl")
+  run(make_bare_system_command(JSON_EDITOR, realpath("../json-editor-program/json-editor"), `1000`))' > bare-system.txt
 ```
 
 ### Build the JSON editor for another computer
@@ -685,11 +685,15 @@ julia --project=environment/all -e 'using SimpleDirectMediaLayer
 This command builds the JSON editor as a folder with all that it needs, and one archive of it:
 
 ```bash
-julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/build-json-editor.jl ../giulia/giulia ../json-editor-program
+julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/build-program-folder.jl json-editor ../giulia/giulia ../json-editor-program
 ```
 
+With `projectured` in the place of `json-editor`, the command builds the whole editor. This needs about 90 minutes and 14 GB, and it is a first test: a
+method that Giulia refuses stops with its name. The program has each method that its start or a test can reach. Its folder also has `example/`, with one small
+file for each format.
+
 A person unpacks `json-editor.tar.gz` on a Linux computer with an x86-64 processor and starts `json-editor/bin/json-editor`. The computer needs only the
-library of C, in version 2.34 or newer. [JsonEditorFolder.jl](../../tool/converter/rule/JsonEditorFolder.jl) makes the folder:
+library of C, in version 2.34 or newer. [ProgramFolder.jl](../../tool/converter/rule/ProgramFolder.jl) makes the folder:
 
 | In the folder | What it holds |
 |---|---|

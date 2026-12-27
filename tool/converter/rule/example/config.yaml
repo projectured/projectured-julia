@@ -1,0 +1,5 @@
+name: Alice
+age: 7
+server:
+  host: localhost
+  port: 8080
