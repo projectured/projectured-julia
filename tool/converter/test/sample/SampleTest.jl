@@ -556,6 +556,8 @@ function test_forms()
         @test SampleProgram.make_label("ab").size == 2 && SampleProgram.make_label("ab").text == "ab"
         @test SampleProgram.convert_part(Any[1.5, 2], 1) === 2.0 && SampleProgram.convert_part(Any[SampleProgram.make_label("a"), "abc"], 1).size == 3
         @test_throws MethodError SampleProgram.convert_part(Any[1, "a"], 1)
+        numbers = Any[[1.5], Any[1, 2], [3, 4], [5.0]]
+        @test SampleProgram.convert_part(numbers, 1) isa Vector{Float64} && SampleProgram.convert_part(numbers, 1) == [1.0, 2.0] && SampleProgram.convert_part(numbers, 3) == [5]
         @test SampleProgram.name_size(:medium) == "M" && SampleProgram.name_size(:huge) == "?"
     end
     @testset "a number that several tasks change" begin

@@ -583,6 +583,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test length(calling) > 1 && write_other_forms!(program, collect(eachindex(program.definitions)), Set(calling[1]), errors) == Set(calling)
             @test all(index -> occursin(")::Bool\n", program.definitions[index].text), calling)
         end
+        # A macro can write the function of such a call with its module.
+        convert_crowd(form) = convert_definition(program.names, Definition(:method, SampleProgram, "", 1, form, form, nothing))
+        @test calls_own_function(convert_crowd(:(Base.length(crowd::Crowd) = Base.length(Base.getproperty(crowd, :members)))))
+        @test !calls_own_function(convert_crowd(:(Base.length(crowd::Crowd) = Base.lastindex(Base.getproperty(crowd, :members)))))
         # A definition with an error waits for the next answer when it needs the changed method through a method without an error. The others go away.
         mktempdir() do folder
             program = convert_program(SAMPLE_RULES, LIBRARY, "forms")
@@ -1523,7 +1527,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (56, 56, 342, 342)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (56, 56, 345, 345)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)
