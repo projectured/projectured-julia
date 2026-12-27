@@ -288,46 +288,30 @@ function _parse_pred_text(names::_PredNames, text::AbstractString)
     _evaluate_pred(names, expression)
 end
 
-_evaluate_pred(names::_PredNames, literal) = literal === :nothing ? nothing : literal
-_evaluate_pred(names::_PredNames, name::Symbol) = _evaluate_marker_name(names, name)
-# `:holds` is a symbol literal. The marker grammar admits one only when its name
-# is an identifier, so the value it reads is the one the writer printed.
-_evaluate_pred(names::_PredNames, quoted::QuoteNode) = quoted.value
+# A literal stands for itself.
+_evaluate_pred(names::_PredNames, literal) = literal
+_evaluate_pred(names::_PredNames, name::_MarkerName) = _evaluate_marker_name(names, name.name)
+_evaluate_pred(names::_PredNames, symbol::_MarkerSymbol) = symbol.value
+_evaluate_pred(names::_PredNames, text::_MarkerText) = _read_inline_text(names, text.tag, text.text)
+_evaluate_pred(names::_PredNames, list::_MarkerList) =
+    Any[_evaluate_pred(names, element) for element in list.elements]
+_evaluate_pred(names::_PredNames, tuple::_MarkerTuple) =
+    Tuple(Any[_evaluate_pred(names, element) for element in tuple.elements])
+_evaluate_pred(names::_PredNames, mapping::_MarkerNamedTuple) =
+    _make_marker_mapping(mapping, value -> _evaluate_pred(names, value))
 
-function _evaluate_pred(names::_PredNames, e::Expr)
-    e.head === :vect && return Any[_evaluate_pred(names, a) for a in e.args]
-    _is_marker_text(e) && return _read_inline_text(names, _get_marker_text_tag(e), e.args[3])
-    if e.head === :tuple
-        fields = _marker_tuple_fields(e)
-        isempty(fields) && return ()
-        if _is_marker_tuple_field(first(fields))
-            return NamedTuple{Tuple(Symbol[f.args[1] for f in fields])}(
-                Tuple(Any[_evaluate_pred(names, f.args[2]) for f in fields]))
-        end
-        return Tuple(Any[_evaluate_pred(names, f) for f in fields])
-    end
-    _is_text_value_head(e.args[1]) && return _build_text_value(e.args[1], @view e.args[2:end])
-    verb = e.args[1]::Symbol
+function _evaluate_pred(names::_PredNames, call::_MarkerCall)
+    call.module_name === nothing || return _build_text_value(call)
+    verb = call.name
     # A call over the vocabulary rather than a type names a node somewhere else.
     # It is left as a reference: which file it names is settled by the set the
     # load was given, and that is the splice's business, not the parser's.
-    _is_type_name(verb) || return PredReference(_canonical_marker(e))
+    _is_type_name(verb) || return PredReference(_canonical_marker(call))
     T = _find_pred_type(names, verb)
     T === nothing && error("a .pred file names ", verb,
                            ", and no loaded type that a file may build has that name")
-    positional = Any[]
-    keywords = Pair{Symbol,Any}[]
-    for argument in @view e.args[2:end]
-        if argument isa Expr && argument.head === :parameters
-            for kw in argument.args
-                push!(keywords, kw.args[1] => _evaluate_pred(names, kw.args[2]))
-            end
-        elseif argument isa Expr && argument.head === :kw
-            push!(keywords, argument.args[1] => _evaluate_pred(names, argument.args[2]))
-        else
-            push!(positional, _evaluate_pred(names, argument))
-        end
-    end
+    positional = Any[_evaluate_pred(names, argument) for argument in call.positional]
+    keywords = Pair{Symbol,Any}[name => _evaluate_pred(names, argument) for (name, argument) in call.keywords]
     make_pred_document(T, positional, keywords)
 end
 
@@ -431,8 +415,8 @@ end
 
 # The text that a written tagged string reads back to, or `nothing`.
 function _read_written_text(written::AbstractString)
-    expression = Meta.parse(written; raise = false, depwarn = false)
-    _is_marker_text(expression) ? expression.args[3] : nothing
+    expression = _parse_marker_expression(written)
+    expression isa _MarkerText ? expression.text : nothing
 end
 
 _print_pred_value(io::IO, x::AbstractString, where, indent) = print(io, repr(String(x)))
@@ -444,12 +428,12 @@ _print_pred_value(io::IO, ::Nothing, where, indent) = print(io, "nothing")
 function _print_pred_value(io::IO, x::Symbol, where, indent)
     text = repr(x)
     parsed = try
-        Meta.parse(text)
+        _parse_marker_value(text)
     catch exception
-        exception isa Meta.ParseError || rethrow()
+        exception isa _MarkerTextException || rethrow()
         nothing
     end
-    (parsed isa QuoteNode && parsed.value === x) || _refuse_pred_value(x, where)
+    (parsed isa _MarkerSymbol && parsed.value === x) || _refuse_pred_value(x, where)
     print(io, text)
 end
 _print_pred_value(io::IO, x::Union{Bool,Integer,AbstractFloat,Char}, where, indent) =

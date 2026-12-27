@@ -18,9 +18,9 @@
 #
 # A marker is `<<expr>>`, where `expr` is a **restricted Julia expression**: a
 # call over a vocabulary of verbs whose arguments are literals or nested
-# calls. It is read with the Julia parser and run by the small interpreter in
-# `FileSplice.jl` — never `eval`, so opening a project can never execute
-# arbitrary code, and a marker is still analyzable data.
+# calls. It is read with the parser of `MarkerParser.jl` and run by the small
+# interpreter in `FileSplice.jl` — never `eval`, so opening a project can never
+# execute arbitrary code, and a marker is still analyzable data.
 #
 #     <<file("child.json")>>                            the file document
 #     <<node(file("child.json"), "")>>                  the root of its content
@@ -258,7 +258,7 @@ get_edited_field(file::FileDocument) = is_own_content(file) ? nothing : :content
 # ── The marker language ────────────────────────────────────────────────────
 #
 # `<<expr>>` where `expr` is a call over the vocabulary whose
-# arguments are literals or nested calls. Julia parses it; the
+# arguments are literals or nested calls. `MarkerParser.jl` parses it; the
 # interpreter in `FileSplice.jl` runs it. See the head of this file.
 
 """
@@ -323,29 +323,19 @@ end
 # The module and the name of each outside type that a file builds from its text.
 const _TEXT_VALUE_TYPES = ((:Dates, :Date), (:Dates, :DateTime))
 
-# Whether `head`, the head of a call, is a name qualified by one module, such as
-# `Dates.Date`.
-_is_text_value_head(::Any) = false
-_is_text_value_head(head::Expr) =
-    head.head === :. && Base.length(head.args) == 2 &&
-    head.args[1] isa Symbol && Base.isidentifier(String(head.args[1])) &&
-    head.args[2] isa QuoteNode && head.args[2].value isa Symbol &&
-    Base.isidentifier(String(head.args[2].value))
-
-# The value that the call `head(arguments...)` writes, such as the date of
+# The value that a call of a qualified name writes, such as the date of
 # `Dates.Date("2026-11-24")`: one text, read by the constructor of a type of the
 # list. Its module loads when no module of the process holds it yet.
-function _build_text_value(head::Expr, arguments)
-    module_name = head.args[1]::Symbol
-    type_name = (head.args[2]::QuoteNode).value::Symbol
-    written = string(module_name, ".", type_name)
-    (module_name, type_name) in _TEXT_VALUE_TYPES ||
+function _build_text_value(call::_MarkerCall)
+    module_name = call.module_name::Symbol
+    written = string(module_name, ".", call.name)
+    (module_name, call.name) in _TEXT_VALUE_TYPES ||
         error("a file names ", written, ", and the outside types that a file builds are ",
               join((string(m, ".", t) for (m, t) in _TEXT_VALUE_TYPES), ", ", " and "))
-    Base.length(arguments) == 1 && arguments[1] isa String ||
+    Base.length(call.positional) == 1 && isempty(call.keywords) && only(call.positional) isa String ||
         error("a file builds ", written, " from one text, such as ", written, "(\"…\")")
     library = load_standard_library!(module_name)
-    getfield(library, type_name)(arguments[1])
+    getfield(library, call.name)(only(call.positional))
 end
 
 # Whether `value` is of an outside type that a file writes as its text: a type of
@@ -363,192 +353,79 @@ end
 _is_type_name(name::Symbol) =
     (text = String(name); Base.isidentifier(text) && isuppercase(first(text)))
 
-# ── The marker expression ────────────────────────────────────────────────────
-
-# Parse a marker body, returning the expression when it is in the
-# restricted subset and `nothing` otherwise. `raise=false` turns a
-# syntax error into an `Expr(:error, …)`, which fails the shape check
-# like any other non-call.
-function _parse_marker_expression(body::AbstractString)
-    expr = Meta.parse(String(body); raise=false, depwarn=false)
-    _is_marker_call(expr) || _is_marker_text(expr) ? expr : nothing
-end
-
-# The subset: a call whose head is a plain name and whose arguments are
-# literals, keyword arguments, or recursively such calls. No assignment, no
-# control flow, and no bare name but `nothing`, the name of a type that a file
-# may build and the name of a function that a file may name — a marker is data
-# that happens to read as Julia.
-#
-# Keywords are in the subset because a document is CONSTRUCTED by naming its
-# fields: `UdpHeader(source_port = 5000)` is the same statement as
-# `{"$doctype": "UdpHeader", "source_port": 5000}`, and a page should be able
-# to write whichever reads better. A keyword's value is an argument like any
-# other, so it is restricted the same way.
-_is_marker_call(::Any) = false
-function _is_marker_call(e::Expr)
-    e.head === :call || return false
-    isempty(e.args) && return false
-    # An identifier, so an operator is not a marker: `1 + 1` parses as a call to
-    # `+` with two literal arguments, and it is arithmetic rather than data. A
-    # name qualified by one module, `Dates.Date`, names a value of an outside type.
-    (e.args[1] isa Symbol && Base.isidentifier(String(e.args[1])) ||
-     _is_text_value_head(e.args[1])) || return false
-    all(_is_marker_argument, @view e.args[2:end])
-end
-
-_is_marker_argument(x) = _is_marker_call(x) || _is_marker_literal(x)
-
-function _is_marker_argument(e::Expr)
-    _is_marker_text(e) && return true
-    e.head === :parameters && return all(_is_marker_argument, e.args)   # f(; a = 1)
-    e.head === :kw && return Base.length(e.args) == 2 && e.args[1] isa Symbol &&
-                             _is_marker_argument(e.args[2])
-    # A vector of values, `options = ["a", "b"]`: a field of a document holds a
-    # list as readily as it holds one value, and a list of literals is data by
-    # the same argument every literal is.
-    e.head === :vect && return all(_is_marker_argument, e.args)
-    # A mapping of names to values, `parameters = (lambda = 1.3, capacity = 8)`,
-    # and a group of values, `("mm1k.sink", "lifeTime")`. Both are Julia's own
-    # tuple, so both are literals and not calls: the first is what a field holds
-    # when it holds a set of named numbers, and the second is what a mapping
-    # becomes when its keys are paths rather than names.
-    e.head === :tuple && return all(_is_marker_argument, e.args) &&
-        (all(_is_marker_tuple_field, e.args) || !any(_is_marker_tuple_field, e.args))
-    (e.head === :(=) || e.head === :kw) && return Base.length(e.args) == 2 &&
-        e.args[1] isa Symbol && _is_marker_argument(e.args[2])
-    return _is_marker_call(e)
-end
-
-# Whether a tuple's element names a field, which is what tells one kind of tuple
-# from the other.
-_is_marker_tuple_field(x) = x isa Expr &&
-    (x.head === :(=) || x.head === :kw || x.head === :parameters)
-
-# The elements of a tuple expression, in the order written. Both spellings of a
-# named tuple reach here: `(a = 1, b = 2)` and `(; a = 1, b = 2)`.
-function _marker_tuple_fields(e::Expr)
-    fields = Any[]
-    for argument in e.args
-        if argument isa Expr && argument.head === :parameters
-            append!(fields, argument.args)
-        else
-            push!(fields, argument)
-        end
-    end
-    fields
-end
-
-# `nothing` is written as the word it is, and the parser hands back the name
-# rather than the value. It is the one bare name the subset takes: a field that
-# holds nothing has to be writable, and there is no other way to spell it.
-_is_marker_literal(x) = x isa AbstractString || x isa Number || x isa Char ||
-                        x isa Bool || x === nothing || x === :nothing ||
-                        _is_marker_symbol(x) || _is_marker_type_name(x) || _is_marker_function_name(x)
+# ── The names and the canonical text of a marker ───────────────────────────
 
 # A bare name of a function that a file may name, such as a function of the
 # searches that a source of a roster holds. The reader gives the function as a
 # value, and it never calls it.
-_is_marker_function_name(x) = x isa Symbol && Base.isidentifier(String(x)) &&
-    !isempty(Base.invokelatest(_collect_pred_functions, x))
+_is_marker_function_name(name::Symbol) = !isempty(Base.invokelatest(_collect_pred_functions, name))
 
-# `PrimitiveNumber` bare is a type as a value, as a field that limits what a
-# document can become holds it. Only a name that starts with a capital passes, and
-# the reader looks it up among the types that a file may build, so it runs nothing.
-_is_marker_type_name(x) = x isa Symbol && _is_type_name(x)
-
-# The value of a bare name of a marker: `nothing`, or the type or the function that
-# a file may name so.
+# The value of a bare name of a marker: the type or the function that a file may name
+# so. A type as a value stands in a field that limits what a document can become.
 function _evaluate_marker_name(names::_PredNames, name::Symbol)
-    name === :nothing && return nothing
     T = _find_pred_type(names, name)
     T === nothing && error("a marker names ", name,
                            ", and no loaded type or function that a file may name has that name")
     T
 end
 
-# A text of a format, `json"""{"port": 5000}"""`: a string tagged with the
-# extension of the format, which stands for the document that the parser of the
-# format reads from it. Julia parses it as the call of a string macro, and the
-# reader runs no macro: it looks the tag up among the extensions.
-_is_marker_text(::Any) = false
-_is_marker_text(e::Expr) =
-    e.head === :macrocall && Base.length(e.args) == 3 && e.args[1] isa Symbol &&
-    e.args[3] isa String && _get_marker_text_tag(e) !== nothing
-
-# The tag of a text of a format, `:json` for `json"…"`, or `nothing`.
-function _get_marker_text_tag(e::Expr)
-    # The caller checks that the name is a `Symbol`. With the type known, a package
-    # that adds `startswith` for its own type does not make this code invalid.
-    name = String(e.args[1]::Symbol)
-    startswith(name, "@") && endswith(name, "_str") && Base.length(name) > 5 || return nothing
-    tag = name[2:(end - 4)]
-    Base.isidentifier(tag) ? Symbol(tag) : nothing
-end
-
-# `:holds` is a symbol literal, and so is a quoted operator such as `:+` or
-# `:(=)`, which a Julia document holds. `Symbol("a b")` is a call, and a call
-# names a type or a verb, never a value.
-_is_marker_symbol(x) = x isa QuoteNode && x.value isa Symbol
-
-# The expression printed in one canonical form, for an error message: so
-# `file("a.json")` and `file( "a.json" )` read the same.
-function _canonical_marker(e::Expr)
+# The marker printed in one canonical form, which a reference of a `.pred` file holds
+# and an error message shows: so `file("a.json")` and `file( "a.json" )` read the
+# same, and so do the two spellings of a keyword, before and after a `;`.
+function _canonical_marker(call::_MarkerCall)
     io = IOBuffer()
-    _print_canonical(io, e)
+    _print_canonical(io, call)
     String(take!(io))
 end
 
-_print_canonical(io::IO, quoted::QuoteNode) = print(io, repr(quoted.value))
-
-function _print_canonical(io::IO, e::Expr)
-    _is_marker_text(e) &&
-        return print(io, _get_marker_text_tag(e), "\"", sprint(Base.escape_raw_string, e.args[3]), "\"")
-    if e.head === :tuple
-        fields = _marker_tuple_fields(e)
-        isempty(fields) && return print(io, "()")
-        named = _is_marker_tuple_field(first(fields))
-        print(io, "(")
-        for (i, a) in enumerate(fields)
-            i > 1 && print(io, ", ")
-            named ? (print(io, a.args[1], " = "); _print_canonical(io, a.args[2])) :
-                    _print_canonical(io, a)
-        end
-        return print(io, Base.length(fields) == 1 ? ",)" : ")")
-    end
-    if e.head === :vect
-        print(io, "[")
-        for (i, a) in enumerate(e.args)
-            i > 1 && print(io, ", ")
-            _print_canonical(io, a)
-        end
-        return print(io, "]")
-    end
-    # A keyword prints as `name = value`, and the ones written after a `;` print
-    # the same way as the ones written inline — two spellings of one call read
-    # the same.
-    e.head === :kw && return (print(io, e.args[1], " = "); _print_canonical(io, e.args[2]))
-    if e.head === :parameters
-        for (i, a) in enumerate(e.args)
-            i > 1 && print(io, ", ")
-            _print_canonical(io, a)
-        end
-        return
-    end
-    print(io, e.args[1], "(")
-    first = true
-    for a in @view e.args[2:end]
-        first || print(io, ", ")
-        first = false
-        _print_canonical(io, a)
-    end
+function _print_canonical(io::IO, call::_MarkerCall)
+    call.module_name === nothing || print(io, call.module_name, ".")
+    print(io, call.name, "(")
+    _print_canonical_elements(io, call.positional)
+    isempty(call.positional) || isempty(call.keywords) || print(io, ", ")
+    _print_canonical_fields(io, call.keywords)
     print(io, ")")
 end
 
-_print_canonical(io::IO, x::AbstractString) = print(io, repr(String(x)))
-# The one name in the subset prints as the word, not as the symbol it parsed to.
-_print_canonical(io::IO, x::Symbol) = print(io, x)
-_print_canonical(io::IO, x) = print(io, repr(x))
+function _print_canonical(io::IO, list::_MarkerList)
+    print(io, "[")
+    _print_canonical_elements(io, list.elements)
+    print(io, "]")
+end
+
+function _print_canonical(io::IO, tuple::_MarkerTuple)
+    print(io, "(")
+    _print_canonical_elements(io, tuple.elements)
+    print(io, Base.length(tuple.elements) == 1 ? ",)" : ")")
+end
+
+function _print_canonical(io::IO, mapping::_MarkerNamedTuple)
+    isempty(mapping.fields) && return print(io, "(;)")
+    print(io, "(")
+    _print_canonical_fields(io, mapping.fields)
+    print(io, Base.length(mapping.fields) == 1 ? ",)" : ")")
+end
+
+_print_canonical(io::IO, text::_MarkerText) =
+    print(io, text.tag, "\"", sprint(Base.escape_raw_string, text.text), "\"")
+_print_canonical(io::IO, symbol::_MarkerSymbol) = print(io, repr(symbol.value))
+_print_canonical(io::IO, name::_MarkerName) = print(io, name.name)
+_print_canonical(io::IO, literal) = print(io, repr(literal))
+
+function _print_canonical_elements(io::IO, elements::Vector{Any})
+    for (index, element) in enumerate(elements)
+        index > 1 && print(io, ", ")
+        _print_canonical(io, element)
+    end
+end
+
+function _print_canonical_fields(io::IO, fields::Vector{Pair{Symbol,Any}})
+    for (index, (name, value)) in enumerate(fields)
+        index > 1 && print(io, ", ")
+        print(io, name, " = ")
+        _print_canonical(io, value)
+    end
+end
 
 # ── The `section` vocabulary function ──────────────────────────────────────
 
