@@ -617,6 +617,13 @@ function make_typed_list(::Type{CellVector{T}}, items) where {T}
     return CellVector{T}(items)
 end
 
+# adds ProjecturedKernel.DocumentModule.make_from_values(::Type{CellVector}, values::Vector{Any})
+# The converter writes the method for `CellVector{T}`, and `CellVector` without a type in its braces is no `CellVector{T}`. A new tab makes one with no values, as `CellVector()` in Julia.
+function make_from_values(::Type{CellVector}, values::Vector{Any})
+    length(values) == 0 || error("make_from_values: a CellVector without the type of its items takes no value")
+    return CellVector(values)
+end
+
 # adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{ListDocument}, items)
 # TEMPORARY, for the lists of a document: a field that takes each kind of list gets a `CellVector`.
 function make_typed_list(::Type{ListDocument}, items)
