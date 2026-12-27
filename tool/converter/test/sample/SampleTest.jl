@@ -258,6 +258,13 @@ function test_forms()
         @test SampleProgram.add_square_sum(1) == 31
         @test SampleProgram.set_part!(zeros(Int32, 4), 2, (Int32(7), Int32(8))) == [0, 7, 8, 0] && SampleProgram.set_part!(zeros(Int32, 2), 1, Int32(5)) == [5, 5]
         @test_throws DimensionMismatch SampleProgram.set_part!(zeros(Int32, 4), 2, (Int32(7), Int32(8), Int32(9)))
+        @test SampleProgram.add_to_each!([1.0, 2.5], 1.5) == [2.5, 4.0] && SampleProgram.copy_each!([1, 2], (3, 4)) == 7 && SampleProgram.copy_each!([1, 2], 5) == 10
+        @test SampleProgram.count_marks_with(0) == 0
+        @test_throws MethodError SampleProgram.count_marks_with(1; is_wide = true)
+        @test SampleProgram.list_wide_sizes(1, 2) == [(2, 1), (1, 2)] && (row = only(SampleProgram.list_named_steps("a", 3)); row.item == "a" && row.steps == Any[3] && row.parent === 3)
+        @test (rest = only(SampleProgram.list_rest_of("a", [1, 2, 3])); rest[1] == "a" && rest[2] isa Vector{Any} && rest[2] == Any[2, 3])
+        @test map(string, SampleProgram.list_language_words()) == ("in", "isa", "where", "inner")
+        @test SampleProgram.has_good_bytes('a') && SampleProgram.has_good_bytes("é"[1]) && SampleProgram.hide_type(3) === 3
         @test SampleProgram.measure_line(3.0, 4.0) == (5.0, (0.052335956242943835, 0.9986295347545738), true) && SampleProgram.measure_line(90.0, 0.5) == (90.00138887817232, (1.0, 0.0), false)
         @test SampleProgram.scale_bits(0x80, UInt64(0x00ff0000)) == 0x00800000 && SampleProgram.scale_bits(0xff, UInt64(0x7c00)) == 0x7c00
         @test SampleProgram.get_wide_edge(Int32(3), Int32(9)) === 6 && SampleProgram.join_second_parts(Any[("a", [1, 2]), ("b", [3])]) == [1, 2, 3] && SampleProgram.get_outer_side(4, 1, 8, 5) == 7

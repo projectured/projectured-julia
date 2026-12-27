@@ -125,10 +125,20 @@ function write_based_number!(c::Conversion, value, arguments)
     return write_value!(c, Expr(:support, value === parse ? "parse_in_base" : "tryparse_in_base", others..., base))
 end
 
-"The code for `list[places] .= values` with a support function, or `nothing` for another assignment with a point."
-function make_point_assignment(c::Conversion, target, values)
-    get_head(target) === :ref && length(target.args) == 2 && !mentions_name(target.args[2], (:end, :begin)) && has_support(c, "write_point_values!") || return nothing
-    return Expr(:support, "write_point_values!", target.args..., values)
+"""
+The code of a change with a point whose sign is `head`, such as `list[places] .= values`, `list .= values` or `list .+= value`, with a
+support function, or `nothing` for another one. The list and its places have no parts to compute, when the change also reads them.
+"""
+function make_point_assignment(c::Conversion, head::Symbol, target, values)
+    is_part = get_head(target) === :ref && length(target.args) == 2 && !mentions_name(target.args[2], (:end, :begin))
+    is_part || target isa Symbol || return nothing
+    has_support(c, "write_point_values!") || return nothing
+    list, places = is_part ? target.args : (target, Expr(:call, GlobalRef(Base, :eachindex), target))
+    if head !== :.=
+        is_part && !all(is_simple, target.args) && return nothing
+        values = Expr(:call, Symbol(chop(string(head))), target, values)
+    end
+    return Expr(:support, "write_point_values!", list, places, values)
 end
 
 "The code `(items...,)` for `Tuple(items)`. The rule of a generator fills a list first."

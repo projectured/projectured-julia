@@ -1458,6 +1458,8 @@ add_square_sum(number::Int) = number + SQUARE_MOVE.offset[2]
 
 make_typed_table(::Type{K}, pairs::Pair...) where {K} = Dict{K,Int}(pairs...)
 set_part!(numbers::Vector{Int32}, start::Int, values) = (numbers[start:start+1] .= values; numbers)
+add_to_each!(numbers::Vector{Float64}, number) = (numbers .+= number)
+copy_each!(numbers::Vector{Int}, values) = (numbers .= values; sum(numbers))
 measure_line(x::Float64, y::Float64) = (hypot(x, y), sincosd(x), isinteger(y))
 scale_bits(value::UInt8, mask::UInt64) = (UInt64(value) * ((UInt64(1) << count_ones(mask)) - 1) ÷ 0xff) << trailing_zeros(mask)
 get_wide_edge(a::Int32, b::Int32) = max(0, max(a, b) - min(a, b))
@@ -1558,9 +1560,30 @@ visit_values(visit, items) = (foreach(visit, items); first(items))
 function find_outside_mark end
 find_mark_of(name::Symbol) = applicable(find_outside_mark, Val(name)) ? find_outside_mark(Val(name)) : "no mark"
 count_outside_mark(count::Int) = find_outside_mark(count)
+count_marks_with(count::Int; is_wide::Bool = false) = count == 0 ? 0 : find_outside_mark(count; is_wide = is_wide)
 
 "Messages of Giulia about an item of a list, about the value of a symbol, and about a result."
 list_named_shapes(name, shape) = Tuple{String, Shape}[(name, shape)]
+function list_wide_sizes(width, height)
+    sizes = Union{Nothing, Tuple{Int, Int}}[]
+    push!(sizes, nothing)
+    push!(sizes, (width, height))
+    sizes[1] = (height, width)
+    return sizes
+end
+function list_named_steps(item, parent)
+    rows = @NamedTuple{item::Any, steps::Vector{Any}, parent::Int}[]
+    push!(rows, (item = item, steps = Any[parent], parent = parent))
+    return rows
+end
+function list_rest_of(item, steps::Vector{Int})
+    found = Tuple{Any, Vector{Any}}[]
+    push!(found, (item, steps[2:end]))
+    return found
+end
+list_language_words() = (:in, :isa, :where, :inner)
+has_good_bytes(letter) = isvalid(letter)
+hide_type(value) = Base.inferencebarrier(value)
 make_small_symbol(letter::Char) = Symbol(lowercase(letter))
 hash_open(parts, start::UInt) = foldl((made, part) -> hash(part, made), parts; init = start)
 struct PartBag

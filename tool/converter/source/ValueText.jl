@@ -125,7 +125,7 @@ function write_quoted!(c::Conversion, value)
     value isa Symbol || return value isa Union{Expr, QuoteNode, LineNumberNode} ? (add_reason!(c, :code_as_value); ":(a + b)") : write_literal!(c, value)
     text = string(value)
     occursin(r"^[A-Za-z_][A-Za-z0-9_]*!?$", text) && !(value in (:end, :begin, :if, :for, :function, :let, :struct, :while, :do, :try, :return, :module, :quote,
-        :else, :elseif, :catch, :finally, :break, :continue, :const, :global, :local, :macro, :import, :using, :export, :baremodule, :true, :false)) && return string(":", text)
+        :else, :elseif, :catch, :finally, :break, :continue, :const, :global, :local, :macro, :import, :using, :export, :baremodule, :true, :false, :in, :isa, :where)) && return string(":", text)
     return string("Symbol(", write_text!(c, text), ")")
 end
 
@@ -624,13 +624,16 @@ function write_out_called_type(c::Conversion, value, arguments)
     return Any[arguments[1:place-1]; Expr(:->, Expr(:tuple, names...), Expr(:call, arguments[place], names...)); arguments[place+1:end]]
 end
 
-"The arguments of a call of `callee`. When an answer of Giulia asks for a call that selects its method in the run, the first one gets an open type."
+"""
+The arguments of a call of `callee`. When an answer of Giulia asks for a call that selects its method in the run, the first one gets an open type.
+The program has no method of `callee` then, so the call only throws a `MethodError`, and it needs no keywords.
+"""
 function open_first_argument(c::Conversion, callee, arguments)
     any(form -> startswith(string(form), "a call in the run of "), c.forms) && has_support(c, "open_value") || return arguments
     meaning = find_global(c, callee)
     meaning !== nothing && is_own_thing(c.names, meaning.thing) && make_empty_function_form(get_name(c.names, meaning.thing)) in c.forms || return arguments
     place = findfirst(argument -> !(get_head(argument) in (:parameters, :kw, :..., :support)), arguments)
-    return Any[index == place ? Expr(:support, "open_value", argument) : argument for (index, argument) in enumerate(arguments)]
+    return Any[index == place ? Expr(:support, "open_value", argument) : argument for (index, argument) in enumerate(arguments) if !(get_head(argument) in (:parameters, :kw))]
 end
 
 """
@@ -1356,6 +1359,9 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return foldl((left, right) -> string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")"), write_values!(c, arguments))
     elseif value in (round, reinterpret) && length(arguments) == 2 && !has_splat && is_type_name(c, arguments[1])
         return string(thing[2], "(", write_type!(c, arguments[1]), ", ", write_value!(c, arguments[2]), ")")
+    elseif value === Base.inferencebarrier && length(arguments) == 1 && !has_splat && has_support(c, "open_value")
+        # It gives its value. In Julia, the compiler does not know the type of the value.
+        return write_value!(c, Expr(:support, "open_value", arguments[1]))
     elseif value === convert && length(arguments) == 2 && !has_splat && names_type(c, arguments[1]) && !has_own_conversion(c, arguments[1])
         # The element of a list with a type gets this type, as `convert` gives it.
         return string(write_type!(c, arguments[1]), "[", write_value!(c, arguments[2]), "][1]")

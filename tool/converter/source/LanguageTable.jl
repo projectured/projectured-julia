@@ -137,7 +137,7 @@ get_reason_text(reason::Reason) =
 const CHARACTER_MESSAGE = r"^there is no write\(\w+, Char\);"
 
 "The message about a tuple or a pair that does not fit into its list, with the type of the list and the name of the value. A call has the name of its function."
-const LIST_ITEM_MESSAGE = r"^this array needs ((?:Tuple|Pair)\{\S*\}), (the value|[^\s(]+)(?:\(.*\))? gives (?:Tuple|Pair)\{"
+const LIST_ITEM_MESSAGE = r"^(?:this array needs|the element is) ((?:Tuple|Pair|Union|@NamedTuple)\{\S*\}), (the value|[^\s(]+)(?:\(.*\)(?: where \{.*\})?)? gives (?:Tuple|Pair|@NamedTuple)\{"
 
 "The message about a call of a type that only the run knows, with the name of the variable that has the type."
 const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType|UnionAll)\b"
@@ -152,7 +152,7 @@ const DEFAULT_MESSAGE = r"^the (?:argument|keyword) (\S+) needs \S+, .+ gives "
 const PRESENT_MESSAGE = r"^(\w+!?) needs a value of an exact type, .+ gives Union\{Nothing,([^,]+)\};"
 
 "The message about a call of a function that has no method in the program, with its name. The function has a method that takes no value of a run."
-const EMPTY_FUNCTION_MESSAGE = r"^there is no (\S+)\(.+\); \S+ exists as \S+\(Never, Vararg\{Any\}\)$"
+const EMPTY_FUNCTION_MESSAGE = r"^(?|there is no (\S+)\(.+\); \S+ exists as \S+\(Never, Vararg\{Any\}\)|(\S+)\(Never, Vararg\{Any\}\) has no keyword \S+)$"
 
 "The message about a method of a function such as `hash`, whose values have one type, with this type."
 const RESULT_MESSAGE = r"^a method of `\S+` gives an? (\S+), .+ gives Any$"
@@ -237,7 +237,8 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
     :text_part => :whole_text, :present_value => :present_value, :places_as_index => :places_as_index, :empty_function => :empty_function, :known_result => :known_result,
-    :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts)
+    :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
+    :converted_value => :converted_parts)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")
@@ -307,7 +308,7 @@ const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
 
 "The form in which `item`, a variable, a call or the code of a tuple or of a pair, has the type `type` where a list takes it."
 make_item_form(type, item) = Symbol("a list of ", type, " takes ", item)
-const ITEM_FORM = r"^a list of ((?:Tuple|Pair)\{.*\}) takes (.+)$"
+const ITEM_FORM = r"^a list of ((?:Tuple|Pair|Union|@NamedTuple)\{.*\}) takes (.+)$"
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a
