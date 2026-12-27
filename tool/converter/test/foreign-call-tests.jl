@@ -137,7 +137,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             @test place in store_missing_values!(full, changed, kept, command) && occursin("LevelMark(0.14285714285714285", changed.definitions[place].text)
             @test occursin(r"- `LEVEL_MARKS` \(ForeignProgram\.jl:\d+\)\n  - a request for this constant alone gives a fault in the server: the memory is full\n", sprint(write_stored_values, changed, full))
         end
-        @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", report) && occursin("  - `read_levels`: a function of the library of Julia: `eachmatch`; a regular expression", report)
+        @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", report) && occursin("  - `read_levels`: a function of the library of Julia: `cumsum`", report)
     end
 
     @testset "numbers and texts" begin
