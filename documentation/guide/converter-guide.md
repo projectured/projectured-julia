@@ -583,7 +583,8 @@ the list does not have, the test stops with this name. Then write the list again
 
 Such a part is a program for a run, and not for a count. So a method that Giulia refuses also gets a body that only stops
 with its name, and so does a function that has no method in the part. An error of another method can be the reason of such an
-answer. So after the last question, each refused method gets its own body one more time, and only a second refusal counts. A call
+answer. So after the last question, each refused method gets its own body one more time. When methods call each other, Giulia can refuse all of
+them again because of one error. So the converter then sends each refused method alone, until no method comes back, and only a refusal of this question counts. A call
 of a function without a method throws a `MethodError` in Julia, and Giulia refuses the caller before the run. So the function gets the method
 `f(value::Never, values...)`, which takes no value of a run, because no value has the type `Never`. Then `applicable` and `hasmethod` give `false`, as in Julia. When Giulia refuses the text of the stop too,
 each default value of the method stops with the same error. After the last answer, the methods and all definitions that stayed out get their own text one more time.

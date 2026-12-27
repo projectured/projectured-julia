@@ -171,6 +171,7 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
         every = sort!(union(accepted, stored))
         kept, stand_ins = judge_definitions!(answer, program, every, every, trial; keeps_refused = false, stops)
     end
+    stops && restore_accepted_methods!(answer, program, trial)
     append!(answer.kept, kept)
     merge!(verdicts, answer.stopping_methods)
     append!(answer.stand_ins, sort!(collect(stand_ins); by = thing -> get_thing_key(program.names, thing)))
@@ -611,6 +612,14 @@ function send_program!(trial::TrialProgram, text::String)
     haskey(answer, "program") ? (trial.number = answer["program"]) :
         foreach(entry -> get(entry, "line", 0) <= count('\n', text) || error("Giulia refuses the text of the branch `", trial.start, "`: ", entry["message"]), get(answer, "errors", ()))
     return answer
+end
+
+"Give the text of one definition, which the trial program has already, to Giulia, and return the errors of its answer. The other definitions stay as they are."
+function send_definition!(trial::TrialProgram, text::String)
+    answer = ask_command(trial.command, ["set", TRIAL_BRANCH, "--from", string(trial.number), "--all"]; input = text)
+    haskey(answer, "program") && (trial.number = answer["program"])
+    haskey(answer, "program") || haskey(answer, "errors") || error("Giulia gives no answer about a definition: ", first(string(answer), 1000))
+    return answer["errors"]
 end
 
 """

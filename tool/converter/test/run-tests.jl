@@ -17,7 +17,7 @@ using .ConverterModule: can_be_in_program, GiuliaAnswer, GiuliaVerdict, Reason, 
     write_day_record, read_day_record, write_day_report, find_test_faults, find_gone_tests, find_replacement_faults, make_added_definitions, make_list_constructors, find_called_types, has_constructor, restore_own_texts!,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     ADDED, find_giulia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
-    convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, stop_method!, restore_stopped_methods!, find_waiting_callers, join_refused_names, write_stopping_method, tests_missing_type, find_running_constants, misses_definition, find_lost_names, find_library_type, STOPPING_BODY, stop_idle_methods!, is_inside_module, Need, Conversion, write_type_value!, write_supertype!, make_program_names, TrialProgram, remove_hidden_methods, expand_macros, make_text_form, make_present_form, make_test_returns, has_name_inside, takes_types, describe_giulia_version, read_giulia_version, make_default_form,
+    convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, stop_method!, restore_stopped_methods!, restore_accepted_methods!, find_waiting_callers, join_refused_names, write_stopping_method, tests_missing_type, find_running_constants, misses_definition, find_lost_names, find_library_type, STOPPING_BODY, stop_idle_methods!, is_inside_module, Need, Conversion, write_type_value!, write_supertype!, make_program_names, TrialProgram, remove_hidden_methods, expand_macros, make_text_form, make_present_form, make_test_returns, has_name_inside, takes_types, describe_giulia_version, read_giulia_version, make_default_form,
     send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_type_call_form, make_part_form, make_early_form, make_places_form, make_item_form, calls_own_function, read_operation_slot,
     find_element_type, visit_generators!, find_run_methods, find_code_lines, find_last_line, gives_pair, is_unknown_list, read_method_list, write_method_list, write_list_report, collect_definition_names, TYPE_ONLY, LISTED_TYPE, find_test_part, ConvertedDefinition, ConvertedProgram
 
@@ -664,6 +664,17 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test program.definitions[table] === stopping && collect(keys(answer.stopping_methods)) == [table] && collect(keys(answer.own_definitions)) == [table]
             # Only the caller waits, and it does not wait for itself. So at least one method of each round does not wait.
             @test find_waiting_callers(program, sent, Set([caller, wrong])) == Set([caller]) && isempty(find_waiting_callers(program, sent, Set([caller])))
+            # A method that Giulia accepts alone comes back, and then the next pass gives a method back that needs it. The method that the converter refuses is not in a request.
+            foreach(index -> stop_method!(answer, program, index, GiuliaVerdict(:refused, "`*` needs two numbers")), (caller, wrong)); rm(joinpath(folder, "requests"))
+            refusal(index) = "{\"program\": 3, \"errors\": [{\"slot\": \"$(compute_slot(program.definitions[index]))\", \"message\": \"`*` needs two numbers\"}]}"
+            first_one, second_one = minmax(caller, wrong); accepted = "{\"program\": 4, \"errors\": []}"
+            foreach(((number, text),) -> write(joinpath(folder, "answer-$number"), text), enumerate([refusal(first_one), accepted, accepted, accepted]))
+            trial = TrialProgram(command, "main"); rm(joinpath(folder, "requests"); force = true); trial.number = 2
+            @test restore_accepted_methods!(answer, program, trial) == [first_one, second_one] && program.definitions[wrong] === own && program.definitions[caller].text == old_text
+            @test collect(keys(answer.stopping_methods)) == [table] && trial.number == 4 && readlines(joinpath(folder, "requests")) == ["set trial --from $number --all" for number in (2, 3, 4, 4)]
+            # A method that Giulia refuses alone too has the body that only stops again.
+            stop_method!(answer, program, wrong, GiuliaVerdict(:refused, "`*` needs two numbers")); write(joinpath(folder, "answer-5"), refusal(wrong)); write(joinpath(folder, "answer-6"), accepted)
+            @test isempty(restore_accepted_methods!(answer, program, trial)) && :stopping_body in program.definitions[wrong].forms && haskey(answer.stopping_methods, wrong)
             # The error of a round that changes nothing names the methods.
             @test join_refused_names(program, Dict(wrong => "`*` needs two numbers")) == "SampleProgram.get_number(values::Vector{Any}): `*` needs two numbers"
         end

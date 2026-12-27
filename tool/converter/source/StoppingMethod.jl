@@ -82,6 +82,42 @@ function restore_stopped_methods!(answer::GiuliaAnswer, program::ConvertedProgra
     return restored
 end
 
+"""
+Give back each method that only stops because of an answer of Giulia and that Giulia accepts when only this method changes. Methods that
+call each other stop in the same round, also when only one of them has an error. And a method that stops gives a more general result, so a
+correct caller can have an error because of it. A method that comes back can change this answer for another one, so the search ends when no
+method comes back. The result has the indices of the methods that came back.
+"""
+function restore_accepted_methods!(answer::GiuliaAnswer, program::ConvertedProgram, trial::TrialProgram)
+    restored = Int[]
+    while true
+        waiting = sort!([index for index in keys(answer.stopping_methods) if is_accepted(answer.own_definitions[index])])
+        found = filter(index -> restore_accepted_method!(answer, program, trial, index), waiting)
+        isempty(found) && return sort!(restored)
+        append!(restored, found)
+    end
+end
+
+"Send the own text of the method `index` alone, also in another form when the answer asks for it. When Giulia refuses it, the method keeps the body that only stops, and the result is `false`."
+function restore_accepted_method!(answer::GiuliaAnswer, program::ConvertedProgram, trial::TrialProgram, index::Int)
+    stopping, verdict = program.definitions[index], answer.stopping_methods[index]
+    program.definitions[index] = answer.own_definitions[index]
+    slot = compute_slot(stopping)
+    while true
+        entries = send_definition!(trial, program.definitions[index].text)
+        if isempty(entries)
+            delete!(answer.stopping_methods, index); delete!(answer.own_definitions, index)
+            answer.verdicts[index] = GiuliaVerdict(:accepted, "")
+            return true
+        end
+        messages = [entry["message"] for entry in entries if normalize_slot(get(entry, "slot", slot)) == slot]
+        count(message -> write_other_form!(program, index, message), messages) > 0 && is_accepted(program.definitions[index]) || break
+    end
+    program.definitions[index] = stopping
+    isempty(send_definition!(trial, stopping.text)) || error("Giulia refuses the body that only stops, which it took before, of ", get_definition_name(program.names, stopping.definition, stopping.thing), ": ", verdict.message)
+    return false
+end
+
 "Give each method that the converter refuses a body that only stops, each such constant the value that Julia computed, and each function without a method one that stops."
 function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
     stop_empty_functions!(answer, program)
