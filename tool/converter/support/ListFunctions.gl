@@ -191,6 +191,24 @@ function get_items_at(items::A, places::Vector{Int})::Vector{T} where {T, A<:Abs
     return list
 end
 
+# `items[places] = values` with a list of places. The values take the places in their order, also when the values are the changed list itself.
+# TEMPORARY until Giulia takes a list of places as an index.
+function set_items_at!(items::Vector{T}, places::Vector{Int}, values::AbstractVector)::Vector{T} where {T}
+    if length(values) != length(places)
+        throw(DimensionMismatch(string("tried to assign ", length(values), " elements to ", length(places), " destinations")))
+    end
+    for place in places
+        if place < 1 || place > length(items)
+            throw(BoundsError(items, (places,)))
+        end
+    end
+    kept = copy(values)
+    for index in 1:length(places)
+        items[places[index]] = convert_value(T, kept[index])
+    end
+    return items
+end
+
 # Put an item at a place. The item that has this place, and each one behind it, moves by one place.
 function insert!(items::Vector{T}, place::Int, item::S)::Vector{T} where {T, S}
     if place < 1 || place > length(items) + 1
@@ -344,7 +362,7 @@ end
 
 function append_open_pairs!(items::Vector{Pair{A,Any}}, pairs::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
     for pair in pairs
-        push!(items, Pair{A,Any}(pair.first, pair.second))
+        push!(items, convert_value(Pair{A,Any}, pair))
     end
     return items
 end

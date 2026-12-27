@@ -142,7 +142,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `Dict(pairs...)` | `Dict(pairs)`, when the library of Giulia has a method for a tuple of pairs. |
 | `T[items; item]` | An empty list, and a call of `append_part!` for each part. |
 | `vcat(a, b, c, d, e)`, and a `vcat` that the checker of Giulia refuses | `join_two_lists(join_two_lists(a, b), c)` and so on, a support function. The list has the common type of the values of both lists, also for two types of pairs. |
-| `vcat(lists...)` | `join_all_lists(Any[lists...])`, a support function that joins two lists at a time. |
+| `vcat(lists...)` | `join_all_lists(Any[lists...])`, a support function that joins two lists at a time. When one list has pairs with the value type `Any`, the result has this type too, as in Julia. |
 | `string(first, others...)`, after Giulia refused a list whose count only the run knows | `join(Any[first, others...])`, which prints the same text. |
 | `Pair{Type,Any}[A => b, make_row()]` | `Pair{Type,Any}(A, b)` for a pair in the code, and `convert_value(Pair{Type,Any}, make_row())` for each other item. Julia converts these pairs, and Giulia does not. |
 | `f(items, T::Type)` with a list `T[]` in the method | `f(items, T::Type{T_value}) where {T_value}` and `T_value[]`. Both signatures take the same types. |
@@ -238,7 +238,9 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `>` needs a value of an exact type, for `(size, name) > other` | The same call of `is_before`, because a tuple stands on one side. |
 | `isless` needs two numbers or two characters, it gets two tuples | `(cmp((a.year, a.month), (b.year, b.month)) < 0)`, because `cmp` of the library of Giulia compares any two values. The converter writes it without the question when both values stand as tuples in the call. TEMPORARY until `isless` of Giulia takes tuples. |
 | `a path reads visit before it has a value`, for a local function that another closure names before its definition | `visit = open_value(nothing)` at the start of the method. The local function has the name `visit_2`, and `visit = visit_2` follows its definition. |
-| `an index needs Int, slots gives Vector{Int}` | `get_items_at(list, slots)` of the support functions: a new list with the items at these places. TEMPORARY until Giulia takes a list of places as an index. |
+| `an index needs Int, slots gives Vector{Int}` | `get_items_at(list, slots)` of the support functions: a new list with the items at these places. An assignment `list[slots] = values` becomes `set_items_at!(list, slots, values)`. TEMPORARY until Giulia takes a list of places as an index. |
+| `this array needs Pair{Symbol,Any}, the value gives Pair{Symbol,Int}`, for `push!(list, name => size)` | `push!(list, convert_value(Pair{Symbol,Any}, (name => size)))`. The message can also name a call that gives the pair. |
+| `a part with the type @NamedTuple{left::Int} in the type of a tuple with names is not in the language yet` | `(sides = open_value(sides), title = "box")`: each part that is no literal gets an open type. A tuple with names in the code of another one, such as `(sides = (left = 1,),)`, gets it without the question. |
 | `a call needs a function, type gives DataType` | `make_from_values(type, list)` for the calls of the variable `type`. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
 | `a value of Union{Nothing,@NamedTuple{start::Int,stop::Int}} can be no struct with a field start` | `open_value(ends).start`, so the run finds the part. |
 | `the name of a field needs a value of an exact type` | `getproperty(value, name::Symbol)`, and the same for `getfield`, `hasfield`, `isdefined` and `setproperty!`. |

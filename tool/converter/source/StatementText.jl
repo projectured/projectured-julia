@@ -328,9 +328,13 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         # For an element, Julia computes the value first, and then the list and the index.
         text, place = write_in_order!(write_part!, c, Any[value, target])
     end
-    write_line!(c, string(place, " = ", text))
+    write_line!(c, make_place_line(place, text))
     return write_goal!(c, text, goal)
 end
+
+"The line that gives the value `text` to a place. A list of places as an index has a function of its own, as in `set_items_at!(list, places, values)`."
+make_place_line(place, text) = startswith(place, "get_items_at(") && endswith(place, ")") ? string("set_items_at!(", chopprefix(place, "get_items_at(")[1:end-1], ", ", text, ")") :
+    string(place, " = ", text)
 
 "The name of a variable that gets a value. A global variable has a reason."
 write_target_name!(c::Conversion, name::Symbol) = haskey(c.locals, name) ? c.locals[name] : write_global_target!(c, name)

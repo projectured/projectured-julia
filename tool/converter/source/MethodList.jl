@@ -39,8 +39,18 @@ function read_run_lines(coverage_file::String)
     return lines
 end
 
+"The number of the last line of the code that starts in the line `first_line` of a file, or this line when the file has no such code."
+function find_last_line(file::String, first_line::Int)
+    lines = isfile(file) ? readlines(file; keep = true) : String[]
+    first_line <= length(lines) || return first_line
+    text = join(lines[first_line:end])
+    _, next = Meta.parse(text, 1; raise = false)
+    return first_line + count(==('\n'), rstrip(SubString(text, 1, prevind(text, next))))
+end
+
 """
-The lines of the source that show that a definition ran. The code that a macro makes keeps the
+The lines of the source that show that a definition ran. These are the lines from the first statement to the end of the definition,
+because Julia counts a call with more lines at its last line too. The code that a macro makes keeps the
 lines of the code that the macro quotes, so a line of quoted code runs at each use of the macro.
 Such a line counts only when the definition has no other one. The line that starts the definition counts only for a
 method in one line, because a load of the program runs it too.
@@ -56,6 +66,8 @@ function find_code_lines(definition::Definition)
         return nothing
     end
     visit(definition.written, false)
+    behind = filter(>(definition.line), lines)
+    isempty(behind) || definition.macro_name !== nothing || union!(lines, minimum(behind):find_last_line(definition.file, definition.line))
     issubset(lines, quoted_lines) || setdiff!(lines, quoted_lines)
     return length(lines) > 1 ? delete!(lines, definition.line) : lines
 end

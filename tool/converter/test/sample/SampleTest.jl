@@ -330,7 +330,7 @@ function test_forms()
         @test SampleProgram.is_after("b", "ab") && !SampleProgram.is_after("a", "ab")
         found = SampleProgram.collect_values_of(Any[1, "a", 2], Int)
         @test found isa Vector{Int} && found == [1, 2] && isempty(SampleProgram.collect_values_of(Any[1], String))
-        @test !SampleProgram.is_below(Int) && SampleProgram.is_below(Int, Number) && SampleProgram.make_seed(Union{}) == "" && SampleProgram.make_seed(SampleProgram.ChainEnd) isa SampleProgram.ChainEnd
+        @test !SampleProgram.is_below(Int) && SampleProgram.is_below(Int, Number) && SampleProgram.make_seed(Union{}) == "" && SampleProgram.make_seed(SampleProgram.Blank) isa SampleProgram.Blank
         steps = SampleProgram.make_named_steps(0.5)
         @test length(steps) == 3 && steps[:base] === (0.5, 1.0, 2.0) && steps[:second] === (4.5, 7.5, 0.5)
         @test SampleProgram.join_three((1, 2), ("a", "b"), (:c, :d)) == ("1ac", "2bd") && SampleProgram.measure_angle(-1.0, 0.0) === (3.141592653589793, -1.0)
@@ -599,6 +599,7 @@ function test_forms()
         @test SampleProgram.take_names(["near", "far", "nearest"], [3, 1, 3]) == ["nearest", "near", "nearest"]
         @test SampleProgram.take_names(["near"], Int[]) == String[]
         @test_throws BoundsError SampleProgram.take_names(["near", "far"], [1, 3])
+        @test SampleProgram.change_names(["near", "far", "nearest"], [3, 1], ["a", "b"]) == ["b", "far", "a"]
         @test SampleProgram.round_number(2.346; digits = 2) == 2.35 && SampleProgram.round_number(2.346) == 2.3
     end
     @testset "own methods of a conversion, and a dictionary of pairs" begin

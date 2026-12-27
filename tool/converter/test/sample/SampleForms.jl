@@ -1123,6 +1123,11 @@ is_blank_part(letters::Vector{Char}, first::Int, last::Int) = all(isspace, @view
 
 "The names at these places, in the order of the places."
 take_names(names::Vector{String}, places::Vector{Int}) = names[places]
+function change_names(names::Vector{String}, places::Vector{Int}, others)
+    changed = copy(names)
+    changed[places] = others
+    return changed
+end
 
 "The number with this count of digits."
 round_number(number::Float64; digits::Integer = 1) = round(number; digits)
