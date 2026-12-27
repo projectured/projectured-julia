@@ -263,6 +263,10 @@ function test_forms()
         @test (rest = only(SampleProgram.list_rest_of("a", [1, 2, 3])); rest[1] == "a" && rest[2] isa Vector{Any} && rest[2] == Any[2, 3])
         @test map(string, SampleProgram.list_language_words()) == ("in", "isa", "where", "inner")
         @test SampleProgram.has_good_bytes('a') && SampleProgram.has_good_bytes("é"[1]) && SampleProgram.hide_type(3) === 3
+        @test SampleProgram.keep_reading!(SampleProgram.LastReading(nothing), [1, 2]).result == (1.5, [1, 2])
+        @test SampleProgram.split_key_words("a+b") == ["a", "b"]
+        @test (bytes = UInt8[0x61, 0x62, 0x63]; SampleProgram.take_first_text!(bytes, 2) == "ab" && bytes == [0x63]) && SampleProgram.take_all_text!(UInt8[0x61, 0x62]) == ("ab", 0)
+        @test SampleProgram.measure_circle(1) === 4.71238898038469 && SampleProgram.measure_circle(0.5) === 1.5707963267948966
         @test SampleProgram.measure_line(3.0, 4.0) == (5.0, (0.052335956242943835, 0.9986295347545738), true) && SampleProgram.measure_line(90.0, 0.5) == (90.00138887817232, (1.0, 0.0), false)
         @test SampleProgram.scale_bits(0x80, UInt64(0x00ff0000)) == 0x00800000 && SampleProgram.scale_bits(0xff, UInt64(0x7c00)) == 0x7c00
         @test SampleProgram.get_wide_edge(Int32(3), Int32(9)) === 6 && SampleProgram.join_second_parts(Any[("a", [1, 2]), ("b", [3])]) == [1, 2, 3] && SampleProgram.get_outer_side(4, 1, 8, 5) == 7
@@ -623,12 +627,17 @@ function test_forms()
         @test SampleProgram.count_set_fields(Label(1, "a"), Any[:size, :text, :other]) == 2
         @test SampleProgram.fetch_work(SampleProgram.LateWork(nothing)) === nothing && SampleProgram.fetch_work(SampleProgram.LateWork(@async 5)) == 5
         @test SampleProgram.finish_work(SampleProgram.LateWork(@async 5))
+        @test SampleProgram.list_content_fields(SampleProgram.LateWork) == [:task] && SampleProgram.get_field_kind(SampleProgram.WorkState, :count) === Int
+        @test SampleProgram.get_field_kind(nothing, :count) === Any && SampleProgram.has_content_field(SampleProgram.WorkState, :count) && !SampleProgram.has_content_field(SampleProgram.WorkState, :size)
         @test SampleProgram.list_mixed_literals() == (["cut it", nothing, "sort"], Any[1, "a"], [:a, nothing])
         @test SampleProgram.list_mixed_literals()[1] isa Vector{Union{Nothing, String}} && SampleProgram.list_mixed_literals()[2] isa Vector{Any}
     end
     @testset "a union with a type that Giulia does not have" begin
         @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
-        @test SampleProgram.describe_query("near") == "the text near"
+        @test SampleProgram.list_views(1, "a") isa Vector{Any} && SampleProgram.list_views(1, 2) == [1, 2] && SampleProgram.list_views("a", nothing)[1] == "a" && SampleProgram.join_edges(5, [5, 1]) == [0, 5, 5, 1]
+        @test SampleProgram.describe_query("near") == "the text near" && !SampleProgram.is_expression("near")
+        @test SampleProgram.measure_query("near") == 4 && SampleProgram.measure_query("", 1) == 0 && SampleProgram.name_outcome(:good) == "good"
+        @test (record = SampleProgram.make_work_record("near"); !SampleProgram.is_started(record) && record.words == ["near"] && SampleProgram.count_open_rules(record) == 0)
         @test SampleProgram.start_work(SampleProgram.Box(2)).process == SampleProgram.Box(2) && SampleProgram.start_work(nothing).process === nothing
     end
     @testset "one text and one value from a rule" begin
@@ -671,6 +680,22 @@ function test_forms()
         @test SampleProgram.shrink_box(3).width == 1
         @test SampleProgram.measure_default(2) == 12 && SampleProgram.measure_default(2; box = SampleProgram.Box(1)) == 2 && SampleProgram.measure_first() == 6
     end
+    @testset "a type that only the run knows, with names for its values" begin
+        make_paper(name, values, names...) = SampleProgram.make_paper(name, collect(Any, values), Pair{Symbol, Any}[names...])
+        list_parts(sheet) = (sheet.title, sheet.width, sheet.color, sheet.lines)
+        @test list_parts(make_paper(:Sheet, ("ab",), :lines => ["x"])) == ("ab", 3, :small, ["x"]) && list_parts(make_paper(:Sheet, ("ab",), :lines => ["x"], :width => 5)) == ("ab", 5, :wide, ["x"])
+        @test list_parts(make_paper(:Sheet, ("ab",), :color => :red, :lines => String[], :width => 1)) == ("ab", 1, :red, String[])
+        # The constructor for a symbol is more exact, and it takes one value or two values.
+        @test list_parts(make_paper(:Sheet, (:ab,), :color => :green)) == ("ab", 3, :green, String[]) && list_parts(make_paper(:Sheet, (:ab, 6), :color => :green)) == ("ab", 6, :green, String[])
+        @test list_parts(make_paper(:Sheet, (), :size => 4)) == ("empty", 4, :none, String[])
+        @test_throws UndefKeywordError make_paper(:Sheet, ("ab",), :width => 5)
+        @test_throws TypeError make_paper(:Sheet, ("ab",), :color => "red", :lines => String[])
+        card = make_paper(:Card, ("abc",), :size => 2)
+        @test card.text == "abc" && card.shade == 26 && make_paper(:Card, (12,), :find_shade => length).shade == 1
+        @test SampleProgram.find_paper_type(:Paper) === SampleProgram.Paper && SampleProgram.find_paper_type(:CountTicket) === SampleProgram.CountTicket
+        ticket = make_paper(:CountTicket, (7,), :price => 5)
+        @test ticket isa SampleProgram.CountTicket && ticket.price === 5 && ticket.seat == 7
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end
@@ -678,6 +703,7 @@ function test_forms()
     @testset "definitions of a macro" begin
         @test SampleProgram.use_lamp() == (true, true, true)
         @test SampleProgram.double_square(3) == 18
+        @test SampleProgram.list_plans(4) == ["double 4 and 1", "versions of 6", "no versions"]
         @test (SampleProgram.get_lower_limit(), SampleProgram.get_upper_limit()) == (3, 8)
         @test SampleProgram.count_versions(3) == 4
     end

@@ -6,6 +6,7 @@ using ..ListProgram
 
 test_plain_ending() = @testset "the ending of a text" begin
     @test ListProgram.get_ending(ListProgram.PlainFormat()) in ListProgram.find_endings()
+    @test ListProgram.find_format_type(:PlainFormat) === ListProgram.PlainFormat
 end
 
 test_both_endings() = @testset "both endings" begin

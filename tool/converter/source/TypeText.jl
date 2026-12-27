@@ -56,8 +56,9 @@ values of those lists that the converter asked for. `foreign_tests` has the test
 call of C. `first_values` has the arguments that make the first value of each constant that changes, and `reached_constants`
 those constants for each test that can reach one. `starts` has the functions that a run of the part starts with and that are no
 tests, such as the start function of a program. `type_value_names` has the arguments, the keywords and the fields that
-get a type of the program as their value somewhere. `listed_types` has the types of the program whose values are in the list
-of a list function, and whether the list keeps these values. A whole program keeps each of them.
+get a type of the program as their value somewhere. `function_places` has the places of the arguments that select a method by a function.
+`listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
+whether the lists and the tables keep them. A whole program keeps each of them.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -77,10 +78,11 @@ struct ProgramNames
     reached_constants::Dict{Thing, Vector{Thing}}
     starts::Set{Thing}
     type_value_names::Set{Symbol}
-    listed_types::Dict{Thing, Bool}
+    function_places::Dict{Thing, Vector{Int}}
+    listed_things::Dict{Thing, Bool}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
@@ -239,17 +241,20 @@ mutable struct Conversion
 end
 
 Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}(); code = nothing) =
-    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), find_module_names(code), IdDict(), Set(), Set(), Set(), forms, 0, false)
+    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), find_module_names(owner, code), IdDict(), Set(), Set(), Set(), forms, 0, false)
 
 """
-The names that the code reads from a module, without those of the keywords of the method. A variable with such a name gets another one, because
-Giulia has no module in front of a name.
+The names that the code of the module `owner` reads from a module, without those of the keywords of the method. A variable with such a name gets
+another one, because Giulia has no module in front of a name.
 """
-function find_module_names(code)
+function find_module_names(owner::Module, code)
+    # The module can stand behind another one, as in `Base.Threads`. A field of a value has a value in front of it.
+    find_module(x) = x isa Module ? x : x isa Symbol ? find_inner_module(owner, x) :
+        get_head(x) === :. && length(x.args) == 2 && x.args[2] isa QuoteNode && x.args[2].value isa Symbol ? find_inner_module(find_module(x.args[1]), x.args[2].value) : nothing
     names, keywords = Set{String}(), Set{String}()
     function visit(x)
         x isa Expr || return nothing
-        x.head === :. && length(x.args) == 2 && x.args[1] in (:Base, :Core) && x.args[2] isa QuoteNode && push!(names, string(x.args[2].value))
+        x.head === :. && length(x.args) == 2 && x.args[2] isa QuoteNode && find_module(x.args[1]) !== nothing && push!(names, string(x.args[2].value))
         foreach(visit, x.args)
     end
     visit(code)
@@ -257,6 +262,13 @@ function find_module_names(code)
     signature = get_head(code) in (:function, :(=)) ? get_signature_call(code.args[1]) : nothing
     get_head(signature) === :call && length(signature.args) > 1 && get_head(signature.args[2]) === :parameters && union!(keywords, map(string, find_names_of_argument(signature.args[2])))
     return setdiff!(names, keywords)
+end
+
+"The module with the name `name` in the module `owner`, or `nothing`."
+function find_inner_module(owner::Union{Module, Nothing}, name::Symbol)
+    owner !== nothing && Base.invokelatest(isdefined, owner, name) || return nothing
+    value = Base.invokelatest(getglobal, owner, name)
+    return value isa Module ? value : nothing
 end
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
@@ -347,8 +359,11 @@ function write_type_value!(c::Conversion, value)
     library_name === nothing || !isempty(Base.unwrap_unionall(value).parameters) || return library_name
     value === Union{} && (add_reason!(c, :library_type, "Union{}"); return "Never")      # it lies below each type, so it stands before the other tests
     if value isa Union
-        return string("Union{", join([write_type_value!(c, part) for part in Base.uniontypes(value)], ","), "}")
+        kept = any(part -> has_missing_reason(c, part), Base.uniontypes(value)) ? value : leave_out_missing_types(c, value)
+        kept isa Union || return write_type_value!(c, kept)
+        return string("Union{", join([write_type_value!(c, part) for part in Base.uniontypes(kept)], ","), "}")
     end
+    value === NoValue && return "Never"
     value isa Core.TypeofVararg && (add_reason!(c, :variable_arguments); return "Vararg")
     value isa TypeVar && return write_type_variable!(c, value)
     value isa Type || (add_reason!(c, :other_form, "a value in the place of a type"); return "NoType")

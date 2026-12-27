@@ -89,15 +89,19 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
     :open_part => ReasonRow("a part of a value that is a tuple with names or `nothing`", "another form"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
+    :tuple_in_field => ReasonRow("a tuple with parts of an open type in a field", "the converter"),
     :present_value => ReasonRow("a function of the language with a value that can be `nothing`", "the converter"),
     :places_as_index => ReasonRow("a list of places as an index", "the converter"),
     :empty_function => ReasonRow("a call of a function without a method", "the converter"),
+    :open_wait => ReasonRow("`wait` for a value with an open type", "the converter"),
+    :open_type_value => ReasonRow("a question about a type that only the run knows", "the converter"),
     :known_result => ReasonRow("a value of an open type as the result of a method of `hash`", "the converter"),
     :own_list_parts => ReasonRow("`[items...]` with a list of the program", "the converter"),
     :named_tuple_part => ReasonRow("a tuple with names as a part of a tuple with names", "the converter"),
     :joined_pairs => ReasonRow("`vcat` of lists with two types of pairs", "the converter"),
     :tuple_places => ReasonRow("`eachindex` of a tuple", "the converter"),
     :text_part => ReasonRow("a part of a text at a place that takes only a `String`", "the converter"),
+    :emptied_list => ReasonRow("`String(bytes)`, which takes the bytes out of the list", "the converter"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
     :converted_value => ReasonRow("a value that does not fit the type of its place", "no plan"),
@@ -139,6 +143,9 @@ const CHARACTER_MESSAGE = r"^there is no write\(\w+, Char\);"
 "The message about a tuple or a pair that does not fit into its list, with the type of the list and the name of the value. A call has the name of its function."
 const LIST_ITEM_MESSAGE = r"^(?:this array needs|the element is) ((?:Tuple|Pair|Union|@NamedTuple)\{\S*\}), (the value|[^\s(]+)(?:\(.*\)(?: where \{.*\})?)? gives (?:Tuple|Pair|@NamedTuple)\{"
 
+"The message about a tuple that does not fit into a field, with the name of the field and with its type."
+const FIELD_TUPLE_MESSAGE = r"^field (\S+) is ((?:Tuple|Union)\{\S*\}), .+ gives Tuple\{"
+
 "The message about a call of a type that only the run knows, with the name of the variable that has the type."
 const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType|UnionAll)\b"
 
@@ -150,6 +157,9 @@ const DEFAULT_MESSAGE = r"^the (?:argument|keyword) (\S+) needs \S+, .+ gives "
 
 "The message about a value that can be `nothing` too, with the name of the function that takes the value and with the other type of the value."
 const PRESENT_MESSAGE = r"^(\w+!?) needs a value of an exact type, .+ gives Union\{Nothing,([^,]+)\};"
+
+"The message about a value of an open type that a question about a type takes, with the name of the function, such as `fieldnames`."
+const TYPE_VALUE_MESSAGE = r"^`((?!nameof`)\w+)` needs a type, .+ gives Any; test it with `isa Type` first$"
 
 "The message about a call of a function that has no method in the program, with its name. The function has a method that takes no value of a run."
 const EMPTY_FUNCTION_MESSAGE = r"^(?|there is no (\S+)\(.+\); \S+ exists as \S+\(Never, Vararg\{Any\}\)|(\S+)\(Never, Vararg\{Any\}\) has no keyword \S+)$"
@@ -177,6 +187,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     RESULT_MESSAGE => :known_result,
     TEXT_PART_MESSAGE => :text_part,
     PRESENT_MESSAGE => :present_value,
+    TYPE_VALUE_MESSAGE => :open_type_value,
     PLACES_MESSAGE => :places_as_index,
     r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
@@ -201,6 +212,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^there is no method eachindex\(Tuple|^`eachindex` needs a value of an exact type, .* gives Tuple\b" => :tuple_places,
     r"^the name of a field needs a value of an exact type" => :open_field_name,
     r"^`\*` needs a value of an exact type" => :text_operation,
+    r"^wait needs a value of an exact type, .* gives Any;" => :open_wait,
     r"needs a value of an exact type" => :open_operation,
     r"^a part with the type .* in the type of a tuple with names is not in the language yet; write `Any`" => :named_tuple_part,
     r"^the result of " => :open_result,
@@ -214,7 +226,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^only the run knows whether .* by the types in a tuple" => :open_tuple_call,
     r"only a variable, a field or an element can get a value" => :global_state,
     r"^a path reads \S+ before it has a value$" => :closure_before_value,
-    r"^write `String\(copy\(bytes\)\)`, because " => :library_function,
+    r"^write `String\(copy\(bytes\)\)`, because " => :emptied_list,
     r"`(rethrow|catch_backtrace)\(\)` is only in a `catch` block$" => :outside_catch,
     r"^`getfield` finds a field by its name" => :field_by_name,
     r"^field \S+ needs |^the value gives .*, which is never a " => :converted_value,
@@ -225,6 +237,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     TYPE_CALL_MESSAGE => :type_call,
     OPEN_PART_MESSAGE => :open_part,
     LIST_ITEM_MESSAGE => :tuple_in_list,
+    FIELD_TUPLE_MESSAGE => :tuple_in_field,
     DEFAULT_MESSAGE => :default_value,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
@@ -233,17 +246,17 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
 const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
-    :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
+    :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples, :tuple_in_field => :tuple_in_field,
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
-    :text_part => :whole_text, :present_value => :present_value, :places_as_index => :places_as_index, :empty_function => :empty_function, :known_result => :known_result,
-    :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
+    :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :places_as_index => :places_as_index, :empty_function => :empty_function, :known_result => :known_result,
+    :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
     :converted_value => :converted_parts)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")
 
-"The form in which the first value of a call of the function `name` has the type `type`, without `nothing`."
+"The form in which the first value of a call of the function `name` has the type `type`, without `nothing`, or is a type for the text `Type`."
 make_present_form(type, name) = Symbol("a value of ", type, " for ", name)
 const PRESENT_FORM = r"^a value of (.+) for (\S+)$"
 
@@ -303,8 +316,12 @@ const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
     :early_name => (r"^a path reads (\S+) before ", found -> make_early_form(found[1])), :type_call => (TYPE_CALL_MESSAGE, found -> make_type_call_form(found[1])),
     :open_part => (OPEN_PART_MESSAGE, found -> make_part_form(found[1])), :default_value => (DEFAULT_MESSAGE, found -> make_default_form(found[1])),
     :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])),
+    :type_value => (TYPE_VALUE_MESSAGE, found -> make_present_form("Type", found[1])),
     :places_as_index => (PLACES_MESSAGE, found -> make_places_form(found[1])), :empty_function => (EMPTY_FUNCTION_MESSAGE, found -> make_empty_function_form(found[1])),
-    :known_result => (RESULT_MESSAGE, found -> make_result_form(found[1])))
+    :known_result => (RESULT_MESSAGE, found -> make_result_form(found[1])), :tuple_in_field => (FIELD_TUPLE_MESSAGE, found -> make_field_form(found[1], found[2])))
+
+"The form in which a tuple for the field `name` has the type `type` of the field."
+make_field_form(name, type) = Symbol("the field ", name, " takes ", type)
 
 "The form in which `item`, a variable, a call or the code of a tuple or of a pair, has the type `type` where a list takes it."
 make_item_form(type, item) = Symbol("a list of ", type, " takes ", item)

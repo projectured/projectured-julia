@@ -12,7 +12,8 @@
 #
 # The Julia program does not have these methods. A replacement calls the function in the place
 # of `T(values...)`. When Julia has a constructor `Box()` for a struct with fields, an empty list calls it. The same is true for a
-# list with another count of values, when the program has a call `find_type(x)(a, b)` with this count and `find_type` can give the struct.
+# list with another count of values, when the program has a call `find_type(x)(a, b)` with this count and `find_type` can give the struct,
+# and when the rules give this count for the struct.
 
 "The first `count` type parameters of a struct, as its head has them. The constructors of the struct take them in braces."
 function find_constructor_parameters(definition::Definition, count::Int)
@@ -84,12 +85,12 @@ function make_list_constructors(constructor::ListConstructor, definitions::Vecto
     for definition in definitions
         definition.kind === :struct || continue
         name = find_struct_name(definition.form)
-        name isa Symbol && isdefined(definition.owner, name) || continue
-        type = getglobal(definition.owner, name)
+        name isa Symbol && Base.invokelatest(isdefined, definition.owner, name) || continue
+        type = Base.invokelatest(getglobal, definition.owner, name)
         type isa Type && type <: constructor.supertype || continue
         parameter_count = constructor.count_parameters(type)
         parameter_count === nothing && continue
-        other_counts = Int[given for (types, given) in called if typeintersect(types, Type{<:type}) !== Union{}]
+        other_counts = Int[constructor.find_other_counts(type); (given for (types, given) in called if typeintersect(types, Type{<:type}) !== Union{})...]
         push!(made, make_list_constructor(constructor, definition, name, type, parameter_count, other_counts))
     end
     return made

@@ -559,8 +559,16 @@ else
     count_versions(number::Int) = number + 1 + 0
 end
 
-"A method for the type of one function. Giulia has no name for such a type."
-get_power(::typeof(double_square)) = 2
+"A method for the type of one function beside one for each value. Giulia has no name for such a type."
+has_power(value) = false
+has_power(::typeof(double_square)) = true
+
+"Each method is for one function, so a selector can stand for the function. A call that gives a variable finds no method in Giulia."
+plan_count(::typeof(double_square), number::Int; more = 0) = string("double ", number, " and ", more)
+plan_count(::typeof(count_versions), number::Int, others::Int...) = string("versions of ", number + length(others))
+plan_count(::typeof(count_versions), ::Nothing; keywords...) = "no versions"
+list_plans(number::Int) = [plan_count(double_square, number; more = 1), plan_count(count_versions, number, 5, 6), plan_count(count_versions, nothing)]
+plan_any(action, number::Int) = plan_count(action, number)
 
 # ── lists ──
 
@@ -1074,6 +1082,42 @@ function change_record(record::Record, change)
 end
 
 make_filled(kind::Type, type::Type, value) = kind{type}(value)
+
+# ── a type that only the run knows, with names for its values ──
+
+abstract type Paper end
+
+struct Sheet <: Paper
+    title::String
+    width::Int
+    color::Symbol
+    lines::Vector{String}
+end
+Sheet(title; width = length(title) + 1, color::Symbol = width > 3 ? :wide : :small, lines) = Sheet(string(title), width, color, lines)
+Sheet(title::Symbol, width::Int = 3; color = :blue) = Sheet(string(title), width, color, String[])
+Sheet(; title = "empty", size = 2) = Sheet(title, size, :none, String[])
+
+struct Card <: Paper
+    text::String
+    shade::Int
+end
+find_shade(text) = length(text) + 10
+Card(text::T; size = 1, find_shade = find_shade) where {T} = Card(string(text), size * find_shade(text))
+Card(parts...; joint) = Card(join(parts, joint), 0)
+
+"Two names for a struct with fixed type parameters. A run finds only the first one by its name."
+struct Ticket{T} <: Paper
+    price::T
+    seat::Int
+end
+const CountTicket = Ticket{Int}
+const OpenTicket = Ticket{Any}
+CountTicket(seat; price = 2) = CountTicket(price, seat)
+OpenTicket(seat; price = "free") = OpenTicket(price, seat)
+
+"The type or the function of the program with this name, or a text when the name has no value."
+find_paper_type(name::Symbol) = name === :Letter ? "two papers have the name Letter" : getglobal(@__MODULE__, name)
+make_paper(name::Symbol, values::Vector{Any}, names::Vector{Pair{Symbol, Any}}) = find_paper_type(name)(values...; names...)
 fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)
 
 make_new_value(::Type{T}) where {T} = T()
@@ -1462,6 +1506,7 @@ set_part!(numbers::Vector{Int32}, start::Int, values) = (numbers[start:start+1] 
 add_to_each!(numbers::Vector{Float64}, number) = (numbers .+= number)
 copy_each!(numbers::Vector{Int}, values) = (numbers .= values; sum(numbers))
 measure_line(x::Float64, y::Float64) = (hypot(x, y), sincosd(x), isinteger(y))
+measure_circle(radius) = 2pi * radius - pi / 2
 scale_bits(value::UInt8, mask::UInt64) = (UInt64(value) * ((UInt64(1) << count_ones(mask)) - 1) ÷ 0xff) << trailing_zeros(mask)
 get_wide_edge(a::Int32, b::Int32) = max(0, max(a, b) - min(a, b))
 join_second_parts(pairs::Vector) = reduce(vcat, (pair[2] for pair in pairs); init = Int[])
@@ -1585,6 +1630,15 @@ end
 list_language_words() = (:in, :isa, :where, :inner)
 has_good_bytes(letter) = isvalid(letter)
 hide_type(value) = Base.inferencebarrier(value)
+"A tuple with a part of an open type for a field, and parts of a text as the items of a list."
+mutable struct LastReading
+    result::Union{Nothing, Tuple{Float64, Vector{Int}}}
+end
+keep_reading!(reading::LastReading, values) = (reading.result = (1.5, values); reading)
+split_key_words(text::AbstractString) = String[name for name in split(text, "+") if !isempty(name)]
+"The text takes the bytes out of the list."
+take_first_text!(bytes::Vector{UInt8}, count::Int) = (text = String(bytes[1:count]); deleteat!(bytes, 1:count); text)
+take_all_text!(bytes::Vector{UInt8}) = (text = String(bytes); (text, length(bytes)))
 make_small_symbol(letter::Char) = Symbol(lowercase(letter))
 hash_open(parts, start::UInt) = foldl((made, part) -> hash(part, made), parts; init = start)
 struct PartBag
@@ -1982,6 +2036,11 @@ end
 fetch_work(work::LateWork) = fetch(work.task)
 finish_work(work::LateWork) = (wait(work.task); istaskdone(work.task::Task))
 
+"The fields of a type that only the run knows, without those of the state of a view."
+list_content_fields(T) = [name for name in fieldnames(T) if name !== :selection]
+get_field_kind(T, name::Symbol) = T === nothing ? Any : fieldtype(T, name)
+has_content_field(T, name::Symbol) = hasfield(T, name)
+
 "Lists of literals whose types have no common concrete type."
 list_mixed_literals() = (["cut it", nothing, "sort"], [1, "a"], [:a, nothing])
 
@@ -1996,7 +2055,41 @@ mutable struct WorkState
     count::Int
 end
 start_work(box) = (state = WorkState(nothing, 0); state.process = box; state.count += 1; state)
+"A test for a type without a value is false, so the branch that needs it goes away."
 is_expression(query::Union{AbstractString, Regex}) = query isa Regex
+function measure_query(query::Union{AbstractString, Regex}, command = nothing)
+    command isa Cmd && (command = command.exec)
+    text = query isa Regex ? query.pattern : String(query)
+    if query isa Regex
+        return -length(text)
+    elseif isempty(text) && !(command isa Cmd)
+        return 0
+    end
+    return length(text)
+end
+make_expression(query::AbstractString) = Regex(query)
+"Values whose types only the run knows, and a joined list that does not start with a list."
+list_views(left, right) = [left, right]
+join_edges(count::Int, places) = vcat(0, count, places)
+name_outcome(outcome) = outcome isa Test.Broken ? "broken" : string(outcome)
+"The program has each of these structs, also without a value of `Regex` and of `Base.AbstractCmd`."
+struct WordRule
+    pattern::Regex
+    is_open::Bool
+end
+mutable struct StartedRun
+    command::Base.AbstractCmd
+    state::Int
+    StartedRun(command::Base.AbstractCmd) = new(command, -1)
+end
+mutable struct WorkRecord
+    run::Union{Base.Process, StartedRun, Nothing}
+    rules::Vector{WordRule}
+    words::Vector{Union{String, Regex}}
+end
+make_work_record(word) = WorkRecord(nothing, WordRule[], Union{String, Regex}[word])
+is_started(record::WorkRecord) = record.run !== nothing && record.run.state >= 0
+count_open_rules(record::WorkRecord) = count(rule -> rule.is_open, record.rules)
 
 "Julia knows that each value of these rules is a text. The first rule has a condition."
 join_long_names(names::Vector{String}, least::Int) = string(join((name for name in names if length(name) >= least), "+"), " ", join((string(name, "!") for name in names), ", "))

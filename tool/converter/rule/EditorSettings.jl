@@ -20,7 +20,69 @@ function add_editor_functions()
     end
     Core.eval(ProjecturedPlatform.NaturalModule, Expr(:function, :has_syntax_projection_method))
     Core.eval(ProjecturedPlatform.SettingsModule, Expr(:function, :has_own_settings_method))
+    files = ProjecturedPlatform.SerializationModule
+    Core.eval(files, Expr(:function, :make_from_names))
+    for asked in (collect_pred_names, collect_pred_functions)
+        isdefined(files, nameof(asked)) || Core.eval(files, Expr(:const, Expr(:(=), nameof(asked), asked)))
+    end
     return nothing
+end
+
+"The functions that a `.pred` file can name in a program with the packages `packages`, each with its name."
+function collect_pred_functions(packages)
+    rows = Pair{Symbol, Any}[]
+    for method in methods(ProjecturedPlatform.SerializationModule.is_pred_constructible)
+        type = Base.unwrap_unionall(method.sig).parameters[2]
+        type isa DataType && type <: Function && Base.issingletontype(type) || continue
+        Base.moduleroot(parentmodule(type.instance)) in packages && push!(rows, nameof(type.instance) => type.instance)
+    end
+    return sort!(rows; by = first)
+end
+
+"""
+The names that a `.pred` file can use in a program with the packages `packages`, each with its type or its function. A name that Julia
+refuses, because two types have it, has the text of the error.
+"""
+function collect_pred_names(packages)
+    files = ProjecturedPlatform.SerializationModule
+    modules = filter(owner -> Base.moduleroot(owner) in packages, files._collect_named_modules())
+    names = Set{Symbol}(first(row) for row in collect_pred_functions(packages))
+    for owner in modules, name in Base.unsorted_names(owner; all = true)
+        value = Base.isdeprecated(owner, name) || !isdefined(owner, name) ? nothing : getglobal(owner, name)
+        (value isa DataType || value isa UnionAll) && files.is_pred_constructible(value) && push!(names, nameof(value), ProjecturedKernel.DocumentModule.get_document_schema_name(value))
+    end
+    held = files._PredNames(Base.get_world_counter(), modules, Dict{Symbol, Any}())
+    find_value(name) = try
+        files._find_pred_type(held, name)
+    catch exception
+        sprint(showerror, exception)
+    end
+    return Pair{Symbol, Any}[name => value for (name, value) in ((name, find_value(name)) for name in sort!(collect(names))) if value !== nothing]
+end
+
+"""
+The counts of values, besides the count of its fields, with which the reader of a `.pred` file calls the type `type`: the count of the
+fields without the state of a view, and one value to three values for a type whose file form has values with a place.
+"""
+function find_file_counts(type)
+    documents, files = ProjecturedKernel.DocumentModule, ProjecturedPlatform.SerializationModule
+    files.is_pred_constructible(type) || return Int[]
+    has_own_method(asked) = which(asked, Tuple{type}) !== which(asked, Tuple{Any})
+    shown = count(name -> !documents.is_view_state_field(type, name), fieldnames(type))
+    return has_own_method(files.pred_arguments) || has_own_method(documents.is_element_collection) ? [shown; 1:3] : [shown]
+end
+
+"The types that a `.pred` file can build: each document, and the values that are data but no document."
+function make_file_type()
+    others = Type[]
+    for method in methods(ProjecturedPlatform.SerializationModule.is_pred_constructible)
+        type = Base.unwrap_unionall(method.sig).parameters[2]
+        # `Type{<:FileFormat}` stands for each file format, and `Type{T}` alone asks whether the type is a document.
+        named = ConverterModule.find_type_inside(type)
+        named isa TypeVar && (named = named.ub)
+        named === nothing || named === Any || push!(others, named)
+    end
+    return Union{ProjecturedKernel.DocumentModule.Document, others...}
 end
 
 "The questions of the editor whether a function of Julia has a method for some values."
@@ -38,7 +100,7 @@ the type. The cell layout has one more type parameter for each field after them.
 """
 function count_schema_parameters(type)
     documents = ProjecturedKernel.DocumentModule
-    type <: documents.Document || return 0                          # an event, a gesture or a file format
+    type <: documents.Document || return 0                          # an event, a gesture, a file format or a size
     documents.get_document_family(type) === type && return 0        # a document without a schema
     count = length(Base.unwrap_unionall(type).parameters)
     return type === documents.get_document_native_type(type) ? count : count - fieldcount(type)
@@ -67,7 +129,9 @@ function make_editor_rules(name::String, modules, entries, find_area; replacemen
             ProjecturedPlatform.SettingsModule.compute_loaded_settings_types, ProjecturedPlatform.ApplicationModule._collect_session_explorer_entry_types],
         # The editor calls the type of a document, and that of an event, a gesture or a file format, with a list of values.
         list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture,
-            ProjecturedPlatform.SerializationModule.FileFormat}, count_schema_parameters),
+            ProjecturedPlatform.SerializationModule.FileFormat, make_file_type()}, count_schema_parameters, find_file_counts),
+        # The reader of a `.pred` file calls a type with the names of its values.
+        name_constructor = NameConstructor(ProjecturedPlatform.SerializationModule, :make_from_names, make_file_type(), type -> ProjecturedPlatform.SerializationModule._get_schema_type(type) === type),
         method_questions = make_method_questions(),
         fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding},
             styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,
