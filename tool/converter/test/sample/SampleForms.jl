@@ -2439,3 +2439,13 @@ end
 
 "The place of each number, or `nothing` for a number that is not positive."
 find_open_places(numbers) = [number > 0 ? (number, number + 1) : nothing for number in numbers]
+
+"The middle of each thing with a known place. The rule of the second `for` uses variables with an open type, and the list is empty when no place is known."
+function count_known_places(things, sizes, places)
+    size = sizes[1]
+    known = [(place[1] + size / 2, place[2] + size / 2)
+             for (number, thing) in enumerate(things)
+             for place in (places[number],)
+             if place !== nothing]
+    return isempty(known) ? 0 : length(known)
+end

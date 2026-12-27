@@ -2591,6 +2591,14 @@ The trial in the real program found two faults in these forms, and both are repa
 - **A value that can be `nothing`** opens only for the field whose type is in the message. The converter compares the text of the type. Before the
   repair, a type that the converter did not know became `Any`, and another argument was opened.
 
+Two more faults came from the trial and from the fourth run of the platform tests, and both are repaired:
+
+- **The type of an empty list.** A list with two `for`, whose rule reads variables with an open type, had an unknown type, so an empty list stopped
+  the program. Each graph without a saved place stopped for this reason. Julia knows the type, but the converter counted the inner rule twice. It now
+  compares the closures of the rules by name, so an empty list keeps the type that Julia gives it.
+- **The declaration `outside_effect`** stood behind the first value of an early variable, and Giulia takes it only at the start of the body. This left
+  out 5 test sets of the platform.
+
 The hash of a definition with a literal command changed with the form for commands, so two replacements of SDL have a new hash.
 
 The converter still refuses the test sets with `@test_logs`, `@allocated`, `@eval`, a matrix, and a closure with keywords
