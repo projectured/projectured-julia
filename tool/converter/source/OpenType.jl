@@ -193,17 +193,22 @@ function find_named_type_call(c::Conversion, callee, arguments)
     constructor !== nothing && callee isa Symbol && any(is_named, arguments) && has_support(c, "take_made_value") || return nothing
     is_type_argument(c, callee) || can_be_type(c, callee) || return nothing
     words = Any[word for argument in filter(is_named, arguments) for word in (argument.head === :kw ? (argument,) : argument.args)]
-    parts = Any[get_head(word) === :... ? Expr(:..., convert_named_values(c, word.args[1])) : word for word in words]
+    parts = Any[get_head(word) === :... ? Expr(:..., convert_named_values(c, word.args[1]; is_needed = true)) : word for word in words]
     names = Expr(:support, "list_named_values", Expr(:tuple, Expr(:parameters, parts...)))
     list = Expr(:ref, GlobalRef(Core, :Any), filter(!is_named, arguments)...)
     return Expr(:support, "take_made_value", Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list, names))
 end
 
-"The code of a tuple with names from the list `x` behind a `;`. The keywords `options...` of the method are one already."
-function convert_named_values(c::Conversion, x)
+"""
+The code of a tuple with names from the list `x` behind a `;`. The keywords `options...` of the method are one already. A message of Giulia
+says when the list has another type. For an argument without a type, only the run knows it, so this argument always goes through the support function.
+"""
+function convert_named_values(c::Conversion, x; is_needed::Bool = :named_values in c.forms)
     signature = get_head(c.code) in (:function, :(=)) ? get_signature_call(c.code.args[1]) : nothing
-    is_own_list = get_head(signature) === :call && x in find_keyword_lists(signature)
-    return is_own_list || !has_support(c, "make_named_values") ? x : Expr(:support, "make_named_values", x)
+    arguments = get_head(signature) === :call ? Any[part for argument in signature.args[2:end] for part in (get_head(argument) === :parameters ? argument.args : (argument,))] : Any[]
+    is_open = any(argument -> (get_head(argument) === :kw ? argument.args[1] : argument) === x, arguments)
+    is_own_list = Expr(:..., x) in arguments
+    return (is_needed || is_open) && !is_own_list && has_support(c, "make_named_values") ? Expr(:support, "make_named_values", x) : x
 end
 
 """

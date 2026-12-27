@@ -72,7 +72,30 @@ function write_closure_parts!(c::Conversion, signature, body)
     end
 end
 
+"""
+The code of `Returns(value)` for a closure such as `(_...) -> value`, which gives the same value for each count of arguments, or `nothing`
+for another closure. Giulia has no closure with a list of arguments. The value is a literal, or a variable that has its last value at the place
+of the closure: the method assigns it at one place, with no `local`, and not behind the closure.
+"""
+function make_returns_call(c::Conversion, x::Expr)
+    arguments = get_signature_arguments(x.args[1])
+    is_list = length(arguments) == 1 && get_head(arguments[1]) === :... && arguments[1].args[1] isa Symbol
+    values = is_list ? filter(part -> !(part isa LineNumberNode), get_head(x.args[2]) === :block ? x.args[2].args : Any[x.args[2]]) : Any[]
+    length(values) == 1 && has_support(c, "Returns") || return nothing
+    value = values[1]
+    if value isa Symbol && haskey(c.locals, value)
+        names = ScopeNames(true, Symbol[], Set{Symbol}())
+        visit_scope!(names, c.code)
+        is_fixed = value !== arguments[1].args[1] && count(==(value), names.assigned) == 1 && !(value in names.declared) && !(make_early_form(c.locals[value]) in c.forms)
+    else
+        is_fixed = value isa Union{Number, String, Bool, Nothing, QuoteNode} || value === :nothing
+    end
+    return is_fixed ? Expr(:call, GlobalRef(Base, :Returns), value) : nothing
+end
+
 function write_closure!(c::Conversion, x::Expr)
+    returned = make_returns_call(c, x)
+    returned === nothing || return write_value!(c, returned)
     signature = x.args[1]
     check_closure_form!(c, signature, false)
     texts, lines = write_closure_parts!(c, signature, x.args[2])

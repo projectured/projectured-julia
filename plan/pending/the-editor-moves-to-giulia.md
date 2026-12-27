@@ -2524,6 +2524,19 @@ Giulia 046972585 frees some of the methods without a new form: `split` and `find
 - [ ] **`findfirst` of a dictionary and of a tuple with names**: 1 method. It gives the key, as in Julia.
 - [ ] **A type from an expression**, `typeof(x)(text)` and `Base.typename(T).wrapper(values...)`: 3 methods. One of them is the general copy of each
   document. The constructor function of the list also takes the parts of an answer of a model and the lengths of a theme.
+- [ ] **A call with names that only the run knows**, `draw(; names...)` with a list of pairs, a dictionary or an argument without a type: 6 methods.
+  A type of the run with such names goes to the constructor function with names.
+- [ ] **A type without its parameters**, `Base.unwrap_unionall(type)` and `type isa DataType`: 5 methods. Giulia has a `UnionAll` there.
+- [ ] **Keywords in a loop and in a call of the same method**, `build_editor(document; keywords...)`: 1 method. 10 test sets of the platform stop there.
+- [ ] **A default value that reads a type parameter without a value**, the constructors of `File`: 4 methods. In Julia, `File("a.json")` without a type
+  in braces throws an `UndefVarError`, and the form does the same. This is also a gap of the editor, because the default value of `content` reads `F`.
+- [ ] **`write` of bytes, of an `Int32` and of a `Vector{Float32}`**: 1 method, the records of the search by meaning.
+- [ ] **Three functions that ask Julia for a list of types or methods**: 3 methods. The converter computes their values, by the rules of the editor.
+- [ ] **Small forms of the library**, 1 or 2 methods each: `@boundscheck` and `@simd`, `@view`, `@__DIR__`, `eachindex` of a text and of two lists, `ntuple`
+  with a place, `fieldnames` of a type with parameters, the parameter of a `Val`, `minimum` over `zip`, and `startswith(text)` with one value.
+- [ ] **A closure for each count of arguments**, `(_...) -> inner`: 1 method, the press of a widget with parts that no part answers.
+- [ ] **Small functions of Julia that the library of Giulia does not have**, 1 method each: `round` with `sigdigits`, `tryparse` of a `Bool`, `expanduser`,
+  `Libc.strerror`, and `tempname` with `cleanup = false`. `Sys.username` needs a newer Giulia, because the library has it since 444945075.
 
 **A tuple of a call in a list of tuples has no form here.** Five methods of the layout of a graph stop at `Tuple{Int,Int}[_border_point(…), …]`.
 The branch `own-convert` of Giulia changes such a tuple at its place (0092aeff4), so the converter needs nothing. A first form with a support

@@ -136,7 +136,26 @@ function write_name!(c::Conversion, name::Symbol)
     haskey(c.locals, name) && return c.locals[name]
     haskey(c.typed_arguments, name) && return c.typed_arguments[name]
     haskey(c.type_variables, name) && return make_plain_name(name)
+    is_missing_parameter(c, name) && return write_value!(c, Expr(:support, "read_unknown_name", QuoteNode(name)))
     return write_global!(c, find_global(c, name))
+end
+
+"""
+Whether `name` is a type parameter of the struct that the method makes, and the method has no value for it. An example is `Box(size = T(1))`
+for a `struct Box{T}`. In Julia, `T` is then a global name without a value, and the call throws an `UndefVarError`. The constructor function
+with names has the default values of these constructors, and it names the struct in `::Type{<:Box}`.
+"""
+function is_missing_parameter(c::Conversion, name::Symbol)
+    has_support(c, "read_unknown_name") && find_global(c, name).kind === :unknown || return false
+    signature = get_head(c.code) in (:function, :(=)) ? get_signature_call(c.code.args[1]) : nothing
+    get_head(signature) === :call || return false
+    places = Any[signature.args[1]]
+    for argument in signature.args[2:end]
+        type = get_head(argument) === :(::) ? argument.args[end] : nothing
+        get_head(type) === :curly && type.args[1] === :Type && get_head(type.args[2]) === :<: && push!(places, only(type.args[2].args))
+    end
+    types = map(place -> compute_type(c, place), places)
+    return any(type -> type isa UnionAll && any(variable -> variable.name === name, find_own_variables(type)), types)
 end
 
 "The text of a global name in the place of a value."
@@ -226,11 +245,15 @@ function find_open_parse(c::Conversion, value, type)
     return has_support(c, name) ? name : nothing
 end
 
-"The value of the keyword `digits` in the call `round(value; digits = 2)` or `round(value; digits)`, or `nothing` for another call. The parser puts the keyword first."
-function find_digits_option(arguments)
-    get_head(arguments[1]) === :parameters && length(arguments[1].args) == 1 && !(get_head(arguments[2]) in (:kw, :...)) || return nothing
+"""
+The value of the keyword `name` in a call with only this keyword, such as `round(value; digits = 2)` or `round(value; digits)`, or `nothing` for
+another call. The parser puts the keyword first.
+"""
+function find_only_option(arguments, name::Symbol)
+    is_plain = !isempty(arguments) && get_head(arguments[1]) === :parameters && !any(argument -> get_head(argument) in (:kw, :...), arguments[2:end])
+    is_plain && length(arguments[1].args) == 1 || return nothing
     option = arguments[1].args[1]
-    return option === :digits ? option : get_head(option) === :kw && option.args[1] === :digits ? option.args[2] : nothing
+    return option === name ? option : get_head(option) === :kw && option.args[1] === name ? option.args[2] : nothing
 end
 
 """
@@ -873,6 +896,8 @@ function write_call!(c::Conversion, x::Expr)::String
         # Giulia calls a type parameter, and not a value that is a type.
         return string(make_plain_name(callee), "(", write_arguments!(c, arguments), ")")
     end
+    # Julia reads the function first, so the arguments have no effect.
+    callee isa Symbol && !haskey(c.locals, callee) && is_missing_parameter(c, callee) && return write_name!(c, callee)
     meaning = find_global(c, callee)
     if meaning === nothing
         return write_value_call!(c, callee, arguments)
@@ -1404,8 +1429,13 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return answer
     elseif is_library_question(value, thing) && isempty(arguments)
         return string(Base.invokelatest(value))
-    elseif value === round && length(arguments) == 2 && has_support(c, "round_to_digits") && find_digits_option(arguments) !== nothing
-        return write_value!(c, Expr(:support, "round_to_digits", arguments[2], find_digits_option(arguments)))
+    elseif value === round && length(arguments) == 2 && has_support(c, "round_to_digits") && find_only_option(arguments, :digits) !== nothing
+        return write_value!(c, Expr(:support, "round_to_digits", arguments[2], find_only_option(arguments, :digits)))
+    elseif value === round && length(arguments) == 2 && has_support(c, "round_to_significant_digits") && find_only_option(arguments, :sigdigits) !== nothing
+        return write_value!(c, Expr(:support, "round_to_significant_digits", arguments[2], find_only_option(arguments, :sigdigits)))
+    elseif value === tempname && find_only_option(arguments, :cleanup) === false
+        # Giulia removes no such file at the end of the program, so this call needs no keyword.
+        return write_value!(c, Expr(:call, GlobalRef(Base, :tempname), arguments[2:end]...))
     elseif value === fetch && length(arguments) == 1 && !has_splat && make_present_form("Task", "fetch") in c.forms && has_support(c, "fetch_value")
         return write_value!(c, Expr(:support, "fetch_value", arguments[1]))
     elseif !has_splat && !isempty(arguments) && get_head(arguments[1]) !== :(::) && (type = find_present_type(c, value, thing[2])) !== nothing
@@ -1484,6 +1514,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value === convert && length(arguments) == 2 && !has_splat && has_support(c, "convert_value")
         add_need!(c, thing, 2)
         return write_value!(c, Expr(:support, "convert_value", arguments...))
+    elseif value === tryparse && length(arguments) == 2 && !has_splat && has_meaning(c, arguments[1], Bool) && has_support(c, "tryparse_truth")
+        return write_value!(c, Expr(:support, "tryparse_truth", arguments[2]))
     elseif value in (parse, tryparse) && length(arguments) == 2 && !has_splat && make_whole_text(c, arguments[2], thing[2]) !== arguments[2]
         return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), arguments[1], make_whole_text(c, arguments[2], thing[2])))
     elseif value in (parse, tryparse) && :open_call in c.forms && length(arguments) == 2 && !has_splat && find_open_parse(c, value, arguments[1]) !== nothing
@@ -1674,7 +1706,7 @@ function write_arguments!(c::Conversion, arguments; callee = nothing)
     endings = Dict{Int, String}(); names = Dict{Int, String}()          # by the places of the items
     function add_keyword!(keyword)
         name, value = split_keyword(keyword)
-        get_head(keyword) === :... && :named_values in c.forms && (value = convert_named_values(c, value))
+        get_head(keyword) === :... && (value = convert_named_values(c, value))
         name === nothing && (get_head(keyword) !== :... || callee !== nothing) && add_reason!(c, get_head(keyword) === :... ? :keyword_splat : :named_tuple)
         push!(items, name !== nothing && :open_named_parts in c.forms && is_named_tuple(value) ? open_named_part(c, value) : value)
         names[length(items)] = name === nothing ? "" : string(make_keyword_name(name), " = ")

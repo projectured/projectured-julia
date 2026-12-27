@@ -179,6 +179,23 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `setindex!(list, value, place)`, when nothing uses its result | `list[place] = value` |
 | `setindex!(get_items(tray), get_plain(value), place)` | The list, the value and the place get a variable each, in the order of the call, and `part[part_3] = part_2` follows. As the last value of a method of `setindex!`, the same lines and `return nothing`. Only assignments call such a method in Giulia, and they do not use its value. |
 | `eachline(IOBuffer(text))` and `readlines(IOBuffer(text))` | `list_lines(text)`, a support function with the lines as a list. Giulia reads no text from an `IOBuffer`. |
+| `write(io, codeunits(text))`, `write(io, Int32(count))` and `write(io, numbers)` with a `Vector{Float32}` | `write_open_value(io, value)`, a support function that writes the bytes as Julia does. The converter writes it after the message `there is no write(…)`. |
+| `eachindex(text)`, and `eachindex(items, others)` | `list_places(text)`, a support function with the places of the letters, after the message of Giulia. For two lists, `list_shared_places(items, others)`, which throws a `DimensionMismatch` for different lengths. |
+| `@view items[a:b]` | `view(items, a:b)` |
+| `(_...) -> value`, a closure for each count of arguments | `Returns(value)`, when `value` is a literal or a variable that the method assigns at one place before the closure. |
+| `round(value; sigdigits = 6)`, `tryparse(Bool, text)`, `expanduser(path)` and `Libc.strerror(code)` | Support functions with the results of Julia: `round_to_significant_digits`, `tryparse_truth`, `expanduser` and `strerror`. |
+| `tempname(folder; cleanup = false)` | `tempname(folder)`. Giulia removes no such file at the end of the program. |
+| `@simd for …` and `@boundscheck check` | The loop and the check without the macro, which is only a hint. |
+| `@__DIR__` | The path of the folder as a text. |
+| `count(startswith("a"), texts)`, and the same for `endswith`, `contains` and `occursin` | `count((value) -> startswith(value, "a"), texts)` |
+| `fieldnames(Box)`, where `Box` has type parameters | `(:first, :second)`, the names of its fields. |
+| `only(typeof(kind).parameters)`, where `kind` is a `Val` | `get_value_of_val(kind)`, a support function. |
+| `Base.unwrap_unionall(type)` and `type isa DataType` | `type` and `is_no_union(type)`. In Giulia, a type without its braces is a `UnionAll`, and its fields and its name need no other form. |
+| `Steps(["near" => find_near, …])`, a constant list whose tuples have functions | `Tuple{String,Function}[("near", …), …]`. The list gets its type from the field or from the rule. |
+| `draw(; names...)`, where `names` is a list of pairs or a dictionary | `draw(; make_named_values(names)...)`, a support function that makes a tuple with names. The converter writes it for an argument without a type, and for another value after the message of Giulia. |
+| `f(; options...)` that uses `options` in a loop and gives `options...` to a call | The tuple `(; options...)` has a variable for the call, and `list_keywords` gives the pairs for the loop. |
+| `type(title; width = 30, names...)`, where only the run knows `type` | `take_made_value(make_from_names(type, Any[title], list_named_values((; width = 30, names...))))`. The constructor function with names makes the value. When no constructor takes the values, it is an error. |
+| `Box(size = string(T(1)))` for a `struct Box{T}`, a default value that reads a type parameter without a value | `read_unknown_name(:T)`, a support function that throws the `UndefVarError` of Julia. The method with all its values given works. |
 | `write(printer.output, text, '\n')`, with more than one value | `output = take_output(printer.output)`, and one call of `write` for each value. The support function takes only an output. A path in this place is an error, because each call would write the file again. |
 | `foreach(wait, tasks)`, and the same for `fetch` | `foreach((value) -> wait(value), tasks)` |
 | `getindex(cell)` and `foreach(getindex, cells)` | `cell[]` and `foreach(item -> item[], cells)` |

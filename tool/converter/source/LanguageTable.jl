@@ -138,8 +138,8 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
 get_reason_text(reason::Reason) =
     isempty(reason.detail) ? REASON_ROWS[reason.kind].text : string(REASON_ROWS[reason.kind].text, ": `", reason.detail, "`")
 
-"The message about a character that `write` gets. It asks for another form, and not for a method of the program."
-const CHARACTER_MESSAGE = r"^there is no write\(\w+, Char\);"
+"The message about a value for which Giulia has no `write`: a character, a number, or a list with bytes or with numbers. It asks for another form, and not for a method of the program."
+const CHARACTER_MESSAGE = r"^there is no write\(\w+, (?:Char|Int32|Vector\{Float32\}|\w+\{UInt8\})\);"
 
 "The message about a tuple or a pair that does not fit into its list, with the type of the list and the name of the value. A call has the name of its function."
 const LIST_ITEM_MESSAGE = r"^(?:this array needs|the element is) ((?:Tuple|Pair|Union|@NamedTuple)\{\S*\}), (the value|[^\s(]+)(?:\(.*\)(?: where \{.*\})?)? gives (?:Tuple|Pair|@NamedTuple)\{"
@@ -194,7 +194,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     TYPE_VALUE_MESSAGE => :open_type_value,
     r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
     r"^`\.\.\.` behind a `;` needs a tuple with names, " => :named_values,
-    r"^`eachindex` needs an array, the value gives (String|SubString|AbstractString)" => :text_places,
+    r"^`eachindex` needs an array, .+ gives (String|SubString|AbstractString)" => :text_places,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
     r" is not in the language yet: (part 3|a later part) of step 4 " => :open_type_parameter,

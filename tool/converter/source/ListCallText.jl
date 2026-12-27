@@ -62,7 +62,8 @@ end
 "The functions of the packages of Julia that a program names with their module, each with the function of the library or of the support files that does the same."
 const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values", Base.structdiff => "remove_named_values",
     Base.shell_split => "shell_split", Base.isidentifier => "isidentifier", Iterators.flatten => "join_lists", Iterators.take => "take_values",
-    Iterators.drop => "drop", Iterators.countfrom => "countfrom", Iterators.partition => "partition", Libc.strftime => "strftime", Sys.which => "which",
+    Iterators.drop => "drop", Iterators.countfrom => "countfrom", Iterators.partition => "partition", Libc.strftime => "strftime", Sys.which => "which", Sys.username => "username",
+    Libc.strerror => "strerror",
     Base.escape_raw_string => "escape_raw_string", Base.mul_with_overflow => "mul_with_overflow", base64encode => "base64encode",
     Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
 

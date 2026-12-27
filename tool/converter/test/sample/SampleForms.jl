@@ -1136,6 +1136,13 @@ const OpenTicket = Ticket{Any}
 CountTicket(seat; price = 2) = CountTicket(price, seat)
 OpenTicket(seat; price = "free") = OpenTicket(price, seat)
 
+"A constructor without the type in braces. The default value of the text reads the type, and it has no value there."
+struct Parcel{T<:Real} <: Paper
+    weight::T
+    text::String
+end
+Parcel(weight; text = string(T(1), T)) = Parcel(weight, text)
+
 "The type or the function of the program with this name, or a text when the name has no value."
 find_paper_type(name::Symbol) = name === :Letter ? "two papers have the name Letter" : getglobal(@__MODULE__, name)
 make_paper(name::Symbol, values::Vector{Any}, names::Vector{Pair{Symbol, Any}}) = find_paper_type(name)(values...; names...)
@@ -1204,6 +1211,12 @@ end
 
 "The number with this count of digits."
 round_number(number::Float64; digits::Integer = 1) = round(number; digits)
+round_to_places(number::Float64) = round(number; sigdigits = 3)
+"The truth value of a text, a path with the home folder, the text of an error of the system, and a name for a new file."
+read_truth(text::AbstractString) = tryparse(Bool, text)
+find_home_path(path::AbstractString) = expanduser(strip(path))
+describe_error_number(code::Int) = Libc.strerror(code)
+make_free_path(folder::String) = tempname(folder; cleanup = false)
 
 "The names from `first` to `last` as one text."
 join_part(names::Vector{String}, first::Int, last::Int) = join(@view(names[first:last]), ' ')
@@ -1340,6 +1353,15 @@ end
 make_left_corner(x) = @make_named left x
 
 list_answers(items) = apply_to_all(Returns(false), items)
+"A function that gives one value for each count of arguments, in a loop and after it."
+function list_fixed_answers(items)
+    answers = Any[]
+    for item in items
+        found = item
+        push!(answers, apply_to_all((_...) -> found, [1]))
+    end
+    return push!(answers, apply_to_all((parts...) -> nothing, [1]))
+end
 
 # A macro writes such methods for each function of a list.
 struct Crowd
@@ -1459,6 +1481,16 @@ function get_checked_item(items::Vector{Int}, place::Int)
     return items[place]
 end
 get_sample_folder() = basename(@__DIR__)
+"The bytes of texts and of a list with numbers, as a file has them."
+function write_number_file(texts::Vector{String}, numbers::Vector{Float32})
+    buffer = IOBuffer()
+    for text in texts
+        write(buffer, Int32(ncodeunits(text)))
+        write(buffer, codeunits(text))
+    end
+    write(buffer, numbers)
+    return take!(buffer)
+end
 "The value of a `Val`, the names of the fields of a type with parameters, and a tuple from a rule."
 get_kind_name(kind::Val) = string("kind ", only(typeof(kind).parameters))
 has_ticket_field(name::Symbol) = name in fieldnames(Ticket)
@@ -1784,6 +1816,12 @@ draw_known(text::String; options...) = haskey(options, :size) ? draw_text(text; 
 draw_later(text::String; options...) = () -> draw_text(text; options...)
 name_options(; options...) = (; kind = "title", options...)
 list_options(; options...) = [name for (name, value) in options]
+"The other keywords go into a list, and a call gets them too."
+function draw_counted(text::String; options...)
+    others = [name for (name, value) in options if name !== :size]
+    more = (color = string(length(others)),)
+    return draw_text(text; options..., more...)
+end
 
 # ── local functions and closures ──
 
