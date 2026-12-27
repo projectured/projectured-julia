@@ -198,6 +198,12 @@ function is_unknown_list(c::Conversion, x)
 end
 
 """
+Whether the list `x` in `eachindex(x)` can be a tuple, for which Giulia has no `eachindex`: only the run knows its type, or an answer of Giulia
+says so.
+"""
+can_be_tuple(c::Conversion, x) = has_support(c, "list_tuple_places") && (:tuple_places in c.forms || is_open_list(c, x, true))
+
+"""
 The code of `push!(list, name => value)` when only the run knows the type of the list, as calls of the support function `name`, or `nothing` for
 each other push. In Julia, a list of pairs changes the type of the pair.
 """

@@ -1307,6 +1307,8 @@ Base.keys(team::Team) = eachindex(team.members)
 Base.getindex(team::Team, place::Int) = team.members[place]
 find_members(team, wanted) = (findfirst(member -> member >= wanted, team), findlast(member -> member <= wanted, team), Any[wanted, team...])
 list_swaps(swaps; more = ()) = Pair{Any, Any}[swaps..., more...]
+get_only_member(team) = only(team)
+count_places(items) = length(eachindex(items))
 
 struct Length{T}
     size::T

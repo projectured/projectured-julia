@@ -200,6 +200,15 @@ function findfirst(test::F, text::String)::Union{Nothing, Int} where {F<:Functio
     return nothing
 end
 
+# The value of a list with one value, whose type has an own `iterate`.
+function only(items::T)::Any where {T}
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    return only(values)
+end
+
 # The place of an item in a value whose type has an own `iterate`. In Julia, a dictionary and a tuple with names give the key.
 function findfirst(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
     if items isa Union{AbstractDict,NamedTuple}

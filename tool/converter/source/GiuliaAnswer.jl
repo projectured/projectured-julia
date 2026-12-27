@@ -101,16 +101,20 @@ necessary for two reports with the same numbers. The variable `GIULIA_SEED` of t
 environment gives another seed, to test that the numbers do not depend on the order.
 """
 function run_giulia_server(ask, giulia_file::String, folder::String)
-    output = Pipe()
-    server = run(pipeline(addenv(Cmd(`$giulia_file start $folder`; dir = dirname(giulia_file)), "GIULIA_SEED" => get(ENV, "GIULIA_SEED", "1")); stdout = output, stderr = output); wait = false)
-    close(output.in)
+    # The server writes its faults into its output at each time. A pipe that nobody reads stops it, so the output is a file.
+    output = string(folder, "-output.txt")
+    command = addenv(Cmd(`$giulia_file start $folder`; dir = dirname(giulia_file)), "GIULIA_SEED" => get(ENV, "GIULIA_SEED", "1"))
+    server = run(pipeline(command; stdout = output, stderr = output, append = true); wait = false)
     try
-        while !eof(output)
-            occursin("The server is ready", readline(output)) || continue
-            ask(joinpath(folder, "giulia"))
-            return true
+        while !occursin("The server is ready", read(output, String))
+            process_exited(server) && return false
+            sleep(0.02)
         end
-        return false
+        ask(joinpath(folder, "giulia"))
+        return true
+    catch
+        println(stderr, "The last output of the server of Giulia:\n", last(read(output, String), 3000))
+        rethrow()
     finally
         kill(server); wait(server)
     end
