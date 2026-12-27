@@ -18,7 +18,9 @@ function add_editor_functions()
     for name in (:get_environment_text, :find_program_folder, :read_x11_resource_text, :find_font_resolution)
         Core.eval(ProjecturedPlatform.StyleModule, Expr(:function, name))
     end
-    Core.eval(ProjecturedPlatform.ArrangementModule, Expr(:function, :_find_pattern_entry))
+    for name in (:_find_pattern_entry, :get_nonmissing_type)
+        Core.eval(ProjecturedPlatform.ArrangementModule, Expr(:function, name))
+    end
     Core.eval(ProjecturedPlatform.NaturalModule, Expr(:function, :has_syntax_projection_method))
     Core.eval(ProjecturedPlatform.SettingsModule, Expr(:function, :has_own_settings_method))
     files = ProjecturedPlatform.SerializationModule

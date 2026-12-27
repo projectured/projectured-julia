@@ -542,6 +542,66 @@ It ran on 2026-12-27 from 20:49 to 22:39 with Giulia 9a744b3c4. This Giulia has 
 
 **The 45 tests leave the program after this folder** (a decision of the assistant with the coordinator). 40 of them exceed the limit of 1 s, because each one starts the whole editor. Their gestures then run one time against the executable. In the program stay only tests that do not start the editor.
 
+### The folder of the fifth trial, with corrections in its store
+
+`projectured-trial-4` of 2026-12-27 (23:33) has the program of the fifth trial without the tests, with 58 changed texts that the assistant gave into the open store in 8 rounds. The language is the joined commit ed57a2ff6.
+
+| | Third trial | This folder |
+|---|---|---|
+| Functions in the executable | 129,770 | 132,212 |
+| Bytes of the executable | 78,117,793 | 80,269,985 |
+| Time of the build | 40 min 44 s | 6 min 43 s |
+| Load of the program into a store | | 11 min 43 s, peak 5.1 GB |
+
+**The window tests (a display without a screen):** each click of the list above goes through, and each start ends with exit code 0. The window comes after 0.34 to 0.73 s, and the program takes about 0.5 GB.
+
+| File | Opens | Takes a letter | Saves |
+|---|---|---|---|
+| JSON, YAML, XML, Markdown, SQL, Math, text, workflow, research list | yes | yes | yes |
+| chart, Mermaid sequence chart | yes | not tested | not tested |
+| reStructuredText | yes | yes | **the program ends** |
+| graph | **no, a fault in the list "Faults"** | | |
+| book | **the program ends at the start** | | |
+
+**The wide tests in the store:** 31 of 34 pass. The three others are the book, the graph and reStructuredText. The causes, and the state of their repair:
+
+| What stops | Cause | Repair |
+|---|---|---|
+| the book, at its read | the replacement of `_admit_constructed_value!` threw, where the `convert` of the editor changes a list into a `CellVector` | the replacement is deleted, and `_convert_losslessly` knows this conversion |
+| the book, and each other copy of a text with fixed cells | Giulia does not select between the constructor of `ImmutableCell{T}` and the method `ImmutableCell{T}(::Computation)` when only the run knows `T` | a replacement of `make_similar_cell` |
+| the save of reStructuredText | Giulia has no `^` of a text that only the run knows | two replacements with `repeat` |
+| the pages "Open files" and "Workflows" | `nonmissingtype` | two replacements, until the library has it |
+| the page "Tasks" | `applicable` of a value | two replacements: each action takes the editor |
+| the graph | the converter lost the type of a list with two `for` | the commit 1b6d67fed of the converter |
+
+With these repairs, all 34 wide tests pass in the store (2026-12-28, 00:37).
+
+**The second row is fault 263 of the language.** Its smallest program:
+
+```julia
+struct Marker
+    number::Int
+end
+
+struct Box{T}
+    value::T
+end
+
+function Box{T}(marker::Marker) where {T}
+    error("a box takes no marker")
+end
+
+function make_similar_box(box::Box{T}, value) where {T}
+    return Box{T}(value)        # stops when only the run knows T
+end
+```
+
+The message is "a method of Box{T} in a call that selects its method in the run is not in the language yet". Without the method for the marker, the call works.
+
+**A quick way for corrections.** A program in an open store takes a changed method in 5 to 20 s, with the tests that reach it. So the assistant looks for the cause with small tests there, and writes the replacement into the rules after its test passes.
+
+**The menu File behaves as in Julia.** The first click after the start only marks "File", the second one opens the menu, and the menu closes when the pointer goes from its first to its second row. The same steps in the window of Julia give the same pictures. The display of the tests has no window manager, so this says nothing about a real desktop. Because of this too, the driver of the steps gives the keyboard focus back to the top window after a popup closed.
+
 ### One command for the folder
 
 [build-program-folder.jl](../../tool/converter/rule/build-program-folder.jl) with the word `json-editor` or `projectured` makes the program and the folder for a person. Its constants name the start function, the README and the examples of each program. The command for the whole program did not run yet.

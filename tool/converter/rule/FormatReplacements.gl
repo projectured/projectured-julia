@@ -1016,3 +1016,66 @@ function _layout_ChartModule(p::ChartPlotToGraphicsCanvas, plot::ChartPlot, w::I
     end
     return (w = w, h = h, chart = chart, style = style, theme_values = t, view = view, series = series, legend = legend, x_time_form = x_time_form, selected_index = selected_index, selected_part = selected_part, whole_selected = whole_selected, measure = p.measure, measure_label = measure_label, measure_legend_label = measure_legend_label, plot_x = plot_x, plot_y = plot_y, plot_w = plot_w, plot_h = plot_h, xs = xs, ys = ys, point_cache = point_cache, function_samples = function_samples, strip_spans = strip_spans, strip_rows = strip_rows, strip_count = strip_count, strip_only = strip_only, pie = pie, matrix = matrix, matrix_only = matrix_only, matrix_shape = matrix_shape, xticks = xticks, yticks = yticks, xlabels = xlabels, ylabels = ylabels, xsizes = xsizes, ysizes = ysizes, label_h = label_h, title = title, title_font = title_font, axis_font = axis_font, axis_title_font = axis_title_font, legend_font = legend_font, title_h = title_h, title_text_y = title_text_y, x_title = x_title, y_title = y_title, x_title_h = x_title_h, y_title_h = y_title_h, x_title_text_y = x_title_text_y, y_title_text_y = y_title_text_y)
 end
+
+# replaces ProjecturedRST.RstModule._adornment_line(doc) hash 2170a3916cbd83f7
+# TEMPORARY until Giulia has `^` of a text that only the run knows.
+function _adornment_line(doc)
+    if isempty(doc.adornment)
+        adornment = "="
+    else
+        adornment = doc.adornment
+    end
+    return repeat(String(adornment::AbstractString), _title_width(doc.title))
+end
+
+# replaces ProjecturedRST.RstModule._grid_table_text(doc) hash bf69f9b216f448f0
+# TEMPORARY until Giulia has `^` of a text that only the run knows.
+function _grid_table_text(doc)
+    rows = collect(doc.rows)
+    if isempty(rows)
+        return ""
+    end
+    columns = maximum(row -> length(row.cells), rows)
+    texts = Vector{String}[]
+    for row in rows
+        cells = String[]
+        for k in 1:columns
+            if k <= length(row.cells)
+                push!(cells, String(_cell_source(row.cells[k])))
+            else
+                push!(cells, "")
+            end
+        end
+        push!(texts, cells)
+    end
+    stored = collect(doc.widths)
+    widths = Int[]
+    for k in 1:columns
+        width = 0
+        if k <= length(stored)
+            width = Int(stored[k])
+        end
+        push!(widths, max(width, maximum(cells -> length(cells[k]), texts) + 1))
+    end
+    function make_ruling(fill::String)
+        parts = String[]
+        for width in widths
+            push!(parts, repeat(fill, width))
+        end
+        return string("+", join(parts, "+"), "+")
+    end
+    lines = String[make_ruling("-")]
+    for (i, cells) in enumerate(texts)
+        padded = String[]
+        for k in 1:columns
+            push!(padded, string(" ", rpad(cells[k], widths[k] - 1)))
+        end
+        push!(lines, string("|", join(padded, "|"), "|"))
+        if i == doc.header_rows
+            push!(lines, make_ruling("="))
+        else
+            push!(lines, make_ruling("-"))
+        end
+    end
+    return join(lines, "\n")
+end
