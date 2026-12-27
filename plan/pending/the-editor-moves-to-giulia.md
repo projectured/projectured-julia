@@ -2462,6 +2462,11 @@ count of the platform. The coordinator agreed to this order on 2026-12-27.
 - [x] **Functions that a program calls with the name of their module**, such as `Iterators.drop` and `Libc.strftime`, are functions of the library.
 - [x] **`parse(type, text; base = 16)` with the type in a variable** is a support function for six types of whole numbers. The reader of the
   `.pred` files uses it. The support function for `UInt64` now also reads the numbers above `typemax(Int)`, as Julia does.
+- [x] **A byte that is no character**, such as `'\x80'`. The new tests of the marker parser have one, and the converter stopped with an error.
+  Giulia has the same `Char` as Julia, so the converter writes the same sign.
+- [ ] **A marker that calls a function**, `_evaluate_splice(project, index, call::_MarkerCall)`. It calls a function with keywords whose names only
+  the run knows, and Giulia has no such call. No function of a marker has a keyword, so the call throws a `MethodError` in Julia. The replacement
+  throws one too. Giulia did not take the replacement in a run yet.
 - [ ] **`replace`, `split`, `findfirst` and the other functions with a pattern, and `SubstitutionString`.** They were not on `main` of Giulia on
   2026-12-27 at 17:00. The converter writes them already, so it needs only a test when they are there.
 - [ ] **A found group in a text**, such as `string(found[1])`, an interpolation, and `join(found.captures, ",")`. Giulia refuses these calls until
@@ -2469,6 +2474,9 @@ count of the platform. The coordinator agreed to this order on 2026-12-27.
 - [ ] The complete tests of the converter with the newer Giulia.
 - [ ] The support functions for tuples, such as `is_before`, go away where a test shows that Giulia does not need them any more.
 - [ ] The count of the platform tests with the newer Giulia.
+- [ ] **One replacement for each definition, before the branch `kernel-tests-stop` lands.** Its files and those of `whole-executable` have three
+  replacements of the same definitions: `_get_fault_count_bucket`, `_make_limit` and `_get_output_path_computations`. The converter refuses two
+  replacements for one definition. A small check of the merged rules files found it, before the large count.
 
 ### The size of a part with a table of names
 
