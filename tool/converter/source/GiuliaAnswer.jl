@@ -103,6 +103,7 @@ environment gives another seed, to test that the numbers do not depend on the or
 function run_giulia_server(ask, giulia_file::String, folder::String)
     # The server writes its faults into its output at each time. A pipe that nobody reads stops it, so the output is a file.
     output = string(folder, "-output.txt")
+    write(output, "")                                  # an earlier server of the store wrote that it is ready
     command = addenv(Cmd(`$giulia_file start $folder`; dir = dirname(giulia_file)), "GIULIA_SEED" => get(ENV, "GIULIA_SEED", "1"))
     server = run(pipeline(command; stdout = output, stderr = output, append = true); wait = false)
     try
