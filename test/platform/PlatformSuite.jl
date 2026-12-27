@@ -256,6 +256,7 @@ const test_platform = TestSuite("ProjecturedPlatform", [
     test_window_input_unwrapping,
     test_versioning_to_any,
     test_text_file,
+    test_marker_parser,
     test_marker_language,
     test_pred_file,
     test_file_format,
@@ -298,6 +299,7 @@ const test_platform = TestSuite("ProjecturedPlatform", [
     test_projection_template_value_field,
     test_projection_template_wirings,
     test_projection_template_pairs,
+    test_projection_template_hint,
     test_plot_geometry,
     test_syntax_to_text,
     test_introduced_part_round_trip,
@@ -522,7 +524,7 @@ export test_collection, test_table_interface, test_mouse_target_field, test_mous
 export test_switching, test_window_input_unwrapping, test_empty_nesting
 export test_versioning_to_any
 export test_held_memory
-export test_text_file, test_marker_language, test_pred_file, test_file_format
+export test_text_file, test_marker_parser, test_marker_language, test_pred_file, test_file_format
 export _text_leaf_length, _walk_document, collect_position_selections, collect_tree_selections
 export find_iomap_of_type, collect_unwired_output_documents, test_output_path_check
 export test_point_reference
@@ -535,7 +537,8 @@ export test_projection_template_hygiene, test_projection_template_fixed_children
 export test_projection_template_conditional_children,
        test_projection_template_gesture_descent,
        test_projection_template_reconciled_children, test_projection_template_value_field,
-       test_projection_template_wirings, test_projection_template_pairs
+       test_projection_template_wirings, test_projection_template_pairs,
+       test_projection_template_hint
 export test_plot_geometry,
        test_syntax_to_text, test_introduced_part_round_trip, test_every_kind_of_path, test_output_paths, test_primitive_to_text, test_text_to_graphics, test_text_line_model, test_inline_image_caret, test_image_to_widget,
        test_word_wrapping, test_filtered_text_to_text, test_text_first_line, test_text_view, test_view_families, test_syntax_leaf_view, test_syntax_node_view, test_cell_vector_view, test_content_view_declaration, test_content_edit, test_text_line_numbering,

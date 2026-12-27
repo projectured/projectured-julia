@@ -77,8 +77,38 @@ function make_filled(kind::Type, type::Type, value)
     return make_typed_holder(kind, type, value)
 end
 
+# replaces SampleProgram.move_event(event::Union{Event, Note}, step::Int) hash e09d62e28226f69b
+# Giulia has no type whose name only the run knows. The library of Giulia has a type `Event` too, so the converter gives this one another name.
+function move_event(event::Union{Event, Note}, step::Int)::Union{Event, Note}
+    if event isa Note
+        return Note(event.text, event.size + step)
+    end
+    return Event(event.place + step)
+end
+
 # replaces SampleProgram.has_written_form(value) hash c78a973b23971470
 # Giulia has no question for the method that a call selects. The converter writes the answer of Julia as methods of `has_own_show`.
 function has_written_form(value)
     return has_own_show(value)
+end
+
+# replaces SampleProgram.find_paper_type(name::Symbol) hash a6e0fa8d04a197f7
+# Giulia finds no type by its name in a run, so the converter writes each name with its value.
+function find_paper_type(name::Symbol)
+    for row in NAME_TABLE(list_paper_types)
+        if row.first === name
+            return row.second
+        end
+    end
+    return nothing
+end
+
+# replaces SampleProgram.make_paper(name::Symbol, values::Vector{Any}, names::Vector{Pair{Symbol, Any}}) hash 2edd6812916bc6c9
+# Giulia has no call of a type that only the run knows. The converter writes a method of `make_from_names` for each paper.
+function make_paper(name::Symbol, values::Vector{Any}, names::Vector{Pair{Symbol,Any}})
+    given = Dict{Symbol,Any}()
+    for row in names
+        given[row.first] = row.second
+    end
+    return make_from_names(find_paper_type(name), values, given)
 end

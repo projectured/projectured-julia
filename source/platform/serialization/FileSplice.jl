@@ -124,20 +124,30 @@ end
 
 # The path `p` when `expression` is a whole `file("p")`, or `nothing`.
 function _find_file_expression_path(expression)
-    (expression isa Expr && expression.head === :call && expression.args[1] === :file &&
-     length(expression.args) == 2 && expression.args[2] isa AbstractString) || return nothing
-    String(expression.args[2])
+    (expression isa _MarkerCall && expression.module_name === nothing && expression.name === :file &&
+     isempty(expression.keywords) && length(expression.positional) == 1) || return nothing
+    path = only(expression.positional)
+    path isa AbstractString ? String(path) : nothing
 end
 
-function _collect_file_names!(names::Vector{String}, e::Expr)
-    path = _find_file_expression_path(e)
-    if path !== nothing
-        push!(names, path)
-        return names
-    end
-    for argument in e.args
-        argument isa Expr && _collect_file_names!(names, argument)
-    end
+# The path of each `file("p")` in the tree of a marker.
+_collect_file_names!(names::Vector{String}, literal) = names
+
+function _collect_file_names!(names::Vector{String}, group::Union{_MarkerList,_MarkerTuple})
+    foreach(element -> _collect_file_names!(names, element), group.elements)
+    names
+end
+
+function _collect_file_names!(names::Vector{String}, mapping::_MarkerNamedTuple)
+    foreach(field -> _collect_file_names!(names, last(field)), mapping.fields)
+    names
+end
+
+function _collect_file_names!(names::Vector{String}, call::_MarkerCall)
+    path = _find_file_expression_path(call)
+    path === nothing || return push!(names, path)
+    foreach(argument -> _collect_file_names!(names, argument), call.positional)
+    foreach(keyword -> _collect_file_names!(names, last(keyword)), call.keywords)
     names
 end
 
@@ -321,21 +331,11 @@ end
 # to, any other verb through the registry, with the arguments evaluated the same
 # way. A `file` naming a file outside the set
 # answers `nothing`, and so does anything built on it.
-function _evaluate_splice(project, index, e::Expr)
-    e.head === :vect && return Any[_evaluate_splice(project, index, a) for a in e.args]
-    _is_marker_text(e) && return _read_inline_text(project.names, _get_marker_text_tag(e), e.args[3])
-    if e.head === :tuple
-        fields = _marker_tuple_fields(e)
-        isempty(fields) && return ()
-        if _is_marker_tuple_field(first(fields))
-            return NamedTuple{Tuple(Symbol[f.args[1] for f in fields])}(
-                Tuple(Any[_evaluate_splice(project, index, f.args[2]) for f in fields]))
-        end
-        return Tuple(Any[_evaluate_splice(project, index, f) for f in fields])
-    end
-    _is_text_value_head(e.args[1]) && return _build_text_value(e.args[1], @view e.args[2:end])
-    verb = e.args[1]::Symbol
-    positional, keywords = _splice_arguments(project, index, e)
+function _evaluate_splice(project, index, call::_MarkerCall)
+    call.module_name === nothing || return _build_text_value(call)
+    verb = call.name
+    positional = Any[_evaluate_splice(project, index, a) for a in call.positional]
+    keywords = Pair{Symbol,Any}[name => _evaluate_splice(project, index, a) for (name, a) in call.keywords]
     any(a -> a === nothing, positional) && return nothing
     if verb === :file
         length(positional) == 1 && positional[1] isa AbstractString ||
@@ -356,32 +356,26 @@ function _evaluate_splice(project, index, e::Expr)
     end
     f = get_marker_function(verb)
     f === nothing &&
-        error("marker: unknown function ", verb, " in ", _canonical_marker(e),
+        error("marker: unknown function ", verb, " in ", _canonical_marker(call),
               " — the vocabulary is (", join(marker_function_names(), ", "), ")")
     isempty(keywords) ? f(project, positional...) : f(project, positional...; keywords...)
 end
 
-# A literal stands for itself; `nothing` arrives as the name the parser made of
-# the word.
-_evaluate_splice(project, index, literal) = literal === :nothing ? nothing : literal
-_evaluate_splice(project, index, name::Symbol) = _evaluate_marker_name(project.names, name)
+_evaluate_splice(project, index, list::_MarkerList) =
+    Any[_evaluate_splice(project, index, element) for element in list.elements]
+_evaluate_splice(project, index, tuple::_MarkerTuple) =
+    Tuple(Any[_evaluate_splice(project, index, element) for element in tuple.elements])
+_evaluate_splice(project, index, mapping::_MarkerNamedTuple) =
+    _make_marker_mapping(mapping, value -> _evaluate_splice(project, index, value))
+_evaluate_splice(project, index, text::_MarkerText) = _read_inline_text(project.names, text.tag, text.text)
+_evaluate_splice(project, index, symbol::_MarkerSymbol) = symbol.value
+_evaluate_splice(project, index, name::_MarkerName) = _evaluate_marker_name(project.names, name.name)
+# A literal stands for itself.
+_evaluate_splice(project, index, literal) = literal
 
-function _splice_arguments(project, index, e::Expr)
-    positional = Any[]
-    keywords = Pair{Symbol,Any}[]
-    for argument in @view e.args[2:end]
-        if argument isa Expr && argument.head === :parameters
-            for kw in argument.args
-                push!(keywords, kw.args[1] => _evaluate_splice(project, index, kw.args[2]))
-            end
-        elseif argument isa Expr && argument.head === :kw
-            push!(keywords, argument.args[1] => _evaluate_splice(project, index, argument.args[2]))
-        else
-            push!(positional, _evaluate_splice(project, index, argument))
-        end
-    end
-    positional, keywords
-end
+# The named tuple of `mapping`, whose values `evaluate` gives.
+_make_marker_mapping(mapping::_MarkerNamedTuple, evaluate) =
+    NamedTuple{Tuple(first.(mapping.fields))}(Tuple(Any[evaluate(value) for (_, value) in mapping.fields]))
 
 """
     parse_path_text(text::AbstractString) -> Reference
@@ -391,18 +385,30 @@ field steps and element indices, such as `entries[2].value`. The empty text is
 the empty path. Any other kind of step raises an `ArgumentError`.
 """
 function parse_path_text(text::AbstractString)
-    isempty(strip(text)) && return EmptyReference()
     steps = ReferenceStep[]
-    for step in parse_reference_path(Meta.parse(text))
-        if step isa ReferenceSyntaxField
-            push!(steps, FieldReferenceStep(step.name))
-        elseif step isa ReferenceSyntaxIndex && step.expr isa Integer
-            push!(steps, ElementReferenceStep(Int(step.expr)))
-        else
-            throw(ArgumentError("a path may hold field and index steps only, got " * repr(text)))
+    cursor = _MarkerCursor(strip(text))
+    try
+        while !_is_at_marker_end(cursor)
+            push!(steps, _parse_path_step!(cursor, isempty(steps)))
         end
+    catch exception
+        exception isa _MarkerTextException || rethrow()
+        throw(ArgumentError("a path may hold field and index steps only, got " * repr(text)))
     end
     extend_reference(EmptyReference(), steps...)
+end
+
+# The step at the cursor: `[2]`, or a name, with a `.` in front of it behind another step.
+function _parse_path_step!(cursor::_MarkerCursor, is_first::Bool)
+    if _peek_marker(cursor) == '['
+        cursor.place += 1
+        index = _parse_marker_number!(cursor)
+        _expect_marker!(cursor, ']')
+        index isa Int || _refuse_marker_text()
+        return ElementReferenceStep(index)
+    end
+    is_first || _expect_marker!(cursor, '.')
+    FieldReferenceStep(String(_read_marker_word!(cursor)))
 end
 
 # The empty path names the root of the file. The save writes a field step and an

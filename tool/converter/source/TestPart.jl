@@ -13,6 +13,11 @@
 # definition of the type, but no method that makes or takes a value of it. A type in a list of types is a
 # value itself. For it alone the part also takes the methods for this type, such as `get_title(::Type{Box})`.
 #
+# The list of a list function can have values of many types, such as all file formats of the packages that are loaded. Such a
+# list alone gives no type a value, because each part with the list would then be almost the whole program. So the list of a
+# part has only the values whose types have a value there for another reason. A table of names, `NAME_TABLE(…)` in a replacement, follows the same
+# rule for its types and its functions. The rules can ask for all values with `whole_lists`, such as for the tests of whole packages.
+#
 # Giulia refuses a call of a function that has no method for the count of the values. So when each
 # method for a call stays out, the part takes them with a body that only stops, because none of them can run.
 
@@ -20,9 +25,10 @@
 The definitions that the tests `tests` reach, by their places in the program. `tests` are the
 names of functions of the program in Julia, and a test set with a function of its own
 belongs to the function that had it. A method that stays out, although the part has a call for it, gets
-a body that only stops in `program`.
+a body that only stops in `program`. Without `whole_lists`, the list of a list function there keeps only the values of the part, and
+`listed_things` in the names of `program` says which, for a later conversion of the same definition.
 """
-function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
+function find_test_part(program::ConvertedProgram, tests::Vector{Symbol}; whole_lists::Bool = false)
     definitions = program.definitions
     by_thing = Dict{Thing, Vector{Int}}(); without_name = Int[]; roots = Int[]
     for (index, converted) in enumerate(definitions)
@@ -41,12 +47,23 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
     # themselves. `without_value` has the structs of the part that have no value, so nothing calls the constructors inside them.
     part = Set(roots); reached = Set{Thing}(); given = Set{Thing}(); named = Set{Thing}(); without_value = Set{Int}(); signatures = Dict{Int, Any}()
     get_signature(index) = get!(() -> compute_signature_type(definitions[index].definition), signatures, index)
-    # The list constructor makes a value of the type of another value, so its method for a type needs a value of the type and not only its name.
-    constructor = program.names.rules.list_constructor
-    constructor_thing = constructor === nothing ? nothing : (constructor.owner, constructor.name)
+    # The two constructor functions make a value of the type of another value, so their method for a type needs a value of the type and not only its name.
+    rules = program.names.rules
+    constructors = Thing[(constructor.owner, constructor.name) for constructor in (rules.list_constructor, rules.name_constructor) if constructor !== nothing]
     can_run(index) = definitions[index].definition.kind !== :method ||
-        can_have_value(program.names, get_signature(index), reached; given = constructor_thing !== nothing && definitions[index].thing == constructor_thing ? reached : given)
+        can_have_value(program.names, get_signature(index), reached; given = definitions[index].thing in constructors ? reached : given)
     waiting = copy(roots); own_methods = Dict{Int, ConvertedDefinition}()       # the own text of each method that only stops
+    lists = findall(converted -> VALUE_LIST in converted.forms, definitions); listed_things = program.names.listed_things
+    function write_lists!(is_kept)
+        found = filter(thing -> listed_things[thing] != is_kept(thing), collect(keys(listed_things)))
+        foreach(thing -> listed_things[thing] = is_kept(thing), found)
+        for index in (isempty(found) ? Int[] : lists)
+            owner = haskey(own_methods, index) ? own_methods : definitions
+            owner[index] = write_lists_again(program, owner[index])
+            index in part && push!(waiting, index)
+        end
+    end
+    whole_lists || write_lists!(Returns(false))
     while true
         while !isempty(waiting)
             index = pop!(waiting)
@@ -71,6 +88,8 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
         for index in without_name
             index in part || !names_own_type(program.names, get_signature(index)) || !can_run(index) || (push!(part, index); push!(waiting, index))
         end
+        isempty(waiting) || continue
+        whole_lists || write_lists!(in(reached))
         isempty(waiting) || continue
         for index in find_methods_of_calls(definitions, by_thing, part)
             stopping = write_stopping_method(program, index, :unmade)
@@ -155,7 +174,8 @@ function can_have_value(names::ProgramNames, type, reached::Set{Thing}, depth::I
     inside === nothing || return can_have_value(names, inside, given, depth + 1)
     plain isa DataType || return true
     is_address_type(plain) && return true                      # an address comes from C, and needs no value of its target
-    thing = (plain.name.module, plain.name.name)
+    # The type of one function, such as `typeof(close_box)`, has a value when the part names the function.
+    thing = is_function_type(plain) ? (parentmodule(plain.instance), nameof(plain.instance)) : (plain.name.module, plain.name.name)
     is_own_thing(names, thing) && !(thing in reached) && return false
     return all(parameter -> can_have_value(names, parameter, reached, depth + 1; given), plain.parameters)
 end

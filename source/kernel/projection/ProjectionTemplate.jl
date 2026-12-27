@@ -825,7 +825,31 @@ function _map_template_backward(p::Projection, iomap::TemplateIoMap, reference, 
                                   map_child = _map_child_backward)
     mapped === nothing && reference isa ConcreteReference &&
         return make_introduced_reference(p, iomap, reference)
+    mapped = _collapse_hint_range(iomap.input, mapped)
     is_typed ? _typed_generic(mapped, iomap.input) : mapped
+end
+
+# The start of the value of `input` that `mapped`, a caret or a range, stands in, when the
+# value has no letter, or `nothing`. The leaf of such a value can show a hint, and a letter
+# of the hint is no letter of the value, so the only place of the value is its start.
+_find_empty_value_start(_input, _mapped) = nothing
+function _find_empty_value_start(input, mapped::ConcreteReference)
+    field, place = get_reference_head(mapped), get_reference_tail(mapped)
+    field isa AFieldReferenceStep && place isa ConcreteReference &&
+        get_reference_head(place) isa ARangeReferenceStep &&
+        get_reference_tail(place) isa EmptyReference || return nothing
+    value = getproperty(input, Symbol(field.name))
+    value === nothing || value isa AbstractString && isempty(value) || return nothing
+    ConcreteReference(field, ConcreteReference(RangeReferenceStep(0, 0), EmptyReference()))
+end
+
+# The place `mapped` of `input`, or the start of its value when `mapped` is a range of
+# letters in a hint, which selects nothing. A caret in the hint keeps its place, so an
+# arrow key moves through the hint.
+function _collapse_hint_range(input, mapped)
+    start = _find_empty_value_start(input, mapped)
+    start === nothing || is_position_reference_step(get_reference_head(get_reference_tail(mapped))) ?
+        mapped : start
 end
 
 _map_child_forward(child::TemplateIoMap, reference) =
@@ -1223,6 +1247,19 @@ function find_template_value_retype(iomap::TemplateIoMap, reference)
     w isa AtomicWiring || return nothing
     reference isa ConcreteReference && reference.head isa FieldReferenceStep &&
         Symbol(reference.head.name) === w.bound_field ? w.retype : nothing
+end
+
+"""
+    find_template_edit_place(iomap::TemplateIoMap, reference) -> Reference
+
+The place where a text edit at `reference`, in the input domain of `iomap`, edits the
+value. It is `reference`, or the start of the value when the value has no letter: a
+person can type at each place of the hint that the leaf then shows, and the text that
+they type starts the value.
+"""
+function find_template_edit_place(iomap::TemplateIoMap, reference)
+    start = _find_empty_value_start(iomap.input, reference)
+    start === nothing ? reference : _typed_generic(start, iomap.input)
 end
 
 # Innermost-first, bubbling to the nearest enclosing structural node: a key goes to

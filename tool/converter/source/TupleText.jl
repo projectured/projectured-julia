@@ -129,20 +129,46 @@ end
 """
 The arguments of `push!(list, items...)`. An item that a message of Giulia named gets the type of the list, as in
 `push!(list, band::Tuple{Int,Int})`. The message calls the code of a tuple "the value". A part of a text becomes a `String`,
-but not in a list that the converter makes, which has the type of the part. A pair gets the type of the list with `convert_value`.
+but not in a list that the converter makes, which has the type of the part. A pair gets the type of the list with `convert_value`,
+or with the constructor of this type when only the run knows the type of a part.
 """
 function name_item_types(c::Conversion, arguments)
     is_made = arguments[1] isa Symbol && startswith(get(c.locals, arguments[1], ""), "temporary_")
     is_made || (arguments = Any[arguments[1]; make_whole_texts(c, arguments[2:end], "this array")])
+    type = any(has_open_part, arguments[2:end]) ? find_pair_type(c, arguments[1]) : nothing
+    type === nothing || (arguments = Any[arguments[1]; [has_open_part(item) ? Expr(:call, type, item.args[2:3]...) : item for item in arguments[2:end]]])
     return Any[arguments[1]; [name_item_type(c, argument) for argument in arguments[2:end]]]
 end
 
-"The code of the item `x` of a list with the type of the list, when a message of Giulia named the item."
+"Whether `x` is the code of a pair with a part that can have a type that only the run knows: the value of a call, of a field or of a variable."
+has_open_part(x) = is_pair(x) && any(part -> part isa Union{Symbol, Expr}, x.args[2:3])
+
+"The type of the pairs in the local list `list`, whose only value is an empty list with a written type, such as `Pair{String,Any}[]`, or `nothing`."
+function find_pair_type(c::Conversion, list)
+    list isa Symbol && haskey(c.locals, list) && get_head(c.code) in (:function, :(=)) && !mentions_name(c.code.args[1], (list,)) || return nothing
+    values = Any[]
+    visit(x) = x isa Expr && (get_head(x) === :(=) && x.args[1] === list && push!(values, x.args[2]); foreach(visit, x.args))
+    visit(c.code.args[2])
+    length(values) == 1 && get_head(values[1]) === :ref && length(values[1].args) == 1 && names_type(c, values[1].args[1]) || return nothing
+    type = compute_type(c, values[1].args[1])
+    return type isa DataType && type <: Pair && isconcretetype(type) ? values[1].args[1] : nothing
+end
+
+"""
+The code of the item `x` of a list with the type of the list, when a message of Giulia named the item. For a list that also takes `nothing`,
+this is the type of the other items. A tuple with names gets the type of each part, because Giulia changes no such tuple as a whole.
+"""
 function name_item_type(c::Conversion, x)
     for form in c.forms
         found = match(ITEM_FORM, string(form))
         found === nothing && continue
-        type = find_julia_type(c.names, found[1])
+        types = filter(type -> type <: Union{Tuple, Pair, NamedTuple}, Base.uniontypes(find_julia_type(c.names, found[1])))
+        length(types) == 1 || continue
+        type = only(types)
+        if type <: NamedTuple
+            is_named_tuple(x) && found[2] == "the value" && has_support(c, "open_value") && return name_part_types(c, x, type)
+            continue
+        end
         if type <: Pair
             is_call = get_head(x) === :call && !is_pair(x)
             is_named = is_pair(x) || (is_call ? (meaning = find_global(c, x.args[1])) !== nothing && get_name(c.names, meaning.thing) == found[2] : x isa Symbol && get(c.locals, x, nothing) == found[2])
@@ -150,26 +176,71 @@ function name_item_type(c::Conversion, x)
             continue
         end
         is_named = get_head(x) === :tuple ? found[2] == "the value" && length(x.args) == fieldcount(type) : x isa Symbol && get(c.locals, x, nothing) == found[2]
-        is_named && return Expr(:(::), x, type)
+        is_named || continue
+        get_head(x) === :tuple && :converted_parts in c.forms && (x = Expr(:tuple, map((part, wanted) -> convert_list_part(c, part, wanted), x.args, fieldtypes(type))...))
+        return Expr(:(::), x, type)
     end
     return x
 end
 
+"The code of the value `x` for the field `name`. When a message of Giulia named the field, a tuple gets the type of the field."
+function name_field_tuple(c::Conversion, name::Symbol, x)
+    get_head(x) === :tuple || return x
+    for form in c.forms
+        startswith(string(form), string("the field ", name, " takes ")) || continue
+        types = filter(type -> type <: Tuple && fieldcount(type) == length(x.args), Base.uniontypes(find_julia_type(c.names, last(split(string(form), " takes "; limit = 2)))))
+        length(types) == 1 && return Expr(:(::), x, only(types))
+    end
+    return x
+end
+
+"The code of the part `x` of a tuple for a place of the type `type`. A message of Giulia said that a list there has other items, so it becomes a list of this type, as in Julia."
+convert_list_part(c::Conversion, x, type) = type <: Vector && has_support(c, "convert_value") ? Expr(:support, "convert_value", type, x) : x
+
+"The code of the tuple with names `x`, where each part has its type in the tuple type `type`. Each name of the code must be in the type."
+function name_part_types(c::Conversion, x::Expr, type)
+    function name_part(part)
+        get_head(part) === :parameters && return Expr(:parameters, map(name_part, part.args)...)
+        name, value = part isa Symbol ? (part, part) : get_head(part) in (:(=), :kw) ? part.args : return part
+        name isa Symbol && hasfield(type, name) || return part
+        wanted = fieldtype(type, name)
+        value isa Union{Number, String, Char, QuoteNode} && return part
+        value = wanted === Any ? Expr(:support, "open_value", value) : :converted_parts in c.forms && wanted <: Vector ? convert_list_part(c, value, wanted) : Expr(:(::), value, wanted)
+        return Expr(part isa Symbol ? :kw : part.head, name, value)
+    end
+    return Expr(x.head, map(name_part, x.args)...)
+end
+
 "Whether the value of `x` can be the code of a pair, also in a branch of a conditional."
 gives_pair(x) = is_pair(x) || get_head(x) in (:if, :elseif) && any(gives_pair, x.args[2:end]) || get_head(x) === :block && !isempty(x.args) && gives_pair(x.args[end])
+
+"The code of the argument `x` in the signature of the method, such as `x`, `x::Int` or `x...`, or `nothing` when the method has no such argument."
+function find_argument(c::Conversion, x::Symbol)
+    get_head(c.code) in (:function, :(=)) || return nothing
+    signature = get_signature_call(c.code.args[1])
+    get_head(signature) === :call || return nothing
+    get_code(argument) = get_head(argument) === :kw ? argument.args[1] : argument
+    get_name(argument) = get_head(argument) === :... || get_head(argument) === :(::) && length(argument.args) == 2 ? get_name(argument.args[1]) : argument
+    arguments = [map(get_code, argument.args) for argument in signature.args[2:end] if get_head(argument) === :parameters]
+    codes = Any[Iterators.flatten(arguments)..., (get_code(argument) for argument in signature.args[2:end] if get_head(argument) !== :parameters)...]
+    place = findfirst(code -> get_name(code) === x, codes)
+    return place === nothing ? nothing : codes[place]
+end
 
 """
 Whether the method does not say the type of the list `x`: an argument without a type or without types in braces, a field, or the value of a call.
 """
 function is_unknown_list(c::Conversion, x)
     x isa Symbol || return get_head(x) in (:., :call)
-    get_head(c.code) in (:function, :(=)) || return false
-    get_named(argument) = get_head(argument) === :kw ? argument.args[1] : argument
-    is_unknown(argument) = argument === x || get_head(argument) === :(::) && argument.args[1] === x && get_head(argument.args[end]) !== :curly
-    signature = get_signature_call(c.code.args[1])
-    get_head(signature) === :call || return false
-    return any(argument -> get_head(argument) === :parameters ? any(part -> is_unknown(get_named(part)), argument.args) : is_unknown(get_named(argument)), signature.args[2:end])
+    argument = find_argument(c, x)
+    return argument isa Symbol || get_head(argument) === :(::) && get_head(argument.args[end]) !== :curly
 end
+
+"""
+Whether the list `x` in `eachindex(x)` can be a tuple, for which Giulia has no `eachindex`: only the run knows its type, or an answer of Giulia
+says so.
+"""
+can_be_tuple(c::Conversion, x) = has_support(c, "list_tuple_places") && (:tuple_places in c.forms || is_open_list(c, x, true))
 
 """
 The code of `push!(list, name => value)` when only the run knows the type of the list, as calls of the support function `name`, or `nothing` for

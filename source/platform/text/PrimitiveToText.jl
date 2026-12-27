@@ -238,8 +238,12 @@ end
 
 map_reference_forward(::PrimitiveStringToTextBlock, iomap::SimpleIoMap, reference) =
     _forward_value(reference, () -> something(iomap.input.value, ""))
-map_reference_backward(::PrimitiveStringToTextBlock, iomap::SimpleIoMap, reference) =
-    _backward_string(iomap.output, reference)
+function map_reference_backward(::PrimitiveStringToTextBlock, iomap::SimpleIoMap, reference)
+    mapped = _backward_string(iomap.output, reference)
+    # An empty value shows the placeholder, and any place in it is the start of the value.
+    mapped isa ConcreteReference && isempty(something(iomap.input.value, "")) ?
+        (@reference ::PrimitiveString.value::String{0}::Position) : mapped
+end
 
 function print_document(p::PrimitiveStringToTextBlock, recursion, s::PrimitiveString,
                         ctx::PrinterContext)
@@ -304,13 +308,13 @@ _make_bool_operation(b::PrimitiveBool, value::Bool) = b.value === value ? nothin
 # ── PrimitiveToText (composite) ──────────────────────────────────────────────
 
 """
-    PrimitiveToText(; theme = nothing, bool_kw=(), number_kw=(), string_kw=())
+    PrimitiveToText(; theme = nothing, bool_kw=(;), number_kw=(;), string_kw=(;))
 
 Composite projection that converts all `PrimitiveDocument` types directly
 to `TextBlock` documents of one line. `theme`, a `TextTheme` scaled or not,
 gives the text of each kind; with none, the texts of the default theme.
 """
-function PrimitiveToText(; theme = nothing, bool_kw=(), number_kw=(), string_kw=())
+function PrimitiveToText(; theme = nothing, bool_kw=(;), number_kw=(;), string_kw=(;))
     TypeDispatchingProjection(
         PrimitiveBool      => PrimitiveBoolToText(; theme, bool_kw...),
         PrimitiveNumber    => PrimitiveNumberToText(; theme, allows_type_in = true, number_kw...),

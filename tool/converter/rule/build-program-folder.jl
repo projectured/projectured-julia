@@ -1,0 +1,40 @@
+# Builds a program that a person gets: a folder with the executable of Giulia and all that it needs, and its archive.
+#
+#     julia --startup-file=no --heap-size-hint=5G --project=environment/all tool/converter/rule/build-program-folder.jl <program> <giulia> <folder>
+#
+# - <program>: `json-editor`, or `projectured` for the whole editor
+# - <giulia>: the file `giulia` in the root folder of a checkout of Giulia, after its build
+# - <folder>: gets the folder and the archive with the name of the program. An older folder with this name there goes away.
+#
+# The whole editor needs about 90 minutes and 14 GB. The script runs no test of the program.
+
+include(joinpath(@__DIR__, "LibraryFolders.jl"))
+include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
+using .ConverterModule
+using .ConverterModule: ask_giulia, put_program_into_store, run_giulia_server
+
+length(ARGS) == 3 && ARGS[1] in ("json-editor", "projectured") || error("build-program-folder.jl takes three arguments: json-editor or projectured, <giulia>, <folder>")
+const PROGRAM_RULES = include(joinpath(@__DIR__, ARGS[1] == "json-editor" ? "JsonWindowRules.jl" : "ApplicationRules.jl"))
+include(joinpath(@__DIR__, "ProgramFolder.jl"))
+
+"Convert the part `part` of the program, let Giulia take it, and save it into the folder `files`. Then put it into the store. The converted program needs much memory, and it goes away with the end of this function."
+function put_part_into_store(part::String, giulia_file::String, files::String, store::String)
+    program = convert_program(PROGRAM_RULES, read_giulia_library(giulia_file), part)
+    answer = ask_giulia(program, giulia_file; folder = files, stops = true)
+    println(length(answer.kept), " definitions, of which ", length(answer.stopping_methods), " only stop"); flush(stdout)
+    put_program_into_store(program, files, giulia_file, store)
+    return nothing
+end
+
+mktempdir() do parent
+    program, part = ARGS[1] == "json-editor" ? (JSON_EDITOR, "json") : (WHOLE_EDITOR, "application")
+    giulia_file, folder, store = abspath(ARGS[2]), joinpath(mkpath(abspath(ARGS[3])), program.name), joinpath(parent, "store")
+    withenv("LD_LIBRARY_PATH" => find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])) do
+        put_part_into_store(part, giulia_file, joinpath(parent, "program"), store)
+        GC.gc()
+        rm(folder; recursive = true, force = true)
+        run_giulia_server(command -> write_program_folder(program, command, giulia_file, PROGRAM_RULES.branch, ENV["LD_LIBRARY_PATH"], folder), giulia_file, store) ||
+            error("the server of Giulia does not start")
+    end
+    println("wrote ", write_program_archive(folder))
+end

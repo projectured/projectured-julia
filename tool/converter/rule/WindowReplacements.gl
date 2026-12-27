@@ -75,22 +75,61 @@ function _format_fault_traceback(exception, traceback; maximum_lines::Integer = 
     return string(join(lines[1:maximum_lines], "\n"), "\n  …")
 end
 
-# replaces ProjecturedPlatform.StyleModule.font_search_path() hash 56e50dfc48b2167c
-# Giulia has neither `ENV` nor `Sys.BINDIR`. The library of C gives the variable of the environment, and Linux names the file of the program that runs.
-function font_search_path()::Vector{String}
-    directories = String[]
-    from_environment = ccall((:getenv, LIBRARY_OF_SUPPORT), Ptr{UInt8}, (Ptr{UInt8},), "PROJECTURED_FONT_DIR")
-    if from_environment != C_NULL && !isempty(unsafe_string(from_environment))
-        push!(directories, unsafe_string(from_environment))
-    end
+# adds ProjecturedPlatform.StyleModule.find_program_folder()
+# The folder above the one of the file that runs, such as `json-editor` for `json-editor/bin/json-editor`. Giulia has no `Sys.BINDIR`, and Linux names the file.
+function find_program_folder()::String
     bytes = UInt8[]
     while length(bytes) < 4096
         push!(bytes, UInt8(0))
     end
     count = ccall((:readlink, LIBRARY_OF_SUPPORT), Int, (Ptr{UInt8}, Ptr{UInt8}, UInt64), "/proc/self/exe", bytes, UInt64(length(bytes)))
     program = String(copy(bytes[1:count]))
-    push!(directories, normpath(string(dirname(program), "/../share/projectured/font")))
+    return normpath(string(dirname(program), "/.."))
+end
+
+# replaces ProjecturedPlatform.StyleModule.font_search_path() hash 56e50dfc48b2167c
+# Giulia has neither `ENV` nor `Sys.BINDIR`.
+function font_search_path()::Vector{String}
+    directories = String[]
+    from_environment = get_environment_text("PROJECTURED_FONT_DIR")
+    if !isempty(from_environment)
+        push!(directories, from_environment)
+    end
+    push!(directories, normpath(string(find_program_folder(), "/share/projectured/font")))
     return directories
+end
+
+# replaces ProjecturedSDL.SdlModule._set_x11_locale_directory!() hash 49c1d2e070f1fbd1
+# Giulia has no `ENV`. The tables of the languages lie beside the program, and `setenv` with 0 keeps a value that the user set.
+function _set_x11_locale_directory!()::Nothing
+    directory = normpath(string(find_program_folder(), "/share/X11/locale"))
+    if ccall((:access, LIBRARY_OF_SUPPORT), Int32, (Ptr{UInt8}, Int32), directory, Int32(0)) == Int32(0)
+        ccall((:setenv, LIBRARY_OF_SUPPORT), Int32, (Ptr{UInt8}, Ptr{UInt8}, Int32), "XLOCALEDIR", directory, Int32(0))
+    end
+    return nothing
+end
+
+# replaces ProjecturedSDL.SdlModule._set_x11_cursor_path!() hash 3fa19adadc2a7499
+# Giulia has neither `ENV` nor `homedir`. `setenv` with 0 keeps a value that the user set.
+function _set_x11_cursor_path!()::Nothing
+    home = get_environment_text("HOME")
+    data_home = get_environment_text("XDG_DATA_HOME")
+    if isempty(data_home)
+        data_home = string(home, "/.local/share")
+    end
+    folders = String[string(data_home, "/icons"), string(home, "/.icons")]
+    data_directories = get_environment_text("XDG_DATA_DIRS")
+    if isempty(data_directories)
+        data_directories = "/usr/local/share:/usr/share"
+    end
+    for directory in split(data_directories, ':')
+        if !isempty(directory)
+            push!(folders, string(directory, "/icons"))
+        end
+    end
+    push!(folders, "/usr/share/pixmaps")
+    ccall((:setenv, LIBRARY_OF_SUPPORT), Int32, (Ptr{UInt8}, Ptr{UInt8}, Int32), "XCURSOR_PATH", join(folders, ":"), Int32(0))
+    return nothing
 end
 
 # replaces ProjecturedSDL.SdlModule._render_image!(renderer::SdlRenderer, img::GraphicsImage, ox::Int, oy::Int) hash 7c8993d95b838c38
@@ -207,4 +246,43 @@ function map_operation_position(operation::OpenContextMenuOperation, move)
     end
     x, y = move(point[1], point[2])
     return OpenContextMenuOperation(operation.layers, operation.source, (Int(x), Int(y)), operation.placement, operation.selected)
+end
+
+# replaces ProjecturedSDL.SdlModule._get_native_window_place(w::WindowDocument, unit_ratio::Float64) hash 4ded8ad5ed2a57ed
+# The two places have one type. The call of `SDL_SetWindowPosition` takes them with `...`, and C needs values whose types Giulia knows before the run.
+function _get_native_window_place(w::WindowDocument, unit_ratio::Float64)::Tuple{Int32,Int32}
+    if is_automatic_window_place(w)
+        return (Int32(SDL_WINDOWPOS_CENTERED()), Int32(SDL_WINDOWPOS_CENTERED()))
+    end
+    return (Int32(_to_device(w.x, unit_ratio)), Int32(_to_device(w.y, unit_ratio)))
+end
+
+# replaces ProjecturedPlatform.DomainModule.make_insertion_document(::Type{T}) hash 80c751a0a901576e
+# TEMPORARY until Giulia can call a type parameter whose value only the run knows. The Julia text calls `T()`, and `make_from_values` calls the same constructor.
+function make_insertion_document(::Type{T}) where {T}
+    return make_from_values(T, Any[])
+end
+
+# replaces ProjecturedPlatform.DomainModule.insert_document_operation(::Type{I}) hash 58a83a647f7c8ea2
+# TEMPORARY until Giulia can call a type parameter whose value only the run knows. The Julia text calls `I()`, and such a call ends the program.
+function insert_document_operation(::Type{I}) where {I}
+    return make_replace_document_operation(EmptyReference(), set_selection!(make_insertion_document(I), _make_insertion_cursor()))
+end
+
+# replaces ProjecturedPlatform.DomainModule.get_insertion_candidates(kept::InsertionCandidates, root::Type) hash 4c752d13734ed17f
+# The Julia text also computes the candidates again after a change of the loaded code. The types of a program of Giulia do not change while it runs.
+function get_insertion_candidates(kept::InsertionCandidates, root::Type)::Vector{Type}
+    if !haskey(kept.types, root)
+        kept.types[root] = compute_insertion_candidates(root)
+    end
+    return kept.types[root]
+end
+
+# replaces ProjecturedPlatform.SyntaxModule._make_insertion_cancel_operation(p::InsertionToSyntaxLeaf, ins) hash 0b7ad5379d1c9a27
+# TEMPORARY until Giulia can call a type that only the run knows. The Julia text calls the type, and `make_from_values` calls the same constructor.
+function _make_insertion_cancel_operation(p::InsertionToSyntaxLeaf, ins)
+    if p.cancel !== nothing
+        return make_replace_document_operation(EmptyReference(), p.cancel(ins))
+    end
+    return make_replace_document_operation(EmptyReference(), make_from_values(get_nothing_document(typeof(ins)), Any[]))
 end

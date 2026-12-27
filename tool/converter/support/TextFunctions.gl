@@ -32,6 +32,32 @@ function isvalid(text::AbstractString, place::Int)::Bool
     return place >= 1 && place <= ncodeunits(text) && thisind(text, place) == place
 end
 
+# Whether the bytes of a character are UTF-8. The text of a character has its bytes as they are, and each byte after the first one is `10xxxxxx`.
+function isvalid(letter::Char)::Bool
+    text = string(letter)
+    count = ncodeunits(text)
+    first = Int(codeunit(text, 1))
+    if count == 1
+        return first < 128
+    end
+    second = Int(codeunit(text, 2))
+    if count == 2
+        return first >= 194 && first <= 223
+    elseif count == 3
+        return first >= 224 && first <= 239 && !(first == 224 && second < 160) && !(first == 237 && second > 159)
+    end
+    return first >= 240 && first <= 244 && !(first == 240 && second < 144) && !(first == 244 && second > 143)
+end
+
+function isvalid(text::AbstractString)::Bool
+    for letter in text
+        if !isvalid(letter)
+            return false
+        end
+    end
+    return true
+end
+
 # In Julia, `eachsplit` finds a part when the loop asks for it.
 function eachsplit(text::AbstractString, separator)::Vector{SubString{String}}
     return split(text, separator)
@@ -238,4 +264,15 @@ function find_digit(letter::Char, base::Int)::Int
         return -1
     end
     return digit
+end
+
+# The text `String(value)` of Julia. It takes the bytes out of a list of bytes, so the list is empty then.
+function take_text!(bytes::Vector{UInt8})::String
+    text = String(copy(bytes))
+    empty!(bytes)
+    return text
+end
+
+function take_text!(value::Union{AbstractString, Symbol})::String
+    return string(value)
 end

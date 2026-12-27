@@ -18,7 +18,8 @@ import ProjecturedKernel.ProjectionModule: read_intent, map_operation_backward, 
                                            Projection
 import ProjecturedKernel.IntentModule: Intent
 import ProjecturedKernel.ProjectionModule: TemplateIoMap, AtomicWiring,
-                                           find_template_value_retype, find_template_output_child
+                                           find_template_value_retype, find_template_output_child,
+                                           find_template_edit_place
 import ProjecturedKernel.OperationModule: ReplaceSelectionOperation, reroot_operation
 
 # The value-edit retype for ProjectionTemplate's TemplateIoMap lives here (not
@@ -53,6 +54,7 @@ function map_operation_backward(p::Projection, iomap::TemplateIoMap, op::Replace
     # proj-wraps such a reference (at the head for a directly-projected scalar, or below
     # an `.elements[i]` step for a nested one), which `has_introduced_step` detects.
     has_introduced_step(new_ref) && return nothing
+    new_ref = find_template_edit_place(iomap, new_ref)
     # The leaf that holds the edited value retypes the edit.
     retype = find_template_value_retype(iomap, strip_reference_types(new_ref))
     if retype !== nothing

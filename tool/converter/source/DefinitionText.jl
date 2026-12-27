@@ -52,10 +52,12 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     reader = write_sessions!(read_program_definitions(rules))
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
-    rules.list_constructor === nothing || append!(reader.definitions, make_list_constructors(rules.list_constructor, reader.definitions))
+    rules.list_constructor === nothing || append!(reader.definitions, make_list_constructors(rules.list_constructor, reader.definitions, find_called_types(ProgramNames(rules, library), reader.definitions)))
+    rules.name_constructor === nothing || append!(reader.definitions, make_name_constructors(rules.name_constructor, ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_start_definitions(rules, reader.definitions))
     append!(reader.definitions, make_method_answers(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_open_type_methods(ProgramNames(rules, library), reader.definitions))
+    append!(reader.definitions, make_item_type_methods(ProgramNames(rules, library), reader.definitions))
     definitions, tests = split_tests(rules, reader.definitions)
     declarations, part_names = take_used_declarations(rules, definitions)
     append!(definitions, declarations)
@@ -63,6 +65,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     names = make_program_names(rules, library, definitions, tests)
     find_stopping_functions!(names, definitions)
     collect_property_names!(names)
+    rules.list_constructor === nothing || collect_type_value_names!(names, definitions)
     union!(names.property_names, part_names)
     collect_generator_methods!(names, reader.definitions)
     replaced, uses = match_replacements(names, definitions, replacements)
@@ -87,8 +90,8 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
         converted[index] = convert_definition(names, test.definition)
     end
     program = ConvertedProgram(names, converted, reader.failures, part_name, uses)
-    part_name === nothing || part.run_list === nothing || stop_idle_methods!(program, read_method_list(rules.method_lists[part.run_list]))
-    chosen = part_name === nothing ? converted : converted[find_test_part(program, part.tests)]
+    part_name === nothing || part.run_list === nothing || stop_idle_methods!(program, read_method_list(rules.method_lists[part.run_list]), part.whole_modules)
+    chosen = part_name === nothing ? converted : converted[find_test_part(program, part.tests; part.whole_lists)]
     return ConvertedProgram(names, chosen, [reader.failures; find_lost_names(names, converted, chosen)], part_name, uses)
 end
 
@@ -114,12 +117,14 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
         reasons = merge(converted.reasons, Dict(Reason(:old_replacement) => 1))
         return ConvertedDefinition(converted.definition, converted.thing, converted.counts, converted.text, reasons, converted.needs, Set([:replacement]))
     end
-    plain = fill_value_names(converted.definition.owner, use.replacement.text)
-    text = fill_type_names(names, converted.definition.owner, plain)
+    owner = converted.definition.owner
+    plain = fill_name_tables(names, owner, fill_value_names(owner, fill_program_types(names, owner, use.replacement.text)))
+    text = fill_type_names(names, owner, plain)
     needs = find_named_things(names, replace(plain, TYPE_NAMES_MARK => ""))
     listed = setdiff(find_named_things(names, text), needs)                         # the types of a list
     union!(needs, [Need(need.thing, LISTED_TYPE) for need in listed])
-    replaced = ConvertedDefinition(converted.definition, converted.thing, something(find_text_counts(text), converted.counts), text, Dict{Reason, Int}(), needs, Set([:replacement]))
+    forms = Set(occursin(NAME_TABLE_MARK, use.replacement.text) ? [:replacement, VALUE_LIST] : [:replacement])
+    replaced = ConvertedDefinition(converted.definition, converted.thing, something(find_text_counts(text), converted.counts), text, Dict{Reason, Int}(), needs, forms)
     if converted.thing === nothing                 # the call of a value has its type and its arguments in the slot, and no name
         slot = compute_slot(converted)
         compute_slot(replaced) == slot || error(get_place(use.replacement), ": the text must define ", slot)
@@ -130,6 +135,13 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
     (Base.isoperator(defined) ? make_plain_name(defined) : string(defined)) == name || error(get_place(use.replacement), ": the text must define ", name)
     delete!(replaced.needs, Need(converted.thing, -1))
     return replaced
+end
+
+"The definition again, for the lists and the tables that `listed_things` in the names of `program` asks for now."
+function write_lists_again(program::ConvertedProgram, converted::ConvertedDefinition)
+    :replacement in converted.forms || return convert_definition(program.names, converted.definition, converted.forms)
+    name = get_definition_name(program.names, converted.definition, converted.thing)
+    return use_replacement(program.names, converted, only(use for use in program.replacements if use.replacement.definition == name))
 end
 
 "The counts of values that the function in a text of Giulia takes, or `nothing` for another text."
@@ -430,7 +442,7 @@ end
 
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
-    form = name_list_types(c, form)
+    form = name_selecting_functions(c, name_list_types(c, form), thing)
     signature = name_open_parameters(c, Expr(:function, name_foreign_arguments(c, form), form.args[2:end]...), thing)
     result_type = nothing; parameters = String[]
     set_field_count!(c, thing)
@@ -453,6 +465,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     signature, body = count_forwarded_arguments(c, signature, body, thing)
     signature, type_names = name_type_arguments(c, name_default_arguments(signature, form), form)
     signature = leave_out_missing_types(c, signature, thing)
+    body = leave_out_missing_tests(c, body)
     names = find_argument_names(signature)
     get_head(callee) === :(::) && append!(names, find_names_of_argument(callee))
     c.shared_names = find_shared_names(form)
@@ -764,7 +777,7 @@ function write_struct!(c::Conversion, form::Expr, thing)
     converting = isempty(inner) ? make_list_constructor(c, thing) : nothing
     converting === nothing || push!(inner, converting)
     for method in inner
-        write_method!(c, method, thing)
+        write_method!(c, Expr(method.head, name_missing_arguments(c, method.args[1]), method.args[2:end]...), thing)
     end
     c.depth -= 1
     write_line!(c, "end")
@@ -798,7 +811,7 @@ function write_field!(c::Conversion, field)
     # Giulia has no limit for a type in a field, as in `Type{<:Theme}`. So the field takes each type.
     drop_limit(x) = !(x isa Expr) ? x : get_head(x) === :curly && length(x.args) == 2 && get_head(x.args[2]) === :<: && length(x.args[2].args) == 1 && has_meaning(c, x.args[1], Type) ? x.args[1] :
         Expr(x.head, map(drop_limit, x.args)...)
-    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), "::", name_types_only!(() -> write_type!(c, drop_limit(field.args[2])), c)))
+    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), "::", name_types_only!(() -> write_type!(c, name_field_type(c, drop_limit(field.args[2]))), c)))
     if get_head(field) === :call && field.args[1] isa LibraryMacro
         add_reason!(c, get(MACRO_REASONS, field.args[1].name, :library_macro), field.args[1].name)
         return write_field!(c, field.args[end])

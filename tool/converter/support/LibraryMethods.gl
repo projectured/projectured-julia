@@ -25,6 +25,16 @@ function filter(test::F, items::Vector{T})::Vector{T} where {F, T}
     return kept
 end
 
+function filter(test::F, items::Tuple)::Tuple where {F}
+    kept = Any[]
+    for item in items
+        if test(item)
+            push!(kept, item)
+        end
+    end
+    return (kept...,)
+end
+
 function haskey(table::WeakKeyDict{K,V}, key)::Bool where {K, V}
     return find_weak_place(table, key) > 0
 end
@@ -58,6 +68,14 @@ function min(a::Int32, b::Int32)::Int32
         return b
     end
     return a
+end
+
+function max(a::Float32, b::Float32)::Float32
+    return Float32(max(Float64(a), Float64(b)))
+end
+
+function min(a::Float32, b::Float32)::Float32
+    return Float32(min(Float64(a), Float64(b)))
 end
 
 function max(a::Int, b::Int, c::Int, d::Int)::Int
@@ -160,6 +178,18 @@ function first(items::Vector{T}, count::Int)::Vector{T} where {T}
     return kept
 end
 
+# The last items of a list. The library has this method only for a text.
+function last(items::Vector{T}, count::Int)::Vector{T} where {T}
+    if count < 0
+        throw(ArgumentError("Number of elements must be non-negative"))
+    end
+    kept = T[]
+    for place in max(1, length(items) - count + 1):length(items)
+        push!(kept, items[place])
+    end
+    return kept
+end
+
 # The words of the text: the parts between its spaces.
 function split(text::AbstractString)::Vector{String}
     words = String[]
@@ -188,6 +218,42 @@ function findfirst(test::F, text::String)::Union{Nothing, Int} where {F<:Functio
         place = place + ncodeunits(string(letter))
     end
     return nothing
+end
+
+# The value of a list with one value, whose type has an own `iterate`.
+function only(items::T)::Any where {T}
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    return only(values)
+end
+
+# The place of an item in a value whose type has an own `iterate`. In Julia, a dictionary and a tuple with names give the key.
+function findfirst(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
+    if items isa Union{AbstractDict,NamedTuple}
+        throw(ArgumentError("`findfirst` counts the places, and this value has keys"))
+    end
+    place = 0
+    for item in items
+        place = place + 1
+        if test(item)
+            return place
+        end
+    end
+    return nothing
+end
+
+# The same for the last item. The search starts at the end, as in Julia.
+function findlast(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
+    if items isa Union{AbstractDict,NamedTuple}
+        throw(ArgumentError("`findlast` counts the places, and this value has keys"))
+    end
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    return findlast(test, values)
 end
 
 function only(items::ValueIterator{D})::Any where {D}
@@ -296,6 +362,35 @@ end
 
 function maximum(items::ValueIterator{D})::Any where {D}
     return maximum(collect(items))
+end
+
+function minimum(measure::F, items::ValueIterator{D})::Any where {F, D}
+    return minimum(measure, collect(items))
+end
+
+function maximum(measure::F, items::ValueIterator{D})::Any where {F, D}
+    return maximum(measure, collect(items))
+end
+
+# The sum for a set, or for a value whose type has an own `iterate`. The first number becomes an `Int` or a `UInt64` when it is a smaller whole number, as in Julia.
+function sum(measure::F, items::T; init = nothing)::Any where {F, T}
+    total = init
+    for item in items
+        value = measure(item)
+        if total !== nothing
+            total = total + value
+        elseif value isa Union{Bool,Int8,Int16,Int32}
+            total = Int(value)
+        elseif value isa Union{UInt8,UInt16,UInt32}
+            total = UInt64(value)
+        else
+            total = value
+        end
+    end
+    if total === nothing
+        throw(ArgumentError("reducing over an empty collection is not allowed; consider supplying `init` to the reducer"))
+    end
+    return total
 end
 
 # The first value of a set, or of a value whose type has an own `iterate`.

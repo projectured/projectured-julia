@@ -82,7 +82,10 @@ function write_list_call!(c::Conversion, value, arguments)
         return write_value!(c, Expr(:support, "join_all_lists", Expr(:ref, :Any, arguments...)))
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
     value === length && length(arguments) == 3 && has_support(c, "count_characters") && return write_value!(c, Expr(:support, "count_characters", arguments...))
-    value === eachindex && length(arguments) == 1 && :tuple_places in c.forms && has_support(c, "list_tuple_places") && return write_value!(c, Expr(:support, "list_tuple_places", arguments[1]))
+    value === eachindex && length(arguments) == 1 && can_be_tuple(c, arguments[1]) && return write_value!(c, Expr(:support, "list_tuple_places", arguments[1]))
+    # The `vcat` of Giulia starts with a list.
+    value === vcat && length(arguments) > 1 && arguments[1] isa Union{Number, String, Char} && has_support(c, "join_parts") &&
+        return write_value!(c, Expr(:support, "join_parts", Expr(:ref, :Any, arguments...)))
     # Two lists at a time, so each step knows its types. Giulia has a `vcat` for up to four lists.
     value === vcat && (length(arguments) > 4 || :joined_pairs in c.forms && length(arguments) > 1) && has_support(c, "join_two_lists") &&
         return write_value!(c, foldl((joined, part) -> Expr(:support, "join_two_lists", joined, part), arguments))
@@ -125,10 +128,20 @@ function write_based_number!(c::Conversion, value, arguments)
     return write_value!(c, Expr(:support, value === parse ? "parse_in_base" : "tryparse_in_base", others..., base))
 end
 
-"The code for `list[places] .= values` with a support function, or `nothing` for another assignment with a point."
-function make_point_assignment(c::Conversion, target, values)
-    get_head(target) === :ref && length(target.args) == 2 && !mentions_name(target.args[2], (:end, :begin)) && has_support(c, "write_point_values!") || return nothing
-    return Expr(:support, "write_point_values!", target.args..., values)
+"""
+The code of a change with a point whose sign is `head`, such as `list[places] .= values`, `list .= values` or `list .+= value`, with a
+support function, or `nothing` for another one. The list and its places have no parts to compute, when the change also reads them.
+"""
+function make_point_assignment(c::Conversion, head::Symbol, target, values)
+    is_part = get_head(target) === :ref && length(target.args) == 2 && !mentions_name(target.args[2], (:end, :begin))
+    is_part || target isa Symbol || return nothing
+    has_support(c, "write_point_values!") || return nothing
+    list, places = is_part ? target.args : (target, Expr(:call, GlobalRef(Base, :eachindex), target))
+    if head !== :.=
+        is_part && !all(is_simple, target.args) && return nothing
+        values = Expr(:call, Symbol(chop(string(head))), target, values)
+    end
+    return Expr(:support, "write_point_values!", list, places, values)
 end
 
 "The code `(items...,)` for `Tuple(items)`. The rule of a generator fills a list first."

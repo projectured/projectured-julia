@@ -8,7 +8,7 @@ using Test
 isdefined(@__MODULE__, :ConverterModule) || include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
 using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, count_log_lines, fill_value_names, has_same_content, SUPPORT_FOLDER,
-    make_value_code, write_stored_values, find_missing_parts, GiuliaAnswer, GiuliaVerdict
+    make_value_code, write_stored_values, store_missing_values!, find_missing_parts, GiuliaAnswer, GiuliaVerdict
 
 const FOREIGN_RULES = include(joinpath(@__DIR__, "sample", "ForeignRules.jl"))
 const FOREIGN_LIBRARY = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER) : read_giulia_library(ARGS[1])
@@ -130,6 +130,13 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         kept = [index for (index, converted) in enumerate(FOREIGN_CALLS.definitions) if is_accepted(converted)]
         answer.stored_values[place] = find_missing_parts(FOREIGN_CALLS, answer, kept, place)
         report = sprint(write_stored_values, FOREIGN_CALLS, answer)
+        # A fault of the server for one constant stands there with its text.
+        mktempdir() do folder
+            command = joinpath(folder, "giulia"); write(command, "#!/bin/sh\ncase \$1 in\nbranch) echo '{\"program\": 1}' ;;\nset) cat > /dev/null; echo '{\"error\": \"a fault in the server: the memory is full\"}' ;;\n*) echo '{}' ;;\nesac\n"); chmod(command, 0o700)
+            changed = convert_program(FOREIGN_RULES, FOREIGN_LIBRARY); full = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+            @test place in store_missing_values!(full, changed, kept, command) && occursin("LevelMark(0.14285714285714285", changed.definitions[place].text)
+            @test occursin(r"- `LEVEL_MARKS` \(ForeignProgram\.jl:\d+\)\n  - a request for this constant alone gives a fault in the server: the memory is full\n", sprint(write_stored_values, changed, full))
+        end
         @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", report) && occursin("  - `read_levels`: a function of the library of Julia: `eachmatch`; a regular expression", report)
     end
 

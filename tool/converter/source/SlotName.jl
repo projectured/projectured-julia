@@ -151,7 +151,7 @@ function rename_slot_types(name_of, texts)
 end
 
 "The texts, the characters, the braces and the ends of the lines in a text."
-const HEAD_SIGNS = r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)+'|[(\[{)\]}\n]"
+const HEAD_SIGNS = r"\"(?:[^\"\\]++|\\.)*+\"|'(?:[^'\\]|\\.)+'|[(\[{)\]}\n]"
 
 "The head of the method `text`: its first line, or more lines when the default value of an argument has lines of its own."
 function find_method_head(text::String)

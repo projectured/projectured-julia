@@ -370,8 +370,8 @@ function _find_whole_selected_child_box(layout, entries)
     # A control that takes the focus draws its own ring when it is selected.
     is_focusable_document(get_iomap_input(cim)) && return nothing
     child = cim.output
-    x0 = child isa GraphicsCanvas ? Int(child.x[]) : 0
-    y0 = child isa GraphicsCanvas ? Int(child.y[]) : 0
+    x0 = child isa GraphicsCanvas ? Int(child.x) : 0
+    y0 = child isa GraphicsCanvas ? Int(child.y) : 0
     (Int(x isa Cell ? x[] : x) + x0, Int(y isa Cell ? y[] : y) + y0, _child_w(cim), _child_h(cim))
 end
 
@@ -390,7 +390,7 @@ function _find_child_point(entry, x::Int, y::Int; bounded::Bool)
     ox, oy = Int(ox isa AbstractCell ? ox[] : ox), Int(oy isa AbstractCell ? oy[] : oy)
     if output isa GraphicsCanvas
         lx, ly = x - ox - Int(output.x), y - oy - Int(output.y)
-        bounded && !(0 <= lx < Int(output.w[]) && 0 <= ly < Int(output.h[])) && return nothing
+        bounded && !(0 <= lx < Int(output.w) && 0 <= ly < Int(output.h)) && return nothing
         hit_element_at(output, lx, ly) === nothing && return nothing
         return (lx, ly)
     end
@@ -652,7 +652,7 @@ to the children that are canvases).
 """
 function _child_w(cim)
     c = cim.output
-    c isa GraphicsCanvas && return Int(c.w[])
+    c isa GraphicsCanvas && return Int(c.w)
     c isa GraphicsDocument && return get_graphics_size(c)[1]
     0
 end
@@ -671,7 +671,7 @@ get_printed_width(iomap) = Int(_child_w(iomap))
 
 function _child_h(cim)
     c = cim.output
-    c isa GraphicsCanvas && return Int(c.h[])
+    c isa GraphicsCanvas && return Int(c.h)
     c isa GraphicsDocument && return get_graphics_size(c)[2]
     0
 end

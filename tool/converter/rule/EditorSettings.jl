@@ -33,7 +33,7 @@ the type. The cell layout has one more type parameter for each field after them.
 """
 function count_schema_parameters(type)
     documents = ProjecturedKernel.DocumentModule
-    type <: documents.Document || return 0                          # an event, a gesture or a file format
+    type <: documents.Document || return 0                          # an event, a gesture, a file format or a size
     documents.get_document_family(type) === type && return 0        # a document without a schema
     count = length(Base.unwrap_unionall(type).parameters)
     return type === documents.get_document_native_type(type) ? count : count - fieldcount(type)
@@ -45,10 +45,11 @@ get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src",
 """
 The rules of a program with the kernel of the editor and with no platform. Its modules are `modules`, and their first files are `entries`.
 `replacements` names the files with replacements in this folder. The program changes no value of `fixed_types` after its constructor, beside
-the values of the kernel that this function names, and it calls a type below one of `called_types` with a list of values. The other arguments are those of `ProgramRules` that only this program has.
+the values of the kernel that this function names, and it calls a type below one of `called_types` with a list of values.
+`find_other_counts` gives the counts of such a list besides the count of the fields. The other arguments are those of `ProgramRules` that only this program has.
 """
 function make_kernel_rules(name::String, modules, entries, find_area; replacements::Vector{String}, fixed_types = Type[],
-        start_constants = [], method_questions = MethodQuestion[], list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys], called_types = Type[], options...)
+        start_constants = [], method_questions = MethodQuestion[], list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys], called_types = Type[], find_other_counts = type -> Int[], options...)
     add_editor_functions()
     documents, lists, bindings = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule, ProjecturedKernel.GestureBindingModule
     return ProgramRules(name, EDITOR_ROOT, modules, entries, find_area;
@@ -57,7 +58,7 @@ function make_kernel_rules(name::String, modules, entries, find_area; replacemen
         type_functions = Function[documents._get_cell_layout_value_type],
         list_functions,
         # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
-        list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture, called_types...}, count_schema_parameters),
+        list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture, called_types...}, count_schema_parameters, find_other_counts),
         method_questions = [make_method_questions(); method_questions],
         fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding}, fixed_types...],
         # Each frame reads the names of its measures.
@@ -67,21 +68,93 @@ function make_kernel_rules(name::String, modules, entries, find_area; replacemen
         build_macros = [Symbol("@compile_ahead")], options...)
 end
 
+"Define the functions that the converter adds to the platform. Julia has them without a method."
+function add_platform_functions()
+    for name in (:get_environment_text, :find_program_folder, :read_x11_resource_text, :find_font_resolution)
+        Core.eval(ProjecturedPlatform.StyleModule, Expr(:function, name))
+    end
+    Core.eval(ProjecturedPlatform.NaturalModule, Expr(:function, :has_syntax_projection_method))
+    Core.eval(ProjecturedPlatform.SettingsModule, Expr(:function, :has_own_settings_method))
+    files = ProjecturedPlatform.SerializationModule
+    Core.eval(files, Expr(:function, :make_from_names))
+    for asked in (collect_pred_names, collect_pred_functions)
+        isdefined(files, nameof(asked)) || Core.eval(files, Expr(:const, Expr(:(=), nameof(asked), asked)))
+    end
+    return nothing
+end
+
+"The functions that a `.pred` file can name in a program with the packages `packages`, each with its name."
+function collect_pred_functions(packages)
+    rows = Pair{Symbol, Any}[]
+    for method in methods(ProjecturedPlatform.SerializationModule.is_pred_constructible)
+        type = Base.unwrap_unionall(method.sig).parameters[2]
+        type isa DataType && type <: Function && Base.issingletontype(type) || continue
+        Base.moduleroot(parentmodule(type.instance)) in packages && push!(rows, nameof(type.instance) => type.instance)
+    end
+    return sort!(rows; by = first)
+end
+
+"""
+The names that a `.pred` file can use in a program with the packages `packages`, each with its type or its function. A name that Julia
+refuses, because two types have it, has the text of the error.
+"""
+function collect_pred_names(packages)
+    files = ProjecturedPlatform.SerializationModule
+    modules = filter(owner -> Base.moduleroot(owner) in packages, files._collect_named_modules())
+    names = Set{Symbol}(first(row) for row in collect_pred_functions(packages))
+    for owner in modules, name in Base.unsorted_names(owner; all = true)
+        value = Base.isdeprecated(owner, name) || !isdefined(owner, name) ? nothing : getglobal(owner, name)
+        (value isa DataType || value isa UnionAll) && files.is_pred_constructible(value) && push!(names, nameof(value), ProjecturedKernel.DocumentModule.get_document_schema_name(value))
+    end
+    held = files._PredNames(Base.get_world_counter(), modules, Dict{Symbol, Any}())
+    find_value(name) = try
+        files._find_pred_type(held, name)
+    catch exception
+        sprint(showerror, exception)
+    end
+    return Pair{Symbol, Any}[name => value for (name, value) in ((name, find_value(name)) for name in sort!(collect(names))) if value !== nothing]
+end
+
+"""
+The counts of values, besides the count of its fields, with which the reader of a `.pred` file calls the type `type`: the count of the
+fields without the state of a view, and one value to three values for a type whose file form has values with a place.
+"""
+function find_file_counts(type)
+    documents, files = ProjecturedKernel.DocumentModule, ProjecturedPlatform.SerializationModule
+    files.is_pred_constructible(type) || return Int[]
+    has_own_method(asked) = which(asked, Tuple{type}) !== which(asked, Tuple{Any})
+    shown = count(name -> !documents.is_view_state_field(type, name), fieldnames(type))
+    return has_own_method(files.pred_arguments) || has_own_method(documents.is_element_collection) ? [shown; 1:3] : [shown]
+end
+
+"The types that a `.pred` file can build: each document, and the values that are data but no document."
+function make_file_type()
+    others = Type[]
+    for method in methods(ProjecturedPlatform.SerializationModule.is_pred_constructible)
+        type = Base.unwrap_unionall(method.sig).parameters[2]
+        # `Type{<:FileFormat}` stands for each file format, and `Type{T}` alone asks whether the type is a document.
+        named = ConverterModule.find_type_inside(type)
+        named isa TypeVar && (named = named.ub)
+        named === nothing || named === Any || push!(others, named)
+    end
+    return Union{ProjecturedKernel.DocumentModule.Document, others...}
+end
+
 "The rules of a program with the kernel and the platform of the editor, with the arguments of `make_kernel_rules`."
 function make_editor_rules(name::String, modules, entries, find_area; start_constants = [], options...)
-    styles, naturals, settings = ProjecturedPlatform.StyleModule, ProjecturedPlatform.NaturalModule, ProjecturedPlatform.SettingsModule
-    Core.eval(naturals, Expr(:function, :has_syntax_projection_method))
-    Core.eval(settings, Expr(:function, :has_own_settings_method))
+    add_platform_functions()
+    styles, naturals, settings, files = ProjecturedPlatform.StyleModule, ProjecturedPlatform.NaturalModule, ProjecturedPlatform.SettingsModule, ProjecturedPlatform.SerializationModule
     return make_kernel_rules(name, modules, entries, find_area;
         foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
-        called_types = Type[ProjecturedPlatform.SerializationModule.FileFormat],
+        called_types = Type[files.FileFormat, make_file_type()], find_other_counts = find_file_counts,
+        # The reader of a `.pred` file calls a type with the names of its values.
+        name_constructor = NameConstructor(files, :make_from_names, make_file_type(), type -> files._get_schema_type(type) === type),
         fixed_types = Type[styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,
             ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels],
         method_questions = [MethodQuestion(naturals, :has_syntax_projection_method, naturals.make_syntax_projection, [nothing]),
             MethodQuestion(settings, :has_own_settings_method, settings.apply_settings!, [nothing, nothing], Tuple{Any, settings.SettingsGroup})],
-        # Each search for a font reads the first two lists, and one draw of the JSON example searches about 1,000 times. The work of the image sizes has
-        # one place in the program, because an editor keeps its demands for each such work.
-        start_constants = [make_start_constant(styles, :_FONT_FACES), make_start_constant(styles, :_FONT_FACE_PATHS), make_start_constant(styles, :_IMAGE_SIZE_SOURCE), start_constants...],
+        # Each search for a font reads these two lists, and one draw of the JSON example searches about 1,000 times.
+        start_constants = [make_start_constant(styles, :_FONT_FACES), make_start_constant(styles, :_FONT_FACE_PATHS), start_constants...],
         # They read the methods of a function or the types of the loaded modules, which Giulia can not do.
         list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
             ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,

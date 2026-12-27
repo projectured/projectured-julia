@@ -11,7 +11,9 @@
 #     end
 #
 # The Julia program does not have these methods. A replacement calls the function in the place
-# of `T(values...)`. When Julia has a constructor `Box()` for a struct with fields, an empty list calls it.
+# of `T(values...)`. When Julia has a constructor `Box()` for a struct with fields, an empty list calls it. The same is true for a
+# list with another count of values, when the program has a call `find_type(x)(a, b)` with this count and `find_type` can give the struct,
+# and when the rules give this count for the struct.
 
 "The first `count` type parameters of a struct, as its head has them. The constructors of the struct take them in braces."
 function find_constructor_parameters(definition::Definition, count::Int)
@@ -21,16 +23,41 @@ function find_constructor_parameters(definition::Definition, count::Int)
     return parameters[1:count]
 end
 
-"Whether Julia has a constructor without values for a struct with the first `count` type parameters in braces. One that needs a keyword is none."
-function has_empty_constructor(type, count::Int)
+"Whether Julia has a constructor that takes `value_count` values, and no keyword, for a struct with the first `count` type parameters in braces."
+function has_constructor(type, count::Int, value_count::Int)
     parameters = Base.unwrap_unionall(type).parameters[1:count]
     called = count == 0 ? type : Base.unwrap_unionall(type).name.wrapper{parameters...}
-    found = Base.invokelatest(Base.code_typed_by_type, foldr(UnionAll, parameters; init = Tuple{Type{called}}); optimize = false)
+    values = ntuple(place -> Any, value_count)
+    found = Base.invokelatest(Base.code_typed_by_type, foldr(UnionAll, parameters; init = Tuple{Type{called}, values...}); optimize = false)
     return any(((_, result),) -> result !== Union{}, found)
 end
 
-"The method of the constructor function for one struct with `parameter_count` type parameters in braces, as a definition of the module that has the struct."
-function make_list_constructor(constructor::ListConstructor, definition::Definition, name::Symbol, type, parameter_count::Int)
+"""
+The types that a function of the program gives to a call such as `find_type(x)(a, b)`, each with the count of the values there. The inference
+of Julia knows these types. A function that can give each type, such as one with the result `Type`, is not in the list.
+"""
+function find_called_types(names::ProgramNames, definitions::Vector{Definition})
+    called = Set{Pair{Any, Int}}()
+    function visit(c, x)
+        x isa Expr || return nothing
+        foreach(part -> visit(c, part), x.args)
+        x.head === :call && get_head(x.args[1]) === :call && !any(value -> get_head(value) in (:parameters, :kw, :...), x.args) || return nothing
+        meaning = find_global(c, x.args[1].args[1])
+        meaning !== nothing && meaning.value isa Function && is_own_thing(names, meaning.thing) || return nothing
+        given = count(value -> !(get_head(value) in (:parameters, :kw)), x.args[1].args) - 1
+        type = Base.invokelatest(Base.infer_return_type, meaning.value, NTuple{given, Any})
+        type isa Type && type !== Union{} && type <: Type && !(DataType <: type) && push!(called, type => length(x.args) - 1)
+        return nothing
+    end
+    foreach(definition -> visit(Conversion(names, definition.owner), definition.form), definitions)
+    return called
+end
+
+"""
+The method of the constructor function for one struct with `parameter_count` type parameters in braces, as a definition of the module that has
+the struct. It also takes the counts of values in `other_counts`.
+"""
+function make_list_constructor(constructor::ListConstructor, definition::Definition, name::Symbol, type, parameter_count::Int, other_counts)
     parameters = find_constructor_parameters(definition, parameter_count)
     struct_name = GlobalRef(definition.owner, name)
     is_bound(parameter) = get_head(parameter) in (:<:, :>:)
@@ -41,24 +68,30 @@ function make_list_constructor(constructor::ListConstructor, definition::Definit
     call = Expr(:call, GlobalRef(constructor.owner, constructor.name), Expr(:(::), Expr(:curly, :Type, Expr(:<:, callee))),
         Expr(:(::), values, :(Vector{Any})))
     length_call = Expr(:call, GlobalRef(Base, :length), values)
-    empty_call = Expr(:&&, Expr(:call, GlobalRef(Base, :(==)), length_call, 0), Expr(:return, Expr(:call, callee)))
-    body = Expr(:block, (count > 0 && has_empty_constructor(type, parameter_count) ? (empty_call,) : ())..., Expr(:||, Expr(:call, GlobalRef(Base, :(==)), length_call, count), Expr(:call, GlobalRef(Base, :error), message)),
-        Expr(:return, Expr(:call, callee, (Expr(:ref, values, place) for place in 1:count)...)))
+    has_length(given) = Expr(:call, GlobalRef(Base, :(==)), length_call, given)
+    make_return(given) = Expr(:return, Expr(:call, callee, (Expr(:ref, values, place) for place in 1:given)...))
+    others = [given for given in sort!(union([0], other_counts)) if given != count && has_constructor(type, parameter_count, given)]
+    body = Expr(:block, (Expr(:&&, has_length(given), make_return(given)) for given in others)..., Expr(:||, has_length(count), Expr(:call, GlobalRef(Base, :error), message)), make_return(count))
     form = Expr(:function, isempty(parameters) ? call : Expr(:where, call, parameters...), body)
     return Definition(:method, definition.owner, definition.file, definition.line, form, form, ADDED)
 end
 
-"The methods of the constructor function, one for each struct of the program below its abstract type. A struct without a count of parameters gets none."
-function make_list_constructors(constructor::ListConstructor, definitions::Vector{Definition})
+"""
+The methods of the constructor function, one for each struct of the program below its abstract type. A struct without a count of parameters
+gets none. `called` has the types that [`find_called_types`](@ref) finds.
+"""
+function make_list_constructors(constructor::ListConstructor, definitions::Vector{Definition}, called = ())
     made = Definition[]
     for definition in definitions
         definition.kind === :struct || continue
         name = find_struct_name(definition.form)
-        name isa Symbol && isdefined(definition.owner, name) || continue
-        type = getglobal(definition.owner, name)
+        name isa Symbol && Base.invokelatest(isdefined, definition.owner, name) || continue
+        type = Base.invokelatest(getglobal, definition.owner, name)
         type isa Type && type <: constructor.supertype || continue
         parameter_count = constructor.count_parameters(type)
-        parameter_count === nothing || push!(made, make_list_constructor(constructor, definition, name, type, parameter_count))
+        parameter_count === nothing && continue
+        other_counts = Int[constructor.find_other_counts(type); (given for (types, given) in called if typeintersect(types, Type{<:type}) !== Union{})...]
+        push!(made, make_list_constructor(constructor, definition, name, type, parameter_count, other_counts))
     end
     return made
 end

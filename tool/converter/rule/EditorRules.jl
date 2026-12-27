@@ -2,7 +2,8 @@
 # `ProgramRules`, which the file that includes it must have.
 #
 # The packages of the program are those that hold its code. The packages of the tests,
-# the examples and the builds are not in the list. A part names those that its tests need.
+# the examples and the builds are not in the list. A part names those that its tests need. The
+# list also has no package without code of `source/`, such as the one of the measurements.
 
 include(joinpath(@__DIR__, "EditorSettings.jl"))
 
@@ -11,7 +12,8 @@ const LEAF_SUFFIXES = ("Test", "Example", "Repl", "Build")
 
 "The names of the packages whose entry includes code of `source/`, with the kernel and the platform first."
 function find_editor_packages()
-    is_code(name) = startswith(name, EDITOR_PREFIX) && !any(suffix -> endswith(name, suffix), LEAF_SUFFIXES)
+    is_code(name) = startswith(name, EDITOR_PREFIX) && !any(suffix -> endswith(name, suffix), LEAF_SUFFIXES) &&
+        includes_file_of(only(get_editor_entries([name])), joinpath(EDITOR_ROOT, "source"))
     names = filter(is_code, readdir(joinpath(EDITOR_ROOT, "package")))
     first_names = ["ProjecturedKernel", "ProjecturedPlatform"]
     return [first_names; filter(name -> !(name in first_names), names)]

@@ -249,14 +249,11 @@ make_fixed_placement(x::Integer, y::Integer; minimum_size = nothing, maximum_siz
 function _find_part_box(projection, iomap, source)
     source isa Reference || return nothing
     input = get_iomap_input(iomap)
-    evaluate_reference(input, source, _NO_PART) === _NO_PART && return nothing
+    evaluate_reference(input, source, _NOT_REACHED) === _NOT_REACHED && return nothing
     image = map_reference_forward(projection, iomap, annotate_reference_types(input, source))
     image === nothing && return nothing
     find_reference_box(get_iomap_output(iomap), image)
 end
-
-# What a step of a reference that reaches no node evaluates to.
-const _NO_PART = gensym(:no_part)
 
 # The place that the placement of `window` answers, or `nothing` when the window
 # has no placement or the placement answers none. `screen_iomap` is the cell of the

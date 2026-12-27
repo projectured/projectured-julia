@@ -10,9 +10,7 @@
 > that the daily run reports only the JSON editor for now, so the seven days start again. They start with the first run that has the repair for Julia 1.13 (section 23). Since
 > 2026-12-22 the converted program starts with the library of Giulia (section 16). Section 17 has the language of 2026-12-23, with which
 > Giulia accepts 32.5 % of the methods. Sections 18 to 20 have the work of 2026-12-24. With the types with parameters, Giulia accepts 43.5 % of the methods. Section 24 counts
-> what stops the whole editor, by cause, and proposes an order of the work. Section 25 has the same table for the 805 test sets of the kernel. 656 of them have a meaning in Giulia, and 424 of
-> these pass there. On the same day the owner decided that an agent in the editor writes code of Giulia, which the
-> server compiles and the editor runs.
+> what stops the whole editor, by cause, and proposes an order of the work.
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
 plan names three plans that are there, in `plan/pending/` and `plan/done/` (state of 2026-12-22):
@@ -2041,7 +2039,8 @@ can start early.
 ### Step 1: the rules of the converter
 
 **The rules are written (2026-12-26).** The owner agreed to step 1. The converter now refuses 1,605 definitions of the editor and not 1,746. By the graph of the calls, 27,982 methods can run and not 27,765, so step 1 frees 217.
-The next count with Giulia must show it, because a definition that gets a text for the first time can have errors of its own.
+**Giulia did not check the new texts of the editor yet.** All numbers of methods in this section come from the assistant's graph of the calls. A definition that gets a text for the first time can have errors of its own, so the next count with Giulia
+can give a smaller number.
 
 | Rule | Definitions | Methods that it frees alone |
 |---|---:|---:|
@@ -2100,9 +2099,212 @@ Now it does, and the method gets `String(first(split(text, '\n')))`. No test run
 | the same, and the branch after it, in which 30 functions of the library take a part of a text | 28,247 |
 | the same, and `computed-names`, a tuple whose names only the run knows | 28,614 |
 
-The branch after `small-functions` has a reason. The new `strip` gives a part of a text, as in Julia, and `startswith`, `lowercase` and 28 other functions of the library refuse this part. 31 definitions of the editor have such a use, by a search of
-their texts. So the fixed commit of Giulia (`tool/converter/giulia-commit`) must move past `small-functions` only together with that branch. Until then, the converter has a `strip` of its own, which gives a `String`. The rule for `computed-names` is not written yet,
-because the forms of the converter must fit the fixed commit.
+The branch after `small-functions` has a reason. The new `strip` gives a part of a text, as in Julia, and `startswith`, `lowercase` and 28 other functions of the library refused this part. 31 definitions of the editor have such a use, by a search of
+their texts. So the fixed commit moved past `small-functions` together with `parts-of-texts`.
+
+**The fixed commit of Giulia is 19dfe50c1** (2026-12-26). It has `small-functions`, `parts-of-texts` and `libraries-beside-executable`, which the JSON editor needs for the folder of its libraries, and the repair of fault 188. The library now has 20 functions of the support files, so the
+converter leaves its own ones out. The next move of the commit brings the rule for `computed-names`, when that branch is on `main` of Giulia.
+
+### The second count
+
+**The whole editor with Giulia 19dfe50c1** (2026-12-26, the rules of the converter up to a2258c3e3, seven rounds, each in a new store). The last round changed no form.
+
+| | First count | Second count |
+|---|---:|---:|
+| Definitions that Giulia gets | 36,356 | 36,618 |
+| Definitions with no text | 1,739 | 1,383 |
+| Definitions with an error of Giulia | 1,158 | 928 |
+| Both together, each one time | 2,893 | 2,307 |
+| Methods that can run when one method is enough for a call that selects at run time | 27,765 | 28,349 |
+| Definitions that can run by the strict rule of Giulia | 14,119 | 14,108 |
+
+- **512 definitions are better.** The functions for texts stopped 230 definitions and stop 83 now, the functions for lists 231 and 147. These numbers count each name one time, so the next table has a few more.
+- **Four causes have no definition now**: a constant with fixed documents (60 before), `invoke` (36), `!isempty` (17), and a keyword with a type that gets a value of an open type (16).
+- **Eleven definitions have an error that they did not have before.** Six are the methods `length`, `lastindex`, `eachindex`, `setindex!`, `push!` and `pop!` of `MarkdownTableRow`: Giulia says that each one calls itself and has no written result type.
+  The converter writes the result types of such a circle in one round since 2d937e0b3, which came after this count. Four call a function that has no text: `search_api`, `wrap_editor!` of the message log, `wait_for_task_group!` and `_read_agent_terminal_output`.
+  The last one, `get_task_output`, calls `last(list, count::Integer)`.
+- **The strict rule shows no progress, and two methods are the main reason.** Giulia names for 9,639 definitions the definition whose error stops them. Two definitions stand at the end of 7,984 of these ways:
+
+  | Definition | Stops | The error |
+  |---|---:|---|
+  | `isless(PivotMonth, PivotMonth)` | 4,815 | `isless` takes no tuples: `isless((a.year, a.month), (b.year, b.month))` |
+  | `length(MarkdownTableRow)` | 3,169 | the circle above |
+
+  The next one stops 148. Each call of `isless` or `length` with a value of an open type can select these methods, so an error in one of them stops all these callers. Giulia names only the first way, so a repair shows another one behind it.
+- The graph said 28,247 for these two branches of Giulia. The count with Giulia gives 102 more. It also has the rules for the tests of the kernel, which the graph did not have.
+
+**The next causes in the order**, each with the methods that it frees at its place:
+
+| | Cause | Next | Definitions |
+|---:|---|---:|---:|
+| 1 | a tuple with a name that only the run knows (`computed-names`) | 380 | 8 |
+| 2 | code of Julia as a value | 288 | 299 |
+| 3 | programs of the system, their streams and the environment | 197 | 146 |
+| 4 | functions for lists | 195 | 149 |
+| 5 | regular expressions | 180 | 143 |
+| 6 | functions for texts | 148 | 86 |
+| 7 | functions for numbers | 168 | 58 |
+| 8 | matrices and own types of arrays | 236 | 48 |
+
+The job needed 40 minutes on one core beside other work, and 8.9 GB at most.
+
+### The third count
+
+**The whole editor with Giulia 80c05cd08** (2026-12-27, the rules of the converter up to ef8401e9d, seven rounds, each in a new store). The last round changed no form. In this way of the count, a definition with an error stays in the program with its error.
+
+| | Second count | Third count |
+|---|---:|---:|
+| Definitions that Giulia gets | 36,618 | 36,668 |
+| Definitions with no text | 1,390 | 1,340 |
+| Definitions with an error of Giulia | 928 | 849 |
+| Both together, each one time | 2,318 | 2,189 |
+| Methods that can run when one method is enough for a call that selects at run time | 28,349 | 29,061 |
+| Definitions that can run by the strict rule of Giulia | 14,108 | 14,133 |
+
+Both columns count the methods, the structs and the constants in the same way. The table of the second count has 7 definitions fewer in its second row, and 11 fewer in its fourth.
+
+- **The largest gain comes from one form**: a tuple with a name that only the run knows (`computed-names`). It was the first cause of the second count, and no definition has it now.
+- **137 definitions are better, and 9 are worse.** Five of the 9 are methods of `MarkdownParagraph` (`length`, `lastindex`, `eachindex`, `push!`, `pop!`), and one is `getindex` of `_DeletedValueVector`: "calls itself and has no written result type".
+  The macro `@forward_protocol` writes the function as `Base.length`, and the rule for such a circle did not see this form. The rule sees it since 01e8506a2, which came after this count.
+  The other three are `_make_language_server_message`, `_read_mermaid_bracket_text` and `_parse_mermaid_link!`.
+- **Two of these circles are the main reason for the strict number.** `length(MarkdownParagraph)` stands at the end of 4,493 ways that Giulia names, and `getindex(_DeletedValueVector, Int)` at the end of 3,386. The next definition stops 351. The error of `isless` is gone.
+- **Of the eleven definitions that got a new error in the second count, the six methods of `MarkdownTableRow` can run now.** The other five still only stop. Four of them call a function without a text, and `get_task_output` calls `last(list, count::Integer)`.
+
+**The next causes in the order**, each with the methods that it frees at its place:
+
+| | Cause | Next | Definitions |
+|---:|---|---:|---:|
+| 1 | code of Julia as a value | 293 | 299 |
+| 2 | programs of the system, their streams and the environment | 223 | 143 |
+| 3 | regular expressions | 166 | 143 |
+| 4 | questions about the modules, the methods and the memory of the program that runs | 131 | 171 |
+| 5 | a constant with a computed value | 130 | 52 |
+| 6 | functions for lists | 129 | 121 |
+| 7 | a type that only the run knows, as a value or in braces | 168 | 79 |
+| 8 | the type `Union{}` | 178 | 31 |
+| 9 | matrices and own types of arrays | 146 | 48 |
+| 10 | a list from a rule whose element type the converter does not know | 227 | 62 |
+| 11 | functions for numbers | 243 | 44 |
+| 12 | functions for texts | 151 | 69 |
+
+### The third count as a build
+
+**A build of the whole editor can run 93 % of the methods of the binary `projectured`** (2026-12-27, Giulia 80c05cd08). In a build, the program has no error: a method that Giulia refuses gets a body that stops, and its callers stay. The steps are those of `judge_program!`:
+
+1. The rounds of the forms, until the program has 0 errors.
+2. The constants whose computation Giulia can not run get the value of Julia: 6 more constants.
+3. Each method that stops because of Giulia gets its own text again, until no more of them can work.
+
+| Methods of the binary | First way of the count | As a build |
+|---|---:|---:|
+| all | 31,799 | 31,803 |
+| can run | 28,560 (90 %) | 29,502 (93 %) |
+| call one that stops | 1,432 | 825 |
+| do not work: an error of Giulia | 739 | 415 |
+| do not work: the converter has no text | 1,068 | 1,061 |
+
+In the whole editor, 30,041 of 32,606 methods can run. "Can run" has the meaning of the first table: a call that selects at run time needs one method that can run.
+
+- **The first way counts too many errors.** There, a definition with an error stays in the program, and other definitions get false errors from it (fault 187 of Giulia). A build has no such error at its end.
+- **25 methods still stop by a false error in the build of today** ([fault 187](#three-points-for-the-whole-editor-in-giulia)). The program with their own texts has 0 errors, so the table counts them as methods that can run.
+- **322 methods are not in the program at all**, because their head has no text, such as `f(x::Expr)`. The table counts them as methods that do not work.
+- **The program does not need 152 of the 1,476 methods that do not work.** They build the code of a macro, and Julia calls them only when it expands the macro. The converter gives Giulia the expanded code. No definition that a start of the program reaches names one of them, and none of them ran in the gestures. 142 of them are in the kernel.
+  So 1,324 methods are left, 407 with an error of Giulia and 917 without a text.
+
+| Package | Methods | Can run | Calls one that stops | Error of Giulia | No text | Can run |
+|---|---:|---:|---:|---:|---:|---:|
+| `ProjecturedPlatform` | 15,894 | 14,746 | 514 | 231 | 403 | 93 % |
+| `ProjecturedKernel` | 2,342 | 2,010 | 40 | 37 | 255 | 86 % |
+| `ProjecturedRST` | 1,640 | 1,606 | 16 | 8 | 10 | 98 % |
+| `ProjecturedJulia` | 1,635 | 1,533 | 20 | 5 | 77 | 94 % |
+| `ProjecturedSQL` | 1,084 | 1,051 | 28 | 4 | 1 | 97 % |
+| `ProjecturedMarkdown` | 847 | 828 | 5 | 5 | 9 | 98 % |
+| `ProjecturedChart` | 791 | 766 | 3 | 3 | 19 | 97 % |
+| `ProjecturedMath` | 749 | 711 | 26 | 12 | 0 | 95 % |
+| `ProjecturedSequenceChart` | 647 | 626 | 2 | 6 | 13 | 97 % |
+| `ProjecturedMermaid` | 578 | 564 | 3 | 0 | 11 | 98 % |
+| `ProjecturedJSON` | 498 | 492 | 1 | 2 | 3 | 99 % |
+| `ProjecturedPivot` | 494 | 443 | 24 | 7 | 20 | 90 % |
+| `ProjecturedResearch` | 488 | 445 | 15 | 3 | 25 | 91 % |
+| `ProjecturedProcess` | 481 | 478 | 1 | 1 | 1 | 99 % |
+| `ProjecturedGraph` | 446 | 405 | 14 | 18 | 9 | 91 % |
+| `ProjecturedFSM` | 377 | 375 | 0 | 0 | 2 | 99 % |
+| `ProjecturedSDL` | 360 | 300 | 30 | 3 | 27 | 83 % |
+| `ProjecturedWorkflow` | 325 | 299 | 11 | 0 | 15 | 92 % |
+| `ProjecturedYAML` | 325 | 314 | 5 | 3 | 3 | 97 % |
+| `ProjecturedFormula` | 317 | 281 | 25 | 1 | 10 | 89 % |
+| `ProjecturedGit` | 310 | 286 | 13 | 4 | 7 | 92 % |
+| `ProjecturedBook` | 223 | 218 | 3 | 1 | 1 | 98 % |
+| `ProjecturedXML` | 203 | 197 | 1 | 2 | 3 | 97 % |
+| `ProjecturedDBCatalog` | 183 | 183 | 0 | 0 | 0 | 100 % |
+| `ProjecturedACP` | 124 | 46 | 6 | 21 | 51 | 37 % |
+| `ProjecturedLanguageServer` | 104 | 73 | 7 | 14 | 10 | 70 % |
+| `ProjecturedDatabase` | 80 | 80 | 0 | 0 | 0 | 100 % |
+| `ProjecturedWeb` | 61 | 42 | 2 | 5 | 12 | 69 % |
+| `ProjecturedPDF` | 44 | 33 | 4 | 4 | 3 | 75 % |
+| `ProjecturedConsole` | 43 | 31 | 2 | 2 | 8 | 72 % |
+| `ProjecturedPrecompile` | 39 | 11 | 3 | 3 | 22 | 28 % |
+| `ProjecturedOllama` | 25 | 11 | 0 | 1 | 13 | 44 % |
+| `ProjecturedMCP` | 24 | 10 | 1 | 4 | 9 | 42 % |
+| `ProjecturedAnthropic` | 22 | 8 | 0 | 5 | 9 | 36 % |
+| **The binary** | 31,803 | 29,502 | 825 | 415 | 1,061 | 93 % |
+| Not in the binary | 803 | 539 | 38 | 26 | 200 | 67 % |
+| All | 32,606 | 30,041 | 863 | 441 | 1,261 | 92 % |
+
+**A start of the program reaches 121 methods that do not work,** of 2,733 that the record of Julia names for sure. The second count had 191. The gestures of the record reach 217 of 4,682, where the second count had 341.
+
+**The causes of the methods of the binary that do not work.** A method can have more than one cause.
+
+| Cause | Methods | Only this cause |
+|---|---:|---:|
+| code of Julia as a value | 287 | 258 |
+| regular expressions | 132 | 119 |
+| programs of the system, their streams and the environment | 128 | 107 |
+| questions about the modules, the methods and the memory of the program that runs | 108 | 56 |
+| functions for lists | 87 | 50 |
+| the type of a function of Julia, and an operator as a value | 81 | 79 |
+| the packages for the agents | 76 | 64 |
+| small functions for texts and numbers | 70 | 50 |
+| a constant with a computed value | 68 | 63 |
+| a function of the library that does not take these types | 61 | 61 |
+| a type that only the run knows, as a value or in braces | 59 | 34 |
+
+148 of the 287 methods with code as a value are in the files of the kernel that write macros, and 71 are in the domain of Julia. 57 methods with the type of a function have `::typeof(f)` in their head, and 56 of them are methods of `make_change`.
+
+**`time` as a value has a text now.** Four feeds of the platform have the keyword `now::Function = time`. Giulia takes no function of the language as a value, so the converter writes `now::Function = (() -> time())`. Giulia 80c05cd08 refuses the old text of a small program with this keyword, accepts the new one, and gives the values of Julia. The type of a function has a reason of its own in the report, apart from a function as a value.
+
+**The plan of the language removes few of them.** 158 methods have only causes that this plan or a fault with a number covers, and 44 more have such a cause and another one. The other 1,271 have none, and at the start it is 98 of 121.
+
+### The families of methods that stop the editor by the strict rule
+
+**The definitions that the strict rule stops hang on a few families of methods, and not on single ones.** A trial repaired them one after the other in a copy of the store of the second count. Giulia names for a definition only the first error that stops it,
+so the number falls slowly until the last family is gone.
+
+| Step | Definitions that Giulia names as stopped | The next one stops |
+|---|---:|---|
+| the store of the second count | 9,634 | `isless(PivotMonth, PivotMonth)`: 4,814 |
+| `isless` of two tuples works, and six methods of `MarkdownTableRow` have the result type `Any` | 9,544 | `length(RstBulletList)`: 4,666 |
+| `length` of `RstBulletList` and of `RstFieldList` only stops | 9,542 | `length(MarkdownParagraph)`: 4,664 |
+| 264 methods get the result type `Any`: those that only give `getindex`, `iterate`, `length`, `lastindex`, `eachindex`, `setindex!`, `push!` or `pop!` to a part of a struct, and others that call their own name | 9,070 | `==(AbstractVector, CellVector)`: 7,490 |
+| 24 more methods of 14 other functions get it, such as `copy_document` | 9,058 | `==(AbstractVector, CellVector)`: 6,931 |
+
+- **No person must write these result types.** When Giulia names one method of such a circle, the converter writes the type for all methods of the function in one round (2d937e0b3).
+- **The trial did not repair the circle of `==`**, where `==(AbstractVector, CellVector)` and `==(CellVector, AbstractVector)` call each other. Behind it stand `font_file` (145 definitions), `make_from_values` of a matrix of cells (141) and `format_url` (103).
+- The count of all definitions that can not run was 21,574 at the start and 21,539 at the end, because each of them reaches more than one of these errors. **The next count of the whole editor gives the true number**, because the rules for the circles and for `isless` are then in it.
+
+### The checks with the fixed commit 19dfe50c1
+
+| Check | Result |
+|---|---|
+| Report of a day, compared with that of d80edb765 | nothing needs a person, no definition got worse, 220 tests before and now |
+| Definitions that only stop | whole program 1,588 → 1,365, `key press` 252 → 233, `cells` 6 → 6, `thin chain` 38 → 38 |
+| Tests of the converter | 1,549 checks; one had an old count and has the new one now. Calls of C: 66 |
+| Tests of the kernel in Giulia | 456 of the goal of 656, 424 before, none lost. The run also had a replacement for `_get_fault_count_bucket`, which gives 6 to 8 of them and is not in this step |
+| JSON editor in its window | 10 checks, 1 skipped; no method got worse, 42 definitions have no text, and Giulia refuses 8 |
+| Calls of SDL, picture of the window | 10 checks, 4 checks |
+
+**One check of the JSON editor depended on the speed of the computer.** Two of the 1,000 inputs were clicks at almost one place, with four inputs between them. They are a double click only when these inputs need less than 0.3 s, and the picture shows the difference.
+The inputs now have at least 10 pixels between two clicks that follow each other, and the check prints the lines that differ.
 
 **The memory of the rounds, for fault 188.** Each round gave the whole program to a new store with one `set`. The process of Giulia had 2,790, 2,876, 2,904 and 2,868 MB at the end of rounds 2 to 5.
 The converter had 4.1 to 4.2 GB, so both together need a job of 10 GB.
@@ -2143,8 +2345,8 @@ The slices `cell`, `event`, `selection`, `intent`, `iomap` and `clock` of the ke
 a fault in the server: the run used 4294967296 bytes of memory
 ```
 
-So the count used a new store for each round. Since 29b22f797 of Giulia, one store takes all rounds: 251 s, 88 s and 33 s for three rounds with 36,356 definitions, measured by "Giulia compiler parallelism" in one run with 2 cores, beside other work. The work on the whole editor needs many edits in one store. A small edit works: one more method in the store with the whole program needs 2.7 to 53 s and at most 4.5 GB
-for all processes together. But the limit is near, and each larger edit can reach it. This point needs a repair in Giulia before the port of the whole editor starts. The plan `the-program-gets-its-memory-back.md` of Giulia is near to it.
+So the count used a new store for each round. The work on the whole editor needs many edits in one store. A small edit works: one more method in the store with the whole program needs 2.7 to 53 s and at most 4.5 GB
+for all processes together. But the limit is near, and each larger edit can reach it. **Giulia repaired this point on 2026-12-26** in its commit 29b22f797. The fixed commit of this repository is older, so its next move brings the repair.
 
 **2. Methods that only stop make the strict rule harmless.** This is a proposal of the assistant. The JSON editor already works in this way (section 23): each method that Giulia does not take gets a body that stops. Then no function stops before the
 run, and a test fails only when its run calls such a method. With this form, the tests show which causes matter in use, and the order above gets a second and better measure. The converter has this form, so the
@@ -2165,6 +2367,75 @@ end
 
 92 of the messages have this form, or a similar one. They go away with the first error, so they cost only time for the reader. The repair is in Giulia, and it is small.
 
+**The same occurs after a condition with a blocked call.** A blocked call is a call of a method that stops because of an error in another method. In this function, `==` is blocked, and `steps` is a `Vector{ReferenceStep}`:
+
+```julia
+if !(step isa RangeReferenceStep && step.stop == step.start + 1)    # `==` is blocked
+    return ()
+end
+return (steps[1:(end - 1)]...,)    # now: "`...` needs a tuple, …, the value gives ReferenceStep"; expected: no message
+```
+
+Without the second half of the condition, the function has no error. In the third count, 41 methods have this message. The first error is in `length(MarkdownParagraph)`, which `==(AbstractVector, CellVector)` reaches through `length(CellVector)`.
+
+**The proof of a repair: 25 methods of the whole editor have no error of their own.** The build as a program with 0 errors stops each of them because of a false error. I gave 257 refused methods their own text again on the program with 0 errors, first in small groups and then 239 of them alone. These 25 had no error. The other refused methods only miss a definition that is not there. The program with all 25 has 0 errors too.
+
+| File | Methods, each with its line |
+|---|---|
+| `backend/sdl/SdlBackend.jl` | `_print_image_canvas` (4862) |
+| `domain/sequencechart/SequenceChartGeometry.jl` | `tick_common_prefix` (301) |
+| `kernel/operation/Description.jl` | `_find_titled_reference` (100) |
+| `kernel/operation/Operations.jl` | `_find_cell_anchor` (466) |
+| `platform/arrangement/ArrangementProgram.jl` | `_find_arranged_path` (510) |
+| `platform/arrangement/Arranging.jl` | `_replace_picked_index` (254) |
+| `platform/assistant/ExternalAgentTurn.jl` | `_run_external_agent_turn!` (129) |
+| `platform/conversation/ConversationEditor.jl` | `_find_selection_prefix` (184) |
+| `platform/explorer/DashboardToWidget.jl` | `map_reference_forward` (331) |
+| `platform/filesystem/FileSystemChooserToWidget.jl` | `map_reference_backward` (101) |
+| `platform/filesystem/FileSystemToWidget.jl` | `_map_row_part_forward` (265), `_map_explorer_path_backward` (296), `map_reference_backward` (326) |
+| `platform/projection/higherorder/Viewing.jl` | `make_content_edit` (187), `_make_view_path` (312), `_make_plain_path` (336), `_find_caret_part_route` (347), `_make_printed_edit` (380) |
+| `platform/roster/RosterToGraphics.jl` | `_map_rows_forward` (525) |
+| `platform/task/TaskGroup.jl` | `_drive!` (500) |
+| `platform/widget/ObjectToWidget.jl` | `map_reference_forward` (286), `map_reference_backward` (303) |
+| `platform/widget/WidgetToGraphics.jl` | `_push_text_block!` (1341), `_measure_link_lines` (3123), `print_document` (7587) |
+
+**In 8 more methods the false error hides the question for a written result type.** Alone, each of them has the message "calls itself and has no written result type", for which the converter has a form. In the build they have another message, so the converter stops them. They are `_collect_rule_child_iomaps!`, `_own_inline_walk!`,
+`_decode_appearance_value`, `_map_content_into_view`, `_find_work_plan_step_path`, `_resolve_click`, `wrap_task_group_document` and `layout_graph`.
+
+**The converter can not find these methods well.** The test of each method alone needs 50 minutes for 239 methods. Groups of 30 methods need 8 minutes, but they miss 7 of the 25, because the true errors of a group give false errors to its other methods.
+
+### The memory of the server over many questions (fault 200 of Giulia)
+
+**One server of Giulia reaches its limit of 4 GB after a few or up to 29 questions about the whole editor.** For the count as a build, the converter gives the whole program to one server many times. Each time, only a part of the definitions differs. At the limit, the answer is this message:
+
+```
+a fault in the server: the run used 4294967296 bytes of memory
+```
+
+This is the memory of the server in one run, measured after the question:
+
+| Question | Memory (MB) | What the question changed |
+|---:|---:|---|
+| 3 | 2,590 | |
+| 4 | 3,028 | |
+| 5 | 3,200 | |
+| 10 | 3,368 | |
+| 15 | 3,380 | |
+| 20 | 3,423 | |
+| 25 | 3,374 | |
+| 26 | 3,933 | the answer names 128 definitions that changed |
+| 27 | 4,090 | the answer names 495 |
+| 28 | 4,180 | the answer names 289 |
+| 29 | the message above | |
+
+- **The memory does not grow by the same amount with each question.** It stays between 3,200 and 3,450 MB for 20 questions. Then a question that changes many definitions adds up to 560 MB, and the memory does not go down after it.
+- **At least 1.2 GB of it is memory of the process and not of the program.** A new start of the server on the same store went from 4,178 to 2,951 MB. After it, 13 more questions needed 3,041 to 3,262 MB.
+- **A program with fewer errors can need more memory.** One run started from the forms of the run before, so its program had only 51 errors. The first question alone needed 4,160 MB, and the fourth ended with the message. My explanation, which I did not measure, is that Giulia checks more of such a program.
+- **The store can already hold the edit when the message comes.** The number of the program was then one higher than the last answer said, and the same `set --from` with the old number gave `conflicts`. A client must ask `branches` for the number before it asks again.
+- A small program does not show the fault: the JSON editor needed 259 MB at question 4 and 312 MB at question 8.
+
+The count works around the fault with a new start of the server on the same store when its memory is near the limit. The forms that Giulia already asked for stay in a file, so the next run starts from them.
+
 ### The limits of this count
 
 - **Each count can be too low.** A method with an error can have more errors behind it that Giulia does not show yet.
@@ -2173,193 +2444,3 @@ end
 - **The calls of a method without a text, and those of the tests, come from the names that the converter finds.** Giulia did not check the tests.
 - **A test counts as free when its functions can run.** The count leaves out 16 constants and variables that the converter sets at the start of each test. One of them, `_FRAME_PART_MEASUREMENT_NAMES`, has cause 9. It stops each converted test until it gets another form.
 - Four causes of this section are groups of small functions. Their counts belong to the group, and not to one function.
-
-## 25. The tests of the kernel by cause
-
-**456 of the 656 test sets of the kernel that have a meaning in Giulia pass there (2026-12-26, 22:17).** 2 are a known difference. The other 198 wait for a form that is missing, and each of them has a cause. No test shows a wrong result
-whose cause is not known.
-
-Measured with Giulia 209873274 (its compiler, its library and its server are those of `main` at 19dfe50c1), the converter of 01dd1aa85, the rules files of 6b623215b, Julia 1.14.0-beta2.37, 2 cores and at most 6 GB. One run takes 12 to 18 minutes.
-The run has one replacement of the branch `json-editor-package` more, for `_get_fault_count_bucket`. With the fixed commit of Giulia, 1633555c4, and the converter of 7a886dc4f with 57ae3cbe5, 393 pass.
-
-### How the count works
-
-- **The program has only the kernel and its tests:** [KernelTestRules.jl](../../tool/converter/rule/KernelTestRules.jl). It has 6,455 definitions. In the whole editor the same tests reach 31,239.
-- **A method that Giulia does not take only stops.** Its body throws an error with its name. So a test runs until it needs such a method. Before, one such method anywhere behind a test kept the test from its start.
-- **Julia says which of these methods a test needs.** The run evaluates each of these methods again in Julia, with a line that records the call. So the table has all the causes of a test, and not only the first one.
-- **Two ways to count.** Section 24 counts the 816 functions whose name starts with `test_`. This section counts the 805 test sets that are a test of their own in Giulia: one function can have many. The two numbers are near each other by
-  chance.
-
-### The rounds
-
-| Round | Methods that only stop | Pass in Giulia |
-|---|--:|--:|
-| the first one, with a fault of the rules file | 347 | 319 |
-| the rules load no platform, so a document of a test has the field types of Julia | 301 | 328 |
-| the rules of step 1 (657021ea2) | 285 | 349 |
-| a method of `make_typed_list` for a program without the platform | 282 | 357 |
-| two replacements: `_constrain_field` and `_get_output_path_computations` | 281 | 368 |
-| the constants that a test fills (22 more tests), and five forms of the converter (6 more) | 264 | 396 |
-| the next library of Giulia, 209873274, with no change of the converter (31 more) | 242 | 427 |
-| the converter of 01dd1aa85: a union with a missing type, `@test_throws` with a text, `@elapsed`, one thread, `round` with `digits` (32 more) | 229 | 459 |
-
-This table counts all 805 test sets, and each row but the last two has Giulia 1633555c4. **At least one of the 459 passes for a wrong reason.** `test_reference_rules_the_object_is_closed` has `@test_throws Exception`, and the exception is the stop itself. The record of the calls in Julia shows such a test.
-All 805 pass in Julia, and no round lost a test.
-
-### What the 805 test sets are
-
-| Test sets | State |
-|--:|---|
-| 456 | pass in both languages |
-| 2 | a known difference: a gesture table is a new list at each use, and the test asks for the same list with `===` |
-| 198 | wait for a form of the converter, of the library or of the language |
-| **656** | **the goal** |
-| 76 | **stay tests of Julia:** they call the tool layer, which gets a form of its own in Giulia (decided below) |
-| 54 | **not needed in Giulia:** they call the functions that only the expansion of a macro runs. 27 call the parser of the reference macros or the rules of `@reference_rules`, which no code of the editor uses. The other 27 call the plan of a cell struct. One of the 54 is the test that passes for a wrong reason |
-| 19 | **not needed in Giulia:** all test sets of `test_layering_checkers`, `test_global_state_checker`, `test_top_level_checker`, `test_changed_parts` and `test_suite_runner`. They check source files or run the suites of Julia. 2 of them pass in Giulia |
-
-**The goal is a written list:** [KernelTestGoal.txt](../../tool/converter/rule/KernelTestGoal.txt) names each test set that is not in the goal, with its group. The numbers come from this list. The two groups that Giulia does not need are a proposal of the
-assistant and of the coordinator of Giulia. The owner saw the numbers, and did not decide on each group. To the goal come the tests of the functions that both forms of the tool layer must have.
-
-A report names three numbers: the passes of the goal, the goal, and all 805 test sets. A test set outside of the goal still runs in Giulia, so a test that stops there shows. Each change of the list is a line here:
-
-| Date | Goal | Reason |
-|---|--:|---|
-| 2026-12-26 | 740 | the first list: the tests of macros and the checkers that did not pass |
-| 2026-12-26 | 664 | the 76 test sets of the tool layer stay tests of Julia |
-| 2026-12-26 | 656 | the checkers and the suite runner by whole test functions, not only the test sets that did not pass |
-
-### The causes
-
-"Stops" counts the test sets of the goal that need the repair of this cause. "Alone" counts those that need nothing else. A test set can be in more than one row. The table leaves out the 149 test sets that are no part of the goal. With
-them, "code as a value" looked like one of the largest causes, with 109 test sets in place of 10.
-
-| Stops | Alone | Cause |
-|--:|--:|---|
-| 78 | 33 | a function, a type or a macro of the library that is missing |
-| 36 | 13 | a question about modules and methods, or a module as a value |
-| 33 | 30 | a call that selects its method in the run, a later part of step 4 of the plan of Giulia |
-| 33 | 5 | a union, a computed type or the type of a tuple with names, as a value |
-| 23 | 6 | a form of the tests: `@test_logs`, `@test_broken`, `@allocated` |
-| 15 | 1 | threads, locks and the store of a task |
-| 13 | 7 | a file, a process, the output of the process, a backtrace |
-| 12 | 7 | a value of an open type where Giulia needs an exact one |
-| 11 | 10 | a type that only the run knows: `T(values...)`, `convert(T, value)`, `K{V}` |
-| 10 | 5 | a regular expression |
-| 10 | 1 | code as a value: `Expr`, `QuoteNode` |
-| 7 | 0 | a list from a rule, a generator as a value |
-| 6 | 3 | keywords or a variable number of arguments of a closure |
-| 6 | 0 | code that the run compiles: `eval`, `@eval`, `parseall` |
-| 5 | 0 | a declaration `outside_effect` |
-| 4 | 0 | a macro of the editor that does not expand after the load |
-| 2 | 2 | the known difference above |
-| 2 | 0 | a constant that can change: a list, a dictionary |
-| 2 | 0 | two single ones: a field of a `Task`, and `make_document_projection` |
-
-**The library:** with the old library, this cause stopped 139 test sets, and 65 of them waited only for it. The new one has `replace`, `join` for parts of a text, `isnan` and `findall`, and 22 methods more are accepted. Now `summary` stops 13 test sets, and
-a `Dict` with more than one pair and no types in braces stops 11, 9 of them alone.
-
-**The call that selects in the run:** 14 of the 30 are tests of `test_document_contract` and `test_document_macro` that ask for the fields or for a method of a type with an open parameter, such as `ToyNode` or `ImmutableCell{V}`. 7 are
-tests of `test_gesture_recognition`, which call `_make_limit(::Type{T}, limit::Real)`. 7 put a value into a list whose element type is a tuple, such as `Vector{NamedTuple}`: 6 tests of the loop of the editor and one of the agent.
-
-**The forms behind "an open value" and "a computed type".** Of the 39 test sets that waited only for these two causes, two replacements freed 11. "Giulia converter" wrote rules for four more:
-
-| Alone | The form | The way |
-|--:|---|---|
-| 10 | a method that only throws has no value | done: `::Any` as its result type. The 10 tests stop now at a type that leaves a parameter open |
-| 7 | `NamedTuple{(name,)}((value,))` in `_constrain_field` | done: a replacement for its three names |
-| 5 | `isdefined(obj, name)` with a name of an open type | done: `name::Symbol`, 3 pass |
-| 4 | a tuple with names, whose part is one of two closures | done: a replacement with one closure |
-| 4 | an outer constructor with a computed type in its braces: `DmBounded{f(value)}(value)` | open; only `new` takes a type that the run finds |
-| 4 | a list with values of different types | a list of literals gets its type, as in `Union{Nothing,String}[…]`. The lists of the tests hold tuples, so these tests wait for Giulia |
-| 2 | `fetch(work.task)`, a field of the type `Union{Nothing,Task}` | done: a support function for `fetch`, and `work.task::Task` for `wait` |
-| 3 | single ones | done: a `return` with no value in a test. Open: a `push!` that a test expects to fail |
-
-### The tests with a check that fails in Giulia
-
-- **A wrong conversion, repaired in 657021ea2:** the converter wrote `string(f)` for `string(@doc f)`. Now it refuses `@doc` as a value.
-- **The known difference of the two gesture tables.** 597 constants with a computed value are functions in Giulia. For 439 of them each use gives an identical value. The other 158 hold a table or a list, so each use makes a new one. No code
-  of the editor writes into one of the 158 or compares one with `===`, and none holds a cell. 59 of them are a `Vector`, which a later change of the editor could write into, so "Giulia converter" adds a rule that refuses such a write.
-- **Another exception:** a write into a plain struct that is in no cell. The copy calls `make_from_values`, which has methods only for documents, events and gestures.
-- **Three tests throw a `DeclaredTypeMismatchException`:** a replacement has no `convert` to a type that only the run knows, so it throws in place of the conversion. The comment of the replacement says so.
-- **A search with a text finds nothing.** `search_documents(x, query::Union{AbstractString,Regex})` had no text, because Giulia has no `Regex`, so the call went to the general method. Two tests saw it. The converter now leaves such a type out of
-  the union (546ae4642).
-- **Each other failed check needs a method that only stops.** A barrier of the editor or a `@test_throws` catches the stop.
-
-### The limits of this count
-
-- The class "not needed" of a test of a macro comes from the functions that it calls. Only the tests that did not pass got a look, so a few of the 456 can also be tests of a macro.
-- Giulia names only the first error of a method, and a test that stops early can have more errors behind it. So "alone" is an upper bound.
-- Most of the test sets that do not pass have no text yet, or Giulia refuses their text. Nothing ran for them, and their causes come from the converter, from the first message of Giulia and from the calls in Julia.
-- `copy_fields_by_kind` is only in the program of Giulia. Julia can not record its calls, so 5 test sets have this cause from the run in Giulia alone.
-
-### Decided: the agent writes code of Giulia
-
-The editor has a tool for its assistant, `execute_julia_code`. An agent writes Julia code as a text, and the editor runs it in its own process:
-
-```julia
-set = ToolSet(; api = Module[DocumentModule])
-
-execute_julia_code!(set, editor, "total = 0\nfor i in 1:4\n    total += i\nend\ntotal")
-execute_julia_code!(set, editor, "total + 1")
-execute_julia_code!(set, editor, "f(x) = x + 3\nf(1)")
-```
-
-In Julia the three calls give `"10\n"`, `"11\n"` and `"4\n"`. The process compiles each text while it runs, and it keeps `total` and `f` for the next call. A second group of tools gives an agent the names, the
-documentation and the methods of the modules, so it knows what it can write.
-
-The assistant asked whether an agent writes code of Giulia, Julia code by the converter, or no code but the name of a function with its arguments. The owner answered on 2026-12-26: "yes, the agent writes code of Giulia. But I'm
-not sure about where it should run. If it runs in the server then another process needs to be started, if it runs in the editor, it either needs a compiler in it or an interpreter. I'm not sure what's the difficulty with these.
-The performance would be ok in both because these texts are not long or complicated usually".
-
-So the other two ways fall away. **The 76 test sets of the tool layer stay tests of Julia.** The tool layer has two forms, one for each language, behind the same functions. A small list of functions that both languages must have, such
-as "run a text", "find a name" and "give the documentation of a name", gets tests in both languages. Nobody wrote this list yet.
-
-### Decided: the server compiles the code of the agent, and the editor runs it
-
-In each way the code itself runs in the process of the editor, because it reads and changes the documents there. The question was what compiles or interprets the text. On 2026-12-26 the coordinator of Giulia asked: "Do you agree that
-the server compiles the code of an agent and the editor runs it, and that an interpreter gets its own design later?" The owner answered: "I agree with all".
-
-- **Now: way 1.** Nothing is built for it now. It first needs the tasks between two requests (section 23 of `a-program-has-tasks-files-and-processes.md` of Giulia) and the steps 4 and 5 of `an-agent-works-on-a-copy-of-a-live-program.md`.
-- **Later: way 3, the interpreter, with a design of its own.** Nobody starts it now.
-- **Three points are proposals, and the owner did not decide them:** the answer as an event of the loop, the text of the agent inside of a `try`, and what a definition of the agent does.
-
-| Way | What exists | The difficulties |
-|---|---|---|
-| 1. The server compiles, and the editor runs the code | `giulia evaluate` does this for an instance | a server and the store must run beside the editor; the editor must not wait for itself; an error must not close the window; a definition goes another way than an expression |
-| 2. The compiler is in the editor | nothing | LLVM of about 140 MB and the whole program are in the process of the editor; a fault of the compiler ends the editor |
-| 3. An interpreter is in the editor | nothing | it is a second way to run the language, so each new form of the language needs both; it needs the reader and the checker of the compiler too; an executable has only the methods that its values can reach |
-
-**The editor must not wait for itself** (the way out is a proposal)**.** Now a person can type code into the assistant, and `evaluate_operation` runs it at once, on the task that owns the documents. With way 1 the editor asks the server, and the server sends the
-compiled code back to the same process. If that task waits for the answer inside of the loop, nobody takes the code. So the tool sends its text, the loop of the editor goes on, and the answer comes later as an event. `AgentLoop.jl`
-already has a form for this: a tool can answer a task.
-
-**The loop of the editor must give a request its turn.** With one thread, a request stands at the end of the line of the tasks (section 23 of `a-program-has-tasks-files-and-processes.md` of Giulia, a design that the owner approved on
-2026-12-25, not built). So the loop must be a task that waits through Giulia between two frames, with `sleep` or with a wait for a file. A wait inside of a C function of SDL gives no other task a turn, and then no request starts.
-
-**A request that fails ends the process.** Today the backup of an instance takes its place, and nothing of the request stays. The window belongs to the process that ended. A new window needs 72 to 85 ms with the way that the probe
-measured (section 9.3 of `an-agent-works-on-a-copy-of-a-live-program.md` of Giulia). So each error in the code of an agent would close the window and open it again. A proposal of the coordinator of Giulia: the tool puts the text into a
-`try`. An exception is then an ordinary answer, and the window stays. Only a crash, a full stack or the time limit uses the backup. The loss: the changes before the exception stay too, as in Julia today. The undo of the editor can
-perhaps take back those in the documents.
-
-**A definition goes another way.** A request of an instance holds no definition. `total = 0` and `f = (x::Int) -> x + 3` are a request. `f(x) = x + 3` goes into the program with `giulia set`, and then `giulia update` gives it to the
-process. In Julia it changes only a module of the tool. This gives a later question for the owner, with two ways:
-
-- The definition changes the program of a branch that belongs to the agent. The agent then has the whole language, and somebody must merge or delete the branch.
-- The tool refuses the definition, and its answer names the form `f = x -> x + 3`. Then an agent in the editor writes no method and no struct.
-
-**An interpreter is not as small as it looks.** Giulia finds the type of each expression and selects most methods before the run. So an interpreter needs the reader and the checker of the compiler, and the types of the whole program as
-data. Only the part that makes machine code falls away. The checker is the part that can also refuse a wrong text before it runs.
-
-The tool layer has one function for "run this text". So the way behind it can change, and the agent sees no difference. The first editor in Giulia can answer "this editor runs no code yet".
-
-### What comes next
-
-- [ ] The same table for the tests of the platform: [PlatformTestRules.jl](../../tool/converter/rule/PlatformTestRules.jl). Then the domains, the smallest first.
-- [x] The constants that a test fills, for example `const OUT_PROBE_LOG = String[]`. The rules name seven of them in `start_constants`. The converter takes a new list there (57ae3cbe5), and 22 more test sets pass.
-- [x] The kernel again with the next library of Giulia: 31 more test sets pass.
-- [x] The kernel again with the rule for a union with a missing type, and with the other forms of 01dd1aa85: 32 more test sets pass, and none is lost.
-- [ ] Before the branch of the rules files lands: the tests of the two windows. The replacement of `_constrain_field` moved from `WindowReplacements.gl` to `EditorReplacements.gl`, and got exact types.
-- [ ] The sets of names in the parsers of the domains, such as `SQL_KEYWORDS`, are a value that no code changes, so each use makes a new set. A parser asks such a set for each word. Measure this before a domain with a parser runs.
-- [ ] **A stop that no test takes for its own exception.** Now `@test_throws Exception` takes it. A proposal of the assistant: the text of a `@test_throws` for Giulia throws a stop on. Then no trace is necessary for this.
-- [ ] The two scripts of this count are not in the repository yet. A proposal of the assistant: they become a command of `tool/converter` when the platform has its table too.

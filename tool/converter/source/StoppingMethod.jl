@@ -69,18 +69,53 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
 end
 
 """
-Give each method that only stops because of an answer of Giulia its text of `written` again, and give the indices of these methods.
-A call of a method with an error has no complete type, so a message about a correct caller can come from this error. After the last
-question such an error is gone, and the next answer shows which methods Giulia really refuses.
+Give each method that only stops because of an answer of Giulia its own text again, and give the indices of these methods. The text has
+the forms that the answers asked for before. A call of a method with an error has no complete type, so a message about a correct caller
+can come from this error. After the last question such an error is gone, and the next answer shows which methods Giulia really refuses.
 """
-function restore_stopped_methods!(answer::GiuliaAnswer, program::ConvertedProgram, written::Vector{ConvertedDefinition})
-    restored = sort!([index for index in keys(answer.stopping_methods) if !(STOPPING_BODY in written[index].forms)])
+function restore_stopped_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
+    restored = sort!([index for index in keys(answer.stopping_methods) if is_accepted(answer.own_definitions[index])])
     for index in restored
-        program.definitions[index] = written[index]
+        program.definitions[index] = pop!(answer.own_definitions, index)
         delete!(answer.stopping_methods, index)
-        delete!(answer.own_definitions, index)
     end
     return restored
+end
+
+"""
+Give back each method that only stops because of an answer of Giulia and that Giulia accepts when only this method changes. Methods that
+call each other stop in the same round, also when only one of them has an error. And a method that stops gives a more general result, so a
+correct caller can have an error because of it. A method that comes back can change this answer for another one, so the search ends when no
+method comes back. The result has the indices of the methods that came back.
+"""
+function restore_accepted_methods!(answer::GiuliaAnswer, program::ConvertedProgram, trial::TrialProgram)
+    restored = Int[]
+    while true
+        waiting = sort!([index for index in keys(answer.stopping_methods) if is_accepted(answer.own_definitions[index])])
+        found = filter(index -> restore_accepted_method!(answer, program, trial, index), waiting)
+        isempty(found) && return sort!(restored)
+        append!(restored, found)
+    end
+end
+
+"Send the own text of the method `index` alone, also in another form when the answer asks for it. When Giulia refuses it, the method keeps the body that only stops, and the result is `false`."
+function restore_accepted_method!(answer::GiuliaAnswer, program::ConvertedProgram, trial::TrialProgram, index::Int)
+    stopping, verdict = program.definitions[index], answer.stopping_methods[index]
+    program.definitions[index] = answer.own_definitions[index]
+    slot = compute_slot(stopping)
+    while true
+        entries = send_definition!(trial, program.definitions[index].text)
+        if isempty(entries)
+            delete!(answer.stopping_methods, index); delete!(answer.own_definitions, index)
+            answer.verdicts[index] = GiuliaVerdict(:accepted, "")
+            return true
+        end
+        messages = [entry["message"] for entry in entries if normalize_slot(get(entry, "slot", slot)) == slot]
+        count(message -> write_other_form!(program, index, message), messages) > 0 && is_accepted(program.definitions[index]) || break
+    end
+    program.definitions[index] = stopping
+    isempty(send_definition!(trial, stopping.text)) || error("Giulia refuses the body that only stops, which it took before, of ", get_definition_name(program.names, stopping.definition, stopping.thing), ": ", verdict.message)
+    return false
 end
 
 "Give each method that the converter refuses a body that only stops, each such constant the value that Julia computed, and each function without a method one that stops."
@@ -93,19 +128,28 @@ function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgr
 end
 
 """
-Give each method that a person wrote and that is not in the list `run_methods` a body that only stops. The error of such
-a body says that the list does not have the method, so a run that calls it shows what the list lacks.
+Give each method that a person wrote and that is not in the list `run_methods` a body that only stops. A method that is
+written in one of the modules `whole_modules` keeps its own body, and so does a method that another module adds to one of
+their functions. The error of a stopping body says that the list does not have the method, so a run that calls it shows
+what the list lacks.
 """
-function stop_idle_methods!(program::ConvertedProgram, run_methods::Vector{String})
+function stop_idle_methods!(program::ConvertedProgram, run_methods::Vector{String}, whole_modules::Vector{Module})
     in_list = Set(run_methods)
     for (index, name) in collect_definition_names(program)
         name in in_list && continue
+        converted = program.definitions[index]
+        is_inside_module(converted.definition.owner, whole_modules) && continue
+        converted.thing === nothing || !is_inside_module(first(converted.thing), whole_modules) || continue
         is_foreign_module(program.names.rules, program.definitions[index].definition.owner) && continue
         stopping = write_stopping_method(program, index, :idle)
         stopping === nothing || (program.definitions[index] = stopping)
     end
     return nothing
 end
+
+"Whether `owner` is one of `modules`, or a module inside of one."
+is_inside_module(owner::Module, modules::Vector{Module}) =
+    owner in modules || parentmodule(owner) !== owner && is_inside_module(parentmodule(owner), modules)
 
 """
 Give each function that has no method in the program one that takes no value of a run, because no value has the type `Never`. So a call of
@@ -131,8 +175,10 @@ restore_own_texts!(answer::GiuliaAnswer, program::ConvertedProgram) = foreach(((
 """
 The definitions of `wrong` that need another one of `wrong`, also through other definitions, when this one does not
 need them. A call of a method with an error has no complete type, so the error of the caller can go away with it.
+At least one definition of `wrong` is not in the result.
 """
 function find_waiting_callers(program::ConvertedProgram, sent, wrong)
-    users = Dict(index => find_blocked(program, sent, [index]; with_library = true) for index in wrong)
-    return Set{Int}(index for index in wrong if any(other -> index in users[other] && !(other in users[index]), wrong))
+    users = make_user_table(program, sent)
+    callers = Dict(index => intersect!(find_blocked(program, sent, [index]; with_library = true, users), wrong) for index in wrong)
+    return Set{Int}(index for index in wrong if any(other -> index in callers[other] && !(other in callers[index]), wrong))
 end

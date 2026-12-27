@@ -43,8 +43,12 @@ The work has these steps, one fragment or more for each:
   the methods that can run, compare the answer with the table, and write the report.
 - [`ListConstructor.jl`](ListConstructor.jl) — the methods that make a value of a struct from a
   list, which the Julia program does not have.
+- [`NameConstructor.jl`](NameConstructor.jl) — the same methods for a list and a dictionary with names, for a
+  struct that has a constructor with keywords.
 - [`OpenType.jl`](OpenType.jl) — the methods for a type with a part that only the run knows, such as
   `CellVector{eltype(input)}`.
+- [`FunctionSelector.jl`](FunctionSelector.jl) — the methods that a call selects by a function, such as
+  `make_change(::typeof(close_box), box)`.
 - [`MethodQuestion.jl`](MethodQuestion.jl) — the methods that answer whether a function of Julia has a
   method for some values.
 - [`ThingNumber.jl`](ThingNumber.jl) and [`StoreProgram.jl`](StoreProgram.jl) — give each
@@ -64,10 +68,11 @@ import Test
 using Base.Libc: Libdl
 using Base.ScopedValues: ScopedValues, ScopedValue
 using Dates: today
+using InteractiveUtils: subtypes
 using SHA: sha256
 
-export ProgramRules, ProgramPart, ListConstructor, MethodQuestion, make_start_constant, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports,
-    find_run_methods, write_method_list
+export ProgramRules, ProgramPart, ListConstructor, NameConstructor, MethodQuestion, make_start_constant, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports,
+    find_run_methods, write_method_list, includes_file_of
 
 include("LanguageTable.jl")
 include("DefinitionReader.jl")
@@ -86,8 +91,10 @@ include("TestCheck.jl")
 include("Replacement.jl")
 include("ComputedConstant.jl")
 include("ListConstructor.jl")
+include("NameConstructor.jl")
 include("MethodQuestion.jl")
 include("OpenType.jl")
+include("FunctionSelector.jl")
 include("MissingType.jl")
 include("DefinitionText.jl")
 include("ForeignCallText.jl")
