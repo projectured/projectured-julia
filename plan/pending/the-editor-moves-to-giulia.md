@@ -2240,6 +2240,17 @@ end
 
 92 of the messages have this form, or a similar one. They go away with the first error, so they cost only time for the reader. The repair is in Giulia, and it is small.
 
+**The same occurs after a condition with a blocked call.** A blocked call is a call of a method that stops because of an error in another method. In this function, `==` is blocked, and `steps` is a `Vector{ReferenceStep}`:
+
+```julia
+if !(step isa RangeReferenceStep && step.stop == step.start + 1)    # `==` is blocked
+    return ()
+end
+return (steps[1:(end - 1)]...,)    # now: "`...` needs a tuple, …, the value gives ReferenceStep"; expected: no message
+```
+
+Without the second half of the condition, the function has no error. In the third count, 41 methods have this message. The first error is in `length(MarkdownParagraph)`, which `==(AbstractVector, CellVector)` reaches through `length(CellVector)`.
+
 ### The limits of this count
 
 - **Each count can be too low.** A method with an error can have more errors behind it that Giulia does not show yet.
