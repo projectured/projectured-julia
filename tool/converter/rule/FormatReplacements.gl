@@ -374,9 +374,9 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
         groups = _collect_relation_groups(item, study)
     end
     if folded
-        contents = Any[]
+        contents = Symbol[]
     else
-        temporary_2 = Any[]
+        temporary_2 = Symbol[]
         for field in _RESEARCH_CONTENT_FIELDS()
             if (hasfield(typeof(item), field) && (getproperty(item, field) !== nothing))
                 push!(temporary_2, field)
