@@ -736,16 +736,32 @@ function make_pred_document(T::Type, positional, keywords)
     if !isempty(places)
         error("a .pred file gives values that no constructor of $(nameof(T)) takes")
     end
-    for name in fieldnames(T)
-        if is_view_state_field(T, name)
-            continue
-        end
+    for name in find_pred_fields(T)
         if !haskey(values, name)
             error("a .pred file builds $(nameof(T)) from its fields, and it gives no $(name)")
         end
         push!(places, values[name])
     end
     return make_from_values(T, places)
+end
+
+# adds ProjecturedPlatform.SerializationModule.find_pred_fields(T::Type)
+# Giulia gives no fields of a struct without its type parameters, such as `TextString`. The converter writes the names of the fields that a file has before each type.
+function find_pred_fields(T::Type)
+    names = ""
+    for row in NAME_TABLE(collect_pred_fields)
+        value = row.second
+        if value isa String
+            names = value
+        elseif value === T
+            fields = Symbol[]
+            for name in split(names)
+                push!(fields, Symbol(String(name)))
+            end
+            return fields
+        end
+    end
+    error("a .pred file can not build $(nameof(T)) from its fields")
 end
 
 # adds ProjecturedPlatform.SerializationModule.make_from_names(type::Type, values::Vector{Any}, names::Dict{Symbol,Any})

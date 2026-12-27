@@ -22,7 +22,7 @@ function add_editor_functions()
     Core.eval(ProjecturedPlatform.SettingsModule, Expr(:function, :has_own_settings_method))
     files = ProjecturedPlatform.SerializationModule
     Core.eval(files, Expr(:function, :make_from_names))
-    for asked in (collect_pred_names, collect_pred_functions)
+    for asked in (collect_pred_names, collect_pred_functions, collect_pred_fields)
         isdefined(files, nameof(asked)) || Core.eval(files, Expr(:const, Expr(:(=), nameof(asked), asked)))
     end
     return nothing
@@ -58,6 +58,17 @@ function collect_pred_names(packages)
         sprint(showerror, exception)
     end
     return Pair{Symbol, Any}[name => value for (name, value) in ((name, find_value(name)) for name in sort!(collect(names))) if value !== nothing]
+end
+
+"""
+The fields that a `.pred` file gives for each type of [`collect_pred_names`](@ref): a row with the names of the fields in one text, and then
+a row with the type. The second row of a type can be absent in a part of the program, and then the text before it means nothing.
+"""
+function collect_pred_fields(packages)
+    documents = ProjecturedKernel.DocumentModule
+    types = unique!(Any[last(row) for row in collect_pred_names(packages) if last(row) isa Type && isstructtype(Base.unwrap_unionall(last(row)))])
+    find_fields(type) = join((name for name in fieldnames(type) if !documents.is_view_state_field(type, name)), ' ')
+    return Pair{Symbol, Any}[row for type in types for row in (:fields => find_fields(type), nameof(type) => type)]
 end
 
 """
