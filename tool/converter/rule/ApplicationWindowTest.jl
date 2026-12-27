@@ -3,6 +3,7 @@ module ApplicationWindowTest
 
 using Test
 using ..ApplicationWindow
+using ..TomlTexts
 
 test_application_start() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_application_start()) == 24503840
 
@@ -61,5 +62,32 @@ test_file_chart() = @test ApplicationWindow.compute_text_number(ApplicationWindo
 test_file_graph() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_file_gesture("graph")) == 937151196
 test_file_workflow() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_file_gesture("workflow")) == 342863620
 test_file_research() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_file_gesture("research")) == 501130931
+
+# The files of the settings, of the appearance and of the Explorer, each one written, read and written again.
+test_settings_files() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_settings_files()) == 557206466
+
+"A TOML text with each form that a file of settings can have."
+const TOML_TEXT = "# a comment\ntitle = \"one \\\"two\\\" \\u00e9\"\nsize = 1.25\ncount = -1_000\nis_on = true\nlimit = +inf\npadding = [2, 2.5, \"a\", [1, 2]]\nplain = 'C:\\\\'\nlines = \"\"\"\na\nb \\\n   c\"\"\"\n\n[ColorTheme.light]\ntext = \"#rrggbb\"\npoint = { x = 1, y = -2 }\n\n[ColorTheme.light.accent]\nhue = \"blue\"\nstep = 3\n\n[\"a b\"]\n\n[[item]]\nname = \"first\"\n[[item]]\nname = \"second\"\n[item.inner]\nvalue = 1e3\n"
+
+function test_toml_texts()
+    table = parse_toml_text(TOML_TEXT)
+    text = format_toml_text(table)
+    @test length(text) == 391
+    @test format_toml_text(parse_toml_text(text)) == text
+    @test table["size"] == 1.25 && table["count"] == -1000 && table["lines"] == "a\nb c" && table["plain"] == "C:\\\\"
+end
+
+"The reader names the line of each fault."
+function test_toml_faults()
+    count = 0
+    for text in ("a", "a = ", "a = 1 b = 2", "a = \"x", "a = 1979-05-27", "a = 0x1F", "[a", "[a]\n[a]", "a = 1\na = 2", "a = [1, 2", "a = 1\n[a]", "= 1", "a = \"\\q\"", "a = {b = 1")
+        try
+            parse_toml_text(text)
+        catch exception
+            startswith(sprint(showerror, exception), "the TOML text has a fault in line ") && (count += 1)
+        end
+    end
+    @test count == 14
+end
 
 end # module

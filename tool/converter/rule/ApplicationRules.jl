@@ -12,6 +12,7 @@ include(joinpath(@__DIR__, "FloatRange.jl"))
 include(joinpath(@__DIR__, "LinePatterns.jl"))
 include(joinpath(@__DIR__, "DateTexts.jl"))
 include(joinpath(@__DIR__, "NumberTexts.jl"))
+include(joinpath(@__DIR__, "TomlTexts.jl"))
 include(joinpath(@__DIR__, "CellMethods.jl"))
 include(joinpath(@__DIR__, "ApplicationWindow.jl"))
 include(joinpath(@__DIR__, "ApplicationWindowTest.jl"))
@@ -26,8 +27,8 @@ Core.eval(ProjecturedJSON.JsonModule, Expr(:function, :is_plain_key))
 let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "ProjecturedJSON", "ProjecturedYAML", "ProjecturedXML", "ProjecturedMarkdown", "ProjecturedRST", "ProjecturedSQL", "ProjecturedBook",
         "ProjecturedMath", "ProjecturedGraph", "ProjecturedChart", "ProjecturedSequenceChart", "ProjecturedMermaid", "ProjecturedWorkflow", "ProjecturedFormula", "ProjecturedJulia", "ProjecturedResearch"]
     find_area(path) = (parts = splitpath(path); length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[1])
-    make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; FloatRanges; LinePatterns; DateTexts; NumberTexts; CellMethods; ApplicationWindow],
-        [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "FloatRange.jl", "LinePatterns.jl", "DateTexts.jl", "NumberTexts.jl", "CellMethods.jl", "ApplicationWindow.jl")]], find_area;
+    make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; FloatRanges; LinePatterns; DateTexts; NumberTexts; TomlTexts; CellMethods; ApplicationWindow],
+        [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "FloatRange.jl", "LinePatterns.jl", "DateTexts.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl", "ApplicationWindow.jl")]], find_area;
         branch = "application", replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "FormatReplacements.gl"],
         # Each color of a theme reads its palette, and the start reads the one of Radix about 96,000 times.
         start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, name) for name in (:RADIX_PALETTE, :TAILWIND_PALETTE, :SOLARIZED_PALETTE, :OKLCH_PALETTE, :_IMAGE_SIZE_SOURCE)],

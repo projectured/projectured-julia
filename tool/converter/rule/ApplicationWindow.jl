@@ -11,20 +11,22 @@ module ApplicationWindow
 using ProjecturedKernel.BackendModule: Backend, quit_backend!, wait_for_input
 using ProjecturedKernel.CellModule: AbstractCell, RecordedCellFaultException, set_cell_computation!
 using ProjecturedKernel.DocumentModule: Document
-using ProjecturedKernel.EditorModule: Editor, run_editor!, run_measured_frame!
+using ProjecturedKernel.EditorModule: Editor, post_operation!, run_editor!, run_measured_frame!
 using ProjecturedKernel.EventModule: Event
 using ProjecturedKernel.FaultModule: get_fault_records
 using ProjecturedKernel.OperationModule: evaluate_operation
 using ProjecturedKernel.ToolModule: run_with_evaluation_editor
-using ProjecturedPlatform.ApplicationModule: DrawnText, WorkloadClick, WorkloadKey, WorkloadStep, WorkloadTyping, _is_window_busy, _make_application_editor,
+using ProjecturedPlatform.ApplicationModule: DrawnText, RestoreExplorerContentOperation, StartSettings, WorkloadClick, WorkloadKey, WorkloadStep, WorkloadTyping, _is_window_busy, _make_application_editor,
     _make_file_edit_steps, _make_file_open_steps, _make_tool_target, find_workload_inputs, make_application_settings
 using ProjecturedPlatform.DisplayModule: WorkloadBackend, make_workload_file, send_workload_inputs!
 using ProjecturedPlatform.DomainModule: compute_insertion_candidates, make_insertion_document
+using ProjecturedPlatform.ExplorerModule: get_explorer_content_file, get_session_explorer_content, save_explorer_content!
 using ProjecturedPlatform.FileFormatModule: find_open_file_document
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsLine, GraphicsPointerShape, GraphicsRect, GraphicsText, GraphicsViewport
 using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
-using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure
-using ProjecturedPlatform.WidgetModule: make_insertion_choice
+using ProjecturedPlatform.SettingsModule: get_settings_file, get_settings_group!, write_settings_file!
+using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure, get_scaled_theme!, load_appearance!, save_appearance!
+using ProjecturedPlatform.WidgetModule: WidgetTheme, make_insertion_choice
 using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources, _set_x11_cursor_path!, _set_x11_locale_directory!
 using SimpleDirectMediaLayer.LibSDL2
 using ProjecturedBook.BookModule: BookDocument
@@ -108,11 +110,52 @@ function run_projectured(arguments::Vector{String})
     # The SDL package does this at its load in Julia. An executable of Giulia loads no package.
     _set_x11_locale_directory!()
     _set_x11_cursor_path!()
-    settings = make_application_settings(nothing; assistant = :none, mcp = false)
-    editor = _make_application_editor(arguments, settings; backend = SdlBackend(), root = pwd(), width = 1280, height = 800,
-        measure = FontFileMeasure(), appearance = Appearance(), llm = nothing)
+    root = pwd()
+    settings = make_application_settings(get_settings_file(); assistant = :none, mcp = false)
+    editor = _make_application_editor(arguments, settings; backend = SdlBackend(), root = root, width = 1280, height = 800,
+        measure = FontFileMeasure(), appearance = load_appearance!(Appearance()), llm = nothing)
+    content_file = get_explorer_content_file(root)
+    post_operation!(editor, RestoreExplorerContentOperation(content_file; folder = root))
     run_editor!(editor)
+    save_explorer_content!(get_session_explorer_content(; editor), content_file; folder = root, editor)
     return 0
+end
+
+"""
+Write the files of the settings, of the appearance and of the Explorer of a window, and read them again. The result has the text of each file, and then the
+text that comes from the values that the program read.
+"""
+function run_settings_files()
+    root = write_example_folder()
+    editor = open_application_window(root)
+    run_until_quiet!(editor, 0)
+    settings_file, appearance_file, content_file = joinpath(root, "settings.toml"), joinpath(root, "appearance.toml"), joinpath(root, "content.pred")
+
+    settings = make_application_settings(nothing; assistant = :none, mcp = false)
+    start = get_settings_group!(settings, StartSettings)
+    start.model, start.context = "a \"model\"", 4096
+    write_settings_file!(settings, settings_file)
+    texts = [read(settings_file, String)]
+    write_settings_file!(make_application_settings(settings_file), settings_file)
+    push!(texts, read(settings_file, String))
+
+    appearance = Appearance()
+    get_scaled_theme!(appearance, WidgetTheme)
+    appearance.scale.font_scale, appearance.colors.color_mode = 1.25, :dark
+    save_appearance!(appearance, appearance_file)
+    push!(texts, read(appearance_file, String))
+    save_appearance!(load_appearance!(Appearance(), appearance_file), appearance_file)
+    push!(texts, read(appearance_file, String))
+
+    content = get_session_explorer_content(; editor)
+    save_explorer_content!(content, content_file; folder = root, editor)
+    push!(texts, read(content_file, String))
+    content.entries = Any[]
+    evaluate_operation(editor, RestoreExplorerContentOperation(content_file; folder = root))
+    save_explorer_content!(get_session_explorer_content(; editor), content_file; folder = root, editor)
+    push!(texts, read(content_file, String))
+    # The folder has another name in each run, and the evaluator names it.
+    return [replace(text, root => "root") for text in texts]
 end
 
 # ── the gestures ──

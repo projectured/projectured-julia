@@ -896,3 +896,194 @@ function _format_frame_value(unit::Symbol, value::Float64)::String
     unit === :second && return format_decimals(value * 1000, 2)
     return format_decimals(value, 0)
 end
+
+# replaces ProjecturedPlatform.SettingsModule.write_settings_file!(settings::Settings, path::AbstractString) hash 89e83e424bfc9c8a
+# The library of Giulia has no TOML. TomlTexts gives the same text.
+function write_settings_file!(settings::Settings, path::AbstractString)
+    tables = Dict{String,Any}()
+    for group in get_settings_groups(settings)
+        T = get_settings_group_type(group)
+        table = Dict{String,Any}()
+        for description in get_setting_descriptions(T)
+            table[String(description.name)] = _make_file_value(getproperty(group, description.name))
+        end
+        tables[get_settings_name(T)] = table
+    end
+    mkpath(dirname(path))
+    write(path, format_toml_text(tables))
+    return nothing
+end
+
+# replaces ProjecturedPlatform.SettingsModule._read_settings_values(settings::Settings, path::AbstractString) hash e77b22b03a8d663f
+# The library of Giulia has no TOML. TomlTexts reads the same values.
+function _read_settings_values(settings::Settings, path::AbstractString)
+    found = Tuple{Any,Symbol,Any}[]
+    if !isfile(path)
+        return found
+    end
+    temporary_1 = function ()
+        try
+            return parse_toml_text(read(path, String))
+        catch exception
+            return ReturnedValue(found)
+        end
+    end
+    temporary_2 = temporary_1()
+    if temporary_2 isa ReturnedValue
+        return temporary_2.value
+    end
+    tables = temporary_2
+    keys = Any[]
+    values = Any[]
+    for group in settings.groups
+        push!(keys, get_settings_name(get_settings_group_type(group)))
+        push!(values, group)
+    end
+    temporary_3 = make_filled_dictionary(keys, values)
+    groups = temporary_3
+    for (table, keys_2) in tables
+        group = get(groups, table, nothing)
+        if ((group === nothing) || !(keys_2 isa AbstractDict))
+            continue
+        end
+        T = get_settings_group_type(group)
+        for (key, raw) in keys_2
+            description = find_setting_description(T, Symbol(key))
+            if (description === nothing)
+                value = nothing
+            else
+                value = convert_setting_value(description, raw)
+            end
+            if (value === nothing)
+                continue
+            end
+            push!(found, (group, description.name, value))
+        end
+    end
+    return found
+end
+
+# replaces ProjecturedPlatform.StyleModule.save_appearance!(appearance::Appearance, path::AbstractString = get_appearance_file()) hash 0c4d56145adb9203
+# The library of Giulia has no TOML. TomlTexts gives the same text.
+function save_appearance!(appearance::Appearance, path::AbstractString = get_appearance_file())
+    data = Dict{String,Any}()
+    for factor in _APPEARANCE_FACTORS()
+        data[String(factor)] = Float64(getproperty(appearance.scale, factor))
+    end
+    for field in _APPEARANCE_COLOR_SETTINGS()
+        data[String(field)] = String(getproperty(appearance.colors, field))
+    end
+    fine_tunes = Dict{String,Any}()
+    for (variant, theme) in appearance.color_themes
+        default = make_color_theme(variant)
+        table = Dict{String,Any}()
+        for field in get_theme_field_names(ColorTheme)
+            value = getproperty(theme, field)
+            if value == getproperty(default, field)
+                continue
+            end
+            encoded = _encode_appearance_value(value)
+            if encoded !== nothing
+                table[String(field)] = encoded
+            end
+        end
+        if !isempty(table)
+            fine_tunes[String(variant)] = table
+        end
+    end
+    if !isempty(fine_tunes)
+        data[_COLOR_THEME_KEY] = fine_tunes
+    end
+    font_table = Dict{String,Any}()
+    default_fonts = FontTheme()
+    for field in get_theme_field_names(FontTheme)
+        value = getproperty(appearance.font_theme, field)
+        if value == getproperty(default_fonts, field)
+            continue
+        end
+        font_table[String(field)] = _encode_appearance_value(value)
+    end
+    if !isempty(font_table)
+        data[_FONT_THEME_KEY] = font_table
+    end
+    for (T, entry) in appearance.themes
+        table = Dict{String,Any}()
+        for field in get_theme_field_names(T)
+            value = _encode_appearance_value(getproperty(entry.theme, field))
+            if value !== nothing
+                table[String(field)] = value
+            end
+        end
+        data[string(nameof(T))] = table
+    end
+    for (name, table) in appearance.saved_themes
+        if !haskey(data, name)
+            data[name] = table
+        end
+    end
+    mkpath(dirname(path))
+    write(path, format_toml_text(data))
+    return path
+end
+
+# replaces ProjecturedPlatform.StyleModule.load_appearance!(appearance::Appearance, path::AbstractString = get_appearance_file()) hash 62bf704ea57fad88
+# The library of Giulia has no TOML. TomlTexts reads the same values.
+function load_appearance!(appearance::Appearance, path::AbstractString = get_appearance_file())
+    if !isfile(path)
+        return appearance
+    end
+    data = parse_toml_text(read(path, String))
+    for field in _APPEARANCE_FACTORS()
+        factor = 1.0
+        value = get(data, String(field), 1.0)
+        if value isa Real
+            if value > 0
+                factor = Float64(value)
+            end
+        end
+        setproperty!(appearance.scale, field, factor)
+    end
+    _load_color_settings!(appearance.colors, data)
+    font_table = Dict{String,Any}()
+    saved_fonts = get(data, _FONT_THEME_KEY, nothing)
+    delete!(data, _FONT_THEME_KEY)
+    if saved_fonts isa Dict{String,Any}
+        font_table = saved_fonts
+    end
+    _write_saved_font_theme!(appearance.font_theme, font_table)
+    fine_tunes = Dict{String,Any}()
+    saved_colors = get(data, _COLOR_THEME_KEY, nothing)
+    delete!(data, _COLOR_THEME_KEY)
+    if saved_colors isa Dict{String,Any}
+        fine_tunes = saved_colors
+    end
+    for (variant, theme) in appearance.color_themes
+        table = Dict{String,Any}()
+        saved = get(fine_tunes, String(variant), nothing)
+        if saved isa Dict{String,Any}
+            table = saved
+        end
+        _write_saved_color_theme!(theme, make_color_theme(variant), table)
+    end
+    held = Dict{String,Any}()
+    for (T, entry) in appearance.themes
+        held[string(nameof(T))] = entry.theme
+    end
+    empty!(appearance.saved_themes)
+    for (name, table) in data
+        if table isa Dict{String,Any}
+            theme = get(held, name, nothing)
+            if theme === nothing
+                appearance.saved_themes[name] = table
+            else
+                _write_saved_theme!(theme, table; defaults = true)
+            end
+        end
+    end
+    for (name, theme) in held
+        if !haskey(data, name)
+            _write_saved_theme!(theme, Dict{String,Any}(); defaults = true)
+        end
+    end
+    return appearance
+end

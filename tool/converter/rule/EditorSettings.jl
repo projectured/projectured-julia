@@ -21,7 +21,9 @@ function add_editor_functions()
     Core.eval(ProjecturedPlatform.NaturalModule, Expr(:function, :has_syntax_projection_method))
     Core.eval(ProjecturedPlatform.SettingsModule, Expr(:function, :has_own_settings_method))
     files = ProjecturedPlatform.SerializationModule
-    Core.eval(files, Expr(:function, :make_from_names))
+    for name in (:make_from_names, :find_pred_fields)
+        Core.eval(files, Expr(:function, name))
+    end
     for asked in (collect_pred_names, collect_pred_functions, collect_pred_fields)
         isdefined(files, nameof(asked)) || Core.eval(files, Expr(:const, Expr(:(=), nameof(asked), asked)))
     end
