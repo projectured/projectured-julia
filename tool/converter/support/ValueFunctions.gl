@@ -208,13 +208,17 @@ function flip_bits(bits::T)::T where {T}
     return T(0) - bits - T(1)
 end
 
-# `nameof(value)` of a value with an open type, which is a function or a type.
+# `nameof(value)` of a value with an open type, which is a function, a type or a module.
 function get_name_of(value::Function)::Symbol
     return Symbol(string(value))
 end
 
 function get_name_of(value::Type)::Symbol
     return nameof(value)
+end
+
+function get_name_of(value::Module)::Symbol
+    return value.name
 end
 
 # The keywords `options...` of a method as one value, in the order of the call. A loop gives a pair of the name and the value for each one, as `Base.Pairs` does.
@@ -330,6 +334,18 @@ function fetch_value(value)::Any
         return fetch(value)
     end
     return value
+end
+
+# `wait(value)` for a value with an open type. A type of the program with its own `wait` has an error here.
+function wait_for_open_value(value)::Any
+    if value isa Task
+        return wait(value)
+    elseif value isa Base.Condition
+        return wait(value)
+    elseif value isa Timer
+        return wait(value)
+    end
+    error("the converter knows no `wait` for this value")
 end
 
 # The text without the spaces at its two ends.

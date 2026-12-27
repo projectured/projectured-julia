@@ -325,6 +325,7 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
     check_changed_place!(c, target)
     value = make_whole_text(c, value, head === :. ? "a field" : "the element")
     head === :ref && (value = name_item_type(c, value))
+    head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && (value = name_field_tuple(c, target.args[2].value, value))
     # The goal and the place use the value, so it gets a variable when it is no simple one.
     write_part!(item) = (text = write_value!(c, item); item === value && goal !== nothing && !is_simple(value) ? keep_value!(c, text) : text)
     if head === :ref && length(target.args) == 2 && gives_pair(value) && !mentions_name(target.args[2], (:end, :begin)) && has_support(c, "set_pair!")

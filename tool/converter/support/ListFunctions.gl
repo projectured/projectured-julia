@@ -328,6 +328,16 @@ function only(items::Vector{T})::T where {T}
     return items[1]
 end
 
+function only(text::String)::Char
+    for letter in text
+        if ncodeunits(string(letter)) == ncodeunits(text)
+            return letter
+        end
+        break
+    end
+    throw(ArgumentError("a text must have exactly one letter"))
+end
+
 # The values of the range `first:last`, for a function that only goes through them.
 function make_number_list(first::Int, last::Int)::Vector{Int}
     items = Int[]
@@ -489,6 +499,31 @@ function make_value_list(items::Vector{Any})::Any
     return [items...]
 end
 
+# `[a, b]` for variables. Values of one type give a list of this type, and the run finds the type for other values.
+function list_values(value_1::T, value_2::T)::Vector{T} where {T}
+    return [value_1, value_2]
+end
+
+function list_values(value_1::T, value_2::T, value_3::T)::Vector{T} where {T}
+    return [value_1, value_2, value_3]
+end
+
+function list_values(value_1::T, value_2::T, value_3::T, value_4::T)::Vector{T} where {T}
+    return [value_1, value_2, value_3, value_4]
+end
+
+function list_values(value_1, value_2)::Any
+    return make_value_list(Any[value_1, value_2])
+end
+
+function list_values(value_1, value_2, value_3)::Any
+    return make_value_list(Any[value_1, value_2, value_3])
+end
+
+function list_values(value_1, value_2, value_3, value_4)::Any
+    return make_value_list(Any[value_1, value_2, value_3, value_4])
+end
+
 # Whether a tuple has no items, such as the arguments `steps...` of a function.
 function isempty(items::Tuple)::Bool
     return length(items) == 0
@@ -626,6 +661,10 @@ function unique(items::A)::Vector{T} where {T, A<:AbstractVector{T}}
         end
     end
     return kept
+end
+
+function unique(items::Tuple)::Any
+    return unique(collect(items))
 end
 
 function unique!(items::Vector{T})::Vector{T} where {T}

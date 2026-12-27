@@ -183,6 +183,17 @@ function name_item_type(c::Conversion, x)
     return x
 end
 
+"The code of the value `x` for the field `name`. When a message of Giulia named the field, a tuple gets the type of the field."
+function name_field_tuple(c::Conversion, name::Symbol, x)
+    get_head(x) === :tuple || return x
+    for form in c.forms
+        startswith(string(form), string("the field ", name, " takes ")) || continue
+        types = filter(type -> type <: Tuple && fieldcount(type) == length(x.args), Base.uniontypes(find_julia_type(c.names, last(split(string(form), " takes "; limit = 2)))))
+        length(types) == 1 && return Expr(:(::), x, only(types))
+    end
+    return x
+end
+
 "The code of the part `x` of a tuple for a place of the type `type`. A message of Giulia said that a list there has other items, so it becomes a list of this type, as in Julia."
 convert_list_part(c::Conversion, x, type) = type <: Vector && has_support(c, "convert_value") ? Expr(:support, "convert_value", type, x) : x
 

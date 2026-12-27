@@ -265,3 +265,14 @@ function find_digit(letter::Char, base::Int)::Int
     end
     return digit
 end
+
+# The text `String(value)` of Julia. It takes the bytes out of a list of bytes, so the list is empty then.
+function take_text!(bytes::Vector{UInt8})::String
+    text = String(copy(bytes))
+    empty!(bytes)
+    return text
+end
+
+function take_text!(value::Union{AbstractString, Symbol})::String
+    return string(value)
+end

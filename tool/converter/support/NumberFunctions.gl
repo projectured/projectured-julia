@@ -36,6 +36,18 @@ function trailing_zeros(bits::UInt64)::Int
     return count
 end
 
+function hypot(x::Int, y::Int)::Float64
+    return hypot(Float64(x), Float64(y))
+end
+
+function hypot(x::Int, y::Float64)::Float64
+    return hypot(Float64(x), y)
+end
+
+function hypot(x::Float64, y::Int)::Float64
+    return hypot(x, Float64(y))
+end
+
 function hypot(x::Float64, y::Float64)::Float64
     long = max(abs(x), abs(y))
     short = min(abs(x), abs(y))

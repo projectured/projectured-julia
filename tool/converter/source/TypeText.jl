@@ -56,7 +56,7 @@ values of those lists that the converter asked for. `foreign_tests` has the test
 call of C. `first_values` has the arguments that make the first value of each constant that changes, and `reached_constants`
 those constants for each test that can reach one. `starts` has the functions that a run of the part starts with and that are no
 tests, such as the start function of a program. `type_value_names` has the arguments, the keywords and the fields that
-get a type of the program as their value somewhere.
+get a type of the program as their value somewhere. `function_places` has the places of the arguments that select a method by a function.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -76,9 +76,10 @@ struct ProgramNames
     reached_constants::Dict{Thing, Vector{Thing}}
     starts::Set{Thing}
     type_value_names::Set{Symbol}
+    function_places::Dict{Thing, Vector{Int}}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
@@ -345,8 +346,11 @@ function write_type_value!(c::Conversion, value)
     library_name === nothing || !isempty(Base.unwrap_unionall(value).parameters) || return library_name
     value === Union{} && (add_reason!(c, :library_type, "Union{}"); return "Never")      # it lies below each type, so it stands before the other tests
     if value isa Union
-        return string("Union{", join([write_type_value!(c, part) for part in Base.uniontypes(value)], ","), "}")
+        kept = any(part -> has_missing_reason(c, part), Base.uniontypes(value)) ? value : leave_out_missing_types(c, value)
+        kept isa Union || return write_type_value!(c, kept)
+        return string("Union{", join([write_type_value!(c, part) for part in Base.uniontypes(kept)], ","), "}")
     end
+    value === NoValue && return "Never"
     value isa Core.TypeofVararg && (add_reason!(c, :variable_arguments); return "Vararg")
     value isa TypeVar && return write_type_variable!(c, value)
     value isa Type || (add_reason!(c, :other_form, "a value in the place of a type"); return "NoType")

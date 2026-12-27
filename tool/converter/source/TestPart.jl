@@ -155,7 +155,8 @@ function can_have_value(names::ProgramNames, type, reached::Set{Thing}, depth::I
     inside === nothing || return can_have_value(names, inside, given, depth + 1)
     plain isa DataType || return true
     is_address_type(plain) && return true                      # an address comes from C, and needs no value of its target
-    thing = (plain.name.module, plain.name.name)
+    # The type of one function, such as `typeof(close_box)`, has a value when the part names the function.
+    thing = is_function_type(plain) ? (parentmodule(plain.instance), nameof(plain.instance)) : (plain.name.module, plain.name.name)
     is_own_thing(names, thing) && !(thing in reached) && return false
     return all(parameter -> can_have_value(names, parameter, reached, depth + 1; given), plain.parameters)
 end

@@ -603,3 +603,69 @@ function _read_page_key(p::Union{TextBlockToGraphicsCanvas,TextToGraphics}, ioma
     end
     return KeepPointOperation(ReplaceSelectionOperation(selection), (0, Int(move)))
 end
+
+# replaces ProjecturedPlatform.SerializationModule._find_pred_type(names::_PredNames, name::Symbol) hash 8152f8e7959dd32d
+# Giulia finds no type by its name in a run. The converter writes each name that a file can use with its type, so a program knows the types that it has at its start.
+function _find_pred_type(names::_PredNames, name::Symbol)
+    if haskey(names.found, name)
+        return names.found[name]
+    end
+    for row in NAME_TABLE(collect_pred_names)
+        if row.first === name
+            if row.second isa String
+                error(row.second)
+            end
+            names.found[name] = row.second
+            return row.second
+        end
+    end
+    return nothing
+end
+
+# replaces ProjecturedPlatform.SerializationModule._collect_pred_functions(name::Symbol) hash fa94c24c083dde47
+# Giulia has no `methods`. The converter writes the functions that a file can name.
+function _collect_pred_functions(name::Symbol)
+    found = Any[]
+    for row in NAME_TABLE(collect_pred_functions)
+        if row.first === name
+            push!(found, row.second)
+        end
+    end
+    return found
+end
+
+# replaces ProjecturedPlatform.SerializationModule.make_pred_document(T::Type, positional, keywords) hash dd701d627b37ecb4
+# Giulia has no call of a type that only the run knows. The converter writes a method of `make_from_values` for each type, and a method of `make_from_names` for each type with keywords.
+function make_pred_document(T::Type, positional, keywords)
+    places = collect(Any, positional)
+    if isempty(keywords)
+        return make_from_values(T, places)
+    end
+    values = Dict{Symbol,Any}()
+    for (name, value) in keywords
+        values[name] = value
+    end
+    made = make_from_names(T, places, values)
+    if made !== nothing
+        return made
+    end
+    if !isempty(places)
+        error("a .pred file gives values that no constructor of $(nameof(T)) takes")
+    end
+    for name in fieldnames(T)
+        if is_view_state_field(T, name)
+            continue
+        end
+        if !haskey(values, name)
+            error("a .pred file builds $(nameof(T)) from its fields, and it gives no $(name)")
+        end
+        push!(places, values[name])
+    end
+    return make_from_values(T, places)
+end
+
+# adds ProjecturedPlatform.SerializationModule.make_from_names(type::Type, values::Vector{Any}, names::Dict{Symbol,Any})
+# A type without a constructor that has keywords has no other method.
+function make_from_names(type::Type, values::Vector{Any}, names::Dict{Symbol,Any})
+    return nothing
+end

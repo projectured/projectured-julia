@@ -53,6 +53,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
     rules.list_constructor === nothing || append!(reader.definitions, make_list_constructors(rules.list_constructor, reader.definitions, find_called_types(ProgramNames(rules, library), reader.definitions)))
+    rules.name_constructor === nothing || append!(reader.definitions, make_name_constructors(rules.name_constructor, ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_start_definitions(rules, reader.definitions))
     append!(reader.definitions, make_method_answers(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_open_type_methods(ProgramNames(rules, library), reader.definitions))
@@ -116,8 +117,9 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
         reasons = merge(converted.reasons, Dict(Reason(:old_replacement) => 1))
         return ConvertedDefinition(converted.definition, converted.thing, converted.counts, converted.text, reasons, converted.needs, Set([:replacement]))
     end
-    plain = fill_value_names(converted.definition.owner, fill_program_types(names, converted.definition.owner, use.replacement.text))
-    text = fill_type_names(names, converted.definition.owner, plain)
+    owner = converted.definition.owner
+    plain = fill_name_tables(names, owner, fill_value_names(owner, fill_program_types(names, owner, use.replacement.text)))
+    text = fill_type_names(names, owner, plain)
     needs = find_named_things(names, replace(plain, TYPE_NAMES_MARK => ""))
     listed = setdiff(find_named_things(names, text), needs)                         # the types of a list
     union!(needs, [Need(need.thing, LISTED_TYPE) for need in listed])
@@ -432,7 +434,7 @@ end
 
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
-    form = name_list_types(c, form)
+    form = name_selecting_functions(c, name_list_types(c, form), thing)
     signature = name_open_parameters(c, Expr(:function, name_foreign_arguments(c, form), form.args[2:end]...), thing)
     result_type = nothing; parameters = String[]
     set_field_count!(c, thing)
@@ -455,6 +457,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     signature, body = count_forwarded_arguments(c, signature, body, thing)
     signature, type_names = name_type_arguments(c, name_default_arguments(signature, form), form)
     signature = leave_out_missing_types(c, signature, thing)
+    body = leave_out_missing_tests(c, body)
     names = find_argument_names(signature)
     get_head(callee) === :(::) && append!(names, find_names_of_argument(callee))
     c.shared_names = find_shared_names(form)
@@ -766,7 +769,7 @@ function write_struct!(c::Conversion, form::Expr, thing)
     converting = isempty(inner) ? make_list_constructor(c, thing) : nothing
     converting === nothing || push!(inner, converting)
     for method in inner
-        write_method!(c, method, thing)
+        write_method!(c, Expr(method.head, name_missing_arguments(c, method.args[1]), method.args[2:end]...), thing)
     end
     c.depth -= 1
     write_line!(c, "end")
@@ -800,7 +803,7 @@ function write_field!(c::Conversion, field)
     # Giulia has no limit for a type in a field, as in `Type{<:Theme}`. So the field takes each type.
     drop_limit(x) = !(x isa Expr) ? x : get_head(x) === :curly && length(x.args) == 2 && get_head(x.args[2]) === :<: && length(x.args[2].args) == 1 && has_meaning(c, x.args[1], Type) ? x.args[1] :
         Expr(x.head, map(drop_limit, x.args)...)
-    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), "::", name_types_only!(() -> write_type!(c, leave_out_missing_types(c, drop_limit(field.args[2]))), c)))
+    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), "::", name_types_only!(() -> write_type!(c, name_field_type(c, drop_limit(field.args[2]))), c)))
     if get_head(field) === :call && field.args[1] isa LibraryMacro
         add_reason!(c, get(MACRO_REASONS, field.args[1].name, :library_macro), field.args[1].name)
         return write_field!(c, field.args[end])

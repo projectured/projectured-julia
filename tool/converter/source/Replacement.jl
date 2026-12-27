@@ -36,6 +36,10 @@
 #
 # Giulia lists no types of a program too. So `TYPE_NAMES(find_shape_types, SampleProgram.Shape)` stands for
 # the list of the types that the function `find_shape_types` of the same module gives in Julia for this type.
+#
+# Giulia finds no type by its name in a run. So `NAME_TABLE(list_named_values)` stands for a list of pairs, such as
+# `Pair{Symbol,Any}[Pair{Symbol,Any}(:Box, Box)]`. The function `list_named_values` of the same module gets the packages of the program and gives
+# pairs of a name and a type, a function or a text. The program can make a value of each type in the table, so a part gets the code for these values.
 
 """
 A replacement. `definition` names the Julia definition that it replaces, as
@@ -140,6 +144,19 @@ fill_type_names(names::ProgramNames, owner::Module, text::String) = replace(text
     string("Type[", join((get_name(names, (parentmodule(listed), nameof(listed))) for listed in types), ", "), "]")
 end)
 
+"The mark in a replacement that stands for the pairs of a name and a value that a function gives."
+const NAME_TABLE_MARK = r"\bNAME_TABLE\((\w+)\)"
+
+"The text of a replacement for a definition of the module `owner`, with a list of pairs in the place of each `NAME_TABLE(function)`."
+fill_name_tables(names::ProgramNames, owner::Module, text::String) = replace(text, NAME_TABLE_MARK => part -> begin
+    asked = Base.invokelatest(getglobal, owner, Symbol(match(NAME_TABLE_MARK, part)[1]))
+    c = Conversion(names, owner)
+    write_named_value(value) = value isa String ? write_text!(c, value) : value isa Type ? write_type_value!(c, value) : get_name(names, (parentmodule(value), nameof(value)))
+    is_there(value) = value isa String || haskey(names.names, (parentmodule(value), nameof(value)))
+    rows = filter(row -> is_there(last(row)), Base.invokelatest(asked, names.rules.packages))
+    string("Pair{Symbol,Any}[", join((string("Pair{Symbol,Any}(", write_quoted!(c, name), ", ", write_named_value(value), ")") for (name, value) in rows), ", "), "]")
+end)
+
 "The symbols `name` for which the function `value` has a method whose first argument has the type `Val{name}`, in the order of their letters."
 function find_value_names(value)
     names = Symbol[]
@@ -222,8 +239,8 @@ function match_replacements(names::ProgramNames, definitions::Vector{Definition}
     return found, uses
 end
 
-"The things of the program that a text in the language of Giulia names."
+"The things of the program that a text in the language of Giulia names. A symbol such as `:name` names nothing, and the end of a range such as `1:count` does."
 function find_named_things(names::ProgramNames, text::String)
-    words = Set(found.match for found in eachmatch(r"\w+!?", text))
+    words = Set(found.match for found in eachmatch(r"\w+!?", replace(text, r"(?<![:\w)\]]):\w+!?" => "")))
     return Set{Need}(Need(thing, -1) for (thing, name) in names.names if name in words)
 end
