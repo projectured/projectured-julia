@@ -33,7 +33,7 @@ the type. The cell layout has one more type parameter for each field after them.
 """
 function count_schema_parameters(type)
     documents = ProjecturedKernel.DocumentModule
-    type <: documents.Document || return 0                          # an event or a gesture
+    type <: documents.Document || return 0                          # an event, a gesture or a file format
     documents.get_document_family(type) === type && return 0        # a document without a schema
     count = length(Base.unwrap_unionall(type).parameters)
     return type === documents.get_document_native_type(type) ? count : count - fieldcount(type)
@@ -45,10 +45,10 @@ get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src",
 """
 The rules of a program with the kernel of the editor and with no platform. Its modules are `modules`, and their first files are `entries`.
 `replacements` names the files with replacements in this folder. The program changes no value of `fixed_types` after its constructor, beside
-the values of the kernel that this function names. The other arguments are those of `ProgramRules` that only this program has.
+the values of the kernel that this function names, and it calls a type below one of `called_types` with a list of values. The other arguments are those of `ProgramRules` that only this program has.
 """
 function make_kernel_rules(name::String, modules, entries, find_area; replacements::Vector{String}, fixed_types = Type[],
-        start_constants = [], method_questions = MethodQuestion[], list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys], options...)
+        start_constants = [], method_questions = MethodQuestion[], list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys], called_types = Type[], options...)
     add_editor_functions()
     documents, lists, bindings = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule, ProjecturedKernel.GestureBindingModule
     return ProgramRules(name, EDITOR_ROOT, modules, entries, find_area;
@@ -57,7 +57,7 @@ function make_kernel_rules(name::String, modules, entries, find_area; replacemen
         type_functions = Function[documents._get_cell_layout_value_type],
         list_functions,
         # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
-        list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture}, count_schema_parameters),
+        list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture, called_types...}, count_schema_parameters),
         method_questions = [make_method_questions(); method_questions],
         fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding}, fixed_types...],
         # Each frame reads the names of its measures.
@@ -74,6 +74,7 @@ function make_editor_rules(name::String, modules, entries, find_area; start_cons
     Core.eval(settings, Expr(:function, :has_own_settings_method))
     return make_kernel_rules(name, modules, entries, find_area;
         foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
+        called_types = Type[ProjecturedPlatform.SerializationModule.FileFormat],
         fixed_types = Type[styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,
             ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels],
         method_questions = [MethodQuestion(naturals, :has_syntax_projection_method, naturals.make_syntax_projection, [nothing]),

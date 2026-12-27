@@ -279,11 +279,14 @@ function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refuse
     return changed
 end
 
-"Whether a method calls the function that it belongs to. The needs name only the functions of the program, so the code says it for a function of a library, such as `==`."
+"""
+Whether a method calls the function that it belongs to. The needs name only the functions of the program, so the code says it
+for a function of a library, such as `==`. A macro can write the function with its module, as in `Base.length(value.items)`.
+"""
 function calls_own_function(converted::ConvertedDefinition)
     thing, form = converted.thing, converted.definition.form
     any(need -> need.thing == thing, converted.needs) && return true
-    names_function(part) = part === thing[2] || part isa GlobalRef && part.name === thing[2]
+    names_function(part) = part === thing[2] || part isa GlobalRef && part.name === thing[2] || part isa QuoteNode && part.value === thing[2]
     return converted.definition.kind === :method && form isa Expr && has_part(names_function, form.args[end])
 end
 
@@ -305,9 +308,10 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
     form = !is_constant || kind in CONSTANT_KINDS ? get(ANSWER_FORMS, kind, :none) : kind === :open_result ? EXACT_VALUE : :none
     variable = form === :open_start ? match(r"^(\S+) is .+, .+ gives ", message) : nothing
     named = haskey(NAMED_FORMS, form) ? match(NAMED_FORMS[form][1], message) : nothing
-    item = match(TUPLE_ITEM_MESSAGE, message)
+    item = match(LIST_ITEM_MESSAGE, message)
     (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct, :constant))) && return false
     choices = form === :result_type && kind === :open_result ? ((form,), (WIDE_RESULT,)) :
+        form === :open_named_parts ? ((form,), (form, :result_type), (WIDE_RESULT,)) :
         variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
         named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
     for forms in choices
@@ -327,7 +331,7 @@ value whose type the program defines needs a method of the program, and so does 
 own `getproperty` reads. A message about them says that Giulia did not get this method.
 """
 function misses_definition(program::ConvertedProgram, message::String)
-    (occursin(LANGUAGE_NAMES, message) || occursin(OPEN_PART_MESSAGE, message) || occursin(CHARACTER_MESSAGE, message)) && return false
+    any(pattern -> occursin(pattern, message), (LANGUAGE_NAMES, OPEN_PART_MESSAGE, CHARACTER_MESSAGE, EMPTY_FUNCTION_MESSAGE)) && return false
     occursin(NEED_MESSAGES, message) && return find_library_gap(program, message) === nothing
     index = match(r"^an index needs a value of an exact type, .* gives (\S+); ", message)
     field = match(r"^(.+) has no field \S+$", message)
@@ -371,9 +375,10 @@ function find_julia_type(names::ProgramNames, text::AbstractString)
     type = findfirst(==(text), GIULIA_TYPES)
     type === nothing || return type
     text == "Tuple" && return Tuple
-    parts = match(r"^(Vector|Union|Tuple|Vararg)\{(.*)\}$", text)
+    parts = match(r"^(Vector|Union|Tuple|Vararg|Pair)\{(.*)\}$", text)
     if parts !== nothing
         types = [find_julia_type(names, part) for part in split_types(parts[2])]
+        parts[1] == "Pair" && return Pair{types...}
         return parts[1] == "Union" ? Union{types...} : parts[1] == "Tuple" ? Tuple{types...} : parts[1] == "Vararg" ? Vararg{only(types)} : Vector{only(types)}
     end
     head, types... = split(text, r"[{}]"; limit = 2)

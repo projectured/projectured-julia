@@ -448,6 +448,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     end
     body = length(form.args) == 2 ? form.args[2] : nothing
     callee = signature.args[1] = find_constructed_type(signature.args[1])
+    body = find_listed_body(c, thing, signature, body)
     signature, body = count_forwarded_arguments(c, signature, body, thing)
     signature, type_names = name_type_arguments(c, name_default_arguments(signature, form), form)
     signature = leave_out_missing_types(c, signature, thing)

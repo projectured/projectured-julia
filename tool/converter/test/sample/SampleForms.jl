@@ -1015,6 +1015,14 @@ struct Bundle{K, V} <: Record
     Bundle{K}(name) where {K} = new{K, typeof(name)}(name)
 end
 
+"A record with a constructor that takes no values."
+struct Blank <: Record
+    text::String
+    size::Int
+end
+Blank() = Blank("blank", 1)
+make_new_record(type::Type) = type()
+
 "A copy of a record. Its type is called with the values of its fields."
 function copy_record(record::Record)
     type = typeof(record)
@@ -1115,6 +1123,11 @@ is_blank_part(letters::Vector{Char}, first::Int, last::Int) = all(isspace, @view
 
 "The names at these places, in the order of the places."
 take_names(names::Vector{String}, places::Vector{Int}) = names[places]
+function change_names(names::Vector{String}, places::Vector{Int}, change)
+    changed = copy(names)
+    changed[places] = map(change, names[places])
+    return changed
+end
 
 "The number with this count of digits."
 round_number(number::Float64; digits::Integer = 1) = round(number; digits)
@@ -1496,6 +1509,45 @@ const SAMPLE_STEPS = (first = (1, 2.5), second = (3, 4.5))
 make_named_steps(start::Float64) = Dict{Symbol, NTuple{3, Float64}}(:base => (start, 1.0, 2.0), (name => (step, step + number, start) for (name, (number, step)) in pairs(SAMPLE_STEPS))...)
 join_three(one::Tuple, other, third) = map((a, b, c) -> string(a, b, c), one, other, third)
 measure_angle(x::Float64, y::Float64) = (atan(y, x), cbrt(x))
+
+"A tuple with names that is a part of another one."
+describe_sides(size) = (title = "box", sides = (left = size, right = 2))
+get_left_side(size) = describe_sides(size).sides.left
+
+"The lists of pairs take pairs of other types."
+function list_name_sizes(names)
+    sizes = Pair{Symbol, Any}[]
+    for name in names
+        push!(sizes, name => length(string(name)))
+    end
+    push!(sizes, make_name_size(:last))
+    return sizes
+end
+make_name_size(name::Symbol) = name => 1.5
+join_rows(rows, others) = vcat(rows, others, rows)
+
+"The names of a function that the rules name, as a function without arguments."
+list_known_signs() = list_method_names(get_sign_text)
+
+"A list of pairs from outside changes the type of a pair that it takes."
+add_type_rows!(rows, name) = (push!(rows, Int => name); pushfirst!(rows, String => name); push!(rows, Bool => name, Char => name); rows)
+copy_type_rows(rows) = Pair{Type, Any}[String => "a", rows...]
+function change_name_sizes!(sizes, place::Int)
+    sizes[place] = sizes[1].second > 1 ? sizes[1] : :small => 0.5
+    return sizes
+end
+
+"A type in the place of a function, and the function for a part that is not there."
+sum_as_numbers(weights) = sum(Float64, weights)
+get_seed(options::NamedTuple) = get(Blank, options, :seed)
+
+"Each value with an own `iterate` has a first value."
+visit_values(visit, items) = (foreach(visit, items); first(items))
+
+"No code of the program has a method for this function."
+function find_outside_mark end
+find_mark_of(name::Symbol) = applicable(find_outside_mark, Val(name)) ? find_outside_mark(Val(name)) : "no mark"
+count_outside_mark(count::Int) = find_outside_mark(count)
 
 "The variables of the environment."
 function change_variable(name::String, value)

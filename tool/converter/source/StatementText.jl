@@ -141,12 +141,14 @@ function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
     end
     if goal === nothing && x.head === :call && length(x.args) == 3 && is_push(c, x)
         check_changed_place!(c, x.args[2])
+        pair_push = make_pair_push(c, "push_pair!", x.args[2:end])
+        pair_push === nothing || return write_line!(c, write_value!(c, pair_push))
         return write_line!(c, string("push!(", write_arguments!(c, name_item_types(c, x.args[2:end])), ")"))
     end
     text = write_value!(c, x)
     goal === nothing || return write_goal!(c, text, goal)
     # The value of a `push!` with a line of its own is its list, which nothing uses here.
-    (occursin(r"^\w+$", text) || x.head === :call && is_push(c, x) && !startswith(text, "push!(")) && return nothing
+    (occursin(r"^\w+$", text) || x.head === :call && is_push(c, x) && !startswith(text, r"push(_pair)?!\(")) && return nothing
     is_call = x.head === :do || x.head === :call && !endswith(text, ']')
     write_line!(c, is_call ? text : string(make_temporary!(c), " = ", text))
     return nothing
@@ -319,7 +321,12 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
     value = make_whole_text(c, value, head === :. ? "a field" : "the element")
     # The goal and the place use the value, so it gets a variable when it is no simple one.
     write_part!(item) = (text = write_value!(c, item); item === value && goal !== nothing && !is_simple(value) ? keep_value!(c, text) : text)
-    if head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && find_global(c, target) === nothing
+    if head === :ref && length(target.args) == 2 && gives_pair(value) && !mentions_name(target.args[2], (:end, :begin)) && has_support(c, "set_pair!")
+        # A list of pairs changes the type of the pair in Julia, and only the run knows whether `target` is such a list.
+        text, list, index = write_in_order!(write_part!, c, Any[value, target.args...])
+        write_line!(c, string("set_pair!(", list, ", ", index, ", ", text, ")"))
+        return write_goal!(c, text, goal)
+    elseif head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && find_global(c, target) === nothing
         target.args[2].value in c.names.property_names && add_need!(c, (Base, :setproperty!), 3)
         # Julia computes the object of a field first, and then the value.
         object, text = write_in_order!(write_part!, c, Any[target.args[1], value])
@@ -328,9 +335,13 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         # For an element, Julia computes the value first, and then the list and the index.
         text, place = write_in_order!(write_part!, c, Any[value, target])
     end
-    write_line!(c, string(place, " = ", text))
+    write_line!(c, make_place_line(place, text))
     return write_goal!(c, text, goal)
 end
+
+"The line that gives the value `text` to a place. A list of places as an index has a function of its own, as in `set_items_at!(list, places, values)`."
+make_place_line(place, text) = startswith(place, "get_items_at(") && endswith(place, ")") ? string("set_items_at!(", chopprefix(place, "get_items_at(")[1:end-1], ", ", text, ")") :
+    string(place, " = ", text)
 
 "The name of a variable that gets a value. A global variable has a reason."
 write_target_name!(c::Conversion, name::Symbol) = haskey(c.locals, name) ? c.locals[name] : write_global_target!(c, name)

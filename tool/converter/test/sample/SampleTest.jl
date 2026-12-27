@@ -330,11 +330,30 @@ function test_forms()
         @test SampleProgram.is_after("b", "ab") && !SampleProgram.is_after("a", "ab")
         found = SampleProgram.collect_values_of(Any[1, "a", 2], Int)
         @test found isa Vector{Int} && found == [1, 2] && isempty(SampleProgram.collect_values_of(Any[1], String))
-        @test !SampleProgram.is_below(Int) && SampleProgram.is_below(Int, Number) && SampleProgram.make_seed(Union{}) == "" && SampleProgram.make_seed(SampleProgram.ChainEnd) isa SampleProgram.ChainEnd
+        @test !SampleProgram.is_below(Int) && SampleProgram.is_below(Int, Number) && SampleProgram.make_seed(Union{}) == "" && SampleProgram.make_seed(SampleProgram.Blank) isa SampleProgram.Blank
         steps = SampleProgram.make_named_steps(0.5)
         @test length(steps) == 3 && steps[:base] === (0.5, 1.0, 2.0) && steps[:second] === (4.5, 7.5, 0.5)
         @test SampleProgram.join_three((1, 2), ("a", "b"), (:c, :d)) == ("1ac", "2bd") && SampleProgram.measure_angle(-1.0, 0.0) === (3.141592653589793, -1.0)
-        @test SampleProgram.change_variable("CONVERTER_SAMPLE_VARIABLE", "tree é") == ("none", (true, "tree é"), false) && SampleProgram.is_known_process()
+        @test SampleProgram.get_left_side(3) === 3 && SampleProgram.describe_sides(1).title == "box" && SampleProgram.make_new_record(SampleProgram.Blank) == SampleProgram.Blank("blank", 1)
+        named = SampleProgram.list_name_sizes([:a, :bc])
+        @test named isa Vector{Pair{Symbol, Any}} && [pair.second for pair in named] == Any[1, 2, 1.5]
+        joined = SampleProgram.join_rows(Pair{Symbol, Int}[:a => 1], Pair{Symbol, Any}[:b => "b"])
+        @test joined isa Vector{Pair{Symbol, Any}} && [pair.second for pair in joined] == Any[1, "b", 1] && SampleProgram.list_known_signs() == Any[:square, :star]
+    end
+
+    @testset "pairs, types and functions from outside" begin
+        rows = SampleProgram.add_type_rows!(Pair{Type, Any}[], "a")
+        @test rows isa Vector{Pair{Type, Any}} && length(rows) == 4 && rows[1].first === String && rows[4].first === Char
+        @test length(SampleProgram.add_type_rows!(Any[], 1)) == 4
+        copied = SampleProgram.copy_type_rows([Int => 1])
+        @test copied isa Vector{Pair{Type, Any}} && length(copied) == 2 && copied[2].second === 1
+        sizes = SampleProgram.change_name_sizes!(Pair{Symbol, Any}[:a => 1, :b => 2], 2)
+        @test sizes[2].first === :small && sizes[2].second === 0.5 && SampleProgram.change_name_sizes!(Pair{Symbol, Any}[:a => 3, :b => 2], 2)[2].second === 3
+        @test SampleProgram.sum_as_numbers([1, 2]) === 3.0 && SampleProgram.get_seed((seed = 4,)) === 4 && SampleProgram.get_seed((;)) isa SampleProgram.Blank
+        found = Any[]
+        @test SampleProgram.visit_values(item -> push!(found, item), Set([3])) === 3 && found == Any[3]
+        @test SampleProgram.find_mark_of(:square) == "no mark"
+        @test_throws MethodError SampleProgram.count_outside_mark(1)
     end
 
     @testset "a type as an argument" begin
@@ -595,6 +614,7 @@ function test_forms()
         @test SampleProgram.take_names(["near", "far", "nearest"], [3, 1, 3]) == ["nearest", "near", "nearest"]
         @test SampleProgram.take_names(["near"], Int[]) == String[]
         @test_throws BoundsError SampleProgram.take_names(["near", "far"], [1, 3])
+        @test SampleProgram.change_names(["near", "far", "nearest"], [3, 1], name -> string(name, "!")) == ["near!", "far", "nearest!"]
         @test SampleProgram.round_number(2.346; digits = 2) == 2.35 && SampleProgram.round_number(2.346) == 2.3
     end
     @testset "own methods of a conversion, and a dictionary of pairs" begin

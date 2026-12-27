@@ -11,13 +11,25 @@ function write_tuple!(c::Conversion, items)
     for (part, (name, _)) in zip(parts, split)
         name === nothing && get_head(part) !== :... && add_reason!(c, :named_tuple)
     end
-    texts = write_values!(c, last.(split))
+    texts = write_values!(c, Any[get_head(part) === :... ? value : open_named_part(c, value) for (part, (_, value)) in zip(parts, split)])
     names = [name === nothing ? "a" : make_plain_name(name) for (name, _) in split]
     isempty(parts) && return "(;)"
     if any(part -> get_head(part) === :..., parts)
         return string("(; ", join((get_head(part) === :... ? string(text, "...") : string(name, " = ", text) for (part, name, text) in zip(parts, names, texts)), ", "), ")")
     end
     return string("(", join((string(name, " = ", text) for (name, text) in zip(names, texts)), ", "), length(parts) == 1 ? ",)" : ")")
+end
+
+"Whether `x` is the code of a tuple with names, such as `(; a = 1)`."
+is_named_tuple(x) = get_head(x) === :tuple && any(item -> get_head(item) in (:(=), :parameters, :kw), x.args)
+
+"""
+The code of a value that a tuple with names has as a part. Giulia has no tuple with names whose part has such a type, so the
+part gets an open type. The code shows this for a tuple, and a message of Giulia says it for each other value.
+"""
+function open_named_part(c::Conversion, x)
+    is_open = is_named_tuple(x) || :open_named_parts in c.forms && !(x isa Union{Number, String, Char, QuoteNode, Nothing})
+    return is_open && has_support(c, "open_value") ? Expr(:support, "open_value", x) : x
 end
 
 """
@@ -117,7 +129,7 @@ end
 """
 The arguments of `push!(list, items...)`. An item that a message of Giulia named gets the type of the list, as in
 `push!(list, band::Tuple{Int,Int})`. The message calls the code of a tuple "the value". A part of a text becomes a `String`,
-but not in a list that the converter makes, which has the type of the part.
+but not in a list that the converter makes, which has the type of the part. A pair gets the type of the list with `convert_value`.
 """
 function name_item_types(c::Conversion, arguments)
     is_made = arguments[1] isa Symbol && startswith(get(c.locals, arguments[1], ""), "temporary_")
@@ -128,11 +140,42 @@ function name_item_types(c::Conversion, arguments)
         place == 1 && return argument
         for form in forms
             type = find_julia_type(c.names, form[1])
+            if type <: Pair
+                is_call = get_head(argument) === :call && !is_pair(argument)
+                is_named = is_pair(argument) || (is_call ? (meaning = find_global(c, argument.args[1])) !== nothing && get_name(c.names, meaning.thing) == form[2] : argument isa Symbol && get(c.locals, argument, nothing) == form[2])
+                is_named && has_support(c, "convert_value") && return Expr(:support, "convert_value", type, argument)
+                continue
+            end
             is_named = get_head(argument) === :tuple ? form[2] == "the value" && length(argument.args) == fieldcount(type) : argument isa Symbol && get(c.locals, argument, nothing) == form[2]
             is_named && return Expr(:(::), argument, type)
         end
         return argument
     end
+end
+
+"Whether the value of `x` can be the code of a pair, also in a branch of a conditional."
+gives_pair(x) = is_pair(x) || get_head(x) in (:if, :elseif) && any(gives_pair, x.args[2:end]) || get_head(x) === :block && !isempty(x.args) && gives_pair(x.args[end])
+
+"""
+Whether the method does not say the type of the list `x`: an argument without a type or without types in braces, a field, or the value of a call.
+"""
+function is_unknown_list(c::Conversion, x)
+    x isa Symbol || return get_head(x) in (:., :call)
+    get_head(c.code) in (:function, :(=)) || return false
+    get_named(argument) = get_head(argument) === :kw ? argument.args[1] : argument
+    is_unknown(argument) = argument === x || get_head(argument) === :(::) && argument.args[1] === x && get_head(argument.args[end]) !== :curly
+    signature = get_signature_call(c.code.args[1])
+    get_head(signature) === :call || return false
+    return any(argument -> get_head(argument) === :parameters ? any(part -> is_unknown(get_named(part)), argument.args) : is_unknown(get_named(argument)), signature.args[2:end])
+end
+
+"""
+The code of `push!(list, name => value)` when only the run knows the type of the list, as calls of the support function `name`, or `nothing` for
+each other push. In Julia, a list of pairs changes the type of the pair.
+"""
+function make_pair_push(c::Conversion, name::String, arguments)
+    has_support(c, name) && any(gives_pair, arguments[2:end]) && is_unknown_list(c, arguments[1]) || return nothing
+    return foldl((list, item) -> Expr(:support, name, list, item), arguments)
 end
 
 """

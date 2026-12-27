@@ -110,6 +110,14 @@ function get(options::NamedTuple, name::Symbol, default)::Any
     return default
 end
 
+# The part of a tuple with names, or the value of `make` when the tuple does not have the name.
+function get(make::Function, options::NamedTuple, name::Symbol)::Any
+    if haskey(options, name)
+        return getfield(options, name)
+    end
+    return make()
+end
+
 function first(table::Dict{K, V})::Pair{K, V} where {K, V}
     for pair in table
         return pair
@@ -201,6 +209,18 @@ function map(change::F, items::AbstractVector)::Vector where {F}
     return narrow_list(values)
 end
 
+function vcat(items::Vector{Pair{A,Any}}, others::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
+    return join_two_lists(items, others)
+end
+
+function vcat(items::Vector{Pair{A,B}}, others::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A, B}
+    return join_two_lists(items, others)
+end
+
+function vcat(items::Vector{Pair{A,Any}}, others::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A}
+    return join_two_lists(items, others)
+end
+
 function map(change::F, one::Tuple, other::Tuple, third::Tuple)::Tuple where {F}
     values = Any[]
     for place in 1:min(min(length(one), length(other)), length(third))
@@ -260,6 +280,22 @@ function foreach(action::F, items::Tuple)::Nothing where {F}
         action(items[place])
     end
     return nothing
+end
+
+# A set, or a value whose type has an own `iterate`.
+function foreach(action::F, items::T)::Nothing where {F, T}
+    for item in items
+        action(item)
+    end
+    return nothing
+end
+
+# The first value of a set, or of a value whose type has an own `iterate`.
+function first(items::T)::Any where {T}
+    for item in items
+        return item
+    end
+    throw(ArgumentError("collection must be non-empty"))
 end
 
 function first(items::ValueIterator{D})::Any where {D}
