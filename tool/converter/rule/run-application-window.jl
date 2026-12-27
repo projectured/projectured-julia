@@ -9,6 +9,7 @@ import ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON, 
 include(joinpath(@__DIR__, "ApplicationWindow.jl"))
 include(joinpath(@__DIR__, "ApplicationWindowTest.jl"))
 println("the number of the start: ", ApplicationWindow.compute_text_number(ApplicationWindow.run_application_start()))
+println("a new tab: ", ApplicationWindow.describe_chosen_documents())
 for name in ApplicationWindow.GESTURE_NAMES
     println("the number of the gesture ", name, ": ", ApplicationWindow.compute_text_number(ApplicationWindow.run_gesture(name)))
 end

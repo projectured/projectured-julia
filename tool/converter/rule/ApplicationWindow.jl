@@ -11,7 +11,7 @@ module ApplicationWindow
 using ProjecturedKernel.BackendModule: Backend, quit_backend!, wait_for_input
 using ProjecturedKernel.CellModule: AbstractCell, RecordedCellFaultException, set_cell_computation!
 using ProjecturedKernel.DocumentModule: Document
-using ProjecturedKernel.EditorModule: Editor, run_measured_frame!
+using ProjecturedKernel.EditorModule: Editor, run_editor!, run_measured_frame!
 using ProjecturedKernel.EventModule: Event
 using ProjecturedKernel.FaultModule: get_fault_records
 using ProjecturedKernel.OperationModule: evaluate_operation
@@ -25,7 +25,7 @@ using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsLine, Graphics
 using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
 using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure
 using ProjecturedPlatform.WidgetModule: make_insertion_choice
-using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources
+using ProjecturedSDL.SdlModule: SdlBackend, SdlWindowResources, _set_x11_cursor_path!, _set_x11_locale_directory!
 using SimpleDirectMediaLayer.LibSDL2
 using ProjecturedBook.BookModule: BookDocument
 using ProjecturedChart.ChartModule: Chart
@@ -95,6 +95,23 @@ function write_application_picture(arguments::Vector{String})
     write(arguments[1], bytes)
     println(width, " ", height)
     quit_backend!(backend)
+    return 0
+end
+
+"""
+The start of the program for a person. It opens the application window on the folder where the person starts it, with a tab for each file of `arguments`,
+and runs the loop of the editor until the person closes the window. After a fault, the window shows a mark in the place of the part and goes on.
+
+The window starts with the settings of a new editor and with an empty explorer. The assistant and the server are off.
+"""
+function run_projectured(arguments::Vector{String})
+    # The SDL package does this at its load in Julia. An executable of Giulia loads no package.
+    _set_x11_locale_directory!()
+    _set_x11_cursor_path!()
+    settings = make_application_settings(nothing; assistant = :none, mcp = false)
+    editor = _make_application_editor(arguments, settings; backend = SdlBackend(), root = pwd(), width = 1280, height = 800,
+        measure = FontFileMeasure(), appearance = Appearance(), llm = nothing)
+    run_editor!(editor)
     return 0
 end
 
@@ -327,16 +344,24 @@ function run_failing_part()
     return texts
 end
 
-"The number of the kinds of documents that a person can choose in a new tab. The function makes a document of each kind."
-function count_chosen_documents()
+"Make a document of each kind that a person can choose in a new tab. The result has the count of the documents and the names of the kinds that fail. The log of the server is one of them, because the window has no server."
+function describe_chosen_documents()
     editor = open_application_window(write_example_folder())
-    count = run_with_evaluation_editor(editor) do
-        choices = [make_insertion_choice(type) for type in compute_insertion_candidates(Document)]
-        documents = Any[make_insertion_document(choice.value) for choice in choices]
-        return length(documents)
+    text = run_with_evaluation_editor(editor) do
+        count, failed = 0, String[]
+        for type in compute_insertion_candidates(Document)
+            choice = make_insertion_choice(type)
+            try
+                make_insertion_document(choice.value)
+                count += 1
+            catch
+                push!(failed, choice.label)
+            end
+        end
+        return string(count, " documents, and these kinds fail: ", join(failed, ", "))
     end
     quit_backend!(editor.backend)
-    return count
+    return text
 end
 
 "The start of the program. It writes the texts of the window after its start, one on each line."

@@ -13,7 +13,7 @@ include(joinpath(@__DIR__, "HelpTable.jl"))
 include(joinpath(@__DIR__, "FloatRange.jl"))
 include(joinpath(@__DIR__, "LinePatterns.jl"))
 include(joinpath(@__DIR__, "DateTexts.jl"))
-include(joinpath(@__DIR__, "CellReads.jl"))
+include(joinpath(@__DIR__, "CellMethods.jl"))
 include(joinpath(@__DIR__, "ApplicationWindow.jl"))
 include(joinpath(@__DIR__, "ApplicationWindowTest.jl"))
 
@@ -24,16 +24,23 @@ Core.eval(ProjecturedPlatform.StyleModule, :(collect_tool_theme_types(type::Type
 # A function of the replacements that Julia does not have. It says whether a key of JSON needs no quotes in a path.
 Core.eval(ProjecturedJSON.JsonModule, Expr(:function, :is_plain_key))
 
+# A person can press what no gesture of the list has, and a window of X11 calls more than one without a screen. So each module that gives the window its
+# parts is whole: the kernel, the backend, and these modules of the platform.
+const WINDOW_MODULES = [ProjecturedKernel; ProjecturedSDL; ProjecturedJSON; [getfield(ProjecturedPlatform, name) for name in (:AppearanceModule, :ApplicationModule, :ClipboardModule,
+    :CollectionModule, :DomainModule, :DraggingModule, :DragTrackingModule, :ExplorerModule, :FileChangeModule, :FileFormatModule, :FileSystemModule, :FocusModule, :FrameStatisticsModule,
+    :GestureHelpModule, :GestureLogModule, :GestureTrackingModule, :GraphicsModule, :LayoutModule, :MessageLogModule, :NaturalModule, :NavigatorModule, :PaneModule, :PrimitiveModule,
+    :ProjectionAlgebraModule, :RosterModule, :ScreenModule, :SettingsModule, :StyleModule, :SyntaxModule, :TextModule, :TooltipModule, :TreeModule, :UndoModule, :WidgetModule)]]
+
 let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "ProjecturedJSON", "ProjecturedYAML", "ProjecturedXML", "ProjecturedMarkdown", "ProjecturedRST", "ProjecturedSQL", "ProjecturedBook",
         "ProjecturedMath", "ProjecturedGraph", "ProjecturedChart", "ProjecturedSequenceChart", "ProjecturedMermaid", "ProjecturedWorkflow", "ProjecturedFormula", "ProjecturedJulia", "ProjecturedResearch"]
     find_area(path) = (parts = splitpath(path); length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[1])
-    make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; FloatRanges; LinePatterns; DateTexts; CellReads; ApplicationWindow],
-        [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "FloatRange.jl", "LinePatterns.jl", "DateTexts.jl", "CellReads.jl", "ApplicationWindow.jl")]], find_area;
+    make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; FloatRanges; LinePatterns; DateTexts; CellMethods; ApplicationWindow],
+        [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "FloatRange.jl", "LinePatterns.jl", "DateTexts.jl", "CellMethods.jl", "ApplicationWindow.jl")]], find_area;
         branch = "application", method_lists = Dict("application window" => joinpath(@__DIR__, "ApplicationMethods.txt")), replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "FormatReplacements.gl"],
         # Each color of a theme reads its palette, and the start reads the one of Radix about 96,000 times.
         start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, name) for name in (:RADIX_PALETTE, :TAILWIND_PALETTE, :SOLARIZED_PALETTE, :OKLCH_PALETTE, :_IMAGE_SIZE_SOURCE)],
-        parts = Dict("application" => ProgramPart([:print_application_start, :print_gesture, :print_file_gesture, :write_application_picture, filter(name -> startswith(string(name), "test_"), Base.names(ApplicationWindowTest; all = true))...], Module[ApplicationWindowTest],
+        parts = Dict("application" => ProgramPart([:run_projectured, :print_application_start, :print_gesture, :print_file_gesture, :write_application_picture, filter(name -> startswith(string(name), "test_"), Base.names(ApplicationWindowTest; all = true))...], Module[ApplicationWindowTest],
             [joinpath(@__DIR__, "ApplicationWindowTest.jl")]; run_list = "application window", stops = true,
-            # Only Giulia calls the functions of these modules, so the run in Julia does not have them.
-            whole_modules = Module[HelpTable, FloatRanges, LinePatterns, DateTexts, CellReads, ProjecturedPlatform.FileChangeModule])))
+            # Only Giulia calls the functions of the first five modules, so the run in Julia does not have them.
+            whole_modules = [HelpTable; FloatRanges; LinePatterns; DateTexts; CellMethods; WINDOW_MODULES])))
 end

@@ -209,12 +209,9 @@ function set_theme!(appearance::Appearance, theme::Theme)
 end
 
 # replaces ProjecturedPlatform.SerializationModule.get_file_format(::File{F}) hash ee63dbc3be0ac6d9
-# As in `get_file_type`, the text names each format of the program.
-function get_file_format(file::File)::FileFormat
-    if file isa File{JsonFileFormat}
-        return JsonFileFormat()
-    end
-    return ImageFileFormat()
+# Giulia has no call of a type that only the run knows, so the program calls the constructor function of the converter.
+function get_file_format(::File{F})::FileFormat where {F}
+    return make_from_values(F, Any[])
 end
 
 # replaces ProjecturedPlatform.StyleModule.make_theme_values_field(::Type{K}, theme) hash 6b910e8482623b8b
@@ -420,7 +417,7 @@ function _rebuild(cut::_FileCut, node, path::Reference)::Any
 end
 
 # replaces ProjecturedPlatform.SerializationModule._cut_field(cut::_FileCut, name::Symbol, value, path::Reference) hash 32863ce55cffe447
-# TEMPORARY until Giulia has a call of a type that only the run knows. The text names the lists that a file of the window has, and it stops at each other one.
+# Giulia has no call of a type that only the run knows. `make_similar_list` takes the type of the elements from the list.
 function _cut_field(cut::_FileCut, name::Symbol, value, path::Reference)::Any
     if is_element_collection(value) || value isa AbstractVector
         items = Any[]
@@ -428,18 +425,10 @@ function _cut_field(cut::_FileCut, name::Symbol, value, path::Reference)::Any
             step = FieldReferenceStep(string(name))
             push!(items, _cut_copy(cut, element, extend_reference(path, step, ElementReferenceStep(index))))
         end
-        if !is_element_collection(value)
-            return items
-        end
         if value isa CellVector
-            element_type = find_declared_element_type(value)
-            if element_type === nothing
-                return CellVector(items)
-            elseif element_type === Document
-                return CellVector{Document}(items)
-            end
+            return make_similar_list(value, items)
         end
-        error(string("the program of Giulia has no copy of a list of the type ", typeof(value)))
+        return items
     elseif value isa Union{Document,NamedTuple,Tuple}
         return _cut_copy(cut, value, extend_reference(path, FieldReferenceStep(string(name))))
     end
@@ -765,19 +754,19 @@ function compute_insertion_candidates(root::Type; types = nothing)::Vector{Type}
     error(string("compute_insertion_candidates: the program has no list for ", root))
 end
 
-# replaces ProjecturedPlatform.ConversationModule._evaluate_form_code(set, editor, text, by_expression, expression, describe_value) hash 0000000000000000
+# replaces ProjecturedPlatform.ConversationModule._evaluate_form_code(set, editor, text, by_expression, expression, describe_value) hash 64e680a2d8ca0ec3
 # The program has no compiler for the code that a person writes. The result of a form says so.
 function _evaluate_form_code(set, editor, text, by_expression, expression, describe_value)
     return EvaluationResult("This part is not available yet: this program can not run code.", nothing, nothing)
 end
 
-# replaces ProjecturedPlatform.ConversationModule._release_evaluation_editor!(session::_EvaluatorSession) hash 0000000000000000
+# replaces ProjecturedPlatform.ConversationModule._release_evaluation_editor!(session::_EvaluatorSession) hash 986fbbd60dc90a68
 # No form runs its code, so the session has no namespace.
 function _release_evaluation_editor!(session::_EvaluatorSession)
     return nothing
 end
 
-# replaces ProjecturedPlatform.ConversationModule._ends_with_semicolon(code::AbstractString) hash 0000000000000000
+# replaces ProjecturedPlatform.ConversationModule._ends_with_semicolon(code::AbstractString) hash 9053f4cc3a326245
 # Giulia has no reader of the syntax of Julia. The result says only that no code runs, so a comment at the end does not count.
 function _ends_with_semicolon(code::AbstractString)
     return endswith(rstrip(code), ";")
@@ -801,4 +790,112 @@ end
 function wire_result!(formula::FormulaFormula, env::FormulaEnvironment)
     set_cell_computation!(getfield(formula, :current_value), (() -> FormulaError("This part is not available yet: this program can not compute formulas.")))
     return formula
+end
+
+# replaces ProjecturedPlatform.WidgetModule._push_icon_mark!(elements::Vector, badge, mark::WidgetIconMark, corner::Symbol, x::Int, y::Int, size::Int, color::StyleColor, background::StyleColor) hash 72cfae99e253f039
+# `Base.inferencebarrier` gives its argument. It only tells the compiler of Julia to forget the type.
+function _push_icon_mark!(elements::Vector, badge, mark::WidgetIconMark, corner::Symbol, x::Int, y::Int, size::Int, color::ACStyleColor{ImmutableCell{Float64},ImmutableCell{Float64},ImmutableCell{Float64},ImmutableCell{Float64},ImmutableCell{Nothing}}, background::ACStyleColor{ImmutableCell{Float64},ImmutableCell{Float64},ImmutableCell{Float64},ImmutableCell{Float64},ImmutableCell{Nothing}})
+    side = max(5, round(Int, (size * _ICON_MARK_SHARE)))
+    if (corner in (:top_left, :bottom_left))
+        center_x = x
+    else
+        center_x = (x + size)
+    end
+    if (corner in (:top_left, :top_right))
+        center_y = y
+    else
+        center_y = (y + size)
+    end
+    role = mark.role
+    if (role === nothing)
+        mark_color = color
+    else
+        mark_color = _get_role_text_color(badge, role, color)
+    end
+    content = mark.content
+    if (content isa Integer)
+        count = content
+        if (count > 99)
+            temporary_1 = "99+"
+        else
+            temporary_1 = string(count)
+        end
+        text = (temporary_1::String)
+        font = with_font_size(badge.label_text.font, max(8, round(Int, (size * _ICON_COUNT_SHARE))))
+        text_width, text_height = _text_size(badge.measure, font, text)
+        height = (text_height + 2)
+        width = max(height, (text_width + 4))
+        if (role in _BADGE_ROLES())
+            surface = getproperty(badge, Symbol(string(role, "_surface_color")))
+        else
+            surface = background
+        end
+        left, top = ((center_x - div(width, 2)), (center_y - div(height, 2)))
+        push!(elements, GraphicsRect(left, top, width, height; color = surface, radius = div(height, 2)))
+        _push_text!(elements, badge.measure, font, text, (left + div((width - text_width), 2)), (top + 1), mark_color)
+    elseif (content === :dot)
+        disc = max(4, round(Int, (side * 0.7)))
+        push!(elements, GraphicsRect((center_x - div((disc + 2), 2)), (center_y - div((disc + 2), 2)), (disc + 2), (disc + 2); color = background, radius = div((disc + 2), 2)))
+        push!(elements, GraphicsRect((center_x - div(disc, 2)), (center_y - div(disc, 2)), disc, disc; color = mark_color, radius = div(disc, 2)))
+    else
+        left, top = ((center_x - div(side, 2)), (center_y - div(side, 2)))
+        push!(elements, GraphicsRect((left - 1), (top - 1), (side + 2), (side + 2); color = background, radius = div((side + 2), 2)))
+        _push_icon!(elements, badge.measure, content, left, top, side, mark_color)
+    end
+    return nothing
+end
+
+# replaces ProjecturedPlatform.SerializationModule._find_domain_format(node) hash 4bf30ad68097cda4
+# `Base.inferencebarrier` gives its argument. It only tells the compiler of Julia to forget the type.
+function _find_domain_format(node)
+    for format in collect_file_formats()
+        domain = get_file_format_domain(format)
+        if (domain !== Document)
+            if (domain !== Never)
+                if (node isa domain)
+                    return format
+                end
+            end
+        end
+    end
+    return nothing
+end
+
+# replaces Base.show(io::IO, step::ProjectionReferenceStep) hash 8ce354482d289e1f
+# Giulia has no `show_default`. Without `:compact`, Julia also prints the modules and the type parameters of the step.
+function Base.show(io::IO, step::ProjectionReferenceStep)::Any
+    if !get(io, :compact, false)
+        print(io, "ProjectionReferenceStep(")
+        show(io, step.projection)
+        print(io, ", ")
+        show(io, step.output_path)
+        print(io, ")")
+        return nothing
+    end
+    inner = strip_reference_types(step.output_path)
+    if get(io, :introduced, false)
+        show(io, inner)
+        return nothing
+    end
+    print(io, "‹")
+    show(IOContext(io, (:introduced => true)), inner)
+    print(io, "›")
+    return nothing
+end
+
+# replaces ProjecturedPlatform.FileChangeModule._stop_unused_folder_watch!(store::FileChangeStore, folder::String) hash 4ea47ed7b96bfd56
+# Giulia has no `FolderMonitor`, so no watcher needs an end. A poll of a folder stops at its next look, because its folder has no watcher then.
+function _stop_unused_folder_watch!(store::FileChangeStore, folder::String)
+    for watch in store.files
+        if dirname(watch.path) == folder
+            return nothing
+        end
+    end
+    for watch in store.folders
+        if watch.path == folder
+            return nothing
+        end
+    end
+    pop!(store.watchers, folder, nothing)
+    return nothing
 end

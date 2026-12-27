@@ -1,6 +1,6 @@
 # ProjecturEd is an executable of Giulia
 
-> **Status (2026-12-27): the owner agreed to this way. Step 1 is done. Step 2 needs only its last proof, a complete trial without a correction by hand. Step 3 runs.** The words of the owner on 2026-12-27:
+> **Status (2026-12-27): the owner agreed to this way. Step 1 is done. Step 2 needs only its last proof, a complete trial without a correction by hand. Step 3 runs: six text formats are equal. A window for a quick test of the owner comes before step 4.** The words of the owner on 2026-12-27:
 >
 > - at 01:31: "Don't develop the json editor any further. Our goal from now on is the projectured binary executable porting."
 > - at 01:48: "yes to both", for this way with the lists that the converter writes, and for the start on a branch without a land
@@ -342,3 +342,41 @@ Three things stand beside the general converter. They stay apart, because each o
 | functions of the library: `sin`, `cos`, `pi`, `hypot`, `eps`, `floatmin`, `copyto!`, `splice!`, `empty`, `show_default`, `CapturedException` | 11 | the library of Giulia; replacements for the three of the sequence chart until then |
 | dates and `strftime`: chart, workflow, research | 9 | open; the library of Giulia has no dates |
 | other: `CellMatrix`, the terminal, the folder monitor, questions about modules | 8 | small replacements when a gesture reaches them |
+
+### The second complete trial, and the corrections in its open store
+
+2026-12-27, 11:00 to 11:30, converter 1f2d5aafa, Giulia f54642e4d. The conversion needed 418 s, and the answers came after 1,364 s, the store after 1,401 s and the tests after 1,763 s. 63 methods only stopped. Then the assistant corrected method after method in the open store, 6 to 13 s for each try, until 12:47. Each correction then went to its right place.
+
+| Work | Result against Julia, all with corrections by hand |
+|---|---|
+| start page | equal |
+| 28 gestures | 21 equal. "Gesture log" and "menu Gesture log" show the printed form of a command, and each language has its own. "Appearance", "menu Appearance", "name a buffer" and "run code" need the longer list of methods. "Frame times" needs the axes of the chart. |
+| files opened, typed, saved, undone, with a new tab | text, YAML, Markdown, RST, SQL and XML equal, 3,448 to 3,528 texts each |
+| math, Mermaid | stop in their readers; the converter 341daeb65 has the repairs |
+| book, chart, graph, workflow, research | did not run yet |
+
+**Where each correction went:**
+
+| Place | What |
+|---|---|
+| rules of the converter, from other sessions | points 35 to 43: a tuple with an open part, `x .+= …`, `isvalid`, the reader of `.pred` files. The branch took two merges for them (the reader, and 341daeb65), because no `main` had them. |
+| [DateTexts.jl](../../tool/converter/rule/DateTexts.jl) | dates and times as texts. 54,022 texts that are a time give the values of `Dates`, but for the hour 24, which this reader does not take. |
+| [CellMethods.jl](../../tool/converter/rule/CellMethods.jl) | a read of a cell that holds a named tuple, and a list of the same kind as another list |
+| [ApplicationReplacements.gl](../../tool/converter/rule/ApplicationReplacements.gl) and [FormatReplacements.gl](../../tool/converter/rule/FormatReplacements.gl) | one text for each method that Giulia can not take yet, with the reason |
+| source of the editor | one line of `XmlToSyntax.jl` names the type of its list |
+
+**A file of Julia code opens as plain text,** because the program has no parser of Julia.
+
+**A fault of the editor in Julia:** the kind "MCP log" in a new tab fails when the server is off ("The editor has no part of type …McpLog").
+
+**How much of the whole binary can run:** 29,502 of its 31,803 methods, 93 % (2026-12-27).
+
+### The window for a quick test of the owner
+
+The owner asked on 2026-12-27 at 12:44: "How far are we from me starting projectured?" and "For a quick test". So the third complete trial also makes the real window, before step 4. These are decisions of the assistant:
+
+- `run_projectured(paths)` of [ApplicationWindow.jl](../../tool/converter/rule/ApplicationWindow.jl) starts the window on the folder of the person. It reads no settings file and no content of the Explorer of an earlier window. The assistant and the server are off, as in decision 8.
+- The list of the methods is the union of two lists: the gestures of steps 2 and 3, and the methods of the window of the JSON editor.
+- Each module that gives the window its parts is whole (`WINDOW_MODULES`), because a person can press what no gesture has. The domains have only the methods of their gestures.
+- The folder uses the libraries and the fonts of the folder of the JSON editor. Step 4 makes its own tool for them.
+

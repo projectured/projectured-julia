@@ -98,7 +98,7 @@ end
                             open=TextString("</", p.delim),
                             close=TextString(">", p.delim))
 
-    SyntaxConcatenation([ tag_leaf, attrs_node, body_node, close_leaf ])
+    SyntaxConcatenation(SyntaxDocument[tag_leaf, attrs_node, body_node, close_leaf])
 end
 
 # ── XmlToSyntax (composite) ─────────────────────────────────────────────────
