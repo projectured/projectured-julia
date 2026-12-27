@@ -89,6 +89,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `NamedTuple{names}(values)`, where only the run knows the names or the count of the values | The same text. A Giulia before the third group of library functions refuses it. |
 | `Returns(value)` | The struct `Returns` of the support code, whose call gives the value. It takes no keywords, because a call of a value has none in Giulia. |
 | `a:b` and `a:step:b` as a value | The same text, when the library of Giulia has the type `UnitRange`. Else the converter refuses it. |
+| `0.1:0.05:1.0`, a range of `Float64` | The same text. The support functions have the range, `FractionRange`, because the library of Giulia has none. Its items, its ends, its step and its length are those of Julia when the three numbers are simple fractions. For other numbers, such as `0.0:Float64(pi):10.0`, the run stops with an error. |
 | `eachindex(items)` and `lastindex(items)`, as a call and as a method of the program | The same text, when the library of Giulia writes its own methods as `function Base.eachindex(…)`. The converter reads this from the library for each function of `Base`, and no table names it. |
 | `collect(items)`, where `items` is a tuple | A support function that gives the list the nearest type above the types of all values, as Julia does. One difference: for `(1 => 2, 1 => "a")`, Julia gives a `Vector{Pair{Int}}`, and Giulia gets a `Vector{Pair}`. |
 | `[Note(name, size), Envelope(size)]`, a list of calls that make two structs | `collect_shared((Note(name, size), Envelope(size)))`, which gives the list the nearest type above both structs. The inference of Julia says which struct a function makes. |
@@ -118,6 +119,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `hasmethod(f, Tuple{Val{kind}})`, where `kind` is a variable | `temporary_1 = Val(kind)`, and then `hasmethod(f, Tuple{typeof(temporary_1)})`. |
 | `hasmethod(f, Tuple{Type{typeof(value)}})` | `has_backend_output(typeof(value))`, an added function that the rules name for `f`. See [Questions for a method](#questions-for-a-method). |
 | `T(values...)`, where only the run knows the type `T` | `make_from_values(T, list)`. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
+| `F()`, where `F` is a type parameter | A test in the run: `make_from_values(F, Any[])` for a type of the rules, and `F()` for another type. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
 | the place of a macro call, which a macro gives to a check | `LineNumberNode(12, Symbol("source/File.jl"))`, a struct of the support functions. The path starts at the root folder of the program. |
 | `all(place -> is_good(place), 1:count)` | The closure gets the type of the numbers, as in `(place::Int) -> is_good(place)`. |
 | `fieldcount(T)` in a method `f(a::T, b::T) where {T}` | `fieldcount(typeof(a))`, when each use of `T` in the signature is the plain type of an argument. Then both are the same type in Julia. |
@@ -207,6 +209,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `all(a === b for (a, b) in zip(items, others))`, and `enumerate` or `zip` as an argument of another such function | A loop that fills a list with the pairs, and `all(rule, list)`. |
 | `f(box)`, when each method of `f` for this count of values has the same tuple type at this place | `f(box::Tuple{Int,Int})`. Giulia selects no method by the types in a tuple that only the run knows. A value of another type gives a `TypeError` in Giulia, and a `MethodError` in Julia. A constructor without an own method has the same rule. Julia converts such a value first, and Giulia does not. |
 | `f.(items)`, `a .- b` and `max.(0, a)` | `broadcast_values(f, items)`, a support function for one value or two values. Each of them is a tuple, a list, a `Ref` or a plain value. Another value ends the run with an `ArgumentError`. |
+| `String.(items)`, `string.(items)`, `repr.(items)` and `length.(items)` | `broadcast_to_type(String, part -> String(part), items)`. The function or the type says the type of each result, so the list for no items has a type too. Julia finds this type before the run, and it gives a `Vector{Any}` when it does not know the types of the items. |
 | `==(value)`, `!=(value)`, `<(value)` and `in(items)` as a function | `item -> item == fixed`, where `fixed` holds the value from the time of the call. |
 | `Tuple(items)` | `(items...,)` |
 | `eachindex(items)`, where `items` can be a tuple: an argument, a field or a variable whose type only the run knows, or the argument `items...` | `list_tuple_places(items)`, a support function. Giulia has `eachindex` only for a list. For another value, the converter waits for the message of Giulia. |
@@ -861,6 +864,23 @@ The rules name the function, the type and the count of the type parameters that 
 calls the function in the place of `base(arguments...)`. The converter writes the call itself for `T(values...)`, when Giulia says that
 only the run knows `T`. The report counts these methods in a row of their own, because the Julia program does not have them. When the
 last function gives `nothing` for a struct, the struct gets no method.
+
+A type parameter is a case of its own. Giulia takes `F()` for `where {F}` when it knows `F` before the run. In a method that the run selects,
+`F()` ends the run, and no message comes before. So the converter tests the type in the code:
+
+```
+function get_file_format(::File{F}) where {F}
+    if (F <: Union{Document,Event,Gesture,FileFormat})
+        temporary_1 = make_from_values(F, Any[])
+    else
+        temporary_1 = F()
+    end
+    return temporary_1
+end
+```
+
+When the limit of the type parameter is below the type in the rules, the code has only the call of `make_from_values`. When no type of
+the limit is there, as for `where {T <: Number}`, the code has only `T(value)`, and the run ends when only the run knows `T`.
 
 The type in the rules can be a union. For the editor it has the documents, the events and the gestures, because a wrapper
 moves an event with a call of its type: `typeof(event)(fields...)`.

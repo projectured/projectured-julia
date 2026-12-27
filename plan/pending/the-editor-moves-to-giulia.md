@@ -2545,6 +2545,46 @@ function was written and taken out again on 2026-12-27. When that branch is on `
 Without a form: `LOADABLE_STANDARD_LIBRARIES`, whose values are package names of `Base.PkgId`, and the constructor `_GuideSection` with a text of an
 abstract type.
 
+**The tests of these forms.** At 3ca63f215, the part `forms` of the sample passes in Giulia 046972585 with 69 of 69 test sets, and the short tests
+have no failure. The forms answer the first message of about 53 of the 177 methods. Giulia 046972585 frees about 9 more.
+
+**Four faults that only the run shows.** I compared the problems of the third platform run with the forms and the replacements on 2026-12-27:
+
+- [x] **A tuple with names at a place of an open list**, `appearance.themes[type] = (theme = theme, scaled = scaled)`. The form for a tuple did not know the message
+  for a tuple with names. This is `set_theme!`, which stopped 230 test sets. The replacement for it was only in the rules of the application.
+- [x] **The copy of a document asked for the fields of a type without its parameters.** Giulia gives no names of such fields in the run. The replacement
+  `copy_fields_by_kind` now counts the declared types of the document. 10 test sets stopped there.
+- [x] **`String.(values)` for an empty list** gave a `Vector{Nothing}`, and `BuildCommandTask` needs a `Vector{String}`. 9 test sets stopped there. The
+  function or the type now says the type of the list. Julia gives a `Vector{Any}` when it does not know the types of the values, so the types differ in this case.
+- [x] **The call of a type parameter**, `get_file_format(::File{F}) where {F} = F()`. Giulia takes `F()` only when it knows `F` before the run. 23 test sets
+  stopped there. The code now tests the type and calls `make_from_values`. This form also reaches `make_insertion_document` and
+  `insert_document_operation`, and the replacement of `get_file_format` in the rules of the application is not necessary. `_make_limit` calls a type
+  of a number, so it keeps its replacement.
+
+**Ranges of `Float64`.** Three groups of settings of the editor and the tests have a range such as `0.1:0.05:1.0`, and about 10 test sets stopped there. The
+library of Giulia has only ranges of `Int` and `Char`, and a range of `Float64` is not planned there now. So the support functions of the converter have the type
+`FractionRange` with the results of Julia.
+
+**What waits for the library or the language of Giulia**, by the first message of each method. The coordinator brings this list to the user:
+
+| Function or type | Methods | Place in the editor |
+|---|---:|---|
+| Dates: `DateTime`, `Date`, `UTM`, the periods, `Dates.format` | 5 | the time axis of a chart |
+| `nonmissingtype` | 2 | the filter text and the counts of a column |
+| `AbstractVector` as a value | 2 | an arranged projection. The rules of the editor have two replacements until Giulia has it. |
+| `range` with `length` | 1 | the samples of a function in a chart |
+| `first:last` of two `Int32` | 1 | the keys of SDL |
+| `atexit` | 1 | the end of the terminals |
+| `global_logger` | 1 | the message log |
+| `isprint` | 1 | a key in a reference |
+| `Base.Fix1` and `Base.Fix2` | 1 | a comparison in a filter |
+| `applicable` of a function value of the run | 1 | a button of a task |
+
+**One stop text has two cases.** The text is "a type parameter as a type, when its value is a tuple in the place of an open type". When the type
+parameter has the value `NamedTuple`, Giulia 046972585 passes it. This is the case of at least 208 of the 213 test sets of the third run. When a
+type parameter gets its value from a tuple in the run, as in `name => value` and `Some(value)`, the run still ends. Part 6.2b of the values of
+Giulia gives it. The converter has no form for it. The rules of the editor have replacements for single methods, and they go away with 6.2b.
+
 ### Four small forms on the branch `converter-small-forms`
 
 Each form has a sample in the tests of the converter, and Giulia 046972585 ran each sample. The count is the methods whose first message the

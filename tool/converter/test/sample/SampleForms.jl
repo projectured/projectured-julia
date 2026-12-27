@@ -1052,6 +1052,16 @@ end
 Blank() = Blank("blank", 1)
 make_new_record(type::Type) = type()
 
+"The type of its records is a type parameter. Only the run knows it when the file comes from a list."
+struct RecordFile{T}
+    name::String
+end
+make_file_record(::RecordFile{T}) where {T} = T()
+list_file_records(files) = Any[make_file_record(file) for file in files]
+make_sized_record(::Type{T}, text, size) where {T <: Record} = T(text, size)
+"No type of the limit is a record, so the call stays as it is."
+make_number(::Type{T}, value) where {T <: Number} = T(value)
+
 "A copy of a record. Its type is called with the values of its fields."
 function copy_record(record::Record)
     type = typeof(record)
@@ -1237,6 +1247,10 @@ make_free_path(folder::String) = tempname(folder; cleanup = false)
 "The names from `first` to `last` as one text."
 join_part(names::Vector{String}, first::Int, last::Int) = join(@view(names[first:last]), ' ')
 drop_up_to(items::Vector{String}, first) = items[(first + 1):end]
+"The limits of a number are a range of `Float64`, and only the run knows its type."
+list_limits() = Any[0.1:0.05:1.0, 1:5, nothing]
+describe_limits(limits) = limits isa AbstractRange ? string(first(limits), " to ", last(limits), " by ", step(limits)) : "no limits"
+list_axis_values() = collect(1.0:-0.25:0.0)
 function write_marked(io::IO, text::String)
     write(io, "<", text, ">")
     return nothing
@@ -1418,8 +1432,8 @@ Base.getindex(team::Team, place::Int) = team.members[place]
 find_members(team, wanted) = (findfirst(member -> member >= wanted, team), findlast(member -> member <= wanted, team), Any[wanted, team...])
 list_swaps(swaps; more = ()) = Pair{Any, Any}[swaps..., more...]
 make_first_team() = Team{Any}(Any[1, "near"])
-"A tuple of two arguments as the value and as the place of a list whose type only the run knows."
-put_corner!(table, key, a, b) = (table[key] = (a, b); table[(b, a)] = key; table)
+"A tuple of two arguments as the value and as the place of a list whose type only the run knows, and one with names."
+put_corner!(table, key, a, b) = (table[key] = (a, b); table[(b, a)] = key; table[:named] = (left = a, right = b); table)
 count_team_values(first, second, others...) = (first, second, length(others))
 "The parts of a list of the program as the arguments of a call, and those of a text, a tuple and a list."
 count_all_values(others) = count_team_values(make_first_team()..., others...)
@@ -1556,6 +1570,10 @@ list_kinds(items) = unique(item isa Int for item in items)
 subtract_sides(left::NTuple{2, Int}, right::NTuple{2, Int}) = max.(0, left .- right)
 has_sides(sides) = sides .> 0
 measure_texts(texts::Vector{String}) = length.(texts)
+
+"The names as texts. The list of no names has the type of the texts too."
+list_name_texts(names) = String.(names)
+has_text_list(names) = list_name_texts(names) isa Vector{String}
 
 # ── tuples whose parts have types that only the run knows ──
 
