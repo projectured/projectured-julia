@@ -1,6 +1,6 @@
 # ProjecturEd is an executable of Giulia
 
-> **Status (2026-12-27): the owner agreed to this way. Step 1 is done, and its new constants wait for the word of the owner.** The words of the owner on 2026-12-27:
+> **Status (2026-12-27): the owner agreed to this way. Step 1 is done, and step 2 is near its end.** The words of the owner on 2026-12-27:
 >
 > - at 01:31: "Don't develop the json editor any further. Our goal from now on is the projectured binary executable porting."
 > - at 01:48: "yes to both", for this way with the lists that the converter writes, and for the start on a branch without a land
@@ -49,7 +49,7 @@ The source of this list is the code of `source/platform/application`. No run mea
 2. **The size.** The JSON window has 7,725 definitions with its list of methods. Without the list it had 18,654, and the build stopped, because one question to the server of Giulia can use at most 4 GB. The application is larger.
 3. **The start makes the text for the assistant,** also when no assistant runs. The text comes from the docstrings of all modules.
 4. **The program starts itself again** to get a second thread for the window (`restart_with_window_threads!`). A program of Giulia has one thread, so this step goes away.
-5. **Constants that the start computes.** Three tables have the word of the owner: `_FONT_FACES`, `_FONT_FACE_PATHS` and `_FRAME_PART_MEASUREMENT_NAMES`. The start needs more.
+5. **Constants that the start computes.** Three tables have the word of the owner of 2026-12-26: `_FONT_FACES`, `_FONT_FACE_PATHS` and `_FRAME_PART_MEASUREMENT_NAMES`. The start needs five more, with the word of the owner of 2026-12-27 (decision 7).
 6. **Two calls into Julia itself:** `jl_set_task_tid` in the loop of the editor, and `jl_value_ptr` in the graph of the memory.
 7. **Files on disk:** `settings.toml`, `appearance.toml` and the content of the Explorer, which the program reads and writes; the folder `documentation` for the Help (4.1 MB); the fonts (14 MB).
 
@@ -65,6 +65,8 @@ The C libraries are the same 16 files as those of the JSON editor.
 | 4 | A method that Giulia does not take gets a body that stops. The error shows in the program, and the program goes on. | the owner, 2026-12-26, for the JSON editor; here a proposal of the assistant |
 | 5 | The program holds only the methods that a run in Julia used, as the JSON editor does. A call of another method shows the error of decision 4. This stays until the server of Giulia builds a program of this size. | proposal of the assistant |
 | 6 | The gestures of `warm_application` are the proof. The Julia build runs them already, so both languages run the same list. | proposal of the assistant |
+| 7 | The start computes `RADIX_PALETTE`, `TAILWIND_PALETTE`, `SOLARIZED_PALETTE`, `OKLCH_PALETTE` and `_IMAGE_SIZE_SOURCE` one time. This list is only a way until the branch `computed-constants` of Giulia is on its `main` and in the fixed commit of the converter. Another constant needs a new word of the owner. | the owner, 2026-12-27 |
+| 8 | The first program has no text and no names of functions for the assistant. | the owner, 2026-12-27 |
 
 **Rejected:**
 
@@ -76,7 +78,7 @@ The C libraries are the same 16 files as those of the JSON editor.
 
 The number of steps is fixed. Each step works on a branch. Each land needs a word of the owner.
 
-- [x] **Step 1: the measure, only in Julia.** Done on 2026-12-27; [section 9](#9-the-facts-of-step-1) has the facts. The new constants wait for the word of the owner. One run of `run_application` with one JSON file, the SDL window with its driver `dummy`, no assistant, no MCP and no settings file. A second run uses the gestures of `run_window_workload`.
+- [x] **Step 1: the measure, only in Julia.** Done on 2026-12-27; [section 9](#9-the-facts-of-step-1) has the facts. One run of `run_application` with one JSON file, the SDL window with its driver `dummy`, no assistant, no MCP and no settings file. A second run uses the gestures of `run_window_workload`.
   *Done when* this plan has: the number of the methods for each package, each place that needs a list of section 3, each constant that the start computes, and each program of the system that the start calls.
   *Stop:* the new constants go to the owner in one list, before step 2 uses them.
 - [ ] **Step 2: the window without a screen.** The converter writes the lists of decision 2. The application starts in Giulia with `WorkloadBackend`, which has no screen, and runs the gestures of `run_window_workload`.
@@ -182,7 +184,7 @@ Other places ask whether a function has a method for a value, such as `get_palet
 
 | Constant | Problem | What we do |
 |---|---|---|
-| `RADIX_PALETTE`, `TAILWIND_PALETTE`, `SOLARIZED_PALETTE`, `OKLCH_PALETTE` | one computation takes 64, 240, 83 and 87 µs in Julia, and each colour of a theme reads the palette of the appearance. The start reads `RADIX_PALETTE` 96,082 times until the window is quiet, which is 6 s of computation. The other three cost the same when a person selects them. All four together take 0.5 ms at the start. | the start computes them. **This needs the word of the owner.** |
+| `RADIX_PALETTE`, `TAILWIND_PALETTE`, `SOLARIZED_PALETTE`, `OKLCH_PALETTE` | one computation takes 64, 240, 83 and 87 µs in Julia, and each colour of a theme reads the palette of the appearance. The start reads `RADIX_PALETTE` 96,082 times until the window is quiet, which is 6 s of computation. The other three cost the same when a person selects them. All four together take 0.5 ms at the start. | the start computes them, with the word of the owner of 2026-12-27 |
 | `_FONT_FACES`, `_FONT_FACE_PATHS`, `_FRAME_PART_MEASUREMENT_NAMES` | each frame reads them often | the start computes them, with the word of the owner of 2026-12-26 |
 | `_NO_NODE`, `_NO_PART` | `gensym` gives another name each time, and the code compares with `===` | the two constants get a type of their own, as `_NOT_REACHED` in 12 files of the source. This changes two files of the Julia source, and no person sees it. |
 | `CODE_FORMATS`, `BINARY_OPERATORS`, `UNARY_OPERATORS`, `_NON_TYPING_KEYS`, `COMMAND_PALETTE_GESTURE`, `WINDOW_LAYER_MORE_KEY`, `WINDOW_LAYER_FEWER_KEY`, `_DRAFT_CARD_PRESS` | the value holds a set, a list or a function, so Julia can not prove that a second computation gives the same value | the rules of the program name the types `ImmutableSet`, `GesturePattern` and `GestureBinding` as types with a fixed content, as `ImmutableTable` |
@@ -216,11 +218,16 @@ No gesture depends on the speed of the computer. The driver of the workload wait
 - **One question is enough.** With the list of the methods, the program of the start has about 10,100 definitions, and Giulia takes them in one question below 4 GB. But the server of a store reaches 4 GB after about 24 questions about the whole program (fault 200 of Giulia). A new start of the server on the same store repairs it.
 - **How a stop is corrected.** One complete trial needs about 12 minutes and gives an open store. In the store, a changed method and one run of the start need 0.6 to 2 seconds. So each stop is corrected in the store first. Then each correction goes to its right place: a form of the converter, a replacement of the application, or the source of the editor.
 - **The number of the methods that only stop** went from 96 to 51, 46 and 17. The start calls none of the 17.
-- **`RADIX_PALETTE` needs about 1.6 seconds of a start,** because Giulia computes a constant again at each use. As a constant of the start it is computed one time. It waits for the word of the owner with the other palettes and with `_IMAGE_SIZE_SOURCE`.
+- **`RADIX_PALETTE` needs about 1.6 seconds of a start,** because Giulia computes a constant again at each use. As a constant of the start it is computed one time.
 - **The gestures are 27 tests** in [ApplicationWindowTest.jl](../../tool/converter/rule/ApplicationWindowTest.jl). Each number stands for the picture before the first step and after each step, because a gesture such as "open and close" has the first picture again at its end. Two runs in one process and a run in a second process gave the same numbers.
 - **All 27 gestures run in Giulia, and 25 are equal to Julia** (2026-12-27, in the open store, with the fault barriers on; no run records a fault). A gesture has 676 to 2,128 texts.
 - **One known difference: the printed name of a command in the gesture log.** Julia prints `ProjecturedPlatform.ShellModule.ReachPaneToolCommand(ProjecturedPlatform.SettingsModule.Settings, ProjecturedPlatform.ShellModule._find_tool_settings)`, and Giulia prints `ReachPaneToolCommand(Settings, _find_tool_settings)`. The text beside it moves with the width. So the two gestures of the gesture log accept one number of each language. The editor and Giulia do not change for it now.
 - **The clock of a gesture counts whole seconds.** The caret blinks one time in a second. With 0.05 seconds for a frame, its color depended on the count of the frames, and "edit a.json" differed only there. With one second for a frame, the caret has the same color in each picture.
+- **The complete trial of 2026-12-27, 08:50** (converter bd2be0881, Giulia 80c05cd08): 13,340 definitions, no failure, and 11 methods that only stop. Julia needs 40 seconds for the conversion and Giulia about 7 minutes for the answers. The start stopped at two forms, and the converter gets both: `File{F}(name, content)` when only the run knows `F`, and `push!(list, a => b)` for a list of pairs. With these two corrections in the store, the start is equal to Julia.
+- **All 27 gestures run in the store of this complete trial, and 25 are equal to Julia.** The other two have the known difference below. They needed two more corrections, and both belong to the converter: a local function with the name `value` got a question for a type, and `items...` did not take a `CellVector`. The fault barriers were off in this run.
+- **The first window as an executable is equal to Julia in all 1,024,000 pixels** (2026-12-27, 09:34, 1280 x 800). `write_application_picture` opens the window with SDL and its driver `offscreen`, runs ten frames and writes the pixels; Julia runs the same function with one thread. The program came from the store of the fifth complete trial with four corrections, which all belong to the converter.
+- **The Giulia of all numbers above is 80c05cd08.**
+- **A wrong type name gave no error.** `Event` in a replacement was the type of the library, so a pointer went to a button that was 140 pixels away. Only the comparison of the texts showed it.
 - **Small changes of the source** that do nothing in Julia (a decision of the assistant): a read of the width or the height of a canvas has no `[]` behind the number, and the keywords of `PrimitiveToText` and `PrimitiveToSyntax` have the default value `(;)` in place of `()`.
 
 ### What a complete conversion needs
@@ -260,11 +267,11 @@ Three things stand beside the general converter. They stay apart, because each o
 | [FileCut.jl](../../source/platform/serialization/FileCut.jl), [ObjectToSyntax.jl](../../source/platform/syntax/ObjectToSyntax.jl), [DocumentTreeToWidgetTree.jl](../../source/platform/tree/DocumentTreeToWidgetTree.jl), [JsonParser.jl](../../source/domain/json/JsonParser.jl), [ExplorerRowMenu.jl](../../source/platform/explorer/ExplorerRowMenu.jl), [TooltipNoteToLayout.jl](../../source/platform/natural/TooltipNoteToLayout.jl) | a dictionary, a list or a pair names its types | the types come from values that only the run knows. The change of `JsonParser.jl` goes away with the next commit of the converter. |
 | [FileSystemToWidget.jl](../../source/platform/filesystem/FileSystemToWidget.jl) | the default of `open_file` is `path -> OpenFileOperation(path)` | Giulia calls no type that only the run knows |
 
-**Open proposals.** They are on the branch, and each one waits for the word of the owner:
+**Small questions about the look,** which the owner answers later. Three texts name Julia, and the program is no Julia program:
 
-- the four palettes and `_IMAGE_SIZE_SOURCE` as constants of the start
-- no text for the assistant in the first program
-- the About page names the Julia of the conversion
+- the About page, which now names the Julia of the conversion
+- the status bar: "A tool call runs on the thread of the window and holds it. Start Julia with --threads=auto,2."
+- the gesture log, which prints the plain name of a command
 
 ### The forms that Giulia does not have yet
 
@@ -275,4 +282,9 @@ Three things stand beside the general converter. They stay apart, because each o
 | a tuple that only the run knows, as the value of `T{NamedTuple}(value)`, `a => b` or `Some(value)` | `Pair{Any,Any}(a, b)`, `Some{Any}(value)`, one function for the cells | 197 |
 | `x[]` of a number in a call that only the run knows | the source has no such read now | 198 |
 | `keys` of a tuple with names that has a part of the type `Any` | a replacement | 199 |
+| `Pair{Any,Any}[swaps...]` with an argument whose type only the run knows | a loop in the replacement of `_visit_groups_after`, until the converter has the form | |
+| `findfirst(test, list)` for a list of the program, such as `CellVector` | `collect(list)` in the replacement of `_make_kept_view_operation`, until the converter has the form | |
+| `find_type(x)(a, b)`, a call of a type that only the run knows, with fewer values than fields | a correction in the store, until the converter has the form | |
+| `list...` for a list of the program in a field, such as `group.themes...` | a correction in the store, until the converter has the form | |
+| a type as the default value of a keyword that is a function | the source has a closure | |
 | a type as a value, for the types of the files and for `ObjectToSyntax` | replacements | step 4.4 and 4.5 of the plan of Giulia about calls |

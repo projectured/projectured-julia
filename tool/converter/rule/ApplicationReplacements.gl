@@ -811,3 +811,15 @@ function _make_kept_view_operation(tree::PaneTree, swaps; subs = _NO_SUBSTITUTIO
         return CompoundOperation(operations)
     end
 end
+
+# replaces ProjecturedPlatform.ApplicationModule.make_editor_api() hash c75f0a81463b0991
+# The first program has no assistant, so it has no names of functions for one.
+function make_editor_api()
+    return ApiEntry[]
+end
+
+# replaces ProjecturedPlatform.ApplicationModule.make_application_system(; backend::Symbol = :anthropic, settings = AssistantIndexSettings()) hash e9ae8a71136d7ae3
+# The first program has no assistant, so it has no text for one. The text comes from the docstrings, which Giulia does not have.
+function make_application_system(; backend::Symbol = :anthropic, settings = nothing)::String
+    return ""
+end

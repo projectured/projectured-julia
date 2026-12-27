@@ -25,6 +25,8 @@ let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "Proj
     make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; FloatRanges; ApplicationWindow],
         [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "FloatRange.jl", "ApplicationWindow.jl")]], find_area;
         branch = "application", method_lists = Dict("application window" => joinpath(@__DIR__, "ApplicationMethods.txt")), replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "JsonReplacements.gl", "ApplicationReplacements.gl"],
+        # Each color of a theme reads its palette, and the start reads the one of Radix about 96,000 times.
+        start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, name) for name in (:RADIX_PALETTE, :TAILWIND_PALETTE, :SOLARIZED_PALETTE, :OKLCH_PALETTE, :_IMAGE_SIZE_SOURCE)],
         parts = Dict("application" => ProgramPart([:print_application_start, :print_gesture, :write_application_picture, filter(name -> startswith(string(name), "test_"), Base.names(ApplicationWindowTest; all = true))...], Module[ApplicationWindowTest],
             [joinpath(@__DIR__, "ApplicationWindowTest.jl")]; run_list = "application window", stops = true,
             # Only Giulia calls the functions of these modules, so the run in Julia does not have them.

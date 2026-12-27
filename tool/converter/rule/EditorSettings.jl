@@ -49,9 +49,10 @@ get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src",
 
 """
 The rules of a program with the modules `modules`, whose first files are `entries`. `replacements` names its files with replacements in
-this folder, and the other arguments are those of `ProgramRules` that only this program has.
+this folder, `start_constants` has the constants of the start that only this program has, and the other arguments are those of
+`ProgramRules` that only this program has.
 """
-function make_editor_rules(name::String, modules, entries, find_area; replacements::Vector{String}, options...)
+function make_editor_rules(name::String, modules, entries, find_area; replacements::Vector{String}, start_constants = Tuple{Module, Symbol}[], options...)
     add_editor_functions()
     documents, lists, bindings, styles = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule, ProjecturedKernel.GestureBindingModule, ProjecturedPlatform.StyleModule
     return ProgramRules(name, EDITOR_ROOT, modules, entries, find_area;
@@ -73,7 +74,7 @@ function make_editor_rules(name::String, modules, entries, find_area; replacemen
             ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels],
         # Each search for a font reads the first two lists, and one draw of the JSON example searches about 1,000 times. Each frame reads the names of its measures.
         start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, :_FONT_FACES), make_start_constant(ProjecturedPlatform.StyleModule, :_FONT_FACE_PATHS),
-            make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES)],
+            make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES), start_constants...],
         macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type],
         # It makes the compiled files of a package.
         build_macros = [Symbol("@compile_ahead")], options...)
