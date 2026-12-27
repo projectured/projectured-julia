@@ -772,10 +772,12 @@ function _format_research_day(text::AbstractString)
 end
 
 # replaces ProjecturedPlatform.PlotModule._get_smallest_window_span(lo::Real, hi::Real) hash 3b5abb9e5332cb99
-# Giulia has no `eps` and no `floatmin`. The distance to the next number is `eps` of a number that is not below `floatmin`.
+# Giulia has no `eps` and no `floatmin`. `eps` of a number that is not below `floatmin` is the power of two of the number, divided by 2^52.
 function _get_smallest_window_span(lo::Real, hi::Real)::Float64
     size = max(abs(Float64(lo)), abs(Float64(hi)), 2.2250738585072014e-308)
-    return 1e4 * (reinterpret(Float64, reinterpret(UInt64, size) + UInt64(1)) - size)
+    isfinite(size) || return NaN
+    power = reinterpret(Float64, reinterpret(UInt64, size) & 0x7ff0000000000000)
+    return 1e4 * (power * 2.220446049250313e-16)
 end
 
 # replaces ProjecturedPlatform.SerializationModule.get_file_format_extensions(::JuliaFileFormat) hash b8b5a31f535cebb3

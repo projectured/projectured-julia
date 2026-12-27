@@ -44,6 +44,9 @@ test_example_formula() = @test ApplicationWindow.compute_example_formula() in ("
 # One text of the file fails. The window shows a mark in its place and all other parts.
 test_failing_part() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_failing_part()) == 458724005
 
+# Each kind of document that a person can choose in a new tab.
+test_chosen_documents() = @test ApplicationWindow.describe_chosen_documents() == "248 documents, and these kinds fail: Mcp log"
+
 # One test for the file of each format. Its number also stands for the saved file.
 test_file_text() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_file_gesture("text")) == 733893005
 test_file_yaml() = @test ApplicationWindow.compute_text_number(ApplicationWindow.run_file_gesture("YAML")) == 83567653
