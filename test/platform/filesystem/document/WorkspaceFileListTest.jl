@@ -104,5 +104,11 @@ end
     end
 end
 
+@testset "without an editor, each call gives a list of its own" begin
+    list = get_session_workspace_file_list()
+    @test list isa WorkspaceFileList
+    @test get_session_workspace_file_list() !== list
+end
+
 end
 end # test_workspace_file_list
