@@ -137,7 +137,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | a call of a function that computes a type from types | The type itself, when Julia knows it for this method. The rules name these functions in `type_functions`. |
 | `get_note_type(Note)(name, 1)`, the call of a type that a function gives | The type gets a variable, and the call has the form for [a type that only the run knows](#call-a-type-that-only-the-run-knows). |
 | a field with the type `Type{<:Shape}` | A field with the type `Type`, because Giulia has no limit there. A wrong type gives no error at the constructor. |
-| a call of a function that reads the methods of a function, such as `list_method_names(get_sign_text)` | The list that Julia gives, without the types of a package that the program does not have. The rules name these functions in `list_functions`. A call with a variable stays as it is. |
+| a call of a function that reads the methods of a function, such as `list_method_names(get_sign_text)` | The list that Julia gives, without the types of a package that the program does not have. The rules name these functions in `list_functions`. [A part](#take-a-part-of-the-program) can have fewer values. A call with a variable stays as it is. |
 | `const COLOR = make_color(1)`, a constant with a computed value | A function without an argument, and the call `COLOR()` for each use. See [Constants with a computed value](#constants-with-a-computed-value). |
 | `Dict{K,V}(key => value, …)` | The variables for the keys and the values, an empty dictionary, and an assignment such as `dictionary[key] = value` for each pair. |
 | `Dict{K,V}(pairs...)` | `Dict{K,V}(pairs)`. Giulia does not find a type parameter of the method in a call with `...`. |
@@ -551,6 +551,12 @@ Some code names a type and makes no value of it. There are two cases:
 So a table with the types of all documents does not bring the code that makes each document into the part. The function of
 [ListConstructor.jl](../../tool/converter/source/ListConstructor.jl) makes a value of the type of another value, so its method for a type needs a value of this type in
 the part.
+
+The list of a function in `list_functions` can have values of many types, such as `Format[PlainFormat(), TableFormat()]` with each format that is
+loaded. Such a list alone gives no type a value, because the part would then have the code of each format. The list of a part has only the
+values whose types have a value there for another reason, and the list of the whole program has all of them. So the code of a part must make
+a value of each type that it expects in the list. In the small program [ListProgram.jl](../../tool/converter/test/sample/ListProgram.jl), the
+part `one type` has the list `Format[PlainFormat()]`.
 
 Giulia refuses a call of a function that has no method for the count of the values. So when each method for a call would stay out, the part takes them with a body that only stops.
 

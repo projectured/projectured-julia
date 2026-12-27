@@ -1,6 +1,6 @@
 # The program asks about itself
 
-> **Status (2026-12-27): the owner approved steps 2 and 4, and step 2 is in work on the branch `pred-reader`.** The owner ordered this list on 2026-12-27 at 09:28. Steps 1 and 3 belong to the approved step 3 of the plan of the executable. Section 8 has the questions and the answers. Step 5 has no approval yet.
+> **Status (2026-12-27): the owner approved steps 2 and 4, and step 2 is done.** The owner ordered this list on 2026-12-27 at 09:28. Steps 1 and 3 belong to the approved step 3 of the plan of the executable. Section 8 has the questions and the answers. Step 5 has no approval yet.
 
 ## 1. The question
 
@@ -174,11 +174,13 @@ It takes some texts that `Meta.parse` refuses:
 
 **The comparison** (2026-12-27, 26 s) has the 10 files of the repository, about 40,000 random calls, 40,000 broken ones, and all short numbers, strings, characters, operators and tagged texts of a small alphabet: no text has another value.
 
-**One fault of the code before goes away.** `(;)` is the empty mapping of names to values. The code before read it as the empty tuple `()`.
+**One fault of the code before goes away.** `(;)` is the empty mapping of names to values. The code before read it as the empty tuple `()`. The editor writes this form: a table of records with an empty record is saved as `RecordTable("Ledger", columns = ["number"], records = [(number = 1,), (;)])`, and `main` reads the second record as `()`.
+
+**The time of one parse** is 2.4 to 4.1 times shorter than with `Meta.parse`: 5.9 to 43.7 µs for the five files of the workload, which have 400 to 1,807 bytes. This is the text to the tree only, without the check of the shape that the code before also needed.
 
 **The canonical text of a marker** has the positions first and then the keywords. The code before kept the order of the text.
 
-**The parser of Giulia on the five files of the workload** (Giulia of 2026-12-27, for the later step of the macros): it refuses four of them because of `[]`, and it reads all five when `[]` is `Any[]`. It also refuses `:end`, `:+`, `0x05`, `"\e"`, `"\0"`, a text with a tag and a number that is too large. It reads `Dates.Date(…)`, tuples with and without names, characters and text that is not ASCII.
+**The parser of Giulia on the five files of the workload** (Giulia of 2026-12-27, for the later step of the macros): it refuses four of them because of `[]`, and it takes all five when `[]` is `Any[]`. It also refuses `:end`, `:+`, `0x05`, `"\e"`, `"\0"`, a text with a tag and a number that is too large. It takes `Dates.Date(…)`, tuples with and without names, characters and text that is not ASCII. This check does not compare the values.
 
 ### Formulas
 
@@ -190,8 +192,9 @@ The number of steps is fixed. Steps 1 to 3 belong to step 3 of the plan of the e
 The sessions agreed on 2026-12-27 who does what: "WORKING: Giulia converter 2" takes the table of the names of step 1 and step 3, "WORKING: Giulia projectured" takes the lists for each domain of step 1 and step 4, and "WORKING: Giulia cells test" takes step 2. 
 - [ ] **Step 1: the tables.** The names of group 3 with the answers of `get_pred_type`, and the list of group 2 for the root of each domain. Work in the converter, on `whole-executable`.
   *Done when* each name and each root gives in Giulia the answer of Julia, compared one by one.
-- [ ] **Step 2: the reader of a `.pred` file,** in the source of the editor.
+- [x] **Step 2: the reader of a `.pred` file,** in the source of the editor.
   *Done when* the proof of section 4 has no difference, and the suite of the platform passes.
+  *Done on 2026-12-27.* The suite of the platform has 311 parts with 242,005 passes, no `Fail` and no `Error`. Five parts of the package above it, which open and save files with markers in each format, have 673 passes, no `Fail` and no `Error`.
 - [ ] **Step 3: `make_from_names`,** written by the converter.
   *Done when* the five `.pred` files of the workload load and save in Giulia with the text of Julia.
 - [ ] **Step 4: the messages.** The memory page, a formula and code that a person runs show a text that says what is missing. No gesture ends in a fault.
@@ -220,7 +223,7 @@ The sessions agreed on 2026-12-27 who does what: "WORKING: Giulia converter 2" t
 
 ## 9. The places
 
-The count is from 2026-12-27 with Giulia 80c05cd08: `/var/tmp/error-causes/third/methods-stopped.tsv`. S and G stand behind a method that runs at the start or in the gestures.
+The count is from 2026-12-27 with Giulia 80c05cd08, from the list of the methods of the binary that the converter can not take. S and G stand behind a method that runs at the start or in the gestures.
 
 | Group | Places |
 |--:|---|

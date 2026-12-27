@@ -291,6 +291,14 @@ function find_package(reader::DefinitionReader, name::Symbol)
     return holder
 end
 
+"Whether the file `path` has an `include` with the plain text of a path to a file in `folder`."
+function includes_file_of(path::String, folder::String)
+    is_inside(file) = startswith(normpath(joinpath(dirname(path), file)), joinpath(normpath(folder), ""))
+    has_include(x) = get_head(x) === :call && length(x.args) == 2 && x.args[1] === :include && x.args[2] isa String ? is_inside(x.args[2]) :
+        x isa Expr && any(has_include, x.args)
+    return has_include(Meta.parseall(read(path, String)))
+end
+
 "The value of the path of an `include`. The path can use `@__DIR__` and the constants of the module."
 function compute_static_path(owner::Module, path::String, expression)
     expression isa String && return expression
