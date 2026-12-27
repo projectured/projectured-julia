@@ -1027,6 +1027,36 @@ end
 get_note_type(::Type{<:Record}) = Note
 make_first_note(name) = get_note_type(Note)(name, 1)
 
+"The constructor that Julia makes converts a list of another type."
+struct MarkTable
+    title::String
+    marks::Vector{Pair{Symbol, Any}}
+end
+make_mark_table(marks) = MarkTable("marks", marks)
+
+join_mark_lists(lists) = vcat(lists...)
+
+"The rest of the values is a tuple."
+function sum_item_places(items...)
+    sum = 0
+    for place in eachindex(items)
+        sum += place
+    end
+    return sum, collect(eachindex(items))
+end
+
+"The other keywords have no name."
+get_mark_size(name; size = length(name), _...) = size
+
+"The computation of the constant makes a new function each time, with the same code."
+struct MarkFilter
+    accepts::Function
+end
+MarkFilter(; accepts = Returns(true)) = MarkFilter(accepts)
+const SHOWN_MARKS = MarkFilter(; accepts = (name, value) -> name !== :hidden && value !== nothing)
+count_shown_marks(table::MarkTable) = count(((name, value),) -> SHOWN_MARKS.accepts(name, value), table.marks)
+is_run_name(name) = name === RUN_NAME
+
 function change_record(record::Record, change)
     type = typeof(record)
     return type((change(getfield(record, name)) for name in fieldnames(type))...)

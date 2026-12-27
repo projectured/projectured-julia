@@ -645,7 +645,7 @@ end
 function write_iterated!(c::Conversion, x)
     is_range = get_head(x) === :call && is_colon(c, x.args[1]) && length(x.args) in (3, 4)
     is_places = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eachindex)
-    is_places && return string("eachindex(", write_value!(c, x.args[2]), ")")
+    is_places && return string(:tuple_places in c.forms && has_support(c, "list_tuple_places") ? "list_tuple_places(" : "eachindex(", write_value!(c, x.args[2]), ")")
     # The loop reads a copy, so a loop that changes its list would see the old values. Giulia has no other form.
     is_backwards = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], Iterators.reverse)
     is_backwards && return write_value!(c, Expr(:call, GlobalRef(Base, :reverse), x.args[2]))

@@ -73,7 +73,7 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
         end
         isempty(waiting) || continue
         for index in find_methods_of_calls(definitions, by_thing, part)
-            stopping = write_stopping_method(program, index, "no code of the part makes a value for ")
+            stopping = write_stopping_method(program, index, :unmade)
             stopping === nothing || (own_methods[index] = definitions[index]; definitions[index] = stopping)
             push!(part, index); push!(waiting, index)
         end

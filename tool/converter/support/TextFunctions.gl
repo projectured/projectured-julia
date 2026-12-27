@@ -39,10 +39,10 @@ end
 
 function chomp(text::AbstractString)::String
     count = ncodeunits(text)
-    if count == 0 || codeunit(text, count) != 0x0a
+    if count == 0 || codeunit(text, count) != UInt8(10)
         return string(text)
     end
-    if count > 1 && codeunit(text, count - 1) == 0x0d
+    if count > 1 && codeunit(text, count - 1) == UInt8(13)
         count = count - 1
     end
     if count == 1
