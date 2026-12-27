@@ -1008,7 +1008,7 @@ function save_appearance!(appearance::Appearance, path::AbstractString = get_app
                 table[String(field)] = value
             end
         end
-        data[string(nameof(T))] = table
+        data[string(get_name_of(T))] = table
     end
     for (name, table) in appearance.saved_themes
         if !haskey(data, name)
@@ -1061,7 +1061,7 @@ function load_appearance!(appearance::Appearance, path::AbstractString = get_app
     end
     held = Dict{String,Any}()
     for (T, entry) in appearance.themes
-        held[string(nameof(T))] = entry.theme
+        held[string(get_name_of(T))] = entry.theme
     end
     empty!(appearance.saved_themes)
     for (name, table) in data
