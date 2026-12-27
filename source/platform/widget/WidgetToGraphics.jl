@@ -8928,7 +8928,7 @@ function _make_change_time_cell(get_value::Function, clock, is_change::Function 
         if seen !== nothing && clock !== nothing && is_change(something(seen), value)
             at[] = get_clock_time(clock)
         end
-        previous[] = Some(value)
+        previous[] = Some{Any}(value)
         (value, at[])
     end)
 end

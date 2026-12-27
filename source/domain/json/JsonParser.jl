@@ -143,7 +143,7 @@ function _object!(p)
         key = _string!(p)
         _skipws!(p)
         _expect!(p, ':')
-        push!(pairs, key => _value!(p))
+        push!(pairs, Pair{String,JsonDocument}(key, _value!(p)))
         _skipws!(p)
         c = _next!(p)
         c == ',' && continue

@@ -363,7 +363,7 @@ _collect_group_themes(group::ThemeGroup) =
 # controls: the card makes them when it first opens, and keeps them while it closes
 # and opens again in this print. `controls` makes the controls of the view and
 # holds its widget theme.
-function _make_theme_card(controls, group::ThemeGroup, theme)
+function _make_theme_card(controls::_ViewControls, group::ThemeGroup, theme)
     T = get_theme_type(theme)
     name = string(nameof(T))
     body = Cell(nothing)
