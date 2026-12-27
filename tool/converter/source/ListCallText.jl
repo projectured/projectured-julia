@@ -119,15 +119,15 @@ function write_first_of_rule!(c::Conversion, x::Expr)
     return c.locals[value]
 end
 
-"The text of `parse(Int, text; base = 16)` or `tryparse` with a support function, or `nothing` for another call."
+"The text of `parse(Int, text; base = 16)` or `tryparse` with a support function, or `nothing` for another call. The type can be the value of a variable."
 function write_based_number!(c::Conversion, value, arguments)
     value in (parse, tryparse) && length(arguments) == 3 && has_support(c, "parse_in_base") || return nothing
     place = findfirst(argument -> get_head(argument) in (:parameters, :kw), arguments)
     word = place === nothing ? nothing : get_head(arguments[place]) === :kw ? arguments[place] : length(arguments[place].args) == 1 ? arguments[place].args[1] : nothing
     base = word === :base ? word : get_head(word) === :kw && word.args[1] === :base ? word.args[2] : nothing
     others = deleteat!(copy(arguments), something(place, 1))
-    base !== nothing && is_type_name(c, others[1]) && get_head(others[2]) !== :... || return nothing
-    return write_value!(c, Expr(:support, value === parse ? "parse_in_base" : "tryparse_in_base", others..., base))
+    base !== nothing && get_head(others[2]) !== :... && (is_type_name(c, others[1]) || others[1] isa Symbol) || return nothing
+    return write_value!(c, Expr(:support, string(nameof(value), is_type_name(c, others[1]) ? "_in_base" : "_in_open_base"), others..., base))
 end
 
 """

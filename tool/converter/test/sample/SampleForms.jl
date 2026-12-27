@@ -956,6 +956,10 @@ write_wide_sides(sides) = write_sides(; (name => getproperty(sides, name) + 1 fo
 write_sides(; left, right, middle) = string(left, " ", middle, " ", right)
 drop_middle(sides) = Base.structdiff(sides, (middle = 0,))
 read_shade(text) = (parse(Int, text; base = 16), tryparse(UInt8, text; base = 16), length(text, 2, 3), Base.isidentifier(text))
+function read_sized_shade(digits::String)
+    type = length(digits) <= 2 ? UInt8 : length(digits) <= 4 ? UInt16 : UInt64
+    return parse(type, digits; base = 16)
+end
 list_first_words(texts, count) = [word for word in Iterators.take(Iterators.flatten(map(Base.shell_split, texts)), count)]
 
 "The names and the sizes of a list of pairs."
@@ -2096,7 +2100,7 @@ const SIZE_PATTERN = r"^(\d+)x(\d+)([a-z]*)$"i
 function read_page_size(text::AbstractString)
     found = match(SIZE_PATTERN, text)
     found === nothing && return nothing
-    return (parse(Int, found[1]), tryparse(Int, found[2]), string(found[3]))
+    return (parse(Int, found[1]), tryparse(Int, found[2]), String(found[3]))
 end
 function list_word_pair(text::AbstractString)
     found = match(r"(\w+)(?: (\w+))?", text)

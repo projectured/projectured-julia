@@ -2444,3 +2444,36 @@ The count works around the fault with a new start of the server on the same stor
 - **The calls of a method without a text, and those of the tests, come from the names that the converter finds.** Giulia did not check the tests.
 - **A test counts as free when its functions can run.** The count leaves out 16 constants and variables that the converter sets at the start of each test. One of them, `_FRAME_PART_MEASUREMENT_NAMES`, has cause 9. It stops each converted test until it gets another form.
 - Four causes of this section are groups of small functions. Their counts belong to the group, and not to one function.
+
+## 27. The converter asks a newer Giulia
+
+`main` of Giulia has many functions that the editor waited for: the regular expressions, the commands of the system, the variables of the
+environment, `take`, `drop`, `partition`, `strftime`, `deepcopy` and the functions for angles. It also has the methods of an abstract type and the
+repair of fault 197, which stopped 213 test sets of the platform. So the converter moves from Giulia 80c05cd08 to this one before the next
+count of the platform. The coordinator agreed to this order on 2026-12-27.
+
+- [x] **The support functions that the library has now go away by themselves.** With 804b17cf3, 29 of 266 disappear, because the converter reads
+  the library. All others fit beside it.
+- [x] **Fault 235 of Giulia.** With the new library, each text with `items[place] = value` for a list of an open type was refused, because the
+  write into a view had no written result type. The smallest text went to the session of the library, which repaired it.
+- [x] **A regular expression** is a call of `Regex` with its text and its letters. A constant with one is a function without arguments.
+- [x] **A group that a regular expression found** becomes `String(found[1])` where `parse`, `tryparse` or a list of texts takes it. For a group
+  that is `nothing`, both languages throw a `MethodError`.
+- [x] **Functions that a program calls with the name of their module**, such as `Iterators.drop` and `Libc.strftime`, are functions of the library.
+- [x] **`parse(type, text; base = 16)` with the type in a variable** is a support function for six types of whole numbers. The reader of the
+  `.pred` files uses it. The support function for `UInt64` now also reads the numbers above `typemax(Int)`, as Julia does.
+- [ ] **`replace`, `split`, `findfirst` and the other functions with a pattern, and `SubstitutionString`.** They were not on `main` of Giulia on
+  2026-12-27 at 17:00. The converter writes them already, so it needs only a test when they are there.
+- [ ] **A found group in a text**, such as `string(found[1])`, an interpolation, and `join(found.captures, ",")`. Giulia refuses these calls until
+  the repair of its fault 234 is on `main`. A method of the editor with such a call gets a body that only stops until then.
+- [ ] The complete tests of the converter with the newer Giulia.
+- [ ] The support functions for tuples, such as `is_before`, go away where a test shows that Giulia does not need them any more.
+- [ ] The count of the platform tests with the newer Giulia.
+
+### The size of a part with a table of names
+
+A table of names gives each name that a `.pred` file can use its type. With the first form of the table, the part `key press` had 33,503
+definitions in place of 6,901. The cause was a row such as `XmlFile => File{XmlFileFormat}`. The part has a value of `File`, so the row stayed,
+and it gave the XML format a value too. Then the code of this format came into the part, with its own types. Now a row stays only when each
+type in its braces has a value in the part, and so does a value in the list of all file formats. The part has 6,972 definitions, counted with
+b8b033388 on 2026-12-27. 170 of the 796 types and functions of the tables stay in it.
