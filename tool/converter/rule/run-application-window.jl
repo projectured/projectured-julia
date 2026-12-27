@@ -3,7 +3,7 @@
 
 using Logging
 Logging.disable_logging(Logging.Error)      # the edits of the window write to the log
-import ProjecturedKernel, ProjecturedPlatform, ProjecturedJSON
+import ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON
 
 include(joinpath(@__DIR__, "ApplicationWindow.jl"))
 include(joinpath(@__DIR__, "ApplicationWindowTest.jl"))

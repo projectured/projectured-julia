@@ -1,0 +1,740 @@
+# The replacements of the parts of the editor that only the application window uses. documentation/guide/converter-guide.md says how to write one.
+
+# replaces ProjecturedPlatform.MessageLogModule.install_message_log_capture!(store::MessageLogStore) hash 31530304778f2165
+# A program of Giulia has no logger, and the converter leaves out the lines of the log. So there is no logger to put a capture around.
+function install_message_log_capture!(store::MessageLogStore)::Nothing
+    return nothing
+end
+
+# replaces ProjecturedPlatform.FileChangeModule._start_folder_watch!(store::FileChangeStore, folder::String) hash e9d6f3a66d2b67a1
+# Giulia has no `FolderMonitor`. So the editor looks at the times of the files, as it does in Julia on a system that gives no notification.
+function _start_folder_watch!(store::FileChangeStore, folder::String)::Nothing
+    store.watchers[folder] = :poll
+    errormonitor(@async _poll_folder(store, folder))
+    return nothing
+end
+
+# replaces ProjecturedPlatform.HelpModule._get_package_version() hash 0abded630d06f3eb
+# Giulia has no packages. The version is the one that Julia gives when the program is written.
+function _get_package_version()::String
+    return PACKAGE_VERSION
+end
+
+# replaces ProjecturedPlatform.HelpModule._get_language_text() hash d342bbe18505d9bb
+# PROPOSAL: the About page names the Julia of the conversion, because the texts of both programs are then equal. The user decides what it says.
+function _get_language_text()::String
+    return LANGUAGE_TEXT
+end
+
+# replaces ProjecturedPlatform.HelpModule.update_help_groups!(list::_HelpList) hash f2a950b53a79d619
+# Giulia has no list of its types. `HelpTable.jl` has the tree of the types that Julia gives, and the types of a program do not change.
+function update_help_groups!(list::Union{DocumentTypeList,ProjectionList})::Any
+    if list isa DocumentTypeList
+        _write_help_children!(list, make_help_groups(DOCUMENT_TEXT))
+    else
+        _write_help_children!(list, make_help_groups(PROJECTION_TEXT))
+    end
+    return list
+end
+
+# replaces ProjecturedPlatform.DomainModule.acquire_document!(editor, list::_HelpList) hash c00a35b5eb082da8
+# Giulia has no counter of its methods. The types of a program do not change, so the list needs one build.
+function acquire_document!(editor, list::Union{DocumentTypeList,ProjectionList})
+    if isempty(list.children)
+        update_help_groups!(list)
+    end
+    return nothing
+end
+
+# replaces ProjecturedPlatform.HelpModule._is_projection_entry(entry::HelpEntry) hash d94a8c41c7afb012
+# An entry of `HelpTable.jl` holds what the help says about its type, and not the type.
+function _is_projection_entry(entry::HelpEntry)::Bool
+    type = entry.type
+    return type isa HelpType && type.is_projection
+end
+
+# replaces ProjecturedPlatform.HelpModule._is_document_entry(entry::HelpEntry) hash 5737d87837b5ae69
+# An entry of `HelpTable.jl` holds what the help says about its type, and not the type.
+function _is_document_entry(entry::HelpEntry)::Bool
+    type = entry.type
+    return type isa HelpType && !type.is_projection
+end
+
+# replaces ProjecturedPlatform.HelpModule._get_help_module_path(entry::HelpEntry) hash 8692fa058d1eab28
+# An entry of `HelpTable.jl` holds what the help says about its type, and not the type.
+function _get_help_module_path(entry::HelpEntry)::String
+    type = entry.type
+    if type isa HelpType
+        return type.module_path
+    end
+    return ""
+end
+
+# replaces ProjecturedKernel.ToolModule._find_docstring_texts(T::Type) hash 61685247eac760c3
+# Giulia has no docstrings. `HelpTable.jl` has those of each type.
+function _find_docstring_texts(T::Type)::Vector{String}
+    return find_type_docstrings(string(nameof(T)))
+end
+
+# replaces ProjecturedKernel.ToolModule.collect_field_docstrings(T::Type) hash bd560f3650ff45b9
+# Giulia has no docstrings. `HelpTable.jl` has those of the fields of each type.
+function collect_field_docstrings(T::Type)::Dict{Symbol,String}
+    return find_field_docstrings(string(nameof(T)))
+end
+
+# replaces ProjecturedPlatform.TreeModule._format_node_line(document) hash 7b673c057a557aa3
+# Giulia has no `Regex`. A run of spaces that has the end of a line becomes one space, and each other run stays.
+function _format_node_line(document)::String
+    line = ""
+    spaces = ""
+    has_line_end = false
+    for character in String(format_tree_node_label(document))
+        is_line_end = character in ('\n', '\x0b', '\x0c', '\r') || character == '\u85' || character == '\u2028' || character == '\u2029'
+        if is_line_end || isspace(character)
+            spaces = string(spaces, character)
+            has_line_end = has_line_end || is_line_end
+        else
+            if has_line_end
+                spaces = " "
+            end
+            line = string(line, spaces, character)
+            spaces = ""
+            has_line_end = false
+        end
+    end
+    if has_line_end
+        spaces = " "
+    end
+    return string(line, spaces)
+end
+
+# replaces ProjecturedPlatform.StyleModule.convert_text_to_style_color(text::AbstractString) hash 2a97d3df939a5612
+# Giulia has no `Regex`, and its `parse` takes no base. As in Julia, one end of a line after the digits is allowed.
+function convert_text_to_style_color(text::AbstractString)
+    digits = String(text)
+    if endswith(digits, "\n")
+        digits = String(chop(digits))
+    end
+    if !startswith(digits, "#") || !(ncodeunits(digits) == 7 || ncodeunits(digits) == 9)
+        return nothing
+    end
+    parts = Int[]
+    for place in 2:ncodeunits(digits)
+        code = Int(codeunit(digits, place))
+        digit = 0
+        if 48 <= code && code <= 57
+            digit = code - 48
+        elseif 65 <= code && code <= 70
+            digit = code - 55
+        elseif 97 <= code && code <= 102
+            digit = code - 87
+        else
+            return nothing
+        end
+        if iseven(place)
+            push!(parts, 16 * digit)
+        else
+            parts[end] = parts[end] + digit
+        end
+    end
+    if length(parts) == 3
+        push!(parts, 255)
+    end
+    return ACStyleColor(parts[1] / 255, parts[2] / 255, parts[3] / 255, parts[4] / 255)
+end
+
+# replaces ProjecturedPlatform.FileChangeModule.close_file_change_store!(store::FileChangeStore) hash a2708ccbe37f70d3
+# Giulia has no `FolderMonitor`, so no watcher waits for the system. A poll of a folder stops at its next look, because its folder has no watcher then.
+function close_file_change_store!(store::FileChangeStore)::FileChangeStore
+    lock(store.lock)
+    try
+        empty!(store.watchers)
+        empty!(store.files)
+        empty!(store.changed)
+        empty!(store.folders)
+        empty!(store.changed_folders)
+        empty!(store.wakes)
+    finally
+        unlock(store.lock)
+    end
+    return store
+end
+
+# replaces ProjecturedPlatform.SerializationModule._find_extension_format(extension::AbstractString) hash 24f381a5fe074d51
+# Giulia has no `parentmodule`, so the message of the error names the formats without their modules.
+function _find_extension_format(extension::AbstractString)
+    found = FileFormat[]
+    for format in collect_file_formats()
+        for known in get_file_format_extensions(format)
+            if lowercase(known) == extension
+                push!(found, format)
+                break
+            end
+        end
+    end
+    if isempty(found)
+        return nothing
+    end
+    if length(found) > 1
+        names = String[]
+        for format in found
+            push!(names, string(nameof(typeof(format))))
+        end
+        error(string("the extension ", repr(extension), " is declared by more than one file format: ", join(names, " and "), ", so a file can not say which one it means"))
+    end
+    return found[1]
+end
+
+# replaces ProjecturedPlatform.StyleModule.get_theme_place(T::Type) hash 2bc2a7fa28b6ed45
+# Giulia has no `parentmodule`. Julia gives the list of the themes of the platform.
+function get_theme_place(T::Type)::Tuple{Symbol,Int}
+    if T in TYPE_NAMES(collect_tool_theme_types, ProjecturedPlatform.StyleModule.Theme)
+        return (:tools, 0)
+    end
+    return (:documents, 0)
+end
+
+# replaces ProjecturedPlatform.StyleModule.set_theme!(appearance::Appearance, theme::Theme) hash 2416400a77968e6b
+# Giulia writes into a dictionary with an open type only when the code names its type.
+function set_theme!(appearance::Appearance, theme::Theme)
+    saved = pop!(appearance.saved_themes, string(nameof(get_theme_type(theme))), nothing)
+    if saved !== nothing
+        _write_saved_theme!(theme, saved)
+    end
+    scaled = make_scaled_theme(theme, appearance)
+    themes = appearance.themes::Dict{Type,Any}
+    themes[get_theme_type(theme)] = (theme = theme, scaled = scaled)
+    _put_theme_into_group!(appearance, theme)
+    return scaled
+end
+
+# replaces ProjecturedPlatform.SerializationModule.get_file_format(::File{F}) hash ee63dbc3be0ac6d9
+# As in `get_file_type`, the text names each format of the program.
+function get_file_format(file::File)::FileFormat
+    if file isa File{JsonFileFormat}
+        return JsonFileFormat()
+    end
+    return ImageFileFormat()
+end
+
+# replaces ProjecturedPlatform.StyleModule.make_theme_values_field(::Type{K}, theme) hash 6b910e8482623b8b
+# Giulia gives a tuple with names that only the run knows to a type parameter only in this form.
+function make_theme_values_field(type::Type{K}, theme) where {K}
+    if theme === nothing
+        return compute_theme_defaults(type)
+    end
+    names = get_theme_field_names(type)
+    return UntrackedCell{NamedTuple}(Computation(function ()
+        values = get_theme_values(theme)
+        parts = Any[]
+        for name in names
+            push!(parts, getproperty(values, name))
+        end
+        return NamedTuple{names}((parts...,))
+    end))
+end
+
+# replaces ProjecturedKernel.ProjectionModule._get_output_path_computations(input, map_forward, dormant::Bool, context) hash 0f4fea35c0cec002
+# Giulia has no tuple with names whose part is one of two functions, so one function looks at `dormant` when it runs.
+function _get_output_path_computations(input, map_forward, dormant::Bool, context)
+    return (selection = function ()
+                if dormant
+                    return map_selection_forward(input, map_forward; live = is_live_place(context))
+                elseif is_live_selection(input) && is_live_place(context)
+                    return map_selection_forward(input, map_forward)
+                else
+                    return nothing
+                end
+            end, mouse_target = () -> map_mouse_target_forward(input, map_forward))
+end
+
+# replaces ProjecturedPlatform.SyntaxModule.ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_color = nothing, field_name_font = nothing, field_name_color = nothing, nothing_color = nothing, bool_color = nothing, number_color = nothing, string_color = nothing, symbol_color = nothing, char_color = nothing, include_selection = false, open_delimiter = , close_delimiter = , newlines::Bool = true, filter = nothing) hash 3f2092239c2926a5
+# Giulia has no `Type` as a value that only the run knows, so the list has no row for a type. No document of the application window has a type as its value.
+function ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_color = nothing, field_name_font = nothing, field_name_color = nothing,
+                        nothing_color = nothing, bool_color = nothing, number_color = nothing, string_color = nothing, symbol_color = nothing,
+                        char_color = nothing, include_selection = false, open_delimiter = "", close_delimiter = "", newlines::Bool = true, filter = nothing)
+    function style(name, font, color)
+        if font === nothing && color === nothing
+            return get_syntax_style(theme, name)
+        end
+        return _replace_style(unwrap_cell(get_syntax_style(theme, name)), font, color)
+    end
+    return TypeDispatchingProjection(
+        (ReactiveCell{Any} => CellToSyntax(; theme = theme)),
+        (Nothing => NothingToSyntaxLeaf(; style = style(:nothing_text, nothing, nothing_color), include_selection = include_selection)),
+        (Bool => BoolToSyntaxLeaf(; style = style(:reflected_bool_text, nothing, bool_color), include_selection = include_selection)),
+        (Number => NumberToSyntaxLeaf(; style = style(:number_text, nothing, number_color), include_selection = include_selection)),
+        (AbstractString => StringToSyntaxLeaf(; theme = theme, value = style(:string_text, nothing, string_color), include_selection = include_selection)),
+        (Symbol => SymbolToSyntaxLeaf(; style = style(:symbol_text, nothing, symbol_color), include_selection = include_selection)),
+        (Char => CharToSyntaxLeaf(; theme = theme, value = style(:char_text, nothing, char_color), include_selection = include_selection)),
+        (Any => ObjectNodeToSyntaxNode(; theme = theme, type_name = style(:type_name_text, type_name_font, type_name_color),
+                                       field_name = style(:field_name_text, field_name_font, field_name_color), include_selection = include_selection,
+                                       open_delimiter = open_delimiter, close_delimiter = close_delimiter, newlines = newlines, filter = filter)))
+end
+
+# replaces ProjecturedKernel.ToolModule._refuse_missing_names(entries::Vector{ApiEntry}) hash 57a7376eab71905d
+# The check asks the modules of the program for their names, which Giulia does not have. The load in Julia makes the same check of the same tools.
+function _refuse_missing_names(entries::Vector{ApiEntry})::Nothing
+    return nothing
+end
+
+# replaces ProjecturedKernel.ToolModule._refuse_declared_twice(entries::Vector{ApiEntry}) hash 8b9e453f6dae77e9
+# The check asks the modules of the program for their names, which Giulia does not have. The load in Julia makes the same check of the same tools.
+function _refuse_declared_twice(entries::Vector{ApiEntry})::Nothing
+    return nothing
+end
+
+# replaces ProjecturedKernel.ToolModule._refuse_helper_names(entries::Vector{ApiEntry}) hash 450e764b81c5243d
+# The check asks the modules of the program for their names, which Giulia does not have. The load in Julia makes the same check of the same tools.
+function _refuse_helper_names(entries::Vector{ApiEntry})::Nothing
+    return nothing
+end
+
+# replaces ProjecturedKernel.EditorModule._record_background_demand!(state::_BackgroundCellState, inputs) hash 0000000000000000
+# Giulia has no store of a task, and no part of the window gives a task its own list of demands. So each demand goes to the editor.
+function _record_background_demand!(state::_BackgroundCellState, inputs)::Bool
+    if !is_background_work_allowed()
+        return false
+    end
+    editor = find_evaluation_editor()
+    if !(editor isa Editor)
+        return false
+    end
+    if state.has_demand && isequal(state.demanded, inputs)
+        return true
+    end
+    state.has_demand = true
+    state.demanded = inputs
+    state.demand_count = state.demand_count + 1
+    demands = editor.background_demands
+    lock(demands.lock)
+    push!(demands.entries, (state, inputs, state.demand_count))
+    unlock(demands.lock)
+    wake_editor!(editor)
+    return true
+end
+
+# replaces ProjecturedKernel.EditorModule._write_background_answers!(editor, states, inputs, numbers, answers) hash 0000000000000000
+# Giulia writes a tuple with names into a cell of an open type only when the code gives it as an open value.
+function _write_background_answers!(editor, states, inputs, numbers, answers)::Nothing
+    for index in eachindex(states)
+        state = states[index]
+        if !(state isa _BackgroundCellState)
+            error("a state of a background cell is necessary")
+        end
+        number = numbers[index]
+        if number > state.answered_demand
+            state.answered_demand = number
+            state.answer[] = open_value((; inputs = inputs[index], value = answers[index]))
+            if number == state.demand_count
+                state.has_demand = false
+                state.demanded = nothing
+                working = state.working
+                if working !== nothing && working[] !== false
+                    working[] = false
+                end
+            end
+            apply = state.apply
+            if apply !== nothing
+                value = answers[index]
+                if value isa _BackgroundFailure
+                    operation = apply(inputs[index], value.exception)
+                else
+                    operation = apply(inputs[index], value)
+                end
+                if operation !== nothing
+                    evaluate_operation(editor, operation)
+                end
+            end
+        end
+    end
+    return nothing
+end
+
+# replaces ProjecturedPlatform.SettingsModule.get_setting_descriptions(::Type{PointerSettings}) hash 0000000000000000
+# Giulia has no range of numbers of the type `Float64`. `FloatRange` has its two ends and its step.
+function get_setting_descriptions(::Type{PointerSettings})
+    return (SettingDescription(:multi_click_max_interval, "Double click time", "The most seconds between the clicks of a double click.",
+                               Float64, 0.3, FloatRange(0.1, 0.05, 1.0)),
+            SettingDescription(:click_max_displacement, "Click distance", "The most pixels that a press can move and still be a click.",
+                               Int, 5, 1:20),
+            SettingDescription(:dwell_delay, "Tooltip delay", "The seconds that the pointer rests before a tooltip opens.",
+                               Float64, 0.5, FloatRange(0.1, 0.1, 3.0)))
+end
+
+# replaces ProjecturedPlatform.SettingsModule.get_setting_descriptions(::Type{RenderSettings}) hash 0000000000000000
+# Giulia has no range of numbers of the type `Float64`. `FloatRange` has its two ends and its step.
+function get_setting_descriptions(::Type{RenderSettings})
+    return (SettingDescription(:partial_render, "Partial render", "Repaint only the parts of a window that changed.", Bool, true, nothing),
+            SettingDescription(:debug_dirty, "Repaint outline", "Outline in red the parts of a window that a frame repaints.", Bool, false,
+                               nothing),
+            SettingDescription(:debug_dirty_hold, "Outline hold", "Keep each outline for this number of seconds.", Float64, 0.0,
+                               FloatRange(0.0, 0.5, 5.0)),
+            SettingDescription(:supersample, "Supersample", "Pixels in each direction for each pixel of a window; 1 turns it off.", Int, 2,
+                               1:4))
+end
+
+# replaces ProjecturedPlatform.SerializationModule.format_home_path(path::AbstractString) hash 0000000000000000
+# Giulia runs on Linux only, so `/` is the only separator of a path.
+function format_home_path(path::AbstractString)::String
+    variable = read_environment_text("HOME")
+    if isempty(variable)
+        return String(path)
+    end
+    home = String(rstrip(variable, '/'))
+    if path == home
+        return "~"
+    end
+    if startswith(path, string(home, "/"))
+        return string("~", String(path)[(ncodeunits(home) + 1):end])
+    end
+    return String(path)
+end
+
+# replaces ProjecturedPlatform.SerializationModule._rebuild(cut::_FileCut, node, path::Reference) hash 0000000000000000
+# TEMPORARY until Giulia has a call of a type that only the run knows. `make_from_values` makes the document.
+function _rebuild(cut::_FileCut, node, path::Reference)::Any
+    T = typeof(node)
+    values = Any[]
+    for name in fieldnames(T)
+        raw = getfield(node, name)
+        if raw isa AbstractCell
+            value = raw[]
+        else
+            value = raw
+        end
+        if name === :mouse_target
+            copied = nothing
+        elseif is_view_state_field(T, name) || !is_written_in_file(cut.format, node, name)
+            copied = value
+        else
+            copied = _cut_field(cut, name, value, path)
+        end
+        if raw isa AbstractCell
+            push!(values, make_similar_cell(raw, copied))
+        else
+            push!(values, copied)
+        end
+    end
+    return make_from_values(T, values)
+end
+
+# replaces ProjecturedPlatform.SerializationModule._cut_field(cut::_FileCut, name::Symbol, value, path::Reference) hash 0000000000000000
+# TEMPORARY until Giulia has a call of a type that only the run knows. The text names the lists that a file of the window has, and it stops at each other one.
+function _cut_field(cut::_FileCut, name::Symbol, value, path::Reference)::Any
+    if is_element_collection(value) || value isa AbstractVector
+        items = Any[]
+        for (index, element) in enumerate(value)
+            step = FieldReferenceStep(string(name))
+            push!(items, _cut_copy(cut, element, extend_reference(path, step, ElementReferenceStep(index))))
+        end
+        if !is_element_collection(value)
+            return items
+        end
+        if value isa CellVector
+            element_type = find_declared_element_type(value)
+            if element_type === nothing
+                return CellVector(items)
+            elseif element_type === Document
+                return CellVector{Document}(items)
+            end
+        end
+        error(string("the program of Giulia has no copy of a list of the type ", typeof(value)))
+    elseif value isa Union{Document,NamedTuple,Tuple}
+        return _cut_copy(cut, value, extend_reference(path, FieldReferenceStep(string(name))))
+    end
+    return value
+end
+
+# replaces ProjecturedKernel.DocumentModule.get_document_title(theme::Theme) hash 0000000000000000
+# Giulia has no `Regex`. A word starts at each large letter, and at each sign that is no letter and no digit.
+function get_document_title(theme::Theme)::String
+    name = string(nameof(get_theme_type(theme)))
+    if endswith(name, "Theme")
+        name = String(chop(name; tail = 5))
+    end
+    words = String[]
+    word = ""
+    for letter in name
+        is_large = 'A' <= letter && letter <= 'Z'
+        is_small = 'a' <= letter && letter <= 'z' || '0' <= letter && letter <= '9'
+        if !is_small && !isempty(word)
+            push!(words, word)
+            word = ""
+        end
+        if is_large || is_small
+            word = string(word, letter)
+        end
+    end
+    if !isempty(word)
+        push!(words, word)
+    end
+    return uppercasefirst(lowercase(join(words, " ")))
+end
+
+# replaces ProjecturedPlatform.GraphicsModule._find_node_children(node) hash 0000000000000000
+# Giulia has no generator as the value of a function that also gives a tuple. So the function gives a list.
+function _find_node_children(node)
+    children = Any[]
+    if node isa GraphicsCanvas
+        elements = _box_value(getfield(node, :elements))
+        if elements isa Union{AbstractVector,CellVector}
+            for index in 1:length(elements)
+                push!(children, (elements[index], FieldReferenceStep("elements"), RangeReferenceStep(index - 1, index)))
+            end
+        end
+    elseif node isa GraphicsViewport
+        push!(children, (getfield(node, :content), FieldReferenceStep("content"), nothing))
+    end
+    return children
+end
+
+# replaces ProjecturedPlatform.TextModule._map_folded_offset(places::_FoldPlaces, input::TextBlock, kept::Vector{Int}, flat::Int, opens::Bool) hash 0000000000000000
+# Giulia has no list whose element type is a tuple with names and an open part. So the list holds each value.
+function _map_folded_offset(places::_FoldPlaces, input::TextBlock, kept::Vector{Int}, flat::Int, opens::Bool)
+    found = _find_flat_line(places.input, flat)
+    if found === nothing
+        place = 0
+    else
+        place = searchsortedlast(kept, found[1])
+    end
+    runs = Any[]
+    for index in max(place, 1):min(place + 1, length(kept))
+        push!(runs, _get_fold_run(places, input, kept, index))
+    end
+    return _map_flat_over_runs(runs, flat, opens)
+end
+
+# replaces ProjecturedPlatform.TextModule._map_unfolded_offset(places::_FoldPlaces, input::TextBlock, kept::Vector{Int}, flat::Int, opens::Bool) hash 0000000000000000
+# Giulia has no list whose element type is a tuple with names and an open part. So the list holds each value.
+function _map_unfolded_offset(places::_FoldPlaces, input::TextBlock, kept::Vector{Int}, flat::Int, opens::Bool)
+    found = _find_flat_line(places.output, flat)
+    if found === nothing
+        place = 1
+    else
+        place = found[1]
+    end
+    runs = Any[]
+    for index in place:min(place + 1, length(kept))
+        run = _get_fold_run(places, input, kept, index)
+        push!(runs, (from = run.to, to = run.from, length = run.length))
+    end
+    return _map_flat_over_runs(runs, flat, opens)
+end
+
+# replaces ProjecturedPlatform.GraphicsModule.map_operation_position(operation::OpenTooltipOperation, move) hash 0000000000000000
+# Giulia calls a value with a list only when the count of the list is known. A point has two numbers.
+function map_operation_position(operation::OpenTooltipOperation, move)
+    if operation.point === nothing
+        return operation
+    end
+    point = operation.point::Tuple{Int,Int}
+    x, y = move(point[1], point[2])
+    return OpenTooltipOperation(operation.layers, operation.source, (Int(x), Int(y)))
+end
+
+# replaces ProjecturedKernel.OperationModule.evaluate_operation(editor, op::InvokeActionOperation) hash 0000000000000000
+# Giulia has no `hasmethod` of a value. Each action of the window has a function that takes the editor.
+function evaluate_operation(editor, op::InvokeActionOperation)
+    action = op.action
+    if action.enabled === false || action.callback === nothing
+        return nothing
+    end
+    callback = action.callback
+    return callback(editor)
+end
+
+# replaces ProjecturedPlatform.WidgetModule.OpenContextMenuOperation(layers, source, point) hash 0000000000000000
+# Giulia selects no method by the types in a tuple that only the run knows. So the text names the type of each argument.
+function OpenContextMenuOperation(layers, source, point)
+    return OpenContextMenuOperation(layers::Vector{Tuple{String,Document,Int}}, source::Reference, point::Union{Nothing,Tuple{Int,Int}},
+                                    nothing, false)
+end
+
+# replaces ProjecturedPlatform.WidgetModule._cut_choice_note(text::AbstractString) hash 0000000000000000
+# Giulia has no `Regex`. The first sentence ends at the first space after a point.
+function _cut_choice_note(text::AbstractString)
+    words = String(text)
+    sentence = words
+    before = 'a'
+    count = 0
+    for letter in words
+        if isspace(letter) && before == '.'
+            sentence = String(first(words, count))
+            break
+        end
+        before = letter
+        count = count + 1
+    end
+    if length(sentence) <= 60
+        return sentence
+    end
+    return string(String(first(sentence, 59)), "…")
+end
+
+# replaces ProjecturedPlatform.FileSystemModule._read_folder_listing(path::String) hash 0000000000000000
+# Giulia has no `_readdirx`. This is the way of the same function for a Julia that has none.
+function _read_folder_listing(path::String)::Any
+    entries = @NamedTuple{name::String,is_folder::Bool}[]
+    for name in readdir(path; sort = false)
+        push!(entries, (; name, is_folder = isdir(joinpath(path, name))))
+    end
+    sort!(entries; lt = _is_entry_before)
+    listing = @NamedTuple{name::String,is_folder::Bool,has_entries::Union{Nothing,Bool}}[]
+    for entry in entries
+        has_entries = entry.is_folder && _read_folder_emptiness(joinpath(path, entry.name))
+        push!(listing, (; name = entry.name, is_folder = entry.is_folder, has_entries))
+    end
+    return listing
+end
+
+# replaces ProjecturedPlatform.ApplicationModule.DrawnText hash 0000000000000000
+# Giulia has no `Regex`. So a step finds a whole text only.
+struct DrawnText
+    text::String
+    pick::Symbol
+end
+
+# replaces ProjecturedPlatform.ApplicationModule.DrawnText(text::Union{AbstractString, Regex}; pick::Symbol = :first) hash 0000000000000000
+# Giulia has no `Regex`. So a step finds a whole text only.
+function DrawnText(text::AbstractString; pick::Symbol = :first)
+    if !(pick in (:first, :leftmost, :topmost))
+        throw(ArgumentError(string("The pick of a drawn text is :first, :leftmost or :topmost, not ", repr(pick), ".")))
+    end
+    return DrawnText(String(text), pick)
+end
+
+# adds ProjecturedJSON.JsonModule.is_plain_key(text::String)
+# Whether a key needs no quotes in a path: `^[A-Za-z_][A-Za-z0-9_]*$` in Julia, where `$` also stands before the end of a last line. Giulia has no `Regex`.
+function is_plain_key(text::String)::Bool
+    if endswith(text, "\n")
+        name = String(chop(text))
+    else
+        name = text
+    end
+    is_first = true
+    for character in name
+        is_letter = 'a' <= character && character <= 'z' || 'A' <= character && character <= 'Z' || character == '_'
+        if !is_letter && (is_first || !('0' <= character && character <= '9'))
+            return false
+        end
+        is_first = false
+    end
+    return !is_first
+end
+
+# replaces ProjecturedPlatform.ApplicationModule._find_target_place(editor, target::DrawnText) hash 0000000000000000
+# Giulia compares no two tuples. So a loop finds the place that `target.pick` names.
+function _find_target_place(editor, target::DrawnText)::Union{Nothing,Tuple{Any,Int,Int}}
+    windows = collect(get_iomap_output(editor.iomap).windows)
+    for number in length(windows):-1:1
+        window = windows[number]
+        places = _collect_drawn_text_places!(Tuple{Int,Int}[], window.content, target.text, 0, 0)
+        if isempty(places)
+            continue
+        end
+        found = places[1]
+        for place in places
+            if target.pick === :leftmost &&
+               (place[1] < found[1] || place[1] == found[1] && place[2] < found[2])
+                found = place
+            elseif target.pick === :topmost &&
+                   (place[2] < found[2] || place[2] == found[2] && place[1] < found[1])
+                found = place
+            end
+        end
+        return (window.id, found[1] + 3, found[2] + 3)
+    end
+    return nothing
+end
+
+# replaces ProjecturedPlatform.ApplicationModule._collect_drawn_text_places!(places::Vector{Tuple{Int, Int}}, node, text::Union{String, Regex}, x0::Int, y0::Int) hash 0000000000000000
+# Giulia has no `Regex`. So a step finds a whole text only.
+function _collect_drawn_text_places!(places::Vector{Tuple{Int,Int}}, node, text::String, x0::Int,
+                                     y0::Int)::Vector{Tuple{Int,Int}}
+    node = _get_drawn_node(node)
+    if node === nothing
+        return places
+    end
+    x, y = _get_drawn_place(node, x0, y0)
+    if node isa GraphicsText
+        if node.text == text
+            push!(places, (Int(x), Int(y)))
+        end
+    elseif hasproperty(node, :elements)
+        for element in node.elements
+            _collect_drawn_text_places!(places, element, text, x, y)
+        end
+    elseif node isa GraphicsViewport
+        transform = node.transform
+        _collect_drawn_text_places!(places, node.content, text, x + round(Int, transform.e),
+                                    y + round(Int, transform.f))
+    elseif hasproperty(node, :content)
+        _collect_drawn_text_places!(places, node.content, text, x, y)
+    end
+    return places
+end
+
+# replaces ProjecturedJSON.JsonModule._format_json_path(documents) hash 0000000000000000
+# Giulia has no `Regex`. `is_plain_key` looks at the signs of a key.
+function _format_json_path(documents)::String
+    text = ""
+    for index in 2:length(documents)
+        document = documents[index]
+        parent = nothing
+        for above in (index - 1):-1:1
+            if documents[above] isa JsonDocument
+                parent = documents[above]
+                break
+            end
+        end
+        if document isa JsonObjectEntry
+            key = string(document.key)
+            if !is_plain_key(key)
+                text = string(text, "[", repr(key), "]")
+            elseif isempty(text)
+                text = key
+            else
+                text = string(text, ".", key)
+            end
+        elseif parent isa JsonArray
+            place = 0
+            for element in parent.elements
+                place = place + 1
+                if element === document
+                    text = string(text, "[", place, "]")
+                    break
+                end
+            end
+        end
+    end
+    if isempty(text)
+        return "the root"
+    end
+    return text
+end
+
+# replaces ProjecturedKernel.CellModule.UntrackedCell hash 0000000000000000
+# Giulia has no test of a value against the open type `NamedTuple` when the type comes as a parameter. A value for such a cell always is a tuple with names.
+struct UntrackedCell{T} <: AbstractCell{T}
+    computation::Function
+
+    function UntrackedCell{T}(marker::Computation) where {T}
+        return new{T}(marker.computation)
+    end
+
+    function UntrackedCell{NamedTuple}(marker::Computation)
+        return new{NamedTuple}(marker.computation)
+    end
+
+    function UntrackedCell{NamedTuple}(value)
+        return new{NamedTuple}(_UntrackedValue{Any}(value))
+    end
+
+    function UntrackedCell{T}(value) where {T}
+        if value isa T
+            return new{T}(_UntrackedValue(value))
+        end
+        return new{T}(_UntrackedValue(T[value][1]))
+    end
+end

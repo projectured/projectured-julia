@@ -8,14 +8,25 @@
 
 import ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON
 include(joinpath(@__DIR__, "EditorSettings.jl"))
+include(joinpath(@__DIR__, "HelpTable.jl"))
+include(joinpath(@__DIR__, "FloatRange.jl"))
 include(joinpath(@__DIR__, "ApplicationWindow.jl"))
 include(joinpath(@__DIR__, "ApplicationWindowTest.jl"))
 
+# The types of the themes that stand under the tools, which the replacement of `get_theme_place` lists with `TYPE_NAMES`.
+Core.eval(ProjecturedPlatform.StyleModule, :(collect_tool_theme_types(type::Type) =
+    filter(T -> first(get_theme_place(T)) === :tools, $(ProjecturedPlatform.DomainModule.compute_document_types)(type))))
+
+# A function of the replacements that Julia does not have. It says whether a key of JSON needs no quotes in a path.
+Core.eval(ProjecturedJSON.JsonModule, Expr(:function, :is_plain_key))
+
 let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "ProjecturedJSON"]
     find_area(path) = (parts = splitpath(path); length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[1])
-    make_editor_rules("the application window without a screen", [get_editor_modules(names); ApplicationWindow],
-        [get_editor_entries(names); joinpath(@__DIR__, "ApplicationWindow.jl")], find_area;
-        branch = "application", method_lists = Dict("application window" => joinpath(@__DIR__, "ApplicationMethods.txt")), replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "JsonReplacements.gl"],
+    make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; FloatRanges; ApplicationWindow],
+        [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "FloatRange.jl", "ApplicationWindow.jl")]], find_area;
+        branch = "application", method_lists = Dict("application window" => joinpath(@__DIR__, "ApplicationMethods.txt")), replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "JsonReplacements.gl", "ApplicationReplacements.gl"],
         parts = Dict("application" => ProgramPart([:print_application_start, :print_gesture, filter(name -> startswith(string(name), "test_"), Base.names(ApplicationWindowTest; all = true))...], Module[ApplicationWindowTest],
-            [joinpath(@__DIR__, "ApplicationWindowTest.jl")]; run_list = "application window", stops = true)))
+            [joinpath(@__DIR__, "ApplicationWindowTest.jl")]; run_list = "application window", stops = true,
+            # Only Giulia calls the functions of these modules, so the run in Julia does not have them.
+            whole_modules = Module[HelpTable, FloatRanges, ProjecturedPlatform.FileChangeModule])))
 end
