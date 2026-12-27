@@ -65,7 +65,7 @@ The C libraries are the same 16 files as those of the JSON editor.
 | 2 | The converter writes the lists of the parts when it makes the program: the backends, the domains, the renderers, the palettes and the file formats. The Julia source does not change, and the lists come from the same functions that Julia runs. | the owner, 2026-12-27 |
 | 3 | The first program has the content of section 2. | proposal of the assistant; the owner saw it before the answer of 01:48 and named no change |
 | 4 | A method that Giulia does not take gets a body that stops. The error shows in the program, and the program goes on. | the owner, 2026-12-26, for the JSON editor; here a proposal of the assistant |
-| 5 | The program holds only the methods that a run in Julia used, as the JSON editor does. A call of another method shows the error of decision 4. This stays until the server of Giulia builds a program of this size. | proposal of the assistant |
+| 5 | The program has each method that the start of the window or a test can reach. The first three trials held only the methods that a run in Julia used, and the window showed that this is not enough ([section 11](#what-the-window-of-the-third-trial-can-do)). | decision of the assistant |
 | 6 | The gestures of `warm_application` are the proof. The Julia build runs them already, so both languages run the same list. | proposal of the assistant |
 | 7 | The start computes `RADIX_PALETTE`, `TAILWIND_PALETTE`, `SOLARIZED_PALETTE`, `OKLCH_PALETTE` and `_IMAGE_SIZE_SOURCE` one time. This list is only a way until the branch `computed-constants` of Giulia is on its `main` and in the fixed commit of the converter. Another constant needs a new word of the owner. | the owner, 2026-12-27 |
 | 8 | The first program has no text and no names of functions for the assistant. | the owner, 2026-12-27 |
@@ -452,3 +452,23 @@ run in Julia.
 [build-program-folder.jl](../../tool/converter/rule/build-program-folder.jl) with the word `json-editor` or `projectured` makes the program and the folder for a person. Its constants name the start function, the README and the examples of each program. The command for the whole program did not run yet.
 
 **The suite of XML ran,** because the branch changes one line of [XmlToSyntax.jl](../../source/domain/xml/XmlToSyntax.jl): 7 parts, 94 checks pass, 0 fail.
+
+The branch also has the commit 0406866a4 of `theme-value-type`: a style of a theme takes the type of its default value and does not compute the value, so the start is faster. The owner approved this change of the editor and its trial on 2026-12-27.
+
+**The texts of Julia come from the same source.** One run in Julia writes the texts of all gestures and files again before the comparison, and it checks each number of [ApplicationWindowTest.jl](../../tool/converter/rule/ApplicationWindowTest.jl).
+
+### The replacements
+
+156 definitions of the editor have another text in the program. Each one has the hash of its Julia text, so a change of the Julia text stops the conversion.
+
+| Reason | Count |
+|---|---|
+| a form of the language that the converter can not write yet, such as a call of a type that only the run knows | 77 |
+| regular expressions | 24 |
+| lists of types, methods and modules, and docstrings | 17 |
+| dates and times | 16 |
+| a small function of the library, such as `splice!` or `eps` | 11 |
+| a part that the first program does not have: the assistant, code of a person, formulas, Julia code | 8 |
+| the watch of a folder | 3 |
+
+**The library of Giulia now has regular expressions and `strftime`.** So the 24 replacements for regular expressions and a part of the 16 for dates can go. This is a step of its own after the fourth trial, because it changes many texts, and the converter must first write `r"…"` for Giulia.
