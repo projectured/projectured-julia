@@ -10,24 +10,45 @@
 "The form of a method whose body only stops, because Giulia does not take its own body."
 const STOPPING_BODY = :stopping_body
 
+"The form of such a method whose default values only stop too, because Giulia does not take one of them."
+const STOPPING_DEFAULTS = :stopping_defaults
+
+"Why a method only stops: the converter or Giulia refused it, the list of a part does not have it, or no code of the part makes a value for it. The error starts with this text."
+const STOP_CAUSES = (refused = "the program has no text for ", idle = "the list of the methods that run does not have ", unmade = "no code of the part makes a value for ")
+
+"The cause in the text of a method that only stops."
+find_stop_cause(converted::ConvertedDefinition) = something(findfirst(cause -> occursin(cause, converted.text), STOP_CAUSES), :refused)
+
 """
 The definition `index` with a body that only stops, or `nothing` when it is no method, a test, a function that starts the
-program, or a method whose head Giulia does not take. The error has the text `cause` and then the name of the method.
+program, or a method whose head Giulia does not take. The error has the text of `cause` and then the name of the method.
+A method that stops already needs one more form in `forms`.
 """
-function write_stopping_method(program::ConvertedProgram, index::Int, cause::String = "the program has no text for ")
+function write_stopping_method(program::ConvertedProgram, index::Int, cause::Symbol = :refused; forms = ())
     names = program.names; old = program.definitions[index]; definition = old.definition
-    definition.kind === :method && old.thing !== nothing && !(STOPPING_BODY in old.forms) && !haskey(names.tests, old.thing) && !(old.thing in names.starts) || return nothing
-    text = string(cause, get_definition_name(names, definition, old.thing))
+    definition.kind === :method && old.thing !== nothing && !haskey(names.tests, old.thing) && !(old.thing in names.starts) || return nothing
+    STOPPING_BODY in old.forms && issubset(forms, old.forms) && return nothing
+    text = string(STOP_CAUSES[cause], get_definition_name(names, definition, old.thing))
     body = Expr(:block, Expr(:call, GlobalRef(Base, :error), text))
-    form = Expr(definition.form.head, definition.form.args[1], body)
-    new = convert_definition(names, Definition(definition.kind, definition.owner, definition.file, definition.line, definition.written, form, definition.macro_name), Set([:result_type, STOPPING_BODY]))
+    signature = STOPPING_DEFAULTS in forms ? stop_defaults(definition.form.args[1], text) : definition.form.args[1]
+    form = Expr(definition.form.head, signature, body)
+    new = convert_definition(names, Definition(definition.kind, definition.owner, definition.file, definition.line, definition.written, form, definition.macro_name), Set([:result_type, STOPPING_BODY, forms...]))
     is_accepted(new) || return nothing
     return ConvertedDefinition(definition, new.thing, new.counts, new.text, new.reasons, new.needs, new.forms)
 end
 
+"The signature of a method in which each default value stops with the error `text`."
+function stop_defaults(x, text::String)
+    x isa Expr || return x
+    x.head === :kw || return Expr(x.head, map(part -> stop_defaults(part, text), x.args)...)
+    stop = Expr(:support, "stop_call", text)
+    return Expr(:kw, x.args[1], get_head(x.args[1]) === :(::) ? Expr(:(::), stop, x.args[1].args[end]) : stop)
+end
+
 """
-Give the definition `index` a body that only stops, and write down the `verdict` about its own body. A constant
-gets the value that Julia computed. The result is `false` when the definition has no such text.
+Give the definition `index` a body that only stops, and write down the `verdict` about its own body. When Giulia refuses such a body
+too, the default values of the method stop. A constant gets the value that Julia computed. The result is `false` when the definition
+has no such text.
 """
 function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::Int, verdict::GiuliaVerdict)
     stored = STORED_VALUE in program.definitions[index].forms ? nothing : write_stored_value(program, index)
@@ -36,10 +57,13 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
         answer.stored_values[index] = [verdict.message]
         return true
     end
-    stopping = write_stopping_method(program, index)
+    old = program.definitions[index]
+    is_stopped = STOPPING_BODY in old.forms
+    stopping = is_stopped ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., STOPPING_DEFAULTS]) : write_stopping_method(program, index)
     stopping === nothing && return false
-    answer.own_definitions[index] = program.definitions[index]
     program.definitions[index] = stopping
+    is_stopped && return true
+    answer.own_definitions[index] = old
     answer.stopping_methods[index] = verdict
     return true
 end
@@ -82,7 +106,7 @@ function stop_idle_methods!(program::ConvertedProgram, run_methods::Vector{Strin
         is_inside_module(converted.definition.owner, whole_modules) && continue
         converted.thing === nothing || !is_inside_module(first(converted.thing), whole_modules) || continue
         is_foreign_module(program.names.rules, program.definitions[index].definition.owner) && continue
-        stopping = write_stopping_method(program, index, "the list of the methods that run does not have ")
+        stopping = write_stopping_method(program, index, :idle)
         stopping === nothing || (program.definitions[index] = stopping)
     end
     return nothing
@@ -93,8 +117,9 @@ is_inside_module(owner::Module, modules::Vector{Module}) =
     owner in modules || parentmodule(owner) !== owner && is_inside_module(parentmodule(owner), modules)
 
 """
-Give each function that has no method in the program one that takes each call and stops, as a call of it throws a
-`MethodError` in Julia. Giulia refuses a call of a function without a method before the run.
+Give each function that has no method in the program one that takes no value of a run, because no value has the type `Never`. So a call of
+the function throws a `MethodError` in the run, and `hasmethod` gives `false`, both as in Julia. Giulia refuses a call of a function
+without a method before the run, and its message about this method asks for a call that selects its method in the run.
 """
 function stop_empty_functions!(answer::GiuliaAnswer, program::ConvertedProgram)
     names = program.names
@@ -102,7 +127,7 @@ function stop_empty_functions!(answer::GiuliaAnswer, program::ConvertedProgram)
     for (index, converted) in enumerate(program.definitions)
         converted.definition.kind === :function_name && converted.thing !== nothing && !(converted.thing in with_methods) || continue
         name = get_name(names, converted.thing)
-        text = string("function ", name, "(values...)::Any\n    error(\"no method of ", name, " is in the program\")\nend")
+        text = string("function ", name, "(value::Never, values...)::Any\n    error(\"no method of ", name, " is in the program\")\nend")
         answer.own_definitions[index] = converted
         program.definitions[index] = ConvertedDefinition(converted.definition, converted.thing, 0:typemax(Int), text, converted.reasons, converted.needs, union(converted.forms, (STOPPING_BODY,)))
     end

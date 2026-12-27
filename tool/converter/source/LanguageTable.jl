@@ -83,13 +83,19 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
     :open_field_name => ReasonRow("the name of a field that is a value with an open type", "D"),
     :character_output => ReasonRow("a character that `write` gets", "A, step 5"),
-    :tuple_order => ReasonRow("a comparison of two tuples with `<` or `>`", "operations"),
+    :tuple_order => ReasonRow("a comparison of two tuples or of two texts with `<` or `>`", "operations"),
     :open_name => ReasonRow("`nameof` of a value with an open type", "operations"),
     :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
     :open_part => ReasonRow("a part of a value that is a tuple with names or `nothing`", "another form"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
     :present_value => ReasonRow("a function of the language with a value that can be `nothing`", "the converter"),
     :places_as_index => ReasonRow("a list of places as an index", "the converter"),
+    :empty_function => ReasonRow("a call of a function without a method", "the converter"),
+    :known_result => ReasonRow("a value of an open type as the result of a method of `hash`", "the converter"),
+    :own_list_parts => ReasonRow("`[items...]` with a list of the program", "the converter"),
+    :named_tuple_part => ReasonRow("a tuple with names as a part of a tuple with names", "the converter"),
+    :joined_pairs => ReasonRow("`vcat` of lists with two types of pairs", "the converter"),
+    :tuple_places => ReasonRow("`eachindex` of a tuple", "the converter"),
     :text_part => ReasonRow("a part of a text at a place that takes only a `String`", "the converter"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
@@ -129,8 +135,8 @@ get_reason_text(reason::Reason) =
 "The message about a character that `write` gets. It asks for another form, and not for a method of the program."
 const CHARACTER_MESSAGE = r"^there is no write\(\w+, Char\);"
 
-"The message about a tuple that does not fit into its list, with the type of the list and the name of the tuple."
-const TUPLE_ITEM_MESSAGE = r"^this array needs (Tuple\{\S*\}), (\S+|the value) gives Tuple\{"
+"The message about a tuple or a pair that does not fit into its list, with the type of the list and the name of the value. A call has the name of its function."
+const LIST_ITEM_MESSAGE = r"^this array needs ((?:Tuple|Pair)\{\S*\}), (the value|[^\s(]+)(?:\(.*\))? gives (?:Tuple|Pair)\{"
 
 "The message about a call of a type that only the run knows, with the name of the variable that has the type."
 const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType|UnionAll)\b"
@@ -144,6 +150,12 @@ const DEFAULT_MESSAGE = r"^the (?:argument|keyword) (\S+) needs \S+, .+ gives "
 "The message about a value that can be `nothing` too, with the name of the function that takes the value and with the other type of the value."
 const PRESENT_MESSAGE = r"^(\w+!?) needs a value of an exact type, .+ gives Union\{Nothing,([^,]+)\};"
 
+"The message about a call of a function that has no method in the program, with its name. The function has a method that takes no value of a run."
+const EMPTY_FUNCTION_MESSAGE = r"^there is no (\S+)\(.+\); \S+ exists as \S+\(Never, Vararg\{Any\}\)$"
+
+"The message about a method of a function such as `hash`, whose values have one type, with this type."
+const RESULT_MESSAGE = r"^a method of `\S+` gives an? (\S+), .+ gives Any$"
+
 "The message about a list of places as an index, with the text of the index."
 const PLACES_MESSAGE = r"^an index needs Int, (.+) gives Vector\{Int\}$"
 
@@ -151,7 +163,7 @@ const PLACES_MESSAGE = r"^an index needs Int, (.+) gives Vector\{Int\}$"
 The message about a part of a text at a place that takes only a `String`, with the place and with the value. The value is the
 name of a variable, the name of the function that a call calls, or `the value`.
 """
-const TEXT_PART_MESSAGE = r"^(.+?) (?:needs|is) String, (the value|[^\s({]+).* gives SubString\{String\}$"
+const TEXT_PART_MESSAGE = r"^(.+?) (?:needs|is) String, (the value|[^\s({]+).* gives SubString\{String\}$|^(Symbol) needs String, (the value|[^\s({]+).* gives Char$"
 
 """
 The reasons that Giulia finds and the table does not. Most of them need the types of all
@@ -160,6 +172,8 @@ values. Each row has the form of the message and the kind of the reason.
 const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^there is no function or struct get_type_without_braces$" => :type_parameter,
     CHARACTER_MESSAGE => :character_output,
+    EMPTY_FUNCTION_MESSAGE => :empty_function,
+    RESULT_MESSAGE => :known_result,
     TEXT_PART_MESSAGE => :text_part,
     PRESENT_MESSAGE => :present_value,
     PLACES_MESSAGE => :places_as_index,
@@ -181,9 +195,13 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^only a tuple or an array gives its parts, " => :open_parts,
     r"^this array needs a value of an exact type" => :open_list,
     r"^`\.\.\.` in a tuple needs a tuple or an array" => :splat_in_tuple,
+    r"^`\.\.\.` needs a tuple, a pair, an array, " => :own_list_parts,
+    r"^there is no vcat\(" => :joined_pairs,
+    r"^there is no method eachindex\(Tuple|^`eachindex` needs a value of an exact type, .* gives Tuple\b" => :tuple_places,
     r"^the name of a field needs a value of an exact type" => :open_field_name,
     r"^`\*` needs a value of an exact type" => :text_operation,
     r"needs a value of an exact type" => :open_operation,
+    r"^a part with the type .* in the type of a tuple with names is not in the language yet; write `Any`" => :named_tuple_part,
     r"^the result of " => :open_result,
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
     r"^an array takes the type of its values, " => :open_list,
@@ -201,11 +219,11 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^field \S+ needs |^the value gives .*, which is never a " => :converted_value,
     r"`: write `object\[index\]` for `getindex`, " => :other_form,
     r"^`[*^]` needs .*, it gets (String|SubString|Char)" => :text_operation,
-    r"^`[<>]` needs two numbers, it gets Tuple" => :tuple_order,
+    r"^`[<>]` needs two numbers, it gets (Tuple|String|SubString)" => :tuple_order,
     r"^`nameof` needs a type, " => :open_name,
     TYPE_CALL_MESSAGE => :type_call,
     OPEN_PART_MESSAGE => :open_part,
-    TUPLE_ITEM_MESSAGE => :tuple_in_list,
+    LIST_ITEM_MESSAGE => :tuple_in_list,
     DEFAULT_MESSAGE => :default_value,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
@@ -217,7 +235,8 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
-    :text_part => :whole_text, :present_value => :present_value, :places_as_index => :places_as_index)
+    :text_part => :whole_text, :present_value => :present_value, :places_as_index => :places_as_index, :empty_function => :empty_function, :known_result => :known_result,
+    :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")
@@ -235,8 +254,21 @@ make_text_form(value, place) = Symbol("a `String` of ", value, " for ", place)
 "The form in which an index with the text `places` is a list of places."
 make_places_form(places) = Symbol("a list of places in ", places)
 
+"The form in which a test of the type `type` stands around each result of the method."
+make_result_form(type) = Symbol("each result is ", type)
+const RESULT_FORM = r"^each result is (.+)$"
+
+"The form in which a call of the function `name`, which has no method, selects its method in the run. So it throws a `MethodError` there, as in Julia."
+make_empty_function_form(name) = Symbol("a call in the run of ", name)
+
+"The form of a method in which a result without a written type has the type `Any`, because Giulia does not take the type that Julia finds."
+const WIDE_RESULT = :wide_result
+
 "The form of a constant with a computed value in which the value gets the type of the constant."
 const EXACT_VALUE = :exact_value
+
+"The kinds of messages that give a constant with a computed value the same form as a method."
+const CONSTANT_KINDS = (:own_list_parts, :joined_pairs, :type_call)
 
 "The form in which each branch of a conditional has a variable of its own for the variable `name`."
 make_branch_form(name) = Symbol("a variable in each branch for ", name)
@@ -256,18 +288,22 @@ make_early_form(name) = Symbol("start the variable ", name)
 const EARLY_FORM = r"^start the variable (.+)$"
 
 "The text form that the message `found` asks for."
-read_text_form(found::RegexMatch) = make_text_form(found[2], startswith(found[1], "field ") ? "a field" : startswith(found[1], "the result of ") ? "the result" : found[1])
+function read_text_form(found::RegexMatch)
+    place, value = something(found[1], found[3], ""), something(found[2], found[4], "")
+    return make_text_form(value, startswith(place, "field ") ? "a field" : startswith(place, "the result of ") ? "the result" : place)
+end
 
 "The forms that have the name of a variable, of a part, of an argument or of a function. Each one has the message with this name, and the function that makes the form from the match."
 const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
     :early_name => (r"^a path reads (\S+) before ", found -> make_early_form(found[1])), :type_call => (TYPE_CALL_MESSAGE, found -> make_type_call_form(found[1])),
     :open_part => (OPEN_PART_MESSAGE, found -> make_part_form(found[1])), :default_value => (DEFAULT_MESSAGE, found -> make_default_form(found[1])),
     :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])),
-    :places_as_index => (PLACES_MESSAGE, found -> make_places_form(found[1])))
+    :places_as_index => (PLACES_MESSAGE, found -> make_places_form(found[1])), :empty_function => (EMPTY_FUNCTION_MESSAGE, found -> make_empty_function_form(found[1])),
+    :known_result => (RESULT_MESSAGE, found -> make_result_form(found[1])))
 
-"The form in which `item`, a variable or the code of a tuple, has the type `type` where a list takes it."
+"The form in which `item`, a variable, a call or the code of a tuple or of a pair, has the type `type` where a list takes it."
 make_item_form(type, item) = Symbol("a list of ", type, " takes ", item)
-const ITEM_FORM = r"^a list of (Tuple\{.*\}) takes (.+)$"
+const ITEM_FORM = r"^a list of ((?:Tuple|Pair)\{.*\}) takes (.+)$"
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a
@@ -359,6 +395,9 @@ const MARK_FUNCTIONS = Set{Any}([===, !==, ismissing, something, get])
 
 "The functions of Julia that only read the values of a list. `append!` reads the list that it adds."
 const READING_FUNCTIONS = Set{Any}([findfirst, findlast, sum, all, any, count, join, maximum, minimum, searchsortedfirst, searchsortedlast, append!])
+
+"The functions of Julia that call their first argument, with the count of the values that it gets. For `map` and `foreach`, this is the count of the lists."
+const CALLING_FUNCTIONS = Dict{Any, Int}(map => -1, foreach => -1, sum => 1, any => 1, all => 1, count => 1, filter => 1, maximum => 1, minimum => 1, get => 0, get! => 0)
 
 "The functions of Julia that belong to a feature with a plan of its own."
 const FUNCTION_REASONS = Dict{Symbol, Symbol}()

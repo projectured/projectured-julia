@@ -20,24 +20,32 @@ end
 """
 Whether each computation of the constant gives `value` and changes nothing else. Julia must prove
 that the code has no effect and always gives the same value, before the converter runs it. Then
-the value of one more run must be identical with `value`. A value that can change, such as a new
-list, is never identical with another one. For a value of `fixed_types`, the rules of the program take the
-place of the proof, and the two values must have the same content. For a constant that the start computes, the
-rules take its place too, and the two values must have the same type.
+the value of one more run must have the same content as `value`. A value that can change, such as a new
+list, has no such proof. For a value of `fixed_types`, the rules of the program take the
+place of the proof. For a constant that the start computes, the rules take its place too, and the two
+values must have the same type. A symbol that `gensym` makes is another one at each load of the packages, so
+it has a name of its own in the program: see `make_unique_symbol`.
 """
 function has_same_value_again(definition::Definition, value, fixed_types::Vector{Type}, is_start_constant::Bool)
     code = find_constant_value(definition.written)
     (code === nothing || is_plain_constant(code) || value isa Union{ScopedValue, Type, Function, Module}) && return false
+    makes_unique_symbol(code, value) && return true
     return try
         compute = Core.eval(definition.owner, Expr(:function, Expr(:tuple), Expr(:block, code)))
         has_fixed_type(fixed_types, value) && return has_same_content(Base.invokelatest(compute), value)
         is_start_constant && return typeof(Base.invokelatest(compute)) === typeof(value)
         effects = Base.invokelatest(Base.infer_effects, compute, ())
-        effects.effect_free === 0x00 && effects.consistent === 0x00 && Base.invokelatest(compute) === value
+        effects.effect_free === 0x00 && effects.consistent === 0x00 && has_same_content(Base.invokelatest(compute), value)
     catch
         false
     end
 end
+
+"Whether `code` is a call of `gensym`, whose value is a symbol that no other code has."
+makes_unique_symbol(code, value) = value isa Symbol && get_head(code) === :call && code.args[1] in (:gensym, GlobalRef(Base, :gensym))
+
+"The symbol of the constant `thing` in the place of one that `gensym` makes. No code writes such a name."
+make_unique_symbol(thing::Thing) = Symbol("##", thing[2], "##", nameof(thing[1]))
 
 has_fixed_type(fixed_types::Vector{Type}, value) = any(type -> value isa type, fixed_types)
 

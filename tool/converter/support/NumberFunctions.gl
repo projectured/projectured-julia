@@ -116,6 +116,14 @@ function cosd(degrees::Float64)::Float64
     return compute_cosine_of_part(360.0 - size)
 end
 
+function rad2deg(radians::Float64)::Float64
+    return radians * 57.29577951308232
+end
+
+function iszero(number::Number)::Bool
+    return number == 0
+end
+
 # The rest of a division by 360, with the sign of the angle.
 function compute_rest_of_circle(degrees::Float64)::Float64
     if abs(degrees) == Inf
@@ -155,4 +163,145 @@ function compute_cosine_of_part(degrees::Float64)::Float64
     half = 0.5 * square
     whole = 1.0 - half
     return whole + (((1.0 - whole) - half) + (square * sum - x * rest))
+end
+
+# The arc tangent and the cube root have the steps of Julia, whose code comes from FDLIBM:
+# Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved. Developed at SunPro, a Sun Microsystems, Inc. business.
+# Permission to use, copy, modify, and distribute this software is freely granted, provided that this notice is preserved.
+
+function atan(x::Float64)::Float64
+    size = abs(x)
+    if size < 0.4375
+        if size < 7.450580596923828e-9
+            return x
+        end
+        return x - x * compute_arctangent_rest(x)
+    end
+    high = 1.57079632679489655800e+00
+    low = 6.12323399573676603587e-17
+    if size >= 7.378697629483821e19
+        part = 0.0
+    elseif size < 0.6875
+        high = 4.63647609000806093515e-01
+        low = 2.26987774529616870924e-17
+        part = (2.0 * size - 1.0) / (2.0 + size)
+    elseif size < 1.1875
+        high = 7.85398163397448278999e-01
+        low = 3.06161699786838301793e-17
+        part = (size - 1.0) / (size + 1.0)
+    elseif size < 2.4375
+        high = 9.82793723247329054082e-01
+        low = 1.39033110312309984516e-17
+        part = (size - 1.5) / (1.0 + 1.5 * size)
+    else
+        part = -1.0 / size
+    end
+    result = high - ((part * compute_arctangent_rest(part) - low) - part)
+    if x < 0.0
+        return -result
+    end
+    return result
+end
+
+function compute_arctangent_rest(x::Float64)::Float64
+    square = x * x
+    fourth = square * square
+    first_sum = multiply_and_add(fourth, 1.62858201153657823623e-02, 4.97687799461593236017e-02)
+    first_sum = multiply_and_add(fourth, first_sum, 6.66107313738753120669e-02)
+    first_sum = multiply_and_add(fourth, first_sum, 9.09088713343650656196e-02)
+    first_sum = multiply_and_add(fourth, first_sum, 1.42857142725034663711e-01)
+    first_sum = multiply_and_add(fourth, first_sum, 3.33333333333329318027e-01)
+    second_sum = multiply_and_add(fourth, -3.65315727442169155270e-02, -5.83357013379057348645e-02)
+    second_sum = multiply_and_add(fourth, second_sum, -7.69187620504482999495e-02)
+    second_sum = multiply_and_add(fourth, second_sum, -1.11111104054623557880e-01)
+    second_sum = multiply_and_add(fourth, second_sum, -1.99999999998764832476e-01)
+    return square * first_sum + fourth * second_sum
+end
+
+# The angle of the point `(x, y)`, from `-pi` to `pi`.
+function atan(y::Float64, x::Float64)::Float64
+    if x != x
+        return x
+    end
+    if y != y
+        return y
+    end
+    if x == 1.0
+        return atan(y)
+    end
+    is_left = has_negative_sign(x)
+    half = 1.5707963267948966
+    if y == 0.0 && !is_left
+        return y
+    end
+    if y == 0.0
+        angle = 3.141592653589793
+    elseif x == 0.0
+        angle = half
+    elseif abs(x) == Inf && abs(y) == Inf
+        angle = 0.7853981633974483
+        if is_left
+            angle = 2.356194490192345
+        end
+    elseif abs(x) == Inf
+        angle = 0.0
+        if is_left
+            angle = 3.141592653589793
+        end
+    elseif abs(y) == Inf
+        angle = half
+    else
+        angle = compute_angle_of_point(y, x)
+    end
+    if has_negative_sign(y)
+        return -angle
+    end
+    return angle
+end
+
+# The angle of a point above the horizontal line, for two numbers that are not `0` or `Inf`. The high parts of the numbers say how far apart they are.
+function compute_angle_of_point(y::Float64, x::Float64)::Float64
+    distance = Int(reinterpret(UInt64, abs(y)) >> 32) - Int(reinterpret(UInt64, abs(x)) >> 32)
+    rest = 1.2246467991473531772e-16
+    if distance >= 63963136
+        return 1.5707963267948966 + 0.5 * rest
+    end
+    angle = 0.0
+    if x > 0.0 || distance >= -62914560
+        angle = atan(abs(y / x))
+    end
+    if x > 0.0
+        return angle
+    end
+    return 3.141592653589793 - (angle - rest)
+end
+
+function has_negative_sign(number::Float64)::Bool
+    return (reinterpret(UInt64, number) >> 63) == UInt64(1)
+end
+
+function cbrt(x::Float64)::Float64
+    size = abs(x)
+    if x == 0.0 || x != x || size == Inf
+        return x
+    end
+    # A third of the exponent gives the first 5 bits. A number with a very small exponent gets a larger one first.
+    high = Int(reinterpret(UInt64, size) >> 32)
+    if high >= 1048576
+        start = div(high, 3) + 715094163
+    else
+        start = div(Int(reinterpret(UInt64, size * 9.007199254740992e15) >> 32), 3) + 696569320
+    end
+    root = reinterpret(Float64, UInt64(start) << 32)
+    ratio = (root * root) * (root / size)
+    first_sum = multiply_and_add(ratio, multiply_and_add(ratio, 1.621429720105354466140, -1.88497979543377169875), 1.87595182427177009643)
+    root = root * (first_sum + ratio * ratio * ratio * multiply_and_add(ratio, 0.145996192886612446982, -0.758397934778766047437))
+    # The square of a root with 23 bits is exact.
+    root = reinterpret(Float64, ((reinterpret(UInt64, root) + UInt64(2147483648)) >> 30) << 30)
+    rest = size / (root * root)
+    root = multiply_and_add(root, (rest - root) / (root + root + rest), root)
+    if x < 0.0
+        return -root
+    end
+    return root
 end

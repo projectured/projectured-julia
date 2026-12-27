@@ -125,7 +125,7 @@ function add_variable!(c::Conversion, name::Symbol, kind::Symbol)
     plain = make_plain_name(name)
     can_share = kind in (:block, :closure)
     function is_free(text)
-        text in RESERVED_NAMES && return false
+        (text in RESERVED_NAMES || text in c.module_names) && return false
         any(((other, taken),) -> taken == text && (other !== name || kind !== :argument), c.locals) && return false
         kind === :argument && return true
         return can_share ? get(c.variable_kinds, text, kind) === kind : !haskey(c.variable_kinds, text)

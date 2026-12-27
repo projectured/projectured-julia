@@ -11,7 +11,7 @@
 #     end
 #
 # The Julia program does not have these methods. A replacement calls the function in the place
-# of `T(values...)`.
+# of `T(values...)`. When Julia has a constructor `Box()` for a struct with fields, an empty list calls it.
 
 "The first `count` type parameters of a struct, as its head has them. The constructors of the struct take them in braces."
 function find_constructor_parameters(definition::Definition, count::Int)
@@ -19,6 +19,14 @@ function find_constructor_parameters(definition::Definition, count::Int)
     get_head(head) === :<: && (head = head.args[1])
     parameters = get_head(head) === :curly ? head.args[2:end] : Any[]
     return parameters[1:count]
+end
+
+"Whether Julia has a constructor without values for a struct with the first `count` type parameters in braces. One that needs a keyword is none."
+function has_empty_constructor(type, count::Int)
+    parameters = Base.unwrap_unionall(type).parameters[1:count]
+    called = count == 0 ? type : Base.unwrap_unionall(type).name.wrapper{parameters...}
+    found = Base.invokelatest(Base.code_typed_by_type, foldr(UnionAll, parameters; init = Tuple{Type{called}}); optimize = false)
+    return any(((_, result),) -> result !== Union{}, found)
 end
 
 "The method of the constructor function for one struct with `parameter_count` type parameters in braces, as a definition of the module that has the struct."
@@ -33,7 +41,8 @@ function make_list_constructor(constructor::ListConstructor, definition::Definit
     call = Expr(:call, GlobalRef(constructor.owner, constructor.name), Expr(:(::), Expr(:curly, :Type, Expr(:<:, callee))),
         Expr(:(::), values, :(Vector{Any})))
     length_call = Expr(:call, GlobalRef(Base, :length), values)
-    body = Expr(:block, Expr(:||, Expr(:call, GlobalRef(Base, :(==)), length_call, count), Expr(:call, GlobalRef(Base, :error), message)),
+    empty_call = Expr(:&&, Expr(:call, GlobalRef(Base, :(==)), length_call, 0), Expr(:return, Expr(:call, callee)))
+    body = Expr(:block, (count > 0 && has_empty_constructor(type, parameter_count) ? (empty_call,) : ())..., Expr(:||, Expr(:call, GlobalRef(Base, :(==)), length_call, count), Expr(:call, GlobalRef(Base, :error), message)),
         Expr(:return, Expr(:call, callee, (Expr(:ref, values, place) for place in 1:count)...)))
     form = Expr(:function, isempty(parameters) ? call : Expr(:where, call, parameters...), body)
     return Definition(:method, definition.owner, definition.file, definition.line, form, form, ADDED)

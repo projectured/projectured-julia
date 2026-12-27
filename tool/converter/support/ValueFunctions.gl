@@ -7,6 +7,11 @@ function open_value(value)::Any
     return value
 end
 
+# A default value that only stops.
+function stop_call(text::String)::Any
+    error(text)
+end
+
 # The two sides of a pair.
 function first(pair::Pair{A, B})::A where {A, B}
     return pair.first
@@ -28,6 +33,15 @@ end
 # function. The element of a list with a type gets this type, as `convert` gives it.
 function convert_value(type::Type{T}, value)::T where {T}
     return T[value][1]
+end
+
+# The type that the converter writes for the value `Union{}`, which Giulia does not have. No value has this type and no other type is below it, as in Julia.
+# But this type is not below each other type.
+struct Never end
+
+# Giulia does not convert a pair in a list.
+function convert_value(type::Type{Pair{A,B}}, value::Pair)::Pair{A,B} where {A, B}
+    return Pair{A,B}(value.first, value.second)
 end
 
 # A list becomes a vector, and each item gets the type of its items. A vector of this type stays the same object.
@@ -149,6 +163,10 @@ function is_before(one::String, other::String)::Bool
         end
     end
     return ncodeunits(one) < ncodeunits(other)
+end
+
+function is_before(one::AbstractString, other::AbstractString)::Bool
+    return is_before(String(one), String(other))
 end
 
 # `write(io, value)`, when only the types of the values say whether the value is a character.
@@ -353,6 +371,10 @@ function write_in_base(number::T, base::Int, pad::Int)::String where {T}
         return string("-", text)
     end
     return text
+end
+
+# The value that a call gives to a local function for a keyword that the call does not name. The function then computes the default value.
+struct NoKeyword
 end
 
 # A `MethodError`, as from a call without a method for its values. A program can not make this exception, so the run makes it: no value of the program is a `MissingMethod`.

@@ -18,6 +18,8 @@ function add_editor_functions()
     for name in (:get_environment_text, :find_program_folder, :read_x11_resource_text, :find_font_resolution)
         Core.eval(ProjecturedPlatform.StyleModule, Expr(:function, name))
     end
+    Core.eval(ProjecturedPlatform.NaturalModule, Expr(:function, :has_syntax_projection_method))
+    Core.eval(ProjecturedPlatform.SettingsModule, Expr(:function, :has_own_settings_method))
     return nothing
 end
 
@@ -26,7 +28,9 @@ make_method_questions() = [
     MethodQuestion(ProjecturedKernel.DocumentModule, :has_own_show, show, [IO, nothing], Tuple{IO, Any}),
     MethodQuestion(ProjecturedKernel.SelectionModule, :has_length, length, [nothing]),
     MethodQuestion(ProjecturedKernel.SelectionModule, :has_index, getindex, [nothing, nothing]),
-    MethodQuestion(ProjecturedKernel.EditorModule, :has_backend_output, ProjecturedKernel.EditorModule.get_backend_output, [nothing])]
+    MethodQuestion(ProjecturedKernel.EditorModule, :has_backend_output, ProjecturedKernel.EditorModule.get_backend_output, [nothing]),
+    MethodQuestion(ProjecturedPlatform.NaturalModule, :has_syntax_projection_method, ProjecturedPlatform.NaturalModule.make_syntax_projection, [nothing]),
+    MethodQuestion(ProjecturedPlatform.SettingsModule, :has_own_settings_method, ProjecturedPlatform.SettingsModule.apply_settings!, [nothing, nothing], Tuple{Any, ProjecturedPlatform.SettingsModule.SettingsGroup})]
 
 """
 The number of the type parameters of a document that its schema has. A copy keeps them, so `make_from_values` takes them from
@@ -34,7 +38,7 @@ the type. The cell layout has one more type parameter for each field after them.
 """
 function count_schema_parameters(type)
     documents = ProjecturedKernel.DocumentModule
-    type <: documents.Document || return 0                          # an event or a gesture
+    type <: documents.Document || return 0                          # an event, a gesture or a file format
     documents.get_document_family(type) === type && return 0        # a document without a schema
     count = length(Base.unwrap_unionall(type).parameters)
     return type === documents.get_document_native_type(type) ? count : count - fieldcount(type)
@@ -49,7 +53,7 @@ this folder, and the other arguments are those of `ProgramRules` that only this 
 """
 function make_editor_rules(name::String, modules, entries, find_area; replacements::Vector{String}, options...)
     add_editor_functions()
-    documents, lists = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule
+    documents, lists, bindings, styles = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule, ProjecturedKernel.GestureBindingModule, ProjecturedPlatform.StyleModule
     return ProgramRules(name, EDITOR_ROOT, modules, entries, find_area;
         replacements = [joinpath(@__DIR__, file) for file in replacements],
         has_one_thread = true, # all tasks of a program run on one thread in Giulia
@@ -58,12 +62,15 @@ function make_editor_rules(name::String, modules, entries, find_area; replacemen
         # They read the methods of a function or the types of the loaded modules, which Giulia can not do.
         list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
             ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,
-            ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes],
-        # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
-        list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture}, count_schema_parameters),
+            ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes, ProjecturedPlatform.DomainModule.compute_document_types,
+            ProjecturedPlatform.SettingsModule.compute_loaded_settings_types, ProjecturedPlatform.ApplicationModule._collect_session_explorer_entry_types],
+        # The editor calls the type of a document, and that of an event, a gesture or a file format, with a list of values.
+        list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture,
+            ProjecturedPlatform.SerializationModule.FileFormat}, count_schema_parameters),
         method_questions = make_method_questions(),
-        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedPlatform.StyleModule.TablePalette, ProjecturedKernel.GestureModule.GesturePattern,
-            ProjecturedKernel.GestureBindingModule.GestureBinding, Vector{ProjecturedKernel.GestureBindingModule.GestureBinding}],
+        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding},
+            styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,
+            ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels],
         # Each search for a font reads the first two lists, and one draw of the JSON example searches about 1,000 times. Each frame reads the names of its measures.
         start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, :_FONT_FACES), make_start_constant(ProjecturedPlatform.StyleModule, :_FONT_FACE_PATHS),
             make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES)],

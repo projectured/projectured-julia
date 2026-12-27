@@ -161,8 +161,11 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
     if !isempty(stored)
         kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), sort!(union(kept, stored)), trial; keeps_refused = false, stops)
     end
-    if !isempty(restore_stopped_methods!(answer, program, written))
-        kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), kept, trial; keeps_refused = false, stops)
+    # The first answers can also leave out a definition, such as a test, because of another one that has its own text again.
+    restored = restore_stopped_methods!(answer, program, written)
+    if stops && !(isempty(restored) && issubset(accepted, kept))
+        every = sort!(union(accepted, stored))
+        kept, stand_ins = judge_definitions!(answer, program, every, every, trial; keeps_refused = false, stops)
     end
     append!(answer.kept, kept)
     merge!(verdicts, answer.stopping_methods)
@@ -294,23 +297,28 @@ when there is no other form. A message about a variable with values of two types
 so each such variable has forms of its own, and so has each tuple that does not fit into its list.
 Such a variable gets one of its own in each branch when the code permits it, because its type stays
 exact then. Else, or when the message comes again, it gets an open type. The forms of `NAMED_FORMS`
-have the name of a variable, a part, an argument or a function too. A constant has only the form with
-an exact value.
+have the name of a variable, a part, an argument or a function too. A result that does not fit to the type that Julia finds
+gets the type `Any`. A constant has only the form with
+an exact value and those of `CONSTANT_KINDS`. A method that only stops has no other body, so only its signature gets the form.
 """
 function write_other_form!(program::ConvertedProgram, index::Int, message::String)
     old = program.definitions[index]
     is_constant = old.definition.kind === :constant
-    form = !is_constant ? get(ANSWER_FORMS, find_message_kind(message), :none) : find_message_kind(message) === :open_result ? EXACT_VALUE : :none
+    kind = find_message_kind(message)
+    form = !is_constant || kind in CONSTANT_KINDS ? get(ANSWER_FORMS, kind, :none) : kind === :open_result ? EXACT_VALUE : :none
     variable = form === :open_start ? match(r"^(\S+) is .+, .+ gives ", message) : nothing
     named = haskey(NAMED_FORMS, form) ? match(NAMED_FORMS[form][1], message) : nothing
-    item = match(TUPLE_ITEM_MESSAGE, message)
+    item = match(LIST_ITEM_MESSAGE, message)
     (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct, :constant))) && return false
-    choices = variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
+    choices = form === :result_type && kind === :open_result ? ((form,), (WIDE_RESULT,)) :
+        form === :open_named_parts ? ((form,), (form, :result_type), (WIDE_RESULT,)) :
+        variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
         named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])),) : ((form,),)
     for forms in choices
         issubset(forms, old.forms) && continue
-        new = convert_definition(program.names, old.definition, union(old.forms, forms))
-        is_accepted(new) && new.text != old.text || continue
+        new = STOPPING_BODY in old.forms ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., forms...]) :
+            convert_definition(program.names, old.definition, union(old.forms, forms))
+        new !== nothing && is_accepted(new) && new.text != old.text || continue
         program.definitions[index] = new
         return true
     end
@@ -323,7 +331,7 @@ value whose type the program defines needs a method of the program, and so does 
 own `getproperty` reads. A message about them says that Giulia did not get this method.
 """
 function misses_definition(program::ConvertedProgram, message::String)
-    (occursin(LANGUAGE_NAMES, message) || occursin(OPEN_PART_MESSAGE, message) || occursin(CHARACTER_MESSAGE, message)) && return false
+    any(pattern -> occursin(pattern, message), (LANGUAGE_NAMES, OPEN_PART_MESSAGE, CHARACTER_MESSAGE, EMPTY_FUNCTION_MESSAGE)) && return false
     occursin(NEED_MESSAGES, message) && return find_library_gap(program, message) === nothing
     index = match(r"^an index needs a value of an exact type, .* gives (\S+); ", message)
     field = match(r"^(.+) has no field \S+$", message)
@@ -367,9 +375,10 @@ function find_julia_type(names::ProgramNames, text::AbstractString)
     type = findfirst(==(text), GIULIA_TYPES)
     type === nothing || return type
     text == "Tuple" && return Tuple
-    parts = match(r"^(Vector|Union|Tuple|Vararg)\{(.*)\}$", text)
+    parts = match(r"^(Vector|Union|Tuple|Vararg|Pair)\{(.*)\}$", text)
     if parts !== nothing
         types = [find_julia_type(names, part) for part in split_types(parts[2])]
+        parts[1] == "Pair" && return Pair{types...}
         return parts[1] == "Union" ? Union{types...} : parts[1] == "Tuple" ? Tuple{types...} : parts[1] == "Vararg" ? Vararg{only(types)} : Vector{only(types)}
     end
     head, types... = split(text, r"[{}]"; limit = 2)

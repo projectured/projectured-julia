@@ -60,23 +60,69 @@ function write_comparison!(c::Conversion, compare, value)
 end
 
 "The functions of `Base` that no package exports, each with the support function that does the same."
-const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values",
+const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values", Base.structdiff => "remove_named_values",
+    Base.shell_split => "shell_split", Base.isidentifier => "isidentifier", Iterators.flatten => "join_lists", Iterators.take => "take_values",
     Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
+
+"The function of Giulia that does the same as the inner function `value` of `Base`, or `nothing`. The support files have it, or the library."
+function find_inner_function(c::Conversion, value)
+    name = get(INNER_FUNCTIONS, value, nothing)
+    return name in c.names.library.names ? name : nothing
+end
 
 """
 The code for a call that goes through a list with a support function, or `nothing` for another call: a comparison with
 one fixed value, the values of a rule at the end or the start of a list, and `unique`, `only`, `minimum` or `maximum` of the values of a rule.
 """
 function write_list_call!(c::Conversion, value, arguments)
+    based = write_based_number!(c, value, arguments)
+    based === nothing || return based
+    # Giulia selects the method of `vcat` for a list of lists when the program runs, and it has none for open types.
+    value === vcat && any(argument -> get_head(argument) === :..., arguments) && has_support(c, "join_all_lists") &&
+        return write_value!(c, Expr(:support, "join_all_lists", Expr(:ref, :Any, arguments...)))
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
+    value === length && length(arguments) == 3 && has_support(c, "count_characters") && return write_value!(c, Expr(:support, "count_characters", arguments...))
+    value === eachindex && length(arguments) == 1 && :tuple_places in c.forms && has_support(c, "list_tuple_places") && return write_value!(c, Expr(:support, "list_tuple_places", arguments[1]))
+    # Two lists at a time, so each step knows its types. Giulia has a `vcat` for up to four lists.
+    value === vcat && (length(arguments) > 4 || :joined_pairs in c.forms && length(arguments) > 1) && has_support(c, "join_two_lists") &&
+        return write_value!(c, foldl((joined, part) -> Expr(:support, "join_two_lists", joined, part), arguments))
+    value === first && length(arguments) == 1 && is_simple_loop(arguments[1]) && return write_first_of_rule!(c, arguments[1])
     value in COMPARING_FUNCTIONS && length(arguments) == 1 && return write_comparison!(c, value, arguments[1])
-    haskey(INNER_FUNCTIONS, value) && has_support(c, INNER_FUNCTIONS[value]) && return write_value!(c, Expr(:support, INNER_FUNCTIONS[value], arguments...))
+    inner = find_inner_function(c, value)
+    inner === nothing || return write_value!(c, Expr(:support, inner, arguments...))
     if value in (append!, prepend!) && length(arguments) == 2 && get_head(arguments[2]) === :generator
         return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:hidden_list, Expr(:comprehension, arguments[2]))))
     end
-    length(arguments) == 1 && get_head(arguments[1]) === :generator || return nothing
+    length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return nothing
     value in (minimum, maximum) && !is_simple_generator(arguments[1]) || value in (unique, only) || return nothing
     return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), Expr(:hidden_list, Expr(:comprehension, arguments[1]))))
+end
+
+"Whether `x` is a rule over one list, with or without a condition."
+is_simple_loop(x) = get_head(x) === :generator && length(x.args) == 2 && !(get_head(x.args[1]) in (:generator, :flatten)) &&
+    (get_head(x.args[2]) === :(=) || get_head(x.args[2]) === :filter && length(x.args[2].args) == 2)
+
+"The first value of a rule: a loop that ends at this value, because the rule can have an effect or throw at a later one."
+function write_first_of_rule!(c::Conversion, x::Expr)
+    found, value = make_variable!(c), make_variable!(c)
+    write_line!(c, string(c.locals[found], " = false"))
+    write_line!(c, string(c.locals[value], " = open_value(nothing)"))
+    write_statement!(c, write_generator_loop(item -> Expr(:block, Expr(:(=), value, item), Expr(:(=), found, true), Expr(:break)), x), nothing)
+    write_line!(c, string("if !", c.locals[found]))
+    write_line!(c, "throw(ArgumentError(\"collection must be non-empty\"))")
+    write_line!(c, "end")
+    return c.locals[value]
+end
+
+"The text of `parse(Int, text; base = 16)` or `tryparse` with a support function, or `nothing` for another call."
+function write_based_number!(c::Conversion, value, arguments)
+    value in (parse, tryparse) && length(arguments) == 3 && has_support(c, "parse_in_base") || return nothing
+    place = findfirst(argument -> get_head(argument) in (:parameters, :kw), arguments)
+    word = place === nothing ? nothing : get_head(arguments[place]) === :kw ? arguments[place] : length(arguments[place].args) == 1 ? arguments[place].args[1] : nothing
+    base = word === :base ? word : get_head(word) === :kw && word.args[1] === :base ? word.args[2] : nothing
+    others = deleteat!(copy(arguments), something(place, 1))
+    base !== nothing && is_type_name(c, others[1]) && get_head(others[2]) !== :... || return nothing
+    return write_value!(c, Expr(:support, value === parse ? "parse_in_base" : "tryparse_in_base", others..., base))
 end
 
 "The code for `list[places] .= values` with a support function, or `nothing` for another assignment with a point."
