@@ -171,12 +171,16 @@ end
 "The functions of the language that a program gives to a function such as `map`, which calls them with one value."
 const ONE_VALUE_FUNCTIONS = Set{Any}([string, repr, typeof, nameof, objectid, supertype, fieldnames, isnothing])
 
+"The functions of the language that a program stores as a value and calls without a value, such as the clock of a feed."
+const NO_VALUE_FUNCTIONS = Set{Any}([time])
+
 "The closure that calls a function of the language, which is no value in Giulia, or `nothing` for another function."
 function write_function_closure!(c::Conversion, value)
     if value === getindex
         object, index = gensym("object"), gensym("index")
         return write_value!(c, Expr(:->, Expr(:tuple, object, index), Expr(:ref, object, index)))
     end
+    value in NO_VALUE_FUNCTIONS && return write_value!(c, Expr(:->, Expr(:tuple), Expr(:call, GlobalRef(Base, nameof(value)))))
     value in ONE_VALUE_FUNCTIONS || return nothing
     name = gensym("value")
     return write_value!(c, Expr(:->, name, Expr(:call, GlobalRef(Base, nameof(value)), name)))

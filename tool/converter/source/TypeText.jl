@@ -341,7 +341,7 @@ function write_type_value!(c::Conversion, value)
     is_closure_type(plain) && return "Function"
     thing = (plain.name.module, plain.name.name)
     if value isa DataType && value <: Function && (is_function_type(value) || find_meaning(c.names, thing...).kind !== :type)
-        add_reason!(c, :function_as_value)                                # the type of one function has no name
+        add_reason!(c, :function_type)                                    # the type of one function has no name
         named = is_function_type(value) ? (parentmodule(value.instance), nameof(value.instance)) : nothing
         named !== nothing && is_own_thing(c.names, named) && add_need!(c, named)
         return string("typeof(", make_plain_name(named === nothing ? thing[2] : named[2]), ")")
