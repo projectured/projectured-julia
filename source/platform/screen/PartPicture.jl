@@ -127,7 +127,7 @@ function _find_picture_target(editor, source)
     iomap = editor.iomap
     (iomap === nothing || !(source isa Reference)) && return (nothing, nothing)
     input = get_iomap_input(iomap)
-    evaluate_reference(input, source, _NO_PART) === _NO_PART && return (nothing, nothing)
+    evaluate_reference(input, source, _NOT_REACHED) === _NOT_REACHED && return (nothing, nothing)
     steps = get_reference_steps(strip_reference_types(source))
     window = nothing
     for count in length(steps):-1:1
