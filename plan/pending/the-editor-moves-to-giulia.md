@@ -2187,6 +2187,92 @@ Both columns count the methods, the structs and the constants in the same way. T
 | 11 | functions for numbers | 243 | 44 |
 | 12 | functions for texts | 151 | 69 |
 
+### The third count as a build
+
+**A build of the whole editor can run 93 % of the methods of the binary `projectured`** (2026-12-27, Giulia 80c05cd08). In a build, the program has no error: a method that Giulia refuses gets a body that stops, and its callers stay. The steps are those of `judge_program!`:
+
+1. The rounds of the forms, until the program has 0 errors.
+2. The constants whose computation Giulia can not run get the value of Julia: 6 more constants.
+3. Each method that stops because of Giulia gets its own text again, until no more of them can work.
+
+| Methods of the binary | First way of the count | As a build |
+|---|---:|---:|
+| all | 31,799 | 31,803 |
+| can run | 28,560 (90 %) | 29,502 (93 %) |
+| call one that stops | 1,432 | 825 |
+| do not work: an error of Giulia | 739 | 415 |
+| do not work: the converter has no text | 1,068 | 1,061 |
+
+In the whole editor, 30,041 of 32,606 methods can run. "Can run" has the meaning of the first table: a call that selects at run time needs one method that can run.
+
+- **The first way counts too many errors.** There, a definition with an error stays in the program, and other definitions get false errors from it (fault 187 of Giulia). A build has no such error at its end.
+- **25 methods still stop by a false error in the build of today** ([fault 187](#three-points-for-the-whole-editor-in-giulia)). The program with their own texts has 0 errors, so the table counts them as methods that can run.
+- **322 methods are not in the program at all**, because their head has no text, such as `f(x::Expr)`. The table counts them as methods that do not work.
+- **The program does not need 152 of the 1,476 methods that do not work.** They build the code of a macro, and Julia calls them only when it expands the macro. The converter gives Giulia the expanded code. No definition that a start of the program reaches names one of them, and none of them ran in the gestures. 142 of them are in the kernel.
+  So 1,324 methods are left, 407 with an error of Giulia and 917 without a text.
+
+| Package | Methods | Can run | Calls one that stops | Error of Giulia | No text | Can run |
+|---|---:|---:|---:|---:|---:|---:|
+| `ProjecturedPlatform` | 15,894 | 14,746 | 514 | 231 | 403 | 93 % |
+| `ProjecturedKernel` | 2,342 | 2,010 | 40 | 37 | 255 | 86 % |
+| `ProjecturedRST` | 1,640 | 1,606 | 16 | 8 | 10 | 98 % |
+| `ProjecturedJulia` | 1,635 | 1,533 | 20 | 5 | 77 | 94 % |
+| `ProjecturedSQL` | 1,084 | 1,051 | 28 | 4 | 1 | 97 % |
+| `ProjecturedMarkdown` | 847 | 828 | 5 | 5 | 9 | 98 % |
+| `ProjecturedChart` | 791 | 766 | 3 | 3 | 19 | 97 % |
+| `ProjecturedMath` | 749 | 711 | 26 | 12 | 0 | 95 % |
+| `ProjecturedSequenceChart` | 647 | 626 | 2 | 6 | 13 | 97 % |
+| `ProjecturedMermaid` | 578 | 564 | 3 | 0 | 11 | 98 % |
+| `ProjecturedJSON` | 498 | 492 | 1 | 2 | 3 | 99 % |
+| `ProjecturedPivot` | 494 | 443 | 24 | 7 | 20 | 90 % |
+| `ProjecturedResearch` | 488 | 445 | 15 | 3 | 25 | 91 % |
+| `ProjecturedProcess` | 481 | 478 | 1 | 1 | 1 | 99 % |
+| `ProjecturedGraph` | 446 | 405 | 14 | 18 | 9 | 91 % |
+| `ProjecturedFSM` | 377 | 375 | 0 | 0 | 2 | 99 % |
+| `ProjecturedSDL` | 360 | 300 | 30 | 3 | 27 | 83 % |
+| `ProjecturedWorkflow` | 325 | 299 | 11 | 0 | 15 | 92 % |
+| `ProjecturedYAML` | 325 | 314 | 5 | 3 | 3 | 97 % |
+| `ProjecturedFormula` | 317 | 281 | 25 | 1 | 10 | 89 % |
+| `ProjecturedGit` | 310 | 286 | 13 | 4 | 7 | 92 % |
+| `ProjecturedBook` | 223 | 218 | 3 | 1 | 1 | 98 % |
+| `ProjecturedXML` | 203 | 197 | 1 | 2 | 3 | 97 % |
+| `ProjecturedDBCatalog` | 183 | 183 | 0 | 0 | 0 | 100 % |
+| `ProjecturedACP` | 124 | 46 | 6 | 21 | 51 | 37 % |
+| `ProjecturedLanguageServer` | 104 | 73 | 7 | 14 | 10 | 70 % |
+| `ProjecturedDatabase` | 80 | 80 | 0 | 0 | 0 | 100 % |
+| `ProjecturedWeb` | 61 | 42 | 2 | 5 | 12 | 69 % |
+| `ProjecturedPDF` | 44 | 33 | 4 | 4 | 3 | 75 % |
+| `ProjecturedConsole` | 43 | 31 | 2 | 2 | 8 | 72 % |
+| `ProjecturedPrecompile` | 39 | 11 | 3 | 3 | 22 | 28 % |
+| `ProjecturedOllama` | 25 | 11 | 0 | 1 | 13 | 44 % |
+| `ProjecturedMCP` | 24 | 10 | 1 | 4 | 9 | 42 % |
+| `ProjecturedAnthropic` | 22 | 8 | 0 | 5 | 9 | 36 % |
+| **The binary** | 31,803 | 29,502 | 825 | 415 | 1,061 | 93 % |
+| Not in the binary | 803 | 539 | 38 | 26 | 200 | 67 % |
+| All | 32,606 | 30,041 | 863 | 441 | 1,261 | 92 % |
+
+**A start of the program reaches 121 methods that do not work,** of 2,733 that the record of Julia names for sure. The second count had 191. The gestures of the record reach 217 of 4,682, where the second count had 341.
+
+**The causes of the methods of the binary that do not work.** A method can have more than one cause.
+
+| Cause | Methods | Only this cause |
+|---|---:|---:|
+| code of Julia as a value | 287 | 258 |
+| regular expressions | 132 | 119 |
+| programs of the system, their streams and the environment | 128 | 107 |
+| questions about the modules, the methods and the memory of the program that runs | 108 | 56 |
+| functions for lists | 87 | 50 |
+| the type of a function of Julia, and an operator as a value | 81 | 79 |
+| the packages for the agents | 76 | 64 |
+| small functions for texts and numbers | 70 | 50 |
+| a constant with a computed value | 68 | 63 |
+| a function of the library that does not take these types | 61 | 61 |
+| a type that only the run knows, as a value or in braces | 59 | 34 |
+
+148 of the 287 methods with code as a value are in the files of the kernel that write macros, and 71 are in the domain of Julia. 57 methods with the type of a function have `::typeof(f)` in their head, and 56 of them are methods of `make_change`.
+
+**The plan of the language removes few of them.** 158 methods have only causes that this plan or a fault with a number covers, and 44 more have such a cause and another one. The other 1,271 have none, and at the start it is 98 of 121.
+
 ### The families of methods that stop the editor by the strict rule
 
 **The definitions that the strict rule stops hang on a few families of methods, and not on single ones.** A trial repaired them one after the other in a copy of the store of the second count. Giulia names for a definition only the first error that stops it,
@@ -2289,6 +2375,64 @@ return (steps[1:(end - 1)]...,)    # now: "`...` needs a tuple, …, the value g
 ```
 
 Without the second half of the condition, the function has no error. In the third count, 41 methods have this message. The first error is in `length(MarkdownParagraph)`, which `==(AbstractVector, CellVector)` reaches through `length(CellVector)`.
+
+**The proof of a repair: 25 methods of the whole editor have no error of their own.** The build as a program with 0 errors stops each of them because of a false error. I gave 257 refused methods their own text again on the program with 0 errors, first in small groups and then 239 of them alone. These 25 had no error. The other refused methods only miss a definition that is not there. The program with all 25 has 0 errors too.
+
+| File | Methods, each with its line |
+|---|---|
+| `backend/sdl/SdlBackend.jl` | `_print_image_canvas` (4862) |
+| `domain/sequencechart/SequenceChartGeometry.jl` | `tick_common_prefix` (301) |
+| `kernel/operation/Description.jl` | `_find_titled_reference` (100) |
+| `kernel/operation/Operations.jl` | `_find_cell_anchor` (466) |
+| `platform/arrangement/ArrangementProgram.jl` | `_find_arranged_path` (510) |
+| `platform/arrangement/Arranging.jl` | `_replace_picked_index` (254) |
+| `platform/assistant/ExternalAgentTurn.jl` | `_run_external_agent_turn!` (129) |
+| `platform/conversation/ConversationEditor.jl` | `_find_selection_prefix` (184) |
+| `platform/explorer/DashboardToWidget.jl` | `map_reference_forward` (331) |
+| `platform/filesystem/FileSystemChooserToWidget.jl` | `map_reference_backward` (101) |
+| `platform/filesystem/FileSystemToWidget.jl` | `_map_row_part_forward` (265), `_map_explorer_path_backward` (296), `map_reference_backward` (326) |
+| `platform/projection/higherorder/Viewing.jl` | `make_content_edit` (187), `_make_view_path` (312), `_make_plain_path` (336), `_find_caret_part_route` (347), `_make_printed_edit` (380) |
+| `platform/roster/RosterToGraphics.jl` | `_map_rows_forward` (525) |
+| `platform/task/TaskGroup.jl` | `_drive!` (500) |
+| `platform/widget/ObjectToWidget.jl` | `map_reference_forward` (286), `map_reference_backward` (303) |
+| `platform/widget/WidgetToGraphics.jl` | `_push_text_block!` (1341), `_measure_link_lines` (3123), `print_document` (7587) |
+
+**In 8 more methods the false error hides the question for a written result type.** Alone, each of them has the message "calls itself and has no written result type", for which the converter has a form. In the build they have another message, so the converter stops them. They are `_collect_rule_child_iomaps!`, `_own_inline_walk!`,
+`_decode_appearance_value`, `_map_content_into_view`, `_find_work_plan_step_path`, `_resolve_click`, `wrap_task_group_document` and `layout_graph`.
+
+**The converter can not find these methods well.** The test of each method alone needs 50 minutes for 239 methods. Groups of 30 methods need 8 minutes, but they miss 7 of the 25, because the true errors of a group give false errors to its other methods.
+
+### The memory of the server over many questions (fault 200 of Giulia)
+
+**One server of Giulia reaches its limit of 4 GB after a few or up to 29 questions about the whole editor.** For the count as a build, the converter gives the whole program to one server many times. Each time, only a part of the definitions differs. At the limit, the answer is this message:
+
+```
+a fault in the server: the run used 4294967296 bytes of memory
+```
+
+This is the memory of the server in one run, measured after the question:
+
+| Question | Memory (MB) | What the question changed |
+|---:|---:|---|
+| 3 | 2,590 | |
+| 4 | 3,028 | |
+| 5 | 3,200 | |
+| 10 | 3,368 | |
+| 15 | 3,380 | |
+| 20 | 3,423 | |
+| 25 | 3,374 | |
+| 26 | 3,933 | the answer names 128 definitions that changed |
+| 27 | 4,090 | the answer names 495 |
+| 28 | 4,180 | the answer names 289 |
+| 29 | the message above | |
+
+- **The memory does not grow by the same amount with each question.** It stays between 3,200 and 3,450 MB for 20 questions. Then a question that changes many definitions adds up to 560 MB, and the memory does not go down after it.
+- **At least 1.2 GB of it is memory of the process and not of the program.** A new start of the server on the same store went from 4,178 to 2,951 MB. After it, 13 more questions needed 3,041 to 3,262 MB.
+- **A program with fewer errors can need more memory.** One run started from the forms of the run before, so its program had only 51 errors. The first question alone needed 4,160 MB, and the fourth ended with the message. My explanation, which I did not measure, is that Giulia checks more of such a program.
+- **The store can already hold the edit when the message comes.** The number of the program was then one higher than the last answer said, and the same `set --from` with the old number gave `conflicts`. A client must ask `branches` for the number before it asks again.
+- A small program does not show the fault: the JSON editor needed 259 MB at question 4 and 312 MB at question 8.
+
+The count works around the fault with a new start of the server on the same store when its memory is near the limit. The forms that Giulia already asked for stay in a file, so the next run starts from them.
 
 ### The limits of this count
 

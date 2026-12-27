@@ -69,16 +69,15 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
 end
 
 """
-Give each method that only stops because of an answer of Giulia its text of `written` again, and give the indices of these methods.
-A call of a method with an error has no complete type, so a message about a correct caller can come from this error. After the last
-question such an error is gone, and the next answer shows which methods Giulia really refuses.
+Give each method that only stops because of an answer of Giulia its own text again, and give the indices of these methods. The text has
+the forms that the answers asked for before. A call of a method with an error has no complete type, so a message about a correct caller
+can come from this error. After the last question such an error is gone, and the next answer shows which methods Giulia really refuses.
 """
-function restore_stopped_methods!(answer::GiuliaAnswer, program::ConvertedProgram, written::Vector{ConvertedDefinition})
-    restored = sort!([index for index in keys(answer.stopping_methods) if !(STOPPING_BODY in written[index].forms)])
+function restore_stopped_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
+    restored = sort!([index for index in keys(answer.stopping_methods) if is_accepted(answer.own_definitions[index])])
     for index in restored
-        program.definitions[index] = written[index]
+        program.definitions[index] = pop!(answer.own_definitions, index)
         delete!(answer.stopping_methods, index)
-        delete!(answer.own_definitions, index)
     end
     return restored
 end
@@ -140,8 +139,10 @@ restore_own_texts!(answer::GiuliaAnswer, program::ConvertedProgram) = foreach(((
 """
 The definitions of `wrong` that need another one of `wrong`, also through other definitions, when this one does not
 need them. A call of a method with an error has no complete type, so the error of the caller can go away with it.
+At least one definition of `wrong` is not in the result.
 """
 function find_waiting_callers(program::ConvertedProgram, sent, wrong)
-    users = Dict(index => find_blocked(program, sent, [index]; with_library = true) for index in wrong)
-    return Set{Int}(index for index in wrong if any(other -> index in users[other] && !(other in users[index]), wrong))
+    users = make_user_table(program, sent)
+    callers = Dict(index => intersect!(find_blocked(program, sent, [index]; with_library = true, users), wrong) for index in wrong)
+    return Set{Int}(index for index in wrong if any(other -> index in callers[other] && !(other in callers[index]), wrong))
 end
