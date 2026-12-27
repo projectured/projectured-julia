@@ -208,12 +208,6 @@ function set_theme!(appearance::Appearance, theme::Theme)
     return scaled
 end
 
-# replaces ProjecturedPlatform.SerializationModule.get_file_format(::File{F}) hash ee63dbc3be0ac6d9
-# Giulia has no call of a type that only the run knows, so the program calls the constructor function of the converter.
-function get_file_format(::File{F})::FileFormat where {F}
-    return make_from_values(F, Any[])
-end
-
 # replaces ProjecturedPlatform.StyleModule.make_theme_values_field(::Type{K}, theme) hash 6b910e8482623b8b
 # Giulia gives a tuple with names that only the run knows to a type parameter only in this form.
 function make_theme_values_field(type::Type{K}, theme) where {K}
