@@ -30,6 +30,18 @@ function convert_value(type::Type{T}, value)::T where {T}
     return T[value][1]
 end
 
+# A list becomes a vector, and each item gets the type of its items. A vector of this type stays the same object.
+function convert_value(type::Type{Vector{T}}, value::AbstractVector)::Vector{T} where {T}
+    if value isa Vector{T}
+        return value
+    end
+    items = T[]
+    for item in value
+        push!(items, convert_value(T, item))
+    end
+    return items
+end
+
 # `parse(Int, value)` for a value with an open type.
 function parse_integer(text::AbstractString)::Int
     return parse(Int, string(text))
