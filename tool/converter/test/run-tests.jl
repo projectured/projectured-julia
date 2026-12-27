@@ -257,6 +257,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("[items..., last]", get_sample(:add_last).text) && occursin("Any[get_list_parts(swaps)..., get_list_parts(more)...]", get_sample(:list_swaps).text)
         form = :(join_items(items::Vector{Int}, value) = [items..., value]); definition = Definition(:method, SampleProgram, "", 1, form, form, nothing)
         @test occursin("[collect(items)..., value]", convert_definition(SAMPLE.names, definition, Set([:own_list_parts])).text)
+        opened = convert_definition(SAMPLE.names, get_sample(:put_corner!).definition, Set([:open_tuple_place])).text
+        @test occursin("    table[key] = open_value((a, b))\n    table[open_value((b, a))] = key\n", opened)
+        @test find_message_kind("the selection of setindex!(WeakKeyDict{#1,#2}, #2, #1) for a value of the type Tuple{Any,Any} is not in the language yet: a later part of step 4 of plan/pending/a-call-selects-its-method-when-the-program-runs.md gives it") === :tuple_at_place
+        @test occursin("return count_team_values(get_list_parts(make_first_team())..., get_list_parts(others)...)\n", convert_definition(SAMPLE.names, get_sample(:count_all_values).definition, Set([:own_list_parts])).text)
         # The texts of the calls that take a type, keywords, a place and a rule as one value.
         @test occursin("    temporary_1 = list_keywords((; options...))\n    return write_option_list(temporary_1)\n", get_sample(:write_options).text) && occursin("LineNumberNode(", get_sample(:write_place).text)
         @test occursin("    temporary_1 = Val(kind)\n    return hasmethod(get_kind_text, Tuple{typeof(temporary_1)})\n", get_sample(:has_kind_text).text)
@@ -466,6 +470,17 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 z = x
                 return (x, y, z)
             end"""
+        # The block in the head of a `let` has variables of its own too, and it changes a variable of the method.
+        @test startswith(get_sample(:compute_shares).text, """
+            function compute_shares(sizes::Vector{Int}, place::Int)
+                total = 0
+                first_size = sizes[1]
+                last_size = sizes[end]
+                total = (first_size + last_size)
+                part = (last_size - first_size)
+                share = (part * place)
+                first_size_2 = sizes[2]
+            """)
         @test occursin("value_2 = \"a\"", get_sample(:keep_apart).text) && !occursin("value_2", get_sample(:share_value).text)
         # A variable that gets its first value in a `try` has none after it in Giulia.
         @test get_sample(:find_divisor).text == """
@@ -515,6 +530,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("return raise_or_repeat(get_mark(), count)\n", convert_definition(SAMPLE.names, get_sample(:repeat_mark).definition, Set([:open_product])).text)
         @test occursin("return getproperty(value, (name::Symbol))\n", convert_definition(SAMPLE.names, get_sample(:read_field).definition, Set([:exact_field_name])).text)
         @test occursin("setproperty!(value, (name::Symbol), part)\n", convert_definition(SAMPLE.names, get_sample(:write_field!).definition, Set([:exact_field_name])).text)
+        @test occursin("fieldtype(T, (name::Symbol))", convert_definition(SAMPLE.names, get_sample(:describe_fields).definition, Set([:exact_field_name])).text)
         @test find_message_kind("the name of a field needs a value of an exact type, name gives Any; test it with `isa` first") === :open_field_name
         # The count of a new array with an open type, and a constructor with a list whose count only the run knows.
         write_with_form(name, form) = convert_definition(SAMPLE.names, get_sample(name).definition, Set([form])).text
@@ -1978,7 +1994,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (62, 62, 444, 444)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (62, 62, 447, 447)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)

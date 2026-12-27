@@ -132,7 +132,7 @@ function test_forms()
         @test SampleProgram.find_divisor(7, 2) == 4 && SampleProgram.find_divisor(7, 0) == 0
         @test SampleProgram.read_count("4", 9) == 5 && SampleProgram.read_count("a", "none") == "none"
         @test SampleProgram.find_reading(["a", "3", ""]) == 3 && SampleProgram.find_reading(["a", "", "3"]) === nothing && SampleProgram.find_reading(["a"]) == -1
-        @test SampleProgram.shadow_let(3) == (3, 16, 3)
+        @test SampleProgram.shadow_let(3) == (3, 16, 3) && SampleProgram.compute_shares([5, 6, 9], 2) == (8, 19, 14)
         @test SampleProgram.chain(String[], 0) == "falsea"
         @test SampleProgram.chain(String[], 5) == "trueab"
         @test SampleProgram.grow_once!([1, 2, 3], String[]) == "62a"
@@ -440,6 +440,8 @@ function test_forms()
         @test SampleProgram.measure_team(SampleProgram.Team([1, 2, 3]), 3) === (13, 2, true, -1) && !SampleProgram.measure_team(SampleProgram.Team([1]), 3)[3]
         @test SampleProgram.find_members(SampleProgram.Team([1, 4, 2]), 2) == (2, 3, Any[2, 1, 4, 2]) && SampleProgram.find_members(SampleProgram.Team([5]), 2) == (1, nothing, Any[2, 5])
         @test (swaps = SampleProgram.list_swaps([:a => 1]; more = ("b" => :c,)); typeof(swaps) == Vector{Pair{Any, Any}} && swaps == Any[:a => 1, "b" => :c])
+        @test (table = SampleProgram.put_corner!(Dict{Any, Any}(), 1, 2, "near"); table[1] == (2, "near") && table[("near", 2)] == 1)
+        @test SampleProgram.count_all_values((3, 4)) == (1, "near", 2) && SampleProgram.count_all_values([3]) == (1, "near", 1) && SampleProgram.count_all_values("far") == (1, "near", 3)
         @test SampleProgram.list_members(SampleProgram.Team([1, 2])) == [1, 2] && SampleProgram.write_item_type(SampleProgram.list_members(SampleProgram.Team([SampleProgram.Box(1)]))) == "Box"
         @test SampleProgram.write_item_type(SampleProgram.Team([SampleProgram.Box(1)])) == "Box" && SampleProgram.write_item_type(SampleProgram.Crowd(Any["a", 4])) == "Any"
         @test SampleProgram.get_only_member(SampleProgram.Team(["a"])) == "a" && SampleProgram.count_places((1, "a", 2.5)) == 3 && SampleProgram.count_places([4, 5]) == 2
@@ -537,6 +539,7 @@ function test_forms()
         @test SampleProgram.indent_text("a", 2) == "    a" && SampleProgram.indent_text("a", 0) == "a"
         @test SampleProgram.underline_text("ab") == "ab==" && SampleProgram.repeat_mark(3) == "<<<"
         @test SampleProgram.read_field(SampleProgram.Box(4), :width) == 4
+        @test SampleProgram.describe_fields(SampleProgram.Box) == "width Int64" && SampleProgram.describe_fields(Label) == "size Int64, text String"
         counter = SampleProgram.Counter(1, Int[]); SampleProgram.write_field!(counter, :count, 5)
         @test SampleProgram.read_field(counter, :count) == 5
     end

@@ -1403,7 +1403,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:call, GlobalRef(Base, :repeat), arguments...))
     elseif value === (^) && :open_product in c.forms && length(arguments) == 2 && !has_splat
         return write_value!(c, Expr(:support, "raise_or_repeat", arguments...))
-    elseif value in (getproperty, getfield, hasfield, isdefined, setproperty!) && :exact_field_name in c.forms && length(arguments) == (value === setproperty! ? 3 : 2) && !has_splat && !(arguments[2] isa Union{QuoteNode, Int}) && get_head(arguments[2]) !== :(::)
+    elseif value in (getproperty, getfield, hasfield, isdefined, fieldtype, setproperty!) && :exact_field_name in c.forms && length(arguments) == (value === setproperty! ? 3 : 2) && !has_splat && !(arguments[2] isa Union{QuoteNode, Int}) && get_head(arguments[2]) !== :(::)
         return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:(::), arguments[2], GlobalRef(Core, :Symbol)), arguments[3:end]...))
     elseif value === (*) && :open_product in c.forms && length(arguments) >= 2 && !has_splat && !any(argument -> gives_text(c, argument), arguments)
         return write_value!(c, foldl((left, right) -> Expr(:support, "multiply_or_join", left, right), arguments))
@@ -1622,8 +1622,11 @@ function write_arguments!(c::Conversion, arguments; callee = nothing)
         head = get_head(argument)
         (head === :parameters || argument isa LineNumberNode) && continue
         head === :kw && (add_keyword!(argument); continue)
-        push!(items, head === :... ? make_part_list(argument.args[1], true) : argument)
-        head === :... && (endings[length(items)] = "...")
+        head === :... || (push!(items, argument); continue)
+        # Giulia takes the parts of its own lists, and not those of another `AbstractVector`.
+        list = make_part_list(argument.args[1], true)
+        push!(items, :own_list_parts in c.forms && has_support(c, "get_list_parts") ? Expr(:support, "get_list_parts", list) : list)
+        endings[length(items)] = "..."
     end
     last_value = something(findlast(place -> !haskey(names, place), eachindex(items)), 0)
     foreach(argument -> get_head(argument) === :parameters && foreach(add_keyword!, argument.args), arguments)

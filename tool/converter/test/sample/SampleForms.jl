@@ -242,6 +242,22 @@ function shadow_let(x::Int)
     z = let; x; end
     return (x, y, z)
 end
+"The value of a `let` is a block with variables of its own. One of them has the name of a variable of the method."
+function compute_shares(sizes::Vector{Int}, place::Int)
+    total = 0
+    share = let part = begin
+            first_size = sizes[1]
+            last_size = sizes[end]
+            total = first_size + last_size
+            last_size - first_size
+        end
+        part * place
+    end
+    other = let part = (first_size = sizes[2]; first_size * 2), rest = first_size + 1
+        part + rest
+    end
+    return (share, other, total)
+end
 
 function chain(letters::Vector{String}, x::Int)
     is_sorted = 1 < note!(letters, "a", x)::Int < note!(letters, "b", 10)::Int
@@ -1357,6 +1373,12 @@ Base.keys(team::Team) = eachindex(team.members)
 Base.getindex(team::Team, place::Int) = team.members[place]
 find_members(team, wanted) = (findfirst(member -> member >= wanted, team), findlast(member -> member <= wanted, team), Any[wanted, team...])
 list_swaps(swaps; more = ()) = Pair{Any, Any}[swaps..., more...]
+make_first_team() = Team{Any}(Any[1, "near"])
+"A tuple of two arguments as the value and as the place of a list whose type only the run knows."
+put_corner!(table, key, a, b) = (table[key] = (a, b); table[(b, a)] = key; table)
+count_team_values(first, second, others...) = (first, second, length(others))
+"The parts of a list of the program as the arguments of a call, and those of a text, a tuple and a list."
+count_all_values(others) = count_team_values(make_first_team()..., others...)
 get_only_member(team) = only(team)
 count_places(items) = length(eachindex(items))
 
@@ -1811,6 +1833,7 @@ repeat_mark(count::Int) = get_mark() ^ count
 
 "The name of the field has an open type."
 read_field(value, name) = getproperty(value, name)
+describe_fields(T, names = fieldnames(T)) = join(["$name $(fieldtype(T, name))" for name in names], ", ")
 write_field!(value, name, part) = setproperty!(value, name, part)
 
 "The order of two tuples whose types are not equal."

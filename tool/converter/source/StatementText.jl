@@ -342,6 +342,11 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
     check_changed_place!(c, target)
     value = make_whole_text(c, value, head === :. ? "a field" : "the element")
     head === :ref && (value = name_item_type(c, value))
+    if head === :ref && :open_tuple_place in c.forms && has_support(c, "open_value")
+        # Only the run knows the list, and Giulia selects no `setindex!` in the run by the types of the parts of a tuple.
+        open_tuple(item) = get_head(item) === :tuple ? Expr(:support, "open_value", item) : item
+        value, target = open_tuple(value), Expr(:ref, target.args[1], map(open_tuple, target.args[2:end])...)
+    end
     head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && (value = name_field_tuple(c, target.args[2].value, value))
     # The goal and the place use the value, so it gets a variable when it is no simple one.
     write_part!(item) = (text = write_value!(c, item); item === value && goal !== nothing && !is_simple(value) ? keep_value!(c, text) : text)
@@ -515,6 +520,8 @@ function write_let!(c::Conversion, items, goal::Goal)
             write_local_function!(c, part)
         else
             target, value = part.args
+            # The value can be a block with variables of its own.
+            add_scope_variables!(c, value, :let)
             text = write_value!(c, value)
             foreach(name -> add_variable!(c, name, :let), find_target_names(target))
             get_head(target) === :(::) && (add_reason!(c, :type_assertion); target = target.args[1])
