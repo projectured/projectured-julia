@@ -122,6 +122,10 @@ end
 "No library has this function, because it belongs to Julia itself."
 is_compiling() = ccall(:jl_generating_output, Cint, ()) != 0 || Base.generating_output()
 
+"Whether a package is loaded, one that no program has and the program itself."
+has_lost_package() = any(id -> id.name == "LostPackage", keys(Base.loaded_modules))
+has_own_package() = any(id -> id.name == "ForeignProgram", keys(Base.loaded_modules))
+
 const CALL_COUNT = Ref(0)
 const LAST_NAME = Ref{Union{Nothing, String}}(nothing)
 const LAST_BYTES = Ref(UInt8[])

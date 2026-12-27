@@ -44,6 +44,21 @@ end
 find_runtime_answer(callee, arguments) =
     callee === :ccall && length(arguments) == 3 && arguments[1] isa QuoteNode ? get(RUNTIME_ANSWERS, arguments[1].value, nothing) : nothing
 
+"""
+The answer to `any(id -> id.name == "Tools", keys(Base.loaded_modules))`, or `nothing` for another call. A program of Giulia loads no package in
+its run, so the answer is whether the program has this package.
+"""
+function find_package_answer(c::Conversion, callee, arguments)
+    length(arguments) == 2 && get_head(arguments[1]) === :-> && get_head(arguments[2]) === :call && has_meaning(c, callee, any) || return nothing
+    list = arguments[2].args
+    length(list) == 2 && has_meaning(c, list[1], keys) && has_meaning(c, list[2], Base.loaded_modules) || return nothing
+    name, body = remove_lines(arguments[1]).args
+    get_head(body) === :block && length(body.args) == 1 && (body = body.args[1])
+    is_name(part) = part == Expr(:., name, QuoteNode(:name))
+    get_head(body) === :call && length(body.args) == 3 && body.args[1] === :(==) && is_name(body.args[2]) && body.args[3] isa String || return nothing
+    return string(any(owner -> string(nameof(owner)) == body.args[3], [c.names.rules.packages; map(first, c.names.rules.foreign_packages)]))
+end
+
 "Whether a function is `is_available` of a package that holds a library of C. Its answer depends only on the machine."
 is_library_question(value, thing::Thing) = thing[2] === :is_available && value isa Function && endswith(string(find_root_module(thing[1])), "_jll")
 

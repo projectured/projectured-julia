@@ -856,6 +856,8 @@ function write_call!(c::Conversion, x::Expr)::String
     arguments = Any[argument for argument in x.args[2:end] if !(argument isa LineNumberNode)]
     runtime_answer = find_runtime_answer(callee, arguments)
     runtime_answer === nothing || return runtime_answer
+    package_answer = find_package_answer(c, callee, arguments)
+    package_answer === nothing || return package_answer
     foreign_call = read_foreign_call(c, callee, arguments)
     foreign_call === nothing || return write_foreign_call!(c, foreign_call)
     callee isa UnexpandedMacro && return add_form!(c, :unexpanded_macro, "@macro_call()", detail = callee.name)

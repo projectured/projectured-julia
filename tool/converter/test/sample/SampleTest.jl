@@ -729,7 +729,7 @@ function test_forms()
         @test SampleProgram.round_to_places(1234.5) == 1230.0 && SampleProgram.round_to_places(-0.0012345) == -0.00123 && SampleProgram.round_to_places(0.0) == 0.0
         @test SampleProgram.read_truth("true") === true && SampleProgram.read_truth(" false") === false && SampleProgram.read_truth("1") === true && SampleProgram.read_truth("yes") === nothing
         @test SampleProgram.find_home_path(" ~/a ") == string(homedir(), "/a") && SampleProgram.find_home_path("/b") == "/b"
-        @test SampleProgram.describe_error_number(2) == "No such file or directory" && startswith(SampleProgram.make_free_path("/tmp"), "/tmp/")
+        @test SampleProgram.describe_error_number(2) == "No such file or directory" && SampleProgram.describe_small_error(Int32(-2)) == "No such file or directory" && startswith(SampleProgram.make_free_path("/tmp"), "/tmp/")
     end
     @testset "own methods of a conversion, and a dictionary of pairs" begin
         @test SampleProgram.make_label("ab").size == 2 && SampleProgram.make_label("ab").text == "ab"
@@ -774,6 +774,7 @@ function test_forms()
         red = SampleProgram.make_red_sheet("ab", Pair{Symbol, Any}[:lines => ["x"], :width => 7, :width => 8])
         @test list_parts(red) == ("ab", 8, :red, ["x"]) && list_parts(SampleProgram.make_red_sheet("ab", (lines = ["y"], color = :blue))) == ("ab", 3, :blue, ["y"])
         @test_throws UndefKeywordError SampleProgram.make_red_sheet("ab", Dict{Symbol, Any}(:width => 7))
+        @test list_parts(SampleProgram.make_blue_sheet("ab", :lines => ["x"], :width => 7)) == ("ab", 7, :blue, ["x"])
         @test SampleProgram.write_other_sides(Dict{Symbol, Any}(:left => 1, :right => "b")) == "1 0 b" && SampleProgram.write_other_sides(Any[(:left, 4), (:right, 5), (:middle, 6)]) == "4 6 5"
         @test SampleProgram.write_one_side(:right, "r") == "1 3 r" && SampleProgram.write_one_side(:left, nothing) == "nothing 3 2"
         card = make_paper(:Card, ("abc",), :size => 2)
@@ -794,9 +795,10 @@ function test_forms()
     @testset "values that change their type" begin
         @test SampleProgram.count_steps_to([4, 5, 6], 6) == 2 && SampleProgram.count_steps_to([4, 5, 6], 7) == 3
         names, paths = Any["a"], [[1]]
-        @test SampleProgram.replace_first_path!(names, paths, :b, [1, 2]) == 2 && names == Any[:b] && paths == [[1, 2]]
+        @test SampleProgram.replace_first_path!(names, paths, Any[(:a, [3]), (:b, [1, 2])]) == 3 && names == Any[:b] && paths == [[1, 2]]
         @test SampleProgram.make_width_row([3, 4], true).widths == [3, 4] && SampleProgram.make_width_row([3, 4], false).count == 0
-        @test SampleProgram.find_open_places([2, 0]) == [(2, 3), nothing]
+        @test SampleProgram.find_open_places([2, 0]) == Any[(2, 3), nothing]
+        @test SampleProgram.count_known_places(["a", "b"], [2.0], Any[nothing, (1.0, 2.0)]) == 1 && SampleProgram.count_known_places(["a"], [2.0], Any[nothing]) == 0
     end
     @testset "the lines of a file" begin
         @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]

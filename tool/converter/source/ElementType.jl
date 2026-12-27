@@ -108,7 +108,9 @@ function visit_generators!(found::Vector{Pair{Int, Any}}, seen::Set{Any}, signat
     statements = [get_head(statement) === :(=) ? statement.args[2] : statement for statement in code.code]
     generators = [place for place in eachindex(statements) if is_generator(statements[place])]
     get_rule(type) = type isa DataType && length(type.parameters) == 2 ? (type.parameters[2] isa TypeVar ? type.parameters[2].ub : type.parameters[2]) : Any
-    rules = Set{Any}(get_rule(get_type(place)) for place in generators)
+    # The type of a closure at its place and in the type of its list can differ in the types of its captured variables, and the name is the same.
+    get_name(type) = (plain = Base.unwrap_unionall(type); plain isa DataType ? plain.name : plain)
+    rules = Set{Any}(get_name(get_rule(get_type(place))) for place in generators)
     function visit_closure!(type, arguments = nothing)
         is_closure_type(type) || return nothing
         for match in Base._methods_by_ftype(Tuple{type, Vararg{Any}}, -1, Base.get_world_counter())
@@ -129,7 +131,7 @@ function visit_generators!(found::Vector{Pair{Int, Any}}, seen::Set{Any}, signat
             continue
         end
         type = get_type(place)
-        type in rules || visit_closure!(Core.Compiler.widenconst(code.ssavaluetypes[place]))
+        get_name(type) in rules || visit_closure!(Core.Compiler.widenconst(code.ssavaluetypes[place]))
         # The body of a method with keywords is a function of its own. A keyword without a default value throws, and up to
         # Julia 1.13 the body stands behind this `throw`, where only the code without types names it.
         plain_statement = get_head(lowered.code[place]) === :(=) ? lowered.code[place].args[2] : lowered.code[place]

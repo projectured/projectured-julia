@@ -1175,6 +1175,7 @@ make_paper(name::Symbol, values::Vector{Any}, names::Vector{Pair{Symbol, Any}}) 
 "Calls with names that only the run knows: of a type of the run, of a type of the program, and of a function."
 make_wide_paper(type::Type{<:Paper}, title, names) = type(title; width = 30, names...)
 make_red_sheet(title, names) = Sheet(title; color = :red, names...)
+make_blue_sheet(title, names...) = Sheet(title; color = :blue, names...)
 write_other_sides(table) = write_sides(; middle = 0, table...)
 write_one_side(name::Symbol, side) = write_sides(; left = 1, right = 2, middle = 3, (name => side,)...)
 fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)
@@ -1242,6 +1243,7 @@ round_to_places(number::Float64) = round(number; sigdigits = 3)
 read_truth(text::AbstractString) = tryparse(Bool, text)
 find_home_path(path::AbstractString) = expanduser(strip(path))
 describe_error_number(code::Int) = Libc.strerror(code)
+describe_small_error(code::Int32) = Libc.strerror(-code)
 make_free_path(folder::String) = tempname(folder; cleanup = false)
 
 "The names from `first` to `last` as one text."
@@ -2413,21 +2415,37 @@ function find_next_number(numbers::Vector{Int}, at::Vector{Int})
     return nothing
 end
 
-function replace_first_path!(names::Vector{Any}, paths::Vector{Vector{Int}}, name, path)
-    names[1], paths[1] = name, path
-    return length(paths[1])
+"The paths of a list of pairs replace the first path, one after the other."
+function replace_first_path!(names::Vector{Any}, paths::Vector{Vector{Int}}, rows)
+    count = 0
+    for (name, path) in rows
+        names[1], paths[1] = name, path
+        count += length(path)
+    end
+    return count
 end
 
 struct WidthRow
+    side::Any
     widths::Vector{Int}
     count::Int
 end
 
 "Only a row with widths reads the variable, and it is `nothing` for each other row."
 function make_width_row(widths::Vector{Int}, has_widths::Bool)
-    measured = has_widths ? copy(widths) : nothing
-    return has_widths ? WidthRow(measured, length(widths)) : WidthRow(Int[], 0)
+    measured, side = has_widths ? copy(widths) : nothing, has_widths ? :left : nothing
+    return has_widths ? WidthRow(side, measured, length(widths)) : WidthRow(side, Int[], 0)
 end
 
 "The place of each number, or `nothing` for a number that is not positive."
 find_open_places(numbers) = [number > 0 ? (number, number + 1) : nothing for number in numbers]
+
+"The middle of each thing with a known place. The rule of the second `for` uses variables with an open type, and the list is empty when no place is known."
+function count_known_places(things, sizes, places)
+    size = sizes[1]
+    known = [(place[1] + size / 2, place[2] + size / 2)
+             for (number, thing) in enumerate(things)
+             for place in (places[number],)
+             if place !== nothing]
+    return isempty(known) ? 0 : length(known)
+end
