@@ -155,14 +155,14 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
     can_send(converted) = !isempty(converted.text) && converted.definition.kind !== :other &&
         !any(reason -> reason.kind === :method_of_abstract_type, keys(converted.reasons))
     accepted = [index for (index, converted) in enumerate(program.definitions) if can_send(converted) && is_accepted(converted)]
-    written = copy(program.definitions)
     kept, stand_ins = judge_definitions!(answer, program, accepted, accepted, trial; keeps_refused = false, stops)
     stored = store_missing_values!(answer, program, kept, command)
     if !isempty(stored)
         kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), sort!(union(kept, stored)), trial; keeps_refused = false, stops)
     end
-    if !isempty(restore_stopped_methods!(answer, program, written))
-        kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), kept, trial; keeps_refused = false, stops)
+    restored = restore_stopped_methods!(answer, program)
+    if !isempty(restored)
+        kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), sort!(union(kept, restored)), trial; keeps_refused = false, stops)
     end
     append!(answer.kept, kept)
     merge!(verdicts, answer.stopping_methods)
@@ -207,9 +207,6 @@ end
 "The branch from which each trial starts."
 get_start_branch(program::ConvertedProgram) = isempty(program.names.library.folder) ? "main" : LIBRARY_BRANCH
 
-"The number of rounds in which a refused definition can wait for the other form of a definition that it needs."
-const WAITING_ROUNDS = 20
-
 """
 Send the definitions `indices`, and write down the verdict of Giulia for each one of
 `judged`. The result has the definitions of the last text and the types that an abstract
@@ -220,12 +217,14 @@ text again without it. Without `keeps_refused`, it also does so for a definition
 checker refuses. When the message asks for another form, the text has this form the next time. A
 refused definition that needs such a changed one, also through others, waits for the next answer.
 With `stops`, a refused method gets a body that only stops, and an error about a definition that is not there refuses a method too.
-From the round after `WAITING_ROUNDS` no definition waits, so the rounds end. `judge_program!` then gives each stopped method its text one more time.
+`judge_program!` then gives each stopped method its text one more time.
+
+Each round gives a definition another form, stops one or leaves one out, so the rounds end.
 """
 function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, trial::TrialProgram; keeps_refused::Bool, stops::Bool = false)
     judged = Set(judged); verdicts = result.verdicts
     indices = keep_last_slots(program, indices)
-    for round in 1:40
+    while true
         stand_ins = find_missing_types(program, indices)
         missing_names = find_missing_type_names(program, indices, stand_ins)
         sent = filter(index -> !(program.definitions[index].thing in stand_ins) && !tests_missing_type(program.definitions[index], missing_names), indices)
@@ -248,13 +247,12 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         isempty(refused) && error("Giulia refuses a text that is no definition: ", first(string(answer["errors"]), 1000))
         changed = keeps_refused ? Set{Int}() : write_other_forms!(program, sent, refused, messages)
         # A call of a method with an error has no complete type, also through methods without an error. So an error of a caller can go away with the other form of the method.
-        waiting = haskey(answer, "program") && round <= WAITING_ROUNDS ? find_blocked(program, sent, changed; with_library = true) : Set{Int}()
+        waiting = haskey(answer, "program") ? find_blocked(program, sent, changed; with_library = true) : Set{Int}()
         setdiff!(refused, changed, waiting)
-        stops && haskey(answer, "program") && round <= WAITING_ROUNDS && setdiff!(refused, find_waiting_callers(program, sent, refused))
+        stops && haskey(answer, "program") && setdiff!(refused, find_waiting_definitions(program, sent, refused, answer["errors"], trial.command))
         stops && filter!(index -> !stop_method!(result, program, index, GiuliaVerdict(is_missing(errors[index]) ? :unknown : :refused, errors[index])), refused)
         indices = filter(index -> !(index in refused), indices)
     end
-    error("Giulia still refuses the text after forty rounds")
 end
 
 """
@@ -384,16 +382,22 @@ function find_julia_type(names::ProgramNames, text::AbstractString)
     end
 end
 
-"""
-The definitions of `indices` that need one of `wrong`, also through other definitions. A wrong
-method of a function of the library blocks nothing, because most calls of such a function take
-a method of the library. `with_library` counts such a method too.
-"""
-function find_blocked(program::ConvertedProgram, indices, wrong; with_library::Bool = false)
+"For each thing, the definitions of `indices` that need it, each with the number of arguments of the call."
+function make_user_table(program::ConvertedProgram, indices)
     users = Dict{Thing, Vector{Tuple{Int, Int}}}()
     for index in indices, need in program.definitions[index].needs
         push!(get!(users, need.thing, Tuple{Int, Int}[]), (index, need.count))
     end
+    return users
+end
+
+"""
+The definitions of `indices` that need one of `wrong`, also through other definitions. A wrong
+method of a function of the library blocks nothing, because most calls of such a function take
+a method of the library. `with_library` counts such a method too. `users` is the table of
+[`make_user_table`](@ref) for `indices`, so a caller with many questions makes it one time.
+"""
+function find_blocked(program::ConvertedProgram, indices, wrong; with_library::Bool = false, users = make_user_table(program, indices))
     blocked = Set{Int}(); waiting = collect(Int, wrong)
     while !isempty(waiting)
         converted = program.definitions[pop!(waiting)]
