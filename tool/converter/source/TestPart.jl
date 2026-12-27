@@ -13,6 +13,10 @@
 # definition of the type, but no method that makes or takes a value of it. A type in a list of types is a
 # value itself. For it alone the part also takes the methods for this type, such as `get_title(::Type{Box})`.
 #
+# The list of a list function can have values of many types, such as all file formats of the packages that are loaded. Such a
+# list alone gives no type a value, because each part with the list would then be almost the whole program. So the list of a
+# part has only the values whose types have a value there for another reason.
+#
 # Giulia refuses a call of a function that has no method for the count of the values. So when each
 # method for a call stays out, the part takes them with a body that only stops, because none of them can run.
 
@@ -20,7 +24,8 @@
 The definitions that the tests `tests` reach, by their places in the program. `tests` are the
 names of functions of the program in Julia, and a test set with a function of its own
 belongs to the function that had it. A method that stays out, although the part has a call for it, gets
-a body that only stops in `program`.
+a body that only stops in `program`. The list of a list function there keeps only the values of the part, and
+`listed_types` in the names of `program` says which, for a later conversion of the same definition.
 """
 function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
     definitions = program.definitions
@@ -47,6 +52,17 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
     can_run(index) = definitions[index].definition.kind !== :method ||
         can_have_value(program.names, get_signature(index), reached; given = constructor_thing !== nothing && definitions[index].thing == constructor_thing ? reached : given)
     waiting = copy(roots); own_methods = Dict{Int, ConvertedDefinition}()       # the own text of each method that only stops
+    lists = findall(converted -> VALUE_LIST in converted.forms, definitions); listed_types = program.names.listed_types
+    function write_lists!(is_kept)
+        found = filter(thing -> listed_types[thing] != is_kept(thing), collect(keys(listed_types)))
+        foreach(thing -> listed_types[thing] = is_kept(thing), found)
+        for index in (isempty(found) ? Int[] : lists)
+            owner = haskey(own_methods, index) ? own_methods : definitions
+            owner[index] = convert_definition(program.names, owner[index].definition, owner[index].forms)
+            index in part && push!(waiting, index)
+        end
+    end
+    write_lists!(Returns(false))
     while true
         while !isempty(waiting)
             index = pop!(waiting)
@@ -71,6 +87,8 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
         for index in without_name
             index in part || !names_own_type(program.names, get_signature(index)) || !can_run(index) || (push!(part, index); push!(waiting, index))
         end
+        isempty(waiting) || continue
+        write_lists!(in(reached))
         isempty(waiting) || continue
         for index in find_methods_of_calls(definitions, by_thing, part)
             stopping = write_stopping_method(program, index, :unmade)
