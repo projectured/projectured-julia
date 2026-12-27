@@ -257,6 +257,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("[items..., last]", get_sample(:add_last).text) && occursin("Any[get_list_parts(swaps)..., get_list_parts(more)...]", get_sample(:list_swaps).text)
         form = :(join_items(items::Vector{Int}, value) = [items..., value]); definition = Definition(:method, SampleProgram, "", 1, form, form, nothing)
         @test occursin("[collect(items)..., value]", convert_definition(SAMPLE.names, definition, Set([:own_list_parts])).text)
+        opened = convert_definition(SAMPLE.names, get_sample(:put_corner!).definition, Set([:open_tuple_place])).text
+        @test occursin("    table[key] = open_value((a, b))\n    table[open_value((b, a))] = key\n", opened)
+        @test find_message_kind("the selection of setindex!(WeakKeyDict{#1,#2}, #2, #1) for a value of the type Tuple{Any,Any} is not in the language yet: a later part of step 4 of plan/pending/a-call-selects-its-method-when-the-program-runs.md gives it") === :tuple_at_place
+        @test occursin("return count_team_values(get_list_parts(make_first_team())..., get_list_parts(others)...)\n", convert_definition(SAMPLE.names, get_sample(:count_all_values).definition, Set([:own_list_parts])).text)
         # The texts of the calls that take a type, keywords, a place and a rule as one value.
         @test occursin("    temporary_1 = list_keywords((; options...))\n    return write_option_list(temporary_1)\n", get_sample(:write_options).text) && occursin("LineNumberNode(", get_sample(:write_place).text)
         @test occursin("    temporary_1 = Val(kind)\n    return hasmethod(get_kind_text, Tuple{typeof(temporary_1)})\n", get_sample(:has_kind_text).text)
@@ -488,6 +492,17 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 z = x
                 return (x, y, z)
             end"""
+        # The block in the head of a `let` has variables of its own too, and it changes a variable of the method.
+        @test startswith(get_sample(:compute_shares).text, """
+            function compute_shares(sizes::Vector{Int}, place::Int)
+                total = 0
+                first_size = sizes[1]
+                last_size = sizes[end]
+                total = (first_size + last_size)
+                part = (last_size - first_size)
+                share = (part * place)
+                first_size_2 = sizes[2]
+            """)
         @test occursin("value_2 = \"a\"", get_sample(:keep_apart).text) && !occursin("value_2", get_sample(:share_value).text)
         # A variable that gets its first value in a `try` has none after it in Giulia.
         @test get_sample(:find_divisor).text == """
@@ -537,6 +552,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("return raise_or_repeat(get_mark(), count)\n", convert_definition(SAMPLE.names, get_sample(:repeat_mark).definition, Set([:open_product])).text)
         @test occursin("return getproperty(value, (name::Symbol))\n", convert_definition(SAMPLE.names, get_sample(:read_field).definition, Set([:exact_field_name])).text)
         @test occursin("setproperty!(value, (name::Symbol), part)\n", convert_definition(SAMPLE.names, get_sample(:write_field!).definition, Set([:exact_field_name])).text)
+        @test occursin("fieldtype(T, (name::Symbol))", convert_definition(SAMPLE.names, get_sample(:describe_fields).definition, Set([:exact_field_name])).text)
         @test find_message_kind("the name of a field needs a value of an exact type, name gives Any; test it with `isa` first") === :open_field_name
         # The count of a new array with an open type, and a constructor with a list whose count only the run knows.
         write_with_form(name, form) = convert_definition(SAMPLE.names, get_sample(name).definition, Set([form])).text
@@ -1768,7 +1784,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 686 | 571 | 83.2 % |", report)
+        @test occursin("| methods that a person wrote | 692 | 577 | 83.4 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
@@ -1894,13 +1910,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 686 && count_day(first_day, "").accepted == 571
+        @test count_day(first_day, "").methods == 692 && count_day(first_day, "").accepted == 577
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 686 | 686 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 692 | 692 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -1918,7 +1934,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 569 (82.9 %) | 571 (83.2 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 575 (83.1 %) | 577 (83.4 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -1933,8 +1949,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         only_whole = first(row.name for row in limited.definitions if row.part == "" && row.kind == "method" && !any(part -> part.name == row.name, parts))
         report(record, before) = sprint(io -> write_day_report(io, "the sample program", record, before, String[]; lists = ["two" => [in_part, only_whole]], whole_program_limit = "needs more memory than there is"))
         text = report(limited, asked)
-        @test occursin("| the whole program | methods | 686 | 686 | 0 |\n|  | methods that the converter has a text for | ", text)
-        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 571 (83.2 %) | - |\n| the part `boxes` | methods | ", text)
+        @test occursin("| the whole program | methods | 692 | 692 | 0 |\n|  | methods that the converter has a text for | ", text)
+        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 577 (83.4 %) | - |\n| the part `boxes` | methods | ", text)
         @test occursin("Giulia got the whole program in only one of the two runs, so nothing compares its definitions.", text)
         @test occursin("| Definitions of the part `boxes` | Count |", text) && occursin("| Definitions of the whole program, only by the converter | Count |", report(limited, limited))
         # A method of a list has what a part found about it. A method that no part has is not measured.
@@ -2050,7 +2066,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (62, 62, 444, 444)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (69, 69, 488, 488)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)
