@@ -593,7 +593,7 @@ function get_timeline_coordinates(times, ordinals, mode::Symbol; focus = nothing
 end
 
 # replaces ProjecturedSequenceChart.SequenceChartModule._span_insert!(spans, lo::Int, hi::Int) hash 815989ac938c9086
-# Giulia has no `copyto!` of a list.
+# Giulia has no `copyto!` of a list, and its `resize!` makes no list longer.
 function _span_insert!(spans, lo::Int, hi::Int)
     merged_lo = lo
     merged_hi = hi
@@ -607,9 +607,9 @@ function _span_insert!(spans, lo::Int, hi::Int)
         end
     end
     push!(keep, (merged_lo, merged_hi))
-    resize!(spans, length(keep))
-    for (index, span) in enumerate(keep)
-        spans[index] = span
+    empty!(spans)
+    for span in keep
+        push!(spans, span)
     end
     return spans
 end

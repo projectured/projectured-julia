@@ -488,10 +488,38 @@ The causes of the differences:
 | book, graph, workflow, research | the reader of `.pred` files asks for the fields of a type such as `TextString` without its type parameters. The text of the language of Giulia names this limit: "A struct without its type parameters gives no fields yet". Repaired in the rules after this trial: Julia writes a table with the fields of each of the 656 types that a file can name (`collect_pred_fields`), and the reader takes them from it. |
 | chart | `typeof` of a value that is a tuple, in the place of an open type. The text of the language names this limit too. |
 | graph, also after a repair of the reader | five methods of `GraphModule` put the tuple that a call gives into a list of `Tuple{Int,Int}`, and only the run knows the types in this tuple. Giulia changes such a tuple itself on its branch `own-convert` (0092aeff4), so the converter gets no form for it, and these methods stop until a trial uses a Giulia with this branch. |
-| Mermaid | the window always has work. The cause is not known yet. |
+| Mermaid | the replacement of `_span_insert!` made a list longer with `resize!`, which the library of Giulia does not do. The replacement has another form now, and the file opens, takes clicks and saves in the store. |
 | six kinds of Julia code in a new tab | they need the parser of Julia, which is a question for the owner |
 | "Cell matrix" | a matrix, which has a plan of its own in Giulia |
-| "Cell vector" | not known yet |
+| "Cell vector" | the list constructor of the converter writes no `make_from_values` for `CellVector` |
+
+### The folder of the fourth trial
+
+2026-12-27, 20:09. `giulia build` with `--small` needed 41 minutes with one processor and 6.5 GB at most. The executable has 78 MB and 129,770 functions, and the folder has 99 MB.
+So a runner of GitHub with 16 GB can probably make the build, but not the answers, which need 15 GB. The window comes after 0.5 to 1.0 s in a virtual screen, and after 1.5 s in the third trial.
+
+The assistant tested it with real keys and clicks. The files JSON, YAML, XML, Markdown, SQL and text open, take a letter and save. The program ends in four cases:
+
+| Stop | Where | Cause |
+|---|---|---|
+| A: a type parameter whose value is a tuple in an open place | each click that no inner part of a tab takes, and a click on an arrow of the Explorer | one line: `push!(result, group => rectangle)` in [PaneGeometry.jl](../../source/platform/pane/PaneGeometry.jl), where `rectangle` is a tuple with names |
+| B: `typeof` of a tuple in an open place | the button Frame times, a chart, an RST file at a move of the mouse, the open menu File | `collect(bounds)` in the chart, and `get_document_cell_type` for a tuple in a document |
+| fault 245 of Giulia | Ctrl+O, and a Math file | the file has no code for a method that the program selected. The same step passes as a test in the store. |
+| the four `.pred` files | the start | the table with the fields of the types came after this trial |
+
+The owner approved the exact type of a tuple in an open place in Giulia on 2026-12-27 at 20:39, as the coordinator reported. "Giulia executable" makes it together with fault 245.
+
+**What comes behind A and B.** The assistant took both away in a copy of the program in the store, and wrote 28 tests: each of the 13 buttons, 9 formats, 5 kinds of a new tab and the tree of the Explorer.
+Each test opens, clicks at 3 to 5 places and types, and a file test also saves and undoes. Two more stops came:
+
+- `Base.typename` of a tuple type has no form in Giulia yet. The RST file needs it.
+- a `Vector{Tuple{Any,Any}}` does not change into a `Vector{Tuple{Int,Int}}`. The chart needs it. The branch `own-convert` of Giulia does it.
+
+With these two taken away too, no test stops. Seven parts show a red line, because Giulia refused a method: the arrow in the tree, the pages "Open files" and "Tasks", two kinds of a new tab,
+a click beside the table of the assistants, and the two tabs with the times of the frames. The branch `converter-editor-forms` has repairs for most of them.
+
+**How the assistant found the functions.** A stop at a limit of the language has no list of calls in Giulia. A private build with a change of a few lines writes the list, also at the time limit. It keeps the
+version of the original, so the store keeps its machine code, and a question needs 10 to 60 s. A debugger on the executable shows no names, because `--small` leaves them out.
 
 ### One command for the folder
 
