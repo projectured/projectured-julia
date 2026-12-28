@@ -2645,6 +2645,10 @@ Giulia. Giulia has `stderr` now, so the reason in the converter guide is no long
 The user decides whether the first part belongs to the library of Giulia or to the support functions of the converter. The store of the global logger is
 a value that the program changes, so it needs a start constant, and a new start constant also needs the word of the user.
 
+**The fifth run needs one step by hand** (fault 268 of Giulia). Giulia writes the file `numbers` of a program and does not read a line of it that has a
+type such as `Val{Symbol("test-book")}`, because it takes the `)` in the text for the end of the types. The run takes such lines out before the
+program goes into the store. The method stays and gets a new number. The step goes away with the repair in Giulia.
+
 **The platform tests that check something that Giulia does not have (the user decides).** Until then, each of them counts as not passed. A program of
 Giulia does not get new methods while it runs, and it has no `eval`. It also has no `macroexpand`: Julia expands the macros before the conversion.
 
