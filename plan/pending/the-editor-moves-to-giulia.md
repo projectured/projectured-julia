@@ -2275,6 +2275,55 @@ In the whole editor, 30,041 of 32,606 methods can run. "Can run" has the meaning
 
 **The plan of the language removes few of them.** 158 methods have only causes that this plan or a fault with a number covers, and 44 more have such a cause and another one. The other 1,271 have none, and at the start it is 98 of 121.
 
+### The fourth count as a build
+
+This count has the converter `19913316a`, with the four small forms of section 28, and Giulia
+`046972585`. It has no step by hand.
+
+| The methods of the binary | Third count | Fourth count |
+| --- | --- | --- |
+| all | 31,803 | 32,448 |
+| can run | 29,409 (92 %) | 31,369 (97 %) |
+| call one that stops | not counted | 390 |
+| only stop: an error of Giulia | not counted | 116 |
+| only stop: the converter writes no text | not counted | 573 |
+
+The totals differ because the program grew: the converter writes 603 more methods, and the editor
+has 75 more in its source. 31,770 methods are in both counts. Of these, 30,698 can run now. In the
+third count, with its step by hand, 29,488 of them could run.
+
+The start of the editor runs 8,174 methods, and 7,952 of them can run. The gestures of the trace
+run 20,230 methods, and 19,899 of them can run.
+
+**The methods that block the start.** Each row has one method that only stops, and the number of
+methods that it alone keeps from their run. The gestures are those of the trace.
+
+| Method | Start | Gestures | Binary | Cause |
+| --- | --- | --- | --- | --- |
+| `set_theme!` | 116 | 133 | 161 | a tuple with names at a place of a `WeakKeyDict` |
+| `find_arranged_projection` | 23 | 39 | 66 | the type `AbstractVector` as a value |
+| `ObjectToSyntax` | 21 | 21 | 30 | the type `Type` as a value |
+| `CellMatrix` | 12 | 11 | 24 | the type `Array` |
+| `OpenContextMenuOperation` | 9 | 15 | 57 | a call that selects a constructor by open values |
+| `_find_reference_leaf_type` | 9 | 8 | 17 | a call of `make_reference_leaf` for a `SourceFileFormat` |
+| `record_paint_fault!` | 8 | 2 | 30 | `catch_backtrace()` out of a `catch` block |
+| `MessageLogLogger` | 6 | 4 | 8 | the type `AbstractLogger` |
+| `_parse_guide_sections` | 4 | 13 | 34 | a constructor gets a `SubString` for a `String` |
+| `_read_meaning_record` | 4 | 9 | 25 | `>=` gets a text and a number |
+
+**The causes of the methods without a text.** One method can have more than one cause.
+
+| Cause | Methods |
+| --- | --- |
+| code of Julia as a value (`Expr`, `eval`, the parser of Julia) | 249 |
+| questions about the modules, the methods and the memory of the program | 86 |
+| the packages for the agents | 53 |
+| own types of arrays (`Array`, `view`, `IndexStyle`) | 41 |
+| functions for lists (`argmin`, `view`, `reverse!`, `splice!`) | 40 |
+| the package JSON3 | 25 |
+| dates and times | 23 |
+| programs of the system, their streams and the environment | 19 |
+
 ### The families of methods that stop the editor by the strict rule
 
 **The definitions that the strict rule stops hang on a few families of methods, and not on single ones.** A trial repaired them one after the other in a copy of the store of the second count. Giulia names for a definition only the first error that stops it,
