@@ -1309,6 +1309,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             # A helper of the library with the name of a support function can have another meaning, so the converter does not take it.
             write(joinpath(folder, "list.gl"), "function find_base_digit₁(letter::Char, base::Int)::Int\n    return 0\nend\n")
             @test_throws "has a function find_base_digit of its own" add_support_files!(read_library_files(folder), SUPPORT_FOLDER)
+            write(joinpath(folder, "list.gl"), "function strerror₁(number::N)::String where {N<:Union{Int,Int32}}\n    return \"\"\nend\n")
+            @test !occursin("function strerror(", get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER)))
             # For a function of the language, the types of the method also count.
             has_support(head) = (write(joinpath(folder, "list.gl"), head, "\n    return false\nend\n"); occursin("function Base.in(item, items::Tuple)", get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER))))
             @test has_support("function Base.in(item::X, items::Vector{T})::Bool where {X, T}") && !has_support("function Base.in(item::X, items::Tuple)::Bool where {X}")
