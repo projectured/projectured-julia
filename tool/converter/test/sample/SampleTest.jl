@@ -860,6 +860,14 @@ function test_forms()
         @test SampleProgram.read_both_ends(() -> (push!(calls, 1); [3, 4, 5])) == [3, 5] && calls == [1]
         @test SampleProgram.count_word("ab", "abcab") == 2 && SampleProgram.count_word("c", "ab") == 0
     end
+    @testset "a closure takes any number of arguments, a local function takes a type, and a call with a point takes keywords" begin
+        @test SampleProgram.count_given_values(call -> call(1, "a", :b)) === (3, :b) && SampleProgram.count_given_values(call -> call(7)) === (1, 7)
+        @test isequal(SampleProgram.list_items_of_kinds(Any[1, "a", 2, :b]), ([1, 2], ["a"], 4))
+        @test SampleProgram.are_near([1.0, 2.0], [1.05, 2.0], () -> 0.1) && !SampleProgram.are_near([1.0, 2.0], [1.05, 2.0], () -> 0.01)
+        @test SampleProgram.have_small_sums([1, 2], 6) === (true, 0) && SampleProgram.have_small_sums([1, 2], 4) === (false, 3)
+        limits = Float64[]
+        @test SampleProgram.are_near((1.0, 2.0), (1.0, 2.0), () -> (push!(limits, 0.1); 0.1)) && limits == [0.1]
+    end
     @testset "the lines of a file" begin
         @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]
     end

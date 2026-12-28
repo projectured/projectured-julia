@@ -33,7 +33,7 @@ The columns S and G count the methods that run at the start and in the gestures.
 | 3 | Which type has this name? | 4 | 0 | 4 | (a), new | (c) |
 | 4 | Where does a type come from: its module, its package, its version? | 11 | 3 | 7 | (a), 5 of 11 built | (c) |
 | 5 | What does the documentation of a type say? | 9 | 3 | 5 | (a), built | (a), from the store of Giulia |
-| 6 | What can the assistant call? | 14 | 5 | 6 | (d) | the tools of Giulia |
+| 6 | What can the assistant call? | 14 | 5 | 6 | (a), built | the tools of Giulia |
 | 7 | Does a method take this value? | 9 | 2 | 7 | (a) for 3, (c) for 3, (d) for 3 | (c) |
 | 8 | What are the parts of a type? | 4 | 0 | 2 | (a) for 2, (c) for 1, (d) for 1 | the same |
 | 9 | What does the memory hold? | 8 | 0 | 0 | (d) | a tool of Giulia |
@@ -98,7 +98,7 @@ When the Julia sources go away, a docstring is a comment in the store of Giulia 
 
 ### Group 6: what can the assistant call
 
-Five of the 14 methods run at the start, because the start makes the text for the assistant. The user decided on 2026-12-27 that the first program leaves this text out. Later, the code of the assistant is Giulia (the user, 2026-12-26), and the tools of Giulia give its lists.
+Five of the 14 methods run at the start, because the start makes the text for the assistant. The user decided on 2026-12-28 that the program has the names, the modules and the docstrings as a table, which Julia writes when the program is written. This decision takes the place of the one of 2026-12-27, which left the text out. Later, the code of the assistant is Giulia (the user, 2026-12-26), and the tools of Giulia give its lists.
 
 ### Group 7: does a method take this value
 

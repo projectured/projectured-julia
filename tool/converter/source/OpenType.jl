@@ -248,5 +248,15 @@ is_unwrapped_type(c::Conversion, x) = x isa Symbol && has_part(c.code) do part
     get_head(part) === :(=) && part.args[1] === x && get_head(part.args[2]) === :call && any(value -> has_meaning(c, part.args[2].args[1], value), (Base.unwrap_unionall, supertype))
 end
 
-"Whether `x` is a call that gives the type of the items of a list, as `eltype(list)[a, b]` has it."
-gives_item_type(c::Conversion, x) = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eltype) && has_support(c, "make_list_of_type")
+"""
+Whether `x` is a type that only the run knows and that can stand before a list: a call that gives the type of the items of a list, as
+`eltype(list)[a, b]` has it, or the type parameter of a local function, as in `T[a, b]`.
+"""
+gives_item_type(c::Conversion, x) = has_support(c, "make_list_of_type") &&
+    (get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eltype) || is_type_of_closure(c, x))
+
+"Whether the variable `x` is a type parameter of a local function, which gets a type as its argument in Giulia."
+is_type_of_closure(c::Conversion, x) = x isa Symbol && has_part(c.code) do part
+    (part !== c.code && is_local_function(part) || is_closure(part)) && get_head(part.args[1]) === :where && x in part.args[1].args[2:end] &&
+        write_out_type_parameters(c, part.args[1]) !== part.args[1]
+end

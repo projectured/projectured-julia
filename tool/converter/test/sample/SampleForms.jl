@@ -2562,3 +2562,22 @@ find_passed_tests(value) = [name for (name, passes) in ["none" => ==(0), "digit"
 
 "The value that a comparison such as `<(3)` waits with, or `nothing` for another function."
 get_compared_value(comparison) = comparison isa Base.Fix2 ? comparison.x : nothing
+
+"The count and the last one of the values that a closure with any number of arguments gets."
+count_given_values(call) = call((values...) -> (length(values), last(values)))
+
+"The items of a kind and their count. The local function takes the kind as a type parameter."
+function list_items_of_kinds(items::Vector{Any})
+    collect_kind(values, ::Type{T}) where {T} = begin
+        found = T[]
+        foreach(value -> value isa T && push!(found, value), values)
+        found
+    end
+    return (collect_kind(items, Int), collect_kind(items, String), length(collect_kind(items, Any)))
+end
+
+"Whether each number is near its partner. `make_limit` runs one time."
+are_near(items, others, make_limit) = all(isapprox.(items, others; atol = make_limit()))
+
+"Whether all sums of two numbers stay below a limit, and the count of the other sums. Only the values of the rule count, and not its shape."
+have_small_sums(items::Vector{Int}, limit::Int) = (all(item + step < limit for item in items, step in 1:3), sum(item + step >= limit ? 1 : 0 for item in items, step in 1:3))

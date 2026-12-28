@@ -384,6 +384,14 @@ function (returns::Returns)(items...)
     return returns.value
 end
 
+# The function that gives its arguments to `change` as one tuple, for a closure such as `(parts...) -> value`.
+struct ArgumentGatherer{F} <: Function
+    change::F
+end
+function (gatherer::ArgumentGatherer)(items...)
+    return gatherer.change(items)
+end
+
 # The value of a `return` inside a `try` that gives a variable its value.
 struct ReturnedValue
     value::Any
