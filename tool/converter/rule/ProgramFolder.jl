@@ -59,6 +59,12 @@ The memory page, the formulas and the code that a person runs are not available 
 
 """ * SOURCE_TEXT, joinpath(@__DIR__, "example"))
 
+"The whole editor without a screen. The script `application-window-tests.jl` starts it one time for each of its cases."
+const EDITOR_CASES = FolderProgram("projectured-cases", "write_window_case(Vector{String})", """
+The tests of ProjecturEd, compiled with Giulia. The script tool/converter/rule/application-window-tests.jl of the source starts bin/projectured-cases.
+
+""" * SOURCE_TEXT, nothing)
+
 "The names of the libraries that the file of a library asks for."
 function read_needed_libraries(file::String)
     found = [match(r"\(NEEDED\).*\[(.+)\]", line) for line in eachline(`readelf --dynamic --wide $file`)]

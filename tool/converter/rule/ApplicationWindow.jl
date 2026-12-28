@@ -12,11 +12,11 @@ using ProjecturedKernel.BackendModule: Backend, quit_backend!, wait_for_input
 using ProjecturedKernel.CellModule: AbstractCell, RecordedCellFaultException, set_cell_computation!
 using ProjecturedKernel.DocumentModule: Document
 using ProjecturedKernel.EditorModule: Editor, post_operation!, run_editor!, run_measured_frame!
-using ProjecturedKernel.EventModule: Event
+using ProjecturedKernel.EventModule: Event, MouseDown, MouseMove, MouseUp, WindowInput
 using ProjecturedKernel.FaultModule: get_fault_records
 using ProjecturedKernel.OperationModule: evaluate_operation
 using ProjecturedKernel.ToolModule: run_with_evaluation_editor
-using ProjecturedPlatform.ApplicationModule: DrawnText, RestoreExplorerContentOperation, StartSettings, WorkloadClick, WorkloadKey, WorkloadStep, WorkloadTyping, _is_window_busy, _make_application_editor,
+using ProjecturedPlatform.ApplicationModule: ApplicationModule, DrawnText, RestoreExplorerContentOperation, StartSettings, WorkloadClick, WorkloadKey, WorkloadStep, WorkloadTyping, _find_target_place, _get_main_window_id, _is_window_busy, _make_application_editor,
     _make_file_edit_steps, _make_file_open_steps, _make_tool_target, find_workload_inputs, make_application_settings
 using ProjecturedPlatform.DisplayModule: WorkloadBackend, make_workload_file, send_workload_inputs!
 using ProjecturedPlatform.DomainModule: compute_insertion_candidates, make_insertion_document
@@ -39,10 +39,10 @@ using ProjecturedWorkflow.WorkflowModule: WorkflowStep
 "The text of the JSON file that the window shows."
 const JSON_TEXT = "{\"name\": \"one\", \"values\": [1, 2.5, true, null]}\n"
 
-"The application window with the file `a.json` of the folder `root`."
-function open_application_window(root::String; backend::Backend = WorkloadBackend(; events = Event[]))
+"The application window with the file `file` of the folder `root`."
+function open_application_window(root::String; file::String = "a.json", backend::Backend = WorkloadBackend(; events = Event[]))
     settings = make_application_settings(nothing; assistant = :none, mcp = false)
-    return _make_application_editor([joinpath(root, "a.json")], settings; backend = backend, root = root,
+    return _make_application_editor([joinpath(root, file)], settings; backend = backend, root = root,
         width = 1280, height = 800, measure = FontFileMeasure(), appearance = Appearance(), llm = nothing)
 end
 
@@ -166,11 +166,29 @@ get_menu_steps(title::String, item::String) = WorkloadStep[WorkloadClick(DrawnTe
 "The steps that click the tool with the text `label` in the bar of the tools."
 get_tool_steps(label::String) = WorkloadStep[WorkloadClick(_make_tool_target(label))]
 
-"The names of the gestures. Each menu, each tool and each edit that the window has in Julia is in one of them."
-const GESTURE_NAMES = ["menu Gestures", "menu Command palette", "menu Documents", "menu Projections", "menu About", "menu New tab", "menu Close tab",
-    "menu Split vertically", "menu Split horizontally", "menu Gesture log", "menu Appearance", "menu Settings", "edit a.json", "Explorer", "Files",
-    "Evaluator", "Message log", "Gesture log", "Fault log", "Frame statistics", "Frame times", "Selection", "Appearance", "Settings", "name a buffer",
-    "type in the palette", "close with a key"]
+"A click at the place `x`, `y` of the window. A person can click each place, also one that has no text and no tool."
+struct PlaceClick <: WorkloadStep
+    x::Int
+    y::Int
+end
+
+"A click on the arrow before the entry `text` in the tree of the Explorer."
+struct ArrowClick <: WorkloadStep
+    text::String
+end
+
+"The inputs of a click at the place `x`, `y` of the window with the name `window`."
+make_click_inputs(window::Symbol, x::Int, y::Int) = WindowInput[WindowInput(window, MouseMove(x, y; time = 0.0)),
+    WindowInput(window, MouseDown(:left, x, y; time = 0.0)), WindowInput(window, MouseUp(:left, x, y; time = 0.0))]
+
+ApplicationModule.find_workload_inputs(editor, step::PlaceClick) = make_click_inputs(_get_main_window_id(editor), step.x, step.y)
+
+function ApplicationModule.find_workload_inputs(editor, step::ArrowClick)
+    place = _find_target_place(editor, DrawnText(step.text; pick = :leftmost))
+    place === nothing && return nothing
+    window, x, y = place
+    return make_click_inputs(window, x - 38, y + 4)
+end
 
 "The text of the file that `run_file_workload` opens for a document of `type`, which Julia writes into the program."
 macro workload_text(type)
@@ -184,10 +202,7 @@ struct ExampleFile
     shown::String
 end
 
-"The formats whose file has a gesture, which opens it, types a key, saves it, undoes the key and opens a new tab. JSON has the gesture `edit a.json`."
-const FILE_FORMATS = ["text", "YAML", "XML", "Markdown", "RST", "SQL", "Math", "Mermaid", "book", "chart", "graph", "workflow", "research"]
-
-"The file of the format `format`."
+"The file of the format `format`. JSON has the gesture `edit a.json`."
 function get_example_file(format::String)
     format == "text" && return ExampleFile("a.txt", "one two three\nfour\n", "four")
     format == "YAML" && return ExampleFile("a.yaml", "name: Alice\nage: 7\n", "Alice")
@@ -209,6 +224,25 @@ end
 get_file_steps(file::ExampleFile) = WorkloadStep[_make_file_open_steps(file.name, file.shown)..., _make_file_edit_steps(file.shown)...,
     WorkloadKey(:t; ctrl = true), WorkloadTyping("a"), WorkloadKey(:escape), WorkloadKey(:w; ctrl = true)]
 
+"The places in the pages of the tools, of the files and of the new tabs that the wide gestures click."
+const PAGE_PLACES = [(400, 500), (60, 75), (700, 300), (120, 110), (300, 160)]
+
+"The steps that click each place of `PAGE_PLACES`."
+get_place_steps() = WorkloadStep[PlaceClick(x, y) for (x, y) in PAGE_PLACES]
+
+"The steps that click each place of `PAGE_PLACES`, type a letter and go one line down."
+get_page_steps() = WorkloadStep[get_place_steps()..., WorkloadTyping("x"), WorkloadKey(:down)]
+
+"The steps that click the places of a window with the tab of `file`, change its text, save it and undo the change."
+get_file_page_steps(file::ExampleFile) = WorkloadStep[WorkloadClick(DrawnText(file.name; pick = :topmost)), get_place_steps()..., WorkloadClick(DrawnText(file.shown)),
+    WorkloadTyping("x"), WorkloadKey(:s; ctrl = true), WorkloadKey(:z; ctrl = true), WorkloadKey(:down)]
+
+"The steps that open a new tab with a document of the kind `kind` and click the places of its page."
+get_tab_page_steps(kind::String) = WorkloadStep[WorkloadKey(:t; ctrl = true), WorkloadTyping(kind), WorkloadKey(:return), get_page_steps()...]
+
+"The entries of the tree of the Explorer that the gesture `each entry of the tree` clicks: first the arrow, then the name."
+const TREE_ENTRIES = ["Files", "Open files", "Evaluators", "Dashboards", "Editor", "Settings", "Appearance", "Help"]
+
 "The steps of the gesture `name`. A name that is no other gesture is the text of a tool."
 function get_gesture_steps(name::String)
     name == "menu Gestures" && return WorkloadStep[get_menu_steps("Help", "Gestures")..., WorkloadKey(:f1)]
@@ -221,6 +255,9 @@ function get_gesture_steps(name::String)
     name == "run code" && return WorkloadStep[WorkloadKey(:t; ctrl = true), WorkloadTyping("evaluator"), WorkloadKey(:return), WorkloadTyping("1+1"), WorkloadKey(:return)]
     name == "type in the palette" && return WorkloadStep[WorkloadKey(:p; ctrl = true, shift = true), WorkloadTyping("ab"), WorkloadKey(:escape)]
     name == "close with a key" && return WorkloadStep[WorkloadKey(:w; ctrl = true)]
+    name == "each entry of the tree" && return WorkloadStep[step for text in TREE_ENTRIES for step in (ArrowClick(text), WorkloadClick(DrawnText(text; pick = :leftmost)))]
+    startswith(name, "places of ") && return WorkloadStep[get_tool_steps(String(name[11:end]))..., get_page_steps()...]
+    startswith(name, "new tab ") && return get_tab_page_steps(String(name[9:end]))
     return get_tool_steps(name)
 end
 
@@ -287,9 +324,19 @@ function run_file_gesture(format::String)
     return texts
 end
 
-"Open the window on the folder `root` and do `steps`. The result has the texts of the picture before the first step and after each step, and a text of its own for a step with no target."
-function run_window_steps(root::String, steps::Vector{WorkloadStep})
-    editor = open_application_window(root)
+"Open the window with the file of the format `format` in its first tab, and click the places of its page. The last text of the result is the saved file."
+function run_file_page(format::String)
+    root = write_example_folder()
+    file = get_example_file(format)
+    write(joinpath(root, file.name), file.text)
+    texts = run_window_steps(root, get_file_page_steps(file); file = file.name)
+    push!(texts, string("saved ", read(joinpath(root, file.name), String)))
+    return texts
+end
+
+"Open the window on the folder `root` with the tab of `file`, and do `steps`. The result has the texts of the picture before the first step and after each step, and a text of its own for a step with no target."
+function run_window_steps(root::String, steps::Vector{WorkloadStep}; file::String = "a.json")
+    editor = open_application_window(root; file = file)
     number = run_until_quiet!(editor, 0)
     texts = describe_picture(editor)
     for step in steps
@@ -347,19 +394,6 @@ end
 "A color in parts of 255, so that the last digits of a number do not count."
 describe_color(color) = string(round(Int, 255 * color.red), ",", round(Int, 255 * color.green), ",", round(Int, 255 * color.blue), ",", round(Int, 255 * color.alpha))
 
-"A number that differs when one letter or the order of the letters differs."
-function compute_text_number(texts::Vector{String})
-    total = 7
-    for text in texts, letter in text
-        total = (total * 31 + Int(letter)) % 1000000007
-    end
-    return total
-end
-
-"Whether the texts of the gesture `run code` have no fault, and have the value of the code `1+1` or the message that the program can not run code."
-has_code_answer(texts::Vector{String}) = !any(startswith("fault "), texts) &&
-    any(text -> endswith(text, " 2") || endswith(text, "This part is not available yet: this program can not run code."), texts)
-
 "The value of a formula with the code `2` as a text, after the editor computed it. A program that can not compute formulas gives a message."
 function compute_example_formula()
     editor = open_application_window(write_example_folder())
@@ -407,21 +441,26 @@ function describe_chosen_documents()
     return text
 end
 
-"The start of the program. It writes the texts of the window after its start, one on each line."
-function print_application_start(arguments::Vector{String})
-    foreach(text -> println(text), run_application_start())
-    return 0
+# ── the cases of the tests ──
+
+"""
+The texts of the case `name` of the script `application-window-tests.jl`: the start of the window, a part that fails, the files of the settings, the documents
+of a new tab, a formula, `file` or `page of the file` with the name of a format, or the name of a gesture.
+"""
+function run_window_case(name::String)
+    name == "start" && return run_application_start()
+    name == "part that fails" && return run_failing_part()
+    name == "files of the settings" && return run_settings_files()
+    name == "documents of a new tab" && return [describe_chosen_documents()]
+    name == "formula" && return [compute_example_formula()]
+    startswith(name, "file ") && return run_file_gesture(String(name[6:end]))
+    startswith(name, "page of the file ") && return run_file_page(String(name[18:end]))
+    return run_gesture(name)
 end
 
-"The start of the program that does one gesture. Its argument is the name of the gesture, and it writes the texts of the window, one on each line."
-function print_gesture(arguments::Vector{String})
-    foreach(text -> println(text), run_gesture(arguments[1]))
-    return 0
-end
-
-"The start of the program that does the steps of a file. Its argument is the name of the format, and it writes the texts of the window and the saved file, one on each line."
-function print_file_gesture(arguments::Vector{String})
-    foreach(text -> println(text), run_file_gesture(arguments[1]))
+"The start of the program that runs one case. It writes the texts of the case `arguments[1]` into the file `arguments[2]`, one on each line."
+function write_window_case(arguments::Vector{String})
+    write(arguments[2], string(join(run_window_case(arguments[1]), "\n"), "\n"))
     return 0
 end
 

@@ -222,7 +222,7 @@ No gesture depends on the speed of the computer. The driver of the workload wait
 - **How a stop is corrected.** One complete trial needs about 12 minutes and gives an open store. In the store, a changed method and one run of the start need 0.6 to 2 seconds. So each stop is corrected in the store first. Then each correction goes to its right place: a form of the converter, a replacement of the application, or the source of the editor.
 - **The number of the methods that only stop** went from 96 to 51, 46 and 17. The start calls none of the 17.
 - **`RADIX_PALETTE` needs about 1.6 seconds of a start,** because Giulia computes a constant again at each use. As a constant of the start it is computed one time.
-- **The gestures are 27 tests** in [ApplicationWindowTest.jl](../../tool/converter/rule/ApplicationWindowTest.jl). Each number stands for the picture before the first step and after each step, because a gesture such as "open and close" has the first picture again at its end. Two runs in one process and a run in a second process gave the same numbers.
+- **The gestures are 27 cases** in [application-window-tests.jl](../../tool/converter/rule/application-window-tests.jl). Each number stands for the picture before the first step and after each step, because a gesture such as "open and close" has the first picture again at its end. Two runs in one process and a run in a second process gave the same numbers.
 - **All 27 gestures run in Giulia, and 25 are equal to Julia** (2026-12-27, in the open store, with the fault barriers on; no run records a fault). A gesture has 676 to 2,128 texts.
 - **One known difference: the printed name of a command in the gesture log.** Julia prints `ProjecturedPlatform.ShellModule.ReachPaneToolCommand(ProjecturedPlatform.SettingsModule.Settings, ProjecturedPlatform.ShellModule._find_tool_settings)`, and Giulia prints `ReachPaneToolCommand(Settings, _find_tool_settings)`. The text beside it moves with the width. So the two gestures of the gesture log accept one number of each language. The editor and Giulia do not change for it now.
 - **The clock of a gesture counts whole seconds.** The caret blinks one time in a second. With 0.05 seconds for a frame, its color depended on the count of the frames, and "edit a.json" differed only there. With one second for a frame, the caret has the same color in each picture.
@@ -305,7 +305,7 @@ Three things stand beside the general converter. They stay apart, because each o
 
 ### The tests
 
-- **13 files have a test each** in [ApplicationWindowTest.jl](../../tool/converter/rule/ApplicationWindowTest.jl): text, YAML, XML, Markdown, RST, SQL, math, Mermaid, book, chart, graph, workflow and research. JSON has the gesture "edit a.json". The steps open the file, type a key, save, undo, open a new tab, look for a kind of document, and close the tab. The number of a test stands for the picture after each step and for the saved file.
+- **13 files have a case each** in [application-window-tests.jl](../../tool/converter/rule/application-window-tests.jl): text, YAML, XML, Markdown, RST, SQL, math, Mermaid, book, chart, graph, workflow and research. JSON has the gesture "edit a.json". The steps open the file, type a key, save, undo, open a new tab, look for a kind of document, and close the tab. The number of a test stands for the picture after each step and for the saved file.
 - **The numbers of the 27 gestures changed,** because the lists of the Help and of the kinds have more rows with all domains.
 - **Two tests give a value in Julia and a message in the program** (decision 9): "run code" types `1+1` into an evaluator, and `compute_example_formula` lets the editor compute a formula. The program must not record a fault in them.
 - **The memory report has no page in the editor.** Only code that a person or the assistant runs can reach it. So the message for code covers it.
@@ -540,7 +540,13 @@ It ran on 2026-12-27 from 20:49 to 22:39 with Giulia 9a744b3c4. This Giulia has 
 
 **Before a person gets a folder, these gestures must pass in a window:** a click on three free places and a letter after it, each of the 13 tool buttons with a click into its tab, an arrow of the explorer tree, the open menu File with moves of the mouse, Ctrl+O, and a Math file. Each of them ended the folder of the fourth trial or was near such a stop.
 
-**The 45 tests leave the program after this folder** (a decision of the assistant with the coordinator). 40 of them exceed the limit of 1 s, because each one starts the whole editor. Their gestures then run one time against the executable. In the program stay only tests that do not start the editor.
+**The 45 tests left the program after this folder** (a decision of the assistant with the coordinator). 40 of them exceeded the limit of 1 s, because each one starts the whole editor.
+
+- **Each gesture is now a case** in [application-window-tests.jl](../../tool/converter/rule/application-window-tests.jl), with a number from Julia for all its texts. The 34 wide tests of the store are cases too. They only ask that no code stops, so they have no number.
+- **The checks of the window stay small,** because the user asked on 2026-12-28 if so many graphical checks are worth their time. The test suite covers the logic of the editor and the SDL backend is short. The cases run one time for each build, without a hand. In a real window, only the start, the menu File and one saved file get a check. No more pictures of Julia and of the program are compared by eye.
+- **The cases run against a second executable** of the same store, `projectured-cases`. Its start function `write_window_case` runs one case and writes the texts into a file. The executable for a person has no test function in it.
+- **Only the two tests of the TOML texts stay in the program.** They start no window.
+- **One difference is known in both languages:** the kind "Mcp log" of a new tab fails, because these windows have no server for the assistant.
 
 ### The folder of the fifth trial, with corrections in its store
 
@@ -600,7 +606,7 @@ The message is "a method of Box{T} in a call that selects its method in the run 
 
 **A quick way for corrections.** A program in an open store takes a changed method in 5 to 20 s, with the tests that reach it. So the assistant looks for the cause with small tests there, and writes the replacement into the rules after its test passes.
 
-**The menu File behaves as in Julia.** The first click after the start only marks "File", the second one opens the menu, and the menu closes when the pointer goes from its first to its second row. The same steps in the window of Julia give the same pictures. The display of the tests has no window manager, so this says nothing about a real desktop. Because of this too, the driver of the steps gives the keyboard focus back to the top window after a popup closed.
+**The menu File behaves as in Julia.** The first click after the start only marks "File", the second one opens the menu, and the menu closes when the pointer goes from its first to its second row. The same steps in the window of Julia give the same pictures. The older picture `tools-1-menu-file.png` of the third trial shows an open menu because its steps clicked "File" two times. The display of the tests has no window manager, so this says nothing about a real desktop. Because of this too, the driver of the steps gives the keyboard focus back to the top window after a popup closed.
 
 ### One command for the folder
 
@@ -610,7 +616,7 @@ The message is "a method of Box{T} in a call that selects its method in the run 
 
 The branch also has the commit 0406866a4 of `theme-value-type`: a style of a theme takes the type of its default value and does not compute the value, so the start is faster. The owner approved this change of the editor and its trial on 2026-12-27.
 
-**The texts of Julia come from the same source.** One run in Julia writes the texts of all gestures and files again before the comparison, and it checks each number of [ApplicationWindowTest.jl](../../tool/converter/rule/ApplicationWindowTest.jl). On 2026-12-27 at 17:00 all 28 gestures, 13 files, the start and the part that fails gave the numbers of the tests, also with the faster start.
+**The texts of Julia come from the same source.** One run in Julia writes the texts of all gestures and files again before the comparison, and it checks each number. On 2026-12-27 at 17:00 all 28 gestures, 13 files, the start and the part that fails gave the numbers of the tests, also with the faster start.
 
 ### The replacements
 

@@ -6,6 +6,8 @@
 # - <giulia>: the file `giulia` in the root folder of a checkout of Giulia, after its build
 # - <folder>: gets the folder and the archive with the name of the program. An older folder with this name there goes away.
 #
+# With the whole editor, <folder> also gets the folder `projectured-cases` for the script `application-window-tests.jl`, which tests the window of the editor.
+#
 # The whole editor needs about 90 minutes and 16 GB: the largest memory is that of the server while it answers the questions. The script runs no test of the program.
 
 include(joinpath(@__DIR__, "LibraryFolders.jl"))
@@ -27,14 +29,19 @@ function put_part_into_store(part::String, giulia_file::String, files::String, s
 end
 
 mktempdir() do parent
-    program, part = ARGS[1] == "json-editor" ? (JSON_EDITOR, "json") : (WHOLE_EDITOR, "application")
-    giulia_file, folder, store = abspath(ARGS[2]), joinpath(mkpath(abspath(ARGS[3])), program.name), joinpath(parent, "store")
+    programs, part = ARGS[1] == "json-editor" ? ([JSON_EDITOR], "json") : ([WHOLE_EDITOR, EDITOR_CASES], "application")
+    giulia_file, target, store = abspath(ARGS[2]), mkpath(abspath(ARGS[3])), joinpath(parent, "store")
     withenv("LD_LIBRARY_PATH" => find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])) do
         put_part_into_store(part, giulia_file, joinpath(parent, "program"), store)
         GC.gc()
-        rm(folder; recursive = true, force = true)
-        run_giulia_server(command -> write_program_folder(program, command, giulia_file, PROGRAM_RULES.branch, ENV["LD_LIBRARY_PATH"], folder), giulia_file, store) ||
-            error("the server of Giulia does not start")
+        is_started = run_giulia_server(giulia_file, store) do command
+            for program in programs
+                folder = joinpath(target, program.name)
+                rm(folder; recursive = true, force = true)
+                write_program_folder(program, command, giulia_file, PROGRAM_RULES.branch, ENV["LD_LIBRARY_PATH"], folder)
+            end
+        end
+        is_started || error("the server of Giulia does not start")
     end
-    println("wrote ", write_program_archive(folder))
+    println("wrote ", write_program_archive(joinpath(target, first(programs).name)))
 end
