@@ -365,7 +365,8 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :vcat && has_support(c, "join_parts") && !any(item -> get_head(item) in (:row, :...), items) && return write_value!(c, Expr(:support, "join_parts", Expr(:ref, :Any, items...)))
     head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :matrix, "[1 2]", items...)
     head === :support && return string(items[1], "(", write_arguments!(c, items[2:end]), ")")
-    head === :<: && length(items) == 2 && return string("(", join(map(item -> names_type(c, item) ? write_type!(c, item) : write_value!(c, item), items), " <: "), ")")
+    # A test with `<:` makes no value of a type that it names, so a part of the program does not get the methods for a value of the type.
+    head === :<: && length(items) == 2 && return string("(", join(map(item -> names_type(c, item) ? name_types_only!(() -> write_type!(c, item), c) : write_value!(c, item), items), " <: "), ")")
     head === :isdefined && return add_form!(c, :other_form, "@isdefined(a)", detail = "@isdefined")
     head === :new && return write_new!(c, "new", items[2:end])
     head === :global && return add_form!(c, :global_state, "0")

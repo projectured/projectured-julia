@@ -1143,6 +1143,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test get_sample(:make_new_record).text == "function make_new_record(type::Type)\n    return type()\nend"
         # A type parameter whose limit lets it be a record: the run tests this. Below the supertype, the constructor function always makes the value.
         @test occursin("    if (T <: Record)\n        temporary_1 = make_from_list(T, Any[])\n    else\n        temporary_1 = T()\n    end\n", get_sample(:make_file_record).text)
+        # The test `T <: Record` makes no record, so a part of the program with this function does not get the methods for records.
+        @test Need((SampleProgram, :Record), TYPE_ONLY) in get_sample(:make_file_record).needs && !(Need((SampleProgram, :Record), -1) in get_sample(:make_file_record).needs)
         @test occursin("    return make_from_list(type, Any[text, size])\n", get_sample(:make_sized_record).text) && occursin("    return T(value)\n", get_sample(:make_number).text)
         # A list from a rule takes each value when Giulia knows a wider type for an item than Julia.
         moved = get_sample(:add_moved_boxes!)
