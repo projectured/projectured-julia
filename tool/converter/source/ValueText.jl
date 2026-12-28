@@ -520,7 +520,7 @@ function write_list!(c::Conversion, items)
     type === nothing || return string(write_type_value!(c, type), "[", join(write_elements!(c, items), ", "), "]")
     has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
     has_variables = all(item -> item isa Symbol && haskey(c.locals, item), items)
-    is_open = :open_list in c.forms && has_variables && has_support(c, "make_value_list")
+    is_open = (:open_list in c.forms && has_variables || :mixed_list in c.forms && has_mixed_items(items)) && has_support(c, "make_value_list")
     # Giulia has no list of values with different types that only the run knows, and it says so only in the run.
     !is_open && has_variables && length(items) in 2:4 && has_support(c, "list_values") && return write_value!(c, Expr(:support, "list_values", items...))
     return string(is_open ? "make_value_list(Any[" : "[", join(write_elements!(c, items), ", "), is_open ? "])" : "]")
@@ -550,6 +550,18 @@ function find_function_row_type(items)
     find_part_type(part) = is_function(part) ? Function : part isa QuoteNode ? Symbol : typeof(part)
     columns = [unique(find_part_type(item.args[place]) for item in items) for place in eachindex(items[1].args)]
     return Any[Function] in columns && all(column -> length(column) == 1, columns) ? Tuple{map(only, columns)...} : nothing
+end
+
+"""
+Whether the items of a list can have different types. The items have one type for sure when each one is a literal, or a tuple or a pair of
+literals, and all of them have the same type.
+"""
+function has_mixed_items(items)
+    find_shape(x) = x isa Union{Number, String, Char, Nothing} ? typeof(x) : x isa QuoteNode ? typeof(x.value) :
+        get_head(x) === :tuple ? find_shared_shape(x.args) : is_pair(x) ? find_shared_shape(x.args[2:3]) : missing
+    find_shared_shape(parts) = (shapes = map(find_shape, parts); any(ismissing, shapes) ? missing : (length(shapes), shapes...))
+    shapes = map(find_shape, items)
+    return length(items) > 1 && (any(ismissing, shapes) || !allequal(shapes))
 end
 
 """

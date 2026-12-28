@@ -116,6 +116,35 @@ function get_stored_value(value)::Any
     return plain
 end
 
+# adds ProjecturedKernel.DocumentModule.has_list_conversion(declared_type)
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. It says whether `make_typed_list` makes a value of the type from a plain list.
+function has_list_conversion(declared_type)::Bool
+    return false
+end
+
+# adds ProjecturedKernel.DocumentModule.has_list_conversion(::Type{ListDocument})
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A program without the platform has no such type, and no such method.
+function has_list_conversion(::Type{ListDocument})::Bool
+    return true
+end
+
+# adds ProjecturedKernel.DocumentModule.has_list_conversion(::Type{Vector{T}})
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows.
+function has_list_conversion(::Type{Vector{T}})::Bool where {T}
+    return true
+end
+
+# adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{Vector{T}}, items)
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. An item of another type needs a conversion of its own, and this method does not have it.
+function make_typed_list(::Type{Vector{T}}, items) where {T}
+    typed = T[]
+    for item in items
+        item isa T || error("make_typed_list: an item has no conversion in Giulia yet")
+        push!(typed, item)
+    end
+    return typed
+end
+
 # replaces ProjecturedKernel.DocumentModule._convert_losslessly(declared_type, value) hash eee701279e8f267b
 # TEMPORARY until Giulia has a `convert` to a type that only the run knows. A number for an `Int` or a `Float64`, also in a union with `Nothing`, has the result of Julia. A list for a `CollectionDocument` becomes a `CellVector`, as the `convert` of the editor does. A text, a symbol and `nothing` have no conversion, also a text for a `SubString`, which Julia converts. Each other value stops the run.
 function _convert_losslessly(declared_type, value)::Any
@@ -125,8 +154,8 @@ function _convert_losslessly(declared_type, value)::Any
     if value isa Union{Nothing,Symbol,String}
         return _NOT_CONVERTED()
     end
-    if value isa AbstractVector && declared_type === Union{CellMatrix,CellTable,CellVector,ListNode}
-        return CellVector(value)
+    if value isa AbstractVector && has_list_conversion(declared_type)
+        return make_typed_list(declared_type, value)
     end
     if !(value isa Number)
         error("_convert_losslessly: this value has no conversion in Giulia yet")
