@@ -18,16 +18,6 @@ function record_paint_fault!(exception; origin)::Bool
     return true
 end
 
-# replaces ProjecturedKernel.FaultModule._report_on_console(policy::FaultPolicy, record::FaultRecord) hash e62f88362e9dff01
-# The converter leaves out the lines of the log, and Giulia has no error output for a program yet. So the message of a fault goes to the output of the program, where a person sees why a key did nothing.
-function _report_on_console(policy::FaultPolicy, record::FaultRecord)::Bool
-    if !policy.is_console_enabled
-        return false
-    end
-    println("[fault] ", string(record.site), " in ", string(record.origin), ": ", record.message)
-    return true
-end
-
 # replaces ProjecturedKernel.FaultModule._format_fault_message(exception; maximum_length::Integer = 400) hash 031c6a26ba89b11b
 # Giulia has no `replace` for a text, so the lines of the message are joined with a space. A `try` gives no value in Giulia.
 function _format_fault_message(exception; maximum_length::Integer = 400)::String
