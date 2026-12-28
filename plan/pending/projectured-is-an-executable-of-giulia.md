@@ -142,10 +142,20 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   | 120 | `parse_julia` calls the parser of Julia, and Giulia has no such parser: 44 in formula, 41 in Julia code, 35 in research | open, needs a decision |
   | 38 | the converter refuses the test itself: `range`, `joinpath` with 7 values, `names`, `exp`, `rand`, dates, a matrix | converter and rules |
   | 23 | the names of the fields of a type in a variable that leaves a type parameter open, 18 of them in research | Giulia, a known gap |
-  | 17 | the time limit of 1 second | not decided |
-  | 10 | an index on the pair that `only` gives, in the tests of the themes | converter |
+  | 17 | the time limit of 1 second | the limit is 40 seconds from the next count on, because stock Julia has none. The count names the test sets that need more than 1 second |
+  | 10 | an index on the pair that `only` gives, in the tests of the themes | the converter has the form `pair_place` now. The next count shows the result |
   | 9 | checks of the Julia domain that give a wrong value. The missing parser is probably the cause | look at them after the first row |
   | 43 | 33 other causes, each with one to three test sets | one after the other |
+
+  **The parser of Julia: three ways.** 120 test sets need it. The numbers are from 2026-12-28. The user decides.
+
+  | Way | What it covers | What is missing |
+  |---|---|---|
+  | a. The package JuliaSyntax goes with the program. It has 586 definitions, 1.6 % of the program | all 120 test sets, also the colors of the Julia code | the converter takes 460 of 586 with one change by hand in the copy of the probe, the literal `K"…"`. About 25 causes remain. Examples are the literal of a struct from a macro, `VERSION`, `unsafe_wrap`, `pointer`, the C functions for the kinds of characters, `@goto`, `BigInt`, and a struct for `Expr` |
+  | b. A program can call the parser of Giulia | at most the 79 of formula and research | its tree has no modules, no imports, no comprehensions, no `let`, no macro calls and no comments. So most of the 41 of the Julia code need the work on macros first |
+  | c. The small reader of the program learns numbers, names, calls and operators | at most the 79 of formula and research | the Julia code. It is a second parser that must stay equal to the one of Julia |
+
+  A formula also computes with `Core.eval`, which an executable does not have. So in each way, a test set that computes a formula stops after the parse. The assistant recommends the way a, because the program then has the same parser as in Julia. The numbers of a come from a conversion of JuliaSyntax alone, without the program. The numbers of b and c come only from the source.
 
   One more fault of Giulia: it writes the type `Val{Symbol("test-book")}` into the file `numbers` of a saved program, and it does not read it again. The run renamed the symbol in the saved folder. This is fault 268.
 
