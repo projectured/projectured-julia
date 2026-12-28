@@ -125,8 +125,10 @@ function test_task_work_item()
             @test find_navigator_address(list, task) == extend_reference(EmptyReference(),
                 FieldReferenceStep("groups"), RangeReferenceStep(0, 1))
 
-            # A row that the person starts names the person, and a stop ends it.
-            slow = run_tasks!(_work_item_program("slow", "sleep 30"); editor)
+            # A row that the person starts names the person, and a stop ends it. `exec` puts the
+            # program in the place of the shell, which holds the signal of a stop back while it starts
+            # a program.
+            slow = run_tasks!(_work_item_program("slow", "exec sleep 30"); editor)
             @test get_work_item_starter(slow) == WorkStarter(:person)
             @test get_work_item_identifier(slow) != identifier
             @test string(stop_tasks!(slow; editor)) == "Stopping the task " * get_work_item_identifier(slow) * "."
