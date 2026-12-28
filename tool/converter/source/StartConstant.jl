@@ -18,10 +18,14 @@ converter finds a value for this name as for each other name.
 """
 function make_start_constant(owner::Module, name::Symbol)
     start_name = get_start_name(name)
-    type = Union{Nothing, typeof(getglobal(owner, name))}
-    isdefined(owner, start_name) || Core.eval(owner, Expr(:const, Expr(:(=), start_name, ScopedValue{type}(nothing))))
+    type = typeof(getglobal(owner, name))
+    type <: Vector && has_only_names(eltype(type)) && (type = Vector{NamedTuple})
+    isdefined(owner, start_name) || Core.eval(owner, Expr(:const, Expr(:(=), start_name, ScopedValue{Union{Nothing, type}}(nothing))))
     return (owner, name)
 end
+
+"Whether `type` says only the names of the parts of a tuple, as `NamedTuple{(:a, :b)}`. Giulia has no text for such a type."
+has_only_names(type) = type <: NamedTuple && !isa(type, DataType)
 
 "The definitions of the scoped values, one for each constant that the rules name."
 function make_start_definitions(rules::ProgramRules, definitions::Vector{Definition})

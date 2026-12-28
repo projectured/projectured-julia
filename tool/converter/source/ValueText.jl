@@ -574,7 +574,7 @@ function find_literal_type(c::Conversion, items)
     values = map(something, found)
     type = eltype([values...])
     any(value -> value isa Union{Tuple, NamedTuple, Pair, Vector}, values) || return isconcretetype(type) ? nothing : type
-    type <: NamedTuple && !isa(type, DataType) && (type = NamedTuple)        # Giulia has no type with only the names of the parts
+    has_only_names(type) && (type = NamedTuple)
     return allequal(map(typeof, values)) || !has_type_text(c, type) ? nothing : type
 end
 

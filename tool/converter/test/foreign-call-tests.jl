@@ -105,6 +105,11 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test !occursin("with(", find_foreign(:start_labels).text)          # only a part has a start function
         # The program changes this list. The guard for a changed constant does not hold for it, and each test starts with a new one.
         @test find_foreign(:CORNER_VISITS_AT_START).text == "const CORNER_VISITS_AT_START = ScopedValue{Union{Nothing,Vector{String}}}(nothing)"
+        # Giulia has no text for a type with only the names of the parts, so such rows have the type `NamedTuple`.
+        rows = Core.eval(Module(:NamedRows), :(const ROWS = [(name = "a", size = 1), (name = "b", size = nothing)]; @__MODULE__))
+        Base.invokelatest(make_start_constant, rows, :ROWS)
+        @test Base.invokelatest(getglobal, rows, :ROWS) isa Vector{NamedTuple{(:name, :size)}}
+        @test Base.invokelatest(getglobal, rows, :ROWS_AT_START) isa Base.ScopedValues.ScopedValue{Union{Nothing, Vector{NamedTuple}}}
         @test !any(reason -> reason.kind === :changed_constant, keys(find_foreign(:visit_corner!).reasons)) && isempty(find_foreign(:rename_visit!).reasons)
         # The small library has no `empty!`, so this test has no text without Giulia.
         isempty(ARGS) || @test occursin("CORNER_VISITS_AT_START => CORNER_VISITS()) do\n", find_foreign(:test_process_state_a_list_that_the_program_fills, FOREIGN_PART).text)
