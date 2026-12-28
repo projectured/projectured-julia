@@ -155,7 +155,22 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   | b. The program calls the parser of Giulia, `parse_code` | at most the 79 of formula and research, whose texts are mostly one short expression | the branch `macro-forms` (bfbe83cc2) has `parse_code`, and it is not on `main` of Giulia. A replacement for `parse_julia` must make the document from a `Code`; nobody tried it. For whole Julia code, `parse_code` reads another language: over 24,121 definitions and statements of the editor it gives the tree of Julia for 31 %, another tree without an error for 24 %, and an error for 45 %. It drops the comments |
   | c. The small reader of the program learns numbers, names, calls and operators | at most the 79 of formula and research | the Julia code. It is one more parser, and b makes it unnecessary |
 
-  A formula also computes with `Core.eval`, which an executable does not have. So in each way, a test set that computes a formula stops after the parse. The assistant recommends b for formula and research, and a separate decision for the Julia code: there the tree must be exactly that of Julia, because a save writes the tree back into the file. The work to bring Giulia nearer to Julia (`x += 1`, short definitions, lists from a rule) also makes b better.
+  A formula also computes with `Core.eval`, which an executable does not have. So in each way, a test set that computes a formula stops after the parse. The assistant recommends b, first for formula and research, and later for the Julia code too.
+
+  **Most limits of b are work of other sessions** (read on 2026-12-28 in the plans and branches of Giulia; none of the three branches is on `main`):
+
+  | Limit | State |
+  |---|---|
+  | `parse_code` for a program, `quote`, macro calls | built, branch `macro-forms`; the branch `macro-forms-land` prepares the land |
+  | `x += 1`, `f(x) = x`, `0x1f`, `a <= b < c`; the parser keeps the written form beside the tree | built, branch `simple-spellings`; the seed and the complete tests are open |
+  | `[f(x) for x in items if test]` | in work, branch `lists-in-brackets` |
+  | the last value without `return`; `if`, `let` and `begin` as a value | steps 2 and 3 of the plan "a program keeps the simple forms of Julia", not started |
+  | comments and the written form in the result of `parse_code` | the parser keeps both in a list beside the tree, but a `Code` does not have them. No plan found |
+  | a text with more than one definition | "not in this step" in the plan of the macros |
+  | `module`, `using`, `import`, `export`, and other code at the top level | the user decided on 2026-12-16 that a program of Giulia has only definitions there. No plan found for a parser that reads them |
+  | names such as `α` | "no plan" in the plan of the simple forms |
+
+  So the count over the code of the editor (31 %, 24 %, 45 %) must run again after these lands. JuliaSyntax stays only as the way back.
 
   One more fault of Giulia: it writes the type `Val{Symbol("test-book")}` into the file `numbers` of a saved program, and it does not read it again. The run renamed the symbol in the saved folder. This is fault 268.
 
