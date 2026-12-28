@@ -105,24 +105,33 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   |---|---|---|---|
   | kernel | 479 | 656 | 2026-12-27, 46599d030 |
   | platform | 1,183 | 1,474 | 2026-12-28, 5b34b3526, Giulia 41dedcc6d |
-  | JSON | 29 | 42 | 2026-12-28, 1d102cce3, as each row below |
-  | YAML | 9 | 10 | |
-  | XML | 5 | 6 | |
-  | Markdown | 20 | 28 | |
-  | reStructuredText | 11 | 15 | |
-  | SQL | 7 | 8 | |
-  | Math | 6 | 11 | |
-  | book | 0 | 2 | |
-  | graph | 71 | 82 | |
-  | chart | 39 | 62 | |
+  | JSON | 39 | 42 | 2026-12-28, 7029b8228, Giulia 8544676dd, as each row below |
+  | YAML | 10 | 10 | |
+  | XML | 6 | 6 | |
+  | Markdown | 27 | 28 | |
+  | reStructuredText | 12 | 16 | |
+  | SQL | 8 | 8 | |
+  | Math | 8 | 11 | |
+  | book | 1 | 2 | |
+  | graph | 73 | 82 | |
+  | chart | 43 | 62 | |
   | sequence chart | 40 | 47 | |
   | Mermaid | 20 | 22 | |
-  | workflow | 36 | 47 | |
-  | research | 4 | 63 | |
+  | workflow | 44 | 47 | |
+  | research | 5 | 63 | |
   | formula | 3 | 58 | |
   | Julia code | 30 | 87 | |
-  | **the 16 formats together** | **330** | **590** | all 590 pass in Julia |
+  | **the 16 formats together** | **369** | **591** | 330 of 590 in the first count of the same day; all 591 pass in Julia |
   | SDL backend | no count yet | | |
+
+  **The second count of the 16 formats** (2026-12-28, 14:40) has a limit of 40 s for each set. No set that passed before fails now. 4 of the 369 sets need more than 1 s of processor time, and the longest one needs 2.4 s. The causes of the 222 others:
+
+  | Test sets | Cause | Repair |
+  |---|---|---|
+  | 122 | the parser of Julia code | `parse_code` of Giulia, when it is on its `main` |
+  | 18 | `append!(items, others)` with an own list such as `CellVector` | the library of Giulia, or a function of the converter |
+  | 11 | numbers of the type `Float64` in `range` and the keyword `length` with two numbers | the library of Giulia |
+  | 71 | 44 other causes with 1 to 7 sets each | in `/var/tmp/re-format-tests/count-2/causes.txt` |
 
   **The first count of JSON** has 40 test sets. `test_json_layering` is not one of them: it reads the source files as Julia code, so it runs only in Julia. The 14 test sets that do not pass have these causes:
 
