@@ -104,7 +104,7 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   | Tests of | Pass in Giulia | All test sets | State of |
   |---|---|---|---|
   | kernel | 479 | 656 | 2026-12-27, 46599d030 |
-  | platform | 596 | 1,474 | 2026-12-28, ef677836c |
+  | platform | 1,183 | 1,474 | 2026-12-28, 5b34b3526, Giulia 41dedcc6d |
   | JSON | 26 | 40 | 2026-12-28, 5236b65dc |
   | YAML, XML, Markdown, reStructuredText, SQL, Math | no count yet | | |
   | book, chart, graph, sequence chart, Mermaid, workflow, research | no count yet | | |
