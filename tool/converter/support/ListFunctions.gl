@@ -1006,3 +1006,19 @@ function setdiff(first::Vector{T}, second, third, others...)::Vector{T} where {T
     end
     return kept
 end
+
+# Whether an array has a value at a place. Giulia has this function only for a `Vector`.
+function isassigned(items::AbstractArray, place::Int)::Bool
+    if place < 1 || place > length(items)
+        return false
+    end
+    try
+        item = items[place]
+        return true
+    catch exception
+        if exception isa UndefRefError
+            return false
+        end
+        rethrow()
+    end
+end

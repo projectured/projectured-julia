@@ -2387,9 +2387,10 @@ function find_addends(numbers::Vector{Int}, others::Vector{Int}, wanted::Int)
     return found, count
 end
 
-"What `issetequal`, `allequal`, `⊇`, `diff` and `setdiff` with three lists say about two lists."
+"What `issetequal`, `allequal`, `⊇`, `diff`, `setdiff` with three lists and `isassigned` of a list that is no `Vector` say about two lists."
 compare_numbers(numbers::Vector{Int}, others::Vector{Int}) =
-    (issetequal(numbers, others), allequal(numbers), allequal(number > 0 for number in others), numbers ⊇ others, diff(numbers), setdiff(numbers, others, [1]))
+    (issetequal(numbers, others), allequal(numbers), allequal(number > 0 for number in others), numbers ⊇ others, diff(numbers), setdiff(numbers, others, [1]),
+     isassigned(view(numbers, :), length(others)))
 
 list_command_words(name::String, parts::Vector{String}) = `sh -c $name a/$(name).txt "two words" -x=1,2 $parts $(string(name, "\x60"))`.exec
 
