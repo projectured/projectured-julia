@@ -2564,7 +2564,7 @@ b8b033388 on 2026-12-27. 170 of the 796 types and functions of the tables stay i
 ## 28. The methods of the whole editor that only stop
 
 The session "WORKING: Giulia projectured" asked Giulia 408321fd8 for the whole editor on 2026-12-27, with the converter 6551bf173. Giulia took
-31,009 of 31,277 definitions, and 177 methods only stop. The answers are in `/var/tmp/re-trial-4`. This section has the forms for the general
+31,009 of 31,277 definitions, and 177 methods only stop. This section has the forms for the general
 converter, on the branch `converter-editor-forms`. A form counts only the methods whose first message it answers. A method can stop at a second
 message after it, so the next trial of the whole editor gives the real count.
 
