@@ -157,6 +157,8 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
 
   A formula also computes with `Core.eval`, which an executable does not have. So in each way, a test set that computes a formula stops after the parse. The assistant recommends b, first for formula and research, and later for the Julia code too.
 
+  **The formulas fit (2026-12-28).** The session "Giulia macro" gave 52 formula texts of the tests to `parse_code` (c1fc40429 on `macro-forms-land`): 51 give a tree. Only `V .* A` is an error, because Giulia has no operator with a dot. A few tests make their text while they run, so the 52 are not all texts. The replacement for `parse_julia` changes a `Code` into the document of the editor. It must know that `a + b + c` is two calls there, and that `Code` has no `QuoteNode`.
+
   **Most limits of b are work of other sessions** (read on 2026-12-28 in the plans and branches of Giulia; none of the three branches is on `main`):
 
   | Limit | State |
