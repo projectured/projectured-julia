@@ -532,7 +532,7 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
     else
         keys = _make_research_row_keys(study, item)
     end
-    body = VerticalLayout(body_rows; child_width = Fill())
+    body = VerticalLayout(body_rows; child_width = Fill)
     set_outline_children_paths!(body_rows, body, FieldReferenceStep("children"); embedded = embedded)
     return make_outline_row(outline; facts = make_outline_facts(outline, lines), body = body, menu = menu, revealed = revealed, title = item.id, compute_menu = compute_menu, keys = keys)
 end

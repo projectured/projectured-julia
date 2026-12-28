@@ -254,7 +254,7 @@ end
 # The two places have one type. The call of `SDL_SetWindowPosition` takes them with `...`, and C needs values whose types Giulia knows before the run.
 function _get_native_window_place(w::WindowDocument, unit_ratio::Float64)::Tuple{Int32,Int32}
     if is_automatic_window_place(w)
-        return (Int32(SDL_WINDOWPOS_CENTERED()), Int32(SDL_WINDOWPOS_CENTERED()))
+        return (Int32(SDL_WINDOWPOS_CENTERED), Int32(SDL_WINDOWPOS_CENTERED))
     end
     return (Int32(_to_device(w.x, unit_ratio)), Int32(_to_device(w.y, unit_ratio)))
 end
