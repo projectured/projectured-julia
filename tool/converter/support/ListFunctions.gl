@@ -34,6 +34,11 @@ function count(test::F, items::I)::Int where {F, I}
     return found
 end
 
+# How many times a text has the pattern. Two places of the pattern share no character, as in Julia.
+function count(pattern::AbstractString, text::AbstractString)::Int
+    return length(findall(String(pattern), String(text)))
+end
+
 function all(test::F, items::I)::Bool where {F, I}
     for item in items
         if !test(item)
@@ -710,6 +715,41 @@ function replace_value(values::Tuple, value, place::Int)::Any
     return (parts...,)
 end
 
+# `values[places]` for a tuple or a list.
+function take_places(values, places::Vector{Int})::Any
+    if !(values isa Tuple)
+        return values[places]
+    end
+    parts = Any[]
+    for place in places
+        push!(parts, values[place])
+    end
+    return (parts...,)
+end
+
+# `something(values...)` for a count of values that only the run knows.
+function find_present(values::Vector{Any})::Any
+    for value in values
+        if value !== nothing
+            return something(value)
+        end
+    end
+    throw(ArgumentError("No value arguments present"))
+end
+
+# `map(change, values)` for a value that can be a tuple with names, which only the run knows.
+function change_parts(change::F, values)::Any where {F}
+    if !(values isa NamedTuple)
+        return map(change, values)
+    end
+    names = keys(values)
+    parts = Any[]
+    for name in names
+        push!(parts, change(getproperty(values, name::Symbol)))
+    end
+    return NamedTuple{names}((parts...,))
+end
+
 # `Base.structdiff(values, others)`: the named tuple without the names of another one.
 function remove_named_values(values::NamedTuple, others::NamedTuple)::Any
     names = Symbol[]
@@ -727,10 +767,32 @@ end
 # `f.(values)`: the function for each part of a tuple or of a list.
 function broadcast_values(f::F, values)::Any where {F}
     results = Any[]
-    for place in 1:count_point_parts(values, 1)
-        push!(results, f(get_point_part(values, place)))
+    parts = list_point_parts(values)
+    for place in 1:count_point_parts(parts, 1)
+        push!(results, f(get_point_part(parts, place)))
     end
-    return join_point_results(results, values, nothing)
+    return join_point_results(results, parts, nothing)
+end
+
+# A value that a call with a point walks over: a tuple, a list and one plain value stay, and a value whose type has an own `iterate` becomes a list.
+# Julia has no such call with a dictionary or a tuple with names.
+function list_point_parts(values::T)::Any where {T}
+    if is_point_value(values)
+        return values
+    end
+    if values isa Union{AbstractDict,NamedTuple}
+        throw(ArgumentError("a call with a point takes no dictionary and no tuple with names"))
+    end
+    parts = Any[]
+    for part in values
+        push!(parts, part)
+    end
+    return parts
+end
+
+# Whether `value` is a tuple, a list or one plain value for a call with a point.
+function is_point_value(value)::Bool
+    return value isa Tuple || value isa AbstractVector || value isa Union{Number,String,Symbol,Char,Nothing,Type,Function,Ref}
 end
 
 # `String.(values)`: each result has the type `T`, so the list for no values has it too, as in Julia.
@@ -749,10 +811,12 @@ end
 # `f.(values, others)`: the function for the parts of both. A plain value, and the only part of a list, is the same for each part of the other one.
 function broadcast_values(f::F, values, others)::Any where {F}
     results = Any[]
-    for place in 1:count_point_parts(others, count_point_parts(values, 1))
-        push!(results, f(get_point_part(values, place), get_point_part(others, place)))
+    parts = list_point_parts(values)
+    other_parts = list_point_parts(others)
+    for place in 1:count_point_parts(other_parts, count_point_parts(parts, 1))
+        push!(results, f(get_point_part(parts, place), get_point_part(other_parts, place)))
     end
-    return join_point_results(results, values, others)
+    return join_point_results(results, parts, other_parts)
 end
 
 # The count of the results of a call with a point: that of the parts of `value`, or `count` for a value without parts.
@@ -813,6 +877,39 @@ function join_with_first(parts::Vector{Any}, first::A)::Vector{T} where {T, A<:A
     items = T[]
     foreach(part -> join_part!(items, part), parts)
     return items
+end
+
+# Texts of two types, such as a text and a part of a text, become a list of the type `Vector{AbstractString}`, as in Julia.
+function join_with_first(parts::Vector{Any}, first::AbstractString)::Any
+    return join_texts(parts)
+end
+
+function join_with_first(parts::Vector{Any}, first::AbstractVector{<:AbstractString})::Any
+    return join_texts(parts)
+end
+
+function join_texts(parts::Vector{Any})::Any
+    if all(part -> part isa String || part isa AbstractVector{String}, parts)
+        texts = String[]
+        foreach(part -> join_part!(texts, part), parts)
+        return texts
+    end
+    if all(part -> part isa SubString{String} || part isa AbstractVector{SubString{String}}, parts)
+        cuts = SubString{String}[]
+        foreach(part -> join_part!(cuts, part), parts)
+        return cuts
+    end
+    mixed = AbstractString[]
+    for part in parts
+        if part isa AbstractString
+            push!(mixed, part)
+        elseif part isa AbstractVector{<:AbstractString}
+            foreach(text -> push!(mixed, text), part)
+        else
+            error("a list from parts has values of two types")
+        end
+    end
+    return mixed
 end
 
 function join_with_first(parts::Vector{Any}, first::T)::Vector{T} where {T}

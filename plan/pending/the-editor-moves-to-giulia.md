@@ -2685,8 +2685,9 @@ Giulia does not get new methods while it runs, and it has no `eval`. It also has
 | `test_settings`: a declaration that breaks a rule is an error that names it | the error of the macro `@settings` | none |
 | `test_content_view_declaration`: a declaration that names a field of the content again is an error | the error of the macro `@content_view` | none |
 | `test_theme`: a string before a field is its docstring | the error of the macro `@theme`, the last check | normal checks |
+| `test_platform_layering`, `test_platform_slice_edges`, `test_widget_printer_projection`, `test_widget_gap_role` | they read the Julia source files, which Julia already checks | none |
 
-So 6 test sets have no meaning as a whole, and 5 have some checks with no meaning. The proposal: the 6 are out of the goal, and the 5 run without
+The user decides about the last row with the others. Without it, 6 test sets have no meaning as a whole, and 5 have some checks with no meaning. The proposal: the 6 are out of the goal, and the 5 run without
 these checks. Two more test sets add a method with `@eval`, but only as a tool: `test_marker_language` (nested calls) and `test_widget_icon`. A
 replacement gives them the same method as a part of the program, so all of their checks stay.
 
@@ -2708,6 +2709,31 @@ of Giulia also uses memory, so these checks have a meaning when Giulia can count
 | `isprint` | 1 | a key in a reference |
 | `Base.Fix1` and `Base.Fix2` | 1 | a comparison in a filter |
 | `applicable` of a function value of the run | 1 | a button of a task |
+
+**The tests that ask a module as a value**: 15 test sets of the fifth run. Six are tests of the assistant, which collects the names that a model can
+call in Julia code. The names that the assistant offers in the binary are a question of their own for the user. Four read the source files, in the
+table above. `test_layout_rules` and `test_about_page_to_syntax` have replacements. `test_interface_api` reads docstrings of functions, which the
+program does not have. `test_held_memory` counts the bytes of a module. `test_task_group_verbs` stops at its last part, which asks a module for a
+name that only the run knows, so it stays open.
+
+**Tuples with open parts** in a place with an exact type, such as an entry of a `Dict`: 30 test sets. The branch `own-convert` of Giulia takes them,
+as a sample with 4 tests showed. So the converter has no form for them.
+
+**Forms after the fifth run**, from the small causes. Each one has a sample in the tests of the converter:
+
+| Form | Test sets that it answers |
+|---|---|
+| the bytes of a text or a list, `Vector{UInt8}(value)`. The text gave its characters, which was a wrong result. | terminal, links |
+| `push!(list, :a => x)` for a list of pairs with an open type | the save of an assistant |
+| a variable of an inner scope with the name of a function that the method calls outside of this scope | layout list, images |
+| a local name of a type, `Tag = PlainTag` | images |
+| a variable that a local function shares, before the code around it gives the first value | window shell, explorer |
+| `end` or `begin` in an index that needs lines or a closure | explorer |
+| `map` over a tuple with names that only the run knows | a held file in a tuple |
+| `something(list...)`, `values[[1, 3]]` of a tuple, a list of pairs with functions | pane, size range, routed gesture, table |
+| `fetch` for a value with an open type | background work |
+| a test that only calls another test function | part click |
+| the library: `setdiff`, `intersect`, `count` of a text, `Set` of a tuple or a range, `readline`, `chmod`, `isapprox` of lists, `pair[1]`, a list of texts of two types | about 15 test sets that did not run |
 
 **One stop text has two cases.** The text is "a type parameter as a type, when its value is a tuple in the place of an open type". When the type
 parameter has the value `NamedTuple`, Giulia 046972585 passes it. This is the case of at least 208 of the 213 test sets of the third run. When a
