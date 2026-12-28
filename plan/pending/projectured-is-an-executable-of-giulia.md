@@ -729,6 +729,28 @@ The sixth complete trial (2026-12-28, 01:12 to 02:18) took the rules of the comm
 - **A Julia source file stops the start** with "no file format of the session has the extension ".jl"". The editor in Julia has this format.
 - The steps of the click cases stood in constant lists first, and such a constant has no text in the program. They stand in functions now.
 
+### The sixth folder
+
+The eighth complete conversion (2026-12-28, 10:35 to 10:55) took the converter of 7029b8228, which has the joined converter 862fbc91d, and the language 32ba3d406 with the fast build.
+
+| | Folder 5 | Folder 6 |
+|---|---|---|
+| Definitions in the program | 31,209 | 31,265 |
+| Definitions that only stop | 97 | 82 |
+| Conversion and answers | 60 min | 18 min |
+| Load into the store | 6 min 30 s | 3 min |
+| Largest memory | 15.9 GB | 14.1 GB |
+| Build for a person | 77 s with 8 cores | 115 s with 4 cores, 22 s after a change of one definition |
+| Size of the file | 80,203,233 bytes | 79,950,945 bytes |
+| First window, four programs at the same time | 0.32 to 0.55 s | 0.27 to 0.45 s |
+
+- **The window has the size of the usable screen, as in Julia.** The application rules give no size any more (86a6e147e). Four cases in a virtual screen give the same size and place in both languages.
+- **An error shows its calls.** `giulia explain-fault` names them from the store that built the file, so the store `/var/tmp/re-trial-8/store` stays as long as the owner has the folder.
+- **Two replacements called a constant as a function,** `Fill()` and `SDL_WINDOWPOS_CENTERED()`. The joined converter writes such a constant as a value. The check of the replacements does not see this, but the list of the definitions that stop does (e06949aed).
+- **One definition is corrected by hand in the store: `record_gesture!`.** The script of the trial read two tables of known forms, and the second one replaced the entries of the first. So the definition lost the form for a product of texts, and the program ended at the first letter that a person typed. The script joins the two tables now.
+- **The gap behind it:** `a * b` of two texts with open types compiles in Giulia and ends the run. With known types Giulia refuses it, and only then the converter writes `multiply_or_join`. The coordinator knows it.
+- **The check of the folder** (`check-folder.sh`) opens each of the 14 example files, then types a letter and saves in each of them, and reads the text of an error. It compares only texts and exit codes.
+
 ### One command for the folder
 
 [build-program-folder.jl](../../tool/converter/rule/build-program-folder.jl) with the word `json-editor` or `projectured` makes the program and the folder for a person. Its constants name the start function, the README and the examples of each program. The command for the whole program did not run yet.
