@@ -462,7 +462,7 @@ function first(items::ValueIterator{D})::Any where {D}
 end
 
 # The key of a pair has the place 1, and its value has the place 2.
-function getindex(pair::Pair{K,V}, place::Int)::Any where {K, V}
+function Base.getindex(pair::Pair{K,V}, place::Int)::Any where {K, V}
     if place == 1
         return pair.first
     elseif place == 2
@@ -472,7 +472,7 @@ function getindex(pair::Pair{K,V}, place::Int)::Any where {K, V}
 end
 
 # The items at the places where `is_chosen` has `true`.
-function getindex(items::Vector{T}, is_chosen::Vector{Bool})::Vector{T} where {T}
+function Base.getindex(items::Vector{T}, is_chosen::Vector{Bool})::Vector{T} where {T}
     if length(items) != length(is_chosen)
         throw(BoundsError(items, is_chosen))
     end

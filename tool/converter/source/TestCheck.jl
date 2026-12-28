@@ -164,9 +164,25 @@ end
 function write_check!(c::Conversion, x::Expr)
     code = add_check_options(x)
     code === nothing && (add_reason!(c, :other_form, "a check with an option"); code = x.args[2])
-    write_line!(c, string("if !", write_value!(c, code)))
+    write_line!(c, string("if !", write_value!(c, get_head(code) === :comparison ? store_parts!(c, code) : code)))
     write_check_error!(c, x.args[2])
     return nothing
+end
+
+"""
+A chain of comparisons with a variable for each part. `@test a == b == follow!(a)` of Julia runs each part before the first comparison, and a
+chain outside of a check stops at the first comparison that is `false`. The difference counts only when a part behind the second one is a call.
+"""
+function store_parts!(c::Conversion, chain::Expr)
+    parts = copy(chain.args)
+    any(place -> !is_simple(parts[place]), 5:2:length(parts)) || return chain
+    for place in 1:2:length(parts)
+        parts[place] isa Expr || continue
+        name = make_variable!(c)
+        write_statement!(c, Expr(:(=), name, parts[place]), nothing)
+        parts[place] = name
+    end
+    return Expr(:comparison, parts...)
 end
 
 "The code with each macro of a library as the person wrote it."
