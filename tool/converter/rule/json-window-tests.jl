@@ -144,7 +144,8 @@ Logging.disable_logging(Logging.Info)
         JsonWindowTest.test_first_picture()
         JsonWindowTest.test_window_inputs()
         JsonWindowTest.test_key_and_click_events()
-        JsonWindowTest.test_long_session()
+        JsonWindowTest.test_window_change_session()
+        JsonWindowTest.test_fault_session()
         JsonWindowTest.test_ends_of_sessions()
         JsonWindowTest.test_empty_document_session()
     end
@@ -155,7 +156,7 @@ Logging.disable_logging(Logging.Info)
         @testset "in both languages" begin
             rows = run_window_tests(abspath(ARGS[1]), joinpath(parent, "json-editor"))
             foreach(row -> println(row.name, ": Julia ", row.julia, ", Giulia ", row.giulia, " ", first(row.fault, 2000)), rows)
-            @test length(rows) == 6 && all(row -> row.julia == "passed" && row.giulia == "passed", rows)
+            @test length(rows) == 7 && all(row -> row.julia == "passed" && row.giulia == "passed", rows)
         end
         # The method of a new text needs a replacement, because a key can perhaps reach it. No key is known that reaches one of these three.
         @test find_window_ends(joinpath(parent, "json-editor", "bin", "json-editor")) == ["a method of a struct{T}", "a method of a struct{V}", "the type T"]

@@ -704,15 +704,15 @@ renderer in memory, so the run needs no screen. The daily run has this test too.
 julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia ../json-editor-program
 ```
 
-- The six tests compare a number of the documents and the pictures. Giulia gives each test 1 s, so they take the first picture, 25 inputs,
-  3 events, and the four sessions in three tests.
+- The seven tests compare a number of the documents and the pictures. Giulia gives each test 1 s, so they take the first picture, 25 inputs,
+  3 events, and the five sessions in four tests.
 - Then the folder `../json-editor-program` gets the editor for a person and its archive, as [below](#build-the-json-editor-for-another-computer). The next
   checks run the editor of the unpacked archive in a system that has only the library of C. So a computer without Julia, SDL, fonts and the checkout
   can run it.
 - The executable has the message of each use of a type parameter that can end the window, such as `I()` in a method with `where {I}`. Giulia does
   not have these uses yet in a call that selects its method in the run, and no `catch` takes this end. The check compares these messages with the three
   that are known. When a new one comes, find the method in the text of the program by the name of the parameter, and write a replacement.
-- The editor runs the four sessions of [JsonWindowSession.jl](../../tool/converter/rule/JsonWindowSession.jl). A session is one window in the
+- The editor runs the five sessions of [JsonWindowSession.jl](../../tool/converter/rule/JsonWindowSession.jl). A session is one window in the
   loop of the real editor, `run_editor!`, as a person has it: keys, clicks, a new place, a new size, some faults, and a close. The editor goes on
   after a fault and writes its message, such as `[fault] read in editor: a fault in a reader`. One of the faults is a method that Giulia does
   not accept, and that only stops.

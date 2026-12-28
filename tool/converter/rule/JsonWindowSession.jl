@@ -3,16 +3,17 @@
 
 """
 The sessions, each a list of inputs. In the first one, the window gets what no other input of the program has: a time with no input, two steps of the
-wheel in one frame, a new place and a new size, and the loss and the return of the focus. A fault in an operation, one in a reader, and a method that
-only stops in Giulia have a letter after them, because the editor must still take it. An equal fault comes three times, because the editor counts it then.
-The arrow is a letter that the font of the editor does not have, so another font draws it. In the last session, a person deletes the whole document, writes
-what is no value, and goes back to the empty document with Escape.
+wheel in one frame, a new place and a new size, and the loss and the return of the focus. The arrow is a letter that the font of the editor does not have,
+so another font draws it. In the second session, a fault in an operation, one in a reader, and a method that only stops in Giulia have a letter after them,
+because the editor must still take it. An equal fault comes three times, because the editor counts it then. In the last session, a person deletes the
+whole document, writes what is no value, and goes back to the empty document with Escape.
 The number of an event of the window is that of SDL: 5 is a new size, 11 is the pointer that leaves, 12 and 13 are the focus, and 14 is the close. After
 the close of the last window, SDL gives the end of the program too.
 """
 list_sessions() = [["window 11 0 0", "click 35 173", make_letter_inputs('7'), "wheel 1 110 17;turn 2", "place 60 40", "size 640 480;window 5 640 480", "window 13 0 0", "window 12 0 0",
-        "fault operation", make_letter_inputs('8'), "fault operation", "fault operation", "fault reader", make_letter_inputs('9'), "fault stop", "fault stop", "click 95 17", make_letter_inputs('x'),
-        make_letter_inputs('→'), "key 122 64", "window 14 0 0"],
+        "click 95 17", make_letter_inputs('x'), make_letter_inputs('→'), "key 122 64", "window 14 0 0"],
+    ["click 35 173", "fault operation", make_letter_inputs('8'), "fault operation", "fault operation", "fault reader", make_letter_inputs('9'), "fault stop", "fault stop",
+        make_letter_inputs('7'), "window 14 0 0"],
     ["click 95 17", "window 14 0 0;quit"], ["click 95 17", "quit"],
     ["click 5 5", "key 97 64", "key 127 0", make_letter_inputs('0'), make_letter_inputs('.'), make_letter_inputs('/'), "key 27 0", "key 97 320", make_letter_inputs('7'),
         "window 14 0 0"]]
@@ -78,10 +79,10 @@ struct SessionFaultOperation <: Operation end
 
 OperationModule.evaluate_operation(editor, ::SessionFaultOperation) = error("a fault in an operation")
 
-"An operation that always fails, and whose method only stops in Giulia, because Giulia has no `Regex`. A person can meet such a method of the editor."
+"An operation that always fails, and whose method only stops in Giulia, because Giulia has no list of the methods of a function. A person can meet such a method of the editor."
 struct SessionStopOperation <: Operation end
 
-OperationModule.evaluate_operation(editor, ::SessionStopOperation) = error("no text has ", match(r"[0-9]+", "the number 5"))
+OperationModule.evaluate_operation(editor, ::SessionStopOperation) = error("no text has ", length(methods(is_caret_shown)))
 
 "An event that no part of the window can read."
 struct SessionFaultEvent <: Event end

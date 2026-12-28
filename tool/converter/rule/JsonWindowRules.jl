@@ -20,7 +20,7 @@ let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "Proj
     make_editor_rules("the JSON editor in its window", [get_editor_modules(names); JsonWindow],
         [get_editor_entries(names); joinpath(@__DIR__, "JsonWindow.jl")], find_area;
         branch = "json", method_lists = Dict("json window" => joinpath(@__DIR__, "JsonWindowMethods.txt")), replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "JsonReplacements.gl"],
-        parts = Dict("json" => ProgramPart([:test_first_picture, :test_window_inputs, :test_key_and_click_events, :test_long_session, :test_ends_of_sessions, :test_empty_document_session, :run_json_editor], Module[JsonWindowTest], [joinpath(@__DIR__, "JsonWindowTest.jl")]; run_list = "json window",
+        parts = Dict("json" => ProgramPart([:test_first_picture, :test_window_inputs, :test_key_and_click_events, :test_window_change_session, :test_fault_session, :test_ends_of_sessions, :test_empty_document_session, :run_json_editor], Module[JsonWindowTest], [joinpath(@__DIR__, "JsonWindowTest.jl")]; run_list = "json window",
             whole_modules = [ProjecturedKernel, ProjecturedSDL, ProjecturedJSON, ProjecturedPlatform.CollectionModule, ProjecturedPlatform.DomainModule,
                 ProjecturedPlatform.GraphicsModule, ProjecturedPlatform.PrimitiveModule, ProjecturedPlatform.ProjectionAlgebraModule, ProjecturedPlatform.ScreenModule,
                 ProjecturedPlatform.StyleModule, ProjecturedPlatform.SyntaxModule, ProjecturedPlatform.TextModule])))
