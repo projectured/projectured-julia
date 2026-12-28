@@ -234,7 +234,7 @@ function parse_mermaid(text::AbstractString)::Union{MermaidFlowchart{ReactiveCel
     end
     found = match_flowchart(header)
     if !(found === nothing)
-        return _parse_mermaid_flowchart(statements, _MERMAID_DIRECTIONS()[found[1]::String])
+        return _parse_mermaid_flowchart(statements, _MERMAID_DIRECTIONS[found[1]::String])
     end
     found = match_pie(header)
     if !(found === nothing)
@@ -271,7 +271,7 @@ function _parse_mermaid_sequence_diagram(lines)
     for (number, line) in lines
         found = match_message(line)
         if (found !== nothing)
-            _, style, head = _MERMAID_MESSAGE_ARROWS()[findfirst(((a) -> (a[1] == found[2])), _MERMAID_MESSAGE_ARROWS())]
+            _, style, head = _MERMAID_MESSAGE_ARROWS[findfirst(((a) -> (a[1] == found[2])), _MERMAID_MESSAGE_ARROWS)]
             push!(statements(), MermaidMessage((found[1]::String), (found[3]::String), _read_mermaid_text(found[4]::String), style, head))
             continue
         end
@@ -316,10 +316,10 @@ function _parse_mermaid_sequence_diagram(lines)
         else
             text = _read_mermaid_text(something(found[2], "")::String)
         end
-        if (Symbol(keyword) in _MERMAID_FRAME_KINDS())
+        if (Symbol(keyword) in _MERMAID_FRAME_KINDS)
             push!(frames, (Symbol(keyword), [(text, Any[])]))
-        elseif (keyword in values(_MERMAID_SECTION_KEYWORDS()))
-            if (isempty(frames) || (get(_MERMAID_SECTION_KEYWORDS(), first(last(frames)), nothing) != keyword))
+        elseif (keyword in values(_MERMAID_SECTION_KEYWORDS))
+            if (isempty(frames) || (get(_MERMAID_SECTION_KEYWORDS, first(last(frames)), nothing) != keyword))
                 _fail_mermaid_line(number, line, "starts a section outside a frame that has it")
                 error("a call that never gives a value gave one")
             end
@@ -361,7 +361,7 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
         fields = Any[]
     else
         temporary_1 = Any[]
-        for (field, word, name) in _RESEARCH_TEXT_ROWS()
+        for (field, word, name) in _RESEARCH_TEXT_ROWS
             if (hasfield(typeof(item), field) && (editing || _is_filled(item, field)))
                 push!(temporary_1, (field, word, name))
             end
@@ -377,7 +377,7 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
         contents = Symbol[]
     else
         temporary_2 = Symbol[]
-        for field in _RESEARCH_CONTENT_FIELDS()
+        for field in _RESEARCH_CONTENT_FIELDS
             if (hasfield(typeof(item), field) && (getproperty(item, field) !== nothing))
                 push!(temporary_2, field)
             end

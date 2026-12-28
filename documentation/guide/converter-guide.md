@@ -87,6 +87,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `convert(T, value)` | `T[value][1]`, because an element of a list gets the type of the list. When the program has its own `convert` for the type, or when only the run knows the type, the text is `convert_value(T, value)`. The program gives its own methods to this function of the support files. It also makes a vector from another list and converts each item. Giulia does not call them at a place where Julia converts without a call, such as a field. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
 | `NamedTuple{(:x, :y)}((a, b))`, which a macro writes | `(x = a, y = b)`, when the names and the values stand in the code. `NamedTuple()` is `(;)`. |
+| `NamedTuple{(:x,), Tuple{Float64}}((a,))`, with the types of the parts | `(x = Float64[a][1],)`: each value has the text of `convert(Float64, a)`. |
+| `join = Words.join_marked`, and then `join("a", "b"; mark = "-")` | `join_marked("a", "b"; mark = "-")`, because Giulia selects a method by its keywords only for a function with a name. The variable must get a value at one place only. |
 | `NamedTuple{names}(values)`, where only the run knows the names or the count of the values | The same text. A Giulia before the third group of library functions refuses it. |
 | `Returns(value)` | The struct `Returns` of the support code, whose call gives the value. It takes no keywords, because a call of a value has none in Giulia. |
 | `a:b` and `a:step:b` as a value | The same text, when the library of Giulia has the type `UnitRange`. Else the converter refuses it. |
@@ -135,7 +137,6 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `query isa Regex`, a test for a type whose values only a constructor or a literal makes, when Giulia does not have the type | `false`. The branch that needs the test goes away, because no value in Giulia can have the type. The types are `Regex`, `RegexMatch`, `Cmd`, `Base.Process` and those of a library besides `Base`, such as `FileWatching.FolderMonitor`. |
 | `[left, right]`, a list of two, three or four variables | `list_values(left, right)`, a support function. Values of one type give a list of this type, also for the checker. When the types are different and only the run knows them, the run finds the type of the list, and Giulia alone would stop there. |
 | `[PlainTag(value), tag]`, a list of a variable beside a call, or of calls of two functions, that makes a struct with a type in braces | `list_values(PlainTag(value), tag)` as in the row above, because the types in the braces can be different. A list with more than four such values is `collect_shared((…))`. |
-| `rules[1][2]`, an index 1 or 2 on a value that is a pair, when Giulia says so | `get_second_item(rules[1])`, a support function, and `get_first_item` for the index 1. Giulia has no index on a pair. For each other value, the function gives the element. |
 | `vcat(0, count, places)`, a joined list that starts with a number or a text | `join_parts(Any[0, count, places])`, as for `[0; count; places]`, because the `vcat` of Giulia starts with a list. |
 | `make_change(::typeof(close_box), box)`, when each method of `make_change` has the type of one function at this place | `make_change(::Val{:close_box}, box)`, and a call `make_change(close_box, box)` gives `Val(:close_box)`. A call with a variable at this place stays as it is. It finds no method in the run, so it ends the run and gives no wrong value. |
 | `pattern::Regex`, a field with only such a type, and `command::Base.AbstractCmd`, an abstract type when no type below it has a value in Giulia | `pattern::Never`. So the program has the struct, and each function that needs no value of the type runs. In `Vector{Union{String,Regex}}`, the union becomes `String`. A constructor inside of the struct gets `Never` for such an argument. The code that makes a `Regex` stays refused. |
@@ -149,7 +150,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `get_note_type(Note)(name, 1)`, the call of a type that a function gives | The type gets a variable, and the call has the form for [a type that only the run knows](#call-a-type-that-only-the-run-knows). |
 | a field with the type `Type{<:Shape}` | A field with the type `Type`, because Giulia has no limit there. A wrong type gives no error at the constructor. |
 | a call of a function that reads the methods of a function, such as `list_method_names(get_sign_text)` | The list that Julia gives, without the types of a package that the program does not have. The rules name these functions in `list_functions`. [A part](#take-a-part-of-the-program) can have fewer values. A call with a variable stays as it is. |
-| `const COLOR = make_color(1)`, a constant with a computed value | A function without an argument, and the call `COLOR()` for each use. See [Constants with a computed value](#constants-with-a-computed-value). |
+| `const COLOR = make_color(1)`, a constant with a computed value | `const COLOR::Color = make_color(1)`. The program computes the value at the first use. See [Constants with a computed value](#constants-with-a-computed-value). |
 | `Dict{K,V}(key => value, …)` | The variables for the keys and the values, an empty dictionary, and an assignment such as `dictionary[key] = value` for each pair. |
 | `Dict{K,V}(pairs...)` | `Dict{K,V}(pairs)`. Giulia does not find a type parameter of the method in a call with `...`. |
 | `Dict(pairs...)` | `Dict(pairs)`, when the library of Giulia has a method for a tuple of pairs. |
@@ -170,7 +171,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `Dict{K,V}(a => 1, (b => 2 for b in names)...)` | An empty dictionary, an assignment for each pair of the code, and a loop for each list. |
 | `Union{}` as a value, and `f(::Type{Union{}})` | `Never`, a struct of the support functions. No other type is below it, as in Julia. One difference: `Union{} <: T` is true in Julia, and `Never <: T` is false. |
 | `ENV` | The constant `ENV` of the library of Giulia. For a library without it, `EnvDict()`, a struct of [SystemFunctions.gl](../../tool/converter/support/SystemFunctions.gl). |
-| `r"^(\w+)$"i`, a regular expression | `Regex("^(\\w+)\$", "i")`. A constant with a regular expression is a function without arguments, so each use makes the value again, in about 0.5 µs. |
+| `r"^(\w+)$"i`, a regular expression | `Regex("^(\\w+)\$", "i")`. |
 | `Iterators.drop(items, 1)`, `Libc.strftime(format, time)`, `Base.escape_raw_string(io, text)` and other functions with the name of their module | `drop(items, 1)`, `strftime(format, time)` and `escape_raw_string(io, text)` of the library of Giulia, which has no modules. The table `INNER_FUNCTIONS` in [ListCallText.jl](../../tool/converter/source/ListCallText.jl) has them. |
 | `[items..., item]`, where `items` is a list of the program such as `ImmutableList` | `[collect(items)..., item]`, only after Giulia refused the method. |
 | `count_values(items..., item)`, a call with the parts of such a list | `count_values(get_list_parts(items)..., item)`, only after Giulia refused the method. A tuple and an own list of Giulia stay as they are. |
@@ -190,7 +191,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `eachindex(text)`, and `eachindex(items, others)` | `list_places(text)`, a support function with the places of the letters, after the message of Giulia. For two lists, `list_shared_places(items, others)`, which throws a `DimensionMismatch` for different lengths. |
 | `@view items[a:b]` | `view(items, a:b)` |
 | `(_...) -> value`, a closure for each count of arguments | `Returns(value)`, when `value` is a literal or a variable that the method assigns at one place before the closure. |
-| `round(value; sigdigits = 6)`, `tryparse(Bool, text)`, `expanduser(path)` and `Libc.strerror(code)` | Support functions with the results of Julia: `round_to_significant_digits`, `tryparse_truth`, `expanduser` and `strerror`. |
+| `round(value; sigdigits = 6)` and `tryparse(Bool, text)` | Support functions with the results of Julia: `round_to_significant_digits` and `tryparse_truth`. |
+| `expanduser(path)` and `Libc.strerror(code)` | `expanduser(path)` and `strerror(code)` of the library of Giulia. |
 | `tempname(folder; cleanup = false)` | `tempname(folder)`. Giulia removes no such file at the end of the program. |
 | `@simd for …` and `@boundscheck check` | The loop and the check without the macro, which is only a hint. |
 | `@__DIR__` | The path of the folder as a text. |
@@ -214,10 +216,17 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `map(===, items, others)` | `map((one, other) -> one === other, items, others)` |
 | `for (index, item) in enumerate(items)` and `for (a, b) in zip(items, others)` | The same loop. Giulia has both only as the lists of a loop. When it does not know that a later list of a `zip` is an array or a tuple, the converter writes `collect(Any, others)`, and `collect(others)` for a text. `pairs(LIST)` of a constant list becomes `enumerate(LIST)`. |
 | `all(a === b for (a, b) in zip(items, others))`, and `enumerate` or `zip` as an argument of another such function | A loop that fills a list with the pairs, and `all(rule, list)`. |
+| `items[count + 1:end]`, when the index needs a closure or lines in front of the statement, and `items[begin]` | The value in front of the index gets a variable when it is no name, and `lastindex(items)` or `firstindex(items)` stands in the index. |
+| `values[[1, 3]]` | `take_places(values, Int[1, 3])`, a support function, because Giulia takes a list of places only for a list. |
+| `Vector{UInt8}(value)` | `list_bytes(value)`, a support function: the bytes of a text or the numbers of a list. |
+| `map(rule, values)` for an argument that can be a `NamedTuple`, and `something(items...)` | `change_parts(rule, values)` and `find_present(Any[items...])`, support functions, because only the run knows the names or the count of the values. |
+| `["near" => () -> 1, "far" => ==(2)]` | `Pair{String,Function}[…]`, because each closure has a type of its own. |
+| `Tag = PlainTag` in a function, when nothing else writes `Tag` | The name of the type stands in each place of `Tag`. |
+| A variable that a local function writes before the code around it does | The line `name = nothing` stands in front of the local function. A read before the first value gives `nothing` then, and an error in Julia. |
 | `f(box)`, when each method of `f` for this count of values has the same tuple type at this place | `f(box::Tuple{Int,Int})`. Giulia selects no method by the types in a tuple that only the run knows. A value of another type gives a `TypeError` in Giulia, and a `MethodError` in Julia. A constructor without an own method has the same rule. Julia converts such a value first, and Giulia does not. |
 | `f.(items)`, `a .- b` and `max.(0, a)` | `broadcast_values(f, items)`, a support function for one value or two values. Each of them is a tuple, a list, a `Ref` or a plain value. Another value ends the run with an `ArgumentError`. |
 | `String.(items)`, `string.(items)`, `repr.(items)` and `length.(items)` | `broadcast_to_type(String, part -> String(part), items)`. The function or the type says the type of each result, so the list for no items has a type too. Julia finds this type before the run, and it gives a `Vector{Any}` when it does not know the types of the items. |
-| `==(value)`, `!=(value)`, `<(value)` and `in(items)` as a function | `item -> item == fixed`, where `fixed` holds the value from the time of the call. |
+| `==(value)`, `!=(value)`, `<(value)` and `in(items)` as a function | `item -> item == fixed`, where `fixed` holds the value from the time of the call. A literal such as `==("done")` stays as it is, when the library of Giulia has this function. |
 | `Tuple(items)` | `(items...,)` |
 | `eachindex(items)`, where `items` can be a tuple: an argument, a field or a variable whose type only the run knows, or the argument `items...` | `list_tuple_places(items)`, a support function. Giulia has `eachindex` only for a list. For another value, the converter waits for the message of Giulia. |
 | `Base.tail(values)` and `Base.setindex(values, value, place)` | The support functions `get_rest_values(values)` and `replace_value(values, value, place)`. |
@@ -241,7 +250,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `Threads.Atomic{T}(value)`, `atomic_add!`, `atomic_xchg!`, `atomic_cas!`, `Base.n_avail(channel)` and `WeakKeyDict{K,V}()` | The types and the functions of [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl). All tasks of a program run on one thread, so a plain field is enough. |
 | `missing` and `ismissing(value)` | `Missing()`, a struct of the support code. A program can use it as a mark. `missing == 1` gives `missing` in Julia, so the converter refuses `missing` as an argument of each function of Julia but `===`, `!==`, `ismissing`, `something` and `get`. |
 | `pi`, as in `2pi * radius` | `3.141592653589793`, the `Float64` that Julia uses in each operation with a `Float64` or an `Int`. |
-| `const SIDES = FixedList([f(item) for item in items])` | A function with a loop that fills a list. The inference does not read the code of a constant, so the converter makes the list one time in Julia and takes the type of its values. |
+| `const SIDES = FixedList([f(item) for item in items])` | A constant whose computation has a loop that fills a list. The inference does not read the code of a constant, so the converter makes the list one time in Julia and takes the type of its values. |
 | `append!(list, (f(item) for item in items))`, and the same for `prepend!` | A loop that fills a list, and the call with this list. |
 | `all(isspace, @view text[first:last])`, and the same with `view(text, first:last)` | `text[first:last]`, only as an argument of a function that reads the values. The copy has the same values. |
 | `write(io, "<", text, ">")` | A call of `write` for each value. `add_counts` of the support functions adds their results. |
@@ -255,6 +264,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `codeunits`, `sizeof`, `chomp`, `eachsplit`, `isvalid`, `Base.isidentifier`, `Base.shell_split` and other functions for texts | The functions of [TextFunctions.gl](../../tool/converter/support/TextFunctions.gl). They give the results of Julia. `eachsplit` gives a list, not an iterator. |
 | `parse(Int, text; base = 16)`, and the same for `tryparse` | `parse_in_base(Int, text, 16)` and `tryparse_in_base(Int, text, 16)` of the support functions. When a variable has the type, `parse_in_open_base(type, text, 16)`, which takes six types of whole numbers. |
 | `length(text, first, last)` | `count_characters(text, first, last)` of the support functions. |
+| `write(io, letter)` | `write_open_value(io, letter)`, whose methods write a character or a number as its bytes, and each other value as `write` does. Not each output of Giulia takes a character, and only the run knows the type of an open value. `write(io, '\n')` is `write(io, "\n")`, and a text goes to `write` as it is. |
 | `Notes(Dict{Int,Int}(), String[])`, where the fields have the types `Dict{Int,Any}` and `Vector{Any}` | `Notes(Dict{Int,Any}(), Any[])`. The constructor of Julia converts an empty value, and that of Giulia does not. |
 | a struct without an own constructor, and with a field such as `Vector{Pair{Symbol,Any}}` | The struct has one more constructor, which takes each `AbstractVector` for such a field and calls `convert_value`. The constructor of Julia converts a list of another type, and that of Giulia does not. A list with the type of the field stays the same object. |
 | `invoke(area, Tuple{Shape}, box; scale)`, with keywords | `invoke(area, Tuple{Shape}, box; scale = scale)` |
@@ -274,18 +284,20 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | a call of a function that always throws | The same call, and an `error` behind it, because Giulia does not know that the path ends there. |
 | `find_marker(kind) = error("no marker")`, a function that only throws, when the program uses its value, as in `marker = find_marker(kind)` | `function find_marker(kind)::Any`. Another program can add a method that gives a value, so the code that uses the value stays. |
 | `["cut it", nothing]` and `[1, "a"]`, lists of literals with more than one type | `Union{Nothing,String}["cut it", nothing]` and `Any[1, "a"]`, with the type that Julia gives the elements. |
+| `[("a", nothing), ("b", 2.5)]`, a list whose rows are tuples, pairs or lists of literals with different types | `Tuple{String,Any}[("a", nothing), ("b", 2.5)]`, with the type that Julia gives the elements. Giulia takes the type of the first row for the whole list. |
 
 Some forms depend on the types, which only the checker of Giulia knows. The converter first writes the plain form. When
 Giulia refuses it with one of these messages, the converter writes the other form and asks again:
 
 | What Giulia says | The other form |
 |---|---|
-| `f(Int) calls itself and has no written result type` | The result type that Julia finds for the method, or `Any`. When Giulia then refuses this type, the result is `Any`. An own `==` and an own `isequal` get `Bool`, and an own `hash` gets `UInt64`. A constructor whose exact type has no text gets the name of its struct. The type of a closure is `Function`. |
+| `f(Int) calls itself and has no written result type` | The result type that Julia finds for the method, or `Any`. When Giulia then refuses this type, the result is `Any`. An own `==` and an own `isequal` get `Bool`, and an own `hash` gets `UInt64`. A constructor whose code ends with `Box{T}(…)` or `new{T}(…)` gets `Box{T}`, and another one whose exact type has no text gets the name of its struct. The type of a closure is `Function`. |
 | `the result of STEPS() is Tuple{Step{Int}}, … gives Tuple{Step}`, for a constant with a computed value | `return (value::Tuple{Step{Int}})`, because Julia knows the type of the constant. |
 | `the keyword editor needs Editor, find_editor() gives Any`, for a default value | `editor::Editor = (find_editor()::Editor)`. Julia tests the type of the value in the same call. |
 | `only a tuple or an array gives its parts, value gives Any` | `a = value[1]` and `b = value[2]` in place of `a, b = value`. |
 | `parse needs a value of an exact type`, and the same for `tryparse` | `parse_integer(value)`, `tryparse_integer(value)` or `tryparse_float(value)`, which select their method when the program runs. |
 | `this array needs a value of an exact type`, for a list of variables such as `[a, b]` | `make_value_list(Any[a, b])`, which gives the list the type of its values. Two kinds of numbers become one, as in Julia. One difference: beside a `nothing`, the numbers keep their types. |
+| `this array needs A, … gives B`, for a list such as `["type" => "text", "count" => 1]`, when no other form of the item helps | `make_value_list(Any["type" => "text", "count" => 1])`. The list is open. A list with tuples or with pairs of different types is a `Vector{Any}`, and Julia finds a nearer type, such as `Vector{Pair{String}}`. |
 | `for needs a value of an exact type`, for a range such as `1:count` | `1:Int[count][1]`, because an element of a list has the type of the list. |
 | `right is ChainEnd, … gives ChainLink`, for the result of a fold | `right = open_value(ChainEnd())` as the start, so the loop can give the variable values of other types. |
 | `*` needs two numbers, it gets String and String | `multiply_or_join(a, b)`, whose methods select a product or one text by the types. |
@@ -300,6 +312,8 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `field result is Union{Nothing,Tuple{Float64,Vector{Int}}}, temporary_1 gives Tuple{Float64,Any}` | `value.result = (time, items)::Tuple{Float64,Vector{Int}}`. The run tests each part, and a part of another type is an error. |
 | ``write `String(copy(bytes))`, because `String(bytes)` empties the array in Julia`` | `take_text!(bytes)`, a support function that gives the text and empties the list, as Julia does. |
 | `wait needs a value of an exact type, task gives Any` | `wait_for_open_value(task)`, a support function that waits for a task, a condition, a timer or a program. It gives an error for another value. A test such as `task isa OwnWork` stands before it for each type of the program with its own `wait`. |
+| `fetch needs a value of an exact type, work gives Any` | `fetch_value(work)`, a support function that waits for a task and gives back each other value, as in Julia. A test such as `work isa OwnWork` stands before it for each type of the program with its own `fetch`. |
+| `` `...` needs a tuple, a pair, an array, a text, a character or a number, (1:count) gives UnitRange{Int}``, in a tuple | `(collect(1:count)...,)` |
 | ``a method of `Base.hash` gives a UInt64, hash_open gives Any`` | `return (hash_open(bag.parts, start)::UInt64)`: a test of the type stands around each result of the method. |
 | `this array needs Pair{Symbol,Any}, the value gives Pair{Symbol,Int}`, for `push!(list, name => size)` | `push!(list, convert_value(Pair{Symbol,Any}, (name => size)))`. The message can also name a call that gives the pair. |
 | `a part with the type @NamedTuple{left::Int} in the type of a tuple with names is not in the language yet` | `(sides = open_value(sides), title = "box")`: each part that is no literal gets an open type. A tuple with names in the code of another one, such as `(sides = (left = 1,),)`, gets it without the question. |
@@ -312,7 +326,6 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `parse needs a value of an exact type, getindex(RegexMatch, Int) where {String} gives Union{Nothing,SubString{String}}`, and the same for `tryparse` and an element of a list | `parse(Int, String(found[1]))`. A group that a regular expression did not find is `nothing`. Then `String` throws a `MethodError`, as `parse` does in Julia. |
 | `wait needs a value of an exact type, the value gives Union{Nothing,Task}` | `wait(work.task::Task)`, for the function of the message. Julia has no `wait` for `nothing`, so both programs throw there, but Julia throws a `MethodError`. `fetch` of Julia gives `nothing` back, so it becomes `fetch_value(work.task)`. |
 | `fieldnames` needs a type, T gives Any; test it with `isa Type` first | `fieldnames(T::Type)`, for the function of the message. Another value ends the run with an error, as in Julia. |
-| `there is no write(IOBuffer, Char)` | `write_open_value(io, letter)`, whose methods write a character as a text, and each other value as `write` does. A variable gets this call without the question. |
 | `this array needs Tuple{Int,Int}, band gives Tuple{Any,Any}` | `push!(list, band::Tuple{Int,Int})`, with the type and the variable of the message. A tuple in the code also gets the type. The list can also have the type `Union{Nothing,Tuple{Int,Int}}`, and the message can name an element, as in `list[1] = (a, b)`. |
 | `the selection of setindex!(…) for a value of the type Tuple{Any,Any} is not in the language yet` | `table[key] = open_value((a, b))`, and the same for a tuple as the place, because only the run knows the type of `table`. |
 | `only the run knows whether Move(Tuple{Any,Any}) fits Move(Tuple{Int,Int})` | `Move((x, y)::Tuple{Int,Int})`, because all methods for this count of values have this type there. |
@@ -320,7 +333,8 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `the element is Vector{Int}, path gives Any, and a part of a tuple changes by no method of convert yet`, for `names[1], paths[1] = name, path` | The tuple gets a variable, and `paths[1] = temporary_1[2]` follows. |
 | `at is Vector, find_next(…) gives Union{Nothing,Vector{Int}}`, for a variable with its first value in `count, at = 0, [1]` | `count, at = (0, open_value([1]))` |
 | `there is no method convert(Type{Dict{Int,Any}}, Nothing)`, for a variable that is `nothing` in some runs | `Row(open_value(measured), count)`, a field of this type gets an open value. The run ends with an error when the value is `nothing`, as in Julia. |
-| `an index needs an array or a text`, in a `@test_throws MethodError` | `open_value(cell)[] = 1`, because the test asks for an exception of the run. |
+| `an index needs an array or a text`, in a `@test_throws MethodError`, and an index write in a `@test_throws Exception` | `open_value(cell)[] = 1`, because the test asks for an exception of the run. |
+| `add_named() needs the keyword first`, in a `@test_throws UndefKeywordError` | `add_named(; open_value((second = 2,))...)`, so only the run knows the keywords of the call. |
 
 `ANSWER_FORMS` in [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl) has the list of these forms.
 
@@ -329,16 +343,16 @@ each use of `IntBox` has the text `Box{Int}`, and so has the name of a method su
 
 ### Constants with a computed value
 
-Giulia takes only a constant whose value stands in the code. For `const COLOR = make_color(1)`, the
-converter writes the function `COLOR()`, which computes the value at each use. It does this only when
-no use can see a difference:
+For `const COLOR = make_color(1)`, the converter writes `const COLOR::Color = make_color(1)`. A program of Giulia computes such
+a value at its first use, one time in each process, and nothing can change it afterwards. The value is one expression, so a computation
+with more lines stands in `compute_value(Type) do … end`. The converter writes such a constant only when no use can see a difference:
 
 - The inference of Julia proves that the computation has no effect, and that it always gives the same
   value.
 - A second computation in Julia gives a value with the same content. Two closures have the same content when they have the
   same code and captured the same values.
 
-A constant such as `const NO_PART = gensym(:no_part)` has a symbol that no other code has. Its function gives the symbol
+A constant such as `const NO_PART = gensym(:no_part)` has a symbol that no other code has. In Giulia it has the symbol
 `Symbol("##NO_PART##ScreenModule")`, because the number in the name of `gensym` changes with each load of the packages.
 
 When another run can give another value, but the value itself is a plain one, the constant has the value of this load
@@ -348,23 +362,21 @@ of such a program belongs to the machine that converted it.
 A table that never changes is also a value that Julia can not prove to be the same. So the rules of a program name such
 types in the field `fixed_types`: no code of the program changes a value of these types after its constructor. For a
 constant of such a type, the converter computes the value a second time, and both must have the same content. A function
-in the table has the same content when it has the same code. The
-function then makes a new table at each use, which costs time.
+in the table has the same content when it has the same code.
 
-A change of such a table has no effect in Giulia, because the next use makes a new table. So the converter refuses a definition
+A run of Giulia ends when it changes the value of a constant. So the converter refuses a definition
 that changes one, for example with `push!(TABLE, item)`, `filter!(test, TABLE)`, `TABLE[1] = item` or `TABLE[1].name = "a"`. The reason
-names the constant. **The limit:** a function that changes its argument and has a name without `!` stays hidden, as in `add(TABLE)`.
+names the constant. **The limit:** a function that changes its argument and has a name without `!` stays hidden, as in `add(TABLE)`. Then the run
+ends, and its message names the constant.
 
-The function has a written result type, which is the exact type of the value. A computation can call a function whose result
+The constant has a written type, which is the exact type of the value. A computation can call a function whose result
 has an open type in Giulia, so without the written type each use of the table has an open type too.
 
-Giulia can not run each such computation yet. For a constant with one of these types, the converter asks Giulia to run the
-function. When it gives no value, the function gets the value that Julia computed, as written data:
+Giulia can not run each such computation yet. For a constant with one of these types, the converter asks Giulia for its
+value. When there is none, the constant gets the value that Julia computed, as written data:
 
 ```
-function LEVEL_MARKS()::FixedList{LevelMark{Float64}}
-    return FixedList(LevelMark{Float64}[LevelMark(0.14285714285714285, "low", (1, :level), nothing), …])
-end
+const LEVEL_MARKS::FixedList{LevelMark{Float64}} = FixedList(LevelMark{Float64}[LevelMark(0.14285714285714285, "low", (1, :level), nothing), …])
 ```
 
 - One request asks for at most 100 constants, because Giulia answers a request in one memory region of 4 GB. After a fault of the
@@ -403,29 +415,25 @@ becomes a scoped value with a `Ref`, and each use reads the `Ref` out of it. A c
 
 [ChangingConstant.jl](../../tool/converter/source/ChangingConstant.jl) has these rules.
 
-### Constants that the start of the program computes
+### Constants whose list or cell the program changes
 
-A constant with a computed value is a function, so each use computes it again. This costs much time for a table that a loop reads: the two
-tables of the fonts took 5.3 of the 13.8 ms of one draw of the JSON example. The rules of a program name such a constant in the field
-`start_constants`:
+A test can fill a constant list, such as `const STEPS = String[]`, and then read it. A constant can also hold a cell, and a read of the cell in
+a computation writes into the cell. A constant of Giulia takes neither. So the rules of a program name such a constant in the field `start_constants`:
 
 ```julia
-start_constants = [make_start_constant(ShapeModule, :CORNER_NAMES)]
+start_constants = [make_start_constant(ShapeModule, :STEPS)]
 ```
 
 | In Julia | In the converted text |
 |---|---|
-| `const CORNER_NAMES = NameList(["top", "left"])` | `const CORNER_NAMES_AT_START = ScopedValue{Union{Nothing,NameList}}(nothing)` and the function `CORNER_NAMES()` |
-| `CORNER_NAMES[1]` | `CORNER_NAMES()[1]`, which reads the value of the start, or computes one when there is none |
-| a test or a start function that can reach `CORNER_NAMES` | its body stands in `with(CORNER_NAMES_AT_START => CORNER_NAMES()) do … end` |
+| `const STEPS = String[]` | `const STEPS_AT_START = ScopedValue{Union{Nothing,Vector{String}}}(nothing)` and the function `STEPS()` |
+| `push!(STEPS, "a")` | `push!(STEPS(), "a")`, which changes the value of the start |
+| a test or a start function that can reach `STEPS` | its body stands in `with(STEPS_AT_START => STEPS()) do … end` |
 
-**This form is temporary.** When Giulia has constants with a computed value, the field goes away with
-[StartConstant.jl](../../tool/converter/source/StartConstant.jl), which has these rules. Each start of a program computes all these constants that
-it can reach, also one that it does not use. So name only a constant that a measure shows. This works too for a constant that Giulia can not
-compute, whose function gives the value of Julia as written data.
+[StartConstant.jl](../../tool/converter/source/StartConstant.jl) has these rules. Each start of a program computes all these constants that
+it can reach, also one that it does not use. So name only a constant that needs this form.
 
-The field also takes a list or a table that the program changes, such as `const STEPS = String[]`, which a test fills and then reads. The
-guard for a changed constant above does not hold for such a name, because the constant has one value during a run. The converter checks only
+The guard for a changed constant above does not hold for such a name, because the constant has one value during a run. The converter checks only
 that the code computes a value of the same type once more. Two limits:
 
 - **Each test starts with a new value.** It does not see what a test before it wrote. So a test that needs the change of another test
@@ -457,7 +465,7 @@ end
 | a `Ref`, an array, a text or `C_NULL` as an argument | The same value. `pointer(values)` becomes `values`, and `GC.@preserve` goes away, because Giulia keeps the array in its place while C has it. |
 | an object with an own `Base.unsafe_convert` | `unsafe_convert(Ptr{T}, object)::Ptr{T}` with a method of the support functions. The type stands behind the call, because C needs an exact type also when only the run knows the type of the object. |
 | a struct of 4 or 8 bytes by its value | One number with the bits of its fields, when they are numbers without a sign |
-| a test that can reach a call of C, a file, the environment or another program | `declares(outside_effect)` as its first line. Giulia then runs the test each time and keeps no result. |
+| a test that can reach a call of C, a file, the environment, another program or `errormonitor` | `declares(outside_effect)` as its first line. Giulia then runs the test each time and keeps no result. |
 
 The converter refuses `@cfunction`, a variable number of arguments, a call without a library whose function is in
 none of the two, and `pointer(values)` outside of a call of C. One such form has a text: `unsafe_load(Ptr{T}(pointer(bytes, place)))` for a
@@ -650,7 +658,10 @@ each default value of the method stops with the same error. After the last answe
 A test function of Julia becomes one test of Giulia or more:
 
 - `@test check` becomes an `if` with an error, and `@test_throws` becomes a `try`. `@test_throws "words" code` asks whether the text of the
-  exception has these words. The converter refuses a regular expression, a function or a value in the place of the words.
+  exception has these words, and a regular expression in their place asks for a match. `@test_throws KeyError(:b) code` compares the type and
+  each field of the exception, as in Julia. The converter refuses a function or a variable in the place of the words.
+- `@test_throws MethodError count_row([4, 5])` becomes `count_row(open_value([4, 5]))`, and so does a `TypeError`. Giulia knows the types of the
+  values and refuses such a call before the run. With open values, the call throws in the run, as in Julia.
 - `@test a ≈ b atol = 0.1` is the call with the option as a keyword, `≈(a, b; atol = 0.1)`, as in Julia.
 - `@test_broken check` fails when the check gives `true`. A check that throws, or that gives another value, passes.
   `@test_skip` has no code in the test.

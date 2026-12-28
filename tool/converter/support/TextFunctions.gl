@@ -10,6 +10,15 @@ function codeunits(text::AbstractString)::Vector{UInt8}
     return bytes
 end
 
+# `Vector{UInt8}(value)`: the bytes of a text, and else the numbers of a list as bytes.
+function list_bytes(text::AbstractString)::Vector{UInt8}
+    return collect(UInt8, codeunits(text))
+end
+
+function list_bytes(numbers)::Vector{UInt8}
+    return collect(UInt8, numbers)
+end
+
 function sizeof(text::AbstractString)::Int
     return ncodeunits(text)
 end
@@ -374,13 +383,4 @@ function countlines(path::AbstractString)::Int
         count = count + 1
     end
     return count
-end
-
-# `isvalid(Char, number)` for a number of the type `UInt32`. The numbers from 55296 to 57343 are no characters.
-function isvalid(::Type{Char}, number::UInt32)::Bool
-    return number < UInt32(55296) || number > UInt32(57343) && number < UInt32(1114112)
-end
-
-function contains(text::AbstractString, part)::Bool
-    return occursin(part, text)
 end

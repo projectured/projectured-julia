@@ -180,8 +180,8 @@ function write_global!(c::Conversion, meaning::Meaning)
     end
     is_own || return write_library_value!(c, meaning)
     kind === :global && add_reason!(c, :global_state)
-    # A value of an enumeration is a function in Giulia, and so is a constant with a computed value.
-    if thing in c.names.computed_constants || meaning.value isa Enum && Symbol(meaning.value) === thing[2]
+    # A value of an enumeration is a function in Giulia, and so is a constant of `start_constants`.
+    if is_constant_function(c.names, thing) || meaning.value isa Enum && Symbol(meaning.value) === thing[2]
         add_need!(c, thing, 0)
         return string(get_name(c.names, thing), "()")
     end
@@ -212,7 +212,7 @@ end
 const ONE_VALUE_FUNCTIONS = Set{Any}([string, repr, typeof, nameof, objectid, supertype, fieldnames, isnothing, wait, fetch])
 
 "The functions of the language that a program gives to a function such as `map`, which calls them with two values."
-const TWO_VALUE_FUNCTIONS = Set{Any}([===])
+const TWO_VALUE_FUNCTIONS = Set{Any}([===, getproperty])
 
 "The functions of the language that a program gives as a value, and that its caller calls without a value."
 const CLOCK_FUNCTIONS = Set{Any}([time, time_ns])
@@ -226,7 +226,7 @@ function write_function_closure!(c::Conversion, value)
     value in CLOCK_FUNCTIONS && return write_value!(c, Expr(:->, Expr(:tuple), Expr(:call, GlobalRef(Base, nameof(value)))))
     if value in TWO_VALUE_FUNCTIONS
         one, other = gensym("one"), gensym("other")
-        return write_value!(c, Expr(:->, Expr(:tuple, one, other), Expr(:call, nameof(value), one, other)))
+        return write_value!(c, Expr(:->, Expr(:tuple, one, other), Expr(:call, value === getproperty ? GlobalRef(Base, :getproperty) : nameof(value), one, other)))
     end
     value in ONE_VALUE_FUNCTIONS || return nothing
     name = gensym("value")
@@ -471,27 +471,49 @@ function write_index!(c::Conversion, x::Expr)
         return string(text, "[", join(write_elements!(c, Any[fit_item(item) for item in indices]; takes_each = has_meaning(c, target, Any)), ", "), "]")
     end
     isempty(indices) && return string(write_value!(c, target), "[]")
-    # Giulia has no index on a pair. The support function takes a value of a pair, and the element of each other value.
-    if :pair_place in c.forms && length(indices) == 1 && (indices[1] === 1 || indices[1] === 2) && has_support(c, "get_first_item")
-        return write_value!(c, Expr(:support, indices[1] === 1 ? "get_first_item" : "get_second_item", target))
-    end
+    # Giulia takes a list of places only for a list, and Julia takes it for a tuple too.
+    length(indices) == 1 && get_head(indices[1]) === :vect && all(item -> item isa Int, indices[1].args) && has_support(c, "take_places") &&
+        return write_value!(c, Expr(:support, "take_places", target, indices[1]))
     texts, lines = capture_lines!(c) do
         write_in_order!(c, x.args) do item
             item === target ? write_value!(c, item) : write_one_index!(c, item)
         end
     end
-    # The lines stand in front of the statement, where `end` means nothing.
-    isempty(lines) || !any(index -> mentions_name(index, (:end,)), indices) || add_reason!(c, :end_in_index)
+    # The lines and a closure stand outside of the index, where `end` means nothing, and a list has its own brackets. Giulia has no `begin` in an index.
+    if !isempty(lines) && any(index -> has_own_place(index, (:end,)), indices) || any(index -> has_own_place(index, (:begin,)) || hides_place(index), indices)
+        return write_value!(c, name_index_places!(c, target, indices))
+    end
     append!(c.lines, lines)
     return string(texts[1], "[", join(texts[2:end], ", "), "]")
+end
+
+"Whether the index `x` has one of the words `words`, such as `end`, for the value in front of this index. The `end` in `[places[end]]` belongs to `places`."
+has_own_place(x, words) = x isa Symbol ? x in words : x isa Expr && !(x.head in (:quote, :inert)) &&
+    any(part -> has_own_place(part, words), x.head === :ref ? x.args[1:1] : x.args)
+
+"Whether a closure or a list in the index `x` has the `end` or the `begin` of this index. In Giulia, the nearest brackets give `end` its value."
+hides_place(x) = x isa Expr && !(x.head in (:quote, :inert)) &&
+    (is_closure(x) || is_comprehension(x) || x.head in (:vect, :vcat, :hcat) ? has_own_place(x, (:end, :begin)) : any(hides_place, x.head === :ref ? x.args[1:1] : x.args))
+
+"The index expression with calls of `lastindex` and `firstindex` in the place of `end` and `begin`. The value in front of the index runs one time."
+function name_index_places!(c::Conversion, target, indices)
+    name = target
+    if !(target isa Symbol)
+        name = make_variable!(c)
+        write_statement!(c, Expr(:(=), name, target), nothing)
+    end
+    function replace_places(x, place)
+        x in (:end, :begin) && return Expr(:call, GlobalRef(Base, x === :end ? :lastindex : :firstindex), name, (length(indices) == 1 ? () : (place,))...)
+        x isa Expr && !(x.head in (:quote, :inert)) || return x
+        return Expr(x.head, (x.head === :ref && index > 1 ? part : replace_places(part, place) for (index, part) in enumerate(x.args))...)
+    end
+    return Expr(:ref, name, (replace_places(index, place) for (place, index) in enumerate(indices))...)
 end
 
 "The text of an index, where `end` is the last index of the value in front of it."
 function write_one_index!(c::Conversion, index)
     index === :(:) && return add_form!(c, :range, ":")
     mentions_name(index, (:end, :begin)) || return write_value!(c, index)
-    has_closure(x) = x isa Expr && (is_closure(x) || is_comprehension(x) || any(has_closure, x.args))
-    (mentions_name(index, (:begin,)) || has_closure(index)) && add_reason!(c, :end_in_index)
     before = c.locals
     c.locals = merge(before, Dict(:end => "end", :begin => "begin"))
     text = write_value!(c, index)
@@ -512,6 +534,14 @@ function write_comparison!(c::Conversion, items)
     return write_value!(c, Expr(:&&, Expr(:call, items[2], first_value, middle), rest))
 end
 
+"Whether `x` is an argument whose type in the signature lets it be a tuple with names, which names only the run knows."
+function takes_named_tuple(c::Conversion, x)
+    x isa Symbol && get_head(c.code) in (:function, :(=)) && is_signature(c.code.args[1]) || return false
+    place = findfirst(argument -> get_head(argument) === :(::) && argument.args[1] === x, get_signature_call(c.code.args[1]).args)
+    type = place === nothing ? nothing : compute_type(c, get_signature_call(c.code.args[1]).args[place].args[2])
+    return type isa Type && NamedTuple in Base.uniontypes(type)
+end
+
 "Whether the converter has the support function `name` beside the library of Giulia."
 has_support(c::Conversion, name::String) = name in c.names.library.support_names
 
@@ -520,11 +550,13 @@ The list `[first, last]`. A variable that a closure can change has an open type 
 list gets the type of its values when the program runs.
 """
 function write_list!(c::Conversion, items)
-    type = something(find_literal_type(c, items), find_function_row_type(items), Some(nothing))
+    key = find_function_pair_key(c, items)
+    key === nothing || return write_value!(c, Expr(:ref, Expr(:curly, GlobalRef(Core, :Pair), GlobalRef(Core, nameof(key)), GlobalRef(Core, :Function)), items...))
+    type = something(find_literal_type(c, items), find_function_row_type(c, items), Some(nothing))
     type === nothing || return string(write_type_value!(c, type), "[", join(write_elements!(c, items), ", "), "]")
     has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
     has_variables = all(item -> item isa Symbol && haskey(c.locals, item), items)
-    is_open = :open_list in c.forms && has_variables && has_support(c, "make_value_list")
+    is_open = (:open_list in c.forms && has_variables || :mixed_list in c.forms && has_mixed_items(items)) && has_support(c, "make_value_list")
     # Giulia has no list of values with different types that only the run knows, and it says so only in the run.
     !is_open && (has_variables || can_mix_types(c, items)) && length(items) in 2:4 && has_support(c, "list_values") && return write_value!(c, Expr(:support, "list_values", items...))
     !is_open && length(items) > 4 && can_mix_types(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
@@ -533,22 +565,40 @@ end
 
 """
 The type that Julia gives the elements of a list of literals with more than one type, such as `Union{Nothing,String}` for
-`["a", nothing]`. The result is `nothing` for each other list, and for a list whose literals become one kind of numbers.
+`["a", nothing]`, and `Tuple{String,Any}` for `[("a", nothing), ("b", "c")]`. The result is `nothing` for each other list, and for a list
+whose literals become one kind of numbers.
 """
 function find_literal_type(c::Conversion, items)
-    is_nothing(item) = item === nothing || has_meaning(c, item, nothing)
-    all(item -> item isa Union{Number, String, Char} || item isa QuoteNode && item.value isa Symbol || is_nothing(item), items) || return nothing
-    values = Any[is_nothing(item) ? nothing : item isa QuoteNode ? item.value : item for item in items]
+    found = [read_literal(c, item) for item in items]
+    (isempty(items) || any(isnothing, found)) && return nothing
+    values = map(something, found)
     type = eltype([values...])
-    return isempty(items) || isconcretetype(type) ? nothing : type
+    any(value -> value isa Union{Tuple, NamedTuple, Pair, Vector}, values) || return isconcretetype(type) ? nothing : type
+    has_only_names(type) && (type = NamedTuple)
+    return allequal(map(typeof, values)) || !has_type_text(c, type) ? nothing : type
+end
+
+"The value of a literal, also of a tuple, a pair or a list of literals, inside of a `Some`. The result is `nothing` for other code."
+function read_literal(c::Conversion, x)
+    x isa Union{Number, String, Char} && return Some(x)
+    x isa QuoteNode && return x.value isa Symbol ? Some(x.value) : nothing
+    (x === nothing || has_meaning(c, x, nothing)) && return Some(nothing)
+    parts = is_pair(x) ? x.args[2:3] : get_head(x) in (:tuple, :vect) ? x.args : return nothing
+    names = Symbol[part.args[1] for part in parts if get_head(part) === :(=)]
+    found = [read_literal(c, get_head(part) === :(=) ? part.args[2] : part) for part in parts]
+    (any(isnothing, found) || !isempty(names) && length(names) != length(parts)) && return nothing
+    values = map(something, found)
+    is_pair(x) && return Some(first(values) => last(values))
+    x.head === :vect && return Some([values...])
+    return Some(isempty(names) ? Tuple(values) : NamedTuple{Tuple(names)}(Tuple(values)))
 end
 
 """
 The type that Julia gives the elements of a list such as `[("near", () -> 1), ("far", () -> 2)]`, here `Tuple{String,Function}`, or `nothing` for
 another list. Each function has a type of its own, and the other parts must have one type in all tuples.
 """
-function find_function_row_type(items)
-    is_function(part) = get_head(part) === :->
+function find_function_row_type(c::Conversion, items)
+    is_function(part) = makes_function(c, part)
     is_part(part) = part isa Union{Number, String, Char} || part isa QuoteNode && part.value isa Symbol || is_function(part)
     is_row(item) = get_head(item) === :tuple && !isempty(item.args) && all(is_part, item.args)
     length(items) > 1 && all(is_row, items) && allequal(length(item.args) for item in items) || return nothing
@@ -556,6 +606,32 @@ function find_function_row_type(items)
     columns = [unique(find_part_type(item.args[place]) for item in items) for place in eachindex(items[1].args)]
     return Any[Function] in columns && all(column -> length(column) == 1, columns) ? Tuple{map(only, columns)...} : nothing
 end
+
+"""
+Whether the items of a list can have different types. The items have one type for sure when each one is a literal, or a tuple or a pair of
+literals, and all of them have the same type.
+"""
+function has_mixed_items(items)
+    find_shape(x) = x isa Union{Number, String, Char, Nothing} ? typeof(x) : x isa QuoteNode ? typeof(x.value) :
+        get_head(x) === :tuple ? find_shared_shape(x.args) : is_pair(x) ? find_shared_shape(x.args[2:3]) : missing
+    find_shared_shape(parts) = (shapes = map(find_shape, parts); any(ismissing, shapes) ? missing : (length(shapes), shapes...))
+    shapes = map(find_shape, items)
+    return length(items) > 1 && (any(ismissing, shapes) || !allequal(shapes))
+end
+
+"""
+The type of the keys of a list such as `["near" => () -> 1, "far" => ==(2)]`, or `nothing` for another list. Each function has a type of
+its own, so the pairs of the list have the type `Pair{String,Function}`.
+"""
+function find_function_pair_key(c::Conversion, items)
+    is_row(item) = is_pair(item) && makes_function(c, item.args[3]) && (item.args[2] isa String || item.args[2] isa QuoteNode && item.args[2].value isa Symbol)
+    length(items) > 1 && all(is_row, items) && allequal(typeof(item.args[2]) for item in items) || return nothing
+    return items[1].args[2] isa String ? String : Symbol
+end
+
+"Whether `x` is a closure, or a comparison with one value such as `==(true)`."
+makes_function(c::Conversion, x) = get_head(x) === :-> ||
+    get_head(x) === :call && length(x.args) == 2 && any(compare -> has_meaning(c, x.args[1], compare), COMPARING_FUNCTIONS)
 
 """
 Whether the items of a list are calls that make values of different structs. Such a list has the nearest
@@ -590,17 +666,20 @@ function find_made_struct(c::Conversion, x::Expr)
     return plain isa DataType && isstructtype(plain) && is_own_module(c.names.rules, plain.name.module) ? plain.name.wrapper : nothing
 end
 
+"The functions that wait for a task, each with its support function for a value with an open type."
+const WAIT_FUNCTIONS = Dict{Any, String}(wait => "wait_for_open_value", fetch => "fetch_value")
+
 """
-`wait(value)` for a value with an open type. A test of the type selects each method of the program, and the support function takes the types of
-the library.
+`wait(value)` or `fetch(value)` for a value with an open type. A test of the type selects each method of the program, and the support function
+takes the types of the library.
 """
-function write_open_wait!(c::Conversion, x)
-    types = find_own_method_types(c.names, wait)
-    isempty(types) && return write_value!(c, Expr(:support, "wait_for_open_value", x))
+function write_open_wait!(c::Conversion, callee, x)
+    types = find_own_method_types(c.names, callee)
+    isempty(types) && return write_value!(c, Expr(:support, WAIT_FUNCTIONS[callee], x))
     kept = make_variable!(c)
     write_line!(c, string(c.locals[kept], " = ", write_value!(c, x)))
-    waits = foldr((type, rest) -> Expr(:if, Expr(:call, GlobalRef(Core, :isa), kept, type), Expr(:call, GlobalRef(Base, :wait), Expr(:(::), kept, type)), rest), types;
-        init = Expr(:support, "wait_for_open_value", kept))
+    waits = foldr((type, rest) -> Expr(:if, Expr(:call, GlobalRef(Core, :isa), kept, type), Expr(:call, GlobalRef(Base, nameof(callee)), Expr(:(::), kept, type)), rest), types;
+        init = Expr(:support, WAIT_FUNCTIONS[callee], kept))
     return write_value!(c, waits)
 end
 
@@ -616,8 +695,8 @@ function write_elements!(c::Conversion, items; is_tuple::Bool = false, takes_eac
     lists = Any[is_list(item) ? make_part_list(item.args[1], is_tuple) : item for item in items]
     is_open = [is_list(item) && !is_tuple && has_support(c, "get_list_parts") && is_open_list(c, list, takes_each) for (item, list) in zip(items, lists)]
     texts = write_values!(c, Any[open ? Expr(:support, "get_list_parts", list) : list for (open, list) in zip(is_open, lists)])
-    # Giulia takes the parts of its own lists, and not those of another `AbstractVector`.
-    has_own_lists = :own_list_parts in c.forms && !is_tuple && has_support(c, "narrow_list")
+    # Giulia takes the parts of its own lists, and not those of another `AbstractVector`. In a tuple, it also takes no range such as `1:3`.
+    has_own_lists = :own_list_parts in c.forms && has_support(c, "narrow_list")
     return [is_list(item) ? string(has_own_lists && !open ? string("collect(", text, ")") : text, "...") : text for (item, open, text) in zip(items, is_open, texts)]
 end
 
@@ -778,14 +857,13 @@ function find_text_place(c::Conversion, callee)
 end
 
 """
-Refuse a change of the place `x`, such as `TABLE`, `TABLE[1]` or `TABLE[1].name`, when `TABLE` is a constant that is a function in
-Giulia. Each use of such a constant makes a new value, so the change has no effect there. A constant that the start
-computes has one value during a run, so its change stays.
+Refuse a change of the place `x`, such as `TABLE`, `TABLE[1]` or `TABLE[1].name`, when `TABLE` is a constant with a computed value.
+Nothing can change such a value in Giulia, and the run ends there. A constant of `start_constants` can change.
 """
 function check_changed_place!(c::Conversion, x)
     meaning = find_global(c, x)
     if meaning !== nothing
-        meaning.thing in c.names.computed_constants && !(meaning.thing in c.names.rules.start_constants) && add_reason!(c, :changed_constant, meaning.thing[2])
+        meaning.thing in c.names.computed_constants && !is_constant_function(c.names, meaning.thing) && add_reason!(c, :changed_constant, meaning.thing[2])
     elseif get_head(x) in (:ref, :.)
         check_changed_place!(c, x.args[1])
     end
@@ -951,8 +1029,11 @@ function write_call!(c::Conversion, x::Expr)::String
         type = mentions_name(callee, keys(c.locals)) ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments)
         startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_count!(c, arguments[2]), ")")
         startswith(type, "Vector{") && isempty(arguments) && return string(chop(type, head = 7, tail = 1), "[]")
-        startswith(type, "Vector{") && length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw)) &&
-            return write_value!(c, Expr(:call, GlobalRef(Base, :collect), callee.args[2], arguments[1]))
+        if startswith(type, "Vector{") && length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw))
+            # The bytes of a text are not its characters, and only the run can know that the value is a text.
+            is_bytes = type == "Vector{UInt8}" && has_support(c, "list_bytes") && !(get_head(arguments[1]) === :call && has_meaning(c, arguments[1].args[1], codeunits))
+            return write_value!(c, is_bytes ? Expr(:support, "list_bytes", arguments[1]) : Expr(:call, GlobalRef(Base, :collect), callee.args[2], arguments[1]))
+        end
         startswith(type, "Vector{") && add_reason!(c, :library_function, "Vector{T}")
         # Julia lets a `Ref{Any}()` have no value until the first write. Giulia has no such `Ref`, so `nothing` stands there.
         isempty(arguments) && type == "Ref{Any}" && return "Ref{Any}(nothing)"
@@ -1090,7 +1171,7 @@ has the types of the inference, and it is an error when they are not known.
 function write_open_dictionary(c::Conversion, element, generator)
     has_support(c, "make_open_dictionary") || return nothing
     is_known = element isa DataType && element <: Pair && !has_closure_type(element)
-    keys, values = gensym("keys"), gensym("values")
+    keys, values = gensym("filled_keys"), gensym("filled_values")   # `keys` and `values` are functions of the language
     make_list(place) = Expr(:ref, is_known ? widen_limits(element.parameters[place]) : GlobalRef(Core, :Any))
     # A pair computes its key first.
     loop = write_generator_loop(generator) do pair
@@ -1140,22 +1221,27 @@ end
 
 """
 The code `(; a = x)` for `NamedTuple{(:a,)}((x,))`, which a macro writes, or `nothing` for a call where the names or the values do not stand in the code.
-A macro can also put the type itself into its code. The code for `NamedTuple()` is `(;)`.
+A macro can also put the type itself into its code. The code for `NamedTuple()` is `(;)`. With the types of the parts, as in
+`NamedTuple{(:a,),Tuple{Int}}((x,))`, each value gets a `convert`, as in Julia.
 """
 function find_named_parts(c::Conversion, callee, arguments)
     isempty(arguments) && has_meaning(c, callee, NamedTuple) && return Expr(:tuple, Expr(:parameters))
     length(arguments) == 1 || return nothing
     is_written(x) = get_head(x) === :tuple && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args)
-    names = nothing
+    names, types = nothing, nothing
     if callee isa Type && callee <: NamedTuple
         names = first(Base.unwrap_unionall(callee).parameters)
     elseif get_head(callee) === :curly && has_meaning(c, callee.args[1], NamedTuple) && length(callee.args) == 2 && is_written(callee.args[2])
         parts = callee.args[2].args
         all(name -> name isa QuoteNode && name.value isa Symbol, parts) && (names = Tuple(name.value for name in parts))
+    elseif get_head(callee) === :curly && has_meaning(c, callee.args[1], NamedTuple) && length(callee.args) == 3
+        type = compute_type(c, callee)
+        type isa DataType && type <: NamedTuple && isconcretetype(type) && ((names, types) = (fieldnames(type), fieldtypes(type)))
     end
     values = arguments[1]
     names isa Tuple && is_written(values) && length(names) == length(values.args) || return nothing
-    return Expr(:tuple, Expr(:parameters, (Expr(:kw, name, value) for (name, value) in zip(names, values.args))...))
+    parts = types === nothing ? values.args : [Expr(:call, GlobalRef(Base, :convert), type, value) for (type, value) in zip(types, values.args)]
+    return Expr(:tuple, Expr(:parameters, (Expr(:kw, name, value) for (name, value) in zip(names, parts))...))
 end
 
 "The text of `NamedTuple{names}(values)`, where only the run knows the names or the values, or `nothing` for another call."
@@ -1275,9 +1361,33 @@ function write_value_call!(c::Conversion, callee, arguments)
     end
     named = find_named_type_call(c, callee, arguments)
     named === nothing || return write_value!(c, named)
-    any(argument -> get_head(argument) in (:parameters, :kw), arguments) && add_reason!(c, :call_of_value)
+    if any(argument -> get_head(argument) in (:parameters, :kw), arguments)
+        path = find_only_function(c, callee)
+        path === nothing || return write_value!(c, Expr(:call, path, arguments...))
+        add_reason!(c, :call_of_value)
+    end
     constructor !== nothing && can_be_type(c, callee) && !any(argument -> get_head(argument) in (:parameters, :kw, :...), arguments) && return write_call_of_type_or_function!(c, callee, arguments)
     return write_arguments!(c, arguments; callee)
+end
+
+"""
+The code of the function that the variable `name` always has, such as `Tools._merge_ranks` for `merge = Tools._merge_ranks`, or `nothing`. The
+definition gives such a variable a value at one place only. Giulia selects a method by keywords only for a function with a name.
+"""
+function find_only_function(c::Conversion, name)
+    name isa Symbol && haskey(c.locals, name) || return nothing
+    values = Any[]
+    function visit(x)
+        head = get_head(x)
+        head === nothing && return nothing
+        head === :(=) && name in find_target_names(x.args[1]) && push!(values, x.args[1] === name ? x.args[2] : nothing)
+        (head in (:->, :function) || head === :(=) && is_signature(x.args[1])) && name in find_argument_names(x.args[1]) && push!(values, nothing)
+        head in (:local, :global) && return nothing
+        return foreach(visit, x.args)
+    end
+    visit(c.code)
+    meaning = length(values) == 1 ? find_global(c, only(values)) : nothing
+    return meaning !== nothing && meaning.kind === :function ? only(values) : nothing
 end
 
 "The function of Giulia that gives the type for `typeof(value)` or for `Base.typename(T).wrapper`, or `nothing` for other code."
@@ -1462,6 +1572,9 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         test, part = arguments[1].args
         return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), make_item_rule(part.args[1], test), simplify_iterated(c, part.args[2], false)))
     end
+    value === something && has_splat && has_support(c, "find_present") && return write_value!(c, Expr(:support, "find_present", Expr(:ref, :Any, arguments...)))
+    value === map && !has_splat && length(arguments) == 2 && takes_named_tuple(c, arguments[2]) && has_support(c, "change_parts") &&
+        return write_value!(c, Expr(:support, "change_parts", arguments...))
     fold = haskey(FOLD_FUNCTIONS, value) ? find_fold(c, value, arguments) : nothing
     fold === nothing || return write_value!(c, fold)
     list_call = write_list_call!(c, value, arguments)
@@ -1472,9 +1585,12 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         counts = foldl((left, right) -> Expr(:support, "add_counts", left, right), [Expr(:call, GlobalRef(Base, :write), output, part) for part in arguments[2:end]])
         return write_value!(c, output === arguments[1] ? counts : Expr(:let, Expr(:(=), output, Expr(:support, "take_output", arguments[1])), Expr(:block, counts)))
     end
-    # Giulia has no `write` of a character, and only the run can know that a variable has one.
-    value === write && !has_splat && length(arguments) == 2 && has_support(c, "write_open_value") &&
-        (:open_output in c.forms || arguments[2] isa Symbol && haskey(c.locals, arguments[2])) && return write_value!(c, Expr(:support, "write_open_value", arguments...))
+    # Giulia has no `write` of a character into each output, and only the run can know that a value is one.
+    if value === write && !has_splat && length(arguments) == 2 && has_support(c, "write_open_value")
+        arguments[2] isa Char && return write_value!(c, Expr(:call, GlobalRef(Base, :write), arguments[1], string(arguments[2])))
+        is_text = arguments[2] isa String || get_head(arguments[2]) === :string || get_head(arguments[2]) === :call && has_meaning(c, arguments[2].args[1], string)
+        is_text || return write_value!(c, Expr(:support, "write_open_value", arguments...))
+    end
     value in (repr, sprint) && (arguments = map(write_output_context, arguments))
     if value in (===, !==, ==, !=) && length(arguments) == 2 && all(part -> is_typename_call(c, part), arguments)
         left, right = map(part -> write_plain_type!(c, part.args[2]), arguments)
@@ -1501,8 +1617,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:support, "fetch_value", arguments[1]))
     elseif !has_splat && !isempty(arguments) && get_head(arguments[1]) !== :(::) && (type = find_present_type(c, value, thing[2])) !== nothing
         return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), Expr(:(::), arguments[1], type), arguments[2:end]...))
-    elseif value === wait && length(arguments) == 1 && !has_splat && get_head(arguments[1]) !== :(::) && :open_wait in c.forms && has_support(c, "wait_for_open_value")
-        return write_open_wait!(c, arguments[1])
+    elseif value in (wait, fetch) && length(arguments) == 1 && !has_splat && get_head(arguments[1]) !== :(::) && :open_wait in c.forms && has_support(c, WAIT_FUNCTIONS[value])
+        return write_open_wait!(c, value, arguments[1])
     elseif value === nameof && :open_name in c.forms && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
         return write_value!(c, Expr(:support, "get_name_of", arguments[1]))
     elseif value === string && has_splat && :counted_call in c.forms && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)

@@ -14,24 +14,6 @@ function homedir()::String
     return home
 end
 
-# The path with the home folder in place of a `~` at its start.
-function expanduser(path::A)::String where {A<:AbstractString}
-    whole = String(path)
-    if whole == "~"
-        return homedir()
-    elseif startswith(whole, "~/")
-        return string(homedir(), SubString(whole, 2))
-    elseif startswith(whole, "~")
-        throw(ArgumentError("~user tilde expansion not yet implemented"))
-    end
-    return whole
-end
-
-# The text of the system for the number of an error.
-function strerror(code::N)::String where {N<:Union{Int,Int32}}
-    return unsafe_string(ccall((:strerror, LIBRARY_OF_SUPPORT), Ptr{UInt8}, (Int32,), Int32(code)))
-end
-
 # The value of a variable of the environment, or `nothing`.
 function read_environment_text(name::String)::Union{Nothing,String}
     value = ccall((:getenv, LIBRARY_OF_SUPPORT), Ptr{UInt8}, (Ptr{UInt8},), name)

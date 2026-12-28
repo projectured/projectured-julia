@@ -87,7 +87,7 @@ function (scoped::_FaultScopedComputation)()
 end
 
 # replaces ProjecturedKernel.DocumentModule.get_stored_value(value) hash 31c78770402dc171
-# TEMPORARY until Giulia has a `map` whose result has a type that only the run knows. A list or a tuple with names that holds a referenced document stops the run. Each other value has the result of Julia.
+# TEMPORARY until Giulia has a `map` whose result has a type that only the run knows. A tuple with names that holds a referenced document stops the run. Each other value has the result of Julia.
 function get_stored_value(value)::Any
     plain = get_document(value)
     holds_reference = false
@@ -103,6 +103,13 @@ function get_stored_value(value)::Any
                 holds_reference = true
             end
         end
+        if holds_reference
+            parts = Any[]
+            for index in 1:length(plain)
+                push!(parts, get_document(plain[index]))
+            end
+            return narrow_list(parts)
+        end
     elseif plain isa NamedTuple
         for part in plain
             if get_document(part) !== part
@@ -111,43 +118,99 @@ function get_stored_value(value)::Any
         end
     end
     if holds_reference
-        error("get_stored_value: a list or a tuple with names that holds a referenced document has no form in Giulia yet")
+        error("get_stored_value: a tuple with names that holds a referenced document has no form in Giulia yet")
     end
     return plain
 end
 
+# adds ProjecturedKernel.DocumentModule.has_list_conversion(declared_type)
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. It says whether `make_typed_list` makes a value of the type from a plain list.
+function has_list_conversion(declared_type)::Bool
+    return false
+end
+
+# adds ProjecturedKernel.DocumentModule.has_list_conversion(::Type{ListDocument})
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A program without the platform has no such type, and no such method.
+function has_list_conversion(::Type{ListDocument})::Bool
+    return true
+end
+
+# adds ProjecturedKernel.DocumentModule.has_list_conversion(::Type{Vector{T}})
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows.
+function has_list_conversion(::Type{Vector{T}})::Bool where {T}
+    return true
+end
+
+# adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{Vector{T}}, items)
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. An item of another type needs a conversion of its own, and this method does not have it.
+function make_typed_list(::Type{Vector{T}}, items) where {T}
+    typed = T[]
+    for item in items
+        item isa T || error("make_typed_list: an item has no conversion in Giulia yet")
+        push!(typed, item)
+    end
+    return typed
+end
+
 # replaces ProjecturedKernel.DocumentModule._convert_losslessly(declared_type, value) hash eee701279e8f267b
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A number for an `Int` or a `Float64`, also in a union with `Nothing`, has the result of Julia. A list for a `CollectionDocument` becomes a `CellVector`, as the `convert` of the editor does. A text, a symbol and `nothing` have no conversion, also a text for a `SubString`, which Julia converts. Each other value stops the run.
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A number, a length of a theme, a text for a `String` and a list for a list have the result of Julia, also in a union with `Nothing`. A symbol, a function and `nothing` have no conversion, and neither has a text for a `SubString`, which Julia converts. Each other value stops the run.
 function _convert_losslessly(declared_type, value)::Any
-    if value isa declared_type
-        return value
-    end
-    if value isa Union{Nothing,Symbol,String}
-        return _NOT_CONVERTED()
-    end
-    if value isa AbstractVector && declared_type === Union{CellMatrix,CellTable,CellVector,ListNode}
-        return CellVector(value)
-    end
-    if !(value isa Number)
-        error("_convert_losslessly: this value has no conversion in Giulia yet")
-    end
-    is_real = declared_type === Float64 || declared_type === Union{Nothing,Float64}
-    if !is_real && declared_type !== Int && declared_type !== Union{Nothing,Int}
-        error("_convert_losslessly: a number has no conversion to this type in Giulia yet")
-    end
-    converted = open_value(nothing)
-    try
-        if is_real
-            converted = Float64(value)
-        else
-            converted = Int(value)
+    value isa declared_type && return value
+    if value isa AbstractString
+        if declared_type === String || declared_type === Union{Nothing,String}
+            return String(value)
         end
-    catch
+        return _NOT_CONVERTED
     end
-    if converted !== nothing && isequal(converted, value)
+    if value isa Union{Nothing,Symbol,Function} || declared_type <: Union{Nothing,Symbol,AbstractString}
+        return _NOT_CONVERTED
+    end
+    if value isa AbstractVector && has_list_conversion(declared_type)
+        return make_typed_list(declared_type, value)
+    end
+    converted = convert_to_length(declared_type, value)
+    if converted !== _NOT_CONVERTED
         return converted
     end
-    return _NOT_CONVERTED()
+    if !(value isa Number)
+        error(string("_convert_losslessly: a value of the type ", typeof(value), " has no conversion to ", declared_type, " in Giulia yet"))
+    end
+    try
+        converted = convert_to_number(declared_type, value)
+    catch
+        return _NOT_CONVERTED
+    end
+    if converted === _NOT_CONVERTED
+        error(string("_convert_losslessly: a number has no conversion to ", declared_type, " in Giulia yet"))
+    end
+    if isequal(converted, value)
+        return converted
+    end
+    return _NOT_CONVERTED
+end
+
+# adds ProjecturedKernel.DocumentModule.convert_to_number(declared_type, value::Number)
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. The types are those of the number fields of the editor. It throws as Julia does for a number that the type does not have.
+function convert_to_number(declared_type, value::Number)::Any
+    (declared_type === Int || declared_type === Union{Nothing,Int}) && return Int(value)
+    (declared_type === Float64 || declared_type === Union{Nothing,Float64}) && return Float64(value)
+    (declared_type === Int32 || declared_type === Union{Nothing,Int32}) && return Int32(value)
+    (declared_type === Int16 || declared_type === Union{Nothing,Int16}) && return Int16(value)
+    (declared_type === UInt64 || declared_type === Union{Nothing,UInt64}) && return UInt64(value)
+    (declared_type === UInt8 || declared_type === Union{Nothing,UInt8}) && return UInt8(value)
+    if declared_type === Bool || declared_type === Union{Nothing,Bool}
+        if !(value == 0 || value == 1)
+            throw(ArgumentError(string("a Bool is 0 or 1, not ", value)))
+        end
+        return value == 1
+    end
+    return _NOT_CONVERTED
+end
+
+# adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value)
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. WindowReplacements.gl has the lengths of a theme.
+function convert_to_length(declared_type, value)::Any
+    return _NOT_CONVERTED
 end
 
 # replaces ProjecturedKernel.DocumentModule._record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, name, declared_type, value) hash ed4d981c35a5cf9a
@@ -380,11 +443,13 @@ function _print_walkthrough(io::IO, layer::String, number::Int, line::String, va
         return nothing
     end
     println(io, "julia> ", line)
-    if value isa Vector{Any}
-        println(io, length(value), "-element Vector{Any}:")
+    if value isa Vector && length(value) > 0
+        println(io, length(value), "-element ", typeof(value), ":")
         for item in value
             println(io, " ", repr(item))
         end
+    elseif value isa Function
+        println(io, first(split(line, "(")), " (generic function with 1 method)")
     elseif value !== nothing
         println(io, repr(value))
     end
@@ -638,10 +703,11 @@ function make_typed_list(::Type{CellVector{T}}, items) where {T}
 end
 
 # adds ProjecturedKernel.DocumentModule.make_from_values(::Type{CellVector}, values::Vector{Any})
-# The converter writes the method for `CellVector{T}`, and `CellVector` without a type in its braces is no `CellVector{T}`. A new tab makes one with no values, as `CellVector()` in Julia.
+# The converter writes the method for `CellVector{T}`, and `CellVector` without a type in its braces is no `CellVector{T}`. A new tab makes one with no values, as `CellVector()` in Julia, and a `.pred` file gives the list of its elements.
 function make_from_values(::Type{CellVector}, values::Vector{Any})
-    length(values) == 0 || error("make_from_values: a CellVector without the type of its items takes no value")
-    return CellVector(values)
+    length(values) == 0 && return CellVector(values)
+    length(values) == 1 && values[1] isa AbstractVector || error("make_from_values: a CellVector takes one list")
+    return CellVector(values[1])
 end
 
 # adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{ListDocument}, items)
@@ -814,16 +880,17 @@ end
 # Giulia has no call of a type that only the run knows. The converter writes a method of `make_from_values` for each type, and a method of `make_from_names` for each type with keywords.
 function make_pred_document(T::Type, positional, keywords)
     places = collect(Any, positional)
-    if isempty(keywords)
-        return make_from_values(T, places)
-    end
     values = Dict{Symbol,Any}()
     for (name, value) in keywords
         values[name] = value
     end
+    # A constructor with keywords takes a call without one too, such as a font from its name and its size.
     made = make_from_names(T, places, values)
     if made !== nothing
         return made
+    end
+    if isempty(keywords)
+        return make_from_values(T, places)
     end
     if !isempty(places)
         error("a .pred file gives values that no constructor of $(nameof(T)) takes")
@@ -835,6 +902,15 @@ function make_pred_document(T::Type, positional, keywords)
         push!(places, values[name])
     end
     return make_from_values(T, places)
+end
+
+# replaces ProjecturedPlatform.SerializationModule.is_pred_constructible(::Function) hash 4d65387c888afbc0
+# TEMPORARY until Giulia has the type of one function in a signature. In Julia each function that a file can name has a method of its own.
+function is_pred_constructible(value::Function)::Bool
+    for row in NAME_TABLE(collect_pred_functions)
+        row.second === value && return true
+    end
+    return false
 end
 
 # adds ProjecturedPlatform.SerializationModule.find_pred_fields(T::Type)
@@ -901,10 +977,16 @@ function _evaluate_splice(project, index, call::_MarkerCall)::Any
     if called === nothing
         error(string("marker: unknown function ", verb, " in ", _canonical_marker(call), " — the vocabulary is (", join(marker_function_names(), ", "), ")"))
     end
-    if !isempty(keywords)
-        throw(MethodError(called, (project, positional...)))
+    if !isempty(keywords) || length(positional) > 3
+        throw_method_error()
     end
-    return called(project, positional...)
+    # TEMPORARY until Giulia calls a value with a list whose count only the run knows. A function of a marker takes two values at most.
+    # The value is open, because a program with one such function refuses the calls with another count of values.
+    asked = open_value(called)
+    length(positional) == 0 && return asked(project)
+    length(positional) == 1 && return asked(project, positional[1])
+    length(positional) == 2 && return asked(project, positional[1], positional[2])
+    return asked(project, positional[1], positional[2], positional[3])
 end
 
 # adds ProjecturedPlatform.ArrangementModule._find_pattern_entry(entries, relative)
@@ -971,15 +1053,78 @@ function find_arranged_entry(context)
     return something(_find_entry_at(entries, relative, Reference), _find_pattern_entry(entries, relative), Some(nothing))
 end
 
-# replaces ProjecturedKernel.CellModule.make_similar_cell(c::ImmutableCell{T}, v) hash 8595c24fafc9c160
-# TEMPORARY until Giulia selects between the constructor of a struct and a method such as `ImmutableCell{T}(::Computation)` when only the run knows `T`. A value of another type than the one of the cell stops the run, and Julia changes it into that type.
-function make_similar_cell(c::ImmutableCell{T}, v) where {T}
-    if T === Any
-        return ImmutableCell{Any}(v)
-    elseif T === typeof(v)
-        return ImmutableCell(v)
+# replaces ProjecturedKernel.CellModule.ImmutableCell hash c1c67d0712b972bc
+# TEMPORARY until Giulia selects between the default constructor of a struct and a method such as `ImmutableCell{T}(::Computation)` when only the run knows `T`. A struct with constructors inside has no default constructor.
+struct ImmutableCell{T} <: AbstractCell{T}
+    value::T
+
+    function ImmutableCell{T}(value)::ImmutableCell{T} where {T}
+        return new{T}(value)
     end
-    error("make_similar_cell: a value of another type than the one of a fixed cell has no form in Giulia yet")
+
+    function ImmutableCell(value::T)::ImmutableCell{T} where {T}
+        return new{T}(value)
+    end
+end
+
+# replaces ProjecturedKernel.CellModule.MutableCell hash b9bbee4a30118021
+# TEMPORARY, for the reason of `ImmutableCell`.
+mutable struct MutableCell{T} <: AbstractCell{T}
+    value::T
+
+    function MutableCell{T}(value)::MutableCell{T} where {T}
+        return new{T}(value)
+    end
+
+    function MutableCell(value::T)::MutableCell{T} where {T}
+        return new{T}(value)
+    end
+end
+
+# replaces ProjecturedKernel.ImmutableModule.ImmutableTable hash bbb63f41c68f6063
+# TEMPORARY. For one `Pair`, Julia takes the method with `pairs::Pair...` and not the one with `pairs`, and Giulia takes none of them. So one `Pair` has methods of its own.
+struct ImmutableTable{K, V} <: AbstractDict{K,V}
+    entries::Dict{K,V}
+
+    function ImmutableTable{K,V}(entries::AbstractDict)::ImmutableTable{K,V} where {K, V}
+        return new{K,V}(Dict{K,V}(entries))
+    end
+
+    function ImmutableTable{K,V}(pair::Pair)::ImmutableTable{K,V} where {K, V}
+        entries = Dict{K,V}()
+        entries[first(pair)] = last(pair)
+        return new{K,V}(entries)
+    end
+
+    function ImmutableTable(pair::Pair{K,V})::ImmutableTable{K,V} where {K, V}
+        entries = Dict{K,V}()
+        entries[first(pair)] = last(pair)
+        return new{K,V}(entries)
+    end
+end
+
+# replaces Base.iterate(table::ImmutableTable) hash 26a58dbfa380e89f
+# The state of a loop over a dictionary has two numbers in Giulia, and one in Julia. With the types of the entries, a loop has exact types.
+function Base.iterate(table::ImmutableTable{K,V})::Union{Nothing,Tuple{Pair{K,V},Tuple{Int,Int}}} where {K, V}
+    return iterate(table.entries)
+end
+
+# replaces Base.iterate(table::ImmutableTable, state) hash 2866591dc4bb7c73
+# As for the first loop over an `ImmutableTable`.
+function Base.iterate(table::ImmutableTable{K,V}, state)::Union{Nothing,Tuple{Pair{K,V},Tuple{Int,Int}}} where {K, V}
+    return iterate(table.entries, state)
+end
+
+# replaces Base.iterate(set::ImmutableSet) hash aa88d4c45db3814b
+# As for the first loop over an `ImmutableTable`.
+function Base.iterate(set::ImmutableSet{T})::Union{Nothing,Tuple{T,Tuple{Int,Int}}} where {T}
+    return iterate(set.items)
+end
+
+# replaces Base.iterate(set::ImmutableSet, state) hash ba796e85d6da5030
+# As for the first loop over an `ImmutableTable`.
+function Base.iterate(set::ImmutableSet{T}, state)::Union{Nothing,Tuple{T,Tuple{Int,Int}}} where {T}
+    return iterate(set.items, state)
 end
 
 # adds ProjecturedPlatform.ArrangementModule.get_nonmissing_type(type)
@@ -1076,4 +1221,130 @@ function compute_value_counts(column::AbstractVector; limit::Int = _VALUE_LIST_L
         end
     end
     return counted
+end
+
+# replaces ProjecturedKernelExample.make_scripted_run(code::AbstractString; tool_id::AbstractString = "tu_" * string(rand(UInt32); base = 16), tool_name::AbstractString = execute_julia_code, delay::Real = 0.0) hash 4c10d80c3d58bb11
+# Giulia has no random numbers. The clock gives the number of a call that has none.
+function make_scripted_run(code::AbstractString; tool_id::AbstractString = string("tu_", string(time_ns(); base = 16)),
+                           tool_name::AbstractString = "execute_julia_code", delay::Real = 0.0)
+    return NamedTuple[_ev(LlmToolUseStart(String(tool_id), String(tool_name))),
+        _ev(LlmToolInputDelta(string("{\"code\":", _json_string(code), "}")), delay),
+        _ev(LlmToolUseStop(LlmToolUse(String(tool_id), String(tool_name), Dict{String,Any}("code" => String(code)))))]
+end
+
+# adds ProjecturedPlatform.WidgetModule.make_tree_item(node)
+# A call in Giulia selects no method by the types of the parts of a tuple. So this function has the two methods of `_convert_to_tree_node`.
+function make_tree_item(node)::Any
+    if node isa Tuple{Any,AbstractVector}
+        children = Any[]
+        for child in node[2]
+            push!(children, make_tree_item(child))
+        end
+        return WidgetTreeNode("", node[1], children)
+    end
+    return node
+end
+
+# replaces ProjecturedPlatform.WidgetModule._convert_to_tree_node(node::Tuple{Any, AbstractVector}) hash 2e927e5ee23d740c
+# A call in Giulia selects no method by the types of the parts of a tuple. `make_tree_item` tests the types.
+function _convert_to_tree_node(node::Tuple{Any,AbstractVector})::Any
+    return make_tree_item(node)
+end
+
+# replaces ProjecturedPlatform.WidgetModule.WidgetTree(roots::Vector; position::Point2D = Point2D(0, 0), visible::Bool = true, margin = nothing, border = nothing, padding = nothing, style = nothing, expanded = Set{Vector{Int}}(), gestures = GestureBinding[], scroll_position::Point2D = Point2D(0, 0), vertical_scroll_bar = :auto, horizontal_scroll_bar = :auto, tooltip = nothing) hash 257d7c40155db55c
+# The Julia text calls `_convert_to_tree_node` in the place of `make_tree_item`.
+function WidgetTree(roots::Vector; position::Point2D = Point2D(0, 0), visible::Bool = true, margin = nothing, border = nothing, padding = nothing, style = nothing,
+                    expanded = Set{Vector{Int}}(), gestures = GestureBinding[], scroll_position::Point2D = Point2D(0, 0), vertical_scroll_bar = :auto,
+                    horizontal_scroll_bar = :auto, tooltip = nothing)
+    items = ReactiveCell{Any}[]
+    for node in roots
+        push!(items, ReactiveCell{Any}(make_tree_item(node)))
+    end
+    return WidgetTree(ReactiveCell{Any}(position), CellVector(items), ReactiveCell{Any}(visible), ReactiveCell{Any}(margin), ReactiveCell{Any}(border),
+                      ReactiveCell{Any}(padding), ReactiveCell{Any}(style), ReactiveCell{Any}(Set{Vector{Int}}(expanded)), ReactiveCell{Any}(gestures),
+                      ReactiveCell{Any}(scroll_position), ReactiveCell{Any}(vertical_scroll_bar), ReactiveCell{Any}(horizontal_scroll_bar),
+                      ReactiveCell{Any}(tooltip), ReactiveCell{Any}(nothing), ReactiveCell{Any}(Set{Vector{Int}}()))
+end
+
+# replaces ProjecturedPlatform.ArrangementModule._get_comparison(comparison) hash 30dec0eb64b41679
+# Giulia has the type `Fix2` and no `Fix1`. `contains(text)` and `==(value)` are a `Fix2` in Julia too.
+function _get_comparison(comparison)::Any
+    if comparison isa Fix2
+        operator = get(_COMPARISON_OPERATORS, comparison.f, nothing)
+        if !(operator === nothing)
+            return (operator, comparison.x)
+        end
+    end
+    throw(ArgumentError(string("A condition compares with one value: ==(value), !=(value), <(value), >(value), <=(value), >=(value), contains(text) or a filter text, not ",
+                               repr(comparison), ".")))
+end
+
+# replaces Base.push!(x::ReferencedDocument, values...) hash da42d10cdcf13f42
+# TEMPORARY until Giulia has a call of `push!` with a list whose count only the run knows.
+function Base.push!(x::ReferencedDocument, values...)::ReferencedDocument
+    document = get_document(x)
+    for value in values
+        push!(document, get_document(value))
+    end
+    return x
+end
+
+# replaces ProjecturedKernel.ReferenceModule._sample_pattern_values(pattern::Vector{PatStep}, names, numbers) hash 37b003e19c33698e
+# TEMPORARY until Giulia has `Iterators.product`. It makes all the dictionaries at once, in the order of Julia.
+function _sample_pattern_values(pattern::Vector{PatStep}, names, numbers)
+    domains = Dict{Symbol,Vector{Any}}()
+    elements = Any[]
+    for number in collect(Any, numbers)
+        if number >= 1
+            push!(elements, number)
+        end
+    end
+    for step in pattern
+        if step isa PatStepField
+            _add_binder_domain!(domains, step.namepat, names)
+        elseif step isa PatStepIndex
+            _add_binder_domain!(domains, step.idxpat, elements)
+        elseif step isa PatStepPosition
+            _add_binder_domain!(domains, step.idxpat, numbers)
+        elseif step isa PatStepRange
+            if step.numbering === :element
+                _add_binder_domain!(domains, step.startpat, elements)
+            else
+                _add_binder_domain!(domains, step.startpat, numbers)
+            end
+            _add_binder_domain!(domains, step.stoppat, numbers)
+        end
+    end
+    samples = Dict{Symbol,Any}[Dict{Symbol,Any}()]
+    for (binder, values) in domains
+        longer = Dict{Symbol,Any}[]
+        for value in values
+            for sample in samples
+                made = copy(sample)
+                made[binder] = value
+                push!(longer, made)
+            end
+        end
+        samples = longer
+    end
+    return samples
+end
+
+# replaces ProjecturedPlatform.NaturalModule.find_fence_file_format(language::AbstractString) hash a37e63721dade3f6
+# Giulia gives no module of a type. So the text of the error names the types of the formats without their modules.
+function find_fence_file_format(language::AbstractString)::Union{Nothing,FileFormat}
+    word = lowercase(language)
+    found = FileFormat[]
+    for format in collect_file_formats()
+        if _is_fence_format(format, word)
+            push!(found, format)
+        end
+    end
+    if isempty(found)
+        return nothing
+    end
+    if length(found) > 1
+        error(string("the fence language ", repr(word), " is claimed by more than one natural file format: ", join(map(format -> string(nameof(typeof(format))), found), " and "), ", so a fence can not say which one it means"))
+    end
+    return found[1]
 end

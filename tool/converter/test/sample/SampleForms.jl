@@ -278,7 +278,7 @@ count_down(count::Int) = (text = ""; for number in count:-2:1; text = "$text$num
 describe_all(name::String, count::Int) = "$name: $(count + 1) \"$(count > 1 ? "many" : "one")\" \$"
 grow_value!(items::Vector{Int}) = ncodeunits(string(push!(items, 1) === items)) + length(items)
 
-"Giulia has only `end` in an index, and the converter does not write `begin` yet."
+"Giulia has only `end` in an index."
 get_start(items::Vector{Int}) = items[begin]
 
 # ── other forms ──
@@ -1436,6 +1436,8 @@ list_swaps(swaps; more = ()) = Pair{Any, Any}[swaps..., more...]
 make_first_team() = Team{Any}(Any[1, "near"])
 "A tuple of two arguments as the value and as the place of a list whose type only the run knows, and one with names."
 put_corner!(table, key, a, b) = (table[key] = (a, b); table[(b, a)] = key; table[:named] = (left = a, right = b); table)
+"A list of pairs whose values have different types, and one whose values have the same type."
+list_message_parts(name::String, count::Int) = (["name" => name, "count" => count], ["kind" => "box", "form" => "flat"])
 count_team_values(first, second, others...) = (first, second, length(others))
 "The parts of a list of the program as the arguments of a call, and those of a text, a tuple and a list."
 count_all_values(others) = count_team_values(make_first_team()..., others...)
@@ -2173,6 +2175,10 @@ has_content_field(T, name::Symbol) = hasfield(T, name)
 
 "Lists of literals whose types have no common concrete type."
 list_mixed_literals() = (["cut it", nothing, "sort"], [1, "a"], [:a, nothing])
+"Lists whose rows are literals with different types."
+list_pair_rows() = ["near" => ("a", nothing), "far" => (nothing, "b")]
+list_mixed_rows() = ([(:run, "D", nothing), (:stop, "D", 1.5)], [((:a, :b, :c), 1.5), ((:d,), 2.5)], ["near" => 1, "far" => 2.5])
+list_literal_rows() = [(name = :run, rows = [("D", nothing), ("E", "x")]), (name = :stop, rows = [("D", 1.5)])]
 
 "A search with a test, or with a text or a regular expression. The small library has no regular expression."
 count_matches(items::Vector{String}, test) = count(test, items)
@@ -2458,6 +2464,25 @@ Base.wait(work::CountedWork) = (push!(work.waits, 1); nothing)
 
 "The work can be a task, a process or a work of the program."
 finish_any_work(work) = (wait(work); true)
+Base.fetch(work::CountedWork) = length(work.waits)
+
+"The value of a task or of a work of the program."
+fetch_any_work(work) = fetch(work)
+
+"Two words with a mark between them."
+join_marked(first, second; mark = " ") = string(first, mark, second)
+
+"A row that takes no write, and that counts only the numbers of a row."
+struct FixedRow
+    numbers::Vector{Int}
+end
+count_row(row::FixedRow; start::Int = 0) = start + length(row.numbers)
+
+"The numbers from 1 to `count` as a tuple."
+list_first_numbers(count) = Tuple(1:count)
+
+"The sum of two numbers. The call must give the first one."
+add_named(; first, second = 1) = first + second
 
 "The places of a grid that a rule takes. The first variable of the rule changes fastest."
 list_grid_places(limit) = [(x, y) for y in 1:2, x in 1:limit if x > y]
@@ -2465,5 +2490,68 @@ list_grid_places(limit) = [(x, y) for y in 1:2, x in 1:limit if x > y]
 "A new tag beside another one. Only the run knows whether both tags hold values of one type."
 list_mixed_tags(value, tag) = [PlainTag(value), tag]
 
-"The length of the text of the only rule. Giulia knows that the rule is a pair, and it has no index on one."
-measure_rule(rules::Vector{Pair{Int, String}}) = length(only(rules)[2])
+"A local name of a type, which a closure uses too."
+function is_tag_of_value(value)
+    Tag = PlainTag
+    is_tag(tested) = tested isa Tag
+    return is_tag(Tag(value)) && !is_tag(value)
+end
+
+"A variable of the loop has the name of the function that the last line calls."
+function sum_side_steps(box::Box, steps::Vector{Int})
+    total = 0
+    for step in steps
+        get_side = step + 1
+        total += get_side
+    end
+    return total + get_side(box)
+end
+
+"The bytes of a text are not its characters. Only the run knows whether the value is a text."
+list_value_bytes(value) = Vector{UInt8}(value)
+
+"The list has pairs with a value of each type."
+function list_tag_options(name::String, count)
+    options = Pair{Symbol, Any}[:name => name]
+    push!(options, :count => count)
+    return options
+end
+
+count_word(word::String, text::String) = count(word, text)
+
+"The places of two marks. A local function and the code after it share the variables `x` and `y`, and `join_place` has arguments with these names."
+function list_mark_places(marks::Vector{Int})
+    join_place(x, y) = 10 * x + y
+    function read_mark(place)
+        (x, y) = (marks[place], place)
+        join_place(x, y)
+    end
+    first_place = read_mark(1)
+    (x, y) = (7, 8)
+    return Int[first_place, x, y, read_mark(2), x, y]
+end
+
+"The items after the first `count` ones without `left`. The text of the index needs a closure and a joined list, and `make_items` runs one time."
+list_other_items(items::Vector{Int}, count::Int, left::Int) = items[[1:count; filter(place -> place < length(items) || place == left, count + 2:end)]]
+
+"The first and the last item. The function in front of the index runs one time."
+read_both_ends(make_items) = make_items()[[begin, end]]
+
+"Each number two times, in a tuple or a tuple with names. Only the run knows the names."
+double_parts(values::Union{Tuple, NamedTuple}) = map(values) do part
+    part isa Union{Tuple, NamedTuple} && return double_parts(part)
+    return part isa Int ? 2 * part : part
+end
+
+"The values of a dictionary that a rule fills, and the widths of some boxes by the name of the field."
+list_filled_values(names, boxes) = (table = Dict(name => length(name) for name in names); (sum(values(table)), getproperty.(boxes, :width)))
+
+"The first value that `find` has for some items. Only the run knows how many items there are."
+find_first_present(find, items) = something(map(find, items)..., "none")
+
+"The first and the third value of a tuple or a list."
+take_outer_values(values) = values[[1, 3]]
+
+"The results of some functions with names. Each function has a type of its own."
+list_named_results(step::Int) = [string(name, compute()) for (name, compute) in ["near" => () -> step, "far" => () -> 2 * step]]
+find_passed_tests(value) = [name for (name, passes) in ["none" => ==(0), "digit" => <(10), "large" => >=(10)] if passes(value)]

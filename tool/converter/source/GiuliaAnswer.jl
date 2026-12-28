@@ -339,8 +339,9 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
     choices = form === :result_type && kind === :open_result ? ((form,), (WIDE_RESULT,)) :
         form === :open_named_parts ? ((form,), (form, :result_type), (WIDE_RESULT,)) :
         kind === :converted_tuple ? ((OPEN_RULE_LIST,), (WIDE_RESULT,)) :
+        kind === :mixed_list ? ((:open_call,), (:mixed_list,)) :
         variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
-        named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])), (OPEN_RULE_LIST,), (:open_call,)) : ((form,),)
+        named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])), (OPEN_RULE_LIST,), (:open_call,), (:mixed_list,)) : ((form,),)
     for forms in choices
         issubset(forms, old.forms) && continue
         new = STOPPING_BODY in old.forms ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., forms...]) :
@@ -692,10 +693,10 @@ end
 keep_last_slots(program::ConvertedProgram, indices) = sort!(collect(values(make_slot_table(program, sort(indices)))))
 
 function compute_slot(converted::ConvertedDefinition)
-    # A constant with a computed value is a function too.
+    # A constant of `start_constants` is a function too.
     (converted.definition.kind === :method || startswith(converted.text, "function ")) && return compute_method_slot(find_method_head(converted.text))
     head = first(eachsplit(converted.text, '\n'))
-    return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const) " => ""), r"[ {]")))
+    return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const) " => ""), r"[ {:]")))
 end
 
 "The positional arguments at the start of `text`, which begins behind the `(` of a signature."

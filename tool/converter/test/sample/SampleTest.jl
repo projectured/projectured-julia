@@ -444,6 +444,7 @@ function test_forms()
         @test SampleProgram.find_members(SampleProgram.Team([1, 4, 2]), 2) == (2, 3, Any[2, 1, 4, 2]) && SampleProgram.find_members(SampleProgram.Team([5]), 2) == (1, nothing, Any[2, 5])
         @test (swaps = SampleProgram.list_swaps([:a => 1]; more = ("b" => :c,)); typeof(swaps) == Vector{Pair{Any, Any}} && swaps == Any[:a => 1, "b" => :c])
         @test (table = SampleProgram.put_corner!(Dict{Any, Any}(), 1, 2, "near"); table[1] == (2, "near") && table[("near", 2)] == 1 && table[:named] == (left = 2, right = "near"))
+        @test ((mixed, same) = SampleProgram.list_message_parts("near", 2); last(mixed[1]) == "near" && last(mixed[2]) == 2 && last(same[2]) == "flat")
         @test SampleProgram.count_all_values((3, 4)) == (1, "near", 2) && SampleProgram.count_all_values([3]) == (1, "near", 1) && SampleProgram.count_all_values("far") == (1, "near", 3)
         @test SampleProgram.list_members(SampleProgram.Team([1, 2])) == [1, 2] && SampleProgram.write_item_type(SampleProgram.list_members(SampleProgram.Team([SampleProgram.Box(1)]))) == "Box"
         @test SampleProgram.write_item_type(SampleProgram.Team([SampleProgram.Box(1)])) == "Box" && SampleProgram.write_item_type(SampleProgram.Crowd(Any["a", 4])) == "Any"
@@ -659,6 +660,11 @@ function test_forms()
         @test SampleProgram.get_field_kind(nothing, :count) === Any && SampleProgram.has_content_field(SampleProgram.WorkState, :count) && !SampleProgram.has_content_field(SampleProgram.WorkState, :size)
         @test SampleProgram.list_mixed_literals() == (["cut it", nothing, "sort"], Any[1, "a"], [:a, nothing])
         @test SampleProgram.list_mixed_literals()[1] isa Vector{Union{Nothing, String}} && SampleProgram.list_mixed_literals()[2] isa Vector{Any}
+        @test SampleProgram.list_pair_rows()[2] == ("far" => (nothing, "b")) && SampleProgram.list_pair_rows()[1].second[1] == "a"
+        @test SampleProgram.list_mixed_rows()[1][1] == (:run, "D", nothing) && SampleProgram.list_mixed_rows()[1][2][3] == 1.5
+        @test length(SampleProgram.list_mixed_rows()[2][1][1]) == 3 && SampleProgram.list_mixed_rows()[2][2] == ((:d,), 2.5)
+        @test SampleProgram.list_mixed_rows()[3][1].second === 1.0 && SampleProgram.list_mixed_rows()[3][2] == ("far" => 2.5)
+        @test [(row.name, length(row.rows)) for row in SampleProgram.list_literal_rows()] == [(:run, 2), (:stop, 1)] && SampleProgram.list_literal_rows()[2].rows[1] == ("D", 1.5)
     end
     @testset "a union with a type that Giulia does not have" begin
         @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
@@ -708,7 +714,6 @@ function test_forms()
         @test SampleProgram.has_word("near far", "far") && !SampleProgram.has_word("near far", "x") && SampleProgram.has_word("near", 'a')
     end
     @testset "the key of a value" begin
-        @test SampleProgram.measure_rule([1 => "near"]) == 4
         @test SampleProgram.find_described_key(Dict(:near => 1, :far => 2), 2) == "the key far" && SampleProgram.find_described_key(Dict{Symbol, Any}(:near => 1), 2) == "nothing"
         @test SampleProgram.find_described_key((near = 1, far = 2), 2) == "the key far" && SampleProgram.find_described_key([5, 2, 2], 2) == "the place 2"
     end
@@ -751,6 +756,11 @@ function test_forms()
     end
     @testset "a check with an option" begin
         @test 1.0 ≈ 1.05 atol = 0.1
+    end
+    @testset "a check that runs each part before the first comparison" begin
+        sizes = [1]
+        @test sizes == [1, 2] == push!(sizes, 2)
+        @test 0 < length(sizes) <= 2
     end
     @testset "the time of some code" begin
         seconds = @elapsed name = SampleProgram.find_long_name(["near", "far away"], 5)
@@ -808,6 +818,45 @@ function test_forms()
         @test SampleProgram.find_open_places([2, 0]) == Any[(2, 3), nothing]
         @test SampleProgram.list_grid_places(3) == [(2, 1), (3, 1), (3, 2)]
         @test SampleProgram.count_known_places(["a", "b"], [2.0], Any[nothing, (1.0, 2.0)]) == 1 && SampleProgram.count_known_places(["a"], [2.0], Any[nothing]) == 0
+    end
+    @testset "a check of an exception" begin
+        row = SampleProgram.FixedRow([4, 5])
+        # Giulia knows the types of these calls and refuses them, so the values get an open type.
+        @test_throws MethodError push!(row, 3)
+        @test_throws MethodError row[1] = 3
+        @test_throws MethodError SampleProgram.count_row([4, 5])
+        @test_throws MethodError SampleProgram.count_row([4, 5]; start = 1)
+        @test_throws UndefKeywordError SampleProgram.add_named(second = 2)
+        @test_throws UndefKeywordError SampleProgram.add_named()
+        # The other side of a check can be the exception itself, or a regular expression for its text.
+        @test_throws KeyError(:b) Dict(:a => 1)[:b]
+        @test_throws DimensionMismatch("the sides differ") throw(DimensionMismatch("the sides differ"))
+        @test_throws r"^no m.rker" SampleProgram.name_marker(:line)
+    end
+    @testset "a function in a variable and an open work" begin
+        join = SampleProgram.join_marked
+        @test join("a", "b"; mark = "-") == "a-b" && join("a", "b") == "a b"
+        @test SampleProgram.fetch_any_work(@async 5) == 5 && SampleProgram.fetch_any_work(SampleProgram.CountedWork([1, 1])) == 2
+        @test SampleProgram.list_first_numbers(3) == (1, 2, 3)
+        named = NamedTuple{(:width, :name), Tuple{Float64, String}}((1, "a"))
+        @test named.width === 1.0 && named.name == "a"
+    end
+    @testset "a local name of a type, a hidden function, bytes and pairs" begin
+        @test SampleProgram.is_tag_of_value(3) && SampleProgram.sum_side_steps(Box(4), [1, 2]) == 5 + 4
+        @test SampleProgram.list_value_bytes("aé") == UInt8[0x61, 0xc3, 0xa9] && SampleProgram.list_value_bytes([1, 2]) == UInt8[0x01, 0x02]
+        options = SampleProgram.list_tag_options("a", 2)
+        @test length(options) == 2 && options[2].first === :count && options[2].second === 2
+        @test SampleProgram.list_mark_places([4, 5]) == [41, 7, 8, 52, 5, 2]
+        @test SampleProgram.list_other_items([5, 6, 7, 8, 9], 1, 5) == [5, 7, 8, 9] && SampleProgram.list_other_items([5, 6, 7, 8, 9], 1, 0) == [5, 7, 8]
+        @test SampleProgram.double_parts((1, (a = 2, b = "c"))) === (2, (a = 4, b = "c")) && SampleProgram.double_parts((;)) === (;)
+        @test SampleProgram.list_filled_values(Any["a", "bc"], [Box(3), Box(4)]) == (3, [3, 4])
+        @test SampleProgram.find_first_present(item -> item > 1 ? item : nothing, [1, 2, 3]) == 2 && SampleProgram.find_first_present(item -> nothing, [1]) == "none"
+        @test SampleProgram.take_outer_values((1, "a", :b)) === (1, :b) && SampleProgram.take_outer_values([4, 5, 6]) == [4, 6]
+        @test SampleProgram.list_named_results(3) == ["near3", "far6"]
+        @test SampleProgram.find_passed_tests(0) == ["none", "digit"] && SampleProgram.find_passed_tests(12) == ["large"]
+        calls = Int[]
+        @test SampleProgram.read_both_ends(() -> (push!(calls, 1); [3, 4, 5])) == [3, 5] && calls == [1]
+        @test SampleProgram.count_word("ab", "abcab") == 2 && SampleProgram.count_word("c", "ab") == 0
     end
     @testset "the lines of a file" begin
         @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]

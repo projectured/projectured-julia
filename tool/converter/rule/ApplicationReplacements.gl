@@ -1,5 +1,36 @@
 # The replacements of the parts of the editor that only the application window uses. documentation/guide/converter-guide.md says how to write one.
 
+# replaces ProjecturedPlatform.DomainModule.is_domain_placeholder(type::Type) hash e3ce0c87a8c66f7f
+# Giulia gives no type above a type that only the run knows. So Julia asks the question for each document type when the converter runs.
+function is_domain_placeholder(type::Type)::Bool
+    for row in NAME_TABLE(collect_domain_placeholders)
+        row.second === type && return true
+    end
+    return false
+end
+
+# replaces ProjecturedPlatform.ApplicationModule._collect_session_explorer_entry_types() hash 814eb9100bf14761
+# Giulia has no list of the methods of a function. The table has the type of each method, in the order of the names. The run asks each
+# type, because a method can answer from a switch.
+function _collect_session_explorer_entry_types()::Vector{Type}
+    types = Type[]
+    for row in NAME_TABLE(collect_session_entry_candidates)
+        if is_session_explorer_entry_type(row.second)
+            push!(types, row.second)
+        end
+    end
+    return types
+end
+
+# adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value::AbstractVector)
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A list for a collection document becomes a `CellVector`, as the `convert` of the platform does.
+function convert_to_length(declared_type, value::AbstractVector)::Any
+    if declared_type === Union{CellMatrix,CellTable,CellVector,ListNode} || declared_type === Union{Nothing,CellMatrix,CellTable,CellVector,ListNode}
+        return CellVector(value)
+    end
+    return _NOT_CONVERTED
+end
+
 # replaces ProjecturedPlatform.MessageLogModule.install_message_log_capture!(store::MessageLogStore) hash 31530304778f2165
 # A program of Giulia has no logger, and the converter leaves out the lines of the log. So there is no logger to put a capture around.
 function install_message_log_capture!(store::MessageLogStore)::Nothing
@@ -17,22 +48,26 @@ end
 # replaces ProjecturedPlatform.HelpModule._get_package_version() hash 0abded630d06f3eb
 # Giulia has no packages. The version is the one that Julia gives when the program is written.
 function _get_package_version()::String
-    return PACKAGE_VERSION()
+    return PACKAGE_VERSION
 end
 
 # replaces ProjecturedPlatform.HelpModule._get_language_text() hash d342bbe18505d9bb
 # PROPOSAL: the About page names the Julia of the conversion, because the texts of both programs are then equal. The user decides what it says.
 function _get_language_text()::String
-    return LANGUAGE_TEXT()
+    return LANGUAGE_TEXT
 end
 
 # replaces ProjecturedPlatform.HelpModule.update_help_groups!(list::_HelpList) hash f2a950b53a79d619
 # Giulia has no list of its types. `HelpTable.jl` has the tree of the types that Julia gives, and the types of a program do not change.
+# So a list that has its groups keeps them, as a second build in Julia keeps the objects of the first one.
 function update_help_groups!(list::Union{DocumentTypeList,ProjectionList})::Any
+    if !isempty(list.children)
+        return list
+    end
     if list isa DocumentTypeList
-        _write_help_children!(list, make_help_groups(DOCUMENT_TEXT()))
+        _write_help_children!(list, make_help_groups(DOCUMENT_TEXT))
     else
-        _write_help_children!(list, make_help_groups(PROJECTION_TEXT()))
+        _write_help_children!(list, make_help_groups(PROJECTION_TEXT))
     end
     return list
 end
@@ -479,14 +514,24 @@ function map_operation_position(operation::OpenTooltipOperation, move)
 end
 
 # replaces ProjecturedKernel.OperationModule.evaluate_operation(editor, op::InvokeActionOperation) hash 1312f96a4125e735
-# Giulia has no `hasmethod` of a value. Each action of the window has a function that takes the editor.
+# Giulia has no `applicable` for a value. So the call with the editor comes first, and an action that takes no argument answers it with a `MethodError` of its own call.
 function evaluate_operation(editor, op::InvokeActionOperation)
     action = op.action
     if action.enabled === false || action.callback === nothing
         return nothing
     end
     callback = action.callback
-    return callback(editor)
+    try
+        return callback(editor)
+    catch exception
+        if !(exception isa MethodError)
+            rethrow()
+        end
+        if !startswith(sprint(showerror, exception), string("MethodError: no method matching (::", typeof(callback), ")("))
+            rethrow()
+        end
+    end
+    return callback()
 end
 
 # replaces ProjecturedPlatform.WidgetModule.OpenContextMenuOperation(layers, source, point) hash 0b72828a142c77be
@@ -531,22 +576,6 @@ function _read_folder_listing(path::String)::Any
         push!(listing, (; name = entry.name, is_folder = entry.is_folder, has_entries))
     end
     return listing
-end
-
-# replaces ProjecturedPlatform.ApplicationModule.DrawnText hash be8201d9a85a6f89
-# Giulia has no `Regex`. So a step finds a whole text only.
-struct DrawnText
-    text::String
-    pick::Symbol
-end
-
-# replaces ProjecturedPlatform.ApplicationModule.DrawnText(text::Union{AbstractString, Regex}; pick::Symbol = :first) hash 88b6edda856b6ed2
-# Giulia has no `Regex`. So a step finds a whole text only.
-function DrawnText(text::AbstractString; pick::Symbol = :first)
-    if !(pick in (:first, :leftmost, :topmost))
-        throw(ArgumentError(string("The pick of a drawn text is :first, :leftmost or :topmost, not ", repr(pick), ".")))
-    end
-    return DrawnText(String(text), pick)
 end
 
 # adds ProjecturedJSON.JsonModule.is_plain_key(text::String)
@@ -594,8 +623,8 @@ function _find_target_place(editor, target::DrawnText)::Union{Nothing,Tuple{Any,
 end
 
 # replaces ProjecturedPlatform.ApplicationModule._collect_drawn_text_places!(places::Vector{Tuple{Int, Int}}, node, text::Union{String, Regex}, x0::Int, y0::Int) hash e416279827dac907
-# Giulia has no `Regex`. So a step finds a whole text only.
-function _collect_drawn_text_places!(places::Vector{Tuple{Int,Int}}, node, text::String, x0::Int,
+# The place of a node can have a number of another type, and a list of places has two of the type `Int`.
+function _collect_drawn_text_places!(places::Vector{Tuple{Int,Int}}, node, text::Union{String,Regex}, x0::Int,
                                      y0::Int)::Vector{Tuple{Int,Int}}
     node = _get_drawn_node(node)
     if node === nothing
@@ -603,7 +632,14 @@ function _collect_drawn_text_places!(places::Vector{Tuple{Int,Int}}, node, text:
     end
     x, y = _get_drawn_place(node, x0, y0)
     if node isa GraphicsText
-        if node.text == text
+        drawn = node.text
+        is_found = false
+        if text isa Regex
+            is_found = occursin(text, drawn)
+        else
+            is_found = drawn == text
+        end
+        if is_found
             push!(places, (Int(x), Int(y)))
         end
     elseif hasproperty(node, :elements)
@@ -767,7 +803,7 @@ function _push_icon_mark!(elements::Vector, badge, mark::WidgetIconMark, corner:
         text_width, text_height = _text_size(badge.measure, font, text)
         height = (text_height + 2)
         width = max(height, (text_width + 4))
-        if (role in _BADGE_ROLES())
+        if (role in _BADGE_ROLES)
             surface = getproperty(badge, Symbol(string(role, "_surface_color")))
         else
             surface = background
@@ -933,10 +969,10 @@ end
 # The library of Giulia has no TOML. TomlTexts gives the same text.
 function save_appearance!(appearance::Appearance, path::AbstractString = get_appearance_file())
     data = Dict{String,Any}()
-    for factor in _APPEARANCE_FACTORS()
+    for factor in _APPEARANCE_FACTORS
         data[String(factor)] = Float64(getproperty(appearance.scale, factor))
     end
-    for field in _APPEARANCE_COLOR_SETTINGS()
+    for field in _APPEARANCE_COLOR_SETTINGS
         data[String(field)] = String(getproperty(appearance.colors, field))
     end
     fine_tunes = Dict{String,Any}()
@@ -999,7 +1035,7 @@ function load_appearance!(appearance::Appearance, path::AbstractString = get_app
         return appearance
     end
     data = parse_toml_text(read(path, String))
-    for field in _APPEARANCE_FACTORS()
+    for field in _APPEARANCE_FACTORS
         factor = 1.0
         value = get(data, String(field), 1.0)
         if value isa Real
@@ -1074,4 +1110,19 @@ function _build_preparation_line(p, doc::TaskGroupDocument)
     state = _make_live_label((() -> _get_preparation_label(p, doc)))
     show = _make_action_button(p, "Show", ((editor) -> select_task_document!(doc, (-1))); enabled = (() -> true))
     return HorizontalLayout(Any[state, show]; vertical_align = :center, gap = p.label_gap)
+end
+
+# replaces ProjecturedPlatform.SerializationModule._is_text_value(value) hash 62d4e5b56b53ee83
+# The types of the list are `Date` and `DateTime` of the library `Dates`. The program does not have this library, so no value has such a type.
+function _is_text_value(value)::Bool
+    return false
+end
+
+# replaces ProjecturedPlatform.ReflectionModule.is_reflection_leaf(x) hash 3c856b369fad3492
+# Giulia has no common type of the enumerations, so the test names each enumeration of the program.
+function is_reflection_leaf(x)::Bool
+    if x === nothing || x isa Number || x isa AbstractString || x isa Symbol || x isa Char || x isa Function || x isa Type
+        return true
+    end
+    return x isa LayoutDirection || x isa _CellState || reflect_child_count(x) == 0
 end

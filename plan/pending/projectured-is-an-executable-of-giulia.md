@@ -143,7 +143,7 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   | 38 | the converter refuses the test itself: `range`, `joinpath` with 7 values, `names`, `exp`, `rand`, dates, a matrix | converter and rules |
   | 23 | the names of the fields of a type in a variable that leaves a type parameter open, 18 of them in research | Giulia, a known gap |
   | 17 | the time limit of 1 second | the limit is 40 seconds from the next count on, because stock Julia has none. The count names the test sets that need more than 1 second |
-  | 10 | an index on the pair that `only` gives, in the tests of the themes | the converter has the form `pair_place` now. The next count shows the result |
+  | 10 | an index on the pair that `only` gives, in the tests of the themes | the support library of the converter has a method `getindex` for a pair since the merge of 862fbc91d. The form `pair_place` (a571f586d) did the same work, so it went away again. The next count shows the result |
   | 9 | checks of the Julia domain that give a wrong value. The missing parser is probably the cause | look at them after the first row |
   | 43 | 33 other causes, each with one to three test sets | one after the other |
 
@@ -191,7 +191,9 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   | FileSystemToWidget | a type as the default value of a keyword that the program calls | Giulia |
   | TooltipNoteToLayout | a method for a tuple beside a method for a pair | Giulia |
 
-  The branch must get the join of the converter before its next conversion, because its own converter does not take the text of these 14 files. The branch `kernel-names-trial` (862fbc91d) has the join, and also 12 repairs of the rules that the session "Giulia converter 2" tested. One merge after the land of the group brings both (a decision of the assistant: one merge in place of two).
+  The branch has the join of the converter since the merge of `kernel-names-trial` 862fbc91d on 2026-12-28, with 12 repairs of the rules that the session "Giulia converter 2" tested. The converter, its support library and its tests are equal to that commit. The commit after it needs a Giulia with `Fix1`, so it is not in the merge.
+
+  **The window has the size of the usable screen (2026-12-28).** The user tried the fifth folder: "the program works very nicely, it doesn't start maximized as the Julia version does though". The rules gave the window a fixed size. Now the program asks SDL and `xrandr`, as in Julia (86a6e147e). In four virtual screens, the window has the same size in Julia and in the program. The sixth folder brings it to the user.
 
 **Beside these steps** go two works of the plan of the move, and they do not wait for this plan: the next fixed commit of Giulia with a new count for each package of the binary, and the tests of the platform and of the domains.
 The methods that a start reaches come first in both.
