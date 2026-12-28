@@ -118,6 +118,10 @@ is_open_channel(names::ProgramNames, value) = value isa Type && value !== Union{
 has_own_method(names::ProgramNames, value::Function, types) =
     any(method -> is_own_module(names, method.module), Base.invokelatest(methods, value, Tuple{types...}))
 
+"The types of the program with a method of the function `value` of Julia for one value, such as `wait(process::LocalProcess)`."
+find_own_method_types(names::ProgramNames, value::Function) = sort!(Any[Base.unwrap_unionall(method.sig).parameters[2] for method in Base.invokelatest(methods, value)
+    if is_own_module(names, method.module) && method.sig isa DataType && length(method.sig.parameters) == 2]; by = string)
+
 """
 Whether the program has a method of `getproperty` for the struct `type`. Then `object.name` calls
 this method, and `name` can be another word than the name of a field.
