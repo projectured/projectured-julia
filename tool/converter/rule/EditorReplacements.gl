@@ -540,12 +540,6 @@ function _get_fault_count_bucket(count::Integer)::Int
     return bucket
 end
 
-# replaces ProjecturedSDL.SdlModule._read_x11_monitors() hash 617ad3fa9ad1e9b0
-# TEMPORARY until a program of Giulia can start a process. The first window does not ask `xrandr`. SDL then says which displays the screen has.
-function _read_x11_monitors()::Nothing
-    return nothing
-end
-
 # adds ProjecturedPlatform.StyleModule.get_environment_text(name::String)
 # The value of a variable of the environment, or an empty text. Giulia has no `ENV`, and the library of C gives the value.
 function get_environment_text(name::String)::String

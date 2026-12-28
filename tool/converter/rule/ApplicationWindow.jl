@@ -104,7 +104,8 @@ end
 The start of the program for a person. It opens the application window on the folder where the person starts it, with a tab for each file of `arguments`,
 and runs the loop of the editor until the person closes the window. After a fault, the window shows a mark in the place of the part and goes on.
 
-The window starts with the settings of a new editor and with an empty explorer. The assistant and the server are off.
+The window has the size of the usable part of the screen. It starts with the settings of a new editor and with an empty explorer. The assistant and the server
+are off.
 """
 function run_projectured(arguments::Vector{String})
     # The SDL package does this at its load in Julia. An executable of Giulia loads no package.
@@ -112,7 +113,7 @@ function run_projectured(arguments::Vector{String})
     _set_x11_cursor_path!()
     root = pwd()
     settings = make_application_settings(get_settings_file(); assistant = :none, mcp = false)
-    editor = _make_application_editor(arguments, settings; backend = SdlBackend(), root = root, width = 1280, height = 800,
+    editor = _make_application_editor(arguments, settings; backend = SdlBackend(), root = root,
         measure = FontFileMeasure(), appearance = load_appearance!(Appearance()), llm = nothing)
     content_file = get_explorer_content_file(root)
     post_operation!(editor, RestoreExplorerContentOperation(content_file; folder = root))

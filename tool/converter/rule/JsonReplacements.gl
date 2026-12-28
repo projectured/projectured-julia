@@ -10,3 +10,9 @@ function compute_insertion_candidates(root::Type; types = nothing)::Vector{Type}
     end
     error("compute_insertion_candidates: the window of the JSON editor lists only the documents of JSON and those of the whole program")
 end
+
+# replaces ProjecturedSDL.SdlModule._read_x11_monitors() hash 617ad3fa9ad1e9b0
+# The window of the JSON editor has a fixed size, and the list of its methods has no reader for the text of `xrandr`. SDL says which displays the screen has.
+function _read_x11_monitors()::Nothing
+    return nothing
+end
