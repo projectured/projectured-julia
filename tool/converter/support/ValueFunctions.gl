@@ -466,6 +466,11 @@ function fetch_value(value)::Any
     return value
 end
 
+# The value of a constant whose computation has more than one line.
+function compute_value(compute::F) where {F}
+    return compute()
+end
+
 # `wait(value)` for a value with an open type. The converter tests before it for the types of the program with their own `wait`.
 function wait_for_open_value(value)::Any
     if value isa Task

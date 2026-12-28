@@ -148,7 +148,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `get_note_type(Note)(name, 1)`, the call of a type that a function gives | The type gets a variable, and the call has the form for [a type that only the run knows](#call-a-type-that-only-the-run-knows). |
 | a field with the type `Type{<:Shape}` | A field with the type `Type`, because Giulia has no limit there. A wrong type gives no error at the constructor. |
 | a call of a function that reads the methods of a function, such as `list_method_names(get_sign_text)` | The list that Julia gives, without the types of a package that the program does not have. The rules name these functions in `list_functions`. [A part](#take-a-part-of-the-program) can have fewer values. A call with a variable stays as it is. |
-| `const COLOR = make_color(1)`, a constant with a computed value | A function without an argument, and the call `COLOR()` for each use. See [Constants with a computed value](#constants-with-a-computed-value). |
+| `const COLOR = make_color(1)`, a constant with a computed value | `const COLOR::Color = make_color(1)`. The program computes the value at the first use. See [Constants with a computed value](#constants-with-a-computed-value). |
 | `Dict{K,V}(key => value, …)` | The variables for the keys and the values, an empty dictionary, and an assignment such as `dictionary[key] = value` for each pair. |
 | `Dict{K,V}(pairs...)` | `Dict{K,V}(pairs)`. Giulia does not find a type parameter of the method in a call with `...`. |
 | `Dict(pairs...)` | `Dict(pairs)`, when the library of Giulia has a method for a tuple of pairs. |
@@ -169,7 +169,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `Dict{K,V}(a => 1, (b => 2 for b in names)...)` | An empty dictionary, an assignment for each pair of the code, and a loop for each list. |
 | `Union{}` as a value, and `f(::Type{Union{}})` | `Never`, a struct of the support functions. No other type is below it, as in Julia. One difference: `Union{} <: T` is true in Julia, and `Never <: T` is false. |
 | `ENV` | The constant `ENV` of the library of Giulia. For a library without it, `EnvDict()`, a struct of [SystemFunctions.gl](../../tool/converter/support/SystemFunctions.gl). |
-| `r"^(\w+)$"i`, a regular expression | `Regex("^(\\w+)\$", "i")`. A constant with a regular expression is a function without arguments, so each use makes the value again, in about 0.5 µs. |
+| `r"^(\w+)$"i`, a regular expression | `Regex("^(\\w+)\$", "i")`. |
 | `Iterators.drop(items, 1)`, `Libc.strftime(format, time)`, `Base.escape_raw_string(io, text)` and other functions with the name of their module | `drop(items, 1)`, `strftime(format, time)` and `escape_raw_string(io, text)` of the library of Giulia, which has no modules. The table `INNER_FUNCTIONS` in [ListCallText.jl](../../tool/converter/source/ListCallText.jl) has them. |
 | `[items..., item]`, where `items` is a list of the program such as `ImmutableList` | `[collect(items)..., item]`, only after Giulia refused the method. |
 | `count_values(items..., item)`, a call with the parts of such a list | `count_values(get_list_parts(items)..., item)`, only after Giulia refused the method. A tuple and an own list of Giulia stay as they are. |
@@ -247,7 +247,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `Threads.Atomic{T}(value)`, `atomic_add!`, `atomic_xchg!`, `atomic_cas!`, `Base.n_avail(channel)` and `WeakKeyDict{K,V}()` | The types and the functions of [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl). All tasks of a program run on one thread, so a plain field is enough. |
 | `missing` and `ismissing(value)` | `Missing()`, a struct of the support code. A program can use it as a mark. `missing == 1` gives `missing` in Julia, so the converter refuses `missing` as an argument of each function of Julia but `===`, `!==`, `ismissing`, `something` and `get`. |
 | `pi`, as in `2pi * radius` | `3.141592653589793`, the `Float64` that Julia uses in each operation with a `Float64` or an `Int`. |
-| `const SIDES = FixedList([f(item) for item in items])` | A function with a loop that fills a list. The inference does not read the code of a constant, so the converter makes the list one time in Julia and takes the type of its values. |
+| `const SIDES = FixedList([f(item) for item in items])` | A constant whose computation has a loop that fills a list. The inference does not read the code of a constant, so the converter makes the list one time in Julia and takes the type of its values. |
 | `append!(list, (f(item) for item in items))`, and the same for `prepend!` | A loop that fills a list, and the call with this list. |
 | `all(isspace, @view text[first:last])`, and the same with `view(text, first:last)` | `text[first:last]`, only as an argument of a function that reads the values. The copy has the same values. |
 | `write(io, "<", text, ">")` | A call of `write` for each value. `add_counts` of the support functions adds their results. |
@@ -335,16 +335,16 @@ each use of `IntBox` has the text `Box{Int}`, and so has the name of a method su
 
 ### Constants with a computed value
 
-Giulia takes only a constant whose value stands in the code. For `const COLOR = make_color(1)`, the
-converter writes the function `COLOR()`, which computes the value at each use. It does this only when
-no use can see a difference:
+For `const COLOR = make_color(1)`, the converter writes `const COLOR::Color = make_color(1)`. A program of Giulia computes such
+a value at its first use, one time in each process, and nothing can change it afterwards. The value is one expression, so a computation
+with more lines stands in `compute_value() do … end`. The converter writes such a constant only when no use can see a difference:
 
 - The inference of Julia proves that the computation has no effect, and that it always gives the same
   value.
 - A second computation in Julia gives a value with the same content. Two closures have the same content when they have the
   same code and captured the same values.
 
-A constant such as `const NO_PART = gensym(:no_part)` has a symbol that no other code has. Its function gives the symbol
+A constant such as `const NO_PART = gensym(:no_part)` has a symbol that no other code has. In Giulia it has the symbol
 `Symbol("##NO_PART##ScreenModule")`, because the number in the name of `gensym` changes with each load of the packages.
 
 When another run can give another value, but the value itself is a plain one, the constant has the value of this load
@@ -354,23 +354,21 @@ of such a program belongs to the machine that converted it.
 A table that never changes is also a value that Julia can not prove to be the same. So the rules of a program name such
 types in the field `fixed_types`: no code of the program changes a value of these types after its constructor. For a
 constant of such a type, the converter computes the value a second time, and both must have the same content. A function
-in the table has the same content when it has the same code. The
-function then makes a new table at each use, which costs time.
+in the table has the same content when it has the same code.
 
-A change of such a table has no effect in Giulia, because the next use makes a new table. So the converter refuses a definition
+A run of Giulia ends when it changes the value of a constant. So the converter refuses a definition
 that changes one, for example with `push!(TABLE, item)`, `filter!(test, TABLE)`, `TABLE[1] = item` or `TABLE[1].name = "a"`. The reason
-names the constant. **The limit:** a function that changes its argument and has a name without `!` stays hidden, as in `add(TABLE)`.
+names the constant. **The limit:** a function that changes its argument and has a name without `!` stays hidden, as in `add(TABLE)`. Then the run
+ends, and its message names the constant.
 
-The function has a written result type, which is the exact type of the value. A computation can call a function whose result
+The constant has a written type, which is the exact type of the value. A computation can call a function whose result
 has an open type in Giulia, so without the written type each use of the table has an open type too.
 
-Giulia can not run each such computation yet. For a constant with one of these types, the converter asks Giulia to run the
-function. When it gives no value, the function gets the value that Julia computed, as written data:
+Giulia can not run each such computation yet. For a constant with one of these types, the converter asks Giulia for its
+value. When there is none, the constant gets the value that Julia computed, as written data:
 
 ```
-function LEVEL_MARKS()::FixedList{LevelMark{Float64}}
-    return FixedList(LevelMark{Float64}[LevelMark(0.14285714285714285, "low", (1, :level), nothing), …])
-end
+const LEVEL_MARKS::FixedList{LevelMark{Float64}} = FixedList(LevelMark{Float64}[LevelMark(0.14285714285714285, "low", (1, :level), nothing), …])
 ```
 
 - One request asks for at most 100 constants, because Giulia answers a request in one memory region of 4 GB. After a fault of the
@@ -409,29 +407,25 @@ becomes a scoped value with a `Ref`, and each use reads the `Ref` out of it. A c
 
 [ChangingConstant.jl](../../tool/converter/source/ChangingConstant.jl) has these rules.
 
-### Constants that the start of the program computes
+### Constants whose list or cell the program changes
 
-A constant with a computed value is a function, so each use computes it again. This costs much time for a table that a loop reads: the two
-tables of the fonts took 5.3 of the 13.8 ms of one draw of the JSON example. The rules of a program name such a constant in the field
-`start_constants`:
+A test can fill a constant list, such as `const STEPS = String[]`, and then read it. A constant can also hold a cell, and a read of the cell in
+a computation writes into the cell. A constant of Giulia takes neither. So the rules of a program name such a constant in the field `start_constants`:
 
 ```julia
-start_constants = [make_start_constant(ShapeModule, :CORNER_NAMES)]
+start_constants = [make_start_constant(ShapeModule, :STEPS)]
 ```
 
 | In Julia | In the converted text |
 |---|---|
-| `const CORNER_NAMES = NameList(["top", "left"])` | `const CORNER_NAMES_AT_START = ScopedValue{Union{Nothing,NameList}}(nothing)` and the function `CORNER_NAMES()` |
-| `CORNER_NAMES[1]` | `CORNER_NAMES()[1]`, which reads the value of the start, or computes one when there is none |
-| a test or a start function that can reach `CORNER_NAMES` | its body stands in `with(CORNER_NAMES_AT_START => CORNER_NAMES()) do … end` |
+| `const STEPS = String[]` | `const STEPS_AT_START = ScopedValue{Union{Nothing,Vector{String}}}(nothing)` and the function `STEPS()` |
+| `push!(STEPS, "a")` | `push!(STEPS(), "a")`, which changes the value of the start |
+| a test or a start function that can reach `STEPS` | its body stands in `with(STEPS_AT_START => STEPS()) do … end` |
 
-**This form is temporary.** When Giulia has constants with a computed value, the field goes away with
-[StartConstant.jl](../../tool/converter/source/StartConstant.jl), which has these rules. Each start of a program computes all these constants that
-it can reach, also one that it does not use. So name only a constant that a measure shows. This works too for a constant that Giulia can not
-compute, whose function gives the value of Julia as written data.
+[StartConstant.jl](../../tool/converter/source/StartConstant.jl) has these rules. Each start of a program computes all these constants that
+it can reach, also one that it does not use. So name only a constant that needs this form.
 
-The field also takes a list or a table that the program changes, such as `const STEPS = String[]`, which a test fills and then reads. The
-guard for a changed constant above does not hold for such a name, because the constant has one value during a run. The converter checks only
+The guard for a changed constant above does not hold for such a name, because the constant has one value during a run. The converter checks only
 that the code computes a value of the same type once more. Two limits:
 
 - **Each test starts with a new value.** It does not see what a test before it wrote. So a test that needs the change of another test

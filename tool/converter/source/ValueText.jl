@@ -180,8 +180,8 @@ function write_global!(c::Conversion, meaning::Meaning)
     end
     is_own || return write_library_value!(c, meaning)
     kind === :global && add_reason!(c, :global_state)
-    # A value of an enumeration is a function in Giulia, and so is a constant with a computed value.
-    if thing in c.names.computed_constants || meaning.value isa Enum && Symbol(meaning.value) === thing[2]
+    # A value of an enumeration is a function in Giulia, and so is a constant of `start_constants`.
+    if is_constant_function(c.names, thing) || meaning.value isa Enum && Symbol(meaning.value) === thing[2]
         add_need!(c, thing, 0)
         return string(get_name(c.names, thing), "()")
     end
@@ -820,14 +820,13 @@ function find_text_place(c::Conversion, callee)
 end
 
 """
-Refuse a change of the place `x`, such as `TABLE`, `TABLE[1]` or `TABLE[1].name`, when `TABLE` is a constant that is a function in
-Giulia. Each use of such a constant makes a new value, so the change has no effect there. A constant that the start
-computes has one value during a run, so its change stays.
+Refuse a change of the place `x`, such as `TABLE`, `TABLE[1]` or `TABLE[1].name`, when `TABLE` is a constant with a computed value.
+Nothing can change such a value in Giulia, and the run ends there. A constant of `start_constants` can change.
 """
 function check_changed_place!(c::Conversion, x)
     meaning = find_global(c, x)
     if meaning !== nothing
-        meaning.thing in c.names.computed_constants && !(meaning.thing in c.names.rules.start_constants) && add_reason!(c, :changed_constant, meaning.thing[2])
+        meaning.thing in c.names.computed_constants && !is_constant_function(c.names, meaning.thing) && add_reason!(c, :changed_constant, meaning.thing[2])
     elseif get_head(x) in (:ref, :.)
         check_changed_place!(c, x.args[1])
     end

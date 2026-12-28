@@ -96,12 +96,12 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test startswith(get_sample(:get_first_width).text, "function get_first_width(pair::ShapePair{Box})\n")
         @test get_kinds(get_sample(:TABLE, COUNTED_SAMPLE)) == [:computed_constant, :dictionary]
         @test get_sample(:LETTER).text == "const LETTER = 'q'"
-        # A constant whose computation always gives the same value is a function without arguments.
-        @test get_sample(:SMALL_BOX).text == "function SMALL_BOX()::Box\n    return Box(3)\nend" && startswith(get_sample(:BELL).text, "function BELL()::")
-        @test occursin("return Label((SMALL_BOX().width + 1), \"wide\")\n", get_sample(:WIDE_LABEL).text) && occursin("(box === SMALL_BOX())", get_sample(:is_small_box).text)
-        @test Need((SAMPLE_RULES.packages[1], :SMALL_BOX), 0) in get_sample(:WIDE_LABEL).needs && compute_slot(get_sample(:SMALL_BOX)) == "SMALL_BOX()"
+        # A constant whose computation always gives the same value stays a constant, and the program computes it.
+        @test get_sample(:SMALL_BOX).text == "const SMALL_BOX::Box = Box(3)" && startswith(get_sample(:BELL).text, "const BELL::Char = ")
+        @test get_sample(:WIDE_LABEL).text == "const WIDE_LABEL::Label = Label((SMALL_BOX.width + 1), \"wide\")" && occursin("(box === SMALL_BOX)", get_sample(:is_small_box).text)
+        @test Need((SAMPLE_RULES.packages[1], :SMALL_BOX), -1) in get_sample(:WIDE_LABEL).needs && compute_slot(get_sample(:SMALL_BOX)) == "SMALL_BOX"
         # `gensym` gives another name each time, and `Dict()` another dictionary.
-        @test get_sample(:RUN_NAME).text == "function RUN_NAME()::Symbol\n    return Symbol(\"##RUN_NAME##SampleProgram\")\nend"
+        @test get_sample(:RUN_NAME).text == "const RUN_NAME::Symbol = Symbol(\"##RUN_NAME##SampleProgram\")"
         # An abstract type of Giulia has no method, so another function stands for its constructor.
         @test SAMPLE.definitions[last(find_indices(:Shape))].text == "function make_Shape(width::Int)\n    return Box(width)\nend"
         @test startswith(get_sample(:count_parts).text, "function count_parts(numbers::Tuple{Vararg{Int}}, parts::Tuple)\n")
@@ -120,8 +120,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test get_sample(:list_name_texts).text == "function list_name_texts(names)\n    return broadcast_to_type(String, ((part) -> String(part)), names)\nend"
         @test occursin("((item) -> (item != fixed))\n", get_sample(:drop_value).text)
         @test count("Ref{Int}(1)", get_sample(:make_two_slots).text) == 2
-        # Julia makes the list of a constant again to find the type of its values.
-        @test startswith(get_sample(:SQUARE_MOVE).text, "function SQUARE_MOVE()::BoxMove\n    temporary_1 = Int[]\n")
+        # Julia makes the list of a constant again to find the type of its values. A computation with more than one line stands in a closure.
+        @test startswith(get_sample(:SQUARE_MOVE).text, "const SQUARE_MOVE::BoxMove = compute_value() do\n    temporary_1 = Int[]\n") && endswith(get_sample(:SQUARE_MOVE).text, "\nend")
         # `missing` is a mark that only `===` and the program take.
         @test occursin("get_part_or(parts, place, Missing()) !== Missing()", get_sample(:has_part).text) && get_kinds(get_sample(:is_equal_to_missing)) == [:other_form]
         # Giulia decides about each `...` but the one on the left side.
@@ -350,8 +350,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         end
         @test occursin("invoke(name_scaled, Tuple{Shape}, box; factor = factor)", SAMPLE.definitions[last(find_indices(:name_scaled))].text)
         @test get_sample(:has_mark).text == "function has_mark(value)\n    return ismissing(something(value, Missing()))\nend"
-        @test get_sample(:CLEAR_LINE).text == raw"""const CLEAR_LINE = "\x1b[2K\"""" && startswith(get_sample(:TEXT_END).text, "function TEXT_END()::String\n")
-        @test occursin(raw"""(CLEAR_LINE, "\x7f\u0085a", "\x1b1$(name)\x07", string("a", Char(0), "b", Char(0)), TEXT_END())""", get_sample(:list_signs).text)
+        @test get_sample(:CLEAR_LINE).text == raw"""const CLEAR_LINE = "\x1b[2K\"""" && startswith(get_sample(:TEXT_END).text, "const TEXT_END::String = ")
+        @test occursin(raw"""(CLEAR_LINE, "\x7f\u0085a", "\x1b1$(name)\x07", string("a", Char(0), "b", Char(0)), TEXT_END)""", get_sample(:list_signs).text)
         @test startswith(get_sample(:count_corners).text, "function count_corners(::Box, unused::Int = 0, unused2 = \"none\")\n")
         @test get_sample(:is_other_kind).text == "function is_other_kind(kind::Symbol)\n    return !(kind in (:box, :label))\nend"
         @test occursin(r"fixed = known\n    (\w+) = \(\((\w+)\) -> \(\2 in fixed\)\)\n    return filter!\(\1, items\)", get_sample(:keep_known!).text) && occursin(r"sort!\(boxes; by = \(.*\)\)\n", get_sample(:sort_by_width!).text)
@@ -425,14 +425,14 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test get_small(:name_outcome).text == "function name_outcome(outcome)\n    return string(outcome)\nend" && isempty(get_kinds(get_small(:name_outcome)))
         @test !occursin(r"Regex|Cmd|exec|pattern|false", get_small(:measure_query).text) && occursin("text = String(query)\n    if isempty(text)\n", get_small(:measure_query).text) && isempty(get_kinds(get_small(:measure_query)))
         @test [Reason(:regular_expression, "Regex") in keys(converted.reasons) for converted in COUNTED_SAMPLE.definitions if converted.thing == (SampleProgram, :describe_query)] == [false, true]
-        # With the type in the library, a pattern is a call of the type with its text and its letters, and a constant with a pattern is a function.
+        # With the type in the library, a pattern is a call of the type with its text and its letters, and a constant with a pattern stays a constant.
         with_patterns = deepcopy(SMALL_LIBRARY); merge!(with_patterns.types, Dict("Regex" => 0, "SubstitutionString" => 1, "RegexMatch" => 1)); push!(with_patterns.names, "Regex", "SubstitutionString", "RegexMatch", "match", "drop", "ENV", "stdout")
         ConverterModule.add_library_method!(get!(ConverterModule.LibraryFunction, with_patterns.functions, "match"), "(pattern::Regex, text::AbstractString)")
         whole = convert_program(SAMPLE_RULES, with_patterns)
         patterns = Dict(converted.thing[2] => converted.text for converted in whole.definitions if converted.thing !== nothing)
         write_pattern_form(name, message) = (program = ConvertedProgram(whole.names, copy(whole.definitions), String[], nothing, whole.replacements); index = only(find_indices(name, whole)); write_other_form!(program, index, message) ? program.definitions[index].text : "")
-        @test patterns[:SIZE_PATTERN] == "function SIZE_PATTERN()::Regex\n    return Regex(\"^(\\\\d+)x(\\\\d+)([a-z]*)\\\$\", \"i\")\nend"
-        @test occursin("(SIZE_PATTERN(), text)", patterns[:read_page_size]) && occursin("return SubstitutionString(\"\\\\2 \\\\1\")\n", patterns[:make_turned_words])
+        @test patterns[:SIZE_PATTERN] == "const SIZE_PATTERN::Regex = Regex(\"^(\\\\d+)x(\\\\d+)([a-z]*)\\\$\", \"i\")"
+        @test occursin("(SIZE_PATTERN, text)", patterns[:read_page_size]) && occursin("return SubstitutionString(\"\\\\2 \\\\1\")\n", patterns[:make_turned_words])
         @test occursin("('\\x80', \"a\\xffb\")", get_sample(:list_loose_bytes).text) && isempty(get_kinds(get_sample(:list_loose_bytes)))
         @test occursin("return Regex(query)\n", patterns[:make_expression]) && occursin("    pattern::Regex\n", patterns[:WordRule])
         @test occursin(" in drop(words, 1)\n", patterns[:join_other_words]) && occursin("ENV[\"HOME\"]", patterns[:is_known_process]) && occursin("print_shape_session(stdout)", patterns[:print_shape_session])
@@ -454,18 +454,18 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         message = string("this array needs String, getindex(RegexMatch, Int) where {String} ", gives)
         @test find_message_kind(message) === :text_part && occursin("String[String(found[1]), String(found[2])]\n", write_pattern_form(:list_word_pair, message))
         @test find_message_kind(string("length needs a value of an exact type, name ", gives, "; test it with `isa` first")) === :present_value
-        # A change of a constant that is a function has no effect in Giulia.
-        @test startswith(get_sample(:SIDE_NAMES).text, "function SIDE_NAMES()::Vector{SideName}\n") && occursin("SIDE_NAMES()[place].name", get_sample(:get_side_name).text)
+        # Nothing can change the value of a constant in Giulia.
+        @test startswith(get_sample(:SIDE_NAMES).text, "const SIDE_NAMES::Vector{SideName} = SideName[") && occursin("SIDE_NAMES[place].name", get_sample(:get_side_name).text)
         @test is_accepted(get_sample(:copy_side_name!))
         @test all(name -> Reason(:changed_constant, "SIDE_NAMES") in keys(get_sample(name).reasons), (:add_side_name!, :drop_side_names!, :change_side_name!))
         # Giulia asks for an exact type of these two values, and Julia tests both of them in the same way.
-        @test occursin("\n    return (Couple(1, \"one\")::Couple{Int,String})\n", convert_definition(SAMPLE.names, get_sample(:NUMBER_COUPLE).definition, Set([:exact_value])).text)
+        @test convert_definition(SAMPLE.names, get_sample(:NUMBER_COUPLE).definition, Set([:exact_value])).text == "const NUMBER_COUPLE::Couple{Int,String} = (Couple(1, \"one\")::Couple{Int,String})"
         @test occursin("; box::Box = (find_shared_box(:shared)::Box))\n", convert_definition(SAMPLE.names, get_sample(:measure_default).definition, Set([make_default_form("box")])).text)
         program = convert_program(SAMPLE_RULES, SMALL_LIBRARY, "forms")
         find_place(name) = only(findall(converted -> converted.thing !== nothing && converted.thing[2] === name, program.definitions))
         couple, measured = find_place(:NUMBER_COUPLE), find_place(:measure_default)
-        @test write_other_form!(program, couple, "the result of NUMBER_COUPLE() is Couple{Int,String}, Couple(Int, String) gives Couple{Any,Any}") && program.definitions[couple].forms == Set([:exact_value])
-        @test !write_other_form!(program, couple, "there is no function or struct Couple") && !write_other_form!(program, find_place(:CLEAR_LINE), "the result of CLEAR_LINE() is String, the value gives Any")
+        @test write_other_form!(program, couple, "the type of the constant NUMBER_COUPLE is Couple{Int,String}, Couple(Int, String) gives Couple{Any,Any}") && program.definitions[couple].forms == Set([:exact_value])
+        @test !write_other_form!(program, couple, "there is no function or struct Couple") && !write_other_form!(program, find_place(:CLEAR_LINE), "the type of the constant CLEAR_LINE is String, the value gives Any")
         @test write_other_form!(program, measured, "the keyword box needs Box, find_shared_box(Symbol) gives Any") && occursin("(find_shared_box(:shared)::Box)", program.definitions[measured].text)
         couples = find_place(:name_couples)
         @test write_other_form!(program, couples, "the result of name_couples() is String, string(Int, Int) gives SubString{String}") && occursin("return String(string(", program.definitions[couples].text)
@@ -905,7 +905,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         heads = [Meta.parse(string(line, "\nend")).args[1] for line in eachline(IOBuffer(get_support_text(SMALL_LIBRARY))) if startswith(line, "function ")]
         strip_where(head) = head isa Expr && head.head === :where ? strip_where(head.args[1]) : head
         @test Set(string(head.args[1]) for head in map(strip_where, heads) if head.head === :call) ==
-            Set(["get", "get_list_parts", "list_tuple_places", "sum", "maximum", "multiply_or_join", "raise_or_repeat", "unsafe_convert", "returns::Returns", "WeakKeyDict{K, V}", "drop_lost_keys!", "make_named_values", "Base.getindex", "Base.setindex!"])
+            Set(["compute_value", "get", "get_list_parts", "list_tuple_places", "sum", "maximum", "multiply_or_join", "raise_or_repeat", "unsafe_convert", "returns::Returns", "WeakKeyDict{K, V}", "drop_lost_keys!", "make_named_values", "Base.getindex", "Base.setindex!"])
         # A method of a function of Julia gets a name of its own here, so that this test changes no function of Julia.
         others, methods = split(get_support_text(SMALL_LIBRARY), "# group converter/LibraryMethods.gl"); methods, rest = split(methods, "# group"; limit = 2)
         Core.eval(support, Meta.parseall(replace(string(others, "# group", rest), "function Base.in(" => "function is_in_tuple(", "function Base.getindex(" => "function get_entry(", "function Base.setindex!(" => "function set_entry!(", "function Base.:(:)(" => "function make_range(")))
@@ -1145,7 +1145,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("get(EnvDict(), name, \"none\")", get_sample(:change_variable, COUNTED_SAMPLE).text) && occursin("limit::Type = Never)", get_sample(:is_below).text)
         places = convert_definition(SAMPLE.names, get_sample(:sum_item_places).definition, Set([:tuple_places])).text
         @test occursin("for place in list_tuple_places(items)\n", places) && occursin("collect(list_tuple_places(items))", places)
-        @test get_sample(:SHOWN_MARKS).text == "function SHOWN_MARKS()::MarkFilter\n    return MarkFilter(; accepts = ((name, value) -> ((name !== :hidden) && (value !== nothing))))\nend"
+        @test get_sample(:SHOWN_MARKS).text == "const SHOWN_MARKS::MarkFilter = MarkFilter(; accepts = ((name, value) -> ((name !== :hidden) && (value !== nothing))))"
         for lists in (([1], [2]), (Pair{Symbol, Any}[:a => 1], [:b => 2]), ([:b => 2], Pair{Symbol, Any}[:a => 1]), (Pair{Symbol, Any}[:a => 1], Pair{Symbol, Any}[]), (Any[1], ["a"]))
             joined, expected = call(:join_two_lists, map(copy, lists)...), vcat(lists...)
             @test joined == expected && typeof(joined) === typeof(expected) && all(((one, other),) -> typeof(one) === typeof(other), zip(joined, expected))

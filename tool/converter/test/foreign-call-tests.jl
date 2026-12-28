@@ -33,7 +33,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             function find_absolute(number::T) where {T}
                 return Int(ccall((:abs, LIBRARY_libc_so_6), Int32, (Int32,), Int32(number)))
             end"""
-        @test startswith(find_foreign(:HALF_COUNT).text, "function HALF_COUNT()::UInt8\n")
+        @test startswith(find_foreign(:HALF_COUNT).text, "const HALF_COUNT::UInt8 = ")
         # A result without a value is a statement, and an array stands for its own address.
         @test occursin("\n    ccall((:srand, LIBRARY_libc_so_6), Cvoid, (UInt32,), UInt32(seed))\n", find_foreign(:draw_number).text)
         @test occursin("(Ptr{UInt8}, Int32, UInt64), bytes, Int32(value), UInt64((count - 1)))", find_foreign(:fill_bytes).text)
@@ -82,8 +82,8 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     end
 
     @testset "constants with a table that never changes" begin
-        @test startswith(find_foreign(:CORNER_COUNTS).text, "function CORNER_COUNTS()::") && occursin("get(CORNER_COUNTS(), name, 0)", find_foreign(:get_corner_count).text)
-        @test occursin("for (index, side) in enumerate(SIDE_LENGTHS())\n", find_foreign(:add_side_places).text)
+        @test startswith(find_foreign(:CORNER_COUNTS).text, "const CORNER_COUNTS::") && occursin("get(CORNER_COUNTS, name, 0)", find_foreign(:get_corner_count).text)
+        @test occursin("for (index, side) in enumerate(SIDE_LENGTHS)\n", find_foreign(:add_side_places).text)
         same(value, other) = has_same_content(value, other)
         @test same(Dict(:a => [1, "b"]), Dict(:a => [1, "b"])) && !same(Dict(:a => [1]), Dict(:a => [2])) && !same([1], [1.0]) && same((1, [2]), (1, [2])) && !same(Ref(1), Ref(1))
         # Two closures are the same when they have the same code and the same captured values.
@@ -91,7 +91,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         make_copy(limit) = size -> size < limit
         make_other(limit) = size -> size > limit
         @test same(make_test(3), make_copy(3)) && !same(make_test(3), make_copy(4)) && !same(make_test(3), make_other(3)) && !same(length, size)
-        @test startswith(find_foreign(:SIZE_RULES).text, "function SIZE_RULES()::") && occursin("for rule in SIZE_RULES()\n", find_foreign(:describe_size).text)
+        @test startswith(find_foreign(:SIZE_RULES).text, "const SIZE_RULES::") && occursin("for rule in SIZE_RULES\n", find_foreign(:describe_size).text)
     end
 
     @testset "constants that the start computes" begin
@@ -123,7 +123,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         texts = write_stored_values(FOREIGN_CALLS)
         @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(vcat([:SIDE_LENGTHS, :LEVEL_MARKS, :CORNER_NAMES, :CORNER_LABELS, :CORNER_KEYS], isempty(ARGS) ? Symbol[] : [:CORNER_COUNTS]))
         text = only(stored.text for stored in values(texts) if stored.thing[2] === :LEVEL_MARKS)
-        @test occursin("LevelMark(0.14285714285714285, \"low\", (1, :level), nothing)", text) && !occursin("read_levels", text) && startswith(text, "function LEVEL_MARKS()::")
+        @test occursin("LevelMark(0.14285714285714285, \"low\", (1, :level), nothing)", text) && !occursin("read_levels", text) && startswith(text, "const LEVEL_MARKS::")
         # The report names the constant with the definitions that Giulia does not take.
         answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
         place = findfirst(converted -> converted.thing !== nothing && converted.thing[2] === :LEVEL_MARKS, FOREIGN_CALLS.definitions)

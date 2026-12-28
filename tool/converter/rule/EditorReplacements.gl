@@ -129,7 +129,7 @@ function _convert_losslessly(declared_type, value)::Any
         return value
     end
     if value isa Union{Nothing,Symbol,String}
-        return _NOT_CONVERTED()
+        return _NOT_CONVERTED
     end
     if !(value isa Number)
         error("_convert_losslessly: this value has no conversion in Giulia yet")
@@ -150,7 +150,7 @@ function _convert_losslessly(declared_type, value)::Any
     if converted !== nothing && isequal(converted, value)
         return converted
     end
-    return _NOT_CONVERTED()
+    return _NOT_CONVERTED
 end
 
 # replaces ProjecturedKernel.DocumentModule._record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, name, declared_type, value) hash ed4d981c35a5cf9a

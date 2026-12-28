@@ -673,10 +673,10 @@ end
 keep_last_slots(program::ConvertedProgram, indices) = sort!(collect(values(make_slot_table(program, sort(indices)))))
 
 function compute_slot(converted::ConvertedDefinition)
-    # A constant with a computed value is a function too.
+    # A constant of `start_constants` is a function too.
     (converted.definition.kind === :method || startswith(converted.text, "function ")) && return compute_method_slot(find_method_head(converted.text))
     head = first(eachsplit(converted.text, '\n'))
-    return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const) " => ""), r"[ {]")))
+    return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const) " => ""), r"[ {:]")))
 end
 
 "The positional arguments at the start of `text`, which begins behind the `(` of a signature."

@@ -121,9 +121,9 @@ What the converter must know about one program.
 - `name_constructor`: the function that makes a value of a struct from a list and a dictionary with names, or `nothing`.
 - `method_questions`: the questions whether a function of Julia has a method for some values.
 - `fixed_types`: the types whose values never change, and whose constructors change nothing else. A constant
-  with such a value becomes a function, as in [`ComputedConstant.jl`](ComputedConstant.jl).
-- `start_constants`: the constants with a computed value that a program computes one time at its start, each made by
-  `make_start_constant`, as in [`StartConstant.jl`](StartConstant.jl).
+  with such a value stays a constant, as in [`ComputedConstant.jl`](ComputedConstant.jl).
+- `start_constants`: the constants whose list or table the program changes, or that hold a cell, each made by
+  `make_start_constant`. Each test and each start of a program has a new value, as in [`StartConstant.jl`](StartConstant.jl).
 - `macro_questions`: the functions of the program that a macro asks while it expands, and that get methods
   while the program loads. A macro in a file before such a method does not know its answer.
 - `build_macros`: the macros of the program whose code only the build of the packages runs. The program in Giulia has

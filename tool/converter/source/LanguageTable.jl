@@ -230,6 +230,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"needs a value of an exact type" => :open_operation,
     r"^a part with the type .* in the type of a tuple with names is not in the language yet; write `Any`" => :named_tuple_part,
     r"^the result of " => :open_result,
+    r"^the type of the constant " => :open_result,
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
     r"^an array takes the type of its values, " => :open_list,
     r"calls itself (and|through) " => :result_type,
