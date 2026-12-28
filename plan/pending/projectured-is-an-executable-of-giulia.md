@@ -144,8 +144,8 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   | 23 | the names of the fields of a type in a variable that leaves a type parameter open, 18 of them in research | Giulia, a known gap |
   | 17 | the time limit of 1 second | not decided |
   | 10 | an index on the pair that `only` gives, in the tests of the themes | converter |
-  | 9 | the checks of the Julia domain that read a text without the parser | goes with the first row |
-  | 43 | 34 other causes, each with one to three test sets | one after the other |
+  | 9 | checks of the Julia domain that give a wrong value. The missing parser is probably the cause | look at them after the first row |
+  | 43 | 33 other causes, each with one to three test sets | one after the other |
 
   One more fault of Giulia: it writes the type `Val{Symbol("test-book")}` into the file `numbers` of a saved program, and it does not read it again. The run renamed the symbol in the saved folder. This is fault 268.
 
