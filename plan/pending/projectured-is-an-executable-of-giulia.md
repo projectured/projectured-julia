@@ -126,6 +126,19 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
 
   **One program has the tests of all the formats** (`FormatTestRules.jl`, a decision of the assistant). A program for each package needs about 55 minutes for each run, and most of this time goes into the kernel and the platform, which each of them has. The tests of the SDL backend get their own run, because they call the library.
 
+- [ ] **Step 7: the source of the editor has its own text again.** The branch changes 24 source files for gaps of Giulia, and some of these gaps are closed now. The session "Giulia converter" tested the first form of each file in a small program on 2026-12-28, with the converter f458ba081 and Giulia 046972585. A change whose gap is closed goes back.
+  *Done when* the branch changes no source file for a gap of Giulia, or the table names the gap that is still open.
+
+  | Files | Gap | Next |
+  |---|---|---|
+  | SdlBackend, DashboardToWidget, LayoutToGraphics, TextBlockToScrollLayout, TextGutterToGraphics, WidgetToGraphics, XmlToSyntax, Chaining, PartPicture, WindowPlacement, FileCut, ObjectToSyntax, PrimitiveToSyntax, PrimitiveToText | closed | take back the text of the editor, with the next conversion |
+  | AboutPageToSyntax, HelpDocument, HelpEntryToWidget, HelpGroupToWidget | `VERSION` and `fullname(parentmodule(T))` | a replacement for the complete method |
+  | DocumentTreeToWidgetTree | a pair in a list of values with an open tuple | a branch of Giulia has it |
+  | AppearanceToWidget, AppearancePartToWidget | functions with keywords in a tuple with names | a branch of Giulia, and a form of the converter |
+  | ExplorerRowMenu | `push!(items, separator, commands...)` | a form of the converter |
+  | FileSystemToWidget | a type as the default value of a keyword that the program calls | Giulia |
+  | TooltipNoteToLayout | a method for a tuple beside a method for a pair | Giulia |
+
 **Beside these steps** go two works of the plan of the move, and they do not wait for this plan: the next fixed commit of Giulia with a new count for each package of the binary, and the tests of the platform and of the domains.
 The methods that a start reaches come first in both.
 
