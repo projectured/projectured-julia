@@ -3046,9 +3046,20 @@ the compiler can choose between the forms. `test_widget_toolbar` waits for it.
 
 In the trial, the set of the arrowhead passes with these forms.
 
-- [ ] The sets `test_widget_tab_strip` and `test_appearance_tab` run in Giulia.
-- [ ] `test_widget_text_fit` waits for a repair of the server: a closure `(::Any) -> …` with two statements in a call with one line for each argument does
-  not read back.
+- [x] `test_widget_tab_strip` and `test_task_pages` run in Giulia and pass.
+- [x] `test_widget_text_fit` passes with the repair of fault 278: a closure `(::Any) -> …` with two statements in a call with one line for each argument
+  did not read back.
+- [x] **A loop over the names of a value that can be a tuple**, `for name in fieldnames(typeof(value))`, gets a variable for the names (7bd3f94b4). Giulia gives
+  the numbers 1 and 2 as the names of a tuple, so the type of the names is open. All 78 sample sets of the converter pass with this form.
+
+**The joined commit of the third land, 2026-12-28** (Giulia d4e2b01fb with `fields-of-closures` and the limit of 40 s). The whole program loads with 0 errors in
+348 s. 21 sets ran there again, and 18 pass. The three sets of fault 275 end with the right `TypeError` in place of the signal 11 with the old text of the
+editor, and they pass with the new text. Both sets of the assistant that waited 30 s, `test_assistant_wake_…`, pass with the newer text of the program.
+
+- [ ] Two sets of the navigator wait for `nameof(typeof(f))` of a closure.
+- [ ] `test_appearance_tab` stops at a call of a type that only the run knows.
+- [ ] `test_undo_buffer_the_natural_renderer…` stops in the test itself: `_has_iomap` walks into a list as if it were a struct, and asks for the fields of
+  `Vector{Symbol}`.
 
 ### Four small forms on the branch `converter-small-forms`
 
