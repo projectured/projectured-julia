@@ -2901,10 +2901,16 @@ Giulia: `two-types-and-ranges` 849c105d8, `fields-of-open-types` 2d97bf05d and `
 - **The branches of Giulia repaired most of their sets.** 33 of the 49 sets with a tuple in an open place pass now, and 13 stop later at `fieldnames` of a
   tuple. In Julia, the names are the numbers 1 and 2, and `getfield` takes them. Of the 34 sets with the fields of a type with an open parameter, 26 pass.
   All 12 sets with an array of values with different types pass.
-- **Two sets passed before and fail now.** `test_arrangement_filter_language` needs the replacement of `_get_comparison`: `Fix1` and `Fix2` have the type `Fix`
-  in Julia, which the converter does not know. With the replacement, this set and two more pass, each run alone. The other set is
-  `test_task_work_item_a_task_alone…`. It is not stable: it passed in 2 of 3 runs alone. In a failed run, a stop of `sleep 30` has no effect for 20 s. A small
-  program that sends the signal 2 right after the start of 60 programs lost none of them, so the cause is open.
+- **Two sets passed before and fail now.** `test_arrangement_filter_language` needed the replacement of `_get_comparison`: `Base.Fix2` is `Fix{2}` in
+  Julia, which the converter did not know. The converter now writes `Fix1` and `Fix2` for these types when the library of Giulia has them. `Fix1` is in the
+  library of `two-types-and-ranges` and not in 41dedcc6d, so the replacement goes away when the fixed commit has it.
+- **The other set is not stable because of the shell of the system, and not because of Giulia.** `test_task_work_item_a_task_alone…` starts
+  `sh -c "sleep 30"` and stops it at once. `dash` holds the signal 2 back while it starts a program. If the signal comes in this time, about 0.2 to 0.5 ms
+  after the start, `sleep` does not get it, and `dash` waits for the end of `sleep`. A Python program without Giulia shows the same: 22 of 500 shells lived
+  on after a signal 0.3 ms after the start. A second signal ended all 22. With `exec sleep 30`, 0 of 960 lived on. So the test needs `exec sleep 30`, as two
+  tests of `AgentTerminalTest.jl` have it. This is a change of a test of the editor, so the user decides it.
+- **12 of the 13 sets with `fieldnames` of a tuple stop in `_walk_document!`,** at the loop over `walk.order(obj, fieldnames(typeof(obj)))`. The other one is
+  `test_undo_buffer_the_natural_renderer…`. It stops at a loop directly over `fieldnames(typeof(iomap))` in `_has_iomap` of `UndoBufferTest.jl`.
 - **18 sets need more than 1 s**, and 15 of them pass. Three need more than 1 s of processor time: `test_task_group_table` (3.8 s, 12.1 s with its waits),
   `test_widget_table_cell_order` (3.8 s) and `test_letter_match` (2.1 s). The others wait for a program or for a change of a file. All sets
   together need 44 s of processor time.
