@@ -1,6 +1,6 @@
 # ProjecturEd is an executable of Giulia
 
-> **Status (2026-12-27): the owner agreed to this way. Step 1 is done. Step 2 needs only its last proof, a complete trial without a correction by hand. Step 3 runs: six text formats are equal. A window for a quick test of the owner comes before step 4.** The words of the owner on 2026-12-27:
+> **Status (2026-12-28): the owner agreed to this way. Steps 1 and 2 are done. Step 3 has the files of all formats, and only the graph differs. The fifth test folder is with the owner.** The words of the owner on 2026-12-27:
 >
 > - at 01:31: "Don't develop the json editor any further. Our goal from now on is the projectured binary executable porting."
 > - at 01:48: "yes to both", for this way with the lists that the converter writes, and for the start on a branch without a land
@@ -85,7 +85,7 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
 - [x] **Step 1: the measure, only in Julia.** Done on 2026-12-27; [section 9](#9-the-facts-of-step-1) has the facts. One run of `run_application` with one JSON file, the SDL window with its driver `dummy`, no assistant, no MCP and no settings file. A second run uses the gestures of `run_window_workload`.
   *Done when* this plan has: the number of the methods for each package, each place that needs a list of section 3, each constant that the start computes, and each program of the system that the start calls.
   *Stop:* the new constants go to the owner in one list, before step 2 uses them.
-- [ ] **Step 2: the window without a screen.** The converter writes the lists of decision 2. The application starts in Giulia with `WorkloadBackend`, which has no screen, and runs the gestures of `run_window_workload`.
+- [x] **Step 2: the window without a screen.** Done on 2026-12-28 with the sixth complete trial. The converter writes the lists of decision 2. The application starts in Giulia with `WorkloadBackend`, which has no screen, and runs the gestures of `run_window_workload`.
   The work has this order, a decision of the assistant: the window opens and closes; then the gestures come one after the other, because all of them together are near the limit of 4 GB.
   *Done when* the pictures and the documents after each gesture are equal in both languages.
   *Stop:* when the build needs more than the 4 GB of one question also with the list of methods.
@@ -622,6 +622,26 @@ The message is "a method of Box{T} in a call that selects its method in the run 
 **A quick way for corrections.** A program in an open store takes a changed method in 5 to 20 s, with the tests that reach it. So the assistant looks for the cause with small tests there, and writes the replacement into the rules after its test passes.
 
 **The menu File behaves as in Julia.** The first click after the start only marks "File", the second one opens the menu, and the menu closes when the pointer goes from its first to its second row. The same steps in the window of Julia give the same pictures. The older picture `tools-1-menu-file.png` of the third trial shows an open menu because its steps clicked "File" two times. The display of the tests has no window manager, so this says nothing about a real desktop. Because of this too, the driver of the steps gives the keyboard focus back to the top window after a popup closed.
+
+### The complete trial without a correction by hand, and the fifth folder
+
+The sixth complete trial (2026-12-28, 01:12 to 02:18) took the rules of the commit c45f82bd2 and the language ed57a2ff6. **Nothing was corrected by hand, and the program went into its store with no error.** This is the last proof of step 2.
+
+| | Fifth trial | This trial |
+|---|---|---|
+| Definitions in the program | 31,246 | 31,209 |
+| Methods that only stop | 113 | 97: 87 by the converter, 10 by Giulia |
+| Conversion and answers | 110 min | 60 min |
+| Load into the store | 11 min 43 s | 6 min 30 s |
+| Largest memory | 16 GB | 15.9 GB with file pages |
+
+- **The repairs of the library for faults 260 and 257 came on top as a normal edit:** 40 definitions in 3 min 14 s with the 2 tests of the program (02:20). A change of three functions took 6 s (02:23).
+- **The build for a person took 77 s** (132,658 functions, 80,203,233 bytes), and the build of the program for the window cases then took 24 s, because only 252 functions were new.
+- **76 of the 79 window cases are right,** in a run of 2 minutes. A case takes 0.3 s for the start and 2 to 9 s for its steps. The three others are in `BROKEN_CASES` of the script: two need a matrix, and in the third the boxes of a graph move by 6 pixels at a save in Julia and stay in Giulia.
+- **36 more kinds of a new tab** opened with no end of the program. Two faults come: the matrix again, and `WidgetAccordionStyle has no field tooltip` for the kind of the widget styles. Julia was not asked about the second one.
+- **The window check of the fifth folder** `/var/tmp/projectured-trial-5` had six starts in a display without a screen, and all ended with code 0: a save of reStructuredText, the 11 pages of the Explorer with an empty list of faults, a graph, a book, the menu File, and a save of Markdown. The window comes after 0.32 to 0.55 s.
+- **A Julia source file stops the start** with "no file format of the session has the extension ".jl"". The editor in Julia has this format.
+- The steps of the click cases stood in constant lists first, and such a constant has no text in the program. They stand in functions now.
 
 ### One command for the folder
 
