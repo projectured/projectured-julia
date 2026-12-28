@@ -91,8 +91,8 @@ function add_support_files!(library::GiuliaLibrary, folder::String)
             if head[2] in old_names
                 types = head[1] == "function" ? read_argument_types(head[3]) : nothing
                 if types === nothing || any(old -> takes_types(old, types), get(old_arguments, head[2], ()))
-                    # A function of Julia has one meaning. A helper with a name of its own can have another one in the library.
-                    head[1] == "function" && !isdefined(Base, Symbol(head[2])) &&
+                    # A function of Julia has one meaning, also one of `Libc`. A helper with a name of its own can have another one in the library.
+                    head[1] == "function" && !any(owner -> isdefined(owner, Symbol(head[2])), (Base, Libc)) &&
                         error("the library of Giulia has a function ", head[2], " of its own; the support function in ", basename(file), " needs another name")
                     continue
                 end

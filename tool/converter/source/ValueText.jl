@@ -479,8 +479,8 @@ function write_index!(c::Conversion, x::Expr)
             item === target ? write_value!(c, item) : write_one_index!(c, item)
         end
     end
-    # The lines and a closure stand outside of the index, where `end` means nothing. Giulia has no `begin` in an index.
-    if !isempty(lines) && any(index -> has_own_place(index, (:end,)), indices) || any(index -> has_own_place(index, (:begin,)) || has_closure_with_place(index), indices)
+    # The lines and a closure stand outside of the index, where `end` means nothing, and a list has its own brackets. Giulia has no `begin` in an index.
+    if !isempty(lines) && any(index -> has_own_place(index, (:end,)), indices) || any(index -> has_own_place(index, (:begin,)) || hides_place(index), indices)
         return write_value!(c, name_index_places!(c, target, indices))
     end
     append!(c.lines, lines)
@@ -491,9 +491,9 @@ end
 has_own_place(x, words) = x isa Symbol ? x in words : x isa Expr && !(x.head in (:quote, :inert)) &&
     any(part -> has_own_place(part, words), x.head === :ref ? x.args[1:1] : x.args)
 
-"Whether a closure in the index `x` has the `end` or the `begin` of this index."
-has_closure_with_place(x) = x isa Expr && !(x.head in (:quote, :inert)) &&
-    (is_closure(x) || is_comprehension(x) ? has_own_place(x, (:end, :begin)) : any(has_closure_with_place, x.head === :ref ? x.args[1:1] : x.args))
+"Whether a closure or a list in the index `x` has the `end` or the `begin` of this index. In Giulia, the nearest brackets give `end` its value."
+hides_place(x) = x isa Expr && !(x.head in (:quote, :inert)) &&
+    (is_closure(x) || is_comprehension(x) || x.head in (:vect, :vcat, :hcat) ? has_own_place(x, (:end, :begin)) : any(hides_place, x.head === :ref ? x.args[1:1] : x.args))
 
 "The index expression with calls of `lastindex` and `firstindex` in the place of `end` and `begin`. The value in front of the index runs one time."
 function name_index_places!(c::Conversion, target, indices)
@@ -1564,9 +1564,11 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         counts = foldl((left, right) -> Expr(:support, "add_counts", left, right), [Expr(:call, GlobalRef(Base, :write), output, part) for part in arguments[2:end]])
         return write_value!(c, output === arguments[1] ? counts : Expr(:let, Expr(:(=), output, Expr(:support, "take_output", arguments[1])), Expr(:block, counts)))
     end
-    # Giulia has no `write` of a character, and only the run can know that a variable has one.
-    value === write && !has_splat && length(arguments) == 2 && has_support(c, "write_open_value") &&
-        (:open_output in c.forms || arguments[2] isa Symbol && haskey(c.locals, arguments[2])) && return write_value!(c, Expr(:support, "write_open_value", arguments...))
+    # Giulia has no `write` of a character into each output, and only the run can know that a value is one.
+    if value === write && !has_splat && length(arguments) == 2 && has_support(c, "write_open_value")
+        arguments[2] isa Char && return write_value!(c, Expr(:call, GlobalRef(Base, :write), arguments[1], string(arguments[2])))
+        arguments[2] isa String || get_head(arguments[2]) === :string || return write_value!(c, Expr(:support, "write_open_value", arguments...))
+    end
     value in (repr, sprint) && (arguments = map(write_output_context, arguments))
     if value in (===, !==, ==, !=) && length(arguments) == 2 && all(part -> is_typename_call(c, part), arguments)
         left, right = map(part -> write_plain_type!(c, part.args[2]), arguments)

@@ -752,6 +752,11 @@ function test_forms()
     @testset "a check with an option" begin
         @test 1.0 ≈ 1.05 atol = 0.1
     end
+    @testset "a check that runs each part before the first comparison" begin
+        sizes = [1]
+        @test sizes == [1, 2] == push!(sizes, 2)
+        @test 0 < length(sizes) <= 2
+    end
     @testset "the time of some code" begin
         seconds = @elapsed name = SampleProgram.find_long_name(["near", "far away"], 5)
         @test name == "far away" && 0.0 <= seconds < 60.0

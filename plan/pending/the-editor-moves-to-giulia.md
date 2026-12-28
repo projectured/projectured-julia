@@ -2794,6 +2794,18 @@ as a sample with 4 tests showed. So the converter has no form for them.
 | `fetch` for a value with an open type | background work |
 | a test that only calls another test function | part click |
 | the library: `setdiff`, `intersect`, `count` of a text, `Set` of a tuple or a range, `readline`, `chmod`, `isapprox` of lists, `pair[1]`, a list of texts of two types | about 15 test sets that did not run |
+| `wait` of a program whose type only the run knows | about 60 test sets that ended by their time limit |
+| `@test a == b == f()` runs each part before the first comparison. The text stopped at the first comparison that is `false`, which was a wrong result. | tree of documents |
+
+**Why 66 test sets of the fifth run ended by their time limit.** About 60 had one cause: `wait` of a process had no form. The error ended only the
+task in the background, and the test waited for its result to the limit. In the kept program of the fifth run, 5 of 15 of these test sets pass with the
+form, and the others stop later at another cause of this list. Six are slow in Giulia: they need more than the 1 s of a test.
+`test_letter_match` compares 100,000 texts. `test_drag_tracking`, `test_pane_rename`, `test_roster_table`, `test_widget_table_cell_order` and a zoom
+tab of an image draw many frames.
+
+**Why a constant with a computed value must be a constant in Giulia.** The converter wrote about 330 constants of the platform program as functions,
+because Giulia had no form for a value that the start computes. Each use made the value again. This was 37 % of the time of a draw, and
+`palette === RADIX_PALETTE` was `false`. Giulia 41dedcc6d has the form `const NAME::Type = value`, and the branch `converter-constants` uses it.
 
 **One stop text has two cases.** The text is "a type parameter as a type, when its value is a tuple in the place of an open type". When the type
 parameter has the value `NamedTuple`, Giulia 046972585 passes it. This is the case of at least 208 of the 213 test sets of the third run. When a
