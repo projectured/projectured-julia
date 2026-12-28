@@ -653,6 +653,8 @@ function test_forms()
         @test SampleProgram.count_set_fields(Label(1, "a"), Any[:size, :text, :other]) == 2
         @test SampleProgram.fetch_work(SampleProgram.LateWork(nothing)) === nothing && SampleProgram.fetch_work(SampleProgram.LateWork(@async 5)) == 5
         @test SampleProgram.finish_work(SampleProgram.LateWork(@async 5))
+        counted = SampleProgram.CountedWork(Int[])
+        @test SampleProgram.finish_any_work(counted) && counted.waits == [1] && SampleProgram.finish_any_work(@async 5)
         @test SampleProgram.list_content_fields(SampleProgram.LateWork) == [:task] && SampleProgram.get_field_kind(SampleProgram.WorkState, :count) === Int
         @test SampleProgram.get_field_kind(nothing, :count) === Any && SampleProgram.has_content_field(SampleProgram.WorkState, :count) && !SampleProgram.has_content_field(SampleProgram.WorkState, :size)
         @test SampleProgram.list_mixed_literals() == (["cut it", nothing, "sort"], Any[1, "a"], [:a, nothing])
@@ -744,6 +746,9 @@ function test_forms()
         @test SampleProgram.change_state!(line, 2) == 0 && SampleProgram.change_state!(line, 3) == 2
         @test line.state[] == 5
     end
+    @testset "a check with an option" begin
+        @test 1.0 ≈ 1.05 atol = 0.1
+    end
     @testset "the time of some code" begin
         seconds = @elapsed name = SampleProgram.find_long_name(["near", "far away"], 5)
         @test name == "far away" && 0.0 <= seconds < 60.0
@@ -798,6 +803,7 @@ function test_forms()
         @test SampleProgram.replace_first_path!(names, paths, Any[(:a, [3]), (:b, [1, 2])]) == 3 && names == Any[:b] && paths == [[1, 2]]
         @test SampleProgram.make_width_row([3, 4], true).widths == [3, 4] && SampleProgram.make_width_row([3, 4], false).count == 0
         @test SampleProgram.find_open_places([2, 0]) == Any[(2, 3), nothing]
+        @test SampleProgram.list_grid_places(3) == [(2, 1), (3, 1), (3, 2)]
         @test SampleProgram.count_known_places(["a", "b"], [2.0], Any[nothing, (1.0, 2.0)]) == 1 && SampleProgram.count_known_places(["a"], [2.0], Any[nothing]) == 0
     end
     @testset "the lines of a file" begin

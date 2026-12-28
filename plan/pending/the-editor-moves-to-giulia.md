@@ -2591,15 +2591,26 @@ The trial in the real program found two faults in these forms, and both are repa
 - **A value that can be `nothing`** opens only for the field whose type is in the message. The converter compares the text of the type. Before the
   repair, a type that the converter did not know became `Any`, and another argument was opened.
 
-Two more faults came from the trial and from the fourth run of the platform tests, and both are repaired:
+Three more faults came from the trial and from the fourth run of the platform tests, and all three are repaired:
 
 - **The type of an empty list.** A list with two `for`, whose rule reads variables with an open type, had an unknown type, so an empty list stopped
   the program. Each graph without a saved place stopped for this reason. Julia knows the type, but the converter counted the inner rule twice. It now
   compares the closures of the rules by name, so an empty list keeps the type that Julia gives it.
 - **The declaration `outside_effect`** stood behind the first value of an early variable, and Giulia takes it only at the start of the body. This left
   out 5 test sets of the platform.
+- **The wait for a program.** The support function `wait_for_open_value` took no program and no type of the editor with its own `wait`, such as
+  `LocalProcess`. The task that waits for the end of a program stopped with an error, so nobody heard of the end, and a group of tasks waited for
+  ever. This is the cause of most of the 46 test sets that end by time. The function takes a program now, and the converter writes a test of the
+  type before it for each type of the editor with its own `wait`.
 
 The hash of a definition with a literal command changed with the form for commands, so two replacements of SDL have a new hash.
+
+Two forms are new after the fourth run: a list over two sources with a condition (2 test sets), and a check with an option, `@test a ≈ b rtol = 1e-3`
+(1 test set).
+
+`test_object_to_widget` waits for a repair of the test. The test and the example `ObjectToWidgetProjectionExample.jl` call `is_form_record`, and
+neither of them imports it. Julia does not reach the call, so the test passes there. The repair is one name in two `using` lines, and it changes a
+file of the editor, so the user decides.
 
 The converter still refuses the test sets with `@test_logs`, `@allocated`, `@eval`, a matrix, and a closure with keywords
 that the program gives to another function.
@@ -2633,6 +2644,31 @@ Giulia. Giulia has `stderr` now, so the reason in the converter guide is no long
 
 The user decides whether the first part belongs to the library of Giulia or to the support functions of the converter. The store of the global logger is
 a value that the program changes, so it needs a start constant, and a new start constant also needs the word of the user.
+
+**The platform tests that check something that Giulia does not have (the user decides).** Until then, each of them counts as not passed. A program of
+Giulia does not get new methods while it runs, and it has no `eval`. It also has no `macroexpand`: Julia expands the macros before the conversion.
+
+| Test set (under `test/platform/`) | What has no meaning | The rest of the test set |
+|---|---|---|
+| `test_assistant_api`: a loaded package offers names to the assistant | a package that loads later adds a method | none |
+| `test_assistant_api`: a loaded package tells the model about its names | a package that loads later adds a method | none |
+| `test_file_format`: an extension that two formats declare is an error that names both | the second format gets its method during the test | the error can have a check with a method in the test file |
+| `test_file_format`: a format of a later world stops no search of an older world | a world of methods | none |
+| `test_widget_action`: a callback newer than the loop that presses it still runs | a function that is newer than the loop | none |
+| `test_insertion_choices`: a field keeps the kinds that it offers until the loaded code changes | one check of four steps: a new method ends the kept list | normal checks |
+| `test_pred_file`: one read lists the loaded modules once, and finds a type that the read loads | a type that is newer than the read, two checks | normal checks |
+| `test_clipboard`, the check of the code that a copy gives | the code of the clipboard runs with `eval`, one check | normal checks |
+| `test_settings`: a declaration that breaks a rule is an error that names it | the error of the macro `@settings` | none |
+| `test_content_view_declaration`: a declaration that names a field of the content again is an error | the error of the macro `@content_view` | none |
+| `test_theme`: a string before a field is its docstring | the error of the macro `@theme`, the last check | normal checks |
+
+So 6 test sets have no meaning as a whole, and 5 have some checks with no meaning. The proposal: the 6 are out of the goal, and the 5 run without
+these checks. Two more test sets add a method with `@eval`, but only as a tool: `test_marker_language` (nested calls) and `test_widget_icon`. A
+replacement gives them the same method as a part of the program, so all of their checks stay.
+
+**A count of memory is a gap of the language, and not a test with no meaning.** 11 test sets read `@allocated` or `Base.gc_live_bytes`: the fonts (3),
+the walk and the reflection of a document (2), the sync of a large collection, the folding, the text on the screen, and the explorer (3). A program
+of Giulia also uses memory, so these checks have a meaning when Giulia can count it.
 
 **What waits for the library or the language of Giulia**, by the first message of each method. The coordinator brings this list to the user:
 

@@ -573,6 +573,20 @@ function find_made_struct(c::Conversion, x::Expr)
     return plain isa DataType && isstructtype(plain) && is_own_module(c.names.rules, plain.name.module) ? plain.name.wrapper : nothing
 end
 
+"""
+`wait(value)` for a value with an open type. A test of the type selects each method of the program, and the support function takes the types of
+the library.
+"""
+function write_open_wait!(c::Conversion, x)
+    types = find_own_method_types(c.names, wait)
+    isempty(types) && return write_value!(c, Expr(:support, "wait_for_open_value", x))
+    kept = make_variable!(c)
+    write_line!(c, string(c.locals[kept], " = ", write_value!(c, x)))
+    waits = foldr((type, rest) -> Expr(:if, Expr(:call, GlobalRef(Core, :isa), kept, type), Expr(:call, GlobalRef(Base, :wait), Expr(:(::), kept, type)), rest), types;
+        init = Expr(:support, "wait_for_open_value", kept))
+    return write_value!(c, waits)
+end
+
 "Whether Giulia has a text for the type."
 has_type_text(c::Conversion, type) = (trial = Conversion(c.names, c.owner); merge!(trial.type_variables, c.type_variables); write_type_value!(trial, type); isempty(trial.reasons))
 
@@ -772,17 +786,22 @@ end
 "The generator with the value, inside those of `value for a in x for b in y`."
 get_inner_generator(x) = get_head(x) === :flatten || get_head(x.args[1]) === :generator ? get_inner_generator(x.args[1]) : x
 
-"The loop that runs the code `use(value)` for each value of a generator, or `nothing` for `value for a in x, b in y`, which gives a matrix."
+"""
+The loop that runs the code `use(value)` for each value of a generator, or `nothing` for `value for a in x, b in y`, which gives a matrix. With a
+condition, Julia gives a plain list of these values, and the first variable changes fastest. So its loop is the inner one. It reads its list again for
+each value of the other variable, so the list must be a variable or a range that changes nothing.
+"""
 function write_generator_loop(use::Function, generator)
     get_head(generator) === :flatten && return write_generator_loop(use, generator.args[1])
     value, parts = generator.args[1], generator.args[2:end]
     has_condition = get_head(parts[1]) === :filter
     has_condition && (value_condition = parts[1].args[1]; parts = parts[1].args[2:end])
-    length(parts) == 1 || return nothing
+    is_read_again(part) = part.args[2] isa Symbol || get_head(part.args[2]) === :call && part.args[2].args[1] === :(:) && !any(name -> endswith(string(name), "!"), find_names(part.args[2]))
+    length(parts) == 1 || has_condition && all(is_read_again, parts[1:end-1]) || return nothing
     body = get_head(value) in (:generator, :flatten) ? write_generator_loop(use, value) : use(value)
     body === nothing && return nothing
     has_condition && (body = Expr(:if, value_condition, Expr(:block, body)))
-    return Expr(:for, parts[1], Expr(:block, body))
+    return foldl((inner, part) -> Expr(:for, part, Expr(:block, inner)), parts; init = body)
 end
 
 function write_missing_comprehension!(c::Conversion, x::Expr)
@@ -1465,8 +1484,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:support, "fetch_value", arguments[1]))
     elseif !has_splat && !isempty(arguments) && get_head(arguments[1]) !== :(::) && (type = find_present_type(c, value, thing[2])) !== nothing
         return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), Expr(:(::), arguments[1], type), arguments[2:end]...))
-    elseif value === wait && length(arguments) == 1 && !has_splat && :open_wait in c.forms && has_support(c, "wait_for_open_value")
-        return write_value!(c, Expr(:support, "wait_for_open_value", arguments[1]))
+    elseif value === wait && length(arguments) == 1 && !has_splat && get_head(arguments[1]) !== :(::) && :open_wait in c.forms && has_support(c, "wait_for_open_value")
+        return write_open_wait!(c, arguments[1])
     elseif value === nameof && :open_name in c.forms && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
         return write_value!(c, Expr(:support, "get_name_of", arguments[1]))
     elseif value === string && has_splat && :counted_call in c.forms && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)

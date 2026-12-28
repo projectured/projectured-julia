@@ -142,9 +142,21 @@ function write_broken_check!(c::Conversion, x::Expr)
     return nothing
 end
 
+"""
+The code of a check with its options as keywords of the call, as in `@test a ≈ b atol = 0.1`. Julia gives them to the call too. `nothing` stands for
+options without a call.
+"""
+function add_check_options(x::Expr)
+    code, options = x.args[2], x.args[3:end]
+    isempty(options) && return code
+    get_head(code) === :call && all(option -> get_head(option) === :(=), options) || return nothing
+    return Expr(:call, code.args[1], Expr(:parameters, (Expr(:kw, option.args...) for option in options)...), code.args[2:end]...)
+end
+
 function write_check!(c::Conversion, x::Expr)
-    length(x.args) == 2 || add_reason!(c, :other_form, "a check with an option")
-    write_line!(c, string("if !", write_value!(c, x.args[2])))
+    code = add_check_options(x)
+    code === nothing && (add_reason!(c, :other_form, "a check with an option"); code = x.args[2])
+    write_line!(c, string("if !", write_value!(c, code)))
     write_check_error!(c, x.args[2])
     return nothing
 end
