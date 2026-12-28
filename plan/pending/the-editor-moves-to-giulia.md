@@ -2767,6 +2767,116 @@ converter reads the literals in the rows and writes the type that Julia gives th
 whose parts have different types get the type `NamedTuple`, because Giulia has no text for a type with only the names. A list of pairs or
 tuples counts `==(true)` and `contains("a")` as a function now, as it did with `() -> 1`: the test `test_roster_program` needs this.
 
+**The sixth run, 2026-12-28**: 1,183 of the 1,485 test sets of the platform pass in Giulia 046972585, 223 fail, and 79 are not in the program. The run
+took 1 h 28 min with 2 cores. `main` has 11 new test sets since the fifth run, so the count of all sets is higher.
+
+| Cause of a failing set | Test sets |
+|---|---|
+| a tuple in an open place | 53 |
+| the fields of a type with an open parameter | 34 |
+| the names that the assistant offers, `_collect_surface_packages` | 18 |
+| repaired after the run, and passed in the kept store | 32 |
+| an array of values with different types, which only the run knows | 12 |
+| the time limit of 1 s, and no other cause | 12 |
+| `atexit`, the count of the held memory, `String` of bytes | 6 for each |
+| the log, `with_logger` | 5 |
+| the fields of a closure, which `walk_document` asks | 5 |
+| the table of the gestures of `PaneTree`, which Julia makes once, and the program at each read | 1 |
+| the help, which holds texts in place of types | 3 |
+| the parts of an own list that only the run knows, `kept, moved = tabs` | 3 |
+| a check that has the mark "broken" and passes in Giulia | 3 |
+| the fields of a type value, which `walk_document` asks | 3 |
+
+The rest are causes with one or two sets.
+
+| Cause of a set that is not in the program | Test sets |
+|---|---|
+| `@test_logs` | 14 |
+| `eval`, code or a macro as a value | 13 |
+| `@allocated`, `gc_live_bytes` | 9 |
+| `sizeof` of a type | 5 |
+| keywords or a list in the call of a value | 5 |
+| a module as a value | 4 |
+| `range`, `rand` | 4 |
+| a matrix | 3 |
+| `global_logger` | 3 |
+| other causes, with one or two sets each | 19 |
+
+**A stop inside of a `catch` looks like a wrong answer.** Three checks of the sixth run gave another value than Julia, and the cause was a method
+without a text: the editor or the test catches its error. The fault records of the editor name this method. So look there first when a check of
+a part with a feed or with a load gives a wrong answer.
+
+**The walk of the documents opens a type.** `walk_document` takes the fields of each value. In Julia, it visits 89 to 164 inner objects below one type
+value, such as `TypeName` and `TypeVar`. PROPOSAL: a type value is a leaf of the walk. The user decides. The time of one search for a text that is not
+there, in stock Julia, the best of 15 runs:
+
+| Document | Nodes now | Nodes with the proposal | Search now | Search with the proposal |
+|---|---|---|---|---|
+| the document of a test window, with no type value | 1,237 | 1,237 | 1.3 ms | 1.5 ms |
+| the first content of the explorer, with no type value | 1,339 | 1,339 | 1.4 ms | 1.5 ms |
+| the help tree of all document types | 40,001 | 11,195 | 51 ms | 9 ms |
+
+The first two rows visit the same nodes, so their difference is the noise of the measure.
+
+**Two constants that the program must make once.** Two test sets compare a value with `EMPTY_STREAM_WINDOW` and with `COMMAND_PALETTE_GESTURE` by `===`.
+As functions, the constants gave a new value at each read, so a comparison gave false. The rules of the platform tests have them as start constants
+now, on the trial branch. They add about 1 µs to the start: 0.65 µs and 0.54 µs of processor time, from `giulia profile` over 100,000 values in each
+run, with 1 core. No code of the editor compares them, so the program itself gives the same result without these rows. The table of the
+gestures of a type has no name in Julia, because `@gestures` makes it with `gensym`. A start constant for it needs a new mechanism, so it is not
+built.
+
+**The parts of an own list that only the run knows (fault 267 of Giulia).** Three test sets wait for it. The code is `kept, moved = tabs` and
+`f(steps...)`, where the value is open and its type has an own `iterate`. A `for` over the same value works. This program shows it, and only
+`test_walk` passes in 046972585:
+
+```julia
+struct Shelf
+    items::Vector{Any}
+end
+
+function Base.iterate(shelf::Shelf, place::Int)::Any
+    if place > length(shelf.items)
+        return nothing
+    end
+    return (shelf.items[place], place + 1)
+end
+
+function Base.iterate(shelf::Shelf)::Any
+    return iterate(shelf, 1)
+end
+
+function open_shelf()::Any
+    return Shelf(Any[1, 2])
+end
+
+function count_values(values...)::Int
+    return length(values)
+end
+
+# A `for` over the open value works.
+function test_walk()::Bool
+    count = 0
+    for item in open_shelf()
+        count = count + 1
+    end
+    return count == 2
+end
+
+# Julia gives 1 and 2.
+function test_take_apart()::Bool
+    first_item, second_item = open_shelf()
+    return first_item === 1 && second_item === 2
+end
+
+# Julia gives 2.
+function test_pass_parts()::Bool
+    return count_values(open_shelf()...) == 2
+end
+```
+
+**The comparison with a literal.** The converter writes `==("done")` as a function value that takes the comparison of the library for an open value. It
+finds this method by its operator, `==(Any)`, and not by the name of a function.
+
 ### Four small forms on the branch `converter-small-forms`
 
 Each form has a sample in the tests of the converter, and Giulia 046972585 ran each sample. The count is the methods whose first message the
