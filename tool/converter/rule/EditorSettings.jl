@@ -143,6 +143,9 @@ function find_file_counts(type)
     return has_own_method(files.pred_arguments) || has_own_method(documents.is_element_collection) ? [shown; 1:3] : [shown]
 end
 
+"The counts of values of [`find_file_counts`](@ref), and the one value of an undo buffer: `make_file_tab(path, UndoBuffer)` calls the type with the content."
+find_editor_counts(type) = type <: ProjecturedPlatform.UndoModule.UndoBuffer ? [1; find_file_counts(type)] : find_file_counts(type)
+
 "The types that a `.pred` file can build: each document, and the values that are data but no document."
 function make_file_type()
     others = Type[]
@@ -162,7 +165,7 @@ function make_editor_rules(name::String, modules, entries, find_area; start_cons
     styles, naturals, settings, files = ProjecturedPlatform.StyleModule, ProjecturedPlatform.NaturalModule, ProjecturedPlatform.SettingsModule, ProjecturedPlatform.SerializationModule
     return make_kernel_rules(name, modules, entries, find_area;
         foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
-        called_types = Type[files.FileFormat, ProjecturedKernel.LlmModule.LlmEvent, styles.ThemeLength, make_file_type(), called_types...], find_other_counts = find_file_counts,
+        called_types = Type[files.FileFormat, ProjecturedKernel.LlmModule.LlmEvent, styles.ThemeLength, make_file_type(), called_types...], find_other_counts = find_editor_counts,
         # The reader of a `.pred` file calls a type with the names of its values.
         name_constructor = NameConstructor(files, :make_from_names, make_file_type(), type -> files._get_schema_type(type) === type),
         fixed_types = Type[styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,

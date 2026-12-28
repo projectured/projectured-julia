@@ -104,12 +104,27 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   | Tests of | Pass in Giulia | All test sets | State of |
   |---|---|---|---|
   | kernel | 479 | 656 | 2026-12-27, 46599d030 |
-  | platform | at least 387 | 1,474 | 2026-12-27, c59e20904 |
-  | JSON | no count yet | | |
+  | platform | 596 | 1,474 | 2026-12-28, ef677836c |
+  | JSON | 26 | 40 | 2026-12-28, 5236b65dc |
   | YAML, XML, Markdown, reStructuredText, SQL, Math | no count yet | | |
   | book, chart, graph, sequence chart, Mermaid, workflow, research | no count yet | | |
   | formulas, Julia code | no count yet | | |
   | SDL backend | no count yet | | |
+
+  **The first count of JSON** has 40 test sets. `test_json_layering` is not one of them: it reads the source files as Julia code, so it runs only in Julia. The 14 test sets that do not pass have these causes:
+
+  | Test sets | Cause | Repair |
+  |---|---|---|
+  | 5 | a list such as `[JsonString("ab"), JsonNumber(42)]`: its values have types that only the run knows | converter |
+  | 2 | no text for `get_insertion_candidates` | the rules of the JSON tests take `WindowReplacements.gl` |
+  | 2 | no text for `explore_position_selections`, because a test reads the constant `POSITION_NAVIGATION_KEYS` | the rules of the JSON tests name the constant |
+  | 2 | the time limit of 1 second. `test_json_view_natural_row` passes in 1.3 seconds. `test_json_view_part_without_view` then stops at `get_insertion_candidates` | the test gets more test sets, or the program gets faster |
+  | 1 | `make_file_tab(path, UndoBuffer)` calls the type `UndoBuffer` with one value | the rules of the editor give the count (`find_editor_counts`) |
+  | 2 | `fieldnames` and `hasfield` for a type in a variable that leaves a type parameter open | Giulia: a known gap, not planned yet |
+
+  One more fault of Giulia: it writes the type `Val{Symbol("test-book")}` into the file `numbers` of a saved program, and it does not read it again. The run renamed the symbol in the saved folder. This is fault 268.
+
+  **One program has the tests of all the formats** (`FormatTestRules.jl`, a decision of the assistant). A program for each package needs about 55 minutes for each run, and most of this time goes into the kernel and the platform, which each of them has. The tests of the SDL backend get their own run, because they call the library.
 
 **Beside these steps** go two works of the plan of the move, and they do not wait for this plan: the next fixed commit of Giulia with a new count for each package of the binary, and the tests of the platform and of the domains.
 The methods that a start reaches come first in both.
