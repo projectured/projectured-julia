@@ -771,6 +771,7 @@ The tenth complete conversion (2026-12-28, 15:22 to 15:49) took the merge of `ke
 - Giulia does not take `string` as a value, so `collect_marked_api` asks it in a closure.
 - **More than half of the 16 ms is one step:** `find_tool_module` takes the records of all modules apart for each module. "Giulia converter 2" has the request to look for one record.
 - **The 4 test sets above 1 s are no loss for a person.** They are tests of the workflow view, which search the window with up to 46,000 clicks. Giulia needs 1.6 to 2.4 times the time of Julia there, and the profile has no method that stands out.
+- **Three quarters of that time is in the functions of the run process,** and not in the code of the editor. `perf` of three of these sets gives, with the functions below: a property or a field by its name 19 %, the selection of a method 18 %, `make_struct` with types that the compiler does not know 14 %, operations with open values 11 %, memory 7.5 %. The groups overlap. The largest function is `find_selection_row`, with 15 % of the time. So the gap to Julia comes mostly from types that the compiler does not know.
 
 ### One command for the folder
 
