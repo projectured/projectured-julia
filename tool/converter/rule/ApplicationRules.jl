@@ -9,6 +9,7 @@ import ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON, 
     ProjecturedGraph, ProjecturedChart, ProjecturedSequenceChart, ProjecturedMermaid, ProjecturedWorkflow, ProjecturedFormula, ProjecturedJulia, ProjecturedResearch
 include(joinpath(@__DIR__, "EditorSettings.jl"))
 include(joinpath(@__DIR__, "HelpTable.jl"))
+include(joinpath(@__DIR__, "ToolNames.jl"))
 include(joinpath(@__DIR__, "FloatRange.jl"))
 include(joinpath(@__DIR__, "LinePatterns.jl"))
 include(joinpath(@__DIR__, "DateTexts.jl"))
@@ -28,9 +29,9 @@ Core.eval(ProjecturedJSON.JsonModule, Expr(:function, :is_plain_key))
 let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "ProjecturedJSON", "ProjecturedYAML", "ProjecturedXML", "ProjecturedMarkdown", "ProjecturedRST", "ProjecturedSQL", "ProjecturedBook",
         "ProjecturedMath", "ProjecturedGraph", "ProjecturedChart", "ProjecturedSequenceChart", "ProjecturedMermaid", "ProjecturedWorkflow", "ProjecturedFormula", "ProjecturedJulia", "ProjecturedResearch"]
     find_area(path) = (parts = splitpath(path); length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[1])
-    make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; FloatRanges; LinePatterns; DateTexts; NumberTexts; TomlTexts; CellMethods; ApplicationWindow],
-        [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "FloatRange.jl", "LinePatterns.jl", "DateTexts.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl", "ApplicationWindow.jl")]], find_area;
-        branch = "application", replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl"],
+    make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; ToolNames; FloatRanges; LinePatterns; DateTexts; NumberTexts; TomlTexts; CellMethods; ApplicationWindow],
+        [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "ToolNames.jl", "FloatRange.jl", "LinePatterns.jl", "DateTexts.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl", "ApplicationWindow.jl")]], find_area;
+        branch = "application", replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl"],
         # The work of the image sizes has one place in the program, because an editor keeps its demands for each such work.
         start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, :_IMAGE_SIZE_SOURCE)],
         parts = Dict("application" => ProgramPart([:run_projectured, :write_window_case, :write_application_picture, filter(name -> startswith(string(name), "test_"), Base.names(ApplicationWindowTest; all = true))...], Module[ApplicationWindowTest],

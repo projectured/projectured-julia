@@ -723,18 +723,6 @@ struct UntrackedCell{T} <: AbstractCell{T}
     end
 end
 
-# replaces ProjecturedPlatform.ApplicationModule.make_editor_api() hash c75f0a81463b0991
-# The first program has no assistant, so it has no names of functions for one.
-function make_editor_api()
-    return ApiEntry[]
-end
-
-# replaces ProjecturedPlatform.ApplicationModule.make_application_system(; backend::Symbol = :anthropic, settings = AssistantIndexSettings()) hash e9ae8a71136d7ae3
-# The first program has no assistant, so it has no text for one. The text comes from the docstrings, which Giulia does not have.
-function make_application_system(; backend::Symbol = :anthropic, settings = nothing)::String
-    return ""
-end
-
 # replaces ProjecturedPlatform.ConversationModule._evaluate_form_code(set, editor, text, by_expression, expression, describe_value) hash 64e680a2d8ca0ec3
 # The program has no compiler for the code that a person writes. The result of a form says so.
 function _evaluate_form_code(set, editor, text, by_expression, expression, describe_value)
