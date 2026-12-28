@@ -1204,8 +1204,6 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         for text in ("true", "false", " true ", "true x", "1", "0", "2", " 1", "1 ", "", " ", "t", "TRUE", "0x1", "300", SubString("xfalse", 2))
             @test call(:tryparse_truth, text) === tryparse(Bool, text)
         end
-        @test all(path -> call(:expanduser, path) == expanduser(path), ("", "~", "~/", "~/a/b", "/a/~", "a", SubString("x~/c", 2))) && fails(:expanduser, "~name/a")
-        @test all(code -> call(:strerror, code) == Libc.strerror(code), 0:40)
         @test call(:getpid) == getpid() && call(:homedir) == ENV["HOME"] && call(:own_map, (a, b, c) -> a + b * c, (1, 2, 3), (4, 5.0), (6, 7, 8)) === (25, 37.0)
         environment = Base.invokelatest(getglobal(support, :EnvDict))
         @test all(name -> isequal(call(:own_get, environment, name, nothing), get(ENV, name, nothing)) && call(:own_haskey, environment, name) == haskey(ENV, name), ("HOME", "PATH", SubString("no variable", 3)))

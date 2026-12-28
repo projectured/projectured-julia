@@ -50,7 +50,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         # The converter takes only the declarations that the program names. An enumeration is a number.
         declared = [converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && endswith(converted.definition.file, "ForeignDeclarations.jl")]
         @test sort!(unique(declared)) == [:AddressEnd, :C_LIBRARY, :CardAddress, :ComputerAddress, :FAMILY_VERSION_4, :FAMILY_VERSION_6, :ether_aton_r, :getproperty, :inet_pton, :memcmp]
-        @test find_foreign(:FAMILY_VERSION_6).text == "function FAMILY_VERSION_6()::UInt32\n    return UInt32(10)\nend"
+        @test find_foreign(:FAMILY_VERSION_6).text == "const FAMILY_VERSION_6::UInt32 = UInt32(10)"
         texts(name) = [converted.text for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && converted.thing[2] === name]
         # An array of C becomes a field for each value, and a union becomes numbers of 64 bits.
         @test texts(:CardAddress)[1] == string("struct CardAddress\n", ["    octets_$place::UInt8\n" for place in 1:6]..., "end")

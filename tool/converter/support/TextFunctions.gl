@@ -384,12 +384,3 @@ function countlines(path::AbstractString)::Int
     end
     return count
 end
-
-# `isvalid(Char, number)` for a number of the type `UInt32`. The numbers from 55296 to 57343 are no characters.
-function isvalid(::Type{Char}, number::UInt32)::Bool
-    return number < UInt32(55296) || number > UInt32(57343) && number < UInt32(1114112)
-end
-
-function contains(text::AbstractString, part)::Bool
-    return occursin(part, text)
-end
