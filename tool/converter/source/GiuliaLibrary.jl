@@ -219,3 +219,6 @@ end
 
 "Whether a function of the library has a method that takes each value of the types `types`, which have the form of `read_argument_types`."
 has_library_method(library::GiuliaLibrary, name::String, types) = haskey(library.functions, name) && any(old -> takes_types(old, types), library.functions[name].arguments)
+
+"Whether the library has the method `name(value)` for each value, such as `==(value)`, which gives the function that compares its argument with `value`."
+has_waiting_method(library::GiuliaLibrary, name::String) = string(name, "(Any)") in library.operations || has_library_method(library, name, [["Any"]])
