@@ -522,7 +522,8 @@ function write_list!(c::Conversion, items)
     has_variables = all(item -> item isa Symbol && haskey(c.locals, item), items)
     is_open = (:open_list in c.forms && has_variables || :mixed_list in c.forms && has_mixed_items(items)) && has_support(c, "make_value_list")
     # Giulia has no list of values with different types that only the run knows, and it says so only in the run.
-    !is_open && has_variables && length(items) in 2:4 && has_support(c, "list_values") && return write_value!(c, Expr(:support, "list_values", items...))
+    !is_open && (has_variables || can_mix_types(c, items)) && length(items) in 2:4 && has_support(c, "list_values") && return write_value!(c, Expr(:support, "list_values", items...))
+    !is_open && length(items) > 4 && can_mix_types(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
     return string(is_open ? "make_value_list(Any[" : "[", join(write_elements!(c, items), ", "), is_open ? "])" : "]")
 end
 
@@ -570,6 +571,18 @@ type above these structs in Julia, and `collect_shared` finds it when the progra
 """
 has_two_structs(c::Conversion, items) = length(items) > 1 && all(item -> get_head(item) === :call, items) &&
     (structs = [find_made_struct(c, item) for item in items]; !(nothing in structs) && !allequal(structs))
+
+"""
+Whether a list has calls that make structs with types in braces, and beside them a variable or a call of another function. Then the types in
+the braces can be different, such as `[PlainTag(1), tag]`, and only the run knows them.
+"""
+function can_mix_types(c::Conversion, items)
+    calls = filter(item -> get_head(item) === :call, items)
+    all(item -> item isa Symbol && haskey(c.locals, item) || get_head(item) === :call, items) && !isempty(calls) || return false
+    length(calls) == length(items) && allequal(call.args[1] for call in calls) && return false
+    structs = [find_made_struct(c, call) for call in calls]
+    return !(nothing in structs) && any(struct_type -> struct_type isa UnionAll, structs)
+end
 
 "The struct that a call makes, without its braces, or `nothing`. The inference of Julia knows it for a function that makes always the same struct."
 function find_made_struct(c::Conversion, x::Expr)

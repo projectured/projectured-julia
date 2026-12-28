@@ -39,6 +39,10 @@ function minmax(one::Int, other::Int)::Tuple{Int, Int}
     return (one, other)
 end
 
+function minmax(one::Float64, other::Float64)::Tuple{Float64, Float64}
+    return (min(one, other), max(one, other))
+end
+
 # `convert(T, value)` for a type with own methods in the program, and for a type that only the run knows. The program gives its methods to this
 # function. The element of a list with a type gets this type, as `convert` gives it.
 function convert_value(type::Type{T}, value)::T where {T}
