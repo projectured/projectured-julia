@@ -57,7 +57,7 @@ place of an open value, and the function of the library asks for this type.
 """
 function write_comparison!(c::Conversion, compare, value)
     is_literal = value isa Union{Number, String, Char, QuoteNode}
-    is_literal && has_library_method(c.names.library, string(nameof(compare)), [["Any"]]) && return string(nameof(compare), "(", write_value!(c, value), ")")
+    is_literal && has_waiting_method(c.names.library, string(nameof(compare))) && return string(nameof(compare), "(", write_value!(c, value), ")")
     item = gensym("item")
     make_rule(fixed) = Expr(:->, item, Expr(:call, GlobalRef(Base, nameof(compare)), item, fixed))
     is_literal && return write_value!(c, make_rule(value))
