@@ -2645,6 +2645,26 @@ Giulia. Giulia has `stderr` now, so the reason in the converter guide is no long
 The user decides whether the first part belongs to the library of Giulia or to the support functions of the converter. The store of the global logger is
 a value that the program changes, so it needs a start constant, and a new start constant also needs the word of the user.
 
+**The fifth run of the platform tests** (2026-12-28 04:25, converter and rules e64030bf6, Giulia 046972585): 972 of 1,474 test sets pass. 380 stop or
+fail, 58 are blocked, and 64 are not in the program. Two test sets of the fourth run are lost, because the rules of the tests miss `FloatRange`.
+The run had no commit with the repair of the waits. Its time limit cut the last pass, so 17 methods with an error got a body that only stops by hand.
+
+| Cause | Test sets | Who |
+|---|---:|---|
+| end by time, most of them at a wait for a program | 66 | repaired in 4deb1e0f8 |
+| a tuple in an open place: `typeof`, a type parameter, `map` over its names | 35 | the language, part 6.2b |
+| the menu of a part: `OpenContextMenuOperation` | 30 | the rules |
+| a tuple with open parts in a `Dict` with an exact tuple type | 30 | the library: `make_item` |
+| the fields of a type that leaves a type parameter open | 23 | the language |
+| a count of memory | 22 | the language |
+| the limits of the settings: `FloatRange` | 21 | the rules |
+| the log | 21 | a decision of the user |
+| `UndoBuffer` with one value | 15 | repaired in the rules |
+| a module as a value | 14 | the language |
+| a list with values of different types | 13 | repaired in 82f2a7e74 |
+| a call of a function value with keywords | 10 | the language |
+| the calls of a marker | 9 | the rules |
+
 **The fifth run needs one step by hand** (fault 268 of Giulia). Giulia writes the file `numbers` of a program and does not read a line of it that has a
 type such as `Val{Symbol("test-book")}`, because it takes the `)` in the text for the end of the types. The run takes such lines out before the
 program goes into the store. The method stays and gets a new number. The step goes away with the repair in Giulia.
