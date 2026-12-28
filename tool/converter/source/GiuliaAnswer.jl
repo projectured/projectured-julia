@@ -324,7 +324,8 @@ so each such variable has forms of its own, and so has each tuple that does not 
 Such a variable gets one of its own in each branch when the code permits it, because its type stays
 exact then. Else, or when the message comes again, it gets an open type. The forms of `NAMED_FORMS`
 have the name of a variable, a part, an argument or a function too. A result that does not fit to the type that Julia finds
-gets the type `Any`, and so does a tuple that Giulia must convert for a list or for a result. A constant has only the form with
+gets the type `Any`, and so does a tuple that Giulia must convert for a list or for a result. The name of a field gets the type `Symbol`
+at `getfield` and `isdefined` only when the message comes again: in a newer Giulia, both also take the number of a part. A constant has only the form with
 an exact value and those of `CONSTANT_KINDS`. A method that only stops has no other body, so only its signature gets the form.
 """
 function write_other_form!(program::ConvertedProgram, index::Int, message::String)
@@ -338,6 +339,7 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
     (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct, :constant))) && return false
     choices = form === :result_type && kind === :open_result ? ((form,), (WIDE_RESULT,)) :
         form === :open_named_parts ? ((form,), (form, :result_type), (WIDE_RESULT,)) :
+        form === :exact_field_name ? ((form,), (form, EXACT_READ_NAME)) :
         kind === :converted_tuple ? ((OPEN_RULE_LIST,), (WIDE_RESULT,)) :
         kind === :mixed_list ? ((:open_call,), (:mixed_list,)) :
         variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
