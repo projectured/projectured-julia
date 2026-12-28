@@ -60,6 +60,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :range => ReasonRow("a range as a value", "A, step 4"),
     :end_in_index => ReasonRow("`begin` in an index, or `end` in an index that needs lines or a closure", "the converter"),
     :open_list => ReasonRow("a list `[a, b]` of values with an open type", "no plan"),
+    :mixed_list => ReasonRow("a list `[a, b]` of values with different types", "no plan"),
     :matrix => ReasonRow("a matrix", "A, step 4"),
     :library_function => ReasonRow("a function of the library of Julia", "A, step 5"),
     :library_method => ReasonRow("a function of the library of Giulia with values that it does not take", "A, step 5"),
@@ -254,12 +255,13 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     LIST_ITEM_MESSAGE => :tuple_in_list,
     FIELD_TUPLE_MESSAGE => :tuple_in_field,
     DEFAULT_MESSAGE => :default_value,
+    r"^this array needs \S+, .* gives " => :mixed_list,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
 const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
-    :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
+    :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :mixed_list => :mixed_list, :no_value => :stopping_call,
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples, :tuple_in_field => :tuple_in_field, :tuple_at_place => :open_tuple_place,
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,

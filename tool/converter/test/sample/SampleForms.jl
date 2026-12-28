@@ -1436,6 +1436,8 @@ list_swaps(swaps; more = ()) = Pair{Any, Any}[swaps..., more...]
 make_first_team() = Team{Any}(Any[1, "near"])
 "A tuple of two arguments as the value and as the place of a list whose type only the run knows, and one with names."
 put_corner!(table, key, a, b) = (table[key] = (a, b); table[(b, a)] = key; table[:named] = (left = a, right = b); table)
+"A list of pairs whose values have different types, and one whose values have the same type."
+list_message_parts(name::String, count::Int) = (["name" => name, "count" => count], ["kind" => "box", "form" => "flat"])
 count_team_values(first, second, others...) = (first, second, length(others))
 "The parts of a list of the program as the arguments of a call, and those of a text, a tuple and a list."
 count_all_values(others) = count_team_values(make_first_team()..., others...)

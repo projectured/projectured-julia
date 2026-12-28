@@ -8,3 +8,58 @@ function compute_insertion_candidates(root::Type; types = nothing)::Vector{Type}
     root === JsonDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedJSON.JsonModule.JsonDocument)
     error(string("compute_insertion_candidates: the program has no list for ", root))
 end
+
+# replaces ProjecturedPlatform.DomainModule.compute_concrete_subtypes(root::Type) hash f0bea7e039abf71c
+# Giulia has no list of its types. The Julia text reads the names of all loaded modules.
+function compute_concrete_subtypes(root::Type)::Vector{Type}
+    root === Projection && return TYPE_NAMES(compute_concrete_subtypes, ProjecturedKernel.ProjectionModule.Projection)
+    root === WidgetDocument && return TYPE_NAMES(compute_concrete_subtypes, ProjecturedPlatform.WidgetModule.WidgetDocument)
+    root === LayoutDocument && return TYPE_NAMES(compute_concrete_subtypes, ProjecturedPlatform.LayoutModule.LayoutDocument)
+    error(string("compute_concrete_subtypes: the program has no list for ", root))
+end
+
+# replaces ProjecturedPlatform.DomainModule.compute_document_types(root::Type) hash 6c00b3f8418f5662
+# Giulia has no list of its types.
+function compute_document_types(root::Type)::Vector{Type}
+    root === Document && return TYPE_NAMES(compute_document_types, ProjecturedKernel.DocumentModule.Document)
+    root === Theme && return TYPE_NAMES(compute_document_types, ProjecturedPlatform.StyleModule.Theme)
+    error(string("compute_document_types: the program has no list for ", root))
+end
+
+# replaces ProjecturedPlatformTest._choose_document_stages(iomaps, limit) hash 27db13245acf6b98
+# Giulia has no `typename`. The name of the type puts the IO maps of one projection type into one group.
+function _choose_document_stages(iomaps, limit)
+    groups = Dict{Symbol,Vector{Any}}()
+    for iomap in iomaps
+        if _is_document_stage(iomap)
+            name = nameof(typeof(get_iomap_projection(iomap)))
+            if !haskey(groups, name)
+                groups[name] = Any[]
+            end
+            push!(groups[name], iomap)
+        end
+    end
+    chosen = Any[]
+    for iomap in iomaps
+        for group in values(groups)
+            for stage in _spread_evenly(group, limit)
+                if stage === iomap
+                    push!(chosen, iomap)
+                end
+            end
+        end
+    end
+    return chosen
+end
+
+# replaces ProjecturedPlatformTest._spread_evenly(items, limit) hash aaae7998da3660ad
+# Giulia has no `range` with a length. The places are the same.
+function _spread_evenly(items, limit)
+    count = length(items)
+    count <= limit && return items
+    chosen = Any[]
+    for place in 1:limit
+        push!(chosen, items[round(Int, 1 + (place - 1) * (count - 1) / (limit - 1))])
+    end
+    return chosen
+end
