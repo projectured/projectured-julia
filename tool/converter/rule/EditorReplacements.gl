@@ -972,10 +972,14 @@ function _evaluate_splice(project, index, call::_MarkerCall)::Any
     if called === nothing
         error(string("marker: unknown function ", verb, " in ", _canonical_marker(call), " — the vocabulary is (", join(marker_function_names(), ", "), ")"))
     end
-    if !isempty(keywords)
+    if !isempty(keywords) || length(positional) > 3
         throw_method_error()
     end
-    return called(project, positional...)
+    # TEMPORARY until Giulia calls a value with a list whose count only the run knows. A function of a marker takes two values at most.
+    length(positional) == 0 && return called(project)
+    length(positional) == 1 && return called(project, positional[1])
+    length(positional) == 2 && return called(project, positional[1], positional[2])
+    return called(project, positional[1], positional[2], positional[3])
 end
 
 # adds ProjecturedPlatform.ArrangementModule._find_pattern_entry(entries, relative)

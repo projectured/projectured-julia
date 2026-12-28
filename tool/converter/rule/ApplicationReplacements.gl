@@ -1,5 +1,14 @@
 # The replacements of the parts of the editor that only the application window uses. documentation/guide/converter-guide.md says how to write one.
 
+# adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value::AbstractVector)
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A list for a collection document becomes a `CellVector`, as the `convert` of the platform does.
+function convert_to_length(declared_type, value::AbstractVector)::Any
+    if declared_type === Union{CellMatrix,CellTable,CellVector,ListNode} || declared_type === Union{Nothing,CellMatrix,CellTable,CellVector,ListNode}
+        return CellVector(value)
+    end
+    return _NOT_CONVERTED()
+end
+
 # replaces ProjecturedPlatform.MessageLogModule.install_message_log_capture!(store::MessageLogStore) hash 31530304778f2165
 # A program of Giulia has no logger, and the converter leaves out the lines of the log. So there is no logger to put a capture around.
 function install_message_log_capture!(store::MessageLogStore)::Nothing
