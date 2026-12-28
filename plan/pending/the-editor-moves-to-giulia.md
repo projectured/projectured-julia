@@ -2923,8 +2923,9 @@ program of the seventh run loads with 0 errors in 299 s, and 22 test sets ran th
 - **The three sets of fault 267 pass**, 3 of the 12 sets pass completely, and 3 of the 5 sets with the comparison of a filter pass with no replacement.
 - **`isassigned` was the next stop of 6 window sets.** Giulia has it only for a `Vector`. A support function has it for each array now. With it, these 6 sets
   stop where a seventh one stops: at the fields of `UnionAll`. `walk_document` goes into a type that a document holds as a value. In Julia this walk goes
-  into `var` and `body` of the type. The user decided on 2026-12-28 to try it on a branch: a type is one value. The branch `document-walk-types` has it.
-  In Julia, the search in the help tree finds the same matches with 11,204 visits in place of 40,048.
+  into `var` and `body` of the type. The user decided on 2026-12-28 that a type is one value, and that a text matches a type by its name, such as `Int64`. The
+  branch `document-walk-types` has it. A search in the help tree finds the same matches with 7,922 visits in place of 25,607, in 13 ms in place of 44 ms.
+  The same form gives the same five texts in Giulia.
 - **The other stops:** the fields of a closure (3 sets), `group_collection!` (1), and a loop directly over `fieldnames` (1).
 
 **The names for the assistant are data, approved by the user on 2026-12-28.** 18 test sets stop where the tools ask Julia for its packages, the names of each
@@ -2944,6 +2945,14 @@ replacement of `ObjectToSyntax` has a row for each kind. Without these rows, a t
 `test_object_field_to_syntax` stopped at them. With the walk that takes a type as one value and with these rows, no set of the trial asks for the fields of a type. 9 sets
 stop at the fields of a closure. The user decided on 2026-12-28 that Giulia gives the variables of a closure as its fields, so the walk stays as it is
 for a function.
+
+**The fields of a closure, 2026-12-28** (the branch `fields-of-closures` 3c6b0d529 of Giulia, joined with 26679f6fe). 17 sets ran whose first or next stop was a
+closure, and 14 pass: 7 sets of the window, the saved user interface, both dashboards of the explorer, the round trip of the assistant, both sets of the
+settings, one set of the task pages. No set asks for a variable that changes after the closure was made.
+
+- [ ] Two sets of the navigator stop at `nameof(typeof(f))` of a closure, because the editor shows a closure as an object with the name of its type. Julia
+  gives a made name there. The session of `fields-of-closures` has the text.
+- [ ] `test_task_pages` needs a text for `_collect_stream_line_starts` of the test, `cumsum([0; sizeof.(readlines(path)) .+ 1])[1:(end - 1)]`.
 
 ### The platform sets that are not in the program, 2026-12-28
 
