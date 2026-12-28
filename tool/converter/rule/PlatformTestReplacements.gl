@@ -202,3 +202,27 @@ function walk_part_clicks(document, projection; width = 1200, height = 800, limi
     end
     return failures
 end
+
+# replaces ProjecturedKernel.LlmModule.stream_turn(b::ScriptedLlm, _request::LlmRequest; on_event::Function) hash db66ca069a5198e5
+# Giulia has no random numbers, so the model refuses an irregular delay. No test asks for one.
+function stream_turn(b::ScriptedLlm, _request::LlmRequest; on_event::Function)::Any
+    b.cursor = b.cursor + 1
+    if b.cursor > length(b.scripts)
+        error("ScriptedLlm: exhausted at round $(b.cursor) (have $(length(b.scripts)))")
+    end
+    if b.jitter > 0
+        error("Giulia has no random numbers for the irregular delay of a scripted model")
+    end
+    for e in b.scripts[b.cursor]
+        on_event(e.event)
+        if e.delay > 0
+            delay = e.delay
+        else
+            delay = b.delay
+        end
+        if delay > 0
+            sleep((delay::Float64))
+        end
+    end
+    return nothing
+end

@@ -531,6 +531,7 @@ function test_forms()
         @test SampleProgram.draw_known("a"; color = "red") == "a 1 red" && SampleProgram.draw_known("a"; size = 7) == "a 7 black"
         @test SampleProgram.draw_later("a"; size = 5)() == "a 5 black"
         @test SampleProgram.draw_counted("a"; size = 7, color = "red") == "a 7 1" && SampleProgram.draw_counted("a") == "a 12 0"
+        @test SampleProgram.draw_given("a", (size = 7, color = nothing)) == SampleProgram.draw_text("a"; size = 7) && SampleProgram.draw_given("a", (;)) == SampleProgram.draw_text("a")
         @test SampleProgram.name_options(; width = 3) === (kind = "title", width = 3)
     end
     @testset "local functions and closures" begin
@@ -806,8 +807,8 @@ function test_forms()
         note = SampleProgram.Slot(["a"])
         @test SampleProgram.has_same_objects(Any[note, 1], Any[note, 1]) && !SampleProgram.has_same_objects([note], [SampleProgram.Slot(["a"])])
         @test SampleProgram.find_addends([1, 2, 3], [4, 5], 7) == ((2, 5), 4) && SampleProgram.find_addends([1, 2], [4, 5], 1) == ((0, 0), 4)
-        @test SampleProgram.compare_numbers([1, 2, 4, 2], [4, 1, 2]) == (true, false, true, true, [1, 2, -2], Int[])
-        @test SampleProgram.compare_numbers([3, 3], [-1, 5]) == (false, true, false, false, [0], [3])
+        @test SampleProgram.compare_numbers([1, 2, 4, 2], [4, 1, 2]) == (true, false, true, true, [1, 2, -2], Int[], true)
+        @test SampleProgram.compare_numbers([3], [-1, 5]) == (false, true, false, false, Int[], [3], false)
         @test SampleProgram.list_command_words("b", ["c d", "e"]) == ["sh", "-c", "b", "a/b.txt", "two words", "-x=1,2", "c d", "e", string("b", Char(96))]
     end
     @testset "values that change their type" begin
@@ -854,9 +855,18 @@ function test_forms()
         @test SampleProgram.take_outer_values((1, "a", :b)) === (1, :b) && SampleProgram.take_outer_values([4, 5, 6]) == [4, 6]
         @test SampleProgram.list_named_results(3) == ["near3", "far6"]
         @test SampleProgram.find_passed_tests(0) == ["none", "digit"] && SampleProgram.find_passed_tests(12) == ["large"]
+        @test SampleProgram.get_compared_value(<(3)) == 3 && SampleProgram.get_compared_value(sqrt) === nothing
         calls = Int[]
         @test SampleProgram.read_both_ends(() -> (push!(calls, 1); [3, 4, 5])) == [3, 5] && calls == [1]
         @test SampleProgram.count_word("ab", "abcab") == 2 && SampleProgram.count_word("c", "ab") == 0
+    end
+    @testset "a closure takes any number of arguments, a local function takes a type, and a call with a point takes keywords" begin
+        @test SampleProgram.count_given_values(call -> call(1, "a", :b)) === (3, :b) && SampleProgram.count_given_values(call -> call(7)) === (1, 7)
+        @test isequal(SampleProgram.list_items_of_kinds(Any[1, "a", 2, :b]), ([1, 2], ["a"], 4))
+        @test SampleProgram.are_near([1.0, 2.0], [1.05, 2.0], () -> 0.1) && !SampleProgram.are_near([1.0, 2.0], [1.05, 2.0], () -> 0.01)
+        @test SampleProgram.have_small_sums([1, 2], 6) === (true, 0) && SampleProgram.have_small_sums([1, 2], 4) === (false, 3)
+        limits = Float64[]
+        @test SampleProgram.are_near((1.0, 2.0), (1.0, 2.0), () -> (push!(limits, 0.1); 0.1)) && limits == [0.1]
     end
     @testset "the lines of a file" begin
         @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]

@@ -105,11 +105,15 @@ takes_own_methods(names::ProgramNames, value, name::Symbol) = value in OWN_METHO
 function find_library_type(names::ProgramNames, value)
     plain = Base.unwrap_unionall(value)
     plain isa DataType || return nothing
-    name = get(LIBRARY_TYPE_NAMES, plain.name.wrapper) do
+    is_waiting_call = is_waiting_call_type(plain)
+    name = is_waiting_call ? string("Fix", plain.parameters[1]) : get(LIBRARY_TYPE_NAMES, plain.name.wrapper) do
         find_root_module(parentmodule(plain)) in (Base, Core) ? string(nameof(plain)) : ""
     end
-    return get(names.library.types, name, -1) == length(plain.parameters) ? name : nothing
+    return get(names.library.types, name, -1) == length(plain.parameters) - is_waiting_call ? name : nothing
 end
+
+"Whether a type is `Base.Fix1` or `Base.Fix2`. Julia writes them as `Fix{1}` and `Fix{2}`, and Giulia has a struct for each."
+is_waiting_call_type(plain::DataType) = plain.name.wrapper === Base.Fix && plain.parameters[1] isa Int
 
 "Whether `value` is the type `Channel` of Giulia. It has no type parameter, and takes each value. `Channel{Int}` of Julia throws for a value that is no `Int`."
 is_open_channel(names::ProgramNames, value) = value isa Type && value !== Union{} && value <: Channel && get(names.library.types, "Channel", -1) == 0
@@ -398,7 +402,7 @@ function write_type_value!(c::Conversion, value)
         name = list_name !== nothing ? list_name : something(library_name, get_name(c.names, thing))
         is_plain && return name
         own = find_own_variables(value)
-        needed = plain.parameters[1:(list_name !== nothing ? 1 : count_needed_parameters(value))]
+        needed = plain.parameters[(is_waiting_call_type(plain) ? 2 : 1):(list_name !== nothing ? 1 : count_needed_parameters(value))]
         parts = [write_type_part!(c, open_dictionary_part(value, part), own) for part in needed]
         return isempty(parts) || parts == ["<:Any"] ? name : string(name, "{", join(parts, ","), "}")
     end

@@ -93,10 +93,36 @@ function make_returns_call(c::Conversion, x::Expr)
     return is_fixed ? Expr(:call, GlobalRef(Base, :Returns), value) : nothing
 end
 
+"""
+The code of a closure such as `(parts...) -> value`, which takes any number of arguments, or `nothing` for another closure. Giulia has no closure with
+a list of arguments. In Julia, `parts` is a tuple. So a closure with this tuple as its one argument does the work, and a support value gives it the tuple.
+"""
+function make_gathered_closure(c::Conversion, x::Expr)
+    arguments = get_head(x.args[1]) in (:tuple, :...) ? get_signature_arguments(x.args[1]) : Any[]
+    is_list = length(arguments) == 1 && get_head(arguments[1]) === :... && arguments[1].args[1] isa Symbol
+    is_list && has_support(c, "ArgumentGatherer") || return nothing
+    return Expr(:support, "ArgumentGatherer", Expr(x.head, Expr(:tuple, arguments[1].args[1]), x.args[2]))
+end
+
+"""
+The signature of a closure with the argument `T::Type` in the place of `::Type{T}` and `where {T}`, because Giulia has no type parameter in a closure.
+The code of the closure uses `T` in the same way. When a type parameter has a limit, or when another argument names it, the signature stays the same.
+"""
+function write_out_type_parameters(c::Conversion, signature)
+    get_head(signature) === :where && get_head(signature.args[1]) in (:call, :tuple) && all(part -> part isa Symbol, signature.args[2:end]) || return signature
+    names = Symbol[signature.args[2:end]...]
+    gives_type(argument) = get_head(argument) === :(::) && length(argument.args) == 1 && get_head(argument.args[1]) === :curly && length(argument.args[1].args) == 2 &&
+        argument.args[1].args[2] in names && has_meaning(c, argument.args[1].args[1], Type)
+    arguments = signature.args[1].args
+    found = Symbol[argument.args[1].args[2] for argument in arguments if gives_type(argument)]
+    sort(found) == sort(names) && !any(argument -> !gives_type(argument) && mentions_name(argument, names), arguments) || return signature
+    return Expr(signature.args[1].head, (gives_type(argument) ? Expr(:(::), argument.args[1].args[2], argument.args[1].args[1]) : argument for argument in arguments)...)
+end
+
 function write_closure!(c::Conversion, x::Expr)
-    returned = make_returns_call(c, x)
-    returned === nothing || return write_value!(c, returned)
-    signature = x.args[1]
+    other = @something(make_returns_call(c, x), make_gathered_closure(c, x), Some(nothing))
+    other === nothing || return write_value!(c, other)
+    signature = write_out_type_parameters(c, x.args[1])
     check_closure_form!(c, signature, false)
     texts, lines = write_closure_parts!(c, signature, x.args[2])
     # `((a, b)) -> a` has two arguments, and `((a, b),) -> a` has one.
@@ -165,7 +191,7 @@ A function inside a method is a closure with a name. It has one method in Giulia
 When a closure names it before this place, the function gets another name, and the variable takes it here.
 """
 function write_local_function!(c::Conversion, x::Expr)
-    signature = x.args[1]
+    signature = write_out_type_parameters(c, x.args[1])
     check_closure_form!(c, signature, true)
     name = get_signature_call(signature).args[1]
     name isa Symbol || return add_reason!(c, :closure_form, "a method of a value")

@@ -1266,19 +1266,6 @@ function WidgetTree(roots::Vector; position::Point2D = Point2D(0, 0), visible::B
                       ReactiveCell{Any}(tooltip), ReactiveCell{Any}(nothing), ReactiveCell{Any}(Set{Vector{Int}}()))
 end
 
-# replaces ProjecturedPlatform.ArrangementModule._get_comparison(comparison) hash 30dec0eb64b41679
-# Giulia has the type `Fix2` and no `Fix1`. `contains(text)` and `==(value)` are a `Fix2` in Julia too.
-function _get_comparison(comparison)::Any
-    if comparison isa Fix2
-        operator = get(_COMPARISON_OPERATORS, comparison.f, nothing)
-        if !(operator === nothing)
-            return (operator, comparison.x)
-        end
-    end
-    throw(ArgumentError(string("A condition compares with one value: ==(value), !=(value), <(value), >(value), <=(value), >=(value), contains(text) or a filter text, not ",
-                               repr(comparison), ".")))
-end
-
 # replaces Base.push!(x::ReferencedDocument, values...) hash da42d10cdcf13f42
 # TEMPORARY until Giulia has a call of `push!` with a list whose count only the run knows.
 function Base.push!(x::ReferencedDocument, values...)::ReferencedDocument

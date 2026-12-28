@@ -1867,6 +1867,9 @@ function draw_counted(text::String; options...)
     return draw_text(text; options..., more...)
 end
 
+"A call gets the pairs of a rule as its keywords."
+draw_given(text::String, options) = draw_text(text; (name => value for (name, value) in pairs(options) if value !== nothing)...)
+
 # ── local functions and closures ──
 
 "A closure and a local function whose last values have a default value."
@@ -2389,9 +2392,10 @@ function find_addends(numbers::Vector{Int}, others::Vector{Int}, wanted::Int)
     return found, count
 end
 
-"What `issetequal`, `allequal`, `⊇`, `diff` and `setdiff` with three lists say about two lists."
+"What `issetequal`, `allequal`, `⊇`, `diff`, `setdiff` with three lists and `isassigned` of a list that is no `Vector` say about two lists."
 compare_numbers(numbers::Vector{Int}, others::Vector{Int}) =
-    (issetequal(numbers, others), allequal(numbers), allequal(number > 0 for number in others), numbers ⊇ others, diff(numbers), setdiff(numbers, others, [1]))
+    (issetequal(numbers, others), allequal(numbers), allequal(number > 0 for number in others), numbers ⊇ others, diff(numbers), setdiff(numbers, others, [1]),
+     isassigned(1:length(numbers), length(others)))
 
 list_command_words(name::String, parts::Vector{String}) = `sh -c $name a/$(name).txt "two words" -x=1,2 $parts $(string(name, "\x60"))`.exec
 
@@ -2555,3 +2559,25 @@ take_outer_values(values) = values[[1, 3]]
 "The results of some functions with names. Each function has a type of its own."
 list_named_results(step::Int) = [string(name, compute()) for (name, compute) in ["near" => () -> step, "far" => () -> 2 * step]]
 find_passed_tests(value) = [name for (name, passes) in ["none" => ==(0), "digit" => <(10), "large" => >=(10)] if passes(value)]
+
+"The value that a comparison such as `<(3)` waits with, or `nothing` for another function."
+get_compared_value(comparison) = comparison isa Base.Fix2 ? comparison.x : nothing
+
+"The count and the last one of the values that a closure with any number of arguments gets."
+count_given_values(call) = call((values...) -> (length(values), last(values)))
+
+"The items of a kind and their count. The local function takes the kind as a type parameter."
+function list_items_of_kinds(items::Vector{Any})
+    collect_kind(values, ::Type{T}) where {T} = begin
+        found = T[]
+        foreach(value -> value isa T && push!(found, value), values)
+        found
+    end
+    return (collect_kind(items, Int), collect_kind(items, String), length(collect_kind(items, Any)))
+end
+
+"Whether each number is near its partner. `make_limit` runs one time."
+are_near(items, others, make_limit) = all(isapprox.(items, others; atol = make_limit()))
+
+"Whether all sums of two numbers stay below a limit, and the count of the other sums. Only the values of the rule count, and not its shape."
+have_small_sums(items::Vector{Int}, limit::Int) = (all(item + step < limit for item in items, step in 1:3), sum(item + step >= limit ? 1 : 0 for item in items, step in 1:3))
