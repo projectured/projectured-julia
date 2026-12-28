@@ -105,10 +105,23 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   |---|---|---|---|
   | kernel | 479 | 656 | 2026-12-27, 46599d030 |
   | platform | 1,183 | 1,474 | 2026-12-28, 5b34b3526, Giulia 41dedcc6d |
-  | JSON | 26 | 40 | 2026-12-28, 5236b65dc |
-  | YAML, XML, Markdown, reStructuredText, SQL, Math | no count yet | | |
-  | book, chart, graph, sequence chart, Mermaid, workflow, research | no count yet | | |
-  | formulas, Julia code | no count yet | | |
+  | JSON | 29 | 42 | 2026-12-28, 1d102cce3, as each row below |
+  | YAML | 9 | 10 | |
+  | XML | 5 | 6 | |
+  | Markdown | 20 | 28 | |
+  | reStructuredText | 11 | 15 | |
+  | SQL | 7 | 8 | |
+  | Math | 6 | 11 | |
+  | book | 0 | 2 | |
+  | graph | 71 | 82 | |
+  | chart | 39 | 62 | |
+  | sequence chart | 40 | 47 | |
+  | Mermaid | 20 | 22 | |
+  | workflow | 36 | 47 | |
+  | research | 4 | 63 | |
+  | formula | 3 | 58 | |
+  | Julia code | 30 | 87 | |
+  | **the 16 formats together** | **330** | **590** | all 590 pass in Julia |
   | SDL backend | no count yet | | |
 
   **The first count of JSON** has 40 test sets. `test_json_layering` is not one of them: it reads the source files as Julia code, so it runs only in Julia. The 14 test sets that do not pass have these causes:
@@ -121,6 +134,18 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   | 2 | the time limit of 1 second. `test_json_view_natural_row` passes in 1.3 seconds. `test_json_view_part_without_view` then stops at `get_insertion_candidates` | the test gets more test sets, or the program gets faster |
   | 1 | `make_file_tab(path, UndoBuffer)` calls the type `UndoBuffer` with one value | the rules of the editor give the count (`find_editor_counts`) |
   | 2 | `fieldnames` and `hasfield` for a type in a variable that leaves a type parameter open | Giulia: a known gap, not planned yet |
+
+  **The first count of the 16 formats** has 590 test sets, and 260 do not pass:
+
+  | Test sets | Cause | Repair |
+  |---|---|---|
+  | 120 | `parse_julia` calls the parser of Julia, and Giulia has no such parser: 44 in formula, 41 in Julia code, 35 in research | open, needs a decision |
+  | 38 | the converter refuses the test itself: `range`, `joinpath` with 7 values, `names`, `exp`, `rand`, dates, a matrix | converter and rules |
+  | 23 | the names of the fields of a type in a variable that leaves a type parameter open, 18 of them in research | Giulia, a known gap |
+  | 17 | the time limit of 1 second | not decided |
+  | 10 | an index on the pair that `only` gives, in the tests of the themes | converter |
+  | 9 | the checks of the Julia domain that read a text without the parser | goes with the first row |
+  | 43 | 34 other causes, each with one to three test sets | one after the other |
 
   One more fault of Giulia: it writes the type `Val{Symbol("test-book")}` into the file `numbers` of a saved program, and it does not read it again. The run renamed the symbol in the saved folder. This is fault 268.
 
