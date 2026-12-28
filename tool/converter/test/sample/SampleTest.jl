@@ -530,6 +530,7 @@ function test_forms()
         @test SampleProgram.draw_known("a"; color = "red") == "a 1 red" && SampleProgram.draw_known("a"; size = 7) == "a 7 black"
         @test SampleProgram.draw_later("a"; size = 5)() == "a 5 black"
         @test SampleProgram.draw_counted("a"; size = 7, color = "red") == "a 7 1" && SampleProgram.draw_counted("a") == "a 12 0"
+        @test SampleProgram.draw_given("a", (size = 7, color = nothing)) == SampleProgram.draw_text("a"; size = 7) && SampleProgram.draw_given("a", (;)) == SampleProgram.draw_text("a")
         @test SampleProgram.name_options(; width = 3) === (kind = "title", width = 3)
     end
     @testset "local functions and closures" begin

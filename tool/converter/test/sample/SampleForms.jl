@@ -1865,6 +1865,9 @@ function draw_counted(text::String; options...)
     return draw_text(text; options..., more...)
 end
 
+"A call gets the pairs of a rule as its keywords."
+draw_given(text::String, options) = draw_text(text; (name => value for (name, value) in pairs(options) if value !== nothing)...)
+
 # ── local functions and closures ──
 
 "A closure and a local function whose last values have a default value."
