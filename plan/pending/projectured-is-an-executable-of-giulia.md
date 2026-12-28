@@ -167,8 +167,10 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   | the last value without `return`; `if`, `let` and `begin` as a value | steps 2 and 3 of the plan "a program keeps the simple forms of Julia", not started |
   | comments and the written form in the result of `parse_code` | the parser keeps both in a list beside the tree, but a `Code` does not have them. No plan found |
   | a text with more than one definition | "not in this step" in the plan of the macros |
-  | `module`, `using`, `import`, `export`, and other code at the top level | the user decided on 2026-12-16 that a program of Giulia has only definitions there. No plan found for a parser that reads them |
-  | names such as `α` | "no plan" in the plan of the simple forms |
+  | `module`, `using`, `import`, `export` in a text that the program parses | no plan found, and it comes last. The source files of the editor do not need it, because the converter reads them with the parser of Julia before the program exists. 6 of the 120 test sets give such a text to `parse_julia`, all in the Julia domain. A person needs it to open a `.jl` file with a module |
+  | names such as `α` | "no plan" in the plan of the simple forms. None of the 41 test sets of the Julia domain has one, only the operators `∈` and `∉` |
+
+  The user agreed on 2026-12-28 to most of this, and asked if the tests really parse modules and imports. So the plan in Giulia for the missing parts starts with the comments, which 8 test sets have in their texts, and with a text of more than one definition. The counts come from a search in the test files, not from a run.
 
   So the count over the code of the editor (31 %, 24 %, 45 %) must run again after these lands. JuliaSyntax stays only as the way back.
 
