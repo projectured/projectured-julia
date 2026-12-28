@@ -50,11 +50,17 @@ end
 "The functions of Julia for which `f(value)` is the function that compares its argument with `value`."
 const COMPARING_FUNCTIONS = Set{Any}([==, !=, <, <=, >, >=, isequal, in, startswith, endswith, contains, occursin])
 
-"The closure for `==(value)`. The value is computed once, as in Julia."
+"""
+The function for `==(value)`. A literal goes to the function of the library, because a program can read the operator and the value of its result,
+as in `"status" => ==("done")`. Each other value stands in a closure, which computes it once, as Julia does. Giulia has no type for a tuple in the
+place of an open value, and the function of the library asks for this type.
+"""
 function write_comparison!(c::Conversion, compare, value)
+    is_literal = value isa Union{Number, String, Char, QuoteNode}
+    is_literal && has_library_method(c.names.library, string(nameof(compare)), [["Any"]]) && return string(nameof(compare), "(", write_value!(c, value), ")")
     item = gensym("item")
     make_rule(fixed) = Expr(:->, item, Expr(:call, GlobalRef(Base, nameof(compare)), item, fixed))
-    value isa Union{Number, String, Char, QuoteNode} && return write_value!(c, make_rule(value))
+    is_literal && return write_value!(c, make_rule(value))
     fixed = gensym("fixed")
     return write_value!(c, Expr(:let, Expr(:(=), fixed, value), Expr(:block, make_rule(fixed))))
 end
