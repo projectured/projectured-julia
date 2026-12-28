@@ -1523,7 +1523,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     # Giulia has no `write` of a character into each output, and only the run can know that a value is one.
     if value === write && !has_splat && length(arguments) == 2 && has_support(c, "write_open_value")
         arguments[2] isa Char && return write_value!(c, Expr(:call, GlobalRef(Base, :write), arguments[1], string(arguments[2])))
-        arguments[2] isa String || get_head(arguments[2]) === :string || return write_value!(c, Expr(:support, "write_open_value", arguments...))
+        is_text = arguments[2] isa String || get_head(arguments[2]) === :string || get_head(arguments[2]) === :call && has_meaning(c, arguments[2].args[1], string)
+        is_text || return write_value!(c, Expr(:support, "write_open_value", arguments...))
     end
     value in (repr, sprint) && (arguments = map(write_output_context, arguments))
     if value in (===, !==, ==, !=) && length(arguments) == 2 && all(part -> is_typename_call(c, part), arguments)

@@ -2752,6 +2752,15 @@ parameter has the value `NamedTuple`, Giulia 046972585 passes it. This is the ca
 type parameter gets its value from a tuple in the run, as in `name => value` and `Some(value)`, the run still ends. Part 6.2b of the values of
 Giulia gives it. The converter has no form for it. The rules of the editor have replacements for single methods, and they go away with 6.2b.
 
+**Replacements that can go away with the group commit 328693f8b of Giulia.** It is not on `main` of Giulia yet. "Giulia executable" compared small
+programs with the text of the converter against Julia.
+
+- Not necessary with it: `make_theme_values_field`, the struct `UntrackedCell`, and the method of `getindex` for an `UntrackedCell{NamedTuple}`.
+- Try the original text: `set_theme!`, `_get_output_path_computations`, `_map_folded_offset`, `_map_unfolded_offset`, and the `open_value` around the
+  tuple in `_write_background_answers!`. The loop with an index there stays, because `zip` of four open values stops.
+- Still necessary: `OpenContextMenuOperation(layers, source, point)`, `map_operation_position(::OpenTooltipOperation, move)`, `_with_path_cells` and
+  `_find_target_place`.
+
 ### Four small forms on the branch `converter-small-forms`
 
 Each form has a sample in the tests of the converter, and Giulia 046972585 ran each sample. The count is the methods whose first message the

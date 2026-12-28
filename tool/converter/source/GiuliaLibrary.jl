@@ -58,17 +58,22 @@ const SUPPORT_FOLDER = joinpath(@__DIR__, "..", "support")
 "The start of a method of a function of the language."
 const OPERATION_HEAD = r"^function Base\.(?|:\(([^)]+)\)|([^\s(:]+))\("
 
-"The slot of the method of a function of the language that starts with `line`, such as `in(Any,Vector{Any})`. A type parameter counts as its limit, and as `Any` inside of braces."
-function read_operation_slot(line::AbstractString)
+"""
+The slots of the method of a function of the language that starts with `line`, such as `in(Any,Vector{Any})`. A type parameter counts as its
+limit, and as `Any` inside of braces. A limit such as `Union{NamedTuple,Tuple}` gives one slot for each type.
+"""
+function read_operation_slots(line::AbstractString)
     head = match(OPERATION_HEAD, line)
     arguments, _ = split_signature(line[ncodeunits(head.match)+1:end])
-    types = join([occursin("::", argument) ? last(split(argument, "::")) : "Any" for argument in arguments], ",")
+    slots = [join([occursin("::", argument) ? last(split(argument, "::")) : "Any" for argument in arguments], ",")]
     parameters = match(r" where \{(.*)\}$", line)
     for parameter in (parameters === nothing ? [] : split_types(parameters[1]))
-        name, limit = match(r"^(\w+)(?:\s*<:\s*(\w+))?", parameter)
-        types = replace(types, Regex(string("(^|,)", name, "(?=,|\$)")) => SubstitutionString(string("\\1", something(limit, "Any"))), Regex(string("\\b", name, "\\b")) => "Any")
+        name, limit = match(r"^(\w+)(?:\s*<:\s*(.+))?", parameter)
+        limits = limit === nothing ? ["Any"] : startswith(limit, "Union{") ? split_types(limit[7:end-1]) : [limit]
+        slots = [replace(types, Regex(string("(^|,)", name, "(?=,|\$)")) => SubstitutionString(string("\\1", match(r"^\w+", type).match)), Regex(string("\\b", name, "\\b")) => "Any")
+            for types in slots for type in limits]
     end
-    return string(head[1], "(", types, ")")
+    return [string(head[1], "(", types, ")") for types in unique(slots)]
 end
 
 """
@@ -83,7 +88,7 @@ function add_support_files!(library::GiuliaLibrary, folder::String)
         for text in split(read(file, String), "\n\n"; keepempty = false)
             operation = match(r"^function Base\..*$"m, text)
             if operation !== nothing
-                read_operation_slot(operation.match) in library.operations || push!(library.support, strip(text))
+                issubset(read_operation_slots(operation.match), library.operations) || push!(library.support, strip(text))
                 continue
             end
             head = match(r"^(?:mutable )?(struct|function|const) ([A-Za-z0-9_!]+)(.*)$"m, text)
@@ -118,7 +123,7 @@ function read_library_files(folder::String)
         lines = readlines(joinpath(root, file))
         for (place, line) in enumerate(lines)
             line = startswith(line, "function ") ? read_whole_head(lines, place) : line
-            occursin(OPERATION_HEAD, line) && push!(library.operations, read_operation_slot(line))
+            occursin(OPERATION_HEAD, line) && union!(library.operations, read_operation_slots(line))
             head = match(DEFINITION_HEAD, line)
             head === nothing && continue
             push!(library.names, head[2])
