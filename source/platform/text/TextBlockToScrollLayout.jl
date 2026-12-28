@@ -191,7 +191,7 @@ function _get_text_layout_extents(iomap::TextBlockToScrollLayoutIoMap)
     sizes = Any[nothing for _ in SCROLL_LAYOUT_PARTS]
     for (index, part) in enumerate(SCROLL_LAYOUT_PARTS)
         canvas = getproperty(output, part)
-        canvas isa GraphicsCanvas && (sizes[index] = (Int(canvas.w), Int(canvas.h)))
+        canvas isa GraphicsCanvas && (sizes[index] = (Int(canvas.w[]), Int(canvas.h[])))
     end
     compute_scroll_layout_extents(sizes)
 end

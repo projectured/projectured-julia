@@ -135,7 +135,7 @@ end
 # owns and that the walk meets through the nodes of `file`, at the place where
 # `file` writes it. The walk does not go into such a node, whose own text holds
 # what it holds.
-function _own_inline_walk!(owner::IdDict{Any,Tuple{Any,Reference}}, file, node, path::Reference, visited::IdDict)
+function _own_inline_walk!(owner, file, node, path::Reference, visited::IdDict)
     node isa Document || return
     find_held_file(node) !== nothing && node !== get_file_content(file) && return
     haskey(visited, node) && return
@@ -164,7 +164,7 @@ end
 
 # `kept` holds the nodes that wait for their typed slot; `at_fixed` says whether
 # `path` is such a slot.
-function _own_walk!(owner::IdDict{Any,Tuple{Any,Reference}}, file, node, path::Reference, kept, leaf_type, at_fixed::Bool)
+function _own_walk!(owner, file, node, path::Reference, kept, leaf_type, at_fixed::Bool)
     node isa Document || return
     find_held_file(node) === nothing || return
     is_file_domain_node(get_file_format(file), node) || return

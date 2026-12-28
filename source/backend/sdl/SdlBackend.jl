@@ -6250,8 +6250,8 @@ function _fit_window_size!(w::WindowDocument, canvas::GraphicsCanvas)
     maximum_size = w.maximum_size
     (maximum_size[1] <= 0 && maximum_size[2] <= 0) && return w
     minimum_size = w.minimum_size
-    width  = _fit_extent(Int(canvas.w), minimum_size[1], maximum_size[1])
-    height = _fit_extent(Int(canvas.h), minimum_size[2], maximum_size[2])
+    width  = _fit_extent(Int(canvas.w[]), minimum_size[1], maximum_size[1])
+    height = _fit_extent(Int(canvas.h[]), minimum_size[2], maximum_size[2])
     # Only a size that changed is written: an equal write would invalidate the
     # cell that the mirrored window shares, on every frame.
     (w.width == width && w.height == height) && return w

@@ -163,8 +163,7 @@ function _read_chain_from(seq::ChainingProjection, recursion, change::Intent,
 end
 
 # What a step of a route that reaches no node evaluates to.
-struct _NotReached end
-const _NOT_REACHED = _NotReached()
+const _NO_NODE = gensym(:no_node)
 
 # A change with a route to a place in the chain's input. The route is mapped
 # forward stage by stage, as the printer maps a reference, and each stage that it
@@ -219,8 +218,8 @@ function _read_routed_chain(seq::ChainingProjection, recursion, change::Intent,
             push!(routes, forward)
             continue
         end
-        node = evaluate_reference(next_iomap.input, forward, _NOT_REACHED)
-        node === _NOT_REACHED && break
+        node = evaluate_reference(next_iomap.input, forward, _NO_NODE)
+        node === _NO_NODE && break
         is_gesture || node === place || _shows_place(node, place) || break
         push!(routes, forward)
     end

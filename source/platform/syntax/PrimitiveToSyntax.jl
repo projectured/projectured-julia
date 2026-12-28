@@ -227,14 +227,14 @@ end
 
 
 """
-    PrimitiveToSyntax(; theme = nothing, bool_kw = (;), number_kw = (;), string_kw = (;))
+    PrimitiveToSyntax(; theme = nothing, bool_kw = (), number_kw = (), string_kw = ())
 
 Composite projection that converts all `PrimitiveDocument` types to
 `SyntaxLeaf` nodes. Wrap the result in `RecursiveProjection` at the call
 site if recursive child dispatch is needed. `theme`, a `SyntaxTheme` or a scaled
 one, styles the leaves; with none, the leaves have the default styles.
 """
-function PrimitiveToSyntax(; theme = nothing, bool_kw=(;), number_kw=(;), string_kw=(;))
+function PrimitiveToSyntax(; theme = nothing, bool_kw=(), number_kw=(), string_kw=())
     TypeDispatchingProjection(
         PrimitiveBool      => PrimitiveBoolToSyntaxLeaf(; theme, bool_kw...),
         PrimitiveNumber    => PrimitiveNumberToSyntaxLeaf(; theme, allows_type_in = true, number_kw...),

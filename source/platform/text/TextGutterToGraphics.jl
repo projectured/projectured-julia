@@ -35,7 +35,7 @@ _get_gutter_lane_minimum(p::TextGutterToGraphics, lane::Symbol) =
 # The width and the height of what an IO map printed.
 function _get_printed_size(iomap)
     output = iomap.output
-    output isa GraphicsCanvas && return (Int(output.w), Int(output.h))
+    output isa GraphicsCanvas && return (Int(output.w[]), Int(output.h[]))
     output isa GraphicsDocument && return Tuple(Int.(get_graphics_size(output)))
     (0, 0)
 end

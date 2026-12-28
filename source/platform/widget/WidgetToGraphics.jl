@@ -1601,9 +1601,9 @@ function _get_entry_box(x, y, cim)
     is_focusable_document(get_iomap_input(cim)) && return nothing
     child = cim.output
     child isa GraphicsDocument || return nothing
-    x0, y0 = child isa GraphicsCanvas ? (Int(child.x), Int(child.y)) : (0, 0)
-    stated = child isa GraphicsCanvas && Int(child.w) > 0 && Int(child.h) > 0
-    w, h = stated ? (Int(child.w), Int(child.h)) : get_graphics_size(child)
+    x0, y0 = child isa GraphicsCanvas ? (Int(child.x[]), Int(child.y[])) : (0, 0)
+    stated = child isa GraphicsCanvas && Int(child.w[]) > 0 && Int(child.h[]) > 0
+    w, h = stated ? (Int(child.w[]), Int(child.h[])) : get_graphics_size(child)
     (Int(x isa Cell ? x[] : x) + x0, Int(y isa Cell ? y[] : y) + y0, w, h)
 end
 
@@ -2411,7 +2411,7 @@ function print_document(p::WidgetTextToGraphicsCanvas, recursion, w::WidgetText,
                             isempty(string(w.content)::String)
         shows_placeholder |= placeholder !== nothing && value_slot !== nothing &&
                              isempty(string(value_slot[].output)::String)
-        inner_w = Int(inner.w)
+        inner_w = Int(inner.w[])
         placeholder_style = StyleText(text_style.font, p.placeholder_text.color)
         shows_placeholder && (inner_w = max(inner_w, _text_size(p.measure, placeholder_style.font,
                                                                 String(placeholder))[1]))
@@ -2422,7 +2422,7 @@ function print_document(p::WidgetTextToGraphicsCanvas, recursion, w::WidgetText,
         outer_w = _resolve_width(ctx, w.width > 0 ? w.width + inset_width - _get_space_total(box)[1] : 0,
                                  inner_w + inset_width)
         outer_h = _resolve_height(ctx, 0,
-                                  max(Int(inner.h),
+                                  max(Int(inner.h[]),
                                       _text_size(p.measure, text_style.font, "X")[2]) + inset_height)
         elems = Any[]
         _push_box_parts!(elems, box, _get_box_colors(p, w; state),
@@ -2443,11 +2443,11 @@ function print_document(p::WidgetTextToGraphicsCanvas, recursion, w::WidgetText,
         # A text larger than the box scrolls in it, so the caret stays in view. A
         # text that fits reads no selection, so a caret move builds no field.
         view_w, view_h = outer_w - inset_width, outer_h - inset_height
-        scroll = inner_w <= view_w && Int(inner.h) <= view_h ? _make_fitting_text_scroll(view_w, view_h) :
+        scroll = inner_w <= view_w && Int(inner.h[]) <= view_h ? _make_fitting_text_scroll(view_w, view_h) :
             _compute_text_scroll(w, () -> _find_content_selection_box(w, value_slot === nothing ? nothing : value_slot[],
                                                                       content_iomap[], inner),
-                                 inner_w, Int(inner.h), view_w, view_h)
-        _cut_content_at_box!(elems, first_content, box, outer_w, outer_h, inner_w, Int(inner.h);
+                                 inner_w, Int(inner.h[]), view_w, view_h)
+        _cut_content_at_box!(elems, first_content, box, outer_w, outer_h, inner_w, Int(inner.h[]);
                              scroll = scroll.offset)
         state === :disabled && push!(elems, GraphicsPointerShape(margin_rect..., :arrow))
         _push_focus_ring!(elems, w, box, outer_w, outer_h, p.focus_ring_stroke, radius;
@@ -3176,7 +3176,7 @@ function _build_link(p::WidgetLinkToGraphicsCanvas, w::WidgetLink, box::BoxGeome
     if w.content isa Document
         style = _get_link_style(p, w)
         inner = face[].output
-        face_width, face_height = inner isa GraphicsCanvas ? (Int(inner.w), Int(inner.h)) : (0, 0)
+        face_width, face_height = inner isa GraphicsCanvas ? (Int(inner.w[]), Int(inner.h[])) : (0, 0)
         icon_extent, icon_gap = _measure_link_icon(p, w, compute_line_box(p.measure, "", style.font).height)
         height = max(icon_extent, face_height)
         face_x = content_x + icon_extent + icon_gap
@@ -3301,7 +3301,7 @@ function print_document(p::WidgetTooltipToGraphicsCanvas, recursion, w::WidgetTo
         elseif content isa WidgetDocument
             cim = child_iomap[]
             inner = cim.output
-            cw, ch = inner isa GraphicsCanvas ? (Int(inner.w), Int(inner.h)) : (0, 0)
+            cw, ch = inner isa GraphicsCanvas ? (Int(inner.w[]), Int(inner.h[])) : (0, 0)
             push!(child_iomaps, (cox, coy, cim))
             push!(body, _make_canvas(cox, coy, Any[inner]))
         end
@@ -3378,7 +3378,7 @@ function print_document(p::WidgetContextMenuToGraphicsCanvas, recursion, w::Widg
         box = geometry[]
         content_x, content_y = _get_content_offset(box)
         inner = child_iomap[].output::GraphicsCanvas
-        iw, ih = Int(inner.w), Int(inner.h)
+        iw, ih = Int(inner.w[]), Int(inner.h[])
         inset_width, inset_height = _get_inset_total(box)
         # An overlay: content-sized, and capped by the window rather than stretched
         # to it, so a menu opened near an edge does not run past it.
@@ -3801,7 +3801,7 @@ function print_document(p::WidgetMenuItemToGraphicsCanvas, recursion, w::WidgetM
         if content isa WidgetDocument
             cim = child_iomap[]
             inner = cim.output
-            cw, ch = inner isa GraphicsCanvas ? (Int(inner.w), Int(inner.h)) : (0, 0)
+            cw, ch = inner isa GraphicsCanvas ? (Int(inner.w[]), Int(inner.h[])) : (0, 0)
             push!(child_iomaps, (content_x, content_y, cim))
             push!(elems, _make_canvas(content_x, content_y, Any[inner]))
         else
@@ -4144,7 +4144,7 @@ end
 function _menu_item_width(cim)
     content = get_content_iomap(cim)
     content isa WidgetMenuItemToGraphicsCanvasIoMap ? content.control_width :
-        (cim.output isa GraphicsCanvas ? Int(cim.output.w) : 0)
+        (cim.output isa GraphicsCanvas ? Int(cim.output.w[]) : 0)
 end
 
 # The same item's extent across the main axis, so a padded item takes its whole
@@ -4152,7 +4152,7 @@ end
 function _menu_item_height(cim)
     content = get_content_iomap(cim)
     content isa WidgetMenuItemToGraphicsCanvasIoMap ? content.control_height :
-        (cim.output isa GraphicsCanvas ? Int(cim.output.h) : 0)
+        (cim.output isa GraphicsCanvas ? Int(cim.output.h[]) : 0)
 end
 
 # The extent that a bar reaches: its box, `box_width` by `box_height`, and each
@@ -4768,7 +4768,7 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
             _push_box_parts!(elems, box, _get_box_colors(p, w), content_width, content_height)
         end
         line_width = has_width ? Int(outer_width[]) :
-            maximum((Int(cim.output.w) for (_, cim) in slots[] if cim.output isa GraphicsCanvas); init = 0)
+            maximum((Int(cim.output.w[]) for (_, cim) in slots[] if cim.output isa GraphicsCanvas); init = 0)
         # The surface of the chrome, behind every band above the content. A band
         # paints no surface of its own — a toolbar inside a document is no chrome —
         # so the shell carries it, and a band shorter than its row still reads as a
@@ -4790,7 +4790,7 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
             # The shell gives its content a slot on each axis where it has a size,
             # and cuts the content there.
             if name === :content && (has_width || has_height) && cim.output isa GraphicsCanvas
-                content_width, content_height = Int(cim.output.w), Int(cim.output.h)
+                content_width, content_height = Int(cim.output.w[]), Int(cim.output.h[])
                 _cut_elements!(elems, length(elems), get_band_left(name), Int(get_band_top(name)),
                                has_width ? Int(avail_w_cell[]) : content_width,
                                has_height ? Int(avail_h_cell[]) : content_height, content_width, content_height)
@@ -4809,10 +4809,10 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
 end
 
 # How tall a band's printed output is.
-_shell_band_height(cim) = cim.output isa GraphicsCanvas ? Int(cim.output.h) : 0
+_shell_band_height(cim) = cim.output isa GraphicsCanvas ? Int(cim.output.h[]) : 0
 
 # How wide a band's printed output is.
-_shell_band_width(cim) = cim.output isa GraphicsCanvas ? Int(cim.output.w) : 0
+_shell_band_width(cim) = cim.output isa GraphicsCanvas ? Int(cim.output.w[]) : 0
 
 # A shell renders several field-addressed children (`menu_bar`, `toolbar`,
 # `status_bar`, `content`, `overlay`), each wrapped at its band offset. Descend the leading
@@ -4989,7 +4989,7 @@ function print_document(p::WidgetTitlePaneToGraphicsCanvas, recursion, w::Widget
         if content isa Document
             cim = content_cell[]
             inner = cim.output
-            iw, ih = inner isa GraphicsCanvas ? (Int(inner.w), Int(inner.h)) : (0, 0)
+            iw, ih = inner isa GraphicsCanvas ? (Int(inner.w[]), Int(inner.h[])) : (0, 0)
             cw, ch = iw, ih
             push!(child_iomaps, (content_x, content_y, cim))
             push!(body_elems, _make_canvas(content_x, content_y, Any[inner]))
@@ -5112,7 +5112,7 @@ end
 # minimum and the maximum of the slot.
 function _get_split_content_extent(elem, cim, axis::Symbol)
     out = cim.output
-    drawn = out isa GraphicsCanvas ? Int(axis === :x ? out.w : out.h) : 0
+    drawn = out isa GraphicsCanvas ? Int(axis === :x ? out.w[] : out.h[]) : 0
     clamp(drawn, layout_min(elem, axis, drawn), layout_max(elem, axis, drawn))
 end
 
@@ -5274,7 +5274,7 @@ function _split_build(p::WidgetSplitPaneToGraphicsCanvas, recursion, w::WidgetSp
                 declared > 0 && return declared
                 out = cim_local.output
                 out isa GraphicsCanvas || return 0
-                Int(main_axis === :x ? out.w : out.h)
+                Int(main_axis === :x ? out.w[] : out.h[])
             end)
         end
     end
@@ -5416,7 +5416,7 @@ function _split_build(p::WidgetSplitPaneToGraphicsCanvas, recursion, w::WidgetSp
             Cell(Computation(function ()
                 h = 0
                 for cim in inner_iomaps
-                    ch = cim.output isa GraphicsCanvas ? Int(cim.output.h) : 0
+                    ch = cim.output isa GraphicsCanvas ? Int(cim.output.h[]) : 0
                     ch > h && (h = ch)
                 end
                 Int32(h)
@@ -5427,7 +5427,7 @@ function _split_build(p::WidgetSplitPaneToGraphicsCanvas, recursion, w::WidgetSp
             Cell(Computation(function ()
                 wmax = 0
                 for cim in inner_iomaps
-                    cw = cim.output isa GraphicsCanvas ? Int(cim.output.w) : 0
+                    cw = cim.output isa GraphicsCanvas ? Int(cim.output.w[]) : 0
                     cw > wmax && (wmax = cw)
                 end
                 Int32(wmax)
@@ -7524,7 +7524,7 @@ function _get_pane_scroll_view(p, iomap::WidgetScrollPaneToGraphicsCanvasIoMap)
     parts = iomap.parts
     parts === nothing || return (Int(parts.view_w[]), Int(parts.view_h[]))
     tx, ty = _get_inset_total(_get_box_geometry(iomap))
-    (max(0, Int(iomap.output.w) - tx), max(0, Int(iomap.output.h) - ty))
+    (max(0, Int(iomap.output.w[]) - tx), max(0, Int(iomap.output.h[]) - ty))
 end
 
 # Whether the point `(x, y)` of the frame of the content of a pane lands on
@@ -8928,7 +8928,7 @@ function _make_change_time_cell(get_value::Function, clock, is_change::Function 
         if seen !== nothing && clock !== nothing && is_change(something(seen), value)
             at[] = get_clock_time(clock)
         end
-        previous[] = Some{Any}(value)
+        previous[] = Some(value)
         (value, at[])
     end)
 end
@@ -9643,8 +9643,8 @@ end
 
 # Lay out the card body: stack title/description/content/footer top-to-bottom,
 # size the card to them, and draw the box and the three region panels behind
-# them. Reads the recursed title/content iomaps' reactive sizes (`inner.h`/
-# `inner.w`), so the enclosing `build` cell re-runs when the content grows —
+# them. Reads the recursed title/content iomaps' reactive sizes (`inner.h[]`/
+# `inner.w[]`), so the enclosing `build` cell re-runs when the content grows —
 # that is what keeps the card's border, height, and child positions in step
 # with reactive content. `box` is the shape of the card.
 function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
@@ -9689,8 +9689,8 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
         push!(header_elements, _make_canvas(padding, y, Any[tim.output]))
         inner = tim.output
         if inner isa GraphicsCanvas
-            header_h = Int(inner.h)
-            max_content_width = max(max_content_width, Int(inner.w))
+            header_h = Int(inner.h[])
+            max_content_width = max(max_content_width, Int(inner.w[]))
             header_ink = y + header_h
             y += header_h + p.title_gap
         else
@@ -9768,16 +9768,16 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
         if inner isa GraphicsCanvas && text_bound > 0
             clip_w = text_bound
             push!(body_elements, GraphicsViewport(Cell(Int32(padding)), Cell(Int32(y)),
-                                             Cell(Int32(clip_w)), Cell(Int32(Int(inner.h))),
+                                             Cell(Int32(clip_w)), Cell(Int32(Int(inner.h[]))),
                                              Cell(_make_canvas(0, 0, Any[inner])),
                                              Cell(affine_identity),
                                              Cell(nothing)))
-            max_content_width = max(max_content_width, min(Int(inner.w), clip_w))
+            max_content_width = max(max_content_width, min(Int(inner.w[]), clip_w))
         else
             push!(body_elements, _make_canvas(padding, y, Any[inner]))
-            inner isa GraphicsCanvas && (max_content_width = max(max_content_width, Int(inner.w)))
+            inner isa GraphicsCanvas && (max_content_width = max(max_content_width, Int(inner.w[])))
         end
-        y += inner isa GraphicsCanvas ? Int(inner.h) : 0
+        y += inner isa GraphicsCanvas ? Int(inner.h[]) : 0
     elseif content isa AbstractString
         content_width, content_height = _push_text_block!(body_elements, p.measure, body_text,
                                                           content, padding, y, text_bound)
@@ -12539,14 +12539,14 @@ function print_document(p::WidgetTextareaToGraphicsCanvas, recursion, w::WidgetT
         label = _get_state_text(p, w, :label; state)
         inner = content_iomap[].output::GraphicsCanvas
         _, line_height = _text_size(p.measure, label.font, "M")
-        text_height = max(Int(inner.h), line_height)
+        text_height = max(Int(inner.h[]), line_height)
         # `rows` is the authored height: the area is that many lines tall and cuts
         # the other lines. An authored extent does not hold the space around the
         # box, which `_resolve_size` adds.
         authored_height = Int(w.rows) > 0 ?
             Int(w.rows) * line_height + inset_height - _get_space_total(box)[2] : 0
         outer_height = _resolve_height(ctx, authored_height, text_height + inset_height)
-        outer_width = _resolve_width(ctx, _sc(Int(w.width)), Int(inner.w) + inset_width)
+        outer_width = _resolve_width(ctx, _sc(Int(w.width)), Int(inner.w[]) + inset_width)
         radius = p.corner_radius
         elements = Any[]
         _push_box_parts!(elements, box, colors, outer_width - inset_width, outer_height - inset_height;
@@ -12560,10 +12560,10 @@ function print_document(p::WidgetTextareaToGraphicsCanvas, recursion, w::WidgetT
         # A text larger than the box scrolls in it, so the caret stays in view. A
         # text that fits reads no selection, so a caret move builds no area.
         view_w, view_h = outer_width - inset_width, outer_height - inset_height
-        scroll = Int(inner.w) <= view_w && text_height <= view_h ? _make_fitting_text_scroll(view_w, view_h) :
+        scroll = Int(inner.w[]) <= view_w && text_height <= view_h ? _make_fitting_text_scroll(view_w, view_h) :
             _compute_text_scroll(w, () -> _find_content_selection_box(w, nothing, content_iomap[], inner),
-                                 Int(inner.w), text_height, view_w, view_h)
-        _cut_content_at_box!(elements, first_content, box, outer_width, outer_height, Int(inner.w), text_height;
+                                 Int(inner.w[]), text_height, view_w, view_h)
+        _cut_content_at_box!(elements, first_content, box, outer_width, outer_height, Int(inner.w[]), text_height;
                              scroll = scroll.offset)
         enabled || push!(elements, GraphicsPointerShape(margin_rect..., :arrow))
         _push_focus_ring!(elements, w, box, outer_width, outer_height, p.focus_ring_stroke, radius)
@@ -12738,7 +12738,7 @@ function print_document(p::WidgetAccordionToGraphicsCanvas, recursion, w::Widget
         # plain value is drawn as its string.
         size_of(iomap, value, font) = iomap === nothing ?
             _text_size(p.measure, font, string(value)) :
-            (Int(iomap.output.w), Int(iomap.output.h))
+            (Int(iomap.output.w[]), Int(iomap.output.h[]))
         # Size to content: widest title (leaving room for the trailing chevron) and
         # the widest visible (expanded) body. The authored width is the minimum.
         title_min = 0; body_min = 0
@@ -12796,7 +12796,7 @@ function print_document(p::WidgetAccordionToGraphicsCanvas, recursion, w::Widget
                 body_y = content_y + y + p.body_gap
                 push!(row_elements, _make_canvas(body_x, body_y, Any[body_document.output]))
                 body_entry = (body_x, body_y, i, body_document)
-                y += p.body_gap + Int(body_document.output.h) + item_padding_y
+                y += p.body_gap + Int(body_document.output.h[]) + item_padding_y
             elseif i == expanded && item.body !== nothing && !isempty(string(item.body))
                 body = string(item.body)
                 _, body_height = _text_size(p.measure, body_style.font, body)
@@ -13130,7 +13130,7 @@ function print_document(p::WidgetFactGroupToGraphicsCanvas, recursion, w::Widget
                 canvas = documents[i].output
                 push!(elements, _make_canvas(value_x, y, Any[canvas]))
                 push!(child_iomaps, (value_x, y, documents[i]))
-                value_width = max(value_width, Int(canvas.w)); row_height = max(row_height, Int(canvas.h))
+                value_width = max(value_width, Int(canvas.w[])); row_height = max(row_height, Int(canvas.h[]))
             end
             y += row_height
             push!(row_bounds, (row_top, y))

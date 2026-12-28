@@ -326,7 +326,7 @@ function print_document(p::ObjectNodeToSyntaxNode, recursion, obj, ctx::PrinterC
     type_leaf = _type_leaf(p, string(nameof(T)))
     # Field structure (which fields) is stable; build each field's entry once, then
     # assemble the node in a computed cell that reads each field's (reactive) value.
-    entries = Any[_field_entry(p, recursion, obj, ctx, fn) for fn in fnames]
+    entries = [_field_entry(p, recursion, obj, ctx, fn) for fn in fnames]
     output = Cell(@computation begin
         field_nodes = SyntaxDocument[
             SyntaxNode(SyntaxDocument[nl, _field_value(p, fim)]; sep = _object_delimiter(p, " "))

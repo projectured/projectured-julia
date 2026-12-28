@@ -166,13 +166,15 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
 
   | Files | Gap | Next |
   |---|---|---|
-  | SdlBackend, DashboardToWidget, LayoutToGraphics, TextBlockToScrollLayout, TextGutterToGraphics, WidgetToGraphics, XmlToSyntax, Chaining, PartPicture, WindowPlacement, FileCut, ObjectToSyntax, PrimitiveToSyntax, PrimitiveToText | closed | take back the text of the editor, with the next conversion |
+  | SdlBackend, DashboardToWidget, LayoutToGraphics, TextBlockToScrollLayout, TextGutterToGraphics, WidgetToGraphics, XmlToSyntax, Chaining, PartPicture, WindowPlacement, FileCut, ObjectToSyntax, PrimitiveToSyntax, PrimitiveToText | closed | done on 2026-12-28: each of the 14 files is equal to the one on `main` |
   | AboutPageToSyntax, HelpDocument, HelpEntryToWidget, HelpGroupToWidget | `VERSION` and `fullname(parentmodule(T))` | a replacement for the complete method |
   | DocumentTreeToWidgetTree | a pair in a list of values with an open tuple | a branch of Giulia has it |
   | AppearanceToWidget, AppearancePartToWidget | functions with keywords in a tuple with names | a branch of Giulia, and a form of the converter |
   | ExplorerRowMenu | `push!(items, separator, commands...)` | a form of the converter |
   | FileSystemToWidget | a type as the default value of a keyword that the program calls | Giulia |
   | TooltipNoteToLayout | a method for a tuple beside a method for a pair | Giulia |
+
+  The branch must get the join of the converter before its next conversion, because its own converter does not take the text of these 14 files. The branch `kernel-names-trial` (862fbc91d) has the join, and also 12 repairs of the rules that the session "Giulia converter 2" tested. One merge after the land of the group brings both (a decision of the assistant: one merge in place of two).
 
 **Beside these steps** go two works of the plan of the move, and they do not wait for this plan: the next fixed commit of Giulia with a new count for each package of the binary, and the tests of the platform and of the domains.
 The methods that a start reaches come first in both.
