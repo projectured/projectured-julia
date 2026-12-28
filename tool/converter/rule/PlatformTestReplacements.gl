@@ -88,7 +88,7 @@ function _rules_leaf_types(root)
     return kept
 end
 
-# replaces ProjecturedPlatformTest.HelpTests.test_about_page_to_syntax() hash 37d3fe242733702d
+# replaces ProjecturedPlatformTest.HelpTests.test_about_page_to_syntax() hash a58b423293b7a51a
 # Giulia has no packages and is no Julia. The page has the version of the package and the Julia of the conversion, so the test names the same two texts.
 function test_about_page_to_syntax()::Bool
     lines = split(_draw_help_text(AboutPageToSyntax(), AboutPage()), "\n")

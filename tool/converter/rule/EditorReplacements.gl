@@ -198,7 +198,10 @@ function convert_to_number(declared_type, value::Number)::Any
     (declared_type === Int16 || declared_type === Union{Nothing,Int16}) && return Int16(value)
     (declared_type === UInt64 || declared_type === Union{Nothing,UInt64}) && return UInt64(value)
     (declared_type === UInt8 || declared_type === Union{Nothing,UInt8}) && return UInt8(value)
-    if (declared_type === Bool || declared_type === Union{Nothing,Bool}) && (value == 0 || value == 1)
+    if declared_type === Bool || declared_type === Union{Nothing,Bool}
+        if !(value == 0 || value == 1)
+            throw(ArgumentError(string("a Bool is 0 or 1, not ", value)))
+        end
         return value == 1
     end
     return _NOT_CONVERTED()
