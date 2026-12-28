@@ -1,5 +1,7 @@
-# The settings that each converted program with the kernel and the platform of the editor has: the whole editor of `EditorRules.jl`
-# and the program with the window of `WindowPictureRules.jl`. Such a rules file loads its packages before it calls these functions.
+# The settings that each converted program with a part of the editor has. `make_kernel_rules` is for a program that has only the kernel, and
+# `make_editor_rules` for one that has the platform too, such as the whole editor of `EditorRules.jl` and the program with the window of
+# `WindowPictureRules.jl`. A rules file loads its packages before it calls these functions. A rules file for the kernel does not load the
+# platform, because a macro of the kernel gives another type for the field of a document when the platform is loaded.
 
 const EDITOR_ROOT = normpath(joinpath(@__DIR__, "..", "..", ".."))
 
@@ -15,6 +17,59 @@ function add_editor_functions()
         Core.eval(ProjecturedKernel.SelectionModule, Expr(:function, name))
     end
     Core.eval(ProjecturedKernel.EditorModule, Expr(:function, :has_backend_output))
+    return nothing
+end
+
+"The questions of the editor whether a function of Julia has a method for some values."
+make_method_questions() = [
+    MethodQuestion(ProjecturedKernel.DocumentModule, :has_own_show, show, [IO, nothing], Tuple{IO, Any}),
+    MethodQuestion(ProjecturedKernel.SelectionModule, :has_length, length, [nothing]),
+    MethodQuestion(ProjecturedKernel.SelectionModule, :has_index, getindex, [nothing, nothing]),
+    MethodQuestion(ProjecturedKernel.EditorModule, :has_backend_output, ProjecturedKernel.EditorModule.get_backend_output, [nothing])]
+
+"""
+The number of the type parameters of a document that its schema has. A copy keeps them, so `make_from_values` takes them from
+the type. The cell layout has one more type parameter for each field after them.
+"""
+function count_schema_parameters(type)
+    documents = ProjecturedKernel.DocumentModule
+    type <: documents.Document || return 0                          # an event, a gesture, a file format or a size
+    documents.get_document_family(type) === type && return 0        # a document without a schema
+    count = length(Base.unwrap_unionall(type).parameters)
+    return type === documents.get_document_native_type(type) ? count : count - fieldcount(type)
+end
+
+get_editor_modules(names) = Module[getglobal(Main, Symbol(name)) for name in names]
+get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src", string(name, ".jl")) for name in names]
+
+"""
+The rules of a program with the kernel of the editor and with no platform. Its modules are `modules`, and their first files are `entries`.
+`replacements` names the files with replacements in this folder. The program changes no value of `fixed_types` after its constructor, beside
+the values of the kernel that this function names, and it calls a type below one of `called_types` with a list of values.
+`find_other_counts` gives the counts of such a list besides the count of the fields. The other arguments are those of `ProgramRules` that only this program has.
+"""
+function make_kernel_rules(name::String, modules, entries, find_area; replacements::Vector{String}, fixed_types = Type[],
+        start_constants = [], method_questions = MethodQuestion[], list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys], called_types = Type[], find_other_counts = type -> Int[], options...)
+    add_editor_functions()
+    documents, lists, bindings = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule, ProjecturedKernel.GestureBindingModule
+    return ProgramRules(name, EDITOR_ROOT, modules, entries, find_area;
+        replacements = [joinpath(@__DIR__, file) for file in replacements],
+        has_one_thread = true, # all tasks of a program run on one thread in Giulia
+        type_functions = Function[documents._get_cell_layout_value_type],
+        list_functions,
+        # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
+        list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture, called_types...}, count_schema_parameters, find_other_counts),
+        method_questions = [make_method_questions(); method_questions],
+        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding}, fixed_types...],
+        # Each frame reads the names of its measures.
+        start_constants = [make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES), start_constants...],
+        macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type],
+        # It makes the compiled files of a package.
+        build_macros = [Symbol("@compile_ahead")], options...)
+end
+
+"Define the functions that the converter adds to the platform. Julia has them without a method."
+function add_platform_functions()
     for name in (:get_environment_text, :find_program_folder, :read_x11_resource_text, :find_font_resolution)
         Core.eval(ProjecturedPlatform.StyleModule, Expr(:function, name))
     end
@@ -101,62 +156,25 @@ function make_file_type()
     return Union{ProjecturedKernel.DocumentModule.Document, others...}
 end
 
-"The questions of the editor whether a function of Julia has a method for some values."
-make_method_questions() = [
-    MethodQuestion(ProjecturedKernel.DocumentModule, :has_own_show, show, [IO, nothing], Tuple{IO, Any}),
-    MethodQuestion(ProjecturedKernel.SelectionModule, :has_length, length, [nothing]),
-    MethodQuestion(ProjecturedKernel.SelectionModule, :has_index, getindex, [nothing, nothing]),
-    MethodQuestion(ProjecturedKernel.EditorModule, :has_backend_output, ProjecturedKernel.EditorModule.get_backend_output, [nothing]),
-    MethodQuestion(ProjecturedPlatform.NaturalModule, :has_syntax_projection_method, ProjecturedPlatform.NaturalModule.make_syntax_projection, [nothing]),
-    MethodQuestion(ProjecturedPlatform.SettingsModule, :has_own_settings_method, ProjecturedPlatform.SettingsModule.apply_settings!, [nothing, nothing], Tuple{Any, ProjecturedPlatform.SettingsModule.SettingsGroup})]
-
-"""
-The number of the type parameters of a document that its schema has. A copy keeps them, so `make_from_values` takes them from
-the type. The cell layout has one more type parameter for each field after them.
-"""
-function count_schema_parameters(type)
-    documents = ProjecturedKernel.DocumentModule
-    type <: documents.Document || return 0                          # an event, a gesture, a file format or a size
-    documents.get_document_family(type) === type && return 0        # a document without a schema
-    count = length(Base.unwrap_unionall(type).parameters)
-    return type === documents.get_document_native_type(type) ? count : count - fieldcount(type)
-end
-
-get_editor_modules(names) = Module[getglobal(Main, Symbol(name)) for name in names]
-get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src", string(name, ".jl")) for name in names]
-
-"""
-The rules of a program with the modules `modules`, whose first files are `entries`. `replacements` names its files with replacements in
-this folder, `start_constants` has the constants of the start that only this program has, and the other arguments are those of
-`ProgramRules` that only this program has.
-"""
-function make_editor_rules(name::String, modules, entries, find_area; replacements::Vector{String}, start_constants = Tuple{Module, Symbol}[], options...)
-    add_editor_functions()
-    documents, lists, bindings, styles = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule, ProjecturedKernel.GestureBindingModule, ProjecturedPlatform.StyleModule
-    return ProgramRules(name, EDITOR_ROOT, modules, entries, find_area;
-        replacements = [joinpath(@__DIR__, file) for file in replacements],
-        has_one_thread = true, # all tasks of a program run on one thread in Giulia
+"The rules of a program with the kernel and the platform of the editor, with the arguments of `make_kernel_rules`."
+function make_editor_rules(name::String, modules, entries, find_area; start_constants = [], called_types = Type[], options...)
+    add_platform_functions()
+    styles, naturals, settings, files = ProjecturedPlatform.StyleModule, ProjecturedPlatform.NaturalModule, ProjecturedPlatform.SettingsModule, ProjecturedPlatform.SerializationModule
+    return make_kernel_rules(name, modules, entries, find_area;
         foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
-        type_functions = Function[documents._get_cell_layout_value_type],
+        called_types = Type[files.FileFormat, ProjecturedKernel.LlmModule.LlmEvent, styles.ThemeLength, make_file_type(), called_types...], find_other_counts = find_file_counts,
+        # The reader of a `.pred` file calls a type with the names of its values.
+        name_constructor = NameConstructor(files, :make_from_names, make_file_type(), type -> files._get_schema_type(type) === type),
+        fixed_types = Type[styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,
+            ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels, Regex],
+        method_questions = [MethodQuestion(naturals, :has_syntax_projection_method, naturals.make_syntax_projection, [nothing]),
+            MethodQuestion(settings, :has_own_settings_method, settings.apply_settings!, [nothing, nothing], Tuple{Any, settings.SettingsGroup})],
+        # Each search for a font reads these two lists, and one draw of the JSON example searches about 1,000 times.
+        start_constants = [make_start_constant(styles, :_FONT_FACES), make_start_constant(styles, :_FONT_FACE_PATHS), start_constants...],
         # They read the methods of a function or the types of the loaded modules, which Giulia can not do.
         list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
             ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,
             ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes, ProjecturedPlatform.DomainModule.compute_document_types,
-            ProjecturedPlatform.SettingsModule.compute_loaded_settings_types, ProjecturedPlatform.ApplicationModule._collect_session_explorer_entry_types,
-            ProjecturedKernel.LlmModule.get_llm_backend_names, ProjecturedKernel.AgentModule._collect_val_kinds, ProjecturedKernel.EditorModule.collect_backend_types],
-        # The editor calls the type of a document, and that of an event, a gesture, a file format, a part of an answer or a length of a theme, with a list of values.
-        list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture,
-            ProjecturedPlatform.SerializationModule.FileFormat, ProjecturedKernel.LlmModule.LlmEvent, styles.ThemeLength, make_file_type()}, count_schema_parameters, find_file_counts),
-        # The reader of a `.pred` file calls a type with the names of its values.
-        name_constructor = NameConstructor(ProjecturedPlatform.SerializationModule, :make_from_names, make_file_type(), type -> ProjecturedPlatform.SerializationModule._get_schema_type(type) === type),
-        method_questions = make_method_questions(),
-        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding},
-            styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,
-            ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels, Regex],
-        # Each search for a font reads the first two lists, and one draw of the JSON example searches about 1,000 times. Each frame reads the names of its measures.
-        start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, :_FONT_FACES), make_start_constant(ProjecturedPlatform.StyleModule, :_FONT_FACE_PATHS),
-            make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES), start_constants...],
-        macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type],
-        # It makes the compiled files of a package.
-        build_macros = [Symbol("@compile_ahead")], options...)
+            settings.compute_loaded_settings_types, ProjecturedPlatform.ApplicationModule._collect_session_explorer_entry_types,
+            ProjecturedKernel.LlmModule.get_llm_backend_names, ProjecturedKernel.AgentModule._collect_val_kinds, ProjecturedKernel.EditorModule.collect_backend_types], options...)
 end

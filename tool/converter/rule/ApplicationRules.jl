@@ -30,7 +30,7 @@ let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "Proj
     find_area(path) = (parts = splitpath(path); length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[1])
     make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; FloatRanges; LinePatterns; DateTexts; NumberTexts; TomlTexts; CellMethods; ApplicationWindow],
         [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "FloatRange.jl", "LinePatterns.jl", "DateTexts.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl", "ApplicationWindow.jl")]], find_area;
-        branch = "application", replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "FormatReplacements.gl"],
+        branch = "application", replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl"],
         # Each color of a theme reads its palette, and the start reads the one of Radix about 96,000 times.
         start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, name) for name in (:RADIX_PALETTE, :TAILWIND_PALETTE, :SOLARIZED_PALETTE, :OKLCH_PALETTE, :_IMAGE_SIZE_SOURCE)],
         parts = Dict("application" => ProgramPart([:run_projectured, :write_window_case, :write_application_picture, filter(name -> startswith(string(name), "test_"), Base.names(ApplicationWindowTest; all = true))...], Module[ApplicationWindowTest],

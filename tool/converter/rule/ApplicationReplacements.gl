@@ -225,20 +225,6 @@ function make_theme_values_field(type::Type{K}, theme) where {K}
     end))
 end
 
-# replaces ProjecturedKernel.ProjectionModule._get_output_path_computations(input, map_forward, dormant::Bool, context) hash 0f4fea35c0cec002
-# Giulia has no tuple with names whose part is one of two functions, so one function looks at `dormant` when it runs.
-function _get_output_path_computations(input, map_forward, dormant::Bool, context)
-    return (selection = function ()
-                if dormant
-                    return map_selection_forward(input, map_forward; live = is_live_place(context))
-                elseif is_live_selection(input) && is_live_place(context)
-                    return map_selection_forward(input, map_forward)
-                else
-                    return nothing
-                end
-            end, mouse_target = () -> map_mouse_target_forward(input, map_forward))
-end
-
 # replaces ProjecturedPlatform.SyntaxModule.ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_color = nothing, field_name_font = nothing, field_name_color = nothing, nothing_color = nothing, bool_color = nothing, number_color = nothing, string_color = nothing, symbol_color = nothing, char_color = nothing, include_selection = false, open_delimiter = , close_delimiter = , newlines::Bool = true, filter = nothing) hash 3f2092239c2926a5
 # Giulia has no `Type` as a value that only the run knows, so the list has no row for a type. No document of the application window has a type as its value.
 function ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_color = nothing, field_name_font = nothing, field_name_color = nothing,
@@ -708,20 +694,6 @@ end
 # The first program has no assistant, so it has no text for one. The text comes from the docstrings, which Giulia does not have.
 function make_application_system(; backend::Symbol = :anthropic, settings = nothing)::String
     return ""
-end
-
-# replaces ProjecturedPlatform.DomainModule.compute_insertion_candidates(root::Type; types = compute_document_types(root)) hash 381fe678bdb9c72a
-# Giulia has no list of its types. The Julia text reads the names of all loaded modules. Each type with `@domain` has its list here, and `Document` has the types of the whole program.
-function compute_insertion_candidates(root::Type; types = nothing)::Vector{Type}
-    root === Document && return TYPE_NAMES(compute_insertion_candidates, ProjecturedKernel.DocumentModule.Document)
-    root === TextDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedPlatform.TextModule.TextDocument)
-    root === JsonDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedJSON.JsonModule.JsonDocument)
-    root === YamlDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedYAML.YamlModule.YamlDocument)
-    root === XmlDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedXML.XmlModule.XmlDocument)
-    root === SqlDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedSQL.SqlModule.SqlDocument)
-    root === ChartDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedChart.ChartModule.ChartDocument)
-    root === SequenceChartDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedSequenceChart.SequenceChartModule.SequenceChartDocument)
-    error(string("compute_insertion_candidates: the program has no list for ", root))
 end
 
 # replaces ProjecturedPlatform.ConversationModule._evaluate_form_code(set, editor, text, by_expression, expression, describe_value) hash 64e680a2d8ca0ec3

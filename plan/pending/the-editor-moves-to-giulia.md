@@ -2604,6 +2604,23 @@ The hash of a definition with a literal command changed with the form for comman
 The converter still refuses the test sets with `@test_logs`, `@allocated`, `@eval`, a matrix, and a closure with keywords
 that the program gives to another function.
 
+**The fourth run of the platform tests** (2026-12-28 02:01, converter and rules c0ee16cac, Giulia 046972585): 596 of 1,474 test sets pass. The third
+run had 387. Each test set of the third run that has a name in the answer still passes. 27 of the new ones run only because of the new forms. The run
+tried only a part of the 55 stopped methods again, because each try runs the tests and takes about a minute.
+
+| Outcome | Test sets |
+|---|---:|
+| pass | 596 |
+| stop at `get_theme_place`, which asks for the module of a type | 261 |
+| stop at the values of a theme, a tuple with names that only the run knows | 227 |
+| stop at another method that has no text | 142 |
+| stop at another gap of the language or of the library | 90 |
+| end by time | 46 |
+| not in the program: the converter or Giulia refuses the test | 112 |
+
+The rules of the application window have a replacement for the first two causes and for 7 more methods that stop tests. The rules of the platform tests
+take the same file of replacements next, so nobody writes them a second time.
+
 **A proposal for the log (not decided, and not built).** The largest group of the 77 test sets is the log: 14 test sets use `@test_logs`, and 3 use
 `global_logger`. The converter leaves out all 115 lines such as `@warn` of the editor. So the page of the messages in the editor also stays empty in
 Giulia. Giulia has `stderr` now, so the reason in the converter guide is no longer true. The proposal has three parts:
