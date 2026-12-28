@@ -2923,7 +2923,8 @@ program of the seventh run loads with 0 errors in 299 s, and 22 test sets ran th
 - **The three sets of fault 267 pass**, 3 of the 12 sets pass completely, and 3 of the 5 sets with the comparison of a filter pass with no replacement.
 - **`isassigned` was the next stop of 6 window sets.** Giulia has it only for a `Vector`. A support function has it for each array now. With it, these 6 sets
   stop where a seventh one stops: at the fields of `UnionAll`. `walk_document` goes into a type that a document holds as a value. In Julia this walk goes
-  into `var` and `body` of the type. The user decides whether a type is an end of the walk.
+  into `var` and `body` of the type. The user decided on 2026-12-28 to try it on a branch: a type is one value. The branch `document-walk-types` has it.
+  In Julia, the search in the help tree finds the same matches with 11,204 visits in place of 40,048.
 - **The other stops:** the fields of a closure (3 sets), `group_collection!` (1), and a loop directly over `fieldnames` (1).
 
 **The names for the assistant are data, approved by the user on 2026-12-28.** 18 test sets stop where the tools ask Julia for its packages, the names of each
@@ -2933,8 +2934,16 @@ module and the docstrings. The way: Julia writes them one time, when the program
   `kernel-names-trial`, because they need the rules of the platform tests.
 - [x] `tool-names-tests.jl` compares the table with Julia: the modules, the names, the kind of each value, each docstring, the fields of a type with no
   docstring, and the names that the marks offer.
-- [ ] The 18 sets run in Giulia.
+- [x] The 18 sets run in Giulia 26679f6fe: 17 pass. 10 pass with the table alone. 7 more need the replacement of `stream_turn` on the trial branch: the
+  scripted model waits without a random part, because Giulia has no `rand`, and no test asks for one. The last set runs new code
+  (`run_julia_code!`), so it stays on the list.
 - [ ] The replacements of `make_editor_api` and of `make_application_system` in the rules of the executable go away, because the program has the names now.
+
+**A type as a value in a table of projections.** Giulia refuses `Type` as a value, and takes its three kinds `DataType`, `UnionAll` and `Union`. So the
+replacement of `ObjectToSyntax` has a row for each kind. Without these rows, a type printed as an object with all its fields, and
+`test_object_field_to_syntax` stopped at them. With the walk that takes a type as one value and with these rows, no set of the trial asks for the fields of a type. 9 sets
+stop at the fields of a closure. The user decided on 2026-12-28 that Giulia gives the variables of a closure as its fields, so the walk stays as it is
+for a function.
 
 ### Four small forms on the branch `converter-small-forms`
 
