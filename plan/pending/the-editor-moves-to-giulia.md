@@ -2856,6 +2856,20 @@ The goal is that all 656 test sets of the list pass. Each count is with Giulia 0
 | sixth | 557 | exact loops over `ImmutableTable` and `ImmutableSet`, and four library methods for sets, dictionaries and letters |
 | seventh | 558 | the equality of two dictionaries |
 | ninth | 558 | the forms for the platform tests, from the branch `converter-editor-forms`. The eighth run had a part of them, with the same count |
+| tenth | 558 | a type in a test with `<:` makes no value, see "The daily run found a fault" below |
+
+**The daily run found a fault in the size of a part.** The converter writes a call of a type parameter `T()` with the test `if T <: Union{Document, Event, ...}`
+in front of it. Each type of this test counted as a type with a value, so the part `key press`, a key press in the JSON editor, had 33,527
+definitions. It had 7,027 with the converter of `main`. The daily run reached its limits, one hour and 12 GB. Now a type in a test with `<:` is
+only a name, the part has 7,052 definitions, and the kernel tests give the same result. So a change of the forms needs a daily run, and not only
+the tests of the converter.
+
+The daily run after the repair, with Giulia 046972585: all 220 tests of the three parts give the result of Julia, and no definition is lost. Giulia
+accepts 95.9 % of the methods of `key press` (91.0 % on 2026-12-26), 98.4 % of `thin chain` (96.1 %) and 98.6 % of `cells` (97.8 %).
+The converter has a text for 95.5 % of the methods of the whole program (90.2 %).
+
+The run also showed three reasons of Giulia against the replacement of `_evaluate_splice`, one behind the other: a `MethodError` with values, no written
+result type, and a call of a value with a list whose count only the run knows. The replacement has a form for each of them.
 
 **The 98 test sets that are left after the seventh run, by cause.** A test set counts for its first cause. The groups A3 and E are done: the
 converter and the rules have a form for each of them.
