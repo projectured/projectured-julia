@@ -2767,8 +2767,8 @@ converter reads the literals in the rows and writes the type that Julia gives th
 whose parts have different types get the type `NamedTuple`, because Giulia has no text for a type with only the names. A list of pairs or
 tuples counts `==(true)` and `contains("a")` as a function now, as it did with `() -> 1`: the test `test_roster_program` needs this.
 
-**The sixth run, 2026-12-28**: 1,183 of the 1,485 test sets of the platform pass in Giulia 046972585, 223 fail, and 79 are not in the program. The run
-took 1 h 28 min with 2 cores. `main` has 11 new test sets since the fifth run, so the count of all sets is higher.
+**The sixth run, 2026-12-28** (converter and rules 5b34b3526): 1,183 of the 1,485 test sets of the platform pass in Giulia 41dedcc6d, 223 fail, and 79
+are not in the program. The run took 1 h 28 min with 2 cores. The runs of single sets after it used Giulia 046972585 with the store of this run. `main` has 11 new test sets since the fifth run, so the count of all sets is higher.
 
 | Cause of a failing set | Test sets |
 |---|---|
