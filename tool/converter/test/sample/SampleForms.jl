@@ -2557,3 +2557,6 @@ end
 
 "Whether each number is near its partner. `make_limit` runs one time."
 are_near(items, others, make_limit) = all(isapprox.(items, others; atol = make_limit()))
+
+"Whether all sums of two numbers stay below a limit, and the count of the other sums. Only the values of the rule count, and not its shape."
+have_small_sums(items::Vector{Int}, limit::Int) = (all(item + step < limit for item in items, step in 1:3), sum(item + step >= limit ? 1 : 0 for item in items, step in 1:3))

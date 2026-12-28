@@ -841,6 +841,7 @@ function test_forms()
         @test SampleProgram.count_given_values(call -> call(1, "a", :b)) === (3, :b) && SampleProgram.count_given_values(call -> call(7)) === (1, 7)
         @test isequal(SampleProgram.list_items_of_kinds(Any[1, "a", 2, :b]), ([1, 2], ["a"], 4))
         @test SampleProgram.are_near([1.0, 2.0], [1.05, 2.0], () -> 0.1) && !SampleProgram.are_near([1.0, 2.0], [1.05, 2.0], () -> 0.01)
+        @test SampleProgram.have_small_sums([1, 2], 6) === (true, 0) && SampleProgram.have_small_sums([1, 2], 4) === (false, 3)
         limits = Float64[]
         @test SampleProgram.are_near((1.0, 2.0), (1.0, 2.0), () -> (push!(limits, 0.1); 0.1)) && limits == [0.1]
     end

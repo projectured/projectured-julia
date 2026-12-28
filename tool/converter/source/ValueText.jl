@@ -728,7 +728,7 @@ values, so the call gets a list with the type of its values also when the infere
 needs the inference only when it is empty, and then an unknown type is an error.
 """
 function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
-    is_argument = x.head in (:generator, :flatten)
+    is_argument, has_shape = x.head in (:generator, :flatten), !is_hidden
     is_argument && (x = Expr(:comprehension, x))
     x.head === :typed_comprehension && gives_item_type(c, x.args[1]) &&
         return write_value!(c, Expr(:support, "make_list_of_type", x.args[1], Expr(:typed_comprehension, GlobalRef(Core, :Any), x.args[2:end]...)))
@@ -758,7 +758,7 @@ function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
     # The loop below gives a variable of the rule its name in Giulia, so an item that is a variable becomes a whole text there.
     fit_text(value) = value isa Symbol && :whole_text in c.forms ? Expr(:whole_text, value) : make_whole_text(c, value, "this array")
     fit_value(value) = x.head !== :typed_comprehension ? (type === String ? fit_text(value) : value) : has_meaning(c, x.args[1], String) ? fit_text(value) : fit_pair(c, x.args[1], value)
-    body = write_generator_loop(value -> Expr(:call, GlobalRef(Base, :push!), list, fit_value(value)), generator)
+    body = write_generator_loop(value -> Expr(:call, GlobalRef(Base, :push!), list, fit_value(value)), generator; has_shape)
     body === nothing && return write_missing_comprehension!(c, x)
     write_line!(c, string(c.locals[list], " = ", element, "[]"))
     write_statement!(c, body, nothing)
@@ -867,17 +867,17 @@ end
 get_inner_generator(x) = get_head(x) === :flatten || get_head(x.args[1]) === :generator ? get_inner_generator(x.args[1]) : x
 
 """
-The loop that runs the code `use(value)` for each value of a generator, or `nothing` for `value for a in x, b in y`, which gives a matrix. With a
-condition, Julia gives a plain list of these values, and the first variable changes fastest. So its loop is the inner one. It reads its list again for
-each value of the other variable, so the list must be a variable or a range that changes nothing.
+The loop that runs the code `use(value)` for each value of a generator. The first variable of `value for a in x, b in y` changes fastest, so its loop is
+the inner one. It reads its list again for each value of the other variable, so the list must be a variable or a range that changes nothing. Without a
+condition, such a rule in brackets gives a matrix. With `has_shape`, the use needs this matrix, and the result is `nothing`.
 """
-function write_generator_loop(use::Function, generator)
+function write_generator_loop(use::Function, generator; has_shape::Bool = false)
     get_head(generator) === :flatten && return write_generator_loop(use, generator.args[1])
     value, parts = generator.args[1], generator.args[2:end]
     has_condition = get_head(parts[1]) === :filter
     has_condition && (value_condition = parts[1].args[1]; parts = parts[1].args[2:end])
     is_read_again(part) = part.args[2] isa Symbol || get_head(part.args[2]) === :call && part.args[2].args[1] === :(:) && !any(name -> endswith(string(name), "!"), find_names(part.args[2]))
-    length(parts) == 1 || has_condition && all(is_read_again, parts[1:end-1]) || return nothing
+    length(parts) == 1 || (has_condition || !has_shape) && all(is_read_again, parts[1:end-1]) || return nothing
     body = get_head(value) in (:generator, :flatten) ? write_generator_loop(use, value) : use(value)
     body === nothing && return nothing
     has_condition && (body = Expr(:if, value_condition, Expr(:block, body)))
