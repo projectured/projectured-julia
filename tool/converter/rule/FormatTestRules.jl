@@ -29,7 +29,10 @@ let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), 
         replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl"],
         helpers = [HelpTable => "HelpTable.jl", FloatRanges => "FloatRange.jl", LinePatterns => "LinePatterns.jl", DateTexts => "DateTexts.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
         julia_tests = layer_guards,
-        test_constants = [ProjecturedPlatform.StyleModule => (:_IMAGE_SIZE_SOURCE,), ProjecturedPlatformTest => (:POSITION_NAVIGATION_KEYS, :TREE_NAVIGATION_KEYS)],
+        # The lists of the keys and of the events that a test sends, and the tables of three tests.
+        test_constants = [ProjecturedPlatform.StyleModule => (:_IMAGE_SIZE_SOURCE,), ProjecturedPlatformTest => (:POSITION_NAVIGATION_KEYS, :TREE_NAVIGATION_KEYS),
+            ProjecturedKernelTest => (:_ALL_KEY_SYMBOLS, :_ALL_KEY_EVENTS, :_MOUSE_SAMPLE_XY, :_ALL_MOUSE_EVENTS, :_ALL_READER_EVENTS),
+            ProjecturedMathTest => (:_TREE_STABLE,), ProjecturedJuliaTest => (:_JULIA_KINDS_OF_AN_EDIT, :_CE_TOOLS)],
         # A test makes the steps of a text with a type in a variable.
         called_types = Type[ProjecturedKernel.ReferenceModule.ReferenceStep])
 end
