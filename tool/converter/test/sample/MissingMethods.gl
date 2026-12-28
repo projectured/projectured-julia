@@ -1,0 +1,118 @@
+# Each test gives `true` in Julia, and Giulia has no answer for it yet: its checker refuses the test, or the run stops.
+
+# ── a copy of a value with structs of the program ──
+
+struct Host
+    address::String
+end
+
+mutable struct HostBox
+    hosts::Vector{Host}
+end
+
+function test_copy_of_a_list_with_own_structs()
+    hosts = [Host("10.0.0.1"), Host("10.0.0.2")]
+    copied = deepcopy(hosts)
+    return copied == hosts && copied !== hosts
+end
+
+function test_copy_of_an_own_mutable_struct()
+    box = HostBox([Host("10.0.0.1")])
+    copied = deepcopy(box)
+    push!(copied.hosts, Host("10.0.0.2"))
+    return length(box.hosts) == 1 && length(copied.hosts) == 2
+end
+
+# ── a table from pairs whose types only the run knows ──
+
+function test_table_of_open_pairs()
+    pairs::Any = Any[:round => 1, :flat => "two"]
+    shapes = Dict(pairs)
+    return length(shapes) == 2 && shapes[:flat] == "two"
+end
+
+# ── the common values of two tuples, and of a list and a tuple ──
+
+function test_common_values_of_two_tuples()
+    return intersect((:open, :close), (:close, :value)) == [:close]
+end
+
+function test_common_values_of_a_list_and_a_tuple()
+    return intersect([1, 2, 3], (3, 1)) == [1, 3]
+end
+
+# ── two methods fit, and Julia selects the one with a fixed count of arguments ──
+
+abstract type Doc end
+
+struct DocList <: Doc
+    size::Int
+end
+
+function choose(items::Doc...)
+    return "many"
+end
+
+function choose(list::DocList, given::Union{Nothing,DocList})
+    return "two"
+end
+
+function call_choose(first, second)
+    return choose(first, second)
+end
+
+function test_choice_of_a_method_with_a_fixed_count()
+    first::Any = DocList(1)
+    second::Any = DocList(2)
+    return call_choose(first, second) == "two"
+end
+
+# ── a type with a symbol as its parameter, in a selected call and in front of a rest of arguments ──
+
+abstract type Page end
+
+struct Sheet <: Page
+    name::String
+end
+
+function get_facet(page::Page, name::Val{:type})
+    return "a page"
+end
+
+function get_facet(page::Sheet, name::Val{:type})
+    return string(page.name, ", ", invoke(get_facet, Tuple{Page,Val{:type}}, page, name))
+end
+
+function test_selected_call_with_a_symbol_in_a_type()
+    return get_facet(Sheet("one"), Val(:type)) == "one, a page"
+end
+
+function make_change(::Val{:filter}, items, conditions...; size = 1)
+    return (length(conditions), size)
+end
+
+function make_change(::Val{:sort}, items, keys...; size = 1)
+    return (length(keys), -size)
+end
+
+function change_items(items, conditions...; size = 1)
+    return make_change(Val(:filter), items, conditions...; size)
+end
+
+function test_symbol_in_a_type_with_a_rest_of_arguments()
+    return change_items([1], "a", "b"; size = 3) == (2, 3)
+end
+
+# ── the types above the type of a type ──
+
+function find_top(type::Type)
+    above = type
+    while supertype(above) !== Any
+        above = supertype(above)
+    end
+    return above
+end
+
+function test_types_above_the_type_of_a_type()
+    return find_top(UnionAll) !== UnionAll
+end

@@ -382,17 +382,14 @@ end
 
 # A list from a rule has the type of its values, and only the run knows it here. When the values have
 # two types, it is the nearest type above them. An empty list keeps the type that the inference of Julia
-# found, and so does a list of tuples, because a tuple gives no type for a new list in Giulia.
+# found. Tuples of two types give a list of the type `Any`.
 function narrow_list(items::Vector{T})::Any where {T}
     if length(items) == 0
         return items
     end
     first = items[1]
-    if first isa Tuple || first isa NamedTuple
-        return items
-    end
     for item in items
-        if item isa Tuple || item isa NamedTuple || typeof(item) !== typeof(first)
+        if typeof(item) !== typeof(first)
             return collect_shared(items)
         end
     end

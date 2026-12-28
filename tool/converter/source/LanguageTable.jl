@@ -409,7 +409,7 @@ const GIULIA_FUNCTIONS = Dict{Any, String}(
     fieldtype => "fieldtype", fieldnames => "fieldnames", fieldcount => "fieldcount",
     nameof => "nameof", supertype => "supertype", isabstracttype => "isabstracttype", isconcretetype => "isconcretetype",
     isstructtype => "isstructtype", ismutabletype => "ismutabletype",
-    getproperty => "getproperty", setproperty! => "setproperty!", hasproperty => "hasproperty", propertynames => "propertynames")
+    getproperty => "getproperty", setproperty! => "setproperty!", hasproperty => "hasproperty", propertynames => "propertynames", rand => "rand")
 
 "The functions of Julia that give no value in Giulia, and `nothing` in Julia."
 const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc, print, println, show, showerror, Base.CoreLogging.handle_message])

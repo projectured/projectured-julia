@@ -2591,6 +2591,18 @@ are_near(items, others, make_limit) = all(isapprox.(items, others; atol = make_l
 "Whether all sums of two numbers stay below a limit, and the count of the other sums. Only the values of the rule count, and not its shape."
 have_small_sums(items::Vector{Int}, limit::Int) = (all(item + step < limit for item in items, step in 1:3), sum(item + step >= limit ? 1 : 0 for item in items, step in 1:3))
 
+# ── random numbers ──
+
+"Whether a random number is below 1, whether random places are in `names`, and a random name of the list."
+function pick_names(names::Vector{String}, count::Int)
+    share = rand()
+    places = rand(1:length(names), count)
+    return (0 <= share < 1, length(places) == count && all(place -> 1 <= place <= length(names), places), rand(names))
+end
+
+"A random mark. Giulia has no random number of a type."
+make_random_mark() = rand(UInt32)
+
 # ── the log ──
 
 "The number or the limit. The value `twice` of the line is computed only when a logger takes the line."

@@ -1739,6 +1739,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         write_push!(c, list, texts[2:end])
         return list
     elseif haskey(GIULIA_FUNCTIONS, value) || takes_own_methods(c.names, value, thing[2])
+        # Giulia has no random number of a type, such as `rand(UInt32)`.
+        value === rand && !isempty(arguments) && is_type_name(c, arguments[1]) && add_reason!(c, :library_function, "rand of a type")
         value === repr || !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || add_reason!(c, :library_function, string(thing[2], " with keywords"))
         Base.isoperator(thing[2]) && length(arguments) == 2 && !has_splat && return string("(", join(write_values!(c, arguments), string(" ", thing[2], " ")), ")")
         return string(get(GIULIA_FUNCTIONS, value, thing[2]), "(", write_arguments!(c, arguments), ")")

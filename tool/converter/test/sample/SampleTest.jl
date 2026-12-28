@@ -872,6 +872,10 @@ function test_forms()
     @testset "the lines of a file" begin
         @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]
     end
+    @testset "random numbers" begin
+        is_share, are_places, name = SampleProgram.pick_names(["a", "b"], 5)
+        @test is_share && are_places && name in ("a", "b")
+    end
     @testset "the lines of the log" begin
         @test (@test_logs (:warn, "a number is too large") SampleProgram.keep_limit(7, 5)) == 5
         @test (@test_logs SampleProgram.keep_limit(3, 5)) == 3
