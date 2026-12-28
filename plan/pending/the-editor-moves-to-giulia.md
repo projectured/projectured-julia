@@ -2983,8 +2983,8 @@ program of the seventh run loads with 0 errors in 299 s, and 22 test sets ran th
 - **The three sets of fault 267 pass**, 3 of the 12 sets pass completely, and 3 of the 5 sets with the comparison of a filter pass with no replacement.
 - **`isassigned` was the next stop of 6 window sets.** Giulia has it only for a `Vector`. A support function has it for each array now. With it, these 6 sets
   stop where a seventh one stops: at the fields of `UnionAll`. `walk_document` goes into a type that a document holds as a value. In Julia this walk goes
-  into `var` and `body` of the type. The user decided on 2026-12-28 that a type is one value, and that a text matches a type by its name, such as `Int64`. The
-  branch `document-walk-types` has it. A search in the help tree finds the same matches with 7,922 visits in place of 25,607, in 13 ms in place of 44 ms.
+  into `var` and `body` of the type. The user decided on 2026-12-28 that a type is one value, and that a text matches a type by its name, such as `Int64`.
+  It is on `main` since 2026-12-28 (70dedb902). A search in the help tree finds the same matches with 7,922 visits in place of 25,607, in 13 ms in place of 44 ms.
   The same form gives the same five texts in Giulia.
 - **The other stops:** the fields of a closure (3 sets), `group_collection!` (1), and a loop directly over `fieldnames` (1).
 
