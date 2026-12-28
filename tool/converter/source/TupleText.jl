@@ -144,13 +144,13 @@ end
 "Whether `x` is the code of a pair with a part that can have a type that only the run knows: the value of a call, of a field or of a variable."
 has_open_part(x) = is_pair(x) && any(part -> part isa Union{Symbol, Expr}, x.args[2:3])
 
-"The type of the pairs in the local list `list`, whose only value is an empty list with a written type, such as `Pair{String,Any}[]`, or `nothing`."
+"The type of the pairs in the local list `list`, whose only value is a list with a written type, such as `Pair{String,Any}[]`, or `nothing`."
 function find_pair_type(c::Conversion, list)
     list isa Symbol && haskey(c.locals, list) && get_head(c.code) in (:function, :(=)) && !mentions_name(c.code.args[1], (list,)) || return nothing
     values = Any[]
     visit(x) = x isa Expr && (get_head(x) === :(=) && x.args[1] === list && push!(values, x.args[2]); foreach(visit, x.args))
     visit(c.code.args[2])
-    length(values) == 1 && get_head(values[1]) === :ref && length(values[1].args) == 1 && names_type(c, values[1].args[1]) || return nothing
+    length(values) == 1 && get_head(values[1]) === :ref && names_type(c, values[1].args[1]) || return nothing
     type = compute_type(c, values[1].args[1])
     return type isa DataType && type <: Pair && isconcretetype(type) ? values[1].args[1] : nothing
 end

@@ -499,18 +499,6 @@ function evaluate_operation(editor, op::InvokeActionOperation)
     return callback()
 end
 
-# replaces ProjecturedPlatform.ArrangementModule._get_comparison(comparison) hash 0000000000000000
-# Giulia has the type `Fix2` and no `Fix1`: `contains(text)` and `==(value)` keep the function in `f` and the value in `x`, as in Julia.
-function _get_comparison(comparison)::Tuple{Symbol,Any}
-    if comparison isa Fix2
-        operator = get(_COMPARISON_OPERATORS(), comparison.f, nothing)
-        if operator !== nothing
-            return (operator, comparison.x)
-        end
-    end
-    throw(ArgumentError(string("A condition compares with one value: ==(value), !=(value), <(value), >(value), <=(value), >=(value), contains(text) or a filter text, not ", repr(comparison), ".")))
-end
-
 # replaces ProjecturedPlatform.WidgetModule.OpenContextMenuOperation(layers, source, point) hash 0b72828a142c77be
 # Giulia selects no method by the types in a tuple that only the run knows. So the text names the type of each argument.
 function OpenContextMenuOperation(layers, source, point)

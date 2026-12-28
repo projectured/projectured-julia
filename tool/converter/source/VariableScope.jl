@@ -113,6 +113,55 @@ function find_names_of_argument(argument)
 end
 
 """
+The names of things of the module `owner` that the code of a method uses, while a scope inside of the method has a variable with the same name.
+"""
+function find_hidden_names(owner::Module, code)
+    get_head(code) in (:function, :(=)) && length(code.args) == 2 && is_signature(code.args[1]) || return Set{String}()
+    own = [find_argument_names(code.args[1]); find_scope_names(code.args[2]).assigned]
+    inner = setdiff(find_scope_names(code.args[2]; is_deep = true).assigned, own)
+    filter!(name -> Base.invokelatest(isdefined, owner, name), inner)
+    isempty(inner) && return Set{String}()
+    used = Set{Symbol}()
+    collect_outside_names!(used, code.args[2], Set(own))
+    return Set{String}(string(name) for name in inner if name in used)
+end
+
+"Add the names in the code `x` that are no variable there. `inside` has the variables of the code around it."
+function collect_outside_names!(used, x, inside)
+    x isa Symbol && !(x in inside) && push!(used, x)
+    x isa Expr && !(x.head in (:quote, :inert, :copyast)) || return nothing
+    head, items = x.head, x.args
+    visit(part) = collect_outside_names!(used, part, inside)
+    visit_scope(part, names = Symbol[]) = collect_outside_names!(used, part, union(inside, names, find_scope_names(part).assigned))
+    if is_closure(x) || is_local_function(x)
+        visit_scope(items[end], find_argument_names(items[1]))
+    elseif head === :for
+        parts = get_loop_parts(items[1])
+        foreach(part -> visit(part.args[2]), parts)
+        visit_scope(items[2], reduce(vcat, (find_target_names(part.args[1]) for part in parts); init = Symbol[]))
+    elseif head === :let
+        parts = get_let_parts(items[1])
+        foreach(part -> get_head(part) === :(=) && visit(part.args[2]), parts)
+        visit_scope(items[2], reduce(vcat, (find_target_names(get_head(part) === :(=) ? part.args[1] : part) for part in parts); init = Symbol[]))
+    elseif head === :try
+        foreach(part -> visit_scope(part, items[2] isa Symbol ? [items[2]] : Symbol[]), items)
+    elseif head === :generator
+        parts = filter(part -> get_head(part) === :(=), items[2:end])
+        foreach(part -> visit(part.args[2]), parts)
+        visit_scope(items[1], reduce(vcat, (find_target_names(part.args[1]) for part in parts); init = Symbol[]))
+    elseif head === :while || is_test_set(x)
+        foreach(visit_scope, items)
+    elseif head === :. || head === :kw
+        visit(items[head === :. ? 1 : 2])
+    elseif head === :tuple || head === :parameters
+        foreach(item -> visit(get_head(item) in (:(=), :kw) ? item.args[2] : item), items)
+    else
+        foreach(visit, items)
+    end
+    return nothing
+end
+
+"""
 Give a variable of Julia its name in Giulia. `kind` says where the variable lives:
 
 - `:method`: an argument, or a variable of the method itself.
@@ -177,8 +226,10 @@ gives `nothing` then, and an error in Julia.
 function note_late_name!(c::Conversion, x, name::Symbol)
     is_statement(part) = !(part isa LineNumberNode) && !(get_head(part) === :local && all(item -> item isa Symbol, part.args))
     statements = get_head(x) === :block ? filter(is_statement, x.args) : Any[]
-    index = findfirst(part -> mentions_name(part, (name,)), statements)
-    index === nothing || has_closure_write(statements[index], name) && push!(get!(Vector{Symbol}, c.late_names, statements[index]), name)
+    for statement in statements
+        has_closure_write(statement, name) && (push!(get!(Vector{Symbol}, c.late_names, statement), name); return nothing)
+        name in find_scope_names(statement).assigned && return nothing
+    end
     return nothing
 end
 

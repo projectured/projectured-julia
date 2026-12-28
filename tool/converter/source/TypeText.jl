@@ -213,8 +213,9 @@ function find_meaning(names::ProgramNames, owner::Module, name::Symbol)
             plain isa DataType && plain.name.wrapper === value && return Meaning(:type, (plain.name.module, plain.name.name), value)
             return Meaning(:type_value, (owner, name), value)
         end
-        holder = something(Base.binding_module(owner, name), owner)
-        return Meaning(isconst(owner, name) ? :constant : :global, (holder, name), value)
+        # The module of a session is newer than the converter, so each question about its names needs the newest state.
+        holder = something(Base.invokelatest(Base.binding_module, owner, name), owner)
+        return Meaning(Base.invokelatest(isconst, owner, name) ? :constant : :global, (holder, name), value)
     end
 end
 
@@ -248,14 +249,15 @@ Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}(); code = not
     Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), find_module_names(owner, code), IdDict(), Set(), Set(), Set(), forms, 0, false)
 
 """
-The names that the code of the module `owner` reads from a module, without those of the keywords of the method. A variable with such a name gets
-another one, because Giulia has no module in front of a name.
+The names that the code of the module `owner` reads from a module, without those of the keywords of the method, and the names of the module that
+an inner scope of the method hides with a variable, as in `first(items); let first = 1; end`. A variable with such a name gets another one, because
+Giulia has no module in front of a name, and a variable of an inner scope there has its name in the whole method.
 """
 function find_module_names(owner::Module, code)
     # The module can stand behind another one, as in `Base.Threads`. A field of a value has a value in front of it.
     find_module(x) = x isa Module ? x : x isa Symbol ? find_inner_module(owner, x) :
         get_head(x) === :. && length(x.args) == 2 && x.args[2] isa QuoteNode && x.args[2].value isa Symbol ? find_inner_module(find_module(x.args[1]), x.args[2].value) : nothing
-    names, keywords = Set{String}(), Set{String}()
+    names, keywords = find_hidden_names(owner, code), Set{String}()
     function visit(x)
         x isa Expr || return nothing
         x.head === :. && length(x.args) == 2 && x.args[2] isa QuoteNode && find_module(x.args[1]) !== nothing && push!(names, string(x.args[2].value))
