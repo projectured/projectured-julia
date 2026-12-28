@@ -2605,6 +2605,13 @@ Three more faults came from the trial and from the fourth run of the platform te
 
 The hash of a definition with a literal command changed with the form for commands, so two replacements of SDL have a new hash.
 
+Two forms are new after the fourth run: a list over two sources with a condition (2 test sets), and a check with an option, `@test a ≈ b rtol = 1e-3`
+(1 test set).
+
+`test_object_to_widget` waits for a repair of the test. The test and the example `ObjectToWidgetProjectionExample.jl` call `is_form_record`, and
+neither of them imports it. Julia does not reach the call, so the test passes there. The repair is one name in two `using` lines, and it changes a
+file of the editor, so the user decides.
+
 The converter still refuses the test sets with `@test_logs`, `@allocated`, `@eval`, a matrix, and a closure with keywords
 that the program gives to another function.
 
@@ -2637,6 +2644,10 @@ Giulia. Giulia has `stderr` now, so the reason in the converter guide is no long
 
 The user decides whether the first part belongs to the library of Giulia or to the support functions of the converter. The store of the global logger is
 a value that the program changes, so it needs a start constant, and a new start constant also needs the word of the user.
+
+**The fifth run needs one step by hand** (fault 268 of Giulia). Giulia writes the file `numbers` of a program and does not read a line of it that has a
+type such as `Val{Symbol("test-book")}`, because it takes the `)` in the text for the end of the types. The run takes such lines out before the
+program goes into the store. The method stays and gets a new number. The step goes away with the repair in Giulia.
 
 **The platform tests that check something that Giulia does not have (the user decides).** Until then, each of them counts as not passed. A program of
 Giulia does not get new methods while it runs, and it has no `eval`. It also has no `macroexpand`: Julia expands the macros before the conversion.

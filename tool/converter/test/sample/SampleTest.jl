@@ -662,6 +662,8 @@ function test_forms()
     end
     @testset "a union with a type that Giulia does not have" begin
         @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
+        mixed = SampleProgram.list_mixed_tags(1, SampleProgram.PlainTag("a"))
+        @test length(mixed) == 2 && mixed[1].value == 1 && mixed[2].value == "a" && SampleProgram.list_mixed_tags(1, SampleProgram.PlainTag(2))[2].value == 2
         @test SampleProgram.list_views(1, "a") isa Vector{Any} && SampleProgram.list_views(1, 2) == [1, 2] && SampleProgram.list_views("a", nothing)[1] == "a" && SampleProgram.join_edges(5, [5, 1]) == [0, 5, 5, 1]
         @test SampleProgram.describe_query("near") == "the text near" && !SampleProgram.is_expression("near")
         @test SampleProgram.measure_query("near") == 4 && SampleProgram.measure_query("", 1) == 0 && SampleProgram.name_outcome(:good) == "good"
@@ -746,6 +748,9 @@ function test_forms()
         @test SampleProgram.change_state!(line, 2) == 0 && SampleProgram.change_state!(line, 3) == 2
         @test line.state[] == 5
     end
+    @testset "a check with an option" begin
+        @test 1.0 ≈ 1.05 atol = 0.1
+    end
     @testset "the time of some code" begin
         seconds = @elapsed name = SampleProgram.find_long_name(["near", "far away"], 5)
         @test name == "far away" && 0.0 <= seconds < 60.0
@@ -800,6 +805,7 @@ function test_forms()
         @test SampleProgram.replace_first_path!(names, paths, Any[(:a, [3]), (:b, [1, 2])]) == 3 && names == Any[:b] && paths == [[1, 2]]
         @test SampleProgram.make_width_row([3, 4], true).widths == [3, 4] && SampleProgram.make_width_row([3, 4], false).count == 0
         @test SampleProgram.find_open_places([2, 0]) == Any[(2, 3), nothing]
+        @test SampleProgram.list_grid_places(3) == [(2, 1), (3, 1), (3, 2)]
         @test SampleProgram.count_known_places(["a", "b"], [2.0], Any[nothing, (1.0, 2.0)]) == 1 && SampleProgram.count_known_places(["a"], [2.0], Any[nothing]) == 0
     end
     @testset "the lines of a file" begin

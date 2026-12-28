@@ -522,7 +522,8 @@ function write_list!(c::Conversion, items)
     has_variables = all(item -> item isa Symbol && haskey(c.locals, item), items)
     is_open = :open_list in c.forms && has_variables && has_support(c, "make_value_list")
     # Giulia has no list of values with different types that only the run knows, and it says so only in the run.
-    !is_open && has_variables && length(items) in 2:4 && has_support(c, "list_values") && return write_value!(c, Expr(:support, "list_values", items...))
+    !is_open && (has_variables || can_mix_types(c, items)) && length(items) in 2:4 && has_support(c, "list_values") && return write_value!(c, Expr(:support, "list_values", items...))
+    !is_open && length(items) > 4 && can_mix_types(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
     return string(is_open ? "make_value_list(Any[" : "[", join(write_elements!(c, items), ", "), is_open ? "])" : "]")
 end
 
@@ -558,6 +559,18 @@ type above these structs in Julia, and `collect_shared` finds it when the progra
 """
 has_two_structs(c::Conversion, items) = length(items) > 1 && all(item -> get_head(item) === :call, items) &&
     (structs = [find_made_struct(c, item) for item in items]; !(nothing in structs) && !allequal(structs))
+
+"""
+Whether a list has calls that make structs with types in braces, and beside them a variable or a call of another function. Then the types in
+the braces can be different, such as `[PlainTag(1), tag]`, and only the run knows them.
+"""
+function can_mix_types(c::Conversion, items)
+    calls = filter(item -> get_head(item) === :call, items)
+    all(item -> item isa Symbol && haskey(c.locals, item) || get_head(item) === :call, items) && !isempty(calls) || return false
+    length(calls) == length(items) && allequal(call.args[1] for call in calls) && return false
+    structs = [find_made_struct(c, call) for call in calls]
+    return !(nothing in structs) && any(struct_type -> struct_type isa UnionAll, structs)
+end
 
 "The struct that a call makes, without its braces, or `nothing`. The inference of Julia knows it for a function that makes always the same struct."
 function find_made_struct(c::Conversion, x::Expr)
@@ -786,17 +799,22 @@ end
 "The generator with the value, inside those of `value for a in x for b in y`."
 get_inner_generator(x) = get_head(x) === :flatten || get_head(x.args[1]) === :generator ? get_inner_generator(x.args[1]) : x
 
-"The loop that runs the code `use(value)` for each value of a generator, or `nothing` for `value for a in x, b in y`, which gives a matrix."
+"""
+The loop that runs the code `use(value)` for each value of a generator, or `nothing` for `value for a in x, b in y`, which gives a matrix. With a
+condition, Julia gives a plain list of these values, and the first variable changes fastest. So its loop is the inner one. It reads its list again for
+each value of the other variable, so the list must be a variable or a range that changes nothing.
+"""
 function write_generator_loop(use::Function, generator)
     get_head(generator) === :flatten && return write_generator_loop(use, generator.args[1])
     value, parts = generator.args[1], generator.args[2:end]
     has_condition = get_head(parts[1]) === :filter
     has_condition && (value_condition = parts[1].args[1]; parts = parts[1].args[2:end])
-    length(parts) == 1 || return nothing
+    is_read_again(part) = part.args[2] isa Symbol || get_head(part.args[2]) === :call && part.args[2].args[1] === :(:) && !any(name -> endswith(string(name), "!"), find_names(part.args[2]))
+    length(parts) == 1 || has_condition && all(is_read_again, parts[1:end-1]) || return nothing
     body = get_head(value) in (:generator, :flatten) ? write_generator_loop(use, value) : use(value)
     body === nothing && return nothing
     has_condition && (body = Expr(:if, value_condition, Expr(:block, body)))
-    return Expr(:for, parts[1], Expr(:block, body))
+    return foldl((inner, part) -> Expr(:for, part, Expr(:block, inner)), parts; init = body)
 end
 
 function write_missing_comprehension!(c::Conversion, x::Expr)
