@@ -192,7 +192,7 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   **A try with `append!` and `range` of Giulia** (2026-12-28, 16:38; the local branch `own-append-and-float-ranges` 3501078c3 of Giulia, in a copy of the store of the second count): **394 of the 591 sets pass.** All 18 sets with `append!` pass, and 7 of the 10 sets with `range`. The 3 others stop at an empty list without a known type (2) and at `randn` (1). No set that passed before fails.
 
   - **The new `:` must not fit `1:n` with an open `n`.** The branch has a method for `Union{Float64,Int}`, so the index of each such loop can be a `Float64`, and the element of a list loses its type. Ten functions stopped, and the server then ended with wrong machine code for `_al_build`. The try has methods only for a start or a step that is a `Float64`. The branch has these methods since a65156555. So `1:2.5` has no method, and `1:step:9` with an open `step` has an open type. Seven functions had texts by hand in the try, so the next conversion must show that their first texts work.
-  - **The converter writes the keyword `length` as `length_2`,** also for a function of the library. "Giulia converter 2" has the request. The try has these texts by hand.
+  - **The converter writes the keyword `length` as `length_2`,** also for a function of the library. The commit dafd65b0d of `converter-constants` repairs it, and the next build takes it with the merge. The try has these texts by hand.
 
 - [ ] **Step 7: the source of the editor has its own text again.** The branch changes 24 source files for gaps of Giulia, and some of these gaps are closed now. The session "Giulia converter" tested the first form of each file in a small program on 2026-12-28, with the converter f458ba081 and Giulia 046972585. A change whose gap is closed goes back.
   *Done when* the branch changes no source file for a gap of Giulia, or the table names the gap that is still open.
@@ -804,6 +804,8 @@ The branch also has the commit 0406866a4 of `theme-value-type`: a style of a the
 | the watch of a folder | 3 |
 
 **The library of Giulia now has regular expressions and `strftime`.** So the 24 replacements for regular expressions and a part of the 16 for dates can go. This is a step of its own after the fourth trial, because it changes many texts, and the converter must first write `r"…"` for Giulia.
+
+"Giulia converter 2" tried this for the program of the platform tests on 2026-12-28 with Giulia bbde8e26e: 31 of 163 replacements can go, and the same 1,334 sets pass. 23 of the 31 are in `ApplicationReplacements.gl` and `WindowReplacements.gl`. `FormatReplacements.gl` was not in that trial. It has 16 replacements for regular expressions, and [LinePatterns.jl](../../tool/converter/rule/LinePatterns.jl) exists only for them. The scripts for a trial of the formats are `replaced-texts.jl`, `replaced-loop.py` and `new-problems.py` in `/var/tmp/conv-scratch`. Before a replacement goes, a person or an agent must read the new text, because Giulia can accept a text that is wrong.
 
 ## 12. The facts of step 4
 
