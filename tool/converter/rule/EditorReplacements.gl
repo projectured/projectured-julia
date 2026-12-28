@@ -198,19 +198,8 @@ function convert_to_number(declared_type, value::Number)::Any
 end
 
 # adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value)
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. The platform has the lengths of a theme.
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. WindowReplacements.gl has the lengths of a theme.
 function convert_to_length(declared_type, value)::Any
-    return _NOT_CONVERTED()
-end
-
-# adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value::Union{Inset,Point2D,Real})
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A bare number, an inset or a point for a kind of length becomes this kind, as the `convert` of the platform does.
-function convert_to_length(declared_type, value::Union{Inset,Point2D,Real})::Any
-    declared_type === Spacing && return Spacing(value)
-    declared_type === Radius && return Radius(value)
-    declared_type === LineWidth && return LineWidth(value)
-    declared_type === ControlSize && return ControlSize(value)
-    declared_type === IconSize && return IconSize(value)
     return _NOT_CONVERTED()
 end
 

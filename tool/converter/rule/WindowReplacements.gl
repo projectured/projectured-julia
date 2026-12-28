@@ -75,6 +75,17 @@ function _format_fault_traceback(exception, traceback; maximum_lines::Integer = 
     return string(join(lines[1:maximum_lines], "\n"), "\n  …")
 end
 
+# adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value::Union{Inset, Point2D, Real})
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A bare number, an inset or a point for a kind of length becomes this kind, as the `convert` of the platform does.
+function convert_to_length(declared_type, value::Union{Inset,Point2D,Real})::Any
+    declared_type === Spacing && return Spacing(value)
+    declared_type === Radius && return Radius(value)
+    declared_type === LineWidth && return LineWidth(value)
+    declared_type === ControlSize && return ControlSize(value)
+    declared_type === IconSize && return IconSize(value)
+    return _NOT_CONVERTED()
+end
+
 # adds ProjecturedPlatform.StyleModule.find_program_folder()
 # The folder above the one of the file that runs, such as `json-editor` for `json-editor/bin/json-editor`. Giulia has no `Sys.BINDIR`, and Linux names the file.
 function find_program_folder()::String
