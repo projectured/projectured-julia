@@ -85,7 +85,16 @@ function add_platform_functions()
     for asked in (collect_pred_names, collect_pred_functions, collect_pred_fields)
         isdefined(files, nameof(asked)) || Core.eval(files, Expr(:const, Expr(:(=), nameof(asked), asked)))
     end
+    isdefined(ProjecturedPlatform.DomainModule, :collect_domain_placeholders) ||
+        Core.eval(ProjecturedPlatform.DomainModule, Expr(:const, Expr(:(=), :collect_domain_placeholders, collect_domain_placeholders)))
     return nothing
+end
+
+"The types of documents that a domain of the packages `packages` uses as its placeholder, each with its name."
+function collect_domain_placeholders(packages)
+    domains = ProjecturedPlatform.DomainModule
+    types = filter(type -> Base.moduleroot(parentmodule(type)) in packages && domains.is_domain_placeholder(type), domains.compute_concrete_subtypes(ProjecturedKernel.DocumentModule.Document))
+    return sort!(Pair{Symbol, Any}[nameof(type) => type for type in types]; by = first)
 end
 
 "The functions that a `.pred` file can name in a program with the packages `packages`, each with its name."

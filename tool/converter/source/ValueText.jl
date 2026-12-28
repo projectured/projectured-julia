@@ -629,7 +629,7 @@ function find_function_pair_key(c::Conversion, items)
     return items[1].args[2] isa String ? String : Symbol
 end
 
-"Whether `x` is a closure, or a comparison with one value such as `==(true)`, whose text is a closure."
+"Whether `x` is a closure, or a comparison with one value such as `==(true)`."
 makes_function(c::Conversion, x) = get_head(x) === :-> ||
     get_head(x) === :call && length(x.args) == 2 && any(compare -> has_meaning(c, x.args[1], compare), COMPARING_FUNCTIONS)
 

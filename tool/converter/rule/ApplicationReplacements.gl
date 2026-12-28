@@ -1,5 +1,14 @@
 # The replacements of the parts of the editor that only the application window uses. documentation/guide/converter-guide.md says how to write one.
 
+# replaces ProjecturedPlatform.DomainModule.is_domain_placeholder(type::Type) hash e3ce0c87a8c66f7f
+# Giulia gives no type above a type that only the run knows. So Julia asks the question for each document type when the converter runs.
+function is_domain_placeholder(type::Type)::Bool
+    for row in NAME_TABLE(collect_domain_placeholders)
+        row.second === type && return true
+    end
+    return false
+end
+
 # adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value::AbstractVector)
 # TEMPORARY until Giulia has a `convert` to a type that only the run knows. A list for a collection document becomes a `CellVector`, as the `convert` of the platform does.
 function convert_to_length(declared_type, value::AbstractVector)::Any

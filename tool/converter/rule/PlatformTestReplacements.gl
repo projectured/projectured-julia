@@ -103,3 +103,11 @@ function test_about_page_to_syntax()::Bool
     get_document_title(AboutPage()) == "About" || error("this check failed: the title")
     return true
 end
+
+# replaces ProjecturedPlatformTest._mp_pick!(choices::_MpChoices, items) hash 619b120a760bb9d9
+# `mod1` of Giulia takes two values of the type `Int`.
+function _mp_pick!(choices::_MpChoices, items)
+    choices.count += 1
+    place = Int(hash(choices.count) % UInt64(length(items)))
+    return items[place == 0 ? length(items) : place]
+end

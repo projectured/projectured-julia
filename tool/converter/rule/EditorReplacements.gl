@@ -709,10 +709,11 @@ function make_typed_list(::Type{CellVector{T}}, items) where {T}
 end
 
 # adds ProjecturedKernel.DocumentModule.make_from_values(::Type{CellVector}, values::Vector{Any})
-# The converter writes the method for `CellVector{T}`, and `CellVector` without a type in its braces is no `CellVector{T}`. A new tab makes one with no values, as `CellVector()` in Julia.
+# The converter writes the method for `CellVector{T}`, and `CellVector` without a type in its braces is no `CellVector{T}`. A new tab makes one with no values, as `CellVector()` in Julia, and a `.pred` file gives the list of its elements.
 function make_from_values(::Type{CellVector}, values::Vector{Any})
-    length(values) == 0 || error("make_from_values: a CellVector without the type of its items takes no value")
-    return CellVector(values)
+    length(values) == 0 && return CellVector(values)
+    length(values) == 1 && values[1] isa AbstractVector || error("make_from_values: a CellVector takes one list")
+    return CellVector(values[1])
 end
 
 # adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{ListDocument}, items)
@@ -885,16 +886,17 @@ end
 # Giulia has no call of a type that only the run knows. The converter writes a method of `make_from_values` for each type, and a method of `make_from_names` for each type with keywords.
 function make_pred_document(T::Type, positional, keywords)
     places = collect(Any, positional)
-    if isempty(keywords)
-        return make_from_values(T, places)
-    end
     values = Dict{Symbol,Any}()
     for (name, value) in keywords
         values[name] = value
     end
+    # A constructor with keywords takes a call without one too, such as `StyleFont("DejaVu Sans", 14)`.
     made = make_from_names(T, places, values)
     if made !== nothing
         return made
+    end
+    if isempty(keywords)
+        return make_from_values(T, places)
     end
     if !isempty(places)
         error("a .pred file gives values that no constructor of $(nameof(T)) takes")
@@ -906,6 +908,15 @@ function make_pred_document(T::Type, positional, keywords)
         push!(places, values[name])
     end
     return make_from_values(T, places)
+end
+
+# replaces ProjecturedPlatform.SerializationModule.is_pred_constructible(::Function) hash 4d65387c888afbc0
+# TEMPORARY until Giulia has the type of one function in a signature. In Julia each function that a file can name has a method of its own.
+function is_pred_constructible(value::Function)::Bool
+    for row in NAME_TABLE(collect_pred_functions)
+        row.second === value && return true
+    end
+    return false
 end
 
 # adds ProjecturedPlatform.SerializationModule.find_pred_fields(T::Type)
