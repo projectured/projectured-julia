@@ -573,6 +573,20 @@ function find_made_struct(c::Conversion, x::Expr)
     return plain isa DataType && isstructtype(plain) && is_own_module(c.names.rules, plain.name.module) ? plain.name.wrapper : nothing
 end
 
+"""
+`wait(value)` for a value with an open type. A test of the type selects each method of the program, and the support function takes the types of
+the library.
+"""
+function write_open_wait!(c::Conversion, x)
+    types = find_own_method_types(c.names, wait)
+    isempty(types) && return write_value!(c, Expr(:support, "wait_for_open_value", x))
+    kept = make_variable!(c)
+    write_line!(c, string(c.locals[kept], " = ", write_value!(c, x)))
+    waits = foldr((type, rest) -> Expr(:if, Expr(:call, GlobalRef(Core, :isa), kept, type), Expr(:call, GlobalRef(Base, :wait), Expr(:(::), kept, type)), rest), types;
+        init = Expr(:support, "wait_for_open_value", kept))
+    return write_value!(c, waits)
+end
+
 "Whether Giulia has a text for the type."
 has_type_text(c::Conversion, type) = (trial = Conversion(c.names, c.owner); merge!(trial.type_variables, c.type_variables); write_type_value!(trial, type); isempty(trial.reasons))
 
@@ -1465,8 +1479,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:support, "fetch_value", arguments[1]))
     elseif !has_splat && !isempty(arguments) && get_head(arguments[1]) !== :(::) && (type = find_present_type(c, value, thing[2])) !== nothing
         return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), Expr(:(::), arguments[1], type), arguments[2:end]...))
-    elseif value === wait && length(arguments) == 1 && !has_splat && :open_wait in c.forms && has_support(c, "wait_for_open_value")
-        return write_value!(c, Expr(:support, "wait_for_open_value", arguments[1]))
+    elseif value === wait && length(arguments) == 1 && !has_splat && get_head(arguments[1]) !== :(::) && :open_wait in c.forms && has_support(c, "wait_for_open_value")
+        return write_open_wait!(c, arguments[1])
     elseif value === nameof && :open_name in c.forms && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
         return write_value!(c, Expr(:support, "get_name_of", arguments[1]))
     elseif value === string && has_splat && :counted_call in c.forms && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)

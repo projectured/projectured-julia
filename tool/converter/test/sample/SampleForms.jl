@@ -2449,3 +2449,12 @@ function count_known_places(things, sizes, places)
              if place !== nothing]
     return isempty(known) ? 0 : length(known)
 end
+
+"A work with its own `wait`."
+struct CountedWork
+    waits::Vector{Int}
+end
+Base.wait(work::CountedWork) = (push!(work.waits, 1); nothing)
+
+"The work can be a task, a process or a work of the program."
+finish_any_work(work) = (wait(work); true)

@@ -653,6 +653,8 @@ function test_forms()
         @test SampleProgram.count_set_fields(Label(1, "a"), Any[:size, :text, :other]) == 2
         @test SampleProgram.fetch_work(SampleProgram.LateWork(nothing)) === nothing && SampleProgram.fetch_work(SampleProgram.LateWork(@async 5)) == 5
         @test SampleProgram.finish_work(SampleProgram.LateWork(@async 5))
+        counted = SampleProgram.CountedWork(Int[])
+        @test SampleProgram.finish_any_work(counted) && counted.waits == [1] && SampleProgram.finish_any_work(@async 5)
         @test SampleProgram.list_content_fields(SampleProgram.LateWork) == [:task] && SampleProgram.get_field_kind(SampleProgram.WorkState, :count) === Int
         @test SampleProgram.get_field_kind(nothing, :count) === Any && SampleProgram.has_content_field(SampleProgram.WorkState, :count) && !SampleProgram.has_content_field(SampleProgram.WorkState, :size)
         @test SampleProgram.list_mixed_literals() == (["cut it", nothing, "sort"], Any[1, "a"], [:a, nothing])
