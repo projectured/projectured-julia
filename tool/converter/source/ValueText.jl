@@ -1741,8 +1741,10 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         Base.isoperator(thing[2]) && length(arguments) == 2 && !has_splat && return string("(", join(write_values!(c, arguments), string(" ", thing[2], " ")), ")")
         return string(get(GIULIA_FUNCTIONS, value, thing[2]), "(", write_arguments!(c, arguments), ")")
     end
-    is_library_function(c.names, meaning) ? add_library_need!(c, meaning, arguments) : add_library_reason!(c, thing)
-    return string(make_plain_name(thing[2]), "(", write_arguments!(c, arguments), ")")
+    is_known = is_library_function(c.names, meaning)
+    is_known ? add_library_need!(c, meaning, arguments) : add_library_reason!(c, thing)
+    library_keywords = is_known ? c.names.library.functions[string(thing[2])].keywords : Set{String}()
+    return string(make_plain_name(thing[2]), "(", write_arguments!(c, arguments; library_keywords), ")")
 end
 
 """
@@ -1884,16 +1886,20 @@ end
 "A value behind a prefix operator. The text of an operator has its own parentheses."
 write_operand!(c::Conversion, x) = write_value!(c, x)
 
-"The name of a keyword in a call. A reserved name has the ending that `add_variable!` gives to the argument of the method."
-make_keyword_name(name::Symbol) = (text = make_plain_name(name); text in RESERVED_NAMES ? string(text, "_2") : text)
+"""
+The name of a keyword in a call. A reserved name has the ending that `add_variable!` gives to the argument of the method.
+A function of the library has the names of Julia, such as `length` of `range`, so each name in `library_keywords` stays.
+"""
+make_keyword_name(name::Symbol, library_keywords) = (text = make_plain_name(name); text in RESERVED_NAMES && !(text in library_keywords) ? string(text, "_2") : text)
 
 """
 The text of the arguments of a call. Julia computes them in the order of the text, and those
 behind a `;` last. Giulia writes each keyword behind the other arguments, so the value of a
 keyword that Julia computes before one of them gets a variable. With `callee`, the text is that
-of the whole call, whose function is a value too.
+of the whole call, whose function is a value too. `library_keywords` has the names of the
+keywords of a function of the library.
 """
-function write_arguments!(c::Conversion, arguments; callee = nothing)
+function write_arguments!(c::Conversion, arguments; callee = nothing, library_keywords = Set{String}())
     items = callee === nothing ? Any[] : Any[callee]        # the values, in the order of the run
     endings = Dict{Int, String}(); names = Dict{Int, String}()          # by the places of the items
     function add_keyword!(keyword)
@@ -1901,7 +1907,7 @@ function write_arguments!(c::Conversion, arguments; callee = nothing)
         get_head(keyword) === :... && (value = convert_named_values(c, value))
         name === nothing && (get_head(keyword) !== :... || callee !== nothing) && add_reason!(c, get_head(keyword) === :... ? :keyword_splat : :named_tuple)
         push!(items, name !== nothing && :open_named_parts in c.forms && is_named_tuple(value) ? open_named_part(c, value) : value)
-        names[length(items)] = name === nothing ? "" : string(make_keyword_name(name), " = ")
+        names[length(items)] = name === nothing ? "" : string(make_keyword_name(name, library_keywords), " = ")
         name === nothing && (endings[length(items)] = "...")
     end
     for argument in arguments

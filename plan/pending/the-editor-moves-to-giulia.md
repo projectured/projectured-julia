@@ -3078,7 +3078,34 @@ branch 0bcfbc3b6. The count goes by the first reason that the comment of a repla
 | 7 | 79 | `ENV`, `Sys`, or the start of a program |
 | 132 | | single reasons, or a comment that names no lack |
 
-So a call of a type, `convert` to a type and `K{V}`, each with a type that only the run knows, free more replacements than each other part of the language.
+**The comments of some rows are old.** Giulia 046972585 already had `Regex`, `ENV`, `homedir`, `log10`, `eps`, `splice!`, `copyto!`, `empty` and `replace`. A trial
+shows which replacements can go: the converter wrote its own text for each of the 163 replaced definitions of the platform program, and Giulia bbde8e26e
+got these texts in the place of the replacements.
+
+- 75 definitions have no text without a new form, and 34 texts are refused by the checker of Giulia. Most of them need a type that only the run knows.
+- 54 texts are accepted. 31 of them can go: the same 1,334 platform sets pass, set by set.
+- 23 accepted texts must stay replacements. They call a type that only the run knows and stop there, or the converter leaves out a line of the log, or the text
+  has a path of this computer, or the names for the assistant come from the table.
+
+**The platform tests with Giulia bbde8e26e, 2026-12-28: 1,334 of 1,485 pass** (1,302 in the seventh run). The count comes from a `set` in the trial store: a change of the
+core runs each set with an outside effect again.
+
+### The work for the next fixed commit of Giulia
+
+It starts when `symbols-and-own-lists`, `functions-and-keywords` and `macro-forms` are on `main` of Giulia, in one branch with `converter-constants`.
+
+- [ ] `giulia-commit` names the new commit. `FunctionSelector.jl` goes, and `typeof(f)` stays in the head of a method.
+- [ ] The forms of e9a52222a go (`:converted_tuple`, `:converted_part`, `:absent_value`, `convert_value`), except `_count_wtree_rows_before` (fault 259) and the field
+  `vector::AbstractVector` of `InsertDataFrameColumnOperation` (fault 266).
+- [ ] The replacements for `Fix1` and `range` go, and the form for the keywords of a closure.
+- [x] A keyword of a library function keeps its name: `range(first, last; length = n)`. The converter wrote `length_2`, the name of a reserved word in the program.
+- [ ] `prepend!` and `join_parts` in `ListFunctions.gl` and `find_common_multiple` in `NumberFunctions.gl` have a twin in the library of `own-append-and-float-ranges`. Look
+  whether the support functions can go.
+- [ ] These 31 replacements go. They are on the trial branch, and "Giulia projectured" has them in the rules of the executable:
+  - `EditorReplacements.gl`: `ImmutableSet iterate`, `ImmutableTable iterate`, `_constrain_field`, `_get_fault_count_bucket`, `_get_output_path_computations`, `_has_syntax_projection`, `_read_page_key`, `_scan_atomic!`
+  - `WindowReplacements.gl`: `_camel_words`, `_compute_frame_part_measures`, `_format_fault_message`, `_format_fault_traceback`
+  - `ApplicationReplacements.gl`: `_build_preparation_line`, `_cut_choice_note`, `_ends_with_semicolon`, `_find_domain_format`, `_find_node_children`, `_find_target_place`, `_format_json_path`, `_format_node_line`, `_map_folded_offset`, `_map_unfolded_offset`, `_push_icon_mark!`, `_stop_unused_folder_watch!`, `close_file_change_store!`, `get_document_title`, `get_setting_descriptions`, `make_theme_values_field`
+- [ ] The same trial for the replacements of the file formats and of the JSON editor. The program of the platform tests does not have them.
 
 ### Four small forms on the branch `converter-small-forms`
 

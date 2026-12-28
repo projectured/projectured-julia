@@ -902,6 +902,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # A method with a list of arguments takes each count of values from its own arguments on.
         found = ConverterModule.add_library_method!(ConverterModule.LibraryFunction(), "(text::S, one::Pair, more::Pair...; count::Int = 1)::String where {S}")
         @test minimum(found.counts) == 2 && 9 in found.counts && found.keywords == Set(["count"])
+        # A reserved name of a keyword gets an ending in the program, and a function of the library keeps the name that Julia gives.
+        @test ConverterModule.make_keyword_name(:length, Set{String}()) == "length_2" && ConverterModule.make_keyword_name(:length, Set(["length"])) == "length"
         @test find_library_gap(SAMPLE, "there is no max(Int, Float64); max exists as max(Int, Int)") == "max(Int, Float64)"
         @test find_library_gap(SAMPLE, "there is no max(Texts, Texts); max exists as max(Int, Int)") == "max(Texts, Texts)"
         @test find_library_gap(SAMPLE, "there is no isempty(Texts); isempty exists as isempty(String)") === nothing      # the method of the program is missing
