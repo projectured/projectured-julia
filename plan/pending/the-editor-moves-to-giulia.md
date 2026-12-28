@@ -2768,7 +2768,9 @@ whose parts have different types get the type `NamedTuple`, because Giulia has n
 tuples counts `==(true)` and `contains("a")` as a function now, as it did with `() -> 1`: the test `test_roster_program` needs this.
 
 **The sixth run, 2026-12-28** (converter and rules 5b34b3526): 1,183 of the 1,485 test sets of the platform pass in Giulia 41dedcc6d, 223 fail, and 79
-are not in the program. The run took 1 h 28 min with 2 cores. The runs of single sets after it used Giulia 046972585 with the store of this run. `main` has 11 new test sets since the fifth run, so the count of all sets is higher.
+are not in the program. The run took 1 h 28 min with 2 cores. The runs of single sets after it used the store of
+this run, and a store always uses its own server, so they ran in 41dedcc6d too. `main` has 11 new test sets since the fifth run, so the count of all
+sets is higher.
 
 | Cause of a failing set | Test sets |
 |---|---|
@@ -2827,7 +2829,7 @@ built.
 
 **The parts of an own list that only the run knows (fault 267 of Giulia).** Three test sets wait for it. The code is `kept, moved = tabs` and
 `f(steps...)`, where the value is open and its type has an own `iterate`. A `for` over the same value works. This program shows it, and only
-`test_walk` passes in 046972585:
+`test_walk` passes in 41dedcc6d:
 
 ```julia
 struct Shelf
