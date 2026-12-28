@@ -830,6 +830,7 @@ function test_forms()
         @test SampleProgram.find_first_present(item -> item > 1 ? item : nothing, [1, 2, 3]) == 2 && SampleProgram.find_first_present(item -> nothing, [1]) == "none"
         @test SampleProgram.take_outer_values((1, "a", :b)) === (1, :b) && SampleProgram.take_outer_values([4, 5, 6]) == [4, 6]
         @test SampleProgram.list_named_results(3) == ["near3", "far6"]
+        @test SampleProgram.find_passed_tests(0) == ["none", "digit"] && SampleProgram.find_passed_tests(12) == ["large"]
         calls = Int[]
         @test SampleProgram.read_both_ends(() -> (push!(calls, 1); [3, 4, 5])) == [3, 5] && calls == [1]
         @test SampleProgram.count_word("ab", "abcab") == 2 && SampleProgram.count_word("c", "ab") == 0

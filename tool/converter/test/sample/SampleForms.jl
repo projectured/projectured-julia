@@ -2533,3 +2533,4 @@ take_outer_values(values) = values[[1, 3]]
 
 "The results of some functions with names. Each function has a type of its own."
 list_named_results(step::Int) = [string(name, compute()) for (name, compute) in ["near" => () -> step, "far" => () -> 2 * step]]
+find_passed_tests(value) = [name for (name, passes) in ["none" => ==(0), "digit" => <(10), "large" => >=(10)] if passes(value)]

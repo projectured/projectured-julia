@@ -550,9 +550,9 @@ The list `[first, last]`. A variable that a closure can change has an open type 
 list gets the type of its values when the program runs.
 """
 function write_list!(c::Conversion, items)
-    key = find_function_pair_key(items)
+    key = find_function_pair_key(c, items)
     key === nothing || return write_value!(c, Expr(:ref, Expr(:curly, GlobalRef(Core, :Pair), GlobalRef(Core, nameof(key)), GlobalRef(Core, :Function)), items...))
-    type = something(find_literal_type(c, items), find_function_row_type(items), Some(nothing))
+    type = something(find_literal_type(c, items), find_function_row_type(c, items), Some(nothing))
     type === nothing || return string(write_type_value!(c, type), "[", join(write_elements!(c, items), ", "), "]")
     has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
     has_variables = all(item -> item isa Symbol && haskey(c.locals, item), items)
@@ -597,8 +597,8 @@ end
 The type that Julia gives the elements of a list such as `[("near", () -> 1), ("far", () -> 2)]`, here `Tuple{String,Function}`, or `nothing` for
 another list. Each function has a type of its own, and the other parts must have one type in all tuples.
 """
-function find_function_row_type(items)
-    is_function(part) = get_head(part) === :->
+function find_function_row_type(c::Conversion, items)
+    is_function(part) = makes_function(c, part)
     is_part(part) = part isa Union{Number, String, Char} || part isa QuoteNode && part.value isa Symbol || is_function(part)
     is_row(item) = get_head(item) === :tuple && !isempty(item.args) && all(is_part, item.args)
     length(items) > 1 && all(is_row, items) && allequal(length(item.args) for item in items) || return nothing
@@ -608,14 +608,18 @@ function find_function_row_type(items)
 end
 
 """
-The type of the keys of a list such as `["near" => () -> 1, "far" => () -> 2]`, or `nothing` for another list. Each function has a type of
+The type of the keys of a list such as `["near" => () -> 1, "far" => ==(2)]`, or `nothing` for another list. Each function has a type of
 its own, so the pairs of the list have the type `Pair{String,Function}`.
 """
-function find_function_pair_key(items)
-    is_row(item) = is_pair(item) && get_head(item.args[3]) === :-> && (item.args[2] isa String || item.args[2] isa QuoteNode && item.args[2].value isa Symbol)
+function find_function_pair_key(c::Conversion, items)
+    is_row(item) = is_pair(item) && makes_function(c, item.args[3]) && (item.args[2] isa String || item.args[2] isa QuoteNode && item.args[2].value isa Symbol)
     length(items) > 1 && all(is_row, items) && allequal(typeof(item.args[2]) for item in items) || return nothing
     return items[1].args[2] isa String ? String : Symbol
 end
+
+"Whether `x` is a closure, or a comparison with one value such as `==(true)`, whose text is a closure."
+makes_function(c::Conversion, x) = get_head(x) === :-> ||
+    get_head(x) === :call && length(x.args) == 2 && any(compare -> has_meaning(c, x.args[1], compare), COMPARING_FUNCTIONS)
 
 """
 Whether the items of a list are calls that make values of different structs. Such a list has the nearest
