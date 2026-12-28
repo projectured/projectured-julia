@@ -10,6 +10,10 @@ foreach(file -> include(joinpath(@__DIR__, file)), ("HelpTable.jl", "FloatRange.
 Core.eval(ProjecturedPlatform.StyleModule, :(collect_tool_theme_types(type::Type) =
     filter(T -> first(get_theme_place(T)) === :tools, $(ProjecturedPlatform.DomainModule.compute_document_types)(type))))
 
+# The types of the platform below a root, which the replacement of `_rules_leaf_types` lists with `TYPE_NAMES`.
+Core.eval(ProjecturedPlatformTest, :(collect_layout_rule_types(root::Type) =
+    filter(type -> Base.moduleroot(parentmodule(type)) === ProjecturedPlatform, compute_concrete_subtypes(root))))
+
 # A function of the replacements that Julia does not have. It says whether a key of JSON needs no quotes in a path.
 Core.eval(ProjecturedJSON.JsonModule, Expr(:function, :is_plain_key))
 

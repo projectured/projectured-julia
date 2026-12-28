@@ -479,14 +479,24 @@ function map_operation_position(operation::OpenTooltipOperation, move)
 end
 
 # replaces ProjecturedKernel.OperationModule.evaluate_operation(editor, op::InvokeActionOperation) hash 1312f96a4125e735
-# Giulia has no `hasmethod` of a value. Each action of the window has a function that takes the editor.
+# Giulia has no `applicable` for a value. So the call with the editor comes first, and an action that takes no argument answers it with a `MethodError` of its own call.
 function evaluate_operation(editor, op::InvokeActionOperation)
     action = op.action
     if action.enabled === false || action.callback === nothing
         return nothing
     end
     callback = action.callback
-    return callback(editor)
+    try
+        return callback(editor)
+    catch exception
+        if !(exception isa MethodError)
+            rethrow()
+        end
+        if !startswith(sprint(showerror, exception), string("MethodError: no method matching (::", typeof(callback), ")("))
+            rethrow()
+        end
+    end
+    return callback()
 end
 
 # replaces ProjecturedPlatform.WidgetModule.OpenContextMenuOperation(layers, source, point) hash 0b72828a142c77be
@@ -531,22 +541,6 @@ function _read_folder_listing(path::String)::Any
         push!(listing, (; name = entry.name, is_folder = entry.is_folder, has_entries))
     end
     return listing
-end
-
-# replaces ProjecturedPlatform.ApplicationModule.DrawnText hash be8201d9a85a6f89
-# Giulia has no `Regex`. So a step finds a whole text only.
-struct DrawnText
-    text::String
-    pick::Symbol
-end
-
-# replaces ProjecturedPlatform.ApplicationModule.DrawnText(text::Union{AbstractString, Regex}; pick::Symbol = :first) hash 88b6edda856b6ed2
-# Giulia has no `Regex`. So a step finds a whole text only.
-function DrawnText(text::AbstractString; pick::Symbol = :first)
-    if !(pick in (:first, :leftmost, :topmost))
-        throw(ArgumentError(string("The pick of a drawn text is :first, :leftmost or :topmost, not ", repr(pick), ".")))
-    end
-    return DrawnText(String(text), pick)
 end
 
 # adds ProjecturedJSON.JsonModule.is_plain_key(text::String)
@@ -594,8 +588,8 @@ function _find_target_place(editor, target::DrawnText)::Union{Nothing,Tuple{Any,
 end
 
 # replaces ProjecturedPlatform.ApplicationModule._collect_drawn_text_places!(places::Vector{Tuple{Int, Int}}, node, text::Union{String, Regex}, x0::Int, y0::Int) hash e416279827dac907
-# Giulia has no `Regex`. So a step finds a whole text only.
-function _collect_drawn_text_places!(places::Vector{Tuple{Int,Int}}, node, text::String, x0::Int,
+# The place of a node can have a number of another type, and a list of places has two of the type `Int`.
+function _collect_drawn_text_places!(places::Vector{Tuple{Int,Int}}, node, text::Union{String,Regex}, x0::Int,
                                      y0::Int)::Vector{Tuple{Int,Int}}
     node = _get_drawn_node(node)
     if node === nothing
@@ -603,7 +597,14 @@ function _collect_drawn_text_places!(places::Vector{Tuple{Int,Int}}, node, text:
     end
     x, y = _get_drawn_place(node, x0, y0)
     if node isa GraphicsText
-        if node.text == text
+        drawn = node.text
+        is_found = false
+        if text isa Regex
+            is_found = occursin(text, drawn)
+        else
+            is_found = drawn == text
+        end
+        if is_found
             push!(places, (Int(x), Int(y)))
         end
     elseif hasproperty(node, :elements)

@@ -63,3 +63,43 @@ function _spread_evenly(items, limit)
     end
     return chosen
 end
+
+# replaces ProjecturedPlatformTest._rules_leaf_types(root) hash 0f0851d46a766f30
+# Giulia has no list of its types and no module of a type. The rules list the types of the platform below each of the two roots.
+function _rules_leaf_types(root)
+    types = Type[]
+    if root === WidgetDocument
+        types = TYPE_NAMES(collect_layout_rule_types, ProjecturedPlatform.WidgetModule.WidgetDocument)
+    else
+        types = TYPE_NAMES(collect_layout_rule_types, ProjecturedPlatform.LayoutModule.LayoutDocument)
+    end
+    names = Set{Symbol}()
+    for type in types
+        push!(names, nameof(type))
+    end
+    kept = Set{Symbol}()
+    for name in names
+        text = string(name)
+        is_twin = startswith(text, "M") && Symbol(text[2:end]) in names
+        if !is_twin && !endswith(text, "Style")
+            push!(kept, name)
+        end
+    end
+    return kept
+end
+
+# replaces ProjecturedPlatformTest.HelpTests.test_about_page_to_syntax() hash 37d3fe242733702d
+# Giulia has no packages and is no Julia. The page has the version of the package and the Julia of the conversion, so the test names the same two texts.
+function test_about_page_to_syntax()::Bool
+    lines = split(_draw_help_text(AboutPageToSyntax(), AboutPage()), "\n")
+    lines[1] == "ProjecturEd" || error("this check failed: the name")
+    startswith(lines[2], "A generic-purpose projectional editor") || error("this check failed: the summary")
+    lines[3] == "" || error("this check failed: the empty line")
+    lines[4] == string("Version ", PACKAGE_VERSION()) || error("this check failed: the version")
+    startswith(lines[5], "Julia 1.") && lines[5] == LANGUAGE_TEXT() || error("this check failed: the language")
+    lines[6] == "https://projectured.org" || error("this check failed: the address")
+    other = split(_draw_help_text(AboutPageToSyntax(), AboutPage(; name = "Other", summary = "", version = "2.0", homepage = "")), "\n")
+    other == ["Other", "", "Version 2.0", LANGUAGE_TEXT()] || error("this check failed: the page of a host")
+    get_document_title(AboutPage()) == "About" || error("this check failed: the title")
+    return true
+end

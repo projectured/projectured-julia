@@ -146,36 +146,71 @@ function make_typed_list(::Type{Vector{T}}, items) where {T}
 end
 
 # replaces ProjecturedKernel.DocumentModule._convert_losslessly(declared_type, value) hash eee701279e8f267b
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A number for an `Int` or a `Float64`, also in a union with `Nothing`, has the result of Julia. A list for a `CollectionDocument` becomes a `CellVector`, as the `convert` of the editor does. A text, a symbol and `nothing` have no conversion, also a text for a `SubString`, which Julia converts. Each other value stops the run.
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A number, a length of a theme, a text for a `String` and a list for a list have the result of Julia, also in a union with `Nothing`. A symbol, a function and `nothing` have no conversion, and neither has a text for a `SubString`, which Julia converts. Each other value stops the run.
 function _convert_losslessly(declared_type, value)::Any
-    if value isa declared_type
-        return value
+    value isa declared_type && return value
+    if value isa AbstractString
+        if declared_type === String || declared_type === Union{Nothing,String}
+            return String(value)
+        end
+        return _NOT_CONVERTED()
     end
-    if value isa Union{Nothing,Symbol,String}
+    if value isa Union{Nothing,Symbol,Function} || declared_type <: Union{Nothing,Symbol,AbstractString}
         return _NOT_CONVERTED()
     end
     if value isa AbstractVector && has_list_conversion(declared_type)
         return make_typed_list(declared_type, value)
     end
-    if !(value isa Number)
-        error("_convert_losslessly: this value has no conversion in Giulia yet")
-    end
-    is_real = declared_type === Float64 || declared_type === Union{Nothing,Float64}
-    if !is_real && declared_type !== Int && declared_type !== Union{Nothing,Int}
-        error("_convert_losslessly: a number has no conversion to this type in Giulia yet")
-    end
-    converted = open_value(nothing)
-    try
-        if is_real
-            converted = Float64(value)
-        else
-            converted = Int(value)
-        end
-    catch
-    end
-    if converted !== nothing && isequal(converted, value)
+    converted = convert_to_length(declared_type, value)
+    if converted !== _NOT_CONVERTED()
         return converted
     end
+    if !(value isa Number)
+        error(string("_convert_losslessly: a value of the type ", typeof(value), " has no conversion to ", declared_type, " in Giulia yet"))
+    end
+    try
+        converted = convert_to_number(declared_type, value)
+    catch
+        return _NOT_CONVERTED()
+    end
+    if converted === _NOT_CONVERTED()
+        error(string("_convert_losslessly: a number has no conversion to ", declared_type, " in Giulia yet"))
+    end
+    if isequal(converted, value)
+        return converted
+    end
+    return _NOT_CONVERTED()
+end
+
+# adds ProjecturedKernel.DocumentModule.convert_to_number(declared_type, value::Number)
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. The types are those of the number fields of the editor. It throws as Julia does for a number that the type does not have.
+function convert_to_number(declared_type, value::Number)::Any
+    (declared_type === Int || declared_type === Union{Nothing,Int}) && return Int(value)
+    (declared_type === Float64 || declared_type === Union{Nothing,Float64}) && return Float64(value)
+    (declared_type === Int32 || declared_type === Union{Nothing,Int32}) && return Int32(value)
+    (declared_type === Int16 || declared_type === Union{Nothing,Int16}) && return Int16(value)
+    (declared_type === UInt64 || declared_type === Union{Nothing,UInt64}) && return UInt64(value)
+    (declared_type === UInt8 || declared_type === Union{Nothing,UInt8}) && return UInt8(value)
+    if (declared_type === Bool || declared_type === Union{Nothing,Bool}) && (value == 0 || value == 1)
+        return value == 1
+    end
+    return _NOT_CONVERTED()
+end
+
+# adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value)
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. The platform has the lengths of a theme.
+function convert_to_length(declared_type, value)::Any
+    return _NOT_CONVERTED()
+end
+
+# adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value::Union{Inset,Point2D,Real})
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A bare number, an inset or a point for a kind of length becomes this kind, as the `convert` of the platform does.
+function convert_to_length(declared_type, value::Union{Inset,Point2D,Real})::Any
+    declared_type === Spacing && return Spacing(value)
+    declared_type === Radius && return Radius(value)
+    declared_type === LineWidth && return LineWidth(value)
+    declared_type === ControlSize && return ControlSize(value)
+    declared_type === IconSize && return IconSize(value)
     return _NOT_CONVERTED()
 end
 

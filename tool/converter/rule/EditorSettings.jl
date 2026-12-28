@@ -10,7 +10,7 @@ import SimpleDirectMediaLayer
 
 "Define the functions that the converter adds to the editor. Julia has them without a method."
 function add_editor_functions()
-    for name in (:make_from_values, :make_typed_cell, :make_typed_list, :has_list_conversion, :copy_fields_by_kind, :has_own_show)
+    for name in (:make_from_values, :make_typed_cell, :make_typed_list, :has_list_conversion, :convert_to_number, :convert_to_length, :copy_fields_by_kind, :has_own_show)
         Core.eval(ProjecturedKernel.DocumentModule, Expr(:function, name))
     end
     for name in (:has_length, :has_index)
@@ -133,19 +133,17 @@ function collect_pred_fields(packages)
 end
 
 """
-The counts of values, besides the count of its fields, with which the reader of a `.pred` file calls the type `type`: the count of the
-fields without the state of a view, and one value to three values for a type whose file form has values with a place.
+The counts of values, besides the count of its fields, with which the reader of a `.pred` file calls the type `type`. A person can write each
+count that the type has a constructor for, as in `StyleFont("DejaVu Sans", 14)`. A type with a list of elements takes more values than it has fields.
 """
-function find_file_counts(type)
-    documents, files = ProjecturedKernel.DocumentModule, ProjecturedPlatform.SerializationModule
-    files.is_pred_constructible(type) || return Int[]
-    has_own_method(asked) = which(asked, Tuple{type}) !== which(asked, Tuple{Any})
-    shown = count(name -> !documents.is_view_state_field(type, name), fieldnames(type))
-    return has_own_method(files.pred_arguments) || has_own_method(documents.is_element_collection) ? [shown; 1:3] : [shown]
-end
+find_file_counts(type) = ProjecturedPlatform.SerializationModule.is_pred_constructible(type) ? collect(1:max(3, fieldcount(type))) : Int[]
 
-"The counts of values of [`find_file_counts`](@ref), and the one value of an undo buffer: `make_file_tab(path, UndoBuffer)` calls the type with the content."
-find_editor_counts(type) = type <: ProjecturedPlatform.UndoModule.UndoBuffer ? [1; find_file_counts(type)] : find_file_counts(type)
+"""
+The counts of values of [`find_file_counts`](@ref), the one value of an undo buffer, and each count of a step of a reference:
+`make_file_tab(path, UndoBuffer)` calls the type with the content, and a step can leave out its direction.
+"""
+find_editor_counts(type) = type <: ProjecturedPlatform.UndoModule.UndoBuffer ? [1; find_file_counts(type)] :
+    type <: ProjecturedKernel.ReferenceModule.ReferenceStep ? collect(1:fieldcount(type)) : find_file_counts(type)
 
 "The types that a `.pred` file can build: each document, and the values that are data but no document."
 function make_file_type()
