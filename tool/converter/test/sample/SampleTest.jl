@@ -872,6 +872,19 @@ function test_forms()
     @testset "the lines of a file" begin
         @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]
     end
+    @testset "the lines of the log" begin
+        @test (@test_logs (:warn, "a number is too large") SampleProgram.keep_limit(7, 5)) == 5
+        @test (@test_logs SampleProgram.keep_limit(3, 5)) == 3
+        @test (@test_logs (:warn, r"too large") match_mode = :any (SampleProgram.log_steps(1); SampleProgram.keep_limit(7, 5))) == 5
+        @test (@test_logs min_level = Base.CoreLogging.Error SampleProgram.keep_limit(7, 5)) == 5
+        calls = Int[]
+        logger = Test.TestLogger()
+        @test SampleProgram.list_log_lines(() -> (SampleProgram.keep_limit(7, 5, calls); SampleProgram.log_steps(4); SampleProgram.log_without_place("lost")), logger) ==
+              ["Warn a number is too large somewhere", "Info step 1 somewhere", "Info step 2 somewhere", "Error lost nowhere"]
+        @test logger.logs[1].kwargs[:twice] == 14 && calls == [7]
+        Base.CoreLogging.with_logger(() -> SampleProgram.keep_limit(7, 5, calls), Test.TestLogger(min_level = Base.CoreLogging.Error))
+        @test calls == [7]
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end

@@ -2590,3 +2590,24 @@ are_near(items, others, make_limit) = all(isapprox.(items, others; atol = make_l
 
 "Whether all sums of two numbers stay below a limit, and the count of the other sums. Only the values of the rule count, and not its shape."
 have_small_sums(items::Vector{Int}, limit::Int) = (all(item + step < limit for item in items, step in 1:3), sum(item + step >= limit ? 1 : 0 for item in items, step in 1:3))
+
+# ── the log ──
+
+"The number or the limit. The value `twice` of the line is computed only when a logger takes the line."
+function keep_limit(number::Int, limit::Int, calls::Vector{Int} = Int[])
+    number <= limit && return number
+    @warn "a number is too large" number limit twice = (push!(calls, number); 2 * number)
+    return limit
+end
+
+"Writes a line for each step. The log gets the first two."
+log_steps(count::Int) = foreach(step -> (@info string("step ", step) maxlog = 2), 1:count)
+
+"The lines that `action` writes into the log, as texts."
+function list_log_lines(action, logger)
+    Base.CoreLogging.with_logger(action, logger)
+    return [string(record.level, " ", record.message, " ", record.line === nothing ? "nowhere" : "somewhere") for record in logger.logs]
+end
+
+"Writes a line that says no file."
+log_without_place(text::String) = (@error text _module = nothing _file = nothing _line = nothing; text)
