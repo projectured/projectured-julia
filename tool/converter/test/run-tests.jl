@@ -121,7 +121,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("((item) -> (item != fixed))\n", get_sample(:drop_value).text)
         @test count("Ref{Int}(1)", get_sample(:make_two_slots).text) == 2
         # Julia makes the list of a constant again to find the type of its values. A computation with more than one line stands in a closure.
-        @test startswith(get_sample(:SQUARE_MOVE).text, "const SQUARE_MOVE::BoxMove = compute_value() do\n    temporary_1 = Int[]\n") && endswith(get_sample(:SQUARE_MOVE).text, "\nend")
+        @test startswith(get_sample(:SQUARE_MOVE).text, "const SQUARE_MOVE::BoxMove = compute_value(BoxMove) do\n    temporary_1 = Int[]\n") && endswith(get_sample(:SQUARE_MOVE).text, "\nend")
         # `missing` is a mark that only `===` and the program take.
         @test occursin("get_part_or(parts, place, Missing()) !== Missing()", get_sample(:has_part).text) && get_kinds(get_sample(:is_equal_to_missing)) == [:other_form]
         # Giulia decides about each `...` but the one on the left side.
@@ -905,7 +905,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         heads = [Meta.parse(string(line, "\nend")).args[1] for line in eachline(IOBuffer(get_support_text(SMALL_LIBRARY))) if startswith(line, "function ")]
         strip_where(head) = head isa Expr && head.head === :where ? strip_where(head.args[1]) : head
         @test Set(string(head.args[1]) for head in map(strip_where, heads) if head.head === :call) ==
-            Set(["compute_value", "get", "get_list_parts", "list_tuple_places", "sum", "maximum", "multiply_or_join", "raise_or_repeat", "unsafe_convert", "returns::Returns", "WeakKeyDict{K, V}", "drop_lost_keys!", "make_named_values", "Base.getindex", "Base.setindex!"])
+            Set(["get", "get_list_parts", "list_tuple_places", "sum", "maximum", "multiply_or_join", "raise_or_repeat", "unsafe_convert", "returns::Returns", "WeakKeyDict{K, V}", "drop_lost_keys!", "make_named_values", "Base.getindex", "Base.setindex!"])
         # A method of a function of Julia gets a name of its own here, so that this test changes no function of Julia.
         others, methods = split(get_support_text(SMALL_LIBRARY), "# group converter/LibraryMethods.gl"); methods, rest = split(methods, "# group"; limit = 2)
         Core.eval(support, Meta.parseall(replace(string(others, "# group", rest), "function Base.in(" => "function is_in_tuple(", "function Base.getindex(" => "function get_entry(", "function Base.setindex!(" => "function set_entry!(", "function Base.:(:)(" => "function make_range(")))

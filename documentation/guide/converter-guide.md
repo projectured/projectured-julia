@@ -338,7 +338,7 @@ each use of `IntBox` has the text `Box{Int}`, and so has the name of a method su
 
 For `const COLOR = make_color(1)`, the converter writes `const COLOR::Color = make_color(1)`. A program of Giulia computes such
 a value at its first use, one time in each process, and nothing can change it afterwards. The value is one expression, so a computation
-with more lines stands in `compute_value() do … end`. The converter writes such a constant only when no use can see a difference:
+with more lines stands in `compute_value(Type) do … end`. The converter writes such a constant only when no use can see a difference:
 
 - The inference of Julia proves that the computation has no effect, and that it always gives the same
   value.
