@@ -920,8 +920,20 @@ function write_iterated!(c::Conversion, x)
     is_backwards && return write_value!(c, Expr(:call, GlobalRef(Base, :reverse), x.args[2]))
     joined = write_joined_lists!(c, x)
     joined === nothing || return joined
+    if gives_open_names(c, x)
+        names = make_variable!(c)
+        write_statement!(c, Expr(:(=), names, x), nothing)
+        return write_value!(c, names)
+    end
     return is_range ? write_range!(c, x.args[2:end]) : write_value!(c, x)
 end
+
+"""
+Whether `x` is `fieldnames(typeof(value))` with a value that can be a tuple. The names of its parts are numbers. A loop directly over the
+names takes only symbols, and a loop over a variable takes both.
+"""
+gives_open_names(c::Conversion, x) = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], fieldnames) && get_head(x.args[2]) === :call &&
+    length(x.args[2].args) == 2 && has_meaning(c, x.args[2].args[1], typeof) && is_open_list(c, x.args[2].args[2], true)
 
 "Whether `x` is the `:` of a range. Inside a macro, it has the name of a module, as each other global name."
 is_colon(c::Conversion, x) = x === :(:) || x isa Union{Expr, GlobalRef} && has_meaning(c, x, Colon())

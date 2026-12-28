@@ -2171,6 +2171,15 @@ end
 fetch_work(work::LateWork) = fetch(work.task)
 finish_work(work::LateWork) = (wait(work.task); istaskdone(work.task::Task))
 
+"How many parts of a value have another value than `nothing`. The value can be a struct or a tuple, whose names are numbers."
+function count_given_parts(value)
+    count = 0
+    for name in fieldnames(typeof(value))
+        getfield(value, name) === nothing || (count += 1)
+    end
+    return count
+end
+
 "The fields of a type that only the run knows, without those of the state of a view."
 list_content_fields(T) = [name for name in fieldnames(T) if name !== :selection]
 get_field_kind(T, name::Symbol) = T === nothing ? Any : fieldtype(T, name)
