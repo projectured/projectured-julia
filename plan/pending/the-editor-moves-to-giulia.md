@@ -2760,3 +2760,75 @@ form answers.
 
 28 of the 177 messages had a form already in the converter of the branch `converter-editor-forms` (9a9f4acfb). The trial had an older
 converter, so the next trial can free some of these methods without new code.
+
+### The tests of the kernel in Giulia, on the branch `converter-small-forms`
+
+The goal is that all 656 test sets of the list pass. Each count is with Giulia 046972585. No test set of an earlier run was lost.
+
+| Run | Pass | What the converter got before the run |
+|---|---:|---|
+| the trial of `kernel-tests-trial` | 479 | the rules for the test files |
+| first | 516 | the merge with the forms of this branch |
+| second | 525 | an effect for a test with a task, four settings, a list with items of different types |
+| third | 534 | an effect for a test with a timer, an own list type for a declared `Vector{T}` |
+
+**The 122 test sets that are left, by cause.** A test set counts for its first cause.
+
+| Group | Cause | Test sets | Who has it |
+|---|---|---:|---|
+| A1 | a type parameter whose value is a tuple | 11 | the fast build of Giulia |
+| A2 | an array of open values with different types | 8 | "Giulia plain tuples" |
+| A3 | a method of `ImmutableCell{V}` in a call that selects in the run | 7 | "Giulia executable" gets the smallest example |
+| A4 | `typeof` of a tuple | 5 | the fast build of Giulia |
+| A5 | a type with an open type parameter, `ACDmNativeOwner` | 1 | open |
+| B | the log: `with_logger`, `TestLogger`, `@test_logs` | 15 | the user decides about the log |
+| C | the library: `backtrace` 3, `//` 2, `MIME` 2, and one each for `Symbol('a')`, `show_default`, `redirect_stderr`, `==` of two commands, and the field `sticky` of a task | 12 | the list for the user |
+| D | a check of something that a program of Giulia does not have | 30 | the user decides, see the table below |
+| E | a check that a call without a method throws in the run | 8 | the converter |
+| F | single causes | 25 | the converter |
+
+**The message of A3**, exactly: "a method of ImmutableCell{V} in a call that selects its method in the run is not in the language yet: a later part
+of step 4 of plan/pending/a-call-selects-its-method-when-the-program-runs.md gives it". 4 test sets have it with `{V}`, 2 with `{A}` and 1 with
+`{Tuple{A}}`. The call is `make_typed_cell(K, typeof(v), v)` in `kernel/document/DocumentCopy.gl`, where the type parameter `K` is an open type.
+
+**The test sets of group D (the user decides).** Until then, each of them counts as not passed.
+
+| Test set (under `test/kernel/`) | What has no meaning | The rest of the test set |
+|---|---|---|
+| `test_cell_struct`: the generated methods point to the declaration | the place of a method in a file, `methods` and `which` | none |
+| `test_cell_struct`: the argument parse | the code of a macro call as a value | none |
+| `test_performance_counter`: the switch is the preference that the kernel was compiled with | the preferences of a package | none |
+| `test_document_macro`: Rule C emits its bracketed form exactly once | the list of the methods of a function | none |
+| `test_document_macro`: each registry function has one method for `Union{}` | `which` with `Union{}` | none |
+| `test_document_macro`: a docstring reaches the struct that the bare name names | the table of the docstrings of a module | none |
+| `test_standard_library`: the list | the libraries that Julia can load in the run | none |
+| `test_standard_library`: a library of the list loads, another name gives nothing | the load of a library in the run | none |
+| `test_standard_library`: the load needs no stdlib in the load path | the load path of Julia | none |
+| `test_gesture_module`: the parser builds a pattern and the field bindings | the parser of a macro | none |
+| `test_gesture_module`: the parser names what is wrong | the parser of a macro | none |
+| `test_gesture_binding`: `@gestures` rejects a nameless rule | the error of a macro, with `@eval` | none |
+| `test_gesture_binding`: a block takes one precondition | the error of a macro, with `macroexpand` | none |
+| `test_declared_api`: a name that its module does not have is refused | a module as a value | none |
+| `test_search_query`: `register_default_tools` carries its own documentation | `@doc` of a function | none |
+| `test_projection_macro` | the exported names of a module, `isexported` | about 10 checks |
+| `test_document_contract`: `@forward_protocol` forwards the listed functions | `hasmethod` and `macroexpand` | 4 checks |
+| `test_document_contract`: `@adapt_map_protocol` reads and writes the entries | `macroexpand` | 9 checks |
+| `test_document_macro`: Rule C stays silent without a collection field | the list of the methods of a function | 1 check |
+| `test_document_macro`: the layout type keeps the parameters | `which`, 2 checks | 13 checks |
+| `test_document_macro`: the layout list says which layouts a schema emits | the error of a macro, with `@eval` | 5 checks |
+| `test_document_macro`: the first layout code says what the bare name is | `hasmethod` with types of the run | 18 checks |
+| `test_document_macro`: each generated method names the line of the declaration | the place of a method in a file | 1 check |
+| `test_reference_evaluation`: the arm vocabulary | the error of a macro, with `@eval` | 1 check |
+| `test_selection`: `@selected` builds a path | the error of a macro, with `@eval` | 5 checks |
+| `test_gesture_module`: `@gesture_case` matches an event type of another module | the parser of a macro | 2 checks |
+| `test_iomap_defaults`: `@iomap` takes the kind of its cells before `struct` | `macroexpand` | 3 checks |
+| `test_editor_frame_performance` | new methods with `eval`, and `@test_logs` | most of the test |
+| `test_reference_rules`: a call of compiled arms allocates nothing | nothing: the count of memory is a gap of the language | 1 check |
+| `test_headless_backend`: a paint reads as far into a lazy list as the paint before it | nothing: the count of memory is a gap of the language | 2 checks |
+
+So 15 test sets have no meaning as a whole. 13 have some checks with no meaning, and 2 wait for a count of memory, as 11 test sets of the platform
+do. My proposal is the same as for the platform: the 15 are out of the goal, and the 13 run without these checks.
+
+**Group E: a value of an open type is enough.** In Julia, `@test_throws MethodError push!(table, 1 => 2)` throws in the run. Giulia refuses the call
+before the run, because it knows the type of `table`. I tried the same checks with `open_value(table)` in a small program: `push!`, `delete!`,
+`empty!`, a write at an index and a function of the program each throw the `MethodError` in the run. So these test sets need no decision of the user.
