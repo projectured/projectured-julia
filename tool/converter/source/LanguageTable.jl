@@ -412,7 +412,7 @@ const GIULIA_FUNCTIONS = Dict{Any, String}(
     getproperty => "getproperty", setproperty! => "setproperty!", hasproperty => "hasproperty", propertynames => "propertynames")
 
 "The functions of Julia that give no value in Giulia, and `nothing` in Julia."
-const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc, print, println, show, showerror])
+const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc, print, println, show, showerror, Base.CoreLogging.handle_message])
 
 "The functions of Julia that print a value, and that take methods of a program for the print of its own types."
 const PRINT_FUNCTIONS = Set{Any}([print, show, showerror])
