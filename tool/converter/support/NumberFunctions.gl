@@ -390,7 +390,7 @@ function find_fraction(number::Float64)::Tuple{Int,Int}
 end
 
 # The smallest whole number that both positive numbers divide.
-function find_common_multiple(one::Int, other::Int)::Int
+function find_shared_multiple(one::Int, other::Int)::Int
     larger = one
     rest = other
     while rest != 0
@@ -412,7 +412,7 @@ function Base.:(:)(start::Float64, step::Float64, stop::Float64)::FractionRange
     is_exact = is_exact && Float64(start_top) / Float64(start_bottom) == start && Float64(step_top) / Float64(step_bottom) == step && Float64(stop_top) / Float64(stop_bottom) == stop
     denominator = 1
     if is_exact
-        denominator = find_common_multiple(start_bottom, step_bottom)
+        denominator = find_shared_multiple(start_bottom, step_bottom)
         is_exact = denominator <= 16777216
     end
     if is_exact
