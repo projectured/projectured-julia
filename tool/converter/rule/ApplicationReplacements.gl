@@ -208,12 +208,6 @@ function set_theme!(appearance::Appearance, theme::Theme)
     return scaled
 end
 
-# replaces ProjecturedPlatform.SerializationModule.get_file_format(::File{F}) hash ee63dbc3be0ac6d9
-# Giulia has no call of a type that only the run knows, so the program calls the constructor function of the converter.
-function get_file_format(::File{F})::FileFormat where {F}
-    return make_from_values(F, Any[])
-end
-
 # replaces ProjecturedPlatform.StyleModule.make_theme_values_field(::Type{K}, theme) hash 6b910e8482623b8b
 # Giulia gives a tuple with names that only the run knows to a type parameter only in this form.
 function make_theme_values_field(type::Type{K}, theme) where {K}
@@ -1014,7 +1008,7 @@ function save_appearance!(appearance::Appearance, path::AbstractString = get_app
                 table[String(field)] = value
             end
         end
-        data[string(nameof(T))] = table
+        data[string(get_name_of(T))] = table
     end
     for (name, table) in appearance.saved_themes
         if !haskey(data, name)
@@ -1067,7 +1061,7 @@ function load_appearance!(appearance::Appearance, path::AbstractString = get_app
     end
     held = Dict{String,Any}()
     for (T, entry) in appearance.themes
-        held[string(nameof(T))] = entry.theme
+        held[string(get_name_of(T))] = entry.theme
     end
     empty!(appearance.saved_themes)
     for (name, table) in data
@@ -1086,4 +1080,26 @@ function load_appearance!(appearance::Appearance, path::AbstractString = get_app
         end
     end
     return appearance
+end
+
+# replaces ProjecturedPlatform.TaskModule._make_action_button(p, text, action; enabled, tooltip = nothing) hash 07f5a197935f2a7d
+# TEMPORARY until Giulia has `hasmethod` of a value. Each caller gives an action that takes the editor.
+function _make_action_button(p, text, action; enabled, tooltip = nothing)
+    button = WidgetButton(text; size = p.button_size, tooltip = tooltip, action = function (editor)
+        return _run_guarded(text, (() -> action(editor)))
+    end)
+    set_cell_computation!(getfield(button, :enabled), enabled)
+    return button
+end
+
+# replaces ProjecturedPlatform.TaskModule._build_preparation_line(p, doc::TaskGroupDocument) hash 4f9a1fe4339cd333
+# TEMPORARY until Giulia has `hasmethod` of a value. The action of "Show" takes the editor, as each other action of `_make_action_button` does.
+function _build_preparation_line(p, doc::TaskGroupDocument)
+    preparation = get_task_group_preparation(doc)
+    if (preparation === nothing)
+        return nothing
+    end
+    state = _make_live_label((() -> _get_preparation_label(p, doc)))
+    show = _make_action_button(p, "Show", ((editor) -> select_task_document!(doc, (-1))); enabled = (() -> true))
+    return HorizontalLayout(Any[state, show]; vertical_align = :center, gap = p.label_gap)
 end

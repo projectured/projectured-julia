@@ -732,9 +732,9 @@ This command builds the JSON editor as a folder with all that it needs, and one 
 julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/build-program-folder.jl json-editor ../giulia/giulia ../json-editor-program
 ```
 
-With `projectured` in the place of `json-editor`, the command builds the whole editor. This needs about 90 minutes and 14 GB, and it is a first test: a
+With `projectured` in the place of `json-editor`, the command builds the whole editor. This needs about two hours and 14 GB, and it is a first test: a
 method that Giulia refuses stops with its name. The program has each method that its start or a test can reach. Its folder also has `example/`, with one small
-file for each format.
+file for each format. The next section tests it.
 
 A person unpacks `json-editor.tar.gz` on a Linux computer with an x86-64 processor and starts `json-editor/bin/json-editor`. The computer needs only the
 library of C, in version 2.34 or newer. [ProgramFolder.jl](../../tool/converter/rule/ProgramFolder.jl) makes the folder:
@@ -756,6 +756,32 @@ library of C, in version 2.34 or newer. [ProgramFolder.jl](../../tool/converter/
   name of the method and goes on, but the key does nothing.
 - After a fault, the editor writes its message to the output, such as `[fault] read in editor: a fault in a reader`, and goes on. The log of Julia has
   the same message. For a call without a method and for a field that does not exist, Giulia writes only the first line of the message.
+
+### Test the window of the whole editor
+
+[ApplicationWindow.jl](../../tool/converter/rule/ApplicationWindow.jl) opens the window of the whole editor without a screen. A case of the tests gives inputs
+to this window and describes the window after each input as texts: the start, each menu, each tool, and a file of each format. The number of a case stands
+for all its texts, and it comes from Julia. More cases click places of the pages and of new tabs, and ask only that no code stops.
+[application-window-tests.jl](../../tool/converter/rule/application-window-tests.jl) has the lists of the cases.
+
+The test suite of the editor runs in Julia, so it can not show that the converted code does the same. These cases do.
+
+1. After a change of the editor, run the cases in Julia. A number that differs shows a case with another picture. When the new picture is right, write the new
+   number into the list:
+
+   ```bash
+   julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/application-window-tests.jl julia
+   ```
+
+2. Build the whole editor, as above. The build also writes the folder `projectured-cases`, whose program runs one case.
+3. Run the cases in this program:
+
+   ```bash
+   julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/application-window-tests.jl ../projectured-program/projectured-cases
+   ```
+
+Each case has a process of its own there, so a case that stops the program does not stop the others. For a case with another number, the script also runs the
+case in Julia, and it prints the first lines that differ. With names of cases as more arguments, the script runs only these cases.
 
 ### Compare the cells on random graphs
 
