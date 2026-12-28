@@ -2945,6 +2945,40 @@ replacement of `ObjectToSyntax` has a row for each kind. Without these rows, a t
 stop at the fields of a closure. The user decided on 2026-12-28 that Giulia gives the variables of a closure as its fields, so the walk stays as it is
 for a function.
 
+### The platform sets that are not in the program, 2026-12-28
+
+75 of the 1,485 platform sets of the seventh run have no text that Giulia accepts, so they never ran. The first reason of each:
+
+| Sets | First reason | Who decides or repairs |
+| --- | --- | --- |
+| about 17 | `@test_logs`, or a logger of the test | the user, with the log of the program |
+| about 14 | `@allocated`, `gc_live_bytes`, `sizeof` | the user, with the count of the memory |
+| about 13 | `code_typed`, `eval`, a macro at run time | these sets stay on the list |
+| 5 | keywords of a closure | the branch of Giulia with keywords of functions |
+| 4 | a module as a value, and two of them read source files | the user |
+| 3 | a matrix | open |
+| 2 | `range` | the next fixed commit has it |
+| 2 | `rand` | Giulia has no random numbers without a state |
+| 4 | one each: `hardlink`, `process_signaled`, `is_form_record`, a default of a theme | open |
+
+The other sets needed a form of the converter. The log is the largest cause in the whole suite: with the sets that run and stop at `with_logger`, it holds
+about 24 sets back. 12 more sets wait for `typeof(f)` in the head of a method, for the keywords of a value, or for both.
+
+**Four new forms**, each with a sample that Giulia 41dedcc6d ran:
+
+- [x] **A closure with any number of arguments**, `(parts...) -> value`: Giulia refuses it. The support type `ArgumentGatherer` holds a closure with one
+  argument, the tuple of all arguments, and a call of the value gives the arguments to it.
+- [x] **A local function with `::Type{T}` and `where {T}`** gets `T::Type`, and a list `T[]` in it is made with the type at run time.
+- [x] **A call with a point and with keywords**, `f.(a, b; key = value)`, is a loop that gives the keywords to each call.
+- [x] **`map` over a value that has its own walk**, such as a chain of items: a support method walks it with `iterate`. It throws for a dictionary, as Julia
+  does. It throws for a text too, because the program has no such call, and Julia gives a text there.
+
+In the trial, the set of the arrowhead passes with these forms.
+
+- [ ] The sets `test_widget_tab_strip`, `test_widget_toolbar` and `test_appearance_tab` run with the text of the last form.
+- [ ] `test_widget_text_fit` waits for a repair of the server: a closure `(::Any) -> …` with two statements in a call with one line for each argument does
+  not read back.
+
 ### Four small forms on the branch `converter-small-forms`
 
 Each form has a sample in the tests of the converter, and Giulia 046972585 ran each sample. The count is the methods whose first message the
