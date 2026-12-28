@@ -2879,6 +2879,36 @@ end
 **The comparison with a literal.** The converter writes `==("done")` as a function value that takes the comparison of the library for an open value. It
 finds this method by its operator, `==(Any)`, and not by the name of a function.
 
+**The seventh run, 2026-12-28** (converter and rules 868c7e000, a local trial of Giulia ae508df24): **1,302 of the 1,485** test sets of the platform pass, 108
+fail, and 75 are not in the program. The run took 53 minutes with 2 cores, and its peak of memory was 16.0 GB. The load of the program into the store took
+302 s, against 766 s in the sixth run, and no line of the file `numbers` had to go (fault 268). The trial holds three branches that are not on `main` of
+Giulia: `two-types-and-ranges` 849c105d8, `fields-of-open-types` 2d97bf05d and `symbols-and-own-lists` ef31cd7e7. Each test had a limit of 40 s.
+
+| Cause of a failing set | Test sets |
+|---|---|
+| the names that the assistant offers, `_collect_surface_packages` | 18 |
+| `fieldnames` of a tuple: "the parts of Tuple{Int64, Int64} have numbers and no names" | 13 |
+| `String` of bytes | 7 |
+| the log, `with_logger` | 7 |
+| `atexit`, the count of the held memory, the fields of a closure | 6 for each |
+| the comparison of a filter, whose replacement was deleted before this run | 5 |
+| the fields of a type value, which `walk_document` asks | 4 |
+| a call with a `Val` that only the run knows, such as `Val{:filter_collection!}` | 4 |
+| the parts of an own list, a check that has the mark "broken" and passes, the help, `_check_tool_theme` with the keywords of a value | 3 for each |
+| `deepcopy` of a value, `load_standard_library!`, `@allocated` in a function of the tests | 2 for each |
+| other causes | 14 |
+
+- **The branches of Giulia repaired most of their sets.** 33 of the 49 sets with a tuple in an open place pass now, and 13 stop later at `fieldnames` of a
+  tuple. In Julia, the names are the numbers 1 and 2, and `getfield` takes them. Of the 34 sets with the fields of a type with an open parameter, 26 pass.
+  All 12 sets with an array of values with different types pass.
+- **Two sets passed before and fail now.** `test_arrangement_filter_language` needs the replacement of `_get_comparison`: `Fix1` and `Fix2` have the type `Fix`
+  in Julia, which the converter does not know. With the replacement, this set and two more pass, each run alone. The other set is
+  `test_task_work_item_a_task_alone…`. It is not stable: it passed in 2 of 3 runs alone. In a failed run, a stop of `sleep 30` has no effect for 20 s. A small
+  program that sends the signal 2 right after the start of 60 programs lost none of them, so the cause is open.
+- **18 sets need more than 1 s**, and 15 of them pass. Three need more than 1 s of processor time: `test_task_group_table` (3.8 s, 12.1 s with its waits),
+  `test_widget_table_cell_order` (3.8 s) and `test_letter_match` (2.1 s). The others wait for a program or for a change of a file. All sets
+  together need 44 s of processor time.
+
 ### Four small forms on the branch `converter-small-forms`
 
 Each form has a sample in the tests of the converter, and Giulia 046972585 ran each sample. The count is the methods whose first message the
