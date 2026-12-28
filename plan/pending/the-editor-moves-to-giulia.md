@@ -2805,6 +2805,20 @@ converter and the rules have a form for each of them.
 One more rule differs, and the replacement of `ImmutableTable` avoids it: for one `Pair`, Julia takes the method with `pairs::Pair...` and not the one
 with `pairs`, and Giulia takes none of them.
 
+**The methods of the kernel that only stop, after the seventh run.** They are 80, without the methods of the tests. This list comes from their
+causes and not from a run of the editor:
+
+- 37 are the inner part of a macro: 22 for a struct of cells, 8 for the patterns of gestures and 7 for the reference rules. They take or give
+  code, or look for a type in a module. The converter runs the macros in Julia, so the program does not need these methods.
+- 36 are in the tools of the assistant: they evaluate Julia code, load a library, read docstrings and look for names. The assistant needs an own
+  form in Giulia, because a program there has no `eval`.
+- 4 are in the scripted language model and in the tests.
+- `load_standard_library!` loads a library of Julia in the run.
+- `_evaluate_answer` evaluates the answer of a reference rule that is not compiled. The arms of `@reference_rules` are compiled.
+- `Base.show` of a `ProjectionReferenceStep` needs `show_default`. It is only a text for a developer.
+
+So no cause of this list stops the editor without the assistant, as far as the code shows.
+
 **The message of A3**, exactly: "a method of ImmutableCell{V} in a call that selects its method in the run is not in the language yet: a later part
 of step 4 of plan/pending/a-call-selects-its-method-when-the-program-runs.md gives it". 4 test sets have it with `{V}`, 2 with `{A}` and 1 with
 `{Tuple{A}}`. The cause: Giulia does not select between the default constructor of a struct and an own method of it with the same count of values,
