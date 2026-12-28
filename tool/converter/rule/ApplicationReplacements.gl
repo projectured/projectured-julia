@@ -9,6 +9,19 @@ function is_domain_placeholder(type::Type)::Bool
     return false
 end
 
+# replaces ProjecturedPlatform.ApplicationModule._collect_session_explorer_entry_types() hash 814eb9100bf14761
+# Giulia has no list of the methods of a function. The table has the type of each method, in the order of the names. The run asks each
+# type, because a method can answer from a switch.
+function _collect_session_explorer_entry_types()::Vector{Type}
+    types = Type[]
+    for row in NAME_TABLE(collect_session_entry_candidates)
+        if is_session_explorer_entry_type(row.second)
+            push!(types, row.second)
+        end
+    end
+    return types
+end
+
 # adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value::AbstractVector)
 # TEMPORARY until Giulia has a `convert` to a type that only the run knows. A list for a collection document becomes a `CellVector`, as the `convert` of the platform does.
 function convert_to_length(declared_type, value::AbstractVector)::Any
@@ -46,7 +59,11 @@ end
 
 # replaces ProjecturedPlatform.HelpModule.update_help_groups!(list::_HelpList) hash f2a950b53a79d619
 # Giulia has no list of its types. `HelpTable.jl` has the tree of the types that Julia gives, and the types of a program do not change.
+# So a list that has its groups keeps them, as a second build in Julia keeps the objects of the first one.
 function update_help_groups!(list::Union{DocumentTypeList,ProjectionList})::Any
+    if !isempty(list.children)
+        return list
+    end
     if list isa DocumentTypeList
         _write_help_children!(list, make_help_groups(DOCUMENT_TEXT))
     else

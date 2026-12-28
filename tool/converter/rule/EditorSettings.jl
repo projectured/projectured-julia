@@ -87,6 +87,8 @@ function add_platform_functions()
     end
     isdefined(ProjecturedPlatform.DomainModule, :collect_domain_placeholders) ||
         Core.eval(ProjecturedPlatform.DomainModule, Expr(:const, Expr(:(=), :collect_domain_placeholders, collect_domain_placeholders)))
+    isdefined(ProjecturedPlatform.ApplicationModule, :collect_session_entry_candidates) ||
+        Core.eval(ProjecturedPlatform.ApplicationModule, Expr(:const, Expr(:(=), :collect_session_entry_candidates, collect_session_entry_candidates)))
     return nothing
 end
 
@@ -95,6 +97,13 @@ function collect_domain_placeholders(packages)
     domains = ProjecturedPlatform.DomainModule
     types = filter(type -> Base.moduleroot(parentmodule(type)) in packages && domains.is_domain_placeholder(type), domains.compute_concrete_subtypes(ProjecturedKernel.DocumentModule.Document))
     return sort!(Pair{Symbol, Any}[nameof(type) => type for type in types]; by = first)
+end
+
+"The types of the packages `packages` that have a method which says whether the explorer of a session shows them, each with its name."
+function collect_session_entry_candidates(packages)
+    arguments = Any[Base.unwrap_unionall(method.sig).parameters[2] for method in methods(ProjecturedPlatform.TreeModule.is_session_explorer_entry_type)]
+    types = Any[argument.parameters[1] for argument in arguments if Base.isType(argument) && argument.parameters[1] isa Type]
+    return sort!(Pair{Symbol, Any}[nameof(type) => type for type in types if Base.moduleroot(parentmodule(Base.unwrap_unionall(type))) in packages]; by = first)
 end
 
 "The functions that a `.pred` file can name in a program with the packages `packages`, each with its name."
@@ -184,6 +193,6 @@ function make_editor_rules(name::String, modules, entries, find_area; called_typ
         list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
             ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,
             ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes, ProjecturedPlatform.DomainModule.compute_document_types,
-            settings.compute_loaded_settings_types, ProjecturedPlatform.ApplicationModule._collect_session_explorer_entry_types,
+            settings.compute_loaded_settings_types,
             ProjecturedKernel.LlmModule.get_llm_backend_names, ProjecturedKernel.AgentModule._collect_val_kinds, ProjecturedKernel.EditorModule.collect_backend_types], options...)
 end

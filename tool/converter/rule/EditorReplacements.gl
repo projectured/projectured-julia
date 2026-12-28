@@ -890,7 +890,7 @@ function make_pred_document(T::Type, positional, keywords)
     for (name, value) in keywords
         values[name] = value
     end
-    # A constructor with keywords takes a call without one too, such as `StyleFont("DejaVu Sans", 14)`.
+    # A constructor with keywords takes a call without one too, such as a font from its name and its size.
     made = make_from_names(T, places, values)
     if made !== nothing
         return made
@@ -987,10 +987,12 @@ function _evaluate_splice(project, index, call::_MarkerCall)::Any
         throw_method_error()
     end
     # TEMPORARY until Giulia calls a value with a list whose count only the run knows. A function of a marker takes two values at most.
-    length(positional) == 0 && return called(project)
-    length(positional) == 1 && return called(project, positional[1])
-    length(positional) == 2 && return called(project, positional[1], positional[2])
-    return called(project, positional[1], positional[2], positional[3])
+    # The value is open, because a program with one such function refuses the calls with another count of values.
+    asked = open_value(called)
+    length(positional) == 0 && return asked(project)
+    length(positional) == 1 && return asked(project, positional[1])
+    length(positional) == 2 && return asked(project, positional[1], positional[2])
+    return asked(project, positional[1], positional[2], positional[3])
 end
 
 # adds ProjecturedPlatform.ArrangementModule._find_pattern_entry(entries, relative)
@@ -1332,4 +1334,23 @@ function _sample_pattern_values(pattern::Vector{PatStep}, names, numbers)
         samples = longer
     end
     return samples
+end
+
+# replaces ProjecturedPlatform.NaturalModule.find_fence_file_format(language::AbstractString) hash a37e63721dade3f6
+# Giulia gives no module of a type. So the text of the error names the types of the formats without their modules.
+function find_fence_file_format(language::AbstractString)::Union{Nothing,FileFormat}
+    word = lowercase(language)
+    found = FileFormat[]
+    for format in collect_file_formats()
+        if _is_fence_format(format, word)
+            push!(found, format)
+        end
+    end
+    if isempty(found)
+        return nothing
+    end
+    if length(found) > 1
+        error(string("the fence language ", repr(word), " is claimed by more than one natural file format: ", join(map(format -> string(nameof(typeof(format))), found), " and "), ", so a fence can not say which one it means"))
+    end
+    return found[1]
 end
