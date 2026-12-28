@@ -2970,8 +2970,8 @@ about 24 sets back. 12 more sets wait for `typeof(f)` in the head of a method, f
   argument, the tuple of all arguments, and a call of the value gives the arguments to it.
 - [x] **A local function with `::Type{T}` and `where {T}`** gets `T::Type`, and a list `T[]` in it is made with the type at run time.
 - [x] **A call with a point and with keywords**, `f.(a, b; key = value)`, is a loop that gives the keywords to each call.
-- [x] **`map` over a value that has its own walk**, such as a chain of items: a support method walks it with `iterate`. It throws for a dictionary, as Julia
-  does. It throws for a text too, because the program has no such call, and Julia gives a text there.
+- [x] **`map` over a value that has its own walk**, such as a chain of items: a support method walks it with `iterate`. It throws for a dictionary and a set,
+  as Julia does. It throws for a text too, because the program has no such call, and Julia gives a text there.
 
 In the trial, the set of the arrowhead passes with these forms.
 
