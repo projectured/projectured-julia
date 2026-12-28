@@ -2813,11 +2813,21 @@ causes and not from a run of the editor:
 - 36 are in the tools of the assistant: they evaluate Julia code, load a library, read docstrings and look for names. The assistant needs an own
   form in Giulia, because a program there has no `eval`.
 - 4 are in the scripted language model and in the tests.
-- `load_standard_library!` loads a library of Julia in the run.
-- `_evaluate_answer` evaluates the answer of a reference rule that is not compiled. The arms of `@reference_rules` are compiled.
-- `Base.show` of a `ProjectionReferenceStep` needs `show_default`. It is only a text for a developer.
+- 3 are single methods: `load_standard_library!`, `_evaluate_answer` and `Base.show` of a `ProjectionReferenceStep`.
 
-So no cause of this list stops the editor without the assistant, as far as the code shows.
+**The methods of this list that a person can reach in the editor**, from a search for their callers:
+
+| Method | What the person does | Cause |
+|---|---|---|
+| `_find_docstring_texts`, `collect_field_docstrings`, below `compute_docstring_summary` | opens the settings, the appearance or the help | the docstrings of a module are a table of Julia. The converter can write the texts as a constant |
+| `load_standard_library!` | opens a file with a date, such as `Dates.Date("2026-11-24")` | `require` of a library in the run |
+| `run_julia_code!` and the methods below it | runs a code cell of a conversation, or the assistant runs code | `eval` |
+| `describe_value_for_person`, `_describe_value_for_model` | sees the value of such a cell | `MIME"text/plain"` |
+| `collect_marked_api` and the search tools of the assistant | sends a message to the assistant | the docstrings and the names of the modules |
+| `Base.show` of a `ProjectionReferenceStep` | reads a reference in a message for a developer | `show_default` |
+
+`_evaluate_answer` is only below `apply_reference_rules`, and neither the editor nor an example calls that function. `collect_method_keys` stops too,
+but the converter writes a list for each of its calls. So only the first row and the second one stop a person who does not use the assistant.
 
 **The message of A3**, exactly: "a method of ImmutableCell{V} in a call that selects its method in the run is not in the language yet: a later part
 of step 4 of plan/pending/a-call-selects-its-method-when-the-program-runs.md gives it". 4 test sets have it with `{V}`, 2 with `{A}` and 1 with
