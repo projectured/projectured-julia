@@ -8,6 +8,9 @@
 "The macros of the log, each with the name of its level in `Base.CoreLogging`."
 const LOG_LEVEL_NAMES = Dict{Symbol, Symbol}(Symbol("@debug") => :Debug, Symbol("@info") => :Info, Symbol("@warn") => :Warn, Symbol("@error") => :Error)
 
+"The keywords of a line of the log that say where the line stands."
+const LOG_PLACE_WORDS = (:_module, :_group, :_id, :_file, :_line)
+
 const LOG_CHECK_MACRO = Symbol("@test_logs")
 
 "The results that the library of Giulia expects from the methods of a logger."
@@ -32,16 +35,16 @@ end
 
 """
 The call of `log_message` for a line of the log. Julia makes the group from the name of the file. The name of the line has the file and the number of
-the line, and the logger counts with it for `maxlog`. A value with the calls of an exception gets a variable before the call, because only the
-`catch` around the line has them.
+the line, and the logger counts with it for `maxlog`. A keyword of `LOG_PLACE_WORDS` says one of these facts itself and is no value of the line. A value
+with the calls of an exception gets a variable before the call, because only the `catch` around the line has them.
 """
 function make_log_call(names::ProgramNames, owner::Module, level::Symbol, line::LineNumberNode, arguments)
-    group = Symbol(replace(first(splitext(basename(string(line.file)))), r"\W" => "_"))
-    kept = Expr[]; values = Any[]
+    kept = Expr[]; values = Any[]; words = Dict{Symbol, Any}()
     for argument in arguments[2:end]
         get_head(argument) === :... && (push!(values, argument); continue)
         is_named = get_head(argument) in (:(=), :kw)
         value = is_named ? argument.args[2] : argument
+        is_named && argument.args[1] in LOG_PLACE_WORDS && (words[argument.args[1]] = value; continue)
         if mentions_name(value, (:catch_backtrace,))
             name = find_free_name(:exception_record, value, [part.args[1] for part in kept])
             push!(kept, Expr(:(=), name, value))
@@ -50,10 +53,17 @@ function make_log_call(names::ProgramNames, owner::Module, level::Symbol, line::
         push!(values, Expr(:kw, is_named ? argument.args[1] : make_value_name(argument), value))
     end
     record = Expr(:->, Expr(:tuple), Expr(:block, Expr(:tuple, arguments[1], Expr(:tuple, Expr(:parameters, values...)))))
-    file = relpath(string(line.file), names.rules.root)
-    call = Expr(:support, "log_message", record, GlobalRef(Base.CoreLogging, level), QuoteNode(nameof(owner)), QuoteNode(group), QuoteNode(Symbol(group, "_", line.line)), file, line.line)
+    file = get(words, :_file, relpath(string(line.file), names.rules.root))
+    file_name = first(splitext(basename(string(line.file))))
+    group = get(() -> make_log_group(file), words, :_group)
+    call = Expr(:support, "log_message", record, GlobalRef(Base.CoreLogging, level), get(words, :_module, QuoteNode(nameof(owner))), group,
+        get(words, :_id, QuoteNode(Symbol(file_name, "_", line.line))), file, get(words, :_line, line.line))
     return isempty(kept) ? call : Expr(:let, Expr(:block, kept...), Expr(:block, call))
 end
+
+"The group of a line of the log, which Julia makes from the name of the file. A line can say `_file = nothing`."
+make_log_group(file) = file isa String ? QuoteNode(Symbol(first(splitext(basename(file))))) : file === :nothing ? QuoteNode(Symbol("")) :
+    :(Symbol(first(splitext(basename(something($file, ""))))))
 
 "The name of a value without a written name in a line of the log. Julia takes the code of the value, and Giulia takes a word: `store_path` for `store.path`."
 make_value_name(code) = code isa Symbol ? code : Symbol(replace(string(remove_lines(code)), r"\W+" => "_"))
