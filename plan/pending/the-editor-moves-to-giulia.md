@@ -2973,18 +2973,20 @@ settings, one set of the task pages. No set asks for a variable that changes aft
 The other sets needed a form of the converter. The log is the largest cause in the whole suite: with the sets that run and stop at `with_logger`, it holds
 about 24 sets back. 12 more sets wait for `typeof(f)` in the head of a method, for the keywords of a value, or for both.
 
-**Four new forms**, each with a sample that Giulia 41dedcc6d ran:
+**Three new forms**, each with a sample that Giulia 41dedcc6d ran:
 
 - [x] **A closure with any number of arguments**, `(parts...) -> value`: Giulia refuses it. The support type `ArgumentGatherer` holds a closure with one
   argument, the tuple of all arguments, and a call of the value gives the arguments to it.
 - [x] **A local function with `::Type{T}` and `where {T}`** gets `T::Type`, and a list `T[]` in it is made with the type at run time.
 - [x] **A call with a point and with keywords**, `f.(a, b; key = value)`, is a loop that gives the keywords to each call.
-- [x] **`map` over a value that has its own walk**, such as a chain of items: a support method walks it with `iterate`. It throws for a dictionary and a set,
-  as Julia does. It throws for a text too, because the program has no such call, and Julia gives a text there.
+
+`map` over a value that has its own `iterate`, such as a chain of items, is not a form. A support method `map(change, items)` for each value took the calls
+with a named tuple too, and 11 functions of the editor were refused. Julia has this method in its library, so it belongs into the library of Giulia, where
+the compiler can choose between the forms. `test_widget_toolbar` waits for it.
 
 In the trial, the set of the arrowhead passes with these forms.
 
-- [ ] The sets `test_widget_tab_strip`, `test_widget_toolbar` and `test_appearance_tab` run with the text of the last form.
+- [ ] The sets `test_widget_tab_strip` and `test_appearance_tab` run in Giulia.
 - [ ] `test_widget_text_fit` waits for a repair of the server: a closure `(::Any) -> …` with two statements in a call with one line for each argument does
   not read back.
 

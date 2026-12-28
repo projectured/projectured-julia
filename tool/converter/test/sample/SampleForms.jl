@@ -1429,7 +1429,6 @@ Base.iterate(team::Team, state = 1) = iterate(team.members, state)
 Base.eltype(::Type{<:Team{T}}) where {T} = T
 list_members(team) = collect(team)
 measure_team(team, wanted) = (sum(member -> member * 2, team; init = 1), sum(member -> member > 1, team), wanted in team, minimum(size -> -size, values(Dict(:first => first(team)))))
-change_members(change, team) = map(change, team)
 Base.keys(team::Team) = eachindex(team.members)
 Base.getindex(team::Team, place::Int) = team.members[place]
 find_members(team, wanted) = (findfirst(member -> member >= wanted, team), findlast(member -> member <= wanted, team), Any[wanted, team...])
