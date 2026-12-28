@@ -576,6 +576,32 @@ function take_values(items, count::Int)::Any
     return taken
 end
 
+# A set of the program is equal to each set with the same items.
+function Base.:(==)(items::AbstractSet, others::AbstractSet)::Bool
+    if length(items) != length(others)
+        return false
+    end
+    for item in items
+        if !(item in others)
+            return false
+        end
+    end
+    return true
+end
+
+# A dictionary of the program is equal to each dictionary with the same entries.
+function Base.:(==)(table::T, other::D)::Bool where {T<:AbstractDict, D<:AbstractDict}
+    if length(table) != length(other)
+        return false
+    end
+    for entry in table
+        if !haskey(other, first(entry)) || other[first(entry)] != last(entry)
+            return false
+        end
+    end
+    return true
+end
+
 # `item in items` for a tuple, such as `mode in (:light, :dark)`.
 function Base.in(item, items::Tuple)::Bool
     for place in 1:length(items)

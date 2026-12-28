@@ -39,6 +39,41 @@ function filter(test::F, items::Tuple)::Tuple where {F}
     return (kept...,)
 end
 
+function count(letter::Char, text::T)::Int where {T<:Union{String,SubString{String}}}
+    found = 0
+    for other in text
+        if other == letter
+            found = found + 1
+        end
+    end
+    return found
+end
+
+function isempty(items::AbstractSet)::Bool
+    return length(items) == 0
+end
+
+function union(items::AbstractSet{T}, others::I)::Set{T} where {T, I}
+    joined = Set{T}()
+    for item in items
+        push!(joined, item)
+    end
+    for other in others
+        push!(joined, other)
+    end
+    return joined
+end
+
+function filter(test::F, table::AbstractDict{K,V})::Dict{K,V} where {F, K, V}
+    kept = Dict{K,V}()
+    for entry in table
+        if test(entry)
+            kept[first(entry)] = last(entry)
+        end
+    end
+    return kept
+end
+
 function haskey(table::WeakKeyDict{K,V}, key)::Bool where {K, V}
     return find_weak_place(table, key) > 0
 end

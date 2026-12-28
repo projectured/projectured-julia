@@ -803,6 +803,28 @@ function test_forms()
         @test SampleProgram.find_open_places([2, 0]) == Any[(2, 3), nothing]
         @test SampleProgram.count_known_places(["a", "b"], [2.0], Any[nothing, (1.0, 2.0)]) == 1 && SampleProgram.count_known_places(["a"], [2.0], Any[nothing]) == 0
     end
+    @testset "a check of an exception" begin
+        row = SampleProgram.FixedRow([4, 5])
+        # Giulia knows the types of these calls and refuses them, so the values get an open type.
+        @test_throws MethodError push!(row, 3)
+        @test_throws MethodError row[1] = 3
+        @test_throws MethodError SampleProgram.count_row([4, 5])
+        @test_throws MethodError SampleProgram.count_row([4, 5]; start = 1)
+        @test_throws UndefKeywordError SampleProgram.add_named(second = 2)
+        @test_throws UndefKeywordError SampleProgram.add_named()
+        # The other side of a check can be the exception itself, or a regular expression for its text.
+        @test_throws KeyError(:b) Dict(:a => 1)[:b]
+        @test_throws DimensionMismatch("the sides differ") throw(DimensionMismatch("the sides differ"))
+        @test_throws r"^no m.rker" SampleProgram.name_marker(:line)
+    end
+    @testset "a function in a variable and an open work" begin
+        join = SampleProgram.join_marked
+        @test join("a", "b"; mark = "-") == "a-b" && join("a", "b") == "a b"
+        @test SampleProgram.fetch_any_work(@async 5) == 5 && SampleProgram.fetch_any_work(SampleProgram.CountedWork([1, 1])) == 2
+        @test SampleProgram.list_first_numbers(3) == (1, 2, 3)
+        named = NamedTuple{(:width, :name), Tuple{Float64, String}}((1, "a"))
+        @test named.width === 1.0 && named.name == "a"
+    end
     @testset "the lines of a file" begin
         @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]
     end

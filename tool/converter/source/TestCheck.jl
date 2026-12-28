@@ -172,33 +172,89 @@ function write_check_error!(c::Conversion, x; problem::String = "this check fail
 end
 
 """
-`@test_throws Type code` runs the code in a `try`, and asks the exception for its type. `@test_throws "words" code` asks whether the text of
-the exception has these words.
+`@test_throws Type code` runs the code in a `try`, and asks the exception for its type. `@test_throws Type(values...) code` also compares each
+field of the exception, as Julia does. `@test_throws "words" code` asks whether the text of the exception has these words, and a regular
+expression in the place of the words asks for a match.
 """
 function write_throw_check!(c::Conversion, x::Expr)
-    has_words = length(x.args) == 3 && x.args[2] isa String
-    if length(x.args) != 3 || !has_words && !is_type_name(c, x.args[2])
-        add_reason!(c, :other_form, "a check of an exception with something else than its type or a text")
+    has_words = length(x.args) == 3 && (x.args[2] isa String || is_pattern(x.args[2]))
+    made_type = length(x.args) == 3 ? find_exception_type(c, x.args[2]) : nothing
+    if length(x.args) != 3 || !has_words && made_type === nothing && !is_type_name(c, x.args[2])
+        add_reason!(c, :other_form, "a check of an exception with something else than its type, its value or a text")
         foreach(part -> write_hidden!(c, part), x.args[2:end])
         return nothing
     end
     is_right, exception = make_temporary!(c), make_variable!(c)
-    # Giulia refuses a call without a method before the run, so the value gets an open type.
-    is_open = :open_call in c.forms && has_support(c, "open_value") && has_meaning(c, x.args[2], MethodError)
-    code = is_open ? open_index_targets(c, x.args[3]) : x.args[3]
+    # Giulia refuses a call without a method before the run, so the values get an open type.
+    is_index_write = get_head(x.args[3]) === :(=) && get_head(x.args[3].args[1]) === :ref
+    is_open = !has_words && has_support(c, "open_value") && any(type -> has_meaning(c, x.args[2], type), is_index_write ? (MethodError, TypeError, Exception) : (MethodError, TypeError))
+    # A call that lacks a keyword gets its keywords from an open value then, in the form that the answer of Giulia asks for.
+    lacks_keyword = !has_words && :counted_call in c.forms && has_support(c, "open_value") && has_meaning(c, x.args[2], UndefKeywordError)
+    code = is_open ? open_call_values(c, x.args[3]) : lacks_keyword ? open_call_keywords(x.args[3]) : x.args[3]
     write_line!(c, string(is_right, " = false"))
     write_line!(c, "try")
     write_in_scope!(() -> write_block!(c, code, nothing), c, :block, code)
     write_line!(c, string("catch ", c.locals[exception]))
     c.depth += 1
-    test = !has_words ? Expr(:call, GlobalRef(Core, :isa), exception, x.args[2]) :
-        Expr(:call, GlobalRef(Base, :occursin), x.args[2], Expr(:call, GlobalRef(Base, :sprint), GlobalRef(Base, :showerror), exception))
+    if has_words
+        test = Expr(:call, GlobalRef(Base, :occursin), x.args[2], Expr(:call, GlobalRef(Base, :sprint), GlobalRef(Base, :showerror), exception))
+    elseif made_type === nothing
+        test = Expr(:call, GlobalRef(Core, :isa), exception, x.args[2])
+    else
+        expected = make_variable!(c)
+        write_line!(c, string(c.locals[expected], " = ", write_value!(c, x.args[2])))
+        read_field(value, name) = Expr(:., value, QuoteNode(name))
+        test = foldl((left, name) -> Expr(:&&, left, Expr(:call, GlobalRef(Base, :isequal), read_field(expected, name), read_field(exception, name))),
+            fieldnames(made_type); init = Expr(:call, GlobalRef(Core, :isa), exception, made_type))
+    end
     write_line!(c, string(is_right, " = ", write_value!(c, test)))
     c.depth -= 1
     write_line!(c, "end")
     write_line!(c, string("if !", is_right))
     write_check_error!(c, x.args[3])
     return nothing
+end
+
+"Whether the code is a regular expression, such as `r\"^no m.rker\"`."
+is_pattern(x) = get_head(x) === :call && x.args[1] isa LibraryMacro && x.args[1].name === Symbol("@r_str")
+
+"The type of the exception that the code `Type(values...)` makes, or `nothing` for other code."
+function find_exception_type(c::Conversion, x)
+    meaning = get_head(x) === :call ? find_global(c, x.args[1]) : nothing
+    type = meaning === nothing ? nothing : meaning.value
+    return type isa DataType && isconcretetype(type) && type <: Exception ? type : nothing
+end
+
+"The call `f(value; open_value((size = 2,))...)` for `f(value; size = 2)`, so only the run knows the names of its keywords. Another code stays as it is."
+function open_call_keywords(x)
+    get_head(x) === :call || return x
+    keywords = Any[]
+    for argument in x.args[2:end]
+        head = get_head(argument)
+        head === :kw && push!(keywords, argument)
+        head === :parameters && append!(keywords, argument.args)
+    end
+    all(keyword -> get_head(keyword) === :kw, keywords) || return x
+    values = filter(argument -> !(get_head(argument) in (:kw, :parameters)), x.args[2:end])
+    named = Expr(:tuple, Expr(:parameters, keywords...))
+    return Expr(:call, x.args[1], Expr(:parameters, Expr(:..., Expr(:support, "open_value", named))), values...)
+end
+
+"""
+The code of a check that a call throws a `MethodError` or a `TypeError`, with an open type for each value of the call and for each value that an
+index reads or writes. The name of a function or of a type stays as it is.
+"""
+function open_call_values(c::Conversion, x)
+    opened = open_index_targets(c, x)
+    get_head(opened) === :call || return opened
+    function open_part(part)
+        head = get_head(part)
+        head === :parameters && return Expr(:parameters, map(open_part, part.args)...)
+        head === :kw && return Expr(:kw, part.args[1], open_part(part.args[2]))
+        meaning = find_global(c, part)
+        return head in (:..., :support) || names_type(c, part) || meaning !== nothing && meaning.value isa Function ? part : Expr(:support, "open_value", part)
+    end
+    return Expr(:call, opened.args[1], map(open_part, opened.args[2:end])...)
 end
 
 "The code with an open type for each value that an index reads or writes. A list with its type, as `String[]`, is no index."

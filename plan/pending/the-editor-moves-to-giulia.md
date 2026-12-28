@@ -2771,25 +2771,62 @@ The goal is that all 656 test sets of the list pass. Each count is with Giulia 0
 | first | 516 | the merge with the forms of this branch |
 | second | 525 | an effect for a test with a task, four settings, a list with items of different types |
 | third | 534 | an effect for a test with a timer, an own list type for a declared `Vector{T}` |
+| fourth | 549 | the open values in a check of an exception, `ImmutableCell` with its constructors inside, and the forms for single causes |
+| fifth | 551 | `MutableCell` with its constructors inside, and the exact result type of a constructor |
+| sixth | 557 | exact loops over `ImmutableTable` and `ImmutableSet`, and four library methods for sets, dictionaries and letters |
+| seventh | 558 | the equality of two dictionaries |
 
-**The 122 test sets that are left, by cause.** A test set counts for its first cause.
+**The 98 test sets that are left after the seventh run, by cause.** A test set counts for its first cause. The groups A3 and E are done: the
+converter and the rules have a form for each of them.
 
 | Group | Cause | Test sets | Who has it |
 |---|---|---:|---|
-| A1 | a type parameter whose value is a tuple | 11 | the fast build of Giulia |
+| A1 | a type parameter whose value is a tuple | 14 | the fast build of Giulia |
 | A2 | an array of open values with different types | 8 | "Giulia plain tuples" |
-| A3 | a method of `ImmutableCell{V}` in a call that selects in the run | 7 | "Giulia executable" gets the smallest example |
 | A4 | `typeof` of a tuple | 5 | the fast build of Giulia |
-| A5 | a type with an open type parameter, `ACDmNativeOwner` | 1 | open |
 | B | the log: `with_logger`, `TestLogger`, `@test_logs` | 15 | the user decides about the log |
-| C | the library: `backtrace` 3, `//` 2, `MIME` 2, and one each for `Symbol('a')`, `show_default`, `redirect_stderr`, `==` of two commands, and the field `sticky` of a task | 12 | the list for the user |
+| C | the library: `backtrace` 4, `//` 2, `MIME` 2, and one each for `Symbol('a')`, `show_default`, `redirect_stderr`, `seekstart` of an `IOBuffer`, `==` of two commands, `setindex!` of an own list, and the field `sticky` of a task | 15 | the list for the user |
 | D | a check of something that a program of Giulia does not have | 30 | the user decides, see the table below |
-| E | a check that a call without a method throws in the run | 8 | the converter |
-| F | single causes | 25 | the converter |
+| G | a rule of Giulia that differs from Julia, see the list below | 11 | the list for the user |
+
+**Group G, one test set for each line, and two for the first one:**
+
+- A constant with a computed value gets a new value at each use, so `===` of two uses is `false`. In Julia, the table of the gestures is built once.
+- `setindex!(list, 5, 2)` as a value. Giulia has only `list[2] = 5`.
+- A constructor `CsList([1, 2])` whose type parameter no argument gives.
+- An own `convert` in `push!(leaves, referenced)`. A newer Giulia has it, by decision 264.
+- The text of the type `Union{}` is `Never`.
+- The name of the type of `Ref{Any}(value)` is not `RefValue`.
+- The fields of a type without its parameters, `ACDmNativeOwner`.
+- `DmBounded("text")` with `A<:Real` throws another exception than a `TypeError`.
+- A closure with a call that no method takes, outside of a check of an exception.
+- A list of tuples whose first values have different types.
+
+One more rule differs, and the replacement of `ImmutableTable` avoids it: for one `Pair`, Julia takes the method with `pairs::Pair...` and not the one
+with `pairs`, and Giulia takes none of them.
 
 **The message of A3**, exactly: "a method of ImmutableCell{V} in a call that selects its method in the run is not in the language yet: a later part
 of step 4 of plan/pending/a-call-selects-its-method-when-the-program-runs.md gives it". 4 test sets have it with `{V}`, 2 with `{A}` and 1 with
-`{Tuple{A}}`. The call is `make_typed_cell(K, typeof(v), v)` in `kernel/document/DocumentCopy.gl`, where the type parameter `K` is an open type.
+`{Tuple{A}}`. The cause: Giulia does not select between the default constructor of a struct and an own method of it with the same count of values,
+when only the run knows the type parameter. "Giulia executable" says that this is a missing part and no fault: step 4 of the plan in the message
+says "A call that both a method and the default constructor can take stays a stop." The smallest example:
+
+```julia
+struct Box{T}
+    value::T
+end
+function Box{T}(::Computation) where {T}
+    throw(ArgumentError("a box takes no computation"))
+end
+function make_box(::Type{V}, value) where {V}
+    return Box{V}(value)            # stops, and without the method above it works
+end
+```
+
+**The rules avoid it with a replacement of the struct `ImmutableCell`.** The struct gets its two constructors inside, `ImmutableCell{T}(value)` and
+`ImmutableCell(value::T)`, so it has no default constructor, and the run selects between its methods. A small program with 13 checks has the
+results of Julia, also for the conversion of a number and for a `Computation`. The replacement is temporary, and the one of `make_similar_cell`
+for a fixed cell is gone.
 
 **The test sets of group D (the user decides).** Until then, each of them counts as not passed.
 
@@ -2828,6 +2865,11 @@ of step 4 of plan/pending/a-call-selects-its-method-when-the-program-runs.md giv
 
 So 15 test sets have no meaning as a whole. 13 have some checks with no meaning, and 2 wait for a count of memory, as 11 test sets of the platform
 do. My proposal is the same as for the platform: the 15 are out of the goal, and the 13 run without these checks.
+
+**The exact result type of a constructor.** A method that calls itself needs a written result type in Giulia. The converter wrote
+`ImmutableList` for the constructor `ImmutableList(items::AbstractVector{T})`, so each use of the list had an open type. Now a constructor whose
+code ends with `ImmutableList{T}(…)` or `new{T}(…)` has the type `ImmutableList{T}`. This also makes the program faster, because the loops and the
+reads have exact types.
 
 **Group E: a value of an open type is enough.** In Julia, `@test_throws MethodError push!(table, 1 => 2)` throws in the run. Giulia refuses the call
 before the run, because it knows the type of `table`. I tried the same checks with `open_value(table)` in a small program: `push!`, `delete!`,

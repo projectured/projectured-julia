@@ -2460,3 +2460,22 @@ Base.wait(work::CountedWork) = (push!(work.waits, 1); nothing)
 
 "The work can be a task, a process or a work of the program."
 finish_any_work(work) = (wait(work); true)
+Base.fetch(work::CountedWork) = length(work.waits)
+
+"The value of a task or of a work of the program."
+fetch_any_work(work) = fetch(work)
+
+"Two words with a mark between them."
+join_marked(first, second; mark = " ") = string(first, mark, second)
+
+"A row that takes no write, and that counts only the numbers of a row."
+struct FixedRow
+    numbers::Vector{Int}
+end
+count_row(row::FixedRow; start::Int = 0) = start + length(row.numbers)
+
+"The numbers from 1 to `count` as a tuple."
+list_first_numbers(count) = Tuple(1:count)
+
+"The sum of two numbers. The call must give the first one."
+add_named(; first, second = 1) = first + second

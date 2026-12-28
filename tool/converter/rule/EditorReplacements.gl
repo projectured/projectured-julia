@@ -87,7 +87,7 @@ function (scoped::_FaultScopedComputation)()
 end
 
 # replaces ProjecturedKernel.DocumentModule.get_stored_value(value) hash 31c78770402dc171
-# TEMPORARY until Giulia has a `map` whose result has a type that only the run knows. A list or a tuple with names that holds a referenced document stops the run. Each other value has the result of Julia.
+# TEMPORARY until Giulia has a `map` whose result has a type that only the run knows. A tuple with names that holds a referenced document stops the run. Each other value has the result of Julia.
 function get_stored_value(value)::Any
     plain = get_document(value)
     holds_reference = false
@@ -103,6 +103,13 @@ function get_stored_value(value)::Any
                 holds_reference = true
             end
         end
+        if holds_reference
+            parts = Any[]
+            for index in 1:length(plain)
+                push!(parts, get_document(plain[index]))
+            end
+            return narrow_list(parts)
+        end
     elseif plain isa NamedTuple
         for part in plain
             if get_document(part) !== part
@@ -111,7 +118,7 @@ function get_stored_value(value)::Any
         end
     end
     if holds_reference
-        error("get_stored_value: a list or a tuple with names that holds a referenced document has no form in Giulia yet")
+        error("get_stored_value: a tuple with names that holds a referenced document has no form in Giulia yet")
     end
     return plain
 end
@@ -409,11 +416,13 @@ function _print_walkthrough(io::IO, layer::String, number::Int, line::String, va
         return nothing
     end
     println(io, "julia> ", line)
-    if value isa Vector{Any}
-        println(io, length(value), "-element Vector{Any}:")
+    if value isa Vector && length(value) > 0
+        println(io, length(value), "-element ", typeof(value), ":")
         for item in value
             println(io, " ", repr(item))
         end
+    elseif value isa Function
+        println(io, first(split(line, "(")), " (generic function with 1 method)")
     elseif value !== nothing
         println(io, repr(value))
     end
@@ -1006,15 +1015,78 @@ function find_arranged_entry(context)
     return something(_find_entry_at(entries, relative, Reference), _find_pattern_entry(entries, relative), Some(nothing))
 end
 
-# replaces ProjecturedKernel.CellModule.make_similar_cell(c::ImmutableCell{T}, v) hash 8595c24fafc9c160
-# TEMPORARY until Giulia selects between the constructor of a struct and a method such as `ImmutableCell{T}(::Computation)` when only the run knows `T`. A value of another type than the one of the cell stops the run, and Julia changes it into that type.
-function make_similar_cell(c::ImmutableCell{T}, v) where {T}
-    if T === Any
-        return ImmutableCell{Any}(v)
-    elseif T === typeof(v)
-        return ImmutableCell(v)
+# replaces ProjecturedKernel.CellModule.ImmutableCell hash c1c67d0712b972bc
+# TEMPORARY until Giulia selects between the default constructor of a struct and a method such as `ImmutableCell{T}(::Computation)` when only the run knows `T`. A struct with constructors inside has no default constructor.
+struct ImmutableCell{T} <: AbstractCell{T}
+    value::T
+
+    function ImmutableCell{T}(value)::ImmutableCell{T} where {T}
+        return new{T}(value)
     end
-    error("make_similar_cell: a value of another type than the one of a fixed cell has no form in Giulia yet")
+
+    function ImmutableCell(value::T)::ImmutableCell{T} where {T}
+        return new{T}(value)
+    end
+end
+
+# replaces ProjecturedKernel.CellModule.MutableCell hash b9bbee4a30118021
+# TEMPORARY, for the reason of `ImmutableCell`.
+mutable struct MutableCell{T} <: AbstractCell{T}
+    value::T
+
+    function MutableCell{T}(value)::MutableCell{T} where {T}
+        return new{T}(value)
+    end
+
+    function MutableCell(value::T)::MutableCell{T} where {T}
+        return new{T}(value)
+    end
+end
+
+# replaces ProjecturedKernel.ImmutableModule.ImmutableTable hash bbb63f41c68f6063
+# TEMPORARY. For one `Pair`, Julia takes the method with `pairs::Pair...` and not the one with `pairs`, and Giulia takes none of them. So one `Pair` has methods of its own.
+struct ImmutableTable{K, V} <: AbstractDict{K,V}
+    entries::Dict{K,V}
+
+    function ImmutableTable{K,V}(entries::AbstractDict)::ImmutableTable{K,V} where {K, V}
+        return new{K,V}(Dict{K,V}(entries))
+    end
+
+    function ImmutableTable{K,V}(pair::Pair)::ImmutableTable{K,V} where {K, V}
+        entries = Dict{K,V}()
+        entries[first(pair)] = last(pair)
+        return new{K,V}(entries)
+    end
+
+    function ImmutableTable(pair::Pair{K,V})::ImmutableTable{K,V} where {K, V}
+        entries = Dict{K,V}()
+        entries[first(pair)] = last(pair)
+        return new{K,V}(entries)
+    end
+end
+
+# replaces Base.iterate(table::ImmutableTable) hash 26a58dbfa380e89f
+# The state of a loop over a dictionary has two numbers in Giulia, and one in Julia. With the types of the entries, a loop has exact types.
+function Base.iterate(table::ImmutableTable{K,V})::Union{Nothing,Tuple{Pair{K,V},Tuple{Int,Int}}} where {K, V}
+    return iterate(table.entries)
+end
+
+# replaces Base.iterate(table::ImmutableTable, state) hash 2866591dc4bb7c73
+# As for the first loop over an `ImmutableTable`.
+function Base.iterate(table::ImmutableTable{K,V}, state)::Union{Nothing,Tuple{Pair{K,V},Tuple{Int,Int}}} where {K, V}
+    return iterate(table.entries, state)
+end
+
+# replaces Base.iterate(set::ImmutableSet) hash aa88d4c45db3814b
+# As for the first loop over an `ImmutableTable`.
+function Base.iterate(set::ImmutableSet{T})::Union{Nothing,Tuple{T,Tuple{Int,Int}}} where {T}
+    return iterate(set.items)
+end
+
+# replaces Base.iterate(set::ImmutableSet, state) hash ba796e85d6da5030
+# As for the first loop over an `ImmutableTable`.
+function Base.iterate(set::ImmutableSet{T}, state)::Union{Nothing,Tuple{T,Tuple{Int,Int}}} where {T}
+    return iterate(set.items, state)
 end
 
 # adds ProjecturedPlatform.ArrangementModule.get_nonmissing_type(type)
@@ -1111,4 +1183,55 @@ function compute_value_counts(column::AbstractVector; limit::Int = _VALUE_LIST_L
         end
     end
     return counted
+end
+
+# replaces Base.push!(x::ReferencedDocument, values...) hash da42d10cdcf13f42
+# TEMPORARY until Giulia has a call of `push!` with a list whose count only the run knows.
+function Base.push!(x::ReferencedDocument, values...)::ReferencedDocument
+    document = get_document(x)
+    for value in values
+        push!(document, get_document(value))
+    end
+    return x
+end
+
+# replaces ProjecturedKernel.ReferenceModule._sample_pattern_values(pattern::Vector{PatStep}, names, numbers) hash 37b003e19c33698e
+# TEMPORARY until Giulia has `Iterators.product`. It makes all the dictionaries at once, in the order of Julia.
+function _sample_pattern_values(pattern::Vector{PatStep}, names, numbers)
+    domains = Dict{Symbol,Vector{Any}}()
+    elements = Any[]
+    for number in collect(Any, numbers)
+        if number >= 1
+            push!(elements, number)
+        end
+    end
+    for step in pattern
+        if step isa PatStepField
+            _add_binder_domain!(domains, step.namepat, names)
+        elseif step isa PatStepIndex
+            _add_binder_domain!(domains, step.idxpat, elements)
+        elseif step isa PatStepPosition
+            _add_binder_domain!(domains, step.idxpat, numbers)
+        elseif step isa PatStepRange
+            if step.numbering === :element
+                _add_binder_domain!(domains, step.startpat, elements)
+            else
+                _add_binder_domain!(domains, step.startpat, numbers)
+            end
+            _add_binder_domain!(domains, step.stoppat, numbers)
+        end
+    end
+    samples = Dict{Symbol,Any}[Dict{Symbol,Any}()]
+    for (binder, values) in domains
+        longer = Dict{Symbol,Any}[]
+        for value in values
+            for sample in samples
+                made = copy(sample)
+                made[binder] = value
+                push!(longer, made)
+            end
+        end
+        samples = longer
+    end
+    return samples
 end
