@@ -2761,6 +2761,12 @@ programs with the text of the converter against Julia.
 - Still necessary: `OpenContextMenuOperation(layers, source, point)`, `map_operation_position(::OpenTooltipOperation, move)`, `_with_path_cells` and
   `_find_target_place`.
 
+**A list whose rows have different types.** Giulia takes the type of the first row for a list without a written type. So three constants with
+the cases of a test (`_CONTRAST_RULES`, `_URL_CASES`, `_OPP_REPL_GROUP_CASES`) left the platform program in the fifth and the sixth run. The
+converter reads the literals in the rows and writes the type that Julia gives the elements, such as `Tuple{String,Any}[…]`. Rows with names
+whose parts have different types get the type `NamedTuple`, because Giulia has no text for a type with only the names. A list of pairs or
+tuples counts `==(true)` and `contains("a")` as a function now, as it did with `() -> 1`: the test `test_roster_program` needs this.
+
 ### Four small forms on the branch `converter-small-forms`
 
 Each form has a sample in the tests of the converter, and Giulia 046972585 ran each sample. The count is the methods whose first message the
