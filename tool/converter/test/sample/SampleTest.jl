@@ -659,6 +659,11 @@ function test_forms()
         @test SampleProgram.get_field_kind(nothing, :count) === Any && SampleProgram.has_content_field(SampleProgram.WorkState, :count) && !SampleProgram.has_content_field(SampleProgram.WorkState, :size)
         @test SampleProgram.list_mixed_literals() == (["cut it", nothing, "sort"], Any[1, "a"], [:a, nothing])
         @test SampleProgram.list_mixed_literals()[1] isa Vector{Union{Nothing, String}} && SampleProgram.list_mixed_literals()[2] isa Vector{Any}
+        @test SampleProgram.MIXED_ROWS[2] == ("far" => (nothing, "b")) && SampleProgram.MIXED_ROWS[1].second[1] == "a"
+        @test SampleProgram.list_mixed_rows()[1][1] == (:run, "D", nothing) && SampleProgram.list_mixed_rows()[1][2][3] == 1.5
+        @test length(SampleProgram.list_mixed_rows()[2][1][1]) == 3 && SampleProgram.list_mixed_rows()[2][2] == ((:d,), 2.5)
+        @test SampleProgram.list_mixed_rows()[3][1].second === 1.0 && SampleProgram.list_mixed_rows()[3][2] == ("far" => 2.5)
+        @test [(row.name, length(row.rows)) for row in SampleProgram.NAMED_LITERAL_ROWS] == [(:run, 2), (:stop, 1)] && SampleProgram.NAMED_LITERAL_ROWS[2].rows[1] == ("D", 1.5)
     end
     @testset "a union with a type that Giulia does not have" begin
         @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1

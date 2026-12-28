@@ -384,6 +384,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         asked(name, question) = convert_definition(SAMPLE.names, get_sample(name).definition, Set([make_present_form("Type", question)])).text
         @test occursin("fieldnames((T::Type))", asked(:list_content_fields, "fieldnames")) && occursin("fieldtype((T::Type), name)", asked(:get_field_kind, "fieldtype")) && occursin("hasfield((T::Type), name)", asked(:has_content_field, "hasfield"))
         @test occursin("return (Union{Nothing,String}[\"cut it\", nothing, \"sort\"], Any[1, \"a\"], Union{Nothing,Symbol}[:a, nothing])", get_sample(:list_mixed_literals).text)
+        @test occursin("Tuple{Symbol,String,Any}[(:run, \"D\", nothing), (:stop, \"D\", 1.5)], Tuple{Tuple{Symbol,Vararg{Symbol}},Float64}[((:a, :b, :c), 1.5), ((:d,), 2.5)]", get_sample(:list_mixed_rows).text)
+        @test occursin("NamedTuple[(name = :run, rows = Tuple{String,Any}[(\"D\", nothing), (\"E\", \"x\")]), (name = :stop, rows = [(\"D\", 1.5)])]", get_sample(:NAMED_LITERAL_ROWS).text)
         # A list of places is an index as each other one. The library and the support files have the methods for it.
         @test occursin("return names[places]\n", get_sample(:take_names).text) && occursin("    changed[places] = map(change, names[places])\n", get_sample(:change_names).text)
         @test occursin("function Base.setindex!(items::Vector{T}, values::V, places::P)", get_support_text(SMALL_LIBRARY))

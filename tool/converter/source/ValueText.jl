@@ -565,14 +565,32 @@ end
 
 """
 The type that Julia gives the elements of a list of literals with more than one type, such as `Union{Nothing,String}` for
-`["a", nothing]`. The result is `nothing` for each other list, and for a list whose literals become one kind of numbers.
+`["a", nothing]`, and `Tuple{String,Any}` for `[("a", nothing), ("b", "c")]`. The result is `nothing` for each other list, and for a list
+whose literals become one kind of numbers.
 """
 function find_literal_type(c::Conversion, items)
-    is_nothing(item) = item === nothing || has_meaning(c, item, nothing)
-    all(item -> item isa Union{Number, String, Char} || item isa QuoteNode && item.value isa Symbol || is_nothing(item), items) || return nothing
-    values = Any[is_nothing(item) ? nothing : item isa QuoteNode ? item.value : item for item in items]
+    found = [read_literal(c, item) for item in items]
+    (isempty(items) || any(isnothing, found)) && return nothing
+    values = map(something, found)
     type = eltype([values...])
-    return isempty(items) || isconcretetype(type) ? nothing : type
+    any(value -> value isa Union{Tuple, NamedTuple, Pair, Vector}, values) || return isconcretetype(type) ? nothing : type
+    type <: NamedTuple && !isa(type, DataType) && (type = NamedTuple)        # Giulia has no type with only the names of the parts
+    return allequal(map(typeof, values)) || !has_type_text(c, type) ? nothing : type
+end
+
+"The value of a literal, also of a tuple, a pair or a list of literals, inside of a `Some`. The result is `nothing` for other code."
+function read_literal(c::Conversion, x)
+    x isa Union{Number, String, Char} && return Some(x)
+    x isa QuoteNode && return x.value isa Symbol ? Some(x.value) : nothing
+    (x === nothing || has_meaning(c, x, nothing)) && return Some(nothing)
+    parts = is_pair(x) ? x.args[2:3] : get_head(x) in (:tuple, :vect) ? x.args : return nothing
+    names = Symbol[part.args[1] for part in parts if get_head(part) === :(=)]
+    found = [read_literal(c, get_head(part) === :(=) ? part.args[2] : part) for part in parts]
+    (any(isnothing, found) || !isempty(names) && length(names) != length(parts)) && return nothing
+    values = map(something, found)
+    is_pair(x) && return Some(first(values) => last(values))
+    x.head === :vect && return Some([values...])
+    return Some(isempty(names) ? Tuple(values) : NamedTuple{Tuple(names)}(Tuple(values)))
 end
 
 """

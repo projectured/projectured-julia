@@ -282,6 +282,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | a call of a function that always throws | The same call, and an `error` behind it, because Giulia does not know that the path ends there. |
 | `find_marker(kind) = error("no marker")`, a function that only throws, when the program uses its value, as in `marker = find_marker(kind)` | `function find_marker(kind)::Any`. Another program can add a method that gives a value, so the code that uses the value stays. |
 | `["cut it", nothing]` and `[1, "a"]`, lists of literals with more than one type | `Union{Nothing,String}["cut it", nothing]` and `Any[1, "a"]`, with the type that Julia gives the elements. |
+| `[("a", nothing), ("b", 2.5)]`, a list whose rows are tuples, pairs or lists of literals with different types | `Tuple{String,Any}[("a", nothing), ("b", 2.5)]`, with the type that Julia gives the elements. Giulia takes the type of the first row for the whole list. |
 
 Some forms depend on the types, which only the checker of Giulia knows. The converter first writes the plain form. When
 Giulia refuses it with one of these messages, the converter writes the other form and asks again:

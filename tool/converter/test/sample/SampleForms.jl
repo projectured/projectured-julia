@@ -2173,6 +2173,10 @@ has_content_field(T, name::Symbol) = hasfield(T, name)
 
 "Lists of literals whose types have no common concrete type."
 list_mixed_literals() = (["cut it", nothing, "sort"], [1, "a"], [:a, nothing])
+"Lists whose rows are literals with different types."
+const MIXED_ROWS = ["near" => ("a", nothing), "far" => (nothing, "b")]
+list_mixed_rows() = ([(:run, "D", nothing), (:stop, "D", 1.5)], [((:a, :b, :c), 1.5), ((:d,), 2.5)], ["near" => 1, "far" => 2.5])
+const NAMED_LITERAL_ROWS = [(name = :run, rows = [("D", nothing), ("E", "x")]), (name = :stop, rows = [("D", 1.5)])]
 
 "A search with a test, or with a text or a regular expression. The small library has no regular expression."
 count_matches(items::Vector{String}, test) = count(test, items)
