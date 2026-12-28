@@ -2320,7 +2320,7 @@ methods that it alone keeps from their run. The gestures are those of the trace.
 | `ObjectToSyntax` | `Type` as a key of a table that selects a projection | the converter: a replacement in `ApplicationReplacements.gl`. A form for the complete table is large. |
 | `CellMatrix` with its 17 methods, and `_compute_pivot_chart_data`, `compute_meaning_vectors` | a list with two dimensions, `Matrix` | the library of Giulia. The type is not the problem here: the library has no such list. |
 | `_get_cell_layout_value_type`, `is_domain_placeholder`, `_collect_cell_layout_names`, `_build_help_type_text` | the parts of a `Union` that only the run knows | the language, or a table that the converter computes |
-| five methods of the memory report | the memory of a value (`GenericMemory`) | nobody: Giulia has another memory, so they stay out |
+| four methods of the memory report | the memory of a value (`GenericMemory`) | nobody: Giulia has another memory, so they stay out |
 
 **The causes of the methods without a text.** One method can have more than one cause.
 
