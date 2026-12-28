@@ -271,11 +271,12 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         for (name, message, text) in ((:renew_record, "a call needs a function, typeof gives DataType", "make_from_list(typeof(record), Any[text, size])"),
             (:rebuild_record, "a call needs a function, get_type_without_braces gives Type", "    return make_from_list(temporary_2, temporary_1)\n"),
             (:draw_counted, "`...` behind a `;` needs a tuple with names, more gives Vector{Any}", "draw_text(text; make_named_values(temporary_1)..., make_named_values(more)...)"),
-            (:write_number_file, "there is no write(IOBuffer, Int32); write exists as write(String, String)", "    write_open_value(buffer, Int32(ncodeunits(text)))\n"),
             (:list_letter_places, "`eachindex` needs an array, text gives String", "    for place in list_places(text)\n"))
             program = ConvertedProgram(SAMPLE.names, copy(SAMPLE.definitions), String[], nothing, SAMPLE.replacements)
             @test write_other_form!(program, only(find_indices(name)), message) && occursin(text, get_sample(name, program).text)
         end
+        @test occursin("    write_open_value(buffer, Int32(ncodeunits(text)))\n", get_sample(:write_number_file).text) && occursin("add_counts(write_open_value(output, text), write(output, \"\\n\"))", get_sample(:print_marked_line).text)
+        @test occursin("((count + 2):lastindex(items))", get_sample(:list_other_items).text)      # the list in the index has its own brackets, so `end` there means nothing
         # Only the run knows the type of an argument without a type, so its names go through the support function. The keywords of the method are a tuple with names.
         @test occursin("Sheet(title; color = :red, make_named_values(names)...)", get_sample(:make_red_sheet).text) && occursin("Sheet(title; color = :blue, make_named_values(names)...)", get_sample(:make_blue_sheet).text) && occursin("write_sides(; middle = 0, make_named_values(table)...)", get_sample(:write_other_sides).text)
         @test occursin("    temporary_1 = (; options...)\n    temporary_2 = list_keywords(temporary_1)\n", get_sample(:draw_counted).text) && occursin("draw_text(text; temporary_1..., more...)", get_sample(:draw_counted).text)
