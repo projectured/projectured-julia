@@ -10,6 +10,15 @@ function codeunits(text::AbstractString)::Vector{UInt8}
     return bytes
 end
 
+# `Vector{UInt8}(value)`: the bytes of a text, and else the numbers of a list as bytes.
+function list_bytes(text::AbstractString)::Vector{UInt8}
+    return collect(UInt8, codeunits(text))
+end
+
+function list_bytes(numbers)::Vector{UInt8}
+    return collect(UInt8, numbers)
+end
+
 function sizeof(text::AbstractString)::Int
     return ncodeunits(text)
 end

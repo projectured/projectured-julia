@@ -58,7 +58,6 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :broadcast => ReasonRow("a call with a point, `f.(items)`", "A, step 4"),
     :regular_expression => ReasonRow("a regular expression", "A, step 4"),
     :range => ReasonRow("a range as a value", "A, step 4"),
-    :end_in_index => ReasonRow("`begin` in an index, or `end` in an index that needs lines or a closure", "the converter"),
     :open_list => ReasonRow("a list `[a, b]` of values with an open type", "no plan"),
     :mixed_list => ReasonRow("a list `[a, b]` of values with different types", "no plan"),
     :matrix => ReasonRow("a matrix", "A, step 4"),

@@ -21,7 +21,15 @@ count_checks(x)::Int = !(x isa Expr) ? 0 : is_test_mark(x) && !is_test_set(x) ? 
 function is_test_function(definition::Definition)
     definition.kind === :method || return false
     call = get_signature_call(definition.form.args[1])
-    return get_head(call) === :call && length(call.args) == 1 && call.args[1] isa Symbol && startswith(string(call.args[1]), "test_") && has_checks(definition.form.args[2])
+    return get_head(call) === :call && length(call.args) == 1 && call.args[1] isa Symbol && startswith(string(call.args[1]), "test_") &&
+        (has_checks(definition.form.args[2]) || is_test_call(definition.form.args[2]))
+end
+
+"Whether the code of a function is only a call of another test function with values, as `test_row() = test_part(\"row\")`."
+function is_test_call(x)
+    statements = get_statements(x)
+    length(statements) == 1 && get_head(statements[1]) === :call && length(statements[1].args) >= 2 || return false
+    return statements[1].args[1] isa Symbol && startswith(string(statements[1].args[1]), "test_")
 end
 
 "The title of a test set, and its body. The title is `nothing` when it is no plain text, and the body when the set has options."
@@ -69,7 +77,7 @@ function split_test!(tests::Dict{Thing, TestOrigin}, rules::ProgramRules, defini
     take_test_sets!(found, make_name, rules, name, TestOrigin(name, titles), statements)
     made = Definition[]
     for (made_name, origin, parts) in found
-        any(has_checks, parts) || continue
+        any(part -> has_checks(part) || is_test_call(part), parts) || continue
         tests[(definition.owner, made_name)] = origin
         form = Expr(:function, Expr(:call, made_name), Expr(:block, parts...))
         push!(made, Definition(:method, definition.owner, definition.file, definition.line, form, form, definition.macro_name))
@@ -142,9 +150,21 @@ function write_broken_check!(c::Conversion, x::Expr)
     return nothing
 end
 
+"""
+The code of a check with its options as keywords of the call, as in `@test a ≈ b atol = 0.1`. Julia gives them to the call too. `nothing` stands for
+options without a call.
+"""
+function add_check_options(x::Expr)
+    code, options = x.args[2], x.args[3:end]
+    isempty(options) && return code
+    get_head(code) === :call && all(option -> get_head(option) === :(=), options) || return nothing
+    return Expr(:call, code.args[1], Expr(:parameters, (Expr(:kw, option.args...) for option in options)...), code.args[2:end]...)
+end
+
 function write_check!(c::Conversion, x::Expr)
-    length(x.args) == 2 || add_reason!(c, :other_form, "a check with an option")
-    write_line!(c, string("if !", write_value!(c, x.args[2])))
+    code = add_check_options(x)
+    code === nothing && (add_reason!(c, :other_form, "a check with an option"); code = x.args[2])
+    write_line!(c, string("if !", write_value!(c, code)))
     write_check_error!(c, x.args[2])
     return nothing
 end

@@ -314,6 +314,19 @@ function findfirst(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T
     return nothing
 end
 
+# The places of all items that the test takes, in a value whose type has an own `iterate`.
+function findall(test::F, items::T)::Vector{Int} where {F<:Function, T}
+    places = Int[]
+    place = 0
+    for item in items
+        place = place + 1
+        if test(item)
+            push!(places, place)
+        end
+    end
+    return places
+end
+
 # The same for the last item. The search starts at the end, as in Julia. A dictionary has no last value, so Julia throws an error for it too.
 function findlast(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
     if items isa AbstractDict
@@ -483,6 +496,30 @@ function first(items::ValueIterator{D})::Any where {D}
     throw(ArgumentError("collection must be non-empty"))
 end
 
+# The key of a pair has the place 1, and its value has the place 2.
+function getindex(pair::Pair{K,V}, place::Int)::Any where {K, V}
+    if place == 1
+        return pair.first
+    elseif place == 2
+        return pair.second
+    end
+    throw(BoundsError(pair, place))
+end
+
+# The items at the places where `is_chosen` has `true`.
+function getindex(items::Vector{T}, is_chosen::Vector{Bool})::Vector{T} where {T}
+    if length(items) != length(is_chosen)
+        throw(BoundsError(items, is_chosen))
+    end
+    chosen = T[]
+    for (place, item) in enumerate(items)
+        if is_chosen[place]
+            push!(chosen, item)
+        end
+    end
+    return chosen
+end
+
 # In Julia, `map` ends with the shortest list.
 function map(change::F, items::AbstractVector, others::AbstractVector)::Vector where {F}
     values = Any[]
@@ -498,4 +535,102 @@ function map(change::F, items::AbstractVector, others::AbstractVector, more::Abs
         push!(values, change(items[place], others[place], more[place]))
     end
     return narrow_list(values)
+end
+
+# The items of the first list that the second value does not have, each one time.
+function setdiff(first::Vector{T}, second)::Vector{T} where {T}
+    kept = T[]
+    for item in first
+        if !(item in kept) && !(item in second)
+            push!(kept, item)
+        end
+    end
+    return kept
+end
+
+function setdiff(first::UnitRange{Int}, second)::Vector{Int}
+    kept = Int[]
+    for item in first
+        if !(item in second)
+            push!(kept, item)
+        end
+    end
+    return kept
+end
+
+function setdiff(first::Set{T}, second, third, others...)::Set{T} where {T}
+    kept = setdiff(setdiff(first, second), third)
+    for other in others
+        kept = setdiff(kept, other)
+    end
+    return kept
+end
+
+# The items of the first list that the second value has too, each one time.
+function intersect(first::Vector{T}, second)::Vector{T} where {T}
+    kept = T[]
+    for item in first
+        if item in second && !(item in kept)
+            push!(kept, item)
+        end
+    end
+    return kept
+end
+
+# The type of the set is the one that Julia gives to a list of these parts.
+function Set(parts::Tuple)::Any
+    return Set(narrow_list(Any[parts...]))
+end
+
+function Set(numbers::UnitRange{Int})::Set{Int}
+    return Set(collect(numbers))
+end
+
+# The parts of a tuple with names, without the names.
+function values(options::NamedTuple)::Any
+    parts = Any[]
+    for name in keys(options)
+        push!(parts, getproperty(options, name::Symbol))
+    end
+    return (parts...,)
+end
+
+function sum(numbers::ValueIterator{D})::Any where {D}
+    return sum(collect(numbers))
+end
+
+# The first line of a file.
+function readline(path::AbstractString; keep::Bool = false)::String
+    stream = open(String(path))
+    try
+        return readline(stream; keep = keep)
+    finally
+        close(stream)
+    end
+end
+
+function chmod(path::String, mode::Integer)::String
+    chmod(path, Int(mode))
+    return path
+end
+
+# Whether two lists of numbers are close: the length of the difference against that of the longer list, as in Julia.
+function isapprox(a::Vector{Float64}, b::Vector{Float64}; atol::Float64 = 0.0)::Bool
+    if length(a) != length(b)
+        throw(DimensionMismatch("dimensions must match"))
+    end
+    square_a = 0.0
+    square_b = 0.0
+    square_difference = 0.0
+    for place in 1:length(a)
+        square_a = square_a + a[place] * a[place]
+        square_b = square_b + b[place] * b[place]
+        difference = a[place] - b[place]
+        square_difference = square_difference + difference * difference
+    end
+    limit = atol
+    if atol == 0.0
+        limit = 1.4901161193847656e-8 * sqrt(max(square_a, square_b))
+    end
+    return sqrt(square_difference) <= limit
 end

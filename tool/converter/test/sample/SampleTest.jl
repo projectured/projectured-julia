@@ -663,6 +663,8 @@ function test_forms()
     end
     @testset "a union with a type that Giulia does not have" begin
         @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
+        mixed = SampleProgram.list_mixed_tags(1, SampleProgram.PlainTag("a"))
+        @test length(mixed) == 2 && mixed[1].value == 1 && mixed[2].value == "a" && SampleProgram.list_mixed_tags(1, SampleProgram.PlainTag(2))[2].value == 2
         @test SampleProgram.list_views(1, "a") isa Vector{Any} && SampleProgram.list_views(1, 2) == [1, 2] && SampleProgram.list_views("a", nothing)[1] == "a" && SampleProgram.join_edges(5, [5, 1]) == [0, 5, 5, 1]
         @test SampleProgram.describe_query("near") == "the text near" && !SampleProgram.is_expression("near")
         @test SampleProgram.measure_query("near") == 4 && SampleProgram.measure_query("", 1) == 0 && SampleProgram.name_outcome(:good) == "good"
@@ -747,6 +749,9 @@ function test_forms()
         @test SampleProgram.change_state!(line, 2) == 0 && SampleProgram.change_state!(line, 3) == 2
         @test line.state[] == 5
     end
+    @testset "a check with an option" begin
+        @test 1.0 ≈ 1.05 atol = 0.1
+    end
     @testset "the time of some code" begin
         seconds = @elapsed name = SampleProgram.find_long_name(["near", "far away"], 5)
         @test name == "far away" && 0.0 <= seconds < 60.0
@@ -801,6 +806,7 @@ function test_forms()
         @test SampleProgram.replace_first_path!(names, paths, Any[(:a, [3]), (:b, [1, 2])]) == 3 && names == Any[:b] && paths == [[1, 2]]
         @test SampleProgram.make_width_row([3, 4], true).widths == [3, 4] && SampleProgram.make_width_row([3, 4], false).count == 0
         @test SampleProgram.find_open_places([2, 0]) == Any[(2, 3), nothing]
+        @test SampleProgram.list_grid_places(3) == [(2, 1), (3, 1), (3, 2)]
         @test SampleProgram.count_known_places(["a", "b"], [2.0], Any[nothing, (1.0, 2.0)]) == 1 && SampleProgram.count_known_places(["a"], [2.0], Any[nothing]) == 0
     end
     @testset "a check of an exception" begin
@@ -824,6 +830,22 @@ function test_forms()
         @test SampleProgram.list_first_numbers(3) == (1, 2, 3)
         named = NamedTuple{(:width, :name), Tuple{Float64, String}}((1, "a"))
         @test named.width === 1.0 && named.name == "a"
+    end
+    @testset "a local name of a type, a hidden function, bytes and pairs" begin
+        @test SampleProgram.is_tag_of_value(3) && SampleProgram.sum_side_steps(Box(4), [1, 2]) == 5 + 4
+        @test SampleProgram.list_value_bytes("aé") == UInt8[0x61, 0xc3, 0xa9] && SampleProgram.list_value_bytes([1, 2]) == UInt8[0x01, 0x02]
+        options = SampleProgram.list_tag_options("a", 2)
+        @test length(options) == 2 && options[2].first === :count && options[2].second === 2
+        @test SampleProgram.list_mark_places([4, 5]) == [41, 7, 8, 52, 5, 2]
+        @test SampleProgram.list_other_items([5, 6, 7, 8, 9], 1, 5) == [5, 7, 8, 9] && SampleProgram.list_other_items([5, 6, 7, 8, 9], 1, 0) == [5, 7, 8]
+        @test SampleProgram.double_parts((1, (a = 2, b = "c"))) === (2, (a = 4, b = "c")) && SampleProgram.double_parts((;)) === (;)
+        @test SampleProgram.list_filled_values(Any["a", "bc"], [Box(3), Box(4)]) == (3, [3, 4])
+        @test SampleProgram.find_first_present(item -> item > 1 ? item : nothing, [1, 2, 3]) == 2 && SampleProgram.find_first_present(item -> nothing, [1]) == "none"
+        @test SampleProgram.take_outer_values((1, "a", :b)) === (1, :b) && SampleProgram.take_outer_values([4, 5, 6]) == [4, 6]
+        @test SampleProgram.list_named_results(3) == ["near3", "far6"]
+        calls = Int[]
+        @test SampleProgram.read_both_ends(() -> (push!(calls, 1); [3, 4, 5])) == [3, 5] && calls == [1]
+        @test SampleProgram.count_word("ab", "abcab") == 2 && SampleProgram.count_word("c", "ab") == 0
     end
     @testset "the lines of a file" begin
         @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]
