@@ -224,13 +224,10 @@ end
 get_file_steps(file::ExampleFile) = WorkloadStep[_make_file_open_steps(file.name, file.shown)..., _make_file_edit_steps(file.shown)...,
     WorkloadKey(:t; ctrl = true), WorkloadTyping("a"), WorkloadKey(:escape), WorkloadKey(:w; ctrl = true)]
 
-"The places in the pages of the tools, of the files and of the new tabs that the wide gestures click."
-const PAGE_PLACES = [(400, 500), (60, 75), (700, 300), (120, 110), (300, 160)]
+"The steps that click five places in the page of a tool, of a file or of a new tab."
+get_place_steps() = WorkloadStep[PlaceClick(400, 500), PlaceClick(60, 75), PlaceClick(700, 300), PlaceClick(120, 110), PlaceClick(300, 160)]
 
-"The steps that click each place of `PAGE_PLACES`."
-get_place_steps() = WorkloadStep[PlaceClick(x, y) for (x, y) in PAGE_PLACES]
-
-"The steps that click each place of `PAGE_PLACES`, type a letter and go one line down."
+"The steps that click the places of `get_place_steps`, type a letter and go one line down."
 get_page_steps() = WorkloadStep[get_place_steps()..., WorkloadTyping("x"), WorkloadKey(:down)]
 
 "The steps that click the places of a window with the tab of `file`, change its text, save it and undo the change."
@@ -240,8 +237,14 @@ get_file_page_steps(file::ExampleFile) = WorkloadStep[WorkloadClick(DrawnText(fi
 "The steps that open a new tab with a document of the kind `kind` and click the places of its page."
 get_tab_page_steps(kind::String) = WorkloadStep[WorkloadKey(:t; ctrl = true), WorkloadTyping(kind), WorkloadKey(:return), get_page_steps()...]
 
-"The entries of the tree of the Explorer that the gesture `each entry of the tree` clicks: first the arrow, then the name."
-const TREE_ENTRIES = ["Files", "Open files", "Evaluators", "Dashboards", "Editor", "Settings", "Appearance", "Help"]
+"The steps that click entries in the tree of the Explorer, for each one first its arrow and then its name."
+function get_tree_steps()
+    steps = WorkloadStep[]
+    for text in ["Files", "Open files", "Evaluators", "Dashboards", "Editor", "Settings", "Appearance", "Help"]
+        push!(steps, ArrowClick(text), WorkloadClick(DrawnText(text; pick = :leftmost)))
+    end
+    return steps
+end
 
 "The steps of the gesture `name`. A name that is no other gesture is the text of a tool."
 function get_gesture_steps(name::String)
@@ -255,7 +258,7 @@ function get_gesture_steps(name::String)
     name == "run code" && return WorkloadStep[WorkloadKey(:t; ctrl = true), WorkloadTyping("evaluator"), WorkloadKey(:return), WorkloadTyping("1+1"), WorkloadKey(:return)]
     name == "type in the palette" && return WorkloadStep[WorkloadKey(:p; ctrl = true, shift = true), WorkloadTyping("ab"), WorkloadKey(:escape)]
     name == "close with a key" && return WorkloadStep[WorkloadKey(:w; ctrl = true)]
-    name == "each entry of the tree" && return WorkloadStep[step for text in TREE_ENTRIES for step in (ArrowClick(text), WorkloadClick(DrawnText(text; pick = :leftmost)))]
+    name == "each entry of the tree" && return get_tree_steps()
     startswith(name, "places of ") && return WorkloadStep[get_tool_steps(String(name[11:end]))..., get_page_steps()...]
     startswith(name, "new tab ") && return get_tab_page_steps(String(name[9:end]))
     return get_tool_steps(name)
