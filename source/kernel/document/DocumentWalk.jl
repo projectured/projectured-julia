@@ -3,7 +3,7 @@
 #
 # There is exactly one traversal. It knows how to descend four shapes — a
 # positional collection (`is_element_collection`), a dict, an array, and a struct
-# read by `fieldnames` — how to stop (scalar leaves, `maxdepth`, `maxvisits`), how
+# read by `fieldnames` — how to stop (scalar leaves, types, `maxdepth`, `maxvisits`), how
 # to fold a scalar match up to its enclosing `Document`, and how to keep from
 # looping. The `DocumentWalk` decides which nodes it enters, in what order, and how
 # often a shared node is visited. The caller decides how a match is named: the
@@ -95,23 +95,28 @@ function is_field_entered end
 is_field_entered(node, name) = name !== :mouse_target && name !== :selection && is_field_walked(node, name)
 
 # A node is a walk leaf — nothing to descend into — when it is a scalar Julia
-# value or a node that the walk does not open.
+# value, a type, or a node that the walk does not open. A type is one value: its
+# fields are the tables of Julia, such as its method cache and its supertypes, and
+# no document holds them.
 _is_walk_leaf(walk::DocumentWalk, x) = x === nothing || x isa Number || x isa AbstractString ||
-                                       x isa Symbol || x isa Char || walk.is_opaque(x)
+                                       x isa Symbol || x isa Char || x isa Type || walk.is_opaque(x)
 
-# The string form of a leaf, for a String/Regex query. Struct and collection
+# The string form of a leaf, for a String/Regex query. A type has its name with its
+# parameters, which is the text that a reflected type shows. Struct and collection
 # nodes have none, so they never match one.
 _walk_string(x::AbstractString) = x
 _walk_string(x::Symbol)         = string(x)
 _walk_string(x::Number)         = string(x)
 _walk_string(x::Char)           = string(x)
+_walk_string(x::Type)           = string(x)
 _walk_string(::Any)             = nothing
 
 """
     make_string_predicate(q::Union{AbstractString,Regex}) -> predicate
 
 Turn a `String` (substring) or `Regex` into a walk predicate matching any *leaf*
-node whose string form contains / matches it. Struct and collection nodes have
+node whose string form contains / matches it. A type that a document holds as a
+value matches by its name, such as `Vector{Int64}`. Struct and collection nodes have
 no string form and so never match — pass a predicate to match on type or shape.
 """
 make_string_predicate(q::AbstractString) = x -> (t = _walk_string(x); t !== nothing && occursin(q, t))
@@ -325,7 +330,9 @@ throws on the others; the default counts that as no match. Pass
 the caller. An exception that is not a fault (`is_fault_exception`) never
 reaches `on_error`: it ends the walk.
 
-`obj` need not be a document: the walk descends structs, arrays, and dicts alike.
+`obj` need not be a document: the walk descends structs, arrays, and dicts alike. A
+type is one value: a predicate and the name of the type can match it, and the walk
+reads none of its fields.
 
 Use it to walk a document with a walk of your own, such as `DocumentWalk()`, which answers the matching objects.
 

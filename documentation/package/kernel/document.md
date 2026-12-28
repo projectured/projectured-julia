@@ -248,7 +248,10 @@ control that shows one command does.
 There is exactly one traversal of an object graph
 ([DocumentWalk.jl](../../../source/kernel/document/DocumentWalk.jl)): `walk_document` descends
 positional collections, dicts, arrays, and structs uniformly, stops at scalar
-leaves and at its bounds, and folds a scalar match up to its enclosing `Document`.
+leaves, at types and at its bounds, and folds a scalar match up to its enclosing
+`Document`. A type is one value, because its fields are the tables of Julia and not
+content of a document. A predicate can match a type, and a text matches it by its
+name with its parameters, such as `Vector{Int64}`.
 
 A `DocumentWalk` holds the rules of the route, so a caller that needs another route
 passes another walk:
