@@ -194,6 +194,8 @@ The text of a call with a point, such as `f.(items)` or `a .- b`. A support func
 runs, because only then Giulia knows which values are lists. `f` is an operator such as `-`, or code.
 """
 function write_point_call!(c::Conversion, callee, arguments)
+    with_keywords = write_out_point_keywords(c, callee, arguments)
+    with_keywords === nothing || return write_value!(c, with_keywords)
     is_plain = length(arguments) in 1:2 && !any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
     if !(is_plain && has_support(c, "broadcast_values"))
         return add_form!(c, :broadcast, "f.(items)", arguments...)
@@ -204,6 +206,23 @@ function write_point_call!(c::Conversion, callee, arguments)
     type = length(arguments) == 1 && has_support(c, "broadcast_to_type") ? find_point_type(c, callee) : nothing
     type === nothing || return write_value!(c, Expr(:support, "broadcast_to_type", type, rule, arguments...))
     return write_value!(c, Expr(:support, "broadcast_values", rule, arguments...))
+end
+
+"""
+The code of a call with a point and keywords, such as `isapprox.(items, others; atol = limit)`, with a closure that gives the keywords, or `nothing` for
+another call. The keywords get their values one time and before the arguments, as in Julia.
+"""
+function write_out_point_keywords(c::Conversion, callee, arguments)
+    is_keyword(argument) = get_head(argument) in (:parameters, :kw)
+    keywords = [part for argument in arguments if is_keyword(argument) for part in (argument.head === :parameters ? argument.args : (argument,))]
+    plain = filter(!is_keyword, arguments)
+    isempty(keywords) && return nothing
+    all(keyword -> keyword isa Symbol || get_head(keyword) === :kw, keywords) && (callee isa Union{Symbol, GlobalRef} || get_head(callee) === :.) || return nothing
+    length(plain) in 1:2 && !any(argument -> get_head(argument) === :..., plain) && has_support(c, "broadcast_values") || return nothing
+    rows = [(name = keyword isa Symbol ? keyword : keyword.args[1], value = keyword isa Symbol ? keyword : keyword.args[2], kept = gensym("keyword")) for keyword in keywords]
+    names = [gensym("part") for _ in plain]
+    rule = Expr(:->, Expr(:tuple, names...), Expr(:call, callee, Expr(:parameters, (Expr(:kw, row.name, row.kept) for row in rows)...), names...))
+    return Expr(:let, Expr(:block, (Expr(:(=), row.kept, row.value) for row in rows)...), Expr(:block, Expr(:., rule, Expr(:tuple, plain...))))
 end
 
 "The functions of Julia whose results have one type for each value, with this type."
