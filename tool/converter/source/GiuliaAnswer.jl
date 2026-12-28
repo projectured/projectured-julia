@@ -30,7 +30,7 @@ What Giulia says about a program.
 
 - `version`: the version of Giulia.
 - `verdicts`: an entry for each definition that the converter sent, by its index.
-- `lost`: each error whose definition the converter did not find.
+- `lost`: each error of the last answer of Giulia whose definition the converter did not find.
 - `kept`: the definitions that the program in a store has, by their indices.
 - `stand_ins`: the types that an abstract type stands for in this program.
 - `missing_functions`: the functions of Julia that the table refuses and that Giulia does not have.
@@ -651,11 +651,13 @@ end
 """
 The messages about each definition. The first one says more than that another definition is not there,
 when `is_missing` finds such a message. The reader of Giulia names a line of the text, and its
-checker names the slot of a definition. An error without a definition goes to `lost`.
+checker names the slot of a definition. The errors without a definition become the content of `lost`:
+an error of a round before can go away with another form of a definition.
 """
 function find_errors!(is_missing, lost::Vector{String}, program::ConvertedProgram, indices, places, entries)
     errors = Dict{Int, Vector{String}}()
     slots = nothing
+    empty!(lost)
     for entry in entries
         if haskey(entry, "slot")
             slots === nothing && (slots = make_slot_table(program, indices))

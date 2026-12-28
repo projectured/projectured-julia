@@ -780,7 +780,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         mktempdir() do folder
             program = convert_program(SAMPLE_RULES, LIBRARY, "forms")
             errors = [("find_number(Vector{Any})", "find_number(Vector{Any}) calls itself and has no written result type"), ("double_number(Vector{Any})", "`*` needs two numbers"),
-                      ("count_even(Int)", "`*` needs two numbers")]
+                      ("count_even(Int)", "`*` needs two numbers"), ("iterate(Flatten)", "iterate(Flatten) calls itself through find_number(Vector{Any}), and none of them has a written result type")]
             entries = join((string("{\"slot\": \"", slot, "\", \"line\": 1, \"message\": \"", message, "\"}") for (slot, message) in errors), ", ")
             write(joinpath(folder, "answer-1"), "{\"program\": 1, \"errors\": [$entries]}"); write(joinpath(folder, "answer-2"), "{\"program\": 2, \"errors\": []}")
             command = joinpath(folder, "giulia")
@@ -793,8 +793,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 """)
             chmod(command, 0o755)
             sent = [find_indices(:Envelope, program); find_indices(:find_number, program); find_indices(:get_number, program); find_indices(:double_number, program); find_indices(:count_even, program)]
-            kept, _ = judge_definitions!(GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[]), program, sent, sent, TrialProgram(command, "main"); keeps_refused = false)
+            answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+            kept, _ = judge_definitions!(answer, program, sent, sent, TrialProgram(command, "main"); keeps_refused = false)
             @test kept == sort!(setdiff(sent, find_indices(:count_even, program)))
+            # Only the last answer says which errors have no definition of the program. The error of the library in the first answer went away.
+            @test isempty(answer.lost)
+            lost = ["iterate(Flatten): an old error"]
+            @test isempty(ConverterModule.find_errors!(Returns(false), lost, program, sent, [], [Dict("slot" => "iterate(Zip)", "message" => "a new error")])) && lost == ["iterate(Zip): a new error"]
             # After the first program, a request has the next form of the whole branch, with the text of the start branch behind it.
             @test readlines(joinpath(folder, "requests")) == ["set trial --from 0 --all", "set trial --from 1 --whole --all"]
             @test startswith(read(joinpath(folder, "text"), String), "# group ") && endswith(read(joinpath(folder, "text"), String), "\n\n# group library.gl\n")
