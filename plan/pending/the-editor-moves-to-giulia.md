@@ -2605,6 +2605,13 @@ Three more faults came from the trial and from the fourth run of the platform te
 
 The hash of a definition with a literal command changed with the form for commands, so two replacements of SDL have a new hash.
 
+Two forms are new after the fourth run: a list over two sources with a condition (2 test sets), and a check with an option, `@test a ≈ b rtol = 1e-3`
+(1 test set).
+
+`test_object_to_widget` waits for a repair of the test. The test and the example `ObjectToWidgetProjectionExample.jl` call `is_form_record`, and
+neither of them imports it. Julia does not reach the call, so the test passes there. The repair is one name in two `using` lines, and it changes a
+file of the editor, so the user decides.
+
 The converter still refuses the test sets with `@test_logs`, `@allocated`, `@eval`, a matrix, and a closure with keywords
 that the program gives to another function.
 

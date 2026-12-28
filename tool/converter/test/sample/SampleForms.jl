@@ -2458,3 +2458,6 @@ Base.wait(work::CountedWork) = (push!(work.waits, 1); nothing)
 
 "The work can be a task, a process or a work of the program."
 finish_any_work(work) = (wait(work); true)
+
+"The places of a grid that a rule takes. The first variable of the rule changes fastest."
+list_grid_places(limit) = [(x, y) for y in 1:2, x in 1:limit if x > y]
