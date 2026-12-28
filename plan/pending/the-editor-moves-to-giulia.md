@@ -3082,7 +3082,7 @@ branch 0bcfbc3b6. The count goes by the first reason that the comment of a repla
 shows which replacements can go: the converter wrote its own text for each of the 163 replaced definitions of the platform program, and Giulia bbde8e26e
 got these texts in the place of the replacements.
 
-- 75 definitions have no text without a new form, and 34 texts are refused by the checker of Giulia. Most of them need a type that only the run knows.
+- 70 definitions have no text without a new form, and the checker of Giulia refuses 34 texts. Four structs and one constant did not run in the trial.
 - 54 texts are accepted. 31 of them can go: the same 1,334 platform sets pass, set by set.
 - 23 accepted texts must stay replacements. They call a type that only the run knows and stop there, or the converter leaves out a line of the log, or the text
   has a path of this computer, or the names for the assistant come from the table.
