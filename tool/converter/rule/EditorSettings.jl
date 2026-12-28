@@ -61,8 +61,7 @@ function make_kernel_rules(name::String, modules, entries, find_area; replacemen
         list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture, called_types...}, count_schema_parameters, find_other_counts),
         method_questions = [make_method_questions(); method_questions],
         fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding}, fixed_types...],
-        # Each frame reads the names of its measures.
-        start_constants = [make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES), start_constants...],
+        start_constants,
         macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type],
         # It makes the compiled files of a package.
         build_macros = [Symbol("@compile_ahead")], options...)
@@ -159,7 +158,7 @@ function make_file_type()
 end
 
 "The rules of a program with the kernel and the platform of the editor, with the arguments of `make_kernel_rules`."
-function make_editor_rules(name::String, modules, entries, find_area; start_constants = [], called_types = Type[], options...)
+function make_editor_rules(name::String, modules, entries, find_area; called_types = Type[], options...)
     add_platform_functions()
     styles, naturals, settings, files = ProjecturedPlatform.StyleModule, ProjecturedPlatform.NaturalModule, ProjecturedPlatform.SettingsModule, ProjecturedPlatform.SerializationModule
     return make_kernel_rules(name, modules, entries, find_area;
@@ -172,8 +171,6 @@ function make_editor_rules(name::String, modules, entries, find_area; start_cons
             ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels, Regex],
         method_questions = [MethodQuestion(naturals, :has_syntax_projection_method, naturals.make_syntax_projection, [nothing]),
             MethodQuestion(settings, :has_own_settings_method, settings.apply_settings!, [nothing, nothing], Tuple{Any, settings.SettingsGroup})],
-        # Each search for a font reads these two lists, and one draw of the JSON example searches about 1,000 times.
-        start_constants = [make_start_constant(styles, :_FONT_FACES), make_start_constant(styles, :_FONT_FACE_PATHS), start_constants...],
         # They read the methods of a function or the types of the loaded modules, which Giulia can not do.
         list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
             ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,

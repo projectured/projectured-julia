@@ -6,7 +6,7 @@ function convert_to_length(declared_type, value::AbstractVector)::Any
     if declared_type === Union{CellMatrix,CellTable,CellVector,ListNode} || declared_type === Union{Nothing,CellMatrix,CellTable,CellVector,ListNode}
         return CellVector(value)
     end
-    return _NOT_CONVERTED()
+    return _NOT_CONVERTED
 end
 
 # replaces ProjecturedPlatform.MessageLogModule.install_message_log_capture!(store::MessageLogStore) hash 31530304778f2165
@@ -26,22 +26,22 @@ end
 # replaces ProjecturedPlatform.HelpModule._get_package_version() hash 0abded630d06f3eb
 # Giulia has no packages. The version is the one that Julia gives when the program is written.
 function _get_package_version()::String
-    return PACKAGE_VERSION()
+    return PACKAGE_VERSION
 end
 
 # replaces ProjecturedPlatform.HelpModule._get_language_text() hash d342bbe18505d9bb
 # PROPOSAL: the About page names the Julia of the conversion, because the texts of both programs are then equal. The user decides what it says.
 function _get_language_text()::String
-    return LANGUAGE_TEXT()
+    return LANGUAGE_TEXT
 end
 
 # replaces ProjecturedPlatform.HelpModule.update_help_groups!(list::_HelpList) hash f2a950b53a79d619
 # Giulia has no list of its types. `HelpTable.jl` has the tree of the types that Julia gives, and the types of a program do not change.
 function update_help_groups!(list::Union{DocumentTypeList,ProjectionList})::Any
     if list isa DocumentTypeList
-        _write_help_children!(list, make_help_groups(DOCUMENT_TEXT()))
+        _write_help_children!(list, make_help_groups(DOCUMENT_TEXT))
     else
-        _write_help_children!(list, make_help_groups(PROJECTION_TEXT()))
+        _write_help_children!(list, make_help_groups(PROJECTION_TEXT))
     end
     return list
 end
@@ -777,7 +777,7 @@ function _push_icon_mark!(elements::Vector, badge, mark::WidgetIconMark, corner:
         text_width, text_height = _text_size(badge.measure, font, text)
         height = (text_height + 2)
         width = max(height, (text_width + 4))
-        if (role in _BADGE_ROLES())
+        if (role in _BADGE_ROLES)
             surface = getproperty(badge, Symbol(string(role, "_surface_color")))
         else
             surface = background
@@ -943,10 +943,10 @@ end
 # The library of Giulia has no TOML. TomlTexts gives the same text.
 function save_appearance!(appearance::Appearance, path::AbstractString = get_appearance_file())
     data = Dict{String,Any}()
-    for factor in _APPEARANCE_FACTORS()
+    for factor in _APPEARANCE_FACTORS
         data[String(factor)] = Float64(getproperty(appearance.scale, factor))
     end
-    for field in _APPEARANCE_COLOR_SETTINGS()
+    for field in _APPEARANCE_COLOR_SETTINGS
         data[String(field)] = String(getproperty(appearance.colors, field))
     end
     fine_tunes = Dict{String,Any}()
@@ -1009,7 +1009,7 @@ function load_appearance!(appearance::Appearance, path::AbstractString = get_app
         return appearance
     end
     data = parse_toml_text(read(path, String))
-    for field in _APPEARANCE_FACTORS()
+    for field in _APPEARANCE_FACTORS
         factor = 1.0
         value = get(data, String(field), 1.0)
         if value isa Real

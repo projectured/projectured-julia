@@ -95,11 +95,11 @@ function test_about_page_to_syntax()::Bool
     lines[1] == "ProjecturEd" || error("this check failed: the name")
     startswith(lines[2], "A generic-purpose projectional editor") || error("this check failed: the summary")
     lines[3] == "" || error("this check failed: the empty line")
-    lines[4] == string("Version ", PACKAGE_VERSION()) || error("this check failed: the version")
-    startswith(lines[5], "Julia 1.") && lines[5] == LANGUAGE_TEXT() || error("this check failed: the language")
+    lines[4] == string("Version ", PACKAGE_VERSION) || error("this check failed: the version")
+    startswith(lines[5], "Julia 1.") && lines[5] == LANGUAGE_TEXT || error("this check failed: the language")
     lines[6] == "https://projectured.org" || error("this check failed: the address")
     other = split(_draw_help_text(AboutPageToSyntax(), AboutPage(; name = "Other", summary = "", version = "2.0", homepage = "")), "\n")
-    other == ["Other", "", "Version 2.0", LANGUAGE_TEXT()] || error("this check failed: the page of a host")
+    other == ["Other", "", "Version 2.0", LANGUAGE_TEXT] || error("this check failed: the page of a host")
     get_document_title(AboutPage()) == "About" || error("this check failed: the title")
     return true
 end

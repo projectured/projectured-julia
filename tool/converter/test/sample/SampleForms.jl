@@ -2175,6 +2175,10 @@ has_content_field(T, name::Symbol) = hasfield(T, name)
 
 "Lists of literals whose types have no common concrete type."
 list_mixed_literals() = (["cut it", nothing, "sort"], [1, "a"], [:a, nothing])
+"Lists whose rows are literals with different types."
+list_pair_rows() = ["near" => ("a", nothing), "far" => (nothing, "b")]
+list_mixed_rows() = ([(:run, "D", nothing), (:stop, "D", 1.5)], [((:a, :b, :c), 1.5), ((:d,), 2.5)], ["near" => 1, "far" => 2.5])
+list_literal_rows() = [(name = :run, rows = [("D", nothing), ("E", "x")]), (name = :stop, rows = [("D", 1.5)])]
 
 "A search with a test, or with a text or a regular expression. The small library has no regular expression."
 count_matches(items::Vector{String}, test) = count(test, items)
@@ -2550,3 +2554,4 @@ take_outer_values(values) = values[[1, 3]]
 
 "The results of some functions with names. Each function has a type of its own."
 list_named_results(step::Int) = [string(name, compute()) for (name, compute) in ["near" => () -> step, "far" => () -> 2 * step]]
+find_passed_tests(value) = [name for (name, passes) in ["none" => ==(0), "digit" => <(10), "large" => >=(10)] if passes(value)]

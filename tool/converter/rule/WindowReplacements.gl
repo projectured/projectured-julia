@@ -83,7 +83,7 @@ function convert_to_length(declared_type, value::Union{Inset,Point2D,Real})::Any
     declared_type === LineWidth && return LineWidth(value)
     declared_type === ControlSize && return ControlSize(value)
     declared_type === IconSize && return IconSize(value)
-    return _NOT_CONVERTED()
+    return _NOT_CONVERTED
 end
 
 # adds ProjecturedPlatform.StyleModule.find_program_folder()

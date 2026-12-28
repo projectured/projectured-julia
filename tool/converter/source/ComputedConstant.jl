@@ -1,9 +1,10 @@
-# The constants with a computed value, such as `const BLUE = make_color(0, 0, 255)`. Giulia takes only
-# a written value for a constant. So such a constant becomes a function without arguments, when each
-# call of it gives the value of the constant.
+# The constants with a computed value, such as `const BLUE = make_color(0, 0, 255)`. A program of Giulia computes
+# such a value at its first use, one time in each process, and nothing can change it. So such a constant stays a
+# constant when each computation gives the same value. A constant of `start_constants` becomes a function without
+# arguments, as `StartConstant.jl` says.
 
 """
-Write down the constants that become a function without arguments. The places of the definitions
+Write down the constants whose value the program computes. The places of the definitions
 in `replaced` have a text that a person wrote, and stay as they are.
 """
 function find_computed_constants!(names::ProgramNames, definitions::Vector{Definition}, replaced)
@@ -69,6 +70,21 @@ end
 "The lines of the code of a function, without the numbers that Julia puts into the names of closures and variables."
 get_method_code(action::Function) =
     [replace(string(line), r"#+\d*" => "#") for method in Base.invokelatest(methods, action) for line in Base.uncompressed_ast(method).code]
+
+"Whether the constant `thing` is a function without arguments in Giulia, because the program changes its value or a cell in it."
+is_constant_function(names::ProgramNames, thing::Thing) = thing in names.computed_constants && thing in names.rules.start_constants
+
+"""
+The lines of the constant whose value the function with the text `lines` computes. The value of a constant is one
+expression, so a computation with more than one line stands in a closure. `compute_value` gets the type of the value
+too: without it, Giulia needs the constant for the type of the closure, and the closure for the type of the constant.
+"""
+function make_constant_lines(lines::Vector{String})
+    name, type = match(r"^function (.+)\(\)(.*)$", first(lines))
+    body = lines[2:end-1]
+    length(body) == 1 && startswith(only(body), "    return ") || return [string("const ", name, type, " = compute_value(", isempty(type) ? "Any" : chopprefix(type, "::"), ") do"); body; "end"]
+    return [string("const ", name, type, " = ", replace(chopprefix(only(body), "    return "), "\n    " => "\n"))]
+end
 
 "The code of the value in `const NAME = value`, or `nothing` for another form."
 function find_constant_value(form)

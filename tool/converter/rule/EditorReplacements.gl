@@ -160,16 +160,16 @@ function _convert_losslessly(declared_type, value)::Any
         if declared_type === String || declared_type === Union{Nothing,String}
             return String(value)
         end
-        return _NOT_CONVERTED()
+        return _NOT_CONVERTED
     end
     if value isa Union{Nothing,Symbol,Function} || declared_type <: Union{Nothing,Symbol,AbstractString}
-        return _NOT_CONVERTED()
+        return _NOT_CONVERTED
     end
     if value isa AbstractVector && has_list_conversion(declared_type)
         return make_typed_list(declared_type, value)
     end
     converted = convert_to_length(declared_type, value)
-    if converted !== _NOT_CONVERTED()
+    if converted !== _NOT_CONVERTED
         return converted
     end
     if !(value isa Number)
@@ -178,15 +178,15 @@ function _convert_losslessly(declared_type, value)::Any
     try
         converted = convert_to_number(declared_type, value)
     catch
-        return _NOT_CONVERTED()
+        return _NOT_CONVERTED
     end
-    if converted === _NOT_CONVERTED()
+    if converted === _NOT_CONVERTED
         error(string("_convert_losslessly: a number has no conversion to ", declared_type, " in Giulia yet"))
     end
     if isequal(converted, value)
         return converted
     end
-    return _NOT_CONVERTED()
+    return _NOT_CONVERTED
 end
 
 # adds ProjecturedKernel.DocumentModule.convert_to_number(declared_type, value::Number)
@@ -204,13 +204,13 @@ function convert_to_number(declared_type, value::Number)::Any
         end
         return value == 1
     end
-    return _NOT_CONVERTED()
+    return _NOT_CONVERTED
 end
 
 # adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value)
 # TEMPORARY until Giulia has a `convert` to a type that only the run knows. WindowReplacements.gl has the lengths of a theme.
 function convert_to_length(declared_type, value)::Any
-    return _NOT_CONVERTED()
+    return _NOT_CONVERTED
 end
 
 # replaces ProjecturedKernel.DocumentModule._record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, name, declared_type, value) hash ed4d981c35a5cf9a
@@ -1263,7 +1263,7 @@ end
 # Giulia has the type `Fix2` and no `Fix1`. `contains(text)` and `==(value)` are a `Fix2` in Julia too.
 function _get_comparison(comparison)::Any
     if comparison isa Fix2
-        operator = get(_COMPARISON_OPERATORS(), comparison.f, nothing)
+        operator = get(_COMPARISON_OPERATORS, comparison.f, nothing)
         if !(operator === nothing)
             return (operator, comparison.x)
         end

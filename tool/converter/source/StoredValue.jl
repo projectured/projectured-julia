@@ -1,8 +1,7 @@
-# The constants with the value that Julia computed. A constant of a fixed type becomes a function
-# that computes its value, as `ComputedConstant.jl` says. When Giulia can not run this computation,
-# the function gives the value as written data. The report names each such constant.
+# The constants with the value that Julia computed. The program computes the value of a constant of a fixed
+# type, as `ComputedConstant.jl` says. When Giulia can not run this computation, the constant gets the value as written data. The report names each such constant.
 
-"The form of a constant whose function gives the value that Julia computed."
+"The form of a constant with the value that Julia computed."
 const STORED_VALUE = :stored_value
 
 """
@@ -59,7 +58,7 @@ function find_field_constructor(value, fields)
     return nothing
 end
 
-"The definition `index` with the value that Julia computed, or `nothing` when it is no constant with a function that computes a value of a fixed type."
+"The definition `index` with the value that Julia computed, or `nothing` when it is no constant with a computed value of a fixed type."
 function write_stored_value(program::ConvertedProgram, index::Int)
     names = program.names; converted = program.definitions[index]
     converted.definition.kind === :constant && converted.thing in names.computed_constants && !(:replacement in converted.forms) || return nothing
@@ -81,7 +80,7 @@ const QUESTION_BRANCH = "questions"
 const LARGEST_QUESTION_COUNT = 100
 
 """
-Those of the constants `indices` whose function gives a value when Giulia runs it. The trial branch has the program. When
+Those of the constants `indices` that get a value when Giulia runs their computation. The trial branch has the program. When
 the server has a fault, such as a full memory region, each half of the constants gets a request of its own. A constant that
 has a fault alone gives no value, and `faults` gets the text of this fault.
 """
@@ -101,9 +100,10 @@ end
 
 make_question_name(index::Int) = string("test_constant_value_", index)
 
-"The answer of Giulia to one question for each of the constants `indices`: a run of their functions, or the fault of the server."
+"The answer of Giulia to one question for each of the constants `indices`: a run of their computations, or the fault of the server."
 function ask_constant_questions(program::ConvertedProgram, indices, command::String)
-    question(index) = string("function ", make_question_name(index), "()\n    value = ", get_name(program.names, program.definitions[index].thing), "()\n    return true\nend\n\n")
+    get_text(thing) = string(get_name(program.names, thing), is_constant_function(program.names, thing) ? "()" : "")
+    question(index) = string("function ", make_question_name(index), "()\n    value = ", get_text(program.definitions[index].thing), "\n    return true\nend\n\n")
     ask_command(command, ["delete-branch", QUESTION_BRANCH])
     number = ask_command(command, ["branch", QUESTION_BRANCH, TRIAL_BRANCH])["program"]
     answer = ask_command(command, ["set", QUESTION_BRANCH, "--from", string(number), "--all"]; input = join(question(index) for index in indices))

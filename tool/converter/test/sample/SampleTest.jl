@@ -660,6 +660,11 @@ function test_forms()
         @test SampleProgram.get_field_kind(nothing, :count) === Any && SampleProgram.has_content_field(SampleProgram.WorkState, :count) && !SampleProgram.has_content_field(SampleProgram.WorkState, :size)
         @test SampleProgram.list_mixed_literals() == (["cut it", nothing, "sort"], Any[1, "a"], [:a, nothing])
         @test SampleProgram.list_mixed_literals()[1] isa Vector{Union{Nothing, String}} && SampleProgram.list_mixed_literals()[2] isa Vector{Any}
+        @test SampleProgram.list_pair_rows()[2] == ("far" => (nothing, "b")) && SampleProgram.list_pair_rows()[1].second[1] == "a"
+        @test SampleProgram.list_mixed_rows()[1][1] == (:run, "D", nothing) && SampleProgram.list_mixed_rows()[1][2][3] == 1.5
+        @test length(SampleProgram.list_mixed_rows()[2][1][1]) == 3 && SampleProgram.list_mixed_rows()[2][2] == ((:d,), 2.5)
+        @test SampleProgram.list_mixed_rows()[3][1].second === 1.0 && SampleProgram.list_mixed_rows()[3][2] == ("far" => 2.5)
+        @test [(row.name, length(row.rows)) for row in SampleProgram.list_literal_rows()] == [(:run, 2), (:stop, 1)] && SampleProgram.list_literal_rows()[2].rows[1] == ("D", 1.5)
     end
     @testset "a union with a type that Giulia does not have" begin
         @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
@@ -848,6 +853,7 @@ function test_forms()
         @test SampleProgram.find_first_present(item -> item > 1 ? item : nothing, [1, 2, 3]) == 2 && SampleProgram.find_first_present(item -> nothing, [1]) == "none"
         @test SampleProgram.take_outer_values((1, "a", :b)) === (1, :b) && SampleProgram.take_outer_values([4, 5, 6]) == [4, 6]
         @test SampleProgram.list_named_results(3) == ["near3", "far6"]
+        @test SampleProgram.find_passed_tests(0) == ["none", "digit"] && SampleProgram.find_passed_tests(12) == ["large"]
         calls = Int[]
         @test SampleProgram.read_both_ends(() -> (push!(calls, 1); [3, 4, 5])) == [3, 5] && calls == [1]
         @test SampleProgram.count_word("ab", "abcab") == 2 && SampleProgram.count_word("c", "ab") == 0

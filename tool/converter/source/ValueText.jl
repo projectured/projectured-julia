@@ -180,8 +180,8 @@ function write_global!(c::Conversion, meaning::Meaning)
     end
     is_own || return write_library_value!(c, meaning)
     kind === :global && add_reason!(c, :global_state)
-    # A value of an enumeration is a function in Giulia, and so is a constant with a computed value.
-    if thing in c.names.computed_constants || meaning.value isa Enum && Symbol(meaning.value) === thing[2]
+    # A value of an enumeration is a function in Giulia, and so is a constant of `start_constants`.
+    if is_constant_function(c.names, thing) || meaning.value isa Enum && Symbol(meaning.value) === thing[2]
         add_need!(c, thing, 0)
         return string(get_name(c.names, thing), "()")
     end
@@ -550,9 +550,9 @@ The list `[first, last]`. A variable that a closure can change has an open type 
 list gets the type of its values when the program runs.
 """
 function write_list!(c::Conversion, items)
-    key = find_function_pair_key(items)
+    key = find_function_pair_key(c, items)
     key === nothing || return write_value!(c, Expr(:ref, Expr(:curly, GlobalRef(Core, :Pair), GlobalRef(Core, nameof(key)), GlobalRef(Core, :Function)), items...))
-    type = something(find_literal_type(c, items), find_function_row_type(items), Some(nothing))
+    type = something(find_literal_type(c, items), find_function_row_type(c, items), Some(nothing))
     type === nothing || return string(write_type_value!(c, type), "[", join(write_elements!(c, items), ", "), "]")
     has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
     has_variables = all(item -> item isa Symbol && haskey(c.locals, item), items)
@@ -565,22 +565,40 @@ end
 
 """
 The type that Julia gives the elements of a list of literals with more than one type, such as `Union{Nothing,String}` for
-`["a", nothing]`. The result is `nothing` for each other list, and for a list whose literals become one kind of numbers.
+`["a", nothing]`, and `Tuple{String,Any}` for `[("a", nothing), ("b", "c")]`. The result is `nothing` for each other list, and for a list
+whose literals become one kind of numbers.
 """
 function find_literal_type(c::Conversion, items)
-    is_nothing(item) = item === nothing || has_meaning(c, item, nothing)
-    all(item -> item isa Union{Number, String, Char} || item isa QuoteNode && item.value isa Symbol || is_nothing(item), items) || return nothing
-    values = Any[is_nothing(item) ? nothing : item isa QuoteNode ? item.value : item for item in items]
+    found = [read_literal(c, item) for item in items]
+    (isempty(items) || any(isnothing, found)) && return nothing
+    values = map(something, found)
     type = eltype([values...])
-    return isempty(items) || isconcretetype(type) ? nothing : type
+    any(value -> value isa Union{Tuple, NamedTuple, Pair, Vector}, values) || return isconcretetype(type) ? nothing : type
+    has_only_names(type) && (type = NamedTuple)
+    return allequal(map(typeof, values)) || !has_type_text(c, type) ? nothing : type
+end
+
+"The value of a literal, also of a tuple, a pair or a list of literals, inside of a `Some`. The result is `nothing` for other code."
+function read_literal(c::Conversion, x)
+    x isa Union{Number, String, Char} && return Some(x)
+    x isa QuoteNode && return x.value isa Symbol ? Some(x.value) : nothing
+    (x === nothing || has_meaning(c, x, nothing)) && return Some(nothing)
+    parts = is_pair(x) ? x.args[2:3] : get_head(x) in (:tuple, :vect) ? x.args : return nothing
+    names = Symbol[part.args[1] for part in parts if get_head(part) === :(=)]
+    found = [read_literal(c, get_head(part) === :(=) ? part.args[2] : part) for part in parts]
+    (any(isnothing, found) || !isempty(names) && length(names) != length(parts)) && return nothing
+    values = map(something, found)
+    is_pair(x) && return Some(first(values) => last(values))
+    x.head === :vect && return Some([values...])
+    return Some(isempty(names) ? Tuple(values) : NamedTuple{Tuple(names)}(Tuple(values)))
 end
 
 """
 The type that Julia gives the elements of a list such as `[("near", () -> 1), ("far", () -> 2)]`, here `Tuple{String,Function}`, or `nothing` for
 another list. Each function has a type of its own, and the other parts must have one type in all tuples.
 """
-function find_function_row_type(items)
-    is_function(part) = get_head(part) === :->
+function find_function_row_type(c::Conversion, items)
+    is_function(part) = makes_function(c, part)
     is_part(part) = part isa Union{Number, String, Char} || part isa QuoteNode && part.value isa Symbol || is_function(part)
     is_row(item) = get_head(item) === :tuple && !isempty(item.args) && all(is_part, item.args)
     length(items) > 1 && all(is_row, items) && allequal(length(item.args) for item in items) || return nothing
@@ -602,14 +620,18 @@ function has_mixed_items(items)
 end
 
 """
-The type of the keys of a list such as `["near" => () -> 1, "far" => () -> 2]`, or `nothing` for another list. Each function has a type of
+The type of the keys of a list such as `["near" => () -> 1, "far" => ==(2)]`, or `nothing` for another list. Each function has a type of
 its own, so the pairs of the list have the type `Pair{String,Function}`.
 """
-function find_function_pair_key(items)
-    is_row(item) = is_pair(item) && get_head(item.args[3]) === :-> && (item.args[2] isa String || item.args[2] isa QuoteNode && item.args[2].value isa Symbol)
+function find_function_pair_key(c::Conversion, items)
+    is_row(item) = is_pair(item) && makes_function(c, item.args[3]) && (item.args[2] isa String || item.args[2] isa QuoteNode && item.args[2].value isa Symbol)
     length(items) > 1 && all(is_row, items) && allequal(typeof(item.args[2]) for item in items) || return nothing
     return items[1].args[2] isa String ? String : Symbol
 end
+
+"Whether `x` is a closure, or a comparison with one value such as `==(true)`, whose text is a closure."
+makes_function(c::Conversion, x) = get_head(x) === :-> ||
+    get_head(x) === :call && length(x.args) == 2 && any(compare -> has_meaning(c, x.args[1], compare), COMPARING_FUNCTIONS)
 
 """
 Whether the items of a list are calls that make values of different structs. Such a list has the nearest
@@ -835,14 +857,13 @@ function find_text_place(c::Conversion, callee)
 end
 
 """
-Refuse a change of the place `x`, such as `TABLE`, `TABLE[1]` or `TABLE[1].name`, when `TABLE` is a constant that is a function in
-Giulia. Each use of such a constant makes a new value, so the change has no effect there. A constant that the start
-computes has one value during a run, so its change stays.
+Refuse a change of the place `x`, such as `TABLE`, `TABLE[1]` or `TABLE[1].name`, when `TABLE` is a constant with a computed value.
+Nothing can change such a value in Giulia, and the run ends there. A constant of `start_constants` can change.
 """
 function check_changed_place!(c::Conversion, x)
     meaning = find_global(c, x)
     if meaning !== nothing
-        meaning.thing in c.names.computed_constants && !(meaning.thing in c.names.rules.start_constants) && add_reason!(c, :changed_constant, meaning.thing[2])
+        meaning.thing in c.names.computed_constants && !is_constant_function(c.names, meaning.thing) && add_reason!(c, :changed_constant, meaning.thing[2])
     elseif get_head(x) in (:ref, :.)
         check_changed_place!(c, x.args[1])
     end
