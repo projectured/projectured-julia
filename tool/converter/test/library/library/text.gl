@@ -21,3 +21,19 @@ function sprint₅₇(write_values::Function)::String
     write_values(buffer)
     return String(take!(buffer))
 end
+
+function contains₆₀(text::S, part::T)::Bool where {S<:AbstractString, T}
+    return occursin(part, text)
+end
+
+function expanduser₆₁(path::S)::String where {S<:AbstractString}
+    return String(path)
+end
+
+function isvalid₆₂(::Type{Char}, number::N)::Bool where {N<:Union{Int32,UInt32,UInt8}}
+    return number < 55296
+end
+
+function strerror₆₃(number::N)::String where {N<:Union{Int,Int32}}
+    return string("error ", number)
+end
