@@ -261,7 +261,7 @@ function make_theme_values_field(type::Type{K}, theme) where {K}
 end
 
 # replaces ProjecturedPlatform.SyntaxModule.ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_color = nothing, field_name_font = nothing, field_name_color = nothing, nothing_color = nothing, bool_color = nothing, number_color = nothing, string_color = nothing, symbol_color = nothing, char_color = nothing, include_selection = false, open_delimiter = , close_delimiter = , newlines::Bool = true, filter = nothing) hash 3f2092239c2926a5
-# Giulia has no `Type` as a value that only the run knows, so the list has no row for a type. No document of the application window has a type as its value.
+# Giulia has no `Type` as a value, so the list has a row for each of the three kinds of a type in place of the row `Type`.
 function ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_color = nothing, field_name_font = nothing, field_name_color = nothing,
                         nothing_color = nothing, bool_color = nothing, number_color = nothing, string_color = nothing, symbol_color = nothing,
                         char_color = nothing, include_selection = false, open_delimiter = "", close_delimiter = "", newlines::Bool = true, filter = nothing)
@@ -279,6 +279,9 @@ function ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_c
         (AbstractString => StringToSyntaxLeaf(; theme = theme, value = style(:string_text, nothing, string_color), include_selection = include_selection)),
         (Symbol => SymbolToSyntaxLeaf(; style = style(:symbol_text, nothing, symbol_color), include_selection = include_selection)),
         (Char => CharToSyntaxLeaf(; theme = theme, value = style(:char_text, nothing, char_color), include_selection = include_selection)),
+        (DataType => TypeToSyntaxLeaf(; style = style(:type_name_text, type_name_font, type_name_color), include_selection = include_selection)),
+        (UnionAll => TypeToSyntaxLeaf(; style = style(:type_name_text, type_name_font, type_name_color), include_selection = include_selection)),
+        (Union => TypeToSyntaxLeaf(; style = style(:type_name_text, type_name_font, type_name_color), include_selection = include_selection)),
         (Any => ObjectNodeToSyntaxNode(; theme = theme, type_name = style(:type_name_text, type_name_font, type_name_color),
                                        field_name = style(:field_name_text, field_name_font, field_name_color), include_selection = include_selection,
                                        open_delimiter = open_delimiter, close_delimiter = close_delimiter, newlines = newlines, filter = filter)))
