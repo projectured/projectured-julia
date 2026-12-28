@@ -98,8 +98,8 @@ function write_list_call!(c::Conversion, value, arguments)
     value === eachindex && length(arguments) == 1 && gives_text_places(c) && return write_value!(c, Expr(:support, "list_places", arguments[1]))
     value === eachindex && length(arguments) == 2 && has_support(c, "list_shared_places") && return write_value!(c, Expr(:support, "list_shared_places", arguments...))
     # The `vcat` of Giulia starts with a list.
-    value === vcat && length(arguments) > 1 && arguments[1] isa Union{Number, String, Char} && has_support(c, "join_parts") &&
-        return write_value!(c, Expr(:support, "join_parts", Expr(:ref, :Any, arguments...)))
+    value === vcat && length(arguments) > 1 && arguments[1] isa Union{Number, String, Char} && has_support(c, "join_list_parts") &&
+        return write_value!(c, Expr(:support, "join_list_parts", Expr(:ref, :Any, arguments...)))
     # Two lists at a time, so each step knows its types. Giulia has a `vcat` for up to four lists.
     value === vcat && (length(arguments) > 4 || :joined_pairs in c.forms && length(arguments) > 1) && has_support(c, "join_two_lists") &&
         return write_value!(c, foldl((joined, part) -> Expr(:support, "join_two_lists", joined, part), arguments))

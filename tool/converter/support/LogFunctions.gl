@@ -11,28 +11,33 @@ struct LogRecord
     id::Any
     file::Any
     line::Any
+    kwargs::Any
 end
 
-# The logger of a check. It keeps each line from `min_level` on.
-struct KeptLogger <: AbstractLogger
+# The logger of a check, as the `TestLogger` of the package `Test` of Julia. It keeps each line from `min_level` on.
+struct TestLogger <: AbstractLogger
     logs::Vector{LogRecord}
     min_level::LogLevel
 end
 
-function min_enabled_level(logger::KeptLogger)::LogLevel
+function TestLogger(; min_level::LogLevel = Info)::TestLogger
+    return TestLogger(LogRecord[], min_level)
+end
+
+function min_enabled_level(logger::TestLogger)::LogLevel
     return logger.min_level
 end
 
-function shouldlog(logger::KeptLogger, level, _module, group, id)::Bool
+function shouldlog(logger::TestLogger, level, _module, group, id)::Bool
     return true
 end
 
-function catch_exceptions(logger::KeptLogger)::Bool
+function catch_exceptions(logger::TestLogger)::Bool
     return false
 end
 
-function handle_message(logger::KeptLogger, level, message, _module, group, id, file, line; values...)
-    push!(logger.logs, LogRecord(LogLevel(level), message, _module, group, id, file, line))
+function handle_message(logger::TestLogger, level, message, _module, group, id, file, line; values...)
+    push!(logger.logs, LogRecord(LogLevel(level), message, _module, group, id, file, line, (; values...)))
 end
 
 # The level with the name that a pattern of `@test_logs` has.
@@ -98,7 +103,7 @@ end
 
 # Run `work`, compare the lines of the log in it with `patterns`, and give the value of `work`, as `@test_logs` of Julia.
 function check_logs(work::Function, patterns::Vector{Any}, is_any::Bool, min_level::LogLevel, text::String)::Any
-    logger = KeptLogger(LogRecord[], min_level)
+    logger = TestLogger(; min_level = min_level)
     value = with_logger(work, logger)
     if !fits_log_lines(patterns, logger.logs, is_any)
         lines = String[]

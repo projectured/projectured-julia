@@ -111,10 +111,13 @@ function find_library_type(names::ProgramNames, value)
     plain isa DataType || return nothing
     is_waiting_call = is_waiting_call_type(plain)
     name = is_waiting_call ? string("Fix", plain.parameters[1]) : get(LIBRARY_TYPE_NAMES, plain.name.wrapper) do
-        find_root_module(parentmodule(plain)) in (Base, Core) ? string(nameof(plain)) : ""
+        find_root_module(parentmodule(plain)) in (Base, Core) || is_test_logger(plain) ? string(nameof(plain)) : ""
     end
     return get(names.library.types, name, -1) == length(plain.parameters) - is_waiting_call ? name : nothing
 end
+
+"Whether a type is a logger of the package `Test` of Julia. The converter has one in its support files (`LogFunctions.gl`)."
+is_test_logger(plain::DataType) = plain <: Base.CoreLogging.AbstractLogger && nameof(find_root_module(parentmodule(plain))) === :Test
 
 "Whether a type is `Base.Fix1` or `Base.Fix2`. Julia writes them as `Fix{1}` and `Fix{2}`, and Giulia has a struct for each."
 is_waiting_call_type(plain::DataType) = plain.name.wrapper === Base.Fix && plain.parameters[1] isa Int

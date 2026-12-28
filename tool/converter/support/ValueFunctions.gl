@@ -156,21 +156,21 @@ function raise_or_repeat(left::Char, right::Int)::String
 end
 
 # `one < other` for two tuples: the first two parts that differ decide, and else the shorter tuple is the smaller one.
-function is_before(one::Tuple, other::Tuple)::Bool
+function is_value_before(one::Tuple, other::Tuple)::Bool
     for place in 1:min(length(one), length(other))
         if one[place] != other[place]
-            return is_before(one[place], other[place])
+            return is_value_before(one[place], other[place])
         end
     end
     return length(one) < length(other)
 end
 
-function is_before(one, other)::Bool
+function is_value_before(one, other)::Bool
     return one < other
 end
 
 # The first two bytes that differ decide the order of two texts.
-function is_before(one::String, other::String)::Bool
+function is_value_before(one::String, other::String)::Bool
     for place in 1:min(ncodeunits(one), ncodeunits(other))
         if codeunit(one, place) != codeunit(other, place)
             return codeunit(one, place) < codeunit(other, place)
@@ -179,8 +179,8 @@ function is_before(one::String, other::String)::Bool
     return ncodeunits(one) < ncodeunits(other)
 end
 
-function is_before(one::AbstractString, other::AbstractString)::Bool
-    return is_before(String(one), String(other))
+function is_value_before(one::AbstractString, other::AbstractString)::Bool
+    return is_value_before(String(one), String(other))
 end
 
 # `write(io, value)`, when only the types of the values say whether the value is a character.

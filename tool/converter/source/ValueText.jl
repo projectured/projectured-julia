@@ -363,7 +363,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :... && (add_reason!(c, :splat_in_list); return string(write_value!(c, items[1]), "..."))
     head in (:quote, :inert, :copyast, :$) && return add_form!(c, :code_as_value, ":(a + b)")
     head === :typed_vcat && has_support(c, "append_part!") && !any(item -> get_head(item) in (:row, :...), items) && return write_joined_list!(c, items[1], items[2:end])
-    head === :vcat && has_support(c, "join_parts") && !any(item -> get_head(item) in (:row, :...), items) && return write_value!(c, Expr(:support, "join_parts", Expr(:ref, :Any, items...)))
+    head === :vcat && has_support(c, "join_list_parts") && !any(item -> get_head(item) in (:row, :...), items) && return write_value!(c, Expr(:support, "join_list_parts", Expr(:ref, :Any, items...)))
     head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :matrix, "[1 2]", items...)
     head === :support && return string(items[1], "(", write_arguments!(c, items[2:end]), ")")
     # A test with `<:` makes no value of a type that it names, so a part of the program does not get the methods for a value of the type.
@@ -1677,10 +1677,10 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value === (-) && length(arguments) == 1
         return string("(-", write_operand!(c, arguments[1]), ")")
     elseif value in (<, >) && length(arguments) == 2 && !has_splat && (:tuple_order in c.forms || :open_call in c.forms && any(argument -> get_head(argument) === :tuple, arguments))
-        value === (<) && return write_value!(c, Expr(:support, "is_before", arguments...))
+        value === (<) && return write_value!(c, Expr(:support, "is_value_before", arguments...))
         # `a > b` is `b < a`, and `a` has its value first.
         left = gensym("left")
-        return write_value!(c, Expr(:let, Expr(:(=), left, arguments[1]), Expr(:block, Expr(:support, "is_before", arguments[2], left))))
+        return write_value!(c, Expr(:let, Expr(:(=), left, arguments[1]), Expr(:block, Expr(:support, "is_value_before", arguments[2], left))))
     elseif value === isless && length(arguments) == 2 && all(argument -> get_head(argument) === :tuple, arguments) && takes_values(c, (:Base, :cmp), 2)
         # `isless` of Giulia compares numbers and characters, and its `cmp` compares any two values in the same order.
         return string("(", write_value!(c, Expr(:call, GlobalRef(Base, :cmp), arguments...)), " < 0)")
