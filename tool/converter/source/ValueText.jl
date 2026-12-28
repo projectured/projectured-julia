@@ -1724,7 +1724,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         texts = write_values!(c, [arguments[1]; [part for pair in arguments[2:end] for part in pair.args[2:3]]])
         return string("with(", join([texts[1]; [string(texts[place], " => ", texts[place+1]) for place in 2:2:length(texts)]], ", "), ")")
     elseif value in SILENT_FUNCTIONS
-        write_line!(c, string(GIULIA_FUNCTIONS[value], "(", write_arguments!(c, arguments), ")"))
+        write_line!(c, string(get(() -> string(nameof(value)), GIULIA_FUNCTIONS, value), "(", write_arguments!(c, arguments), ")"))
         return "nothing"
     elseif value === unsafe_store! && !has_splat
         return write_memory_store!(c, arguments)
