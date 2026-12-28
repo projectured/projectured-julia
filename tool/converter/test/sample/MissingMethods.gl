@@ -116,3 +116,18 @@ end
 function test_types_above_the_type_of_a_type()
     return find_top(UnionAll) !== UnionAll
 end
+
+# ── a wait whose number of seconds has a type that only the run knows ──
+
+struct Entry
+    delay::Any
+end
+
+function wait_for_entry(entry::Entry)
+    sleep(entry.delay)
+    return true
+end
+
+function test_sleep_of_an_open_number()
+    return wait_for_entry(Entry(0.001))
+end
