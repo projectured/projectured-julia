@@ -765,10 +765,12 @@ The eighth complete conversion (2026-12-28, 10:35 to 10:55) took the converter o
 The tenth complete conversion (2026-12-28, 15:22 to 15:49) took the merge of `kernel-names-trial` d66479f37 and the trial version 8544676dd of Giulia. **Nothing was corrected by hand.** It has 31,300 definitions, and 73 of them only stop.
 
 - **The merge has two reasons:** a document that holds a type printed the type as an object with all its fields, and the tools of the assistant had no names of modules and functions. The owner approved the table of names on 2026-12-28.
-- **The table costs 3.4 MB and about 0.05 s at the start.** The program has 79,609,377 bytes without the text of the table and without its two callers in the application, and 83,049,249 bytes with it. The program of the folder has 83,547,233 bytes.
+- **The table costs 3.4 MB, and 16 ms of work at the start.** The program has 79,609,377 bytes without the text of the table and without its two callers in the application, and 83,049,249 bytes with it. The program of the folder has 83,547,233 bytes.
 - **The checks:** 76 of the 79 window cases are right in 47 s, and the three others are those of `BROKEN_CASES`. The check of the folder and the four window sizes are right too.
 - **A form from an earlier run can stop a definition.** The ninth conversion took broken entries from the table of known forms, and four definitions stopped because of it. The table now comes from the last run and leaves out each form of a stop.
 - Giulia does not take `string` as a value, so `collect_marked_api` asks it in a closure.
+- **More than half of the 16 ms is one step:** `find_tool_module` takes the records of all modules apart for each module. "Giulia converter 2" has the request to look for one record.
+- **The 4 test sets above 1 s are no loss for a person.** They are tests of the workflow view, which search the window with up to 46,000 clicks. Giulia needs 1.6 to 2.4 times the time of Julia there, and the profile has no method that stands out.
 
 ### One command for the folder
 
