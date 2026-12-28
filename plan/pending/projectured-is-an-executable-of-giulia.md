@@ -6,6 +6,7 @@
 > - at 01:48: "yes to both", for this way with the lists that the converter writes, and for the start on a branch without a land
 > - at 09:28: "yes to all questions, including the lands and the push", for decisions 7 and 8
 > - at 10:16: "yes to both, typeof(f) in Giulia and the three messages", for decision 9
+> - on 2026-12-28 at 01:57: "With aiming for projectured binary we should also aim for the test suite of projectured passing", for step 6
 >
 > Section 4 says which decision comes from the owner and which one is a proposal of the assistant.
 
@@ -95,6 +96,20 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   *Done when* the real keys and clicks of a virtual screen give the pictures of Julia, the program runs in a system with only the C library, and the owner tried it.
 - [ ] **Step 5: the numbers.** Both programs do the same work on the same computer: size, start, memory after the first picture, the time of a key press, and the time of the build with all processors.
   *Done when* [the numbers of the JSON editor](../../documentation/evidence/json-editor-in-giulia-and-julia.md) have a table for the whole program. An exact run needs a word of the owner.
+- [ ] **Step 6: the test suite of ProjecturEd passes in Giulia.** It starts after the fifth folder. The suite runs in Julia today, so it does not show that the converted code does the same. The tests of the kernel and of the platform stay with their two sessions, and this plan takes the tests of the domains: JSON first, then the other formats that the program opens. For each package, a count comes first: the test sets that pass, that fail, and that do not run. Then the cause with the most test sets gets its repair first.
+  *Done when* each test set of the packages in the program passes in Giulia, or has its reason in the table.
+
+  The table is the measure for the owner, and each run brings it up to date:
+
+  | Tests of | Pass in Giulia | All test sets | State of |
+  |---|---|---|---|
+  | kernel | 479 | 656 | 2026-12-27, 46599d030 |
+  | platform | at least 387 | 1,474 | 2026-12-27, c59e20904 |
+  | JSON | no count yet | | |
+  | YAML, XML, Markdown, reStructuredText, SQL, Math | no count yet | | |
+  | book, chart, graph, sequence chart, Mermaid, workflow, research | no count yet | | |
+  | formulas, Julia code | no count yet | | |
+  | SDL backend | no count yet | | |
 
 **Beside these steps** go two works of the plan of the move, and they do not wait for this plan: the next fixed commit of Giulia with a new count for each package of the binary, and the tests of the platform and of the domains.
 The methods that a start reaches come first in both.
