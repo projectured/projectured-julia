@@ -471,6 +471,10 @@ function write_index!(c::Conversion, x::Expr)
         return string(text, "[", join(write_elements!(c, Any[fit_item(item) for item in indices]; takes_each = has_meaning(c, target, Any)), ", "), "]")
     end
     isempty(indices) && return string(write_value!(c, target), "[]")
+    # Giulia has no index on a pair. The support function takes a value of a pair, and the element of each other value.
+    if :pair_place in c.forms && length(indices) == 1 && (indices[1] === 1 || indices[1] === 2) && has_support(c, "get_first_item")
+        return write_value!(c, Expr(:support, indices[1] === 1 ? "get_first_item" : "get_second_item", target))
+    end
     texts, lines = capture_lines!(c) do
         write_in_order!(c, x.args) do item
             item === target ? write_value!(c, item) : write_one_index!(c, item)

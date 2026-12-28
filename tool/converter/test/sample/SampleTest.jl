@@ -708,6 +708,7 @@ function test_forms()
         @test SampleProgram.has_word("near far", "far") && !SampleProgram.has_word("near far", "x") && SampleProgram.has_word("near", 'a')
     end
     @testset "the key of a value" begin
+        @test SampleProgram.measure_rule([1 => "near"]) == 4
         @test SampleProgram.find_described_key(Dict(:near => 1, :far => 2), 2) == "the key far" && SampleProgram.find_described_key(Dict{Symbol, Any}(:near => 1), 2) == "nothing"
         @test SampleProgram.find_described_key((near = 1, far = 2), 2) == "the key far" && SampleProgram.find_described_key([5, 2, 2], 2) == "the place 2"
     end

@@ -2464,3 +2464,6 @@ list_grid_places(limit) = [(x, y) for y in 1:2, x in 1:limit if x > y]
 
 "A new tag beside another one. Only the run knows whether both tags hold values of one type."
 list_mixed_tags(value, tag) = [PlainTag(value), tag]
+
+"The length of the text of the only rule. Giulia knows that the rule is a pair, and it has no index on one."
+measure_rule(rules::Vector{Pair{Int, String}}) = length(only(rules)[2])

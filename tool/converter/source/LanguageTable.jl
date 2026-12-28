@@ -88,6 +88,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :open_name => ReasonRow("`nameof` of a value with an open type", "operations"),
     :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
     :open_part => ReasonRow("a part of a value that is a tuple with names or `nothing`", "another form"),
+    :pair_place => ReasonRow("an index on a pair", "another form"),
     :text_places => ReasonRow("`eachindex` of a text", "the converter"),
     :named_values => ReasonRow("a list of pairs or a dictionary behind a `;`", "another form"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
@@ -250,6 +251,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`[<>]` needs two numbers, it gets (Tuple|String|SubString)" => :tuple_order,
     r"^`nameof` needs a type, " => :open_name,
     TYPE_CALL_MESSAGE => :type_call,
+    r"^an index needs an array or a text, .* gives Pair\{" => :pair_place,
     OPEN_PART_MESSAGE => :open_part,
     LIST_ITEM_MESSAGE => :tuple_in_list,
     FIELD_TUPLE_MESSAGE => :tuple_in_field,
@@ -266,7 +268,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
     :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :empty_function => :empty_function, :known_result => :known_result,
     :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
-    :converted_value => :converted_parts, :named_values => :named_values, :text_places => :text_places, :converted_tuple => :open_rule_list, :converted_part => :parts_alone, :absent_value => :absent_value)
+    :converted_value => :converted_parts, :named_values => :named_values, :text_places => :text_places, :converted_tuple => :open_rule_list, :converted_part => :parts_alone, :absent_value => :absent_value, :pair_place => :pair_place)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")

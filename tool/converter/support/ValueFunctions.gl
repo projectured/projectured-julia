@@ -43,6 +43,23 @@ function minmax(one::Float64, other::Float64)::Tuple{Float64, Float64}
     return (min(one, other), max(one, other))
 end
 
+# `value[1]` and `value[2]`, where the value can be a pair. The language has no index on a pair.
+function get_first_item(pair::Pair{A,B})::A where {A,B}
+    return pair.first
+end
+
+function get_first_item(items)
+    return items[1]
+end
+
+function get_second_item(pair::Pair{A,B})::B where {A,B}
+    return pair.second
+end
+
+function get_second_item(items)
+    return items[2]
+end
+
 # `convert(T, value)` for a type with own methods in the program, and for a type that only the run knows. The program gives its methods to this
 # function. The element of a list with a type gets this type, as `convert` gives it.
 function convert_value(type::Type{T}, value)::T where {T}
