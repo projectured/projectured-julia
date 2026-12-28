@@ -1867,6 +1867,9 @@ function draw_counted(text::String; options...)
     return draw_text(text; options..., more...)
 end
 
+"A call gets the pairs of a rule as its keywords."
+draw_given(text::String, options) = draw_text(text; (name => value for (name, value) in pairs(options) if value !== nothing)...)
+
 # ── local functions and closures ──
 
 "A closure and a local function whose last values have a default value."
@@ -2389,9 +2392,10 @@ function find_addends(numbers::Vector{Int}, others::Vector{Int}, wanted::Int)
     return found, count
 end
 
-"What `issetequal`, `allequal`, `⊇`, `diff` and `setdiff` with three lists say about two lists."
+"What `issetequal`, `allequal`, `⊇`, `diff`, `setdiff` with three lists and `isassigned` of a list that is no `Vector` say about two lists."
 compare_numbers(numbers::Vector{Int}, others::Vector{Int}) =
-    (issetequal(numbers, others), allequal(numbers), allequal(number > 0 for number in others), numbers ⊇ others, diff(numbers), setdiff(numbers, others, [1]))
+    (issetequal(numbers, others), allequal(numbers), allequal(number > 0 for number in others), numbers ⊇ others, diff(numbers), setdiff(numbers, others, [1]),
+     isassigned(1:length(numbers), length(others)))
 
 list_command_words(name::String, parts::Vector{String}) = `sh -c $name a/$(name).txt "two words" -x=1,2 $parts $(string(name, "\x60"))`.exec
 

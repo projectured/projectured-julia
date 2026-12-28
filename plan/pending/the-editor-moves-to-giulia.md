@@ -2968,12 +2968,33 @@ Giulia: `two-types-and-ranges` 849c105d8, `fields-of-open-types` 2d97bf05d and `
   `sh -c "sleep 30"` and stops it at once. `dash` holds the signal 2 back while it starts a program. If the signal comes in this time, about 0.2 to 0.5 ms
   after the start, `sleep` does not get it, and `dash` waits for the end of `sleep`. A Python program without Giulia shows the same: 22 of 500 shells lived
   on after a signal 0.3 ms after the start. A second signal ended all 22. With `exec sleep 30`, 0 of 960 lived on. So the test needs `exec sleep 30`, as two
-  tests of `AgentTerminalTest.jl` have it. This is a change of a test of the editor, so the user decides it.
+  tests of `AgentTerminalTest.jl` have it. The user approved this change on 2026-12-28. The branch `task-stop-shell` has it.
 - **12 of the 13 sets with `fieldnames` of a tuple stop in `_walk_document!`,** at the loop over `walk.order(obj, fieldnames(typeof(obj)))`. The other one is
   `test_undo_buffer_the_natural_renderer…`. It stops at a loop directly over `fieldnames(typeof(iomap))` in `_has_iomap` of `UndoBufferTest.jl`.
 - **18 sets need more than 1 s**, and 15 of them pass. Three need more than 1 s of processor time: `test_task_group_table` (3.8 s, 12.1 s with its waits),
   `test_widget_table_cell_order` (3.8 s) and `test_letter_match` (2.1 s). The others wait for a program or for a change of a file. All sets
   together need 44 s of processor time.
+
+**The joined trial, 2026-12-28** (Giulia 8544676dd: ae508df24 with `symbols-and-own-lists` 24cbb69f0 and `names-of-tuple-parts` 8624d2f76). The whole
+program of the seventh run loads with 0 errors in 299 s, and 22 test sets ran there with 12 changed functions of the converter f51c736db.
+
+- **A number as the name of a part works.** 12 of the 13 sets of `fieldnames` go through the walk now. For that, `getfield` and `isdefined` lost the
+  `::Symbol` that the converter wrote for each name that only the run knows. It writes it only when Giulia asks again.
+- **The three sets of fault 267 pass**, 3 of the 12 sets pass completely, and 3 of the 5 sets with the comparison of a filter pass with no replacement.
+- **`isassigned` was the next stop of 6 window sets.** Giulia has it only for a `Vector`. A support function has it for each array now. With it, these 6 sets
+  stop where a seventh one stops: at the fields of `UnionAll`. `walk_document` goes into a type that a document holds as a value. In Julia this walk goes
+  into `var` and `body` of the type. The user decides whether a type is an end of the walk.
+- **The other stops:** the fields of a closure (3 sets), `group_collection!` (1), and a loop directly over `fieldnames` (1).
+
+**The names for the assistant are data, approved by the user on 2026-12-28.** 18 test sets stop where the tools ask Julia for its packages, the names of each
+module and the docstrings. The way: Julia writes them one time, when the program is written, and the program answers from this text.
+
+- [ ] `ToolNames.jl` has the text and the functions that read it, and `ToolReplacements.gl` has 14 replacements of the tools. Both are on the trial branch
+  `kernel-names-trial`, because they need the rules of the platform tests.
+- [x] `tool-names-tests.jl` compares the table with Julia: the modules, the names, the kind of each value, each docstring, the fields of a type with no
+  docstring, and the names that the marks offer.
+- [ ] The 18 sets run in Giulia.
+- [ ] The replacements of `make_editor_api` and of `make_application_system` in the rules of the executable go away, because the program has the names now.
 
 ### Four small forms on the branch `converter-small-forms`
 

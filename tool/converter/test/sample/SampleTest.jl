@@ -531,6 +531,7 @@ function test_forms()
         @test SampleProgram.draw_known("a"; color = "red") == "a 1 red" && SampleProgram.draw_known("a"; size = 7) == "a 7 black"
         @test SampleProgram.draw_later("a"; size = 5)() == "a 5 black"
         @test SampleProgram.draw_counted("a"; size = 7, color = "red") == "a 7 1" && SampleProgram.draw_counted("a") == "a 12 0"
+        @test SampleProgram.draw_given("a", (size = 7, color = nothing)) == SampleProgram.draw_text("a"; size = 7) && SampleProgram.draw_given("a", (;)) == SampleProgram.draw_text("a")
         @test SampleProgram.name_options(; width = 3) === (kind = "title", width = 3)
     end
     @testset "local functions and closures" begin
@@ -806,8 +807,8 @@ function test_forms()
         note = SampleProgram.Slot(["a"])
         @test SampleProgram.has_same_objects(Any[note, 1], Any[note, 1]) && !SampleProgram.has_same_objects([note], [SampleProgram.Slot(["a"])])
         @test SampleProgram.find_addends([1, 2, 3], [4, 5], 7) == ((2, 5), 4) && SampleProgram.find_addends([1, 2], [4, 5], 1) == ((0, 0), 4)
-        @test SampleProgram.compare_numbers([1, 2, 4, 2], [4, 1, 2]) == (true, false, true, true, [1, 2, -2], Int[])
-        @test SampleProgram.compare_numbers([3, 3], [-1, 5]) == (false, true, false, false, [0], [3])
+        @test SampleProgram.compare_numbers([1, 2, 4, 2], [4, 1, 2]) == (true, false, true, true, [1, 2, -2], Int[], true)
+        @test SampleProgram.compare_numbers([3], [-1, 5]) == (false, true, false, false, Int[], [3], false)
         @test SampleProgram.list_command_words("b", ["c d", "e"]) == ["sh", "-c", "b", "a/b.txt", "two words", "-x=1,2", "c d", "e", string("b", Char(96))]
     end
     @testset "values that change their type" begin
