@@ -3056,10 +3056,29 @@ In the trial, the set of the arrowhead passes with these forms.
 348 s. 21 sets ran there again, and 18 pass. The three sets of fault 275 end with the right `TypeError` in place of the signal 11 with the old text of the
 editor, and they pass with the new text. Both sets of the assistant that waited 30 s, `test_assistant_wake_…`, pass with the newer text of the program.
 
+The later tip bbde8e26e of that land gives the same results: 0 errors at the load (374 s), and 20 of 22 sets pass with the two replacements below.
+
+- [x] `test_appearance_tab` passes. A preset of a theme is the type itself, `"Plain" => FaultTheme`, and the tab calls it with no argument. Giulia has no call
+  of a type that only the run knows, so two replacements on the trial branch write `() -> FaultTheme()`.
+- [x] `test_undo_buffer_the_natural_renderer…` passes. `_has_iomap` of the test walks into a list as if it were a struct. In Julia this walk goes into the memory
+  of the list and never to an item, so the replacement gives `false` for a list and for a dictionary.
 - [ ] Two sets of the navigator wait for `nameof(typeof(f))` of a closure.
-- [ ] `test_appearance_tab` stops at a call of a type that only the run knows.
-- [ ] `test_undo_buffer_the_natural_renderer…` stops in the test itself: `_has_iomap` walks into a list as if it were a struct, and asks for the fields of
-  `Vector{Symbol}`.
+
+**What the replacements wait for, 2026-12-28.** The rules of the whole program and of the platform tests have 245 replacements and added methods on the trial
+branch 0bcfbc3b6. The count goes by the first reason that the comment of a replacement names:
+
+| Replacements | Lines | What Giulia lacks |
+| ---: | ---: | --- |
+| 31 | 414 | a type that only the run knows: its call (15), `convert` to it (10), `K{V}` with an open `K` (6) |
+| 23 | 761 | regular expressions |
+| 15 | 168 | questions about methods: `methods`, `hasmethod`, `applicable`, `invoke`, `parentmodule` |
+| 15 | 135 | dates |
+| 13 | 135 | packages, modules and docstrings |
+| 9 | 130 | a list of the types of the program |
+| 7 | 79 | `ENV`, `Sys`, or the start of a program |
+| 132 | | single reasons, or a comment that names no lack |
+
+So a call of a type, `convert` to a type and `K{V}`, each with a type that only the run knows, free more replacements than each other part of the language.
 
 ### Four small forms on the branch `converter-small-forms`
 
