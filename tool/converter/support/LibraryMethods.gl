@@ -323,6 +323,18 @@ function map(change::F, items::AbstractVector)::Vector where {F}
     return narrow_list(values)
 end
 
+# A value with an own `iterate`, such as a chain of items, gives a list, as in Julia. Julia refuses a dictionary, and gives a text for a text.
+function map(change::F, items)::Vector where {F}
+    if items isa Union{AbstractDict,AbstractString}
+        throw(ArgumentError("the program has no map over a dictionary or a text"))
+    end
+    values = Any[]
+    for item in items
+        push!(values, change(item))
+    end
+    return narrow_list(values)
+end
+
 function vcat(items::Vector{Pair{A,Any}}, others::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
     return join_two_lists(items, others)
 end
