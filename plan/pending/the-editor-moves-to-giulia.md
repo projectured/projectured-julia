@@ -3020,7 +3020,7 @@ settings, one set of the task pages. No set asks for a variable that changes aft
 
 | Sets | First reason | Who decides or repairs |
 | --- | --- | --- |
-| about 17 | `@test_logs`, or a logger of the test | the user, with the log of the program |
+| about 17 | `@test_logs`, or a logger of the test | done on `converter-log`: 16 of them pass |
 | about 14 | `@allocated`, `gc_live_bytes`, `sizeof` | the user, with the count of the memory |
 | about 13 | `code_typed`, `eval`, a macro at run time | these sets stay on the list |
 | 5 | keywords of a closure | the branch of Giulia with keywords of functions |
@@ -3099,13 +3099,48 @@ It starts when `symbols-and-own-lists`, `functions-and-keywords` and `macro-form
   `vector::AbstractVector` of `InsertDataFrameColumnOperation` (fault 266).
 - [ ] The replacements for `Fix1` and `range` go, and the form for the keywords of a closure.
 - [x] A keyword of a library function keeps its name: `range(first, last; length = n)`. The converter wrote `length_2`, the name of a reserved word in the program.
-- [ ] `prepend!` and `join_parts` in `ListFunctions.gl` and `find_common_multiple` in `NumberFunctions.gl` have a twin in the library of `own-append-and-float-ranges`. Look
-  whether the support functions can go.
+- [x] A support function of the converter never has the name of a helper of the library. The library of `own-append-and-float-ranges` has a `find_common_multiple` and a
+  `join_parts` for its ranges. With the same name, the converter lost its form for `[a; b]` without a message. Now this is an error at the start of a run.
+- [ ] `FractionRange` in `NumberFunctions.gl` and `prepend!` in `ListFunctions.gl` have a twin in the library. Look whether the support functions can go.
 - [ ] These 31 replacements go. They are on the trial branch, and "Giulia projectured" has them in the rules of the executable:
   - `EditorReplacements.gl`: `ImmutableSet iterate`, `ImmutableTable iterate`, `_constrain_field`, `_get_fault_count_bucket`, `_get_output_path_computations`, `_has_syntax_projection`, `_read_page_key`, `_scan_atomic!`
   - `WindowReplacements.gl`: `_camel_words`, `_compute_frame_part_measures`, `_format_fault_message`, `_format_fault_traceback`
   - `ApplicationReplacements.gl`: `_build_preparation_line`, `_cut_choice_note`, `_ends_with_semicolon`, `_find_domain_format`, `_find_node_children`, `_find_target_place`, `_format_json_path`, `_format_node_line`, `_map_folded_offset`, `_map_unfolded_offset`, `_push_icon_mark!`, `_stop_unused_folder_watch!`, `close_file_change_store!`, `get_document_title`, `get_setting_descriptions`, `make_theme_values_field`
 - [ ] The same trial for the replacements of the file formats and of the JSON editor. The program of the platform tests does not have them.
+
+### The log of Julia in Giulia, 2026-12-28
+
+The user said yes to the log in the library of Giulia. Giulia has it on the local branch `library-log` (3273ae218): `log_message`, the loggers of `Base.CoreLogging`,
+`global_logger` and `with_logger`. The branch `converter-log` has the form of the converter. It needs this library, so it joins only with the next fixed commit.
+
+**What the converter writes:**
+
+- `@warn "text" name = value` becomes a call of `log_message` with a function that makes the text and the values. Nobody calls the function when no logger takes the line. The
+  keywords `_module`, `_group`, `_id`, `_file` and `_line` say where the line stands, as in Julia.
+- `@test_logs patterns... code` becomes `check_logs`, a support function in `LogFunctions.gl`. The file has the `TestLogger` of the package `Test` too, with `maxlog`.
+- A method of `min_enabled_level`, `shouldlog` and `catch_exceptions` gets the result type that the library asks for. A call of `handle_message` is a statement, because no
+  code of Julia uses its value.
+- A test or a start that can reach a change of the global logger gets `LOG_PLACE => make_log_place()`, as it gets the first value of a constant that changes.
+
+**The trial.** Giulia bbde8e26e with `library-log` as a part of the program accepts all 127 definitions of the editor with a line of the log. 26 of 28 sets pass:
+
+- All 16 platform sets that the log held back pass. None of them was in the program before. So 1,352 of the 1,485 platform sets pass: 1,334, two for the names of function types,
+  and these 16.
+- 7 of 9 kernel sets pass. The other two do not stop at the log: `test_agent_loop_the_round_cap…` needs `Base.loaded_modules`, and `test_code_execution_an_observer…` needs
+  `Meta.parseall` and `eval`.
+- Six sets of the program reach `global_logger(logger)` now and stop without a place for the log. The trial did not write the place for them, because it converts only the
+  definitions with a line of the log. The real run must do it.
+
+**Open:**
+
+- [ ] The search for the reached constants finds the six sets, and they pass.
+- [ ] The sample of the converter has lines of the log. It passes in Julia, and it needs a run in Giulia.
+- [ ] **For the user:** the start of the program gives the place of the log, `LOG_PLACE`. This is a new start value of the program.
+- [ ] Three replacements change with the log. `_report_on_console` and `install_message_log_capture!` go, and `_read_settings_values` gets its three lines of the log.
+  The first one is done. The other two are in the rules of the executable of "Giulia projectured".
+
+**The names of function types.** The branch `names-of-function-types` of Giulia (50ca39c1b) gives `nameof(typeof(f))` a name. Both navigator sets that waited for it pass, and
+the 20 other sets of the last lands too.
 
 ### Four small forms on the branch `converter-small-forms`
 
