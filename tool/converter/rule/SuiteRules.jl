@@ -24,12 +24,13 @@ The rules of a program with the tests of `suite`. `make_rules` is `make_kernel_r
 packages with the code, and `test_packages` those of the packages with the tests and the examples. The program has the name `branch` in a store,
 and its part has the name `<branch> tests`. Only Julia runs the functions `julia_tests`. `test_constants` has the names of the constants of each test
 module that a test changes, or that have a computed value. Each test starts with a new value.
-The other `options` are those of `make_rules`.
+`helpers` has the modules that the replacements call, each with its file in this folder. The other `options` are those of `make_rules`.
 """
 function make_suite_rules(make_rules::Function, branch::String, suite, packages::Vector{String}, test_packages::Vector{String};
-        replacements::Vector{String}, julia_tests::Vector{Symbol} = Symbol[], test_constants = Pair{Module, Tuple}[], options...)
+        replacements::Vector{String}, helpers = Pair{Module, String}[], julia_tests::Vector{Symbol} = Symbol[], test_constants = Pair{Module, Tuple}[], options...)
     tests = setdiff(find_test_functions(suite), julia_tests)
     part = ProgramPart(tests, get_editor_modules(test_packages), get_editor_entries(test_packages); julia_tests, stops = true, whole_lists = true)
-    return make_rules(string("the tests of the ", branch), get_editor_modules(packages), get_editor_entries(packages), find_suite_area;
+    return make_rules(string("the tests of the ", branch), [get_editor_modules(packages); first.(helpers)],
+        [get_editor_entries(packages); [joinpath(@__DIR__, file) for (_, file) in helpers]], find_suite_area;
         branch, replacements, start_constants = [make_start_constant(test_module, name) for (test_module, names) in test_constants for name in names], parts = Dict(string(branch, " tests") => part), options...)
 end

@@ -225,20 +225,6 @@ function make_theme_values_field(type::Type{K}, theme) where {K}
     end))
 end
 
-# replaces ProjecturedKernel.ProjectionModule._get_output_path_computations(input, map_forward, dormant::Bool, context) hash 0f4fea35c0cec002
-# Giulia has no tuple with names whose part is one of two functions, so one function looks at `dormant` when it runs.
-function _get_output_path_computations(input, map_forward, dormant::Bool, context)
-    return (selection = function ()
-                if dormant
-                    return map_selection_forward(input, map_forward; live = is_live_place(context))
-                elseif is_live_selection(input) && is_live_place(context)
-                    return map_selection_forward(input, map_forward)
-                else
-                    return nothing
-                end
-            end, mouse_target = () -> map_mouse_target_forward(input, map_forward))
-end
-
 # replaces ProjecturedPlatform.SyntaxModule.ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_color = nothing, field_name_font = nothing, field_name_color = nothing, nothing_color = nothing, bool_color = nothing, number_color = nothing, string_color = nothing, symbol_color = nothing, char_color = nothing, include_selection = false, open_delimiter = , close_delimiter = , newlines::Bool = true, filter = nothing) hash 3f2092239c2926a5
 # Giulia has no `Type` as a value that only the run knows, so the list has no row for a type. No document of the application window has a type as its value.
 function ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_color = nothing, field_name_font = nothing, field_name_color = nothing,
