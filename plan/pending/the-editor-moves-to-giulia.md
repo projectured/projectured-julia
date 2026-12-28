@@ -3092,7 +3092,8 @@ core runs each set with an outside effect again.
 
 ### The work for the next fixed commit of Giulia
 
-It starts when `symbols-and-own-lists`, `functions-and-keywords` and `macro-forms` are on `main` of Giulia, in one branch with `converter-constants`.
+It starts when the coordinator of Giulia names the commit, in one branch with `converter-constants` and `converter-log`. `symbols-and-own-lists` is on `main` of Giulia. The commit
+comes after `functions-and-keywords`, `macro-forms-next` with `selection-rows`, and `lists-in-brackets` with `names-of-function-types`, and with `library-log` when the user says yes.
 
 - [ ] `giulia-commit` names the new commit. `FunctionSelector.jl` goes, and `typeof(f)` stays in the head of a method.
 - [ ] The forms of e9a52222a go (`:converted_tuple`, `:converted_part`, `:absent_value`, `convert_value`), except `_count_wtree_rows_before` (fault 259) and the field
@@ -3135,7 +3136,7 @@ The user said yes to the log in the library of Giulia. Giulia has it on the loca
 
 - [ ] The search for the reached constants finds the six sets, and they pass.
 - [ ] The sample of the converter has lines of the log. It passes in Julia, and it needs a run in Giulia.
-- [ ] **For the user:** the start of the program gives the place of the log, `LOG_PLACE`. This is a new start value of the program.
+- [x] The start of the program gives the place of the log, `LOG_PLACE`. The user agreed to this on 2026-12-28 at 18:48 (decision 295 of Giulia).
 - [ ] Three replacements change with the log. `_report_on_console` and `install_message_log_capture!` go, and `_read_settings_values` gets its three lines of the log.
   The first one is done. The other two are in the rules of the executable of "Giulia projectured".
 
