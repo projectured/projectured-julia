@@ -2565,8 +2565,8 @@ have no failure. The forms answer the first message of about 53 of the 177 metho
 library of Giulia has only ranges of `Int` and `Char`, and a range of `Float64` is not planned there now. So the support functions of the converter have the type
 `FractionRange` with the results of Julia.
 
-**Seven more forms for tests of the platform.** At 94eb2f03b the converter refused 147 test sets of the platform. About 60 of them need only
-these forms, which the converter has now (choices of the assistant):
+**Seven more forms for tests of the platform.** At 94eb2f03b the converter refused 147 test sets of the platform. With
+these forms it takes 70 of them, and 77 stay refused (choices of the assistant):
 
 - **A local name of a module**, such as `tools = ProjecturedKernel.ToolModule`. The module stands in each place of the name. This is a step on
   the form of the method before the converter reads it, so no other part of the converter knows a module as a value.
@@ -2591,10 +2591,48 @@ The trial in the real program found two faults in these forms, and both are repa
 - **A value that can be `nothing`** opens only for the field whose type is in the message. The converter compares the text of the type. Before the
   repair, a type that the converter did not know became `Any`, and another argument was opened.
 
+Two more faults came from the trial and from the fourth run of the platform tests, and both are repaired:
+
+- **The type of an empty list.** A list with two `for`, whose rule reads variables with an open type, had an unknown type, so an empty list stopped
+  the program. Each graph without a saved place stopped for this reason. Julia knows the type, but the converter counted the inner rule twice. It now
+  compares the closures of the rules by name, so an empty list keeps the type that Julia gives it.
+- **The declaration `outside_effect`** stood behind the first value of an early variable, and Giulia takes it only at the start of the body. This left
+  out 5 test sets of the platform.
+
 The hash of a definition with a literal command changed with the form for commands, so two replacements of SDL have a new hash.
 
 The converter still refuses the test sets with `@test_logs`, `@allocated`, `@eval`, a matrix, and a closure with keywords
 that the program gives to another function.
+
+**The fourth run of the platform tests** (2026-12-28 02:01, converter and rules c0ee16cac, Giulia 046972585): 596 of 1,474 test sets pass. The third
+run had 387. Each test set of the third run that has a name in the answer still passes. 27 of the new ones run only because of the new forms. The run
+tried only a part of the 55 stopped methods again, because each try runs the tests and takes about a minute.
+
+| Outcome | Test sets |
+|---|---:|
+| pass | 596 |
+| stop at `get_theme_place`, which asks for the module of a type | 261 |
+| stop at the values of a theme, a tuple with names that only the run knows | 227 |
+| stop at another method that has no text | 142 |
+| stop at another gap of the language or of the library | 90 |
+| end by time | 46 |
+| not in the program: the converter or Giulia refuses the test | 112 |
+
+The rules of the application window have a replacement for the first two causes and for 7 more methods that stop tests. The rules of the platform tests
+take the same file of replacements next, so nobody writes them a second time.
+
+**A proposal for the log (not decided, and not built).** The largest group of the 77 test sets is the log: 14 test sets use `@test_logs`, and 3 use
+`global_logger`. The converter leaves out all 115 lines such as `@warn` of the editor. So the page of the messages in the editor also stays empty in
+Giulia. Giulia has `stderr` now, so the reason in the converter guide is no longer true. The proposal has three parts:
+
+- Giulia gets `AbstractLogger`, `ConsoleLogger`, `global_logger` and `with_logger` with the meaning of Julia. The editor extends four functions of
+  them for its own logger, in `source/platform/log/MessageLogCapture.jl`.
+- The converter writes a line such as `@warn "text" value` as a call that asks the logger first. So a line that nobody reads computes no value, as in
+  Julia.
+- `@test_logs` becomes a logger that keeps the messages, and a check of the kept messages.
+
+The user decides whether the first part belongs to the library of Giulia or to the support functions of the converter. The store of the global logger is
+a value that the program changes, so it needs a start constant, and a new start constant also needs the word of the user.
 
 **What waits for the library or the language of Giulia**, by the first message of each method. The coordinator brings this list to the user:
 
