@@ -328,7 +328,7 @@ function collect_marked_api(; exclude = type -> false)::Vector{ApiEntry}
     for row in list_tool_modules()
         push!(owners, row.name)
     end
-    for owner in sort(owners; by = string)
+    for owner in sort(owners; by = name -> string(name))
         bindings = Pair{Symbol,Symbol}[]
         for row in list_tool_names(owner)
             if has_tool_mark(row.second, 'a') || (has_placeholders && has_tool_mark(row.second, 'p'))
