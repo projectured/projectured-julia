@@ -1436,6 +1436,8 @@ list_swaps(swaps; more = ()) = Pair{Any, Any}[swaps..., more...]
 make_first_team() = Team{Any}(Any[1, "near"])
 "A tuple of two arguments as the value and as the place of a list whose type only the run knows, and one with names."
 put_corner!(table, key, a, b) = (table[key] = (a, b); table[(b, a)] = key; table[:named] = (left = a, right = b); table)
+"A list of pairs whose values have different types, and one whose values have the same type."
+list_message_parts(name::String, count::Int) = (["name" => name, "count" => count], ["kind" => "box", "form" => "flat"])
 count_team_values(first, second, others...) = (first, second, length(others))
 "The parts of a list of the program as the arguments of a call, and those of a text, a tuple and a list."
 count_all_values(others) = count_team_values(make_first_team()..., others...)
@@ -2466,6 +2468,25 @@ Base.wait(work::CountedWork) = (push!(work.waits, 1); nothing)
 
 "The work can be a task, a process or a work of the program."
 finish_any_work(work) = (wait(work); true)
+Base.fetch(work::CountedWork) = length(work.waits)
+
+"The value of a task or of a work of the program."
+fetch_any_work(work) = fetch(work)
+
+"Two words with a mark between them."
+join_marked(first, second; mark = " ") = string(first, mark, second)
+
+"A row that takes no write, and that counts only the numbers of a row."
+struct FixedRow
+    numbers::Vector{Int}
+end
+count_row(row::FixedRow; start::Int = 0) = start + length(row.numbers)
+
+"The numbers from 1 to `count` as a tuple."
+list_first_numbers(count) = Tuple(1:count)
+
+"The sum of two numbers. The call must give the first one."
+add_named(; first, second = 1) = first + second
 
 "The places of a grid that a rule takes. The first variable of the rule changes fastest."
 list_grid_places(limit) = [(x, y) for y in 1:2, x in 1:limit if x > y]

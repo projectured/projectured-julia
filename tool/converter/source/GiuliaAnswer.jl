@@ -30,7 +30,7 @@ What Giulia says about a program.
 
 - `version`: the version of Giulia.
 - `verdicts`: an entry for each definition that the converter sent, by its index.
-- `lost`: each error whose definition the converter did not find.
+- `lost`: each error of the last answer of Giulia whose definition the converter did not find.
 - `kept`: the definitions that the program in a store has, by their indices.
 - `stand_ins`: the types that an abstract type stands for in this program.
 - `missing_functions`: the functions of Julia that the table refuses and that Giulia does not have.
@@ -124,6 +124,9 @@ end
 "The branch of the new store with the program of the last request."
 const TRIAL_BRANCH = "trial"
 
+"The branch of the new store with the trial program and the own text of one method that only stops."
+const METHOD_BRANCH = "method"
+
 "The branch of the new store with the library of Giulia and the support functions."
 const LIBRARY_BRANCH = "library"
 
@@ -171,6 +174,7 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
         every = sort!(union(accepted, stored))
         kept, stand_ins = judge_definitions!(answer, program, every, every, trial; keeps_refused = false, stops)
     end
+    stops && restore_accepted_methods!(answer, program, trial)
     append!(answer.kept, kept)
     merge!(verdicts, answer.stopping_methods)
     append!(answer.stand_ins, sort!(collect(stand_ins); by = thing -> get_thing_key(program.names, thing)))
@@ -337,8 +341,9 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
         form === :open_named_parts ? ((form,), (form, :result_type), (WIDE_RESULT,)) :
         form === :exact_field_name ? ((form,), (form, EXACT_READ_NAME)) :
         kind === :converted_tuple ? ((OPEN_RULE_LIST,), (WIDE_RESULT,)) :
+        kind === :mixed_list ? ((:open_call,), (:mixed_list,)) :
         variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
-        named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])), (OPEN_RULE_LIST,), (:open_call,)) : ((form,),)
+        named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])), (OPEN_RULE_LIST,), (:open_call,), (:mixed_list,)) : ((form,),)
     for forms in choices
         issubset(forms, old.forms) && continue
         new = STOPPING_BODY in old.forms ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., forms...]) :
@@ -631,13 +636,30 @@ function send_program!(trial::TrialProgram, text::String)
 end
 
 """
+Give the text of one definition, which the trial program has already, to Giulia, and return the errors of its answer. The text goes into
+a branch of its own. The trial branch takes the program of this branch only when there is no error, so a refused text never changes it.
+"""
+function try_definition!(trial::TrialProgram, text::String)
+    ask_command(trial.command, ["delete-branch", METHOD_BRANCH])
+    number = ask_command(trial.command, ["branch", METHOD_BRANCH, TRIAL_BRANCH])["program"]
+    answer = ask_command(trial.command, ["set", METHOD_BRANCH, "--from", string(number), "--all"]; input = text)
+    haskey(answer, "errors") || error("Giulia gives no answer about a definition: ", first(string(answer), 1000))
+    isempty(answer["errors"]) || return answer["errors"]
+    ask_command(trial.command, ["delete-branch", TRIAL_BRANCH])
+    trial.number = ask_command(trial.command, ["branch", TRIAL_BRANCH, METHOD_BRANCH])["program"]
+    return answer["errors"]
+end
+
+"""
 The messages about each definition. The first one says more than that another definition is not there,
 when `is_missing` finds such a message. The reader of Giulia names a line of the text, and its
-checker names the slot of a definition. An error without a definition goes to `lost`.
+checker names the slot of a definition. The errors without a definition become the content of `lost`:
+an error of a round before can go away with another form of a definition.
 """
 function find_errors!(is_missing, lost::Vector{String}, program::ConvertedProgram, indices, places, entries)
     errors = Dict{Int, Vector{String}}()
     slots = nothing
+    empty!(lost)
     for entry in entries
         if haskey(entry, "slot")
             slots === nothing && (slots = make_slot_table(program, indices))

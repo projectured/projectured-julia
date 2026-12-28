@@ -69,7 +69,7 @@ Commands (`bounded-run COMMAND --help` tells more):
     log NAME [-n 40]
     sample NAME
     stop NAME... | --all
-    clean [NAME...] [--older DURATION]
+    clean NAME... | --all [--older DURATION]
     check [--hours 3]
     selftest
 
@@ -1037,8 +1037,14 @@ def remove_ended_jobs(jobs, older=0.0):
 
 
 def command_clean(arguments):
+    # An empty list of names, such as an empty variable of a script, must not mean every job of all sessions.
+    if not arguments.names and not arguments.all:
+        fail("clean needs the names of the jobs, as in `bounded-run clean NAME...`. "
+             "`bounded-run clean --all` removes each job that ended, of all sessions")
+    if arguments.names and arguments.all:
+        fail("clean takes the names of the jobs or --all, not both")
     older = parse_duration(arguments.older) if arguments.older else 0
-    jobs = [Job(name) for name in arguments.names] if arguments.names else list_jobs()
+    jobs = list_jobs() if arguments.all else [Job(name) for name in arguments.names]
     removed, kept = remove_ended_jobs(jobs, older)
     for line in kept:
         print(line)
@@ -1334,8 +1340,17 @@ def command_selftest(_arguments):
         run("watch", f"{prefix}-after", "--every", "1", "--timeout", "30s")
         check_small_jobs()
         check_order()
-        run("clean", check=0)
-        expect(not any(root.glob(f"{prefix}-*")), "clean removes every ended job")
+        folders = sorted(root.glob(f"{prefix}-*"))
+        for words in (["clean"], ["clean", "--older", "0s"], ["clean", f"{prefix}-code", "--all"]):
+            refused = run(*words)
+            expect(refused.returncode == 2 and "--all" in refused.stderr and "names" in refused.stderr
+                   and sorted(root.glob(f"{prefix}-*")) == folders,
+                   f"`{' '.join(words).replace(prefix + '-', '')}` is refused and removes no job")
+        run("clean", f"{prefix}-code", check=0)
+        expect(sorted(root.glob(f"{prefix}-*")) == [folder for folder in folders if folder.name != f"{prefix}-code"],
+               "clean with a name removes this job only")
+        run("clean", "--all", check=0)
+        expect(not any(root.glob(f"{prefix}-*")), "clean --all removes every ended job")
         expect(f"{prefix}-code" in (root / "ended.jsonl").read_text(), "a removed job keeps its line")
     finally:
         waiting.kill()
@@ -1396,8 +1411,9 @@ def main():
     stop = commands.add_parser("stop", help="stop jobs and everything that they started")
     stop.add_argument("names", nargs="*")
     stop.add_argument("--all", action="store_true")
-    clean = commands.add_parser("clean", help="remove the folders of ended and lost jobs")
-    clean.add_argument("names", nargs="*")
+    clean = commands.add_parser("clean", help="remove the folders of ended and lost jobs, by their names or with --all")
+    clean.add_argument("names", nargs="*", help="the jobs to remove; a job that runs stays")
+    clean.add_argument("--all", action="store_true", help="remove each job that ended, of all sessions")
     clean.add_argument("--older", help="only jobs that ended at least this long ago")
     check = commands.add_parser("check", help="find lost jobs, units with no job, and old processes outside bounded-run")
     check.add_argument("--hours", type=float, default=3.0)

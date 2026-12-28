@@ -444,6 +444,7 @@ function test_forms()
         @test SampleProgram.find_members(SampleProgram.Team([1, 4, 2]), 2) == (2, 3, Any[2, 1, 4, 2]) && SampleProgram.find_members(SampleProgram.Team([5]), 2) == (1, nothing, Any[2, 5])
         @test (swaps = SampleProgram.list_swaps([:a => 1]; more = ("b" => :c,)); typeof(swaps) == Vector{Pair{Any, Any}} && swaps == Any[:a => 1, "b" => :c])
         @test (table = SampleProgram.put_corner!(Dict{Any, Any}(), 1, 2, "near"); table[1] == (2, "near") && table[("near", 2)] == 1 && table[:named] == (left = 2, right = "near"))
+        @test ((mixed, same) = SampleProgram.list_message_parts("near", 2); last(mixed[1]) == "near" && last(mixed[2]) == 2 && last(same[2]) == "flat")
         @test SampleProgram.count_all_values((3, 4)) == (1, "near", 2) && SampleProgram.count_all_values([3]) == (1, "near", 1) && SampleProgram.count_all_values("far") == (1, "near", 3)
         @test SampleProgram.list_members(SampleProgram.Team([1, 2])) == [1, 2] && SampleProgram.write_item_type(SampleProgram.list_members(SampleProgram.Team([SampleProgram.Box(1)]))) == "Box"
         @test SampleProgram.write_item_type(SampleProgram.Team([SampleProgram.Box(1)])) == "Box" && SampleProgram.write_item_type(SampleProgram.Crowd(Any["a", 4])) == "Any"
@@ -818,6 +819,28 @@ function test_forms()
         @test SampleProgram.find_open_places([2, 0]) == Any[(2, 3), nothing]
         @test SampleProgram.list_grid_places(3) == [(2, 1), (3, 1), (3, 2)]
         @test SampleProgram.count_known_places(["a", "b"], [2.0], Any[nothing, (1.0, 2.0)]) == 1 && SampleProgram.count_known_places(["a"], [2.0], Any[nothing]) == 0
+    end
+    @testset "a check of an exception" begin
+        row = SampleProgram.FixedRow([4, 5])
+        # Giulia knows the types of these calls and refuses them, so the values get an open type.
+        @test_throws MethodError push!(row, 3)
+        @test_throws MethodError row[1] = 3
+        @test_throws MethodError SampleProgram.count_row([4, 5])
+        @test_throws MethodError SampleProgram.count_row([4, 5]; start = 1)
+        @test_throws UndefKeywordError SampleProgram.add_named(second = 2)
+        @test_throws UndefKeywordError SampleProgram.add_named()
+        # The other side of a check can be the exception itself, or a regular expression for its text.
+        @test_throws KeyError(:b) Dict(:a => 1)[:b]
+        @test_throws DimensionMismatch("the sides differ") throw(DimensionMismatch("the sides differ"))
+        @test_throws r"^no m.rker" SampleProgram.name_marker(:line)
+    end
+    @testset "a function in a variable and an open work" begin
+        join = SampleProgram.join_marked
+        @test join("a", "b"; mark = "-") == "a-b" && join("a", "b") == "a b"
+        @test SampleProgram.fetch_any_work(@async 5) == 5 && SampleProgram.fetch_any_work(SampleProgram.CountedWork([1, 1])) == 2
+        @test SampleProgram.list_first_numbers(3) == (1, 2, 3)
+        named = NamedTuple{(:width, :name), Tuple{Float64, String}}((1, "a"))
+        @test named.width === 1.0 && named.name == "a"
     end
     @testset "a local name of a type, a hidden function, bytes and pairs" begin
         @test SampleProgram.is_tag_of_value(3) && SampleProgram.sum_side_steps(Box(4), [1, 2]) == 5 + 4

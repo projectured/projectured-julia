@@ -52,13 +52,14 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :splat => ReasonRow("`f(items...)`", "A, step 3"),
     :keyword_splat => ReasonRow("`f(; options...)` or `(; options...)`", "A, step 3"),
     :splat_in_list => ReasonRow("`[items..., x]`", "no plan"),
-    :splat_in_tuple => ReasonRow("`(items..., x)` with a value that is no tuple and no array", "no plan"),
+    :splat_in_tuple => ReasonRow("`(items..., x)` with a value that is no tuple and no array", "the converter"),
     :splat_in_target => ReasonRow("`a, rest... = items`", "no plan"),
     :comprehension => ReasonRow("a list from a rule", "A, step 4"),
     :broadcast => ReasonRow("a call with a point, `f.(items)`", "A, step 4"),
     :regular_expression => ReasonRow("a regular expression", "A, step 4"),
     :range => ReasonRow("a range as a value", "A, step 4"),
     :open_list => ReasonRow("a list `[a, b]` of values with an open type", "no plan"),
+    :mixed_list => ReasonRow("a list `[a, b]` of values with different types", "no plan"),
     :matrix => ReasonRow("a matrix", "A, step 4"),
     :library_function => ReasonRow("a function of the library of Julia", "A, step 5"),
     :library_method => ReasonRow("a function of the library of Giulia with values that it does not take", "A, step 5"),
@@ -254,18 +255,19 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     LIST_ITEM_MESSAGE => :tuple_in_list,
     FIELD_TUPLE_MESSAGE => :tuple_in_field,
     DEFAULT_MESSAGE => :default_value,
+    r"^this array needs \S+, .* gives " => :mixed_list,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
 const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
-    :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
+    :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :mixed_list => :mixed_list, :no_value => :stopping_call,
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples, :tuple_in_field => :tuple_in_field, :tuple_at_place => :open_tuple_place,
     :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :default_value => :default_value,
     :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :empty_function => :empty_function, :known_result => :known_result,
-    :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
+    :own_list_parts => :own_list_parts, :splat_in_tuple => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
     :converted_value => :converted_parts, :named_values => :named_values, :text_places => :text_places, :converted_tuple => :open_rule_list, :converted_part => :parts_alone, :absent_value => :absent_value)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."

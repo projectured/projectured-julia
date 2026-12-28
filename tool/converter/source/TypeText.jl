@@ -217,8 +217,9 @@ function find_meaning(names::ProgramNames, owner::Module, name::Symbol)
             plain isa DataType && plain.name.wrapper === value && return Meaning(:type, (plain.name.module, plain.name.name), value)
             return Meaning(:type_value, (owner, name), value)
         end
-        holder = something(Base.binding_module(owner, name), owner)
-        return Meaning(isconst(owner, name) ? :constant : :global, (holder, name), value)
+        # The module of a session is newer than the converter, so each question about its names needs the newest state.
+        holder = something(Base.invokelatest(Base.binding_module, owner, name), owner)
+        return Meaning(Base.invokelatest(isconst, owner, name) ? :constant : :global, (holder, name), value)
     end
 end
 

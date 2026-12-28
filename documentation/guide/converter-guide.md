@@ -87,6 +87,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `convert(T, value)` | `T[value][1]`, because an element of a list gets the type of the list. When the program has its own `convert` for the type, or when only the run knows the type, the text is `convert_value(T, value)`. The program gives its own methods to this function of the support files. It also makes a vector from another list and converts each item. Giulia does not call them at a place where Julia converts without a call, such as a field. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
 | `NamedTuple{(:x, :y)}((a, b))`, which a macro writes | `(x = a, y = b)`, when the names and the values stand in the code. `NamedTuple()` is `(;)`. |
+| `NamedTuple{(:x,), Tuple{Float64}}((a,))`, with the types of the parts | `(x = Float64[a][1],)`: each value has the text of `convert(Float64, a)`. |
+| `join = Words.join_marked`, and then `join("a", "b"; mark = "-")` | `join_marked("a", "b"; mark = "-")`, because Giulia selects a method by its keywords only for a function with a name. The variable must get a value at one place only. |
 | `NamedTuple{names}(values)`, where only the run knows the names or the count of the values | The same text. A Giulia before the third group of library functions refuses it. |
 | `Returns(value)` | The struct `Returns` of the support code, whose call gives the value. It takes no keywords, because a call of a value has none in Giulia. |
 | `a:b` and `a:step:b` as a value | The same text, when the library of Giulia has the type `UnitRange`. Else the converter refuses it. |
@@ -289,12 +291,13 @@ Giulia refuses it with one of these messages, the converter writes the other for
 
 | What Giulia says | The other form |
 |---|---|
-| `f(Int) calls itself and has no written result type` | The result type that Julia finds for the method, or `Any`. When Giulia then refuses this type, the result is `Any`. An own `==` and an own `isequal` get `Bool`, and an own `hash` gets `UInt64`. A constructor whose exact type has no text gets the name of its struct. The type of a closure is `Function`. |
+| `f(Int) calls itself and has no written result type` | The result type that Julia finds for the method, or `Any`. When Giulia then refuses this type, the result is `Any`. An own `==` and an own `isequal` get `Bool`, and an own `hash` gets `UInt64`. A constructor whose code ends with `Box{T}(…)` or `new{T}(…)` gets `Box{T}`, and another one whose exact type has no text gets the name of its struct. The type of a closure is `Function`. |
 | `the result of STEPS() is Tuple{Step{Int}}, … gives Tuple{Step}`, for a constant with a computed value | `return (value::Tuple{Step{Int}})`, because Julia knows the type of the constant. |
 | `the keyword editor needs Editor, find_editor() gives Any`, for a default value | `editor::Editor = (find_editor()::Editor)`. Julia tests the type of the value in the same call. |
 | `only a tuple or an array gives its parts, value gives Any` | `a = value[1]` and `b = value[2]` in place of `a, b = value`. |
 | `parse needs a value of an exact type`, and the same for `tryparse` | `parse_integer(value)`, `tryparse_integer(value)` or `tryparse_float(value)`, which select their method when the program runs. |
 | `this array needs a value of an exact type`, for a list of variables such as `[a, b]` | `make_value_list(Any[a, b])`, which gives the list the type of its values. Two kinds of numbers become one, as in Julia. One difference: beside a `nothing`, the numbers keep their types. |
+| `this array needs A, … gives B`, for a list such as `["type" => "text", "count" => 1]`, when no other form of the item helps | `make_value_list(Any["type" => "text", "count" => 1])`. The list is open. A list with tuples or with pairs of different types is a `Vector{Any}`, and Julia finds a nearer type, such as `Vector{Pair{String}}`. |
 | `for needs a value of an exact type`, for a range such as `1:count` | `1:Int[count][1]`, because an element of a list has the type of the list. |
 | `right is ChainEnd, … gives ChainLink`, for the result of a fold | `right = open_value(ChainEnd())` as the start, so the loop can give the variable values of other types. |
 | `*` needs two numbers, it gets String and String | `multiply_or_join(a, b)`, whose methods select a product or one text by the types. |
@@ -308,7 +311,9 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `there is no f(Int); f exists as f(Never, Vararg{Any})`, for a function `f` without a method | `f(open_value(count))`. The call selects its method in the run, so it throws a `MethodError` there, as in Julia. |
 | `field result is Union{Nothing,Tuple{Float64,Vector{Int}}}, temporary_1 gives Tuple{Float64,Any}` | `value.result = (time, items)::Tuple{Float64,Vector{Int}}`. The run tests each part, and a part of another type is an error. |
 | ``write `String(copy(bytes))`, because `String(bytes)` empties the array in Julia`` | `take_text!(bytes)`, a support function that gives the text and empties the list, as Julia does. |
-| `wait needs a value of an exact type, task gives Any`, and the same for `fetch` | `wait_for_open_value(task)` or `fetch_value(task)`, a support function that waits for a task, a condition, a timer or a program. It gives an error for another value. A test such as `task isa OwnWork` stands before it for each type of the program with its own `wait`. |
+| `wait needs a value of an exact type, task gives Any` | `wait_for_open_value(task)`, a support function that waits for a task, a condition, a timer or a program. It gives an error for another value. A test such as `task isa OwnWork` stands before it for each type of the program with its own `wait`. |
+| `fetch needs a value of an exact type, work gives Any` | `fetch_value(work)`, a support function that waits for a task and gives back each other value, as in Julia. A test such as `work isa OwnWork` stands before it for each type of the program with its own `fetch`. |
+| `` `...` needs a tuple, a pair, an array, a text, a character or a number, (1:count) gives UnitRange{Int}``, in a tuple | `(collect(1:count)...,)` |
 | ``a method of `Base.hash` gives a UInt64, hash_open gives Any`` | `return (hash_open(bag.parts, start)::UInt64)`: a test of the type stands around each result of the method. |
 | `this array needs Pair{Symbol,Any}, the value gives Pair{Symbol,Int}`, for `push!(list, name => size)` | `push!(list, convert_value(Pair{Symbol,Any}, (name => size)))`. The message can also name a call that gives the pair. |
 | `a part with the type @NamedTuple{left::Int} in the type of a tuple with names is not in the language yet` | `(sides = open_value(sides), title = "box")`: each part that is no literal gets an open type. A tuple with names in the code of another one, such as `(sides = (left = 1,),)`, gets it without the question. |
@@ -328,7 +333,8 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `the element is Vector{Int}, path gives Any, and a part of a tuple changes by no method of convert yet`, for `names[1], paths[1] = name, path` | The tuple gets a variable, and `paths[1] = temporary_1[2]` follows. |
 | `at is Vector, find_next(…) gives Union{Nothing,Vector{Int}}`, for a variable with its first value in `count, at = 0, [1]` | `count, at = (0, open_value([1]))` |
 | `there is no method convert(Type{Dict{Int,Any}}, Nothing)`, for a variable that is `nothing` in some runs | `Row(open_value(measured), count)`, a field of this type gets an open value. The run ends with an error when the value is `nothing`, as in Julia. |
-| `an index needs an array or a text`, in a `@test_throws MethodError` | `open_value(cell)[] = 1`, because the test asks for an exception of the run. |
+| `an index needs an array or a text`, in a `@test_throws MethodError`, and an index write in a `@test_throws Exception` | `open_value(cell)[] = 1`, because the test asks for an exception of the run. |
+| `add_named() needs the keyword first`, in a `@test_throws UndefKeywordError` | `add_named(; open_value((second = 2,))...)`, so only the run knows the keywords of the call. |
 
 `ANSWER_FORMS` in [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl) has the list of these forms.
 
@@ -459,7 +465,7 @@ end
 | a `Ref`, an array, a text or `C_NULL` as an argument | The same value. `pointer(values)` becomes `values`, and `GC.@preserve` goes away, because Giulia keeps the array in its place while C has it. |
 | an object with an own `Base.unsafe_convert` | `unsafe_convert(Ptr{T}, object)::Ptr{T}` with a method of the support functions. The type stands behind the call, because C needs an exact type also when only the run knows the type of the object. |
 | a struct of 4 or 8 bytes by its value | One number with the bits of its fields, when they are numbers without a sign |
-| a test that can reach a call of C, a file, the environment or another program | `declares(outside_effect)` as its first line. Giulia then runs the test each time and keeps no result. |
+| a test that can reach a call of C, a file, the environment, another program or `errormonitor` | `declares(outside_effect)` as its first line. Giulia then runs the test each time and keeps no result. |
 
 The converter refuses `@cfunction`, a variable number of arguments, a call without a library whose function is in
 none of the two, and `pointer(values)` outside of a call of C. One such form has a text: `unsafe_load(Ptr{T}(pointer(bytes, place)))` for a
@@ -643,7 +649,8 @@ the list does not have, the test stops with this name. Then write the list again
 
 Such a part is a program for a run, and not for a count. So a method that Giulia refuses also gets a body that only stops
 with its name, and so does a function that has no method in the part. An error of another method can be the reason of such an
-answer. So after the last question, each refused method gets its own body one more time, and only a second refusal counts. A call
+answer. So after the last question, each refused method gets its own body one more time. When methods call each other, Giulia can refuse all of
+them again because of one error. So the converter then sends each refused method alone, until no method comes back, and only a refusal of this question counts. A call
 of a function without a method throws a `MethodError` in Julia, and Giulia refuses the caller before the run. So the function gets the method
 `f(value::Never, values...)`, which takes no value of a run, because no value has the type `Never`. Then `applicable` and `hasmethod` give `false`, as in Julia. When Giulia refuses the text of the stop too,
 each default value of the method stops with the same error. After the last answer, the methods and all definitions that stayed out get their own text one more time.
@@ -651,7 +658,10 @@ each default value of the method stops with the same error. After the last answe
 A test function of Julia becomes one test of Giulia or more:
 
 - `@test check` becomes an `if` with an error, and `@test_throws` becomes a `try`. `@test_throws "words" code` asks whether the text of the
-  exception has these words. The converter refuses a regular expression, a function or a value in the place of the words.
+  exception has these words, and a regular expression in their place asks for a match. `@test_throws KeyError(:b) code` compares the type and
+  each field of the exception, as in Julia. The converter refuses a function or a variable in the place of the words.
+- `@test_throws MethodError count_row([4, 5])` becomes `count_row(open_value([4, 5]))`, and so does a `TypeError`. Giulia knows the types of the
+  values and refuses such a call before the run. With open values, the call throws in the run, as in Julia.
 - `@test a ≈ b atol = 0.1` is the call with the option as a keyword, `≈(a, b; atol = 0.1)`, as in Julia.
 - `@test_broken check` fails when the check gives `true`. A check that throws, or that gives another value, passes.
   `@test_skip` has no code in the test.
@@ -690,15 +700,15 @@ renderer in memory, so the run needs no screen. The daily run has this test too.
 julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia ../json-editor-program
 ```
 
-- The six tests compare a number of the documents and the pictures. Giulia gives each test 1 s, so they take the first picture, 25 inputs,
-  3 events, and the four sessions in three tests.
+- The seven tests compare a number of the documents and the pictures. Giulia gives each test 1 s, so they take the first picture, 25 inputs,
+  3 events, and the five sessions in four tests.
 - Then the folder `../json-editor-program` gets the editor for a person and its archive, as [below](#build-the-json-editor-for-another-computer). The next
   checks run the editor of the unpacked archive in a system that has only the library of C. So a computer without Julia, SDL, fonts and the checkout
   can run it.
 - The executable has the message of each use of a type parameter that can end the window, such as `I()` in a method with `where {I}`. Giulia does
   not have these uses yet in a call that selects its method in the run, and no `catch` takes this end. The check compares these messages with the three
   that are known. When a new one comes, find the method in the text of the program by the name of the parameter, and write a replacement.
-- The editor runs the four sessions of [JsonWindowSession.jl](../../tool/converter/rule/JsonWindowSession.jl). A session is one window in the
+- The editor runs the five sessions of [JsonWindowSession.jl](../../tool/converter/rule/JsonWindowSession.jl). A session is one window in the
   loop of the real editor, `run_editor!`, as a person has it: keys, clicks, a new place, a new size, some faults, and a close. The editor goes on
   after a fault and writes its message, such as `[fault] read in editor: a fault in a reader`. One of the faults is a method that Giulia does
   not accept, and that only stops.

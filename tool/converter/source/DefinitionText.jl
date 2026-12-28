@@ -622,7 +622,7 @@ const FIXED_RESULTS = Dict{Any, String}((==) => "Bool", isequal => "Bool", hash 
 """
 The result type of a method that needs a written one in Giulia, because it calls itself. It is
 the type that Julia finds for all values of the arguments, or `Any` when Giulia does not have it.
-A constructor of a struct with types in braces gets the struct without them.
+A constructor whose code ends with `Box{T}(…)` or `new{T}(…)` has the type `Box{T}`. Another constructor of a struct with types in braces gets the struct without them.
 A method of a print has it at once, because the print of a part can reach the method itself.
 A method of an operation of `FIXED_RESULTS` has the type of this table.
 A method that always throws gives no value in Giulia, and no caller can then use the value of
@@ -644,6 +644,8 @@ function write_missing_result!(c::Conversion, thing, signature, body)
         get_head(argument) === :... ? Vararg{Any} : get_head(argument) === :(::) ? something(compute_type(c, argument.args[end]), Any) : Any
     end
     value = find_meaning(c.names, thing...).value
+    made_type = value isa Type ? find_made_type(c, value, body) : nothing
+    made_type === nothing || return string("::", made_type)
     callee = get_head(signature.args[1]) === :curly ? compute_type(c, signature.args[1]) : nothing
     all_values = foldr(UnionAll, collect(values(c.type_variables)); init = callee === nothing ? Tuple{types...} : Tuple{Type{callee}, types...})
     # In `Box{T}(size)`, the type `T` of the result comes from the call, so Julia gets the whole signature.
@@ -657,6 +659,20 @@ function write_missing_result!(c::Conversion, thing, signature, body)
     end
     union!(c.needs, trial.needs)
     return string("::", text)
+end
+
+"The text of the type `Box{T}` for a constructor of `Box` whose code ends with `Box{T}(…)` or `new{T}(…)`, or `nothing`. Each name in the braces is a type parameter of the method."
+function find_made_type(c::Conversion, type::Type, body)
+    while get_head(body) in (:block, :return) && !isempty(body.args)
+        any(has_return, body.args[1:end-1]) && return nothing
+        body = last(body.args)
+    end
+    get_head(body) === :call && get_head(body.args[1]) === :curly || return nothing
+    name, parameters = body.args[1].args[1], body.args[1].args[2:end]
+    all(parameter -> parameter isa Symbol && haskey(c.type_variables, parameter), parameters) || return nothing
+    meaning = name === :new ? nothing : find_global(c, name)
+    name === :new || meaning !== nothing && meaning.value === type || return nothing
+    return string(write_type_value!(c, type), "{", join((write_type!(c, parameter) for parameter in parameters), ", "), "}")
 end
 
 "The count of the fields that a `new` in a method of the type `thing` gives values, and whether it can leave the last ones without a value."
