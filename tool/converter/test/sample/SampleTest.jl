@@ -346,6 +346,9 @@ function test_forms()
         @test length(steps) == 3 && steps[:base] === (0.5, 1.0, 2.0) && steps[:second] === (4.5, 7.5, 0.5)
         @test SampleProgram.join_three((1, 2), ("a", "b"), (:c, :d)) == ("1ac", "2bd") && SampleProgram.measure_angle(-1.0, 0.0) === (3.141592653589793, -1.0)
         @test SampleProgram.get_left_side(3) === 3 && SampleProgram.describe_sides(1).title == "box" && SampleProgram.make_new_record(SampleProgram.Blank) == SampleProgram.Blank("blank", 1)
+        @test SampleProgram.make_file_record(SampleProgram.RecordFile{SampleProgram.Blank}("a")) === SampleProgram.Blank("blank", 1)
+        @test only(SampleProgram.list_file_records(Any[SampleProgram.RecordFile{SampleProgram.Blank}("a")])) === SampleProgram.Blank("blank", 1)
+        @test SampleProgram.make_sized_record(SampleProgram.Note, "a", 2) === SampleProgram.Note("a", 2) && SampleProgram.make_number(Float64, 2) === 2.0
         named = SampleProgram.list_name_sizes([:a, :bc])
         @test named isa Vector{Pair{Symbol, Any}} && [pair.second for pair in named] == Any[1, 2, 1.5]
         joined = SampleProgram.join_rows(Pair{Symbol, Int}[:a => 1], Pair{Symbol, Any}[:b => "b"])
@@ -440,7 +443,7 @@ function test_forms()
         @test SampleProgram.measure_team(SampleProgram.Team([1, 2, 3]), 3) === (13, 2, true, -1) && !SampleProgram.measure_team(SampleProgram.Team([1]), 3)[3]
         @test SampleProgram.find_members(SampleProgram.Team([1, 4, 2]), 2) == (2, 3, Any[2, 1, 4, 2]) && SampleProgram.find_members(SampleProgram.Team([5]), 2) == (1, nothing, Any[2, 5])
         @test (swaps = SampleProgram.list_swaps([:a => 1]; more = ("b" => :c,)); typeof(swaps) == Vector{Pair{Any, Any}} && swaps == Any[:a => 1, "b" => :c])
-        @test (table = SampleProgram.put_corner!(Dict{Any, Any}(), 1, 2, "near"); table[1] == (2, "near") && table[("near", 2)] == 1)
+        @test (table = SampleProgram.put_corner!(Dict{Any, Any}(), 1, 2, "near"); table[1] == (2, "near") && table[("near", 2)] == 1 && table[:named] == (left = 2, right = "near"))
         @test SampleProgram.count_all_values((3, 4)) == (1, "near", 2) && SampleProgram.count_all_values([3]) == (1, "near", 1) && SampleProgram.count_all_values("far") == (1, "near", 3)
         @test SampleProgram.list_members(SampleProgram.Team([1, 2])) == [1, 2] && SampleProgram.write_item_type(SampleProgram.list_members(SampleProgram.Team([SampleProgram.Box(1)]))) == "Box"
         @test SampleProgram.write_item_type(SampleProgram.Team([SampleProgram.Box(1)])) == "Box" && SampleProgram.write_item_type(SampleProgram.Crowd(Any["a", 4])) == "Any"
@@ -503,6 +506,8 @@ function test_forms()
         @test SampleProgram.list_kinds(Any[1, "a", 2]) == [true, false]
         @test SampleProgram.subtract_sides((5, 1), (2, 3)) === (3, 0) && SampleProgram.has_sides((0, 2)) === (false, true)
         @test SampleProgram.measure_texts(["a", "abc"]) == [1, 3]
+        @test SampleProgram.has_text_list(String[]) && SampleProgram.has_text_list(Any["a", "bc"]) && !SampleProgram.has_text_list(("a", "b"))
+        @test SampleProgram.list_name_texts(Any["a", "bc"]) == ["a", "bc"] && SampleProgram.list_name_texts(("a", "b")) == ("a", "b")
     end
     @testset "functions for the parts of a list" begin
         @test SampleProgram.has_part(Any[1, nothing], 2) && !SampleProgram.has_part(Any[1, nothing], 3)
@@ -582,6 +587,8 @@ function test_forms()
         @test SampleProgram.make_open_record(true, value -> value + 1) === SampleProgram.Note("ab", 3) && SampleProgram.make_open_record(false, value -> value) === SampleProgram.Note("ab", 2)
         @test SampleProgram.read_named_part(SampleProgram.Box(5), SampleProgram.FieldName(:width)) == 5 && SampleProgram.read_named_part(SampleProgram.Box(5), SampleProgram.FieldName(:other)) === nothing
         @test SampleProgram.is_blank_part(['a', ' ', ' '], 2, 3) && !SampleProgram.is_blank_part(['a', ' ', ' '], 1, 3) && SampleProgram.drop_up_to(["a", "b", "c"], 1) == ["b", "c"]
+        @test [SampleProgram.describe_limits(limits) for limits in SampleProgram.list_limits()] == ["0.1 to 1.0 by 0.05", "1 to 5 by 1", "no limits"]
+        @test SampleProgram.list_axis_values() == [1.0, 0.75, 0.5, 0.25, 0.0]
         @test sprint(SampleProgram.write_marked, "a") == "<a>"
         @test SampleProgram.measure_ends(3, true) == 3 && SampleProgram.measure_ends(0, true) == 0 && SampleProgram.measure_ends(3, false) == 1
         @test SampleProgram.get_place_line(SampleProgram.CodePlace(nothing, 4)) == 4
@@ -722,7 +729,7 @@ function test_forms()
         @test SampleProgram.round_to_places(1234.5) == 1230.0 && SampleProgram.round_to_places(-0.0012345) == -0.00123 && SampleProgram.round_to_places(0.0) == 0.0
         @test SampleProgram.read_truth("true") === true && SampleProgram.read_truth(" false") === false && SampleProgram.read_truth("1") === true && SampleProgram.read_truth("yes") === nothing
         @test SampleProgram.find_home_path(" ~/a ") == string(homedir(), "/a") && SampleProgram.find_home_path("/b") == "/b"
-        @test SampleProgram.describe_error_number(2) == "No such file or directory" && startswith(SampleProgram.make_free_path("/tmp"), "/tmp/")
+        @test SampleProgram.describe_error_number(2) == "No such file or directory" && SampleProgram.describe_small_error(Int32(-2)) == "No such file or directory" && startswith(SampleProgram.make_free_path("/tmp"), "/tmp/")
     end
     @testset "own methods of a conversion, and a dictionary of pairs" begin
         @test SampleProgram.make_label("ab").size == 2 && SampleProgram.make_label("ab").text == "ab"
@@ -767,6 +774,7 @@ function test_forms()
         red = SampleProgram.make_red_sheet("ab", Pair{Symbol, Any}[:lines => ["x"], :width => 7, :width => 8])
         @test list_parts(red) == ("ab", 8, :red, ["x"]) && list_parts(SampleProgram.make_red_sheet("ab", (lines = ["y"], color = :blue))) == ("ab", 3, :blue, ["y"])
         @test_throws UndefKeywordError SampleProgram.make_red_sheet("ab", Dict{Symbol, Any}(:width => 7))
+        @test list_parts(SampleProgram.make_blue_sheet("ab", :lines => ["x"], :width => 7)) == ("ab", 7, :blue, ["x"])
         @test SampleProgram.write_other_sides(Dict{Symbol, Any}(:left => 1, :right => "b")) == "1 0 b" && SampleProgram.write_other_sides(Any[(:left, 4), (:right, 5), (:middle, 6)]) == "4 6 5"
         @test SampleProgram.write_one_side(:right, "r") == "1 3 r" && SampleProgram.write_one_side(:left, nothing) == "nothing 3 2"
         card = make_paper(:Card, ("abc",), :size => 2)
@@ -774,6 +782,26 @@ function test_forms()
         @test SampleProgram.find_paper_type(:Paper) === SampleProgram.Paper && SampleProgram.find_paper_type(:CountTicket) === SampleProgram.CountTicket
         ticket = make_paper(:CountTicket, (7,), :price => 5)
         @test ticket isa SampleProgram.CountTicket && ticket.price === 5 && ticket.seat == 7
+    end
+    @testset "the name of a module, functions with two values, and commands" begin
+        @test SampleProgram.list_shelf_sides(SampleProgram.Box(3)) == [4, 5, 10]
+        note = SampleProgram.Slot(["a"])
+        @test SampleProgram.has_same_objects(Any[note, 1], Any[note, 1]) && !SampleProgram.has_same_objects([note], [SampleProgram.Slot(["a"])])
+        @test SampleProgram.find_addends([1, 2, 3], [4, 5], 7) == ((2, 5), 4) && SampleProgram.find_addends([1, 2], [4, 5], 1) == ((0, 0), 4)
+        @test SampleProgram.compare_numbers([1, 2, 4, 2], [4, 1, 2]) == (true, false, true, true, [1, 2, -2], Int[])
+        @test SampleProgram.compare_numbers([3, 3], [-1, 5]) == (false, true, false, false, [0], [3])
+        @test SampleProgram.list_command_words("b", ["c d", "e"]) == ["sh", "-c", "b", "a/b.txt", "two words", "-x=1,2", "c d", "e", string("b", Char(96))]
+    end
+    @testset "values that change their type" begin
+        @test SampleProgram.count_steps_to([4, 5, 6], 6) == 2 && SampleProgram.count_steps_to([4, 5, 6], 7) == 3
+        names, paths = Any["a"], [[1]]
+        @test SampleProgram.replace_first_path!(names, paths, Any[(:a, [3]), (:b, [1, 2])]) == 3 && names == Any[:b] && paths == [[1, 2]]
+        @test SampleProgram.make_width_row([3, 4], true).widths == [3, 4] && SampleProgram.make_width_row([3, 4], false).count == 0
+        @test SampleProgram.find_open_places([2, 0]) == Any[(2, 3), nothing]
+        @test SampleProgram.count_known_places(["a", "b"], [2.0], Any[nothing, (1.0, 2.0)]) == 1 && SampleProgram.count_known_places(["a"], [2.0], Any[nothing]) == 0
+    end
+    @testset "the lines of a file" begin
+        @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]
     end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT

@@ -86,12 +86,6 @@ function (scoped::_FaultScopedComputation)()
     end
 end
 
-# replaces ProjecturedKernel.DocumentModule._admit_constructed_value!(T, name, cell, declared_type, value) hash cb044df2d56ca1b3
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. The conversion of Julia is missing: the constructor of a document throws for each value of another type, also for one that Julia converts, such as 1 for a `Float64`. The exception names the struct, the field, the declared type and the type of the value.
-function _admit_constructed_value!(T, name, cell, declared_type, value)::Nothing
-    throw(DeclaredTypeMismatchException(T, name, declared_type, value))
-end
-
 # replaces ProjecturedKernel.DocumentModule.get_stored_value(value) hash 31c78770402dc171
 # TEMPORARY until Giulia has a `map` whose result has a type that only the run knows. A list or a tuple with names that holds a referenced document stops the run. Each other value has the result of Julia.
 function get_stored_value(value)::Any
@@ -123,13 +117,16 @@ function get_stored_value(value)::Any
 end
 
 # replaces ProjecturedKernel.DocumentModule._convert_losslessly(declared_type, value) hash eee701279e8f267b
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A number for an `Int` or a `Float64`, also in a union with `Nothing`, has the result of Julia. A text, a symbol and `nothing` have no conversion, also a text for a `SubString`, which Julia converts. Each other value stops the run.
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A number for an `Int` or a `Float64`, also in a union with `Nothing`, has the result of Julia. A list for a `CollectionDocument` becomes a `CellVector`, as the `convert` of the editor does. A text, a symbol and `nothing` have no conversion, also a text for a `SubString`, which Julia converts. Each other value stops the run.
 function _convert_losslessly(declared_type, value)::Any
     if value isa declared_type
         return value
     end
     if value isa Union{Nothing,Symbol,String}
         return _NOT_CONVERTED()
+    end
+    if value isa AbstractVector && declared_type === Union{CellMatrix,CellTable,CellVector,ListNode}
+        return CellVector(value)
     end
     if !(value isa Number)
         error("_convert_losslessly: this value has no conversion in Giulia yet")
@@ -203,6 +200,35 @@ end
 # TEMPORARY until Giulia has a question for the method that a call selects. The converter writes the answer of Julia as methods of `has_own_show`.
 function _has_own_show(value)
     return has_own_show(value)
+end
+
+# replaces ProjecturedKernel.GestureModule._constrain_field(name::Symbol, value) hash 56ac12b760a50c80
+# TEMPORARY until Giulia has a tuple with a name that only the run knows. The callers constrain only these three fields, and each has one type in its event.
+function _constrain_field(name::Symbol, value)
+    if value === nothing
+        return (;)
+    elseif name === :char
+        return (char = value::Char,)
+    elseif name === :key
+        return (key = value::Symbol,)
+    elseif name === :button
+        return (button = value::Symbol,)
+    end
+    error("a gesture pattern constrains the character, the key or the button, and not another field")
+end
+
+# replaces ProjecturedKernel.ProjectionModule._get_output_path_computations(input, map_forward, dormant::Bool, context) hash 0f4fea35c0cec002
+# TEMPORARY until Giulia has the type of a tuple with names whose part is one of two closures. Here one closure asks `dormant` when it runs.
+function _get_output_path_computations(input, map_forward, dormant::Bool, context)
+    selection = function ()
+        if dormant
+            return map_selection_forward(input, map_forward; live = is_live_place(context))
+        elseif is_live_selection(input) && is_live_place(context)
+            return map_selection_forward(input, map_forward)
+        end
+        return nothing
+    end
+    return (selection = selection, mouse_target = () -> map_mouse_target_forward(input, map_forward))
 end
 
 # replaces ProjecturedKernel.ProjectionModule._scan_atomic!(p, doc, out) hash 2364fccd06c189ea
@@ -295,6 +321,7 @@ end
 
 # adds ProjecturedKernel.DocumentModule.copy_fields_by_kind(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int)
 # TEMPORARY until Giulia has a call of a type that only the run knows, and a type `K{V}` whose name `K` only the run knows. `make_from_values` makes the document and `make_typed_cell` makes its cells.
+# Giulia gives no names of the fields of `base`, a type without its parameters. `Ts` has one type for each field of the cell layout, and the mouse target is the last field.
 function copy_fields_by_kind(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int)::Document
     T = typeof(doc)
     base = get_document_schema_type(T)::Type
@@ -321,8 +348,7 @@ function copy_fields_by_kind(K::Type{<:AbstractCell}, doc::Document, policy, dep
             push!(args, v)
         end
     end
-    names = fieldnames(base)
-    if length(args) < length(names) && names[length(args) + 1] === :mouse_target
+    if Ts !== nothing && length(args) < length(Ts)
         push!(args, make_typed_cell(K, _kinded_value_type(K, Ts, length(args) + 1, nothing), nothing))
     end
     return make_from_values(base, args)
@@ -514,7 +540,7 @@ function _get_fault_count_bucket(count::Integer)::Int
     return bucket
 end
 
-# replaces ProjecturedSDL.SdlModule._read_x11_monitors() hash ac35ca34ab07cffa
+# replaces ProjecturedSDL.SdlModule._read_x11_monitors() hash 617ad3fa9ad1e9b0
 # TEMPORARY until a program of Giulia can start a process. The first window does not ask `xrandr`. SDL then says which displays the screen has.
 function _read_x11_monitors()::Nothing
     return nothing
@@ -574,7 +600,7 @@ function find_font_resolution(resources::String)::Float64
     return 0.0
 end
 
-# replaces ProjecturedSDL.SdlModule._detect_display_density!() hash 6bf24250d2f13e7a
+# replaces ProjecturedSDL.SdlModule._detect_display_density!() hash 53db076952f8a886
 # Giulia has neither `ENV` nor `Regex`, and a program of it can not start `xrdb`. The library of X11 gives the text that `xrdb` prints.
 function _detect_display_density!()::Bool
     if (_DISPLAY_DENSITY_PROBED[]::Ref{Bool})[]
@@ -615,6 +641,13 @@ end
 # TEMPORARY, for the lists of a document: a list with a type for its items.
 function make_typed_list(::Type{CellVector{T}}, items) where {T}
     return CellVector{T}(items)
+end
+
+# adds ProjecturedKernel.DocumentModule.make_from_values(::Type{CellVector}, values::Vector{Any})
+# The converter writes the method for `CellVector{T}`, and `CellVector` without a type in its braces is no `CellVector{T}`. A new tab makes one with no values, as `CellVector()` in Julia.
+function make_from_values(::Type{CellVector}, values::Vector{Any})
+    length(values) == 0 || error("make_from_values: a CellVector without the type of its items takes no value")
+    return CellVector(values)
 end
 
 # adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{ListDocument}, items)
@@ -687,6 +720,71 @@ function _read_page_key(p::Union{TextBlockToGraphicsCanvas,TextToGraphics}, ioma
     return KeepPointOperation(ReplaceSelectionOperation(selection), (0, Int(move)))
 end
 
+# replaces ProjecturedKernel.GestureModule._make_limit(::Type{T}, limit::Real) hash 553a3701b32437fa
+# TEMPORARY until Giulia has a call of a type that only the run knows. For a number, `convert` gives the same value as the call of the type.
+function _make_limit(::Type{T}, limit::Real)::T where {T}
+    return T[limit][1]
+end
+
+# replaces ProjecturedKernel.EditorModule._make_pinned_task(f, thread::Int) hash e7df78f894d8e3f5
+# A program of Giulia has one thread, so each task stays on it.
+function _make_pinned_task(f, thread::Int)
+    if thread != 1
+        error("The task could not be pinned to thread $thread.")
+    end
+    return Task(() -> f())
+end
+
+# replaces ProjecturedKernel.EditorModule._make_code_unit_task(function_, pool::Symbol) hash 90c3f6dcead0f005
+# A program of Giulia has one thread, so each pool has this thread.
+function _make_code_unit_task(function_, pool::Symbol)
+    return Task(() -> function_())
+end
+
+# replaces ProjecturedKernel.AgentModule._collect_val_kinds(function_) hash e81741ed65a245bf
+# TEMPORARY until Giulia has a question for the methods of a function. The converter writes the kinds into the text. The kernel calls this function with these two functions only.
+function _collect_val_kinds(function_)::Vector{Symbol}
+    if function_ === make_agent_server
+        return VALUE_NAMES(make_agent_server)
+    end
+    return VALUE_NAMES(make_agent_connection)
+end
+
+# replaces ProjecturedKernel.LlmModule.get_llm_backend_names() hash dcd37ba4a73ba5e0
+# TEMPORARY until Giulia has a question for the methods of a function. The converter writes the names into the text.
+function get_llm_backend_names()::Vector{Symbol}
+    return VALUE_NAMES(make_llm)
+end
+
+# replaces ProjecturedKernel.ToolModule.wait_in_code_unit(seconds::Real) hash 7729101bc4b92872
+# A program of Giulia has one thread, so the condition needs no lock.
+function wait_in_code_unit(seconds::Real)
+    scope = _CURRENT_STOP_SCOPE[]
+    if scope === nothing
+        sleep(Float64(seconds))
+        return nothing
+    end
+    condition = Base.Condition()
+    is_done = Ref{Bool}(false)
+    timer = Timer(Float64(seconds)) do ended
+        is_done[] = true
+        notify(condition)
+        return nothing
+    end
+    attach_code_unit_stop!(() -> notify(condition))
+    try
+        while !is_done[] && !scope.stop[]
+            wait(condition)
+        end
+    finally
+        close(timer)
+    end
+    if scope.stop[]
+        throw(InterruptException())
+    end
+    return nothing
+end
+
 # replaces ProjecturedPlatform.SerializationModule._find_pred_type(names::_PredNames, name::Symbol) hash 8152f8e7959dd32d
 # Giulia finds no type by its name in a run. The converter writes each name that a file can use with its type, so a program knows the types that it has at its start.
 function _find_pred_type(names::_PredNames, name::Symbol)
@@ -695,11 +793,12 @@ function _find_pred_type(names::_PredNames, name::Symbol)
     end
     for row in NAME_TABLE(collect_pred_names)
         if row.first === name
-            if row.second isa String
-                error(row.second)
+            found = row.second
+            if found isa String
+                error(found)
             end
-            names.found[name] = row.second
-            return row.second
+            names.found[name] = found
+            return found
         end
     end
     return nothing
@@ -735,16 +834,32 @@ function make_pred_document(T::Type, positional, keywords)
     if !isempty(places)
         error("a .pred file gives values that no constructor of $(nameof(T)) takes")
     end
-    for name in fieldnames(T)
-        if is_view_state_field(T, name)
-            continue
-        end
+    for name in find_pred_fields(T)
         if !haskey(values, name)
             error("a .pred file builds $(nameof(T)) from its fields, and it gives no $(name)")
         end
         push!(places, values[name])
     end
     return make_from_values(T, places)
+end
+
+# adds ProjecturedPlatform.SerializationModule.find_pred_fields(T::Type)
+# Giulia gives no fields of a struct without its type parameters, such as `TextString`. The converter writes the names of the fields that a file has before each type.
+function find_pred_fields(T::Type)
+    names = ""
+    for row in NAME_TABLE(collect_pred_fields)
+        value = row.second
+        if value isa String
+            names = value
+        elseif value === T
+            fields = Symbol[]
+            for name in split(names)
+                push!(fields, Symbol(String(name)))
+            end
+            return fields
+        end
+    end
+    error("a .pred file can not build $(nameof(T)) from its fields")
 end
 
 # adds ProjecturedPlatform.SerializationModule.make_from_names(type::Type, values::Vector{Any}, names::Dict{Symbol, Any})
@@ -755,7 +870,7 @@ end
 
 # replaces ProjecturedPlatform.SerializationModule._evaluate_splice(project, index, call::_MarkerCall) hash 087f6a7017ded9a5
 # Giulia has no call with keywords whose names only the run knows. No function of a marker has a keyword, so such a call throws a `MethodError` in both languages.
-function _evaluate_splice(project, index, call::_MarkerCall)
+function _evaluate_splice(project, index, call::_MarkerCall)::Any
     if !(call.module_name === nothing)
         return _build_text_value(call)
     end
@@ -796,4 +911,175 @@ function _evaluate_splice(project, index, call::_MarkerCall)
         throw(MethodError(called, (project, positional...)))
     end
     return called(project, positional...)
+end
+
+# adds ProjecturedPlatform.ArrangementModule._find_pattern_entry(entries, relative)
+# TEMPORARY until Giulia has the type `AbstractVector` as a value. The answer is that of `_find_entry_at(entries, relative, AbstractVector)`.
+function _find_pattern_entry(entries, relative)
+    for entry in entries
+        at = entry.at
+        if at isa AbstractVector && _is_entry_at(at, relative)
+            return entry
+        end
+    end
+    return nothing
+end
+
+# replaces ProjecturedPlatform.ArrangementModule.find_arranged_projection(reference, context, default; bar = nothing) hash e55260eb7e7d30bd
+# TEMPORARY until Giulia has the type `AbstractVector` as a value. `_find_pattern_entry` asks for a pattern.
+function find_arranged_projection(reference, context, default; bar = nothing)
+    arrangement = get_property(context, :arrangement, nothing)
+    if arrangement === nothing
+        return default
+    end
+    place = _find_relative_reference(arrangement.base[], reference)
+    if place === nothing
+        return default
+    end
+    picks = get_property(context, :arranged_picks, Any[])
+    for pick in picks
+        if pick.paths[].source == place && pick.rows[] !== nothing
+            return default
+        end
+    end
+    relative = _find_source_reference(place, picks)
+    entries = arrangement.arrangement.entries
+    entry = something(_find_entry_at(entries, relative, Reference), _find_pattern_entry(entries, relative), Some(nothing))
+    if entry === nothing
+        return default
+    end
+    descriptions = Any[]
+    for description in entry.projections
+        push!(descriptions, description)
+    end
+    if isempty(descriptions)
+        return default
+    end
+    return _get_entry_chain(arrangement, entry, descriptions, default, bar)
+end
+
+# replaces ProjecturedPlatform.ArrangementModule.find_arranged_entry(context) hash ee39234c9f65742b
+# TEMPORARY until Giulia has the type `AbstractVector` as a value. `_find_pattern_entry` asks for a pattern.
+function find_arranged_entry(context)
+    found = _find_printed_place(context)
+    if found === nothing
+        return nothing
+    end
+    place = found[2]
+    picks = get_property(context, :arranged_picks, Any[])
+    own = findlast(pick -> pick.paths[].place == place, picks)
+    if own !== nothing
+        place = picks[own].paths[].source
+        picks = picks[1:(own - 1)]
+    end
+    relative = _find_source_reference(place, picks)
+    entries = found[1].arrangement.entries
+    return something(_find_entry_at(entries, relative, Reference), _find_pattern_entry(entries, relative), Some(nothing))
+end
+
+# replaces ProjecturedKernel.CellModule.make_similar_cell(c::ImmutableCell{T}, v) hash 8595c24fafc9c160
+# TEMPORARY until Giulia selects between the constructor of a struct and a method such as `ImmutableCell{T}(::Computation)` when only the run knows `T`. A value of another type than the one of the cell stops the run, and Julia changes it into that type.
+function make_similar_cell(c::ImmutableCell{T}, v) where {T}
+    if T === Any
+        return ImmutableCell{Any}(v)
+    elseif T === typeof(v)
+        return ImmutableCell(v)
+    end
+    error("make_similar_cell: a value of another type than the one of a fixed cell has no form in Giulia yet")
+end
+
+# adds ProjecturedPlatform.ArrangementModule.get_nonmissing_type(type)
+# TEMPORARY until Giulia has `nonmissingtype`. A type with `Missing` that has no row here stops the run.
+function get_nonmissing_type(type)
+    if type === Union{Missing,Int}
+        return Int
+    elseif type === Union{Missing,Float64}
+        return Float64
+    elseif type === Union{Missing,Bool}
+        return Bool
+    elseif type === Union{Missing,String}
+        return String
+    elseif type !== Any && Missing <: type
+        error("get_nonmissing_type: this type has no form in Giulia yet")
+    end
+    return type
+end
+
+# replaces ProjecturedPlatform.ArrangementModule.parse_filter_text(text::AbstractString, type::Type = Any) hash c6bc287c9e5cee0c
+# TEMPORARY until Giulia has `nonmissingtype`. The text is a `String` here, because `tryparse` of Giulia takes no `SubString`.
+function parse_filter_text(text::AbstractString, type::Type = Any)
+    text = String(strip(String(text)))
+    if isempty(text)
+        return nothing
+    end
+    if (text == "missing")
+        return _MissingCondition(true)
+    end
+    if (text == "!missing")
+        return _MissingCondition(false)
+    end
+    T = get_nonmissing_type(type)
+    if _is_regular_expression(text)
+        return _parse_regular_expression(text)
+    end
+    if startswith(text, "!")
+        if _is_regular_expression(text[(2:end)])
+            return _parse_regular_expression(text[(2:end)]; negated = true)
+        end
+    end
+    if startswith(text, "!=")
+        return _parse_equal_filter(text[(3:end)], T; negated = true)
+    end
+    if startswith(text, "=")
+        return _parse_equal_filter(text[(2:end)], T)
+    end
+    for (prefix, order) in ((">=", >=), ("<=", <=), (">", >), ("<", <))
+        if !startswith(text, prefix)
+            continue
+        end
+        if !_has_number_forms(T)
+            return "a comparison needs a column of numbers"
+        end
+        bound = tryparse(Float64, String(strip(text[((length(prefix) + 1):end)])))
+        if (bound === nothing)
+            return "the value after $(prefix) is no number"
+        end
+        return _OrderCondition(order, bound)
+    end
+    range = match(Regex("^(\\S+?)\\s*\\.\\.\\s*(\\S+)\$"), text)
+    if ((range !== nothing) && _has_number_forms(T))
+        low, high = (tryparse(Float64, String(range[1]::SubString{String})), tryparse(Float64, String(range[2]::SubString{String})))
+        if ((low === nothing) || (high === nothing))
+            return "a range is two numbers, such as 10..20"
+        end
+        return _RangeCondition(low, high)
+    end
+    return _MatchCondition(_make_contains_regex(text))
+end
+
+# replaces ProjecturedPlatform.WidgetModule.compute_value_counts(column::AbstractVector; limit::Int = _VALUE_LIST_LIMIT) hash 22ec8e7c44dbe7be
+# TEMPORARY until Giulia has `nonmissingtype`.
+function compute_value_counts(column::AbstractVector; limit::Int = _VALUE_LIST_LIMIT)
+    counts = make_Dict_value(get_nonmissing_type(eltype(column)), Int)
+    for value in column
+        if ismissing(value)
+            continue
+        end
+        count = get(counts, value, 0)
+        if (count == 0)
+            if (length(counts) == limit)
+                return nothing
+            end
+        end
+        counts[value] = (count + 1)
+    end
+    counted = collect(counts)
+    try
+        sort!(counted; by = first)
+    catch exception
+        if !(exception isa MethodError)
+            rethrow()
+        end
+    end
+    return counted
 end

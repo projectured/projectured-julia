@@ -73,8 +73,6 @@ function _get_help_columns(children)
     ["name" => Content, "without arguments" => Content, "names to type" => Content, "description" => Fill]
 end
 
-_is_projection_entry(entry::HelpEntry) = entry.type isa Type && entry.type <: Projection
-
 _get_help_cells(group::HelpGroup) = Any[group.name, string(group.count), group.description]
 _get_help_cells(entry::HelpEntry) =
     _is_projection_entry(entry) ? Any[entry.name, entry.description] :

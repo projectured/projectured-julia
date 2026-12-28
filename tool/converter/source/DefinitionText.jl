@@ -215,7 +215,7 @@ end
 
 "Convert a definition. `forms` has the forms that an answer of Giulia asks for, such as `:by_index`."
 function convert_definition(names::ProgramNames, definition::Definition, forms = Set{Symbol}())
-    form = definition.kind === :method ? change_local_signatures(names, definition.form) : definition.form
+    form = definition.kind === :method ? change_local_signatures(names, open_local_modules(names, definition.owner, definition.form)) : definition.form
     c = Conversion(names, definition.owner, forms; code = form)
     thing = find_defined_thing(names, definition)
     counts = 0:0
@@ -476,12 +476,12 @@ function write_method!(c::Conversion, form::Expr, thing)
         result = name_types_only!(() -> result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type)), c)
         write_line!(c, string("function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
         head_place = length(c.lines)
+        is_test = thing !== nothing && haskey(c.names.tests, thing)
+        is_test && thing in c.names.foreign_tests && write_line!(c, "    declares(outside_effect)")
         append!(c.lines, indent_lines(start))
         foreach(name -> body = name_keyword_list!(c, body, name), find_keyword_lists(signature))
         write_early_names!(c)
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
-        is_test = thing !== nothing && haskey(c.names.tests, thing)
-        is_test && thing in c.names.foreign_tests && write_line!(c, "    declares(outside_effect)")
         write_body() = write_test_scope!(() -> write_block!(c, body, :return), c, thing)
         is_test || (gives_type_for_types(c, signature, body) ? name_types_only!(write_body, c, LISTED_TYPE) : write_body())
         is_test && write_test_scope!(c, thing) do

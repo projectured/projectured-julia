@@ -91,6 +91,9 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :text_places => ReasonRow("`eachindex` of a text", "the converter"),
     :named_values => ReasonRow("a list of pairs or a dictionary behind a `;`", "another form"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
+    :converted_tuple => ReasonRow("a tuple that Giulia must convert for a list or for a result", "the converter"),
+    :converted_part => ReasonRow("a part of a tuple that Giulia must convert for an element", "the converter"),
+    :absent_value => ReasonRow("a value that can be `nothing`, for a field that takes no `nothing`", "the converter"),
     :tuple_in_field => ReasonRow("a tuple with parts of an open type in a field", "the converter"),
     :tuple_at_place => ReasonRow("a tuple with parts of an open type at a place of a list with an open type", "the converter"),
     :present_value => ReasonRow("a function of the language with a value that can be `nothing`", "the converter"),
@@ -130,7 +133,6 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :module_as_value => ReasonRow("a module as a value", "a rule of Giulia"),
     :jump_in_value => ReasonRow("a `return` inside the default value of an argument", "the converter"),
     :try_in_value => ReasonRow("a `try` that gives a variable its value, with a jump out of it", "the converter"),
-    :break_of_two_loops => ReasonRow("a `break` in a loop over two lists", "the converter"),
     :top_level_code => ReasonRow("code at the top level", "the converter"),
     :old_replacement => ReasonRow("a replacement that is older than its definition", "the converter"),
     :other_form => ReasonRow("another form of Julia", "the converter"),
@@ -147,6 +149,9 @@ const LIST_ITEM_MESSAGE = r"^(?:this array needs|the element is) ((?:Tuple|Pair|
 
 "The message about a tuple that does not fit into a field, with the name of the field and with its type."
 const FIELD_TUPLE_MESSAGE = r"^field (\S+) is ((?:Tuple|Union)\{\S*\}), .+ gives Tuple\{"
+
+"The message about a value that can be `nothing`, for the field of a constructor that takes no `nothing`. It has the type of the field."
+const ABSENT_MESSAGE = r"^there is no method convert\(Type\{(\S+)\}, Nothing\); "
 
 "The message about a call of a type that only the run knows, with the name of the variable that has the type."
 const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType|UnionAll)\b"
@@ -198,8 +203,11 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`eachindex` needs an array, .+ gives (String|SubString|AbstractString)" => :text_places,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
-    r"^the selection of setindex!\(.* for a value of the type Tuple\b" => :tuple_at_place,
+    r"^the selection of setindex!\(.* for a value of the type (?:Tuple\b|@NamedTuple\{)" => :tuple_at_place,
+    r"^the selection of convert\(.* for a value of the type Tuple\{" => :converted_tuple,
     r" is not in the language yet: (part 3|a later part) of step 4 " => :open_type_parameter,
+    r"^the element is .+, and a part of a tuple changes by no method of `convert` yet; " => :converted_part,
+    ABSENT_MESSAGE => :absent_value,
     r"^the type (Type|Val)\b.* is not in the language yet: " => :type_as_argument,
     r"^the type .* as a value is not in the language yet: |^a union is no value in the language|^\S+ is a variable here$" => :type_as_value,
     r": write a tuple with names as " => :named_tuple_call,
@@ -258,7 +266,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :character_output => :open_output, :default_value => :default_value,
     :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :empty_function => :empty_function, :known_result => :known_result,
     :own_list_parts => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
-    :converted_value => :converted_parts, :named_values => :named_values, :text_places => :text_places)
+    :converted_value => :converted_parts, :named_values => :named_values, :text_places => :text_places, :converted_tuple => :open_rule_list, :converted_part => :parts_alone, :absent_value => :absent_value)
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")
@@ -322,10 +330,15 @@ const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
     :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])),
     :type_value => (TYPE_VALUE_MESSAGE, found -> make_present_form("Type", found[1])),
     :empty_function => (EMPTY_FUNCTION_MESSAGE, found -> make_empty_function_form(found[1])),
-    :known_result => (RESULT_MESSAGE, found -> make_result_form(found[1])), :tuple_in_field => (FIELD_TUPLE_MESSAGE, found -> make_field_form(found[1], found[2])))
+    :known_result => (RESULT_MESSAGE, found -> make_result_form(found[1])), :tuple_in_field => (FIELD_TUPLE_MESSAGE, found -> make_field_form(found[1], found[2])),
+    :absent_value => (ABSENT_MESSAGE, found -> make_absent_form(found[1])))
 
 "The form in which a tuple for the field `name` has the type `type` of the field."
 make_field_form(name, type) = Symbol("the field ", name, " takes ", type)
+
+"The form in which a variable for a field of the type `type` has an open type, because its value can be `nothing`. The constructor then throws in the run, as in Julia."
+make_absent_form(type) = Symbol("a variable for a field of the type ", type)
+const ABSENT_FORM = r"^a variable for a field of the type (.+)$"
 
 "The form in which `item`, a variable, a call or the code of a tuple or of a pair, has the type `type` where a list takes it."
 make_item_form(type, item) = Symbol("a list of ", type, " takes ", item)

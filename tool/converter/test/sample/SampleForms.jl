@@ -1052,6 +1052,16 @@ end
 Blank() = Blank("blank", 1)
 make_new_record(type::Type) = type()
 
+"The type of its records is a type parameter. Only the run knows it when the file comes from a list."
+struct RecordFile{T}
+    name::String
+end
+make_file_record(::RecordFile{T}) where {T} = T()
+list_file_records(files) = Any[make_file_record(file) for file in files]
+make_sized_record(::Type{T}, text, size) where {T <: Record} = T(text, size)
+"No type of the limit is a record, so the call stays as it is."
+make_number(::Type{T}, value) where {T <: Number} = T(value)
+
 "A copy of a record. Its type is called with the values of its fields."
 function copy_record(record::Record)
     type = typeof(record)
@@ -1165,6 +1175,7 @@ make_paper(name::Symbol, values::Vector{Any}, names::Vector{Pair{Symbol, Any}}) 
 "Calls with names that only the run knows: of a type of the run, of a type of the program, and of a function."
 make_wide_paper(type::Type{<:Paper}, title, names) = type(title; width = 30, names...)
 make_red_sheet(title, names) = Sheet(title; color = :red, names...)
+make_blue_sheet(title, names...) = Sheet(title; color = :blue, names...)
 write_other_sides(table) = write_sides(; middle = 0, table...)
 write_one_side(name::Symbol, side) = write_sides(; left = 1, right = 2, middle = 3, (name => side,)...)
 fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)
@@ -1232,11 +1243,16 @@ round_to_places(number::Float64) = round(number; sigdigits = 3)
 read_truth(text::AbstractString) = tryparse(Bool, text)
 find_home_path(path::AbstractString) = expanduser(strip(path))
 describe_error_number(code::Int) = Libc.strerror(code)
+describe_small_error(code::Int32) = Libc.strerror(-code)
 make_free_path(folder::String) = tempname(folder; cleanup = false)
 
 "The names from `first` to `last` as one text."
 join_part(names::Vector{String}, first::Int, last::Int) = join(@view(names[first:last]), ' ')
 drop_up_to(items::Vector{String}, first) = items[(first + 1):end]
+"The limits of a number are a range of `Float64`, and only the run knows its type."
+list_limits() = Any[0.1:0.05:1.0, 1:5, nothing]
+describe_limits(limits) = limits isa AbstractRange ? string(first(limits), " to ", last(limits), " by ", step(limits)) : "no limits"
+list_axis_values() = collect(1.0:-0.25:0.0)
 function write_marked(io::IO, text::String)
     write(io, "<", text, ">")
     return nothing
@@ -1418,8 +1434,8 @@ Base.getindex(team::Team, place::Int) = team.members[place]
 find_members(team, wanted) = (findfirst(member -> member >= wanted, team), findlast(member -> member <= wanted, team), Any[wanted, team...])
 list_swaps(swaps; more = ()) = Pair{Any, Any}[swaps..., more...]
 make_first_team() = Team{Any}(Any[1, "near"])
-"A tuple of two arguments as the value and as the place of a list whose type only the run knows."
-put_corner!(table, key, a, b) = (table[key] = (a, b); table[(b, a)] = key; table)
+"A tuple of two arguments as the value and as the place of a list whose type only the run knows, and one with names."
+put_corner!(table, key, a, b) = (table[key] = (a, b); table[(b, a)] = key; table[:named] = (left = a, right = b); table)
 count_team_values(first, second, others...) = (first, second, length(others))
 "The parts of a list of the program as the arguments of a call, and those of a text, a tuple and a list."
 count_all_values(others) = count_team_values(make_first_team()..., others...)
@@ -1556,6 +1572,10 @@ list_kinds(items) = unique(item isa Int for item in items)
 subtract_sides(left::NTuple{2, Int}, right::NTuple{2, Int}) = max.(0, left .- right)
 has_sides(sides) = sides .> 0
 measure_texts(texts::Vector{String}) = length.(texts)
+
+"The names as texts. The list of no names has the type of the texts too."
+list_name_texts(names) = String.(names)
+has_text_list(names) = list_name_texts(names) isa Vector{String}
 
 # ── tuples whose parts have types that only the run knows ──
 
@@ -2338,3 +2358,94 @@ print_shape_session(io::IO = stdout) = print_session(io, SampleProgram, SHAPE_SE
 
 "The session has a variable with the name of the argument, so it stays as it is."
 print_wrong_session(side::IO) = print_session(side, SampleProgram, SHAPE_SESSION)
+
+# ── the name of a module, functions with two values, and commands ──
+
+"A local name of a module, which a closure and a question use too."
+function list_shelf_sides(box::Box)
+    shelf = SampleProgram
+    sides = map(step -> shelf.get_side(box) + step, [1, 2])
+    isdefined(shelf, :Box) && !isdefined(shelf, :LostBox) && push!(sides, shelf.LIMIT)
+    return sides
+end
+
+has_same_objects(items, others) = length(items) == length(others) && all(map(===, items, others))
+
+"The first two numbers with the wanted sum, and the count of the sums. The `break` ends the loops over both lists."
+function find_addends(numbers::Vector{Int}, others::Vector{Int}, wanted::Int)
+    found, count = (0, 0), 0
+    for number in numbers, other in others
+        count += 1
+        number + other == wanted || continue
+        found = (number, other)
+        break
+    end
+    return found, count
+end
+
+"What `issetequal`, `allequal`, `⊇`, `diff` and `setdiff` with three lists say about two lists."
+compare_numbers(numbers::Vector{Int}, others::Vector{Int}) =
+    (issetequal(numbers, others), allequal(numbers), allequal(number > 0 for number in others), numbers ⊇ others, diff(numbers), setdiff(numbers, others, [1]))
+
+list_command_words(name::String, parts::Vector{String}) = `sh -c $name a/$(name).txt "two words" -x=1,2 $parts $(string(name, "\x60"))`.exec
+
+"The count of the lines of a file with this text."
+function count_file_lines(text::String)
+    path = tempname()
+    write(path, text)
+    count = countlines(path)
+    rm(path)
+    return count
+end
+
+# ── values that change their type in a tuple, in a list and in a struct ──
+
+"The steps from the first number of a list to another one. Behind the last number, the place has no value."
+function count_steps_to(numbers::Vector{Int}, wanted::Int)
+    count, at = 0, [numbers[1]]
+    while at !== nothing && at != [wanted]
+        count, at = count + 1, find_next_number(numbers, at)
+    end
+    return count
+end
+function find_next_number(numbers::Vector{Int}, at::Vector{Int})
+    for place in 1:length(numbers) - 1
+        numbers[place] == at[1] && return [numbers[place + 1]]
+    end
+    return nothing
+end
+
+"The paths of a list of pairs replace the first path, one after the other."
+function replace_first_path!(names::Vector{Any}, paths::Vector{Vector{Int}}, rows)
+    count = 0
+    for (name, path) in rows
+        names[1], paths[1] = name, path
+        count += length(path)
+    end
+    return count
+end
+
+struct WidthRow
+    side::Any
+    widths::Vector{Int}
+    count::Int
+end
+
+"Only a row with widths reads the variable, and it is `nothing` for each other row."
+function make_width_row(widths::Vector{Int}, has_widths::Bool)
+    measured, side = has_widths ? copy(widths) : nothing, has_widths ? :left : nothing
+    return has_widths ? WidthRow(side, measured, length(widths)) : WidthRow(side, Int[], 0)
+end
+
+"The place of each number, or `nothing` for a number that is not positive."
+find_open_places(numbers) = [number > 0 ? (number, number + 1) : nothing for number in numbers]
+
+"The middle of each thing with a known place. The rule of the second `for` uses variables with an open type, and the list is empty when no place is known."
+function count_known_places(things, sizes, places)
+    size = sizes[1]
+    known = [(place[1] + size / 2, place[2] + size / 2)
+             for (number, thing) in enumerate(things)
+             for place in (places[number],)
+             if place !== nothing]
+    return isempty(known) ? 0 : length(known)
+end

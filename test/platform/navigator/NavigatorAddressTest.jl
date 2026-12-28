@@ -148,3 +148,19 @@ function test_navigator_address()
     end
 end
 end
+
+"""
+    test_navigator()
+
+The navigator: its visits, the choices of its address, the edit of its address, its view, the open of a page, its gestures, and its
+save, its duplicate and its tab.
+"""
+const test_navigator = TestSuite("navigator", [
+    test_navigator_visits,
+    test_navigator_choices,
+    test_navigator_to_widget,
+    test_open_page_operation,
+    test_navigator_gestures,
+    test_navigator_document,
+    test_navigator_address,
+])

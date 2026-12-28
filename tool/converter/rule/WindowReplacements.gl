@@ -170,21 +170,6 @@ function _refuse_key_focus!(win::Ptr{Nothing})::Nothing
     return nothing
 end
 
-# replaces ProjecturedKernel.GestureModule._constrain_field(name::Symbol, value) hash 56ac12b760a50c80
-# Giulia makes no tuple with a name that only the run knows. The patterns of the editor constrain one of these three fields.
-function _constrain_field(name::Symbol, value)::NamedTuple
-    if value === nothing
-        return (;)
-    elseif name === :char
-        return (char = value,)
-    elseif name === :key
-        return (key = value,)
-    elseif name === :button
-        return (button = value,)
-    end
-    error(string("_constrain_field: no pattern constrains the field ", name))
-end
-
 # replaces ProjecturedPlatform.GraphicsModule.map_event_position(event::Union{Event, Gesture}, move) hash e21ff14acb061f3d
 # TEMPORARY until Giulia has a `convert` to a type that only the run knows. Each position of an event or a gesture is an `Int`.
 function map_event_position(event::Union{Event, Gesture}, move)::Any
@@ -270,4 +255,22 @@ function _get_native_window_place(w::WindowDocument, unit_ratio::Float64)::Tuple
         return (Int32(SDL_WINDOWPOS_CENTERED()), Int32(SDL_WINDOWPOS_CENTERED()))
     end
     return (Int32(_to_device(w.x, unit_ratio)), Int32(_to_device(w.y, unit_ratio)))
+end
+
+# replaces ProjecturedPlatform.DomainModule.get_insertion_candidates(kept::InsertionCandidates, root::Type) hash 4c752d13734ed17f
+# The Julia text also computes the candidates again after a change of the loaded code. The types of a program of Giulia do not change while it runs.
+function get_insertion_candidates(kept::InsertionCandidates, root::Type)::Vector{Type}
+    if !haskey(kept.types, root)
+        kept.types[root] = compute_insertion_candidates(root)
+    end
+    return kept.types[root]
+end
+
+# replaces ProjecturedPlatform.SyntaxModule._make_insertion_cancel_operation(p::InsertionToSyntaxLeaf, ins) hash 0b7ad5379d1c9a27
+# TEMPORARY until Giulia can call a type that only the run knows. The Julia text calls the type, and `make_from_values` calls the same constructor.
+function _make_insertion_cancel_operation(p::InsertionToSyntaxLeaf, ins)
+    if p.cancel !== nothing
+        return make_replace_document_operation(EmptyReference(), p.cancel(ins))
+    end
+    return make_replace_document_operation(EmptyReference(), make_from_values(get_nothing_document(typeof(ins)), Any[]))
 end

@@ -80,11 +80,14 @@ function collect(::Type{Pair{A, B}}, items::I)::Vector{Pair{A, B}} where {A, B, 
 end
 
 # The nearest type above the types of all values, as in Julia. When the values have one family and
-# some types in their braces are equal, Julia keeps these types, and this list does not.
+# some types in their braces are equal, Julia keeps these types, and this list does not. A list with a tuple gets the type
+# `Any`, because the run gives no type of a tuple.
 function collect_shared(items)::Any
     types = Any[]
     for item in items
-        if item !== nothing
+        if item isa Tuple || item isa NamedTuple
+            return collect(Any, items)
+        elseif item !== nothing
             push!(types, typeof(item))
         end
     end
@@ -384,7 +387,7 @@ function narrow_list(items::Vector{T})::Any where {T}
         return items
     end
     for item in items
-        if typeof(item) !== typeof(first)
+        if item isa Tuple || item isa NamedTuple || typeof(item) !== typeof(first)
             return collect_shared(items)
         end
     end
@@ -730,6 +733,19 @@ function broadcast_values(f::F, values)::Any where {F}
     return join_point_results(results, values, nothing)
 end
 
+# `String.(values)`: each result has the type `T`, so the list for no values has it too, as in Julia.
+function broadcast_to_type(::Type{T}, f::F, values::AbstractVector)::Vector{T} where {T, F}
+    results = T[]
+    for value in values
+        push!(results, f(value))
+    end
+    return results
+end
+
+function broadcast_to_type(::Type{T}, f::F, values)::Any where {T, F}
+    return broadcast_values(f, values)
+end
+
 # `f.(values, others)`: the function for the parts of both. A plain value, and the only part of a list, is the same for each part of the other one.
 function broadcast_values(f::F, values, others)::Any where {F}
     results = Any[]
@@ -848,4 +864,48 @@ function searchsortedlast(items::Vector{T}, item::T)::Int where {T}
         end
     end
     return low
+end
+
+# Whether two lists have the same items, without their order and their counts.
+function issetequal(first::A, second::B)::Bool where {A, B}
+    return issubset(first, second) && issubset(second, first)
+end
+
+# Whether all items are equal. A list without items has no other item.
+function allequal(items::T)::Bool where {T}
+    has_first = false
+    first = nothing
+    for item in items
+        if !has_first
+            first = item
+            has_first = true
+        elseif !isequal(first, item)
+            return false
+        end
+    end
+    return true
+end
+
+# The step from each item to the next one.
+function diff(items::Vector{T})::Vector{T} where {T}
+    steps = T[]
+    for place in 2:length(items)
+        push!(steps, items[place] - items[place - 1])
+    end
+    return steps
+end
+
+# The items of the first list that no other list has, each one time.
+function setdiff(first::Vector{T}, second, third, others...)::Vector{T} where {T}
+    kept = T[]
+    for item in first
+        is_kept = !(item in kept) && !(item in second) && !(item in third)
+        for other in others
+            is_kept = is_kept && !(item in other)
+        end
+        if is_kept
+            push!(kept, item)
+        end
+    end
+    return kept
 end

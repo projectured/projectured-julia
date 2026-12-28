@@ -148,6 +148,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     @testset "calls that talk to Julia" begin
         # The line of the log stays out, and the report counts it.
         @test !occursin("the call", find_foreign(:count_call).text) && count_log_lines(find_foreign(:count_call).definition.form) == 1
+        @test find_foreign(:has_lost_package).text == "function has_lost_package()\n    return false\nend" && find_foreign(:has_own_package).text == "function has_own_package()\n    return true\nend"
         @test find_foreign(:is_compiling).text == "function is_compiling()\n    return ((Int32(0) != 0) || false)\nend"
         @test occursin("\n    if !(size > 0)\n        throw(AssertionError(\"the size is \$(size)\"))\n    end\n", find_foreign(:check_size).text)
         # The part for another system stays out.

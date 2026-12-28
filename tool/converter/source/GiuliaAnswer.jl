@@ -124,6 +124,9 @@ end
 "The branch of the new store with the program of the last request."
 const TRIAL_BRANCH = "trial"
 
+"The branch of the new store with the trial program and the own text of one method that only stops."
+const METHOD_BRANCH = "method"
+
 "The branch of the new store with the library of Giulia and the support functions."
 const LIBRARY_BRANCH = "library"
 
@@ -171,6 +174,7 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
         every = sort!(union(accepted, stored))
         kept, stand_ins = judge_definitions!(answer, program, every, every, trial; keeps_refused = false, stops)
     end
+    stops && restore_accepted_methods!(answer, program, trial)
     append!(answer.kept, kept)
     merge!(verdicts, answer.stopping_methods)
     append!(answer.stand_ins, sort!(collect(stand_ins); by = thing -> get_thing_key(program.names, thing)))
@@ -232,7 +236,9 @@ is an error, which names the definitions that Giulia still refuses, because the 
 function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, trial::TrialProgram; keeps_refused::Bool, stops::Bool = false)
     judged = Set(judged); verdicts = result.verdicts
     indices = keep_last_slots(program, indices)
+    round_count = 0
     while true
+        round_count += 1; start = time()
         stand_ins = find_missing_types(program, indices)
         missing_names = find_missing_type_names(program, indices, stand_ins)
         sent = filter(index -> !(program.definitions[index].thing in stand_ins) && !tests_missing_type(program.definitions[index], missing_names), indices)
@@ -242,6 +248,7 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         is_missing(message) = misses_definition(program, message)
         messages = find_errors!(is_missing, result.lost, program, sent, places, answer["errors"])
         errors = Dict(index => first(found) for (index, found) in messages)
+        write_round_line(stderr, round_count, length(sent), length(errors), time() - start)
         for (index, message) in errors
             index in judged && (verdicts[index] = GiuliaVerdict(is_missing(message) ? :unknown : :refused, message))
         end
@@ -262,6 +269,17 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         stops && filter!(index -> !stop_method!(result, program, index, GiuliaVerdict(is_missing(errors[index]) ? :unknown : :refused, errors[index])), refused)
         indices = filter(index -> !(index in refused), indices)
     end
+end
+
+"A round with fewer definitions takes only some seconds, so it writes no line."
+const LARGE_ROUND = 1000
+
+"Write a line about a round with a large program. So a person sees in a run of some minutes how far it is."
+function write_round_line(io::IO, round_count::Int, sent_count::Int, refused_count::Int, seconds::Real)
+    sent_count < LARGE_ROUND && return nothing
+    println(io, Libc.strftime("%H:%M:%S", time()), " round ", round_count, ": ", sent_count, " definitions asked, ", refused_count, " refused, ", round(Int, seconds), " s")
+    flush(io)
+    return nothing
 end
 
 "The names of the definitions with an error, each with its message, for the error of a round that changes nothing."
@@ -306,7 +324,7 @@ so each such variable has forms of its own, and so has each tuple that does not 
 Such a variable gets one of its own in each branch when the code permits it, because its type stays
 exact then. Else, or when the message comes again, it gets an open type. The forms of `NAMED_FORMS`
 have the name of a variable, a part, an argument or a function too. A result that does not fit to the type that Julia finds
-gets the type `Any`. A constant has only the form with
+gets the type `Any`, and so does a tuple that Giulia must convert for a list or for a result. A constant has only the form with
 an exact value and those of `CONSTANT_KINDS`. A method that only stops has no other body, so only its signature gets the form.
 """
 function write_other_form!(program::ConvertedProgram, index::Int, message::String)
@@ -320,6 +338,7 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
     (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct, :constant))) && return false
     choices = form === :result_type && kind === :open_result ? ((form,), (WIDE_RESULT,)) :
         form === :open_named_parts ? ((form,), (form, :result_type), (WIDE_RESULT,)) :
+        kind === :converted_tuple ? ((OPEN_RULE_LIST,), (WIDE_RESULT,)) :
         variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
         named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])), (OPEN_RULE_LIST,), (:open_call,)) : ((form,),)
     for forms in choices
@@ -611,6 +630,21 @@ function send_program!(trial::TrialProgram, text::String)
     haskey(answer, "program") ? (trial.number = answer["program"]) :
         foreach(entry -> get(entry, "line", 0) <= count('\n', text) || error("Giulia refuses the text of the branch `", trial.start, "`: ", entry["message"]), get(answer, "errors", ()))
     return answer
+end
+
+"""
+Give the text of one definition, which the trial program has already, to Giulia, and return the errors of its answer. The text goes into
+a branch of its own. The trial branch takes the program of this branch only when there is no error, so a refused text never changes it.
+"""
+function try_definition!(trial::TrialProgram, text::String)
+    ask_command(trial.command, ["delete-branch", METHOD_BRANCH])
+    number = ask_command(trial.command, ["branch", METHOD_BRANCH, TRIAL_BRANCH])["program"]
+    answer = ask_command(trial.command, ["set", METHOD_BRANCH, "--from", string(number), "--all"]; input = text)
+    haskey(answer, "errors") || error("Giulia gives no answer about a definition: ", first(string(answer), 1000))
+    isempty(answer["errors"]) || return answer["errors"]
+    ask_command(trial.command, ["delete-branch", TRIAL_BRANCH])
+    trial.number = ask_command(trial.command, ["branch", TRIAL_BRANCH, METHOD_BRANCH])["program"]
+    return answer["errors"]
 end
 
 """

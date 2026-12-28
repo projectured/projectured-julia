@@ -190,8 +190,29 @@ function write_global!(c::Conversion, meaning::Meaning)
     return get_name(c.names, thing)
 end
 
+"""
+The text of a command between two backticks. Each of `words` is a tuple with the texts and the values that Julia joins to one word. A text
+with a letter that has a meaning in a command stands behind a dollar sign, as each value does.
+"""
+function write_command!(c::Conversion, words)
+    write_part(part) = part isa String && occursin(r"^[\w./:=@%+,-]+$"a, part) ? part : write_command_value!(c, part)
+    return string("`", join((join(map(write_part, word.args)) for word in words), " "), "`")
+end
+
+"The text of a value in a command. A value whose text has a backtick gets a variable before the statement, because the backtick ends the command."
+function write_command_value!(c::Conversion, x)
+    text = write_value!(c, x)
+    occursin('`', text) || return string("\$(", text, ")")
+    name = make_temporary!(c)
+    write_line!(c, string(name, " = ", text))
+    return string("\$(", name, ")")
+end
+
 "The functions of the language that a program gives to a function such as `map`, which calls them with one value."
 const ONE_VALUE_FUNCTIONS = Set{Any}([string, repr, typeof, nameof, objectid, supertype, fieldnames, isnothing, wait, fetch])
+
+"The functions of the language that a program gives to a function such as `map`, which calls them with two values."
+const TWO_VALUE_FUNCTIONS = Set{Any}([===])
 
 "The functions of the language that a program gives as a value, and that its caller calls without a value."
 const CLOCK_FUNCTIONS = Set{Any}([time, time_ns])
@@ -203,6 +224,10 @@ function write_function_closure!(c::Conversion, value)
         return write_value!(c, Expr(:->, Expr(:tuple, object, index), Expr(:ref, object, index)))
     end
     value in CLOCK_FUNCTIONS && return write_value!(c, Expr(:->, Expr(:tuple), Expr(:call, GlobalRef(Base, nameof(value)))))
+    if value in TWO_VALUE_FUNCTIONS
+        one, other = gensym("one"), gensym("other")
+        return write_value!(c, Expr(:->, Expr(:tuple, one, other), Expr(:call, nameof(value), one, other)))
+    end
     value in ONE_VALUE_FUNCTIONS || return nothing
     name = gensym("value")
     return write_value!(c, Expr(:->, name, Expr(:call, GlobalRef(Base, nameof(value)), name)))
@@ -287,6 +312,8 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :call && return write_call!(c, x)
     head === :. && return write_dot!(c, x)
     head === :value_call && return write_arguments!(c, items[2:end]; callee = items[1])
+    # Giulia calls a type parameter, and not a value that is a type.
+    head === :parameter_call && return string(make_plain_name(items[1]), "(", write_arguments!(c, items[2:end]), ")")
     head === :ref && return write_index!(c, x)
     (head === :&& || head === :||) && return write_junction!(c, x)
     head === :comparison && return write_comparison!(c, items)
@@ -829,6 +856,8 @@ function write_call!(c::Conversion, x::Expr)::String
     arguments = Any[argument for argument in x.args[2:end] if !(argument isa LineNumberNode)]
     runtime_answer = find_runtime_answer(callee, arguments)
     runtime_answer === nothing || return runtime_answer
+    package_answer = find_package_answer(c, callee, arguments)
+    package_answer === nothing || return package_answer
     foreign_call = read_foreign_call(c, callee, arguments)
     foreign_call === nothing || return write_foreign_call!(c, foreign_call)
     callee isa UnexpandedMacro && return add_form!(c, :unexpanded_macro, "@macro_call()", detail = callee.name)
@@ -850,6 +879,7 @@ function write_call!(c::Conversion, x::Expr)::String
         callee.name === Symbol("@something") && !isempty(arguments) && return write_value!(c, make_first_something(c, arguments))
         callee.name === Symbol("@elapsed") && length(arguments) == 1 && return write_value!(c, make_timed_code(c, arguments[1]))
         callee.name in LOG_MACROS && return "nothing"
+        callee.name === Symbol("@cmd") && find_library_type(c.names, Cmd) !== nothing && return write_command!(c, arguments)
         pattern = get(PATTERN_MACROS, callee.name, nothing)
         pattern === nothing || find_library_type(c.names, pattern) === nothing ||
             return string(find_library_type(c.names, pattern), "(", join((write_text!(c, text) for text in arguments), ", "), ")")
@@ -893,8 +923,7 @@ function write_call!(c::Conversion, x::Expr)::String
         return string(type, "(", write_arguments!(c, arguments), ")")
     end
     if callee isa Symbol && !haskey(c.locals, callee) && haskey(c.type_variables, callee)
-        # Giulia calls a type parameter, and not a value that is a type.
-        return string(make_plain_name(callee), "(", write_arguments!(c, arguments), ")")
+        return write_type_parameter_call!(c, callee, arguments)
     end
     # Julia reads the function first, so the arguments have no effect.
     callee isa Symbol && !haskey(c.locals, callee) && is_missing_parameter(c, callee) && return write_name!(c, callee)
@@ -961,7 +990,7 @@ function write_call!(c::Conversion, x::Expr)::String
     if kind === :type || kind === :type_value
         filled = write_dictionary(c, meaning.value, callee, arguments)
         filled === nothing || return write_value!(c, filled)
-        arguments = make_set_items(meaning.value, name_empty_values(c, meaning.value, arguments))
+        arguments = make_set_items(meaning.value, open_absent_values(c, meaning.value, name_empty_values(c, meaning.value, arguments)))
         return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     if kind !== :function
@@ -1206,11 +1235,7 @@ function write_value_call!(c::Conversion, callee, arguments)
     question = find_type_question(c, callee)
     is_type_call = gives_type(callee) || question !== nothing && make_type_call_form(question) in c.forms || callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
     if is_type_call && constructor !== nothing && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
-        is_list = length(arguments) == 1 && get_head(arguments[1]) === :...
-        items = is_list ? arguments[1].args[1] : nothing
-        list = !is_list ? Expr(:ref, :Any, arguments...) : Expr(:typed_comprehension, GlobalRef(Core, :Any), get_head(items) === :generator ? items :
-            (item = find_free_name(:item, items, ()); Expr(:generator, item, Expr(:(=), item, items))))
-        return write_value!(c, Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list))
+        return write_value!(c, make_list_constructor_call(constructor, callee, arguments))
     end
     named = find_named_type_call(c, callee, arguments)
     named === nothing || return write_value!(c, named)
@@ -1477,6 +1502,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("!", write_operand!(c, arguments[1]))
     elseif value === (∉) && length(arguments) == 2 && !has_splat
         return write_value!(c, Expr(:call, GlobalRef(Base, :!), Expr(:call, GlobalRef(Base, :in), arguments...)))
+    elseif value === (⊇) && length(arguments) == 2 && !has_splat
+        return write_value!(c, Expr(:call, GlobalRef(Base, :issubset), arguments[2], arguments[1]))
     elseif value === in && length(arguments) == 1 && arguments[1] isa Symbol
         item = gensym("item")
         return write_value!(c, Expr(:->, item, Expr(:call, GlobalRef(Base, :in), item, arguments[1])))

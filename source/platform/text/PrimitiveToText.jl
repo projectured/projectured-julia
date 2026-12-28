@@ -308,13 +308,13 @@ _make_bool_operation(b::PrimitiveBool, value::Bool) = b.value === value ? nothin
 # ── PrimitiveToText (composite) ──────────────────────────────────────────────
 
 """
-    PrimitiveToText(; theme = nothing, bool_kw=(), number_kw=(), string_kw=())
+    PrimitiveToText(; theme = nothing, bool_kw=(;), number_kw=(;), string_kw=(;))
 
 Composite projection that converts all `PrimitiveDocument` types directly
 to `TextBlock` documents of one line. `theme`, a `TextTheme` scaled or not,
 gives the text of each kind; with none, the texts of the default theme.
 """
-function PrimitiveToText(; theme = nothing, bool_kw=(), number_kw=(), string_kw=())
+function PrimitiveToText(; theme = nothing, bool_kw=(;), number_kw=(;), string_kw=(;))
     TypeDispatchingProjection(
         PrimitiveBool      => PrimitiveBoolToText(; theme, bool_kw...),
         PrimitiveNumber    => PrimitiveNumberToText(; theme, allows_type_in = true, number_kw...),

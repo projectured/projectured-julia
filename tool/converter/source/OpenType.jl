@@ -168,6 +168,32 @@ function can_be_type(c::Conversion, callee)
     return name isa Symbol && name in c.names.type_value_names && (callee !== name || haskey(c.locals, name))
 end
 
+"The call of the constructor function of the rules that makes a value of the type `callee` from the `arguments` of its constructor."
+function make_list_constructor_call(constructor::ListConstructor, callee, arguments)
+    is_list = length(arguments) == 1 && get_head(arguments[1]) === :...
+    items = is_list ? arguments[1].args[1] : nothing
+    list = !is_list ? Expr(:ref, GlobalRef(Core, :Any), arguments...) : Expr(:typed_comprehension, GlobalRef(Core, :Any), get_head(items) === :generator ? items :
+        (item = find_free_name(:item, items, ()); Expr(:generator, item, Expr(:(=), item, items))))
+    return Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list)
+end
+
+"""
+The call of the type parameter `name`. Giulia takes `T()` only when it knows `T` before the run. A type below the supertype of the
+constructor function of the rules also makes its value with this function, and then a method that the run selects can make the value. The
+code tests the type when the limit of the type parameter lets it be another type too.
+"""
+function write_type_parameter_call!(c::Conversion, name::Symbol, arguments)
+    constructor = c.names.rules.list_constructor
+    limit = c.type_variables[name].ub
+    is_direct = constructor === nothing || Base.has_free_typevars(limit) || typeintersect(limit, constructor.supertype) === Union{} ||
+        any(argument -> get_head(argument) in (:parameters, :kw), arguments)
+    direct = Expr(:parameter_call, name, arguments...)
+    is_direct && return write_value!(c, direct)
+    made = make_list_constructor_call(constructor, name, arguments)
+    limit <: constructor.supertype && return write_value!(c, made)
+    return write_value!(c, Expr(:if, Expr(:<:, name, constructor.supertype), made, direct))
+end
+
 """
 The call of a value that can be a type. The run tests this: a type makes its value with the constructor function of the rules, and each
 other value is called.
@@ -202,12 +228,14 @@ end
 """
 The code of a tuple with names from the list `x` behind a `;`. The keywords `options...` of the method are one already. A message of Giulia
 says when the list has another type. For an argument without a type, only the run knows it, so this argument always goes through the support function.
+So do the pairs of an argument `fields...`, which are a tuple.
 """
 function convert_named_values(c::Conversion, x; is_needed::Bool = :named_values in c.forms)
     signature = get_head(c.code) in (:function, :(=)) ? get_signature_call(c.code.args[1]) : nothing
-    arguments = get_head(signature) === :call ? Any[part for argument in signature.args[2:end] for part in (get_head(argument) === :parameters ? argument.args : (argument,))] : Any[]
-    is_open = any(argument -> (get_head(argument) === :kw ? argument.args[1] : argument) === x, arguments)
-    is_own_list = Expr(:..., x) in arguments
+    arguments = get_head(signature) === :call ? signature.args[2:end] : Any[]
+    keywords = Any[part for argument in arguments if get_head(argument) === :parameters for part in argument.args]
+    is_open = Expr(:..., x) in arguments || any(argument -> (get_head(argument) === :kw ? argument.args[1] : argument) === x, [arguments; keywords])
+    is_own_list = Expr(:..., x) in keywords
     return (is_needed || is_open) && !is_own_list && has_support(c, "make_named_values") ? Expr(:support, "make_named_values", x) : x
 end
 

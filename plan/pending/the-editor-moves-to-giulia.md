@@ -2594,6 +2594,115 @@ function was written and taken out again on 2026-12-27. When that branch is on `
 Without a form: `LOADABLE_STANDARD_LIBRARIES`, whose values are package names of `Base.PkgId`, and the constructor `_GuideSection` with a text of an
 abstract type.
 
+**The tests of these forms.** At 3ca63f215, the part `forms` of the sample passes in Giulia 046972585 with 69 of 69 test sets, and the short tests
+have no failure. The forms answer the first message of about 53 of the 177 methods. Giulia 046972585 frees about 9 more.
+
+**Four faults that only the run shows.** I compared the problems of the third platform run with the forms and the replacements on 2026-12-27:
+
+- [x] **A tuple with names at a place of an open list**, `appearance.themes[type] = (theme = theme, scaled = scaled)`. The form for a tuple did not know the message
+  for a tuple with names. This is `set_theme!`, which stopped 230 test sets. The replacement for it was only in the rules of the application.
+- [x] **The copy of a document asked for the fields of a type without its parameters.** Giulia gives no names of such fields in the run. The replacement
+  `copy_fields_by_kind` now counts the declared types of the document. 10 test sets stopped there.
+- [x] **`String.(values)` for an empty list** gave a `Vector{Nothing}`, and `BuildCommandTask` needs a `Vector{String}`. 9 test sets stopped there. The
+  function or the type now says the type of the list. Julia gives a `Vector{Any}` when it does not know the types of the values, so the types differ in this case.
+- [x] **The call of a type parameter**, `get_file_format(::File{F}) where {F} = F()`. Giulia takes `F()` only when it knows `F` before the run. 23 test sets
+  stopped there. The code now tests the type and calls `make_from_values`. This form also reaches `make_insertion_document` and
+  `insert_document_operation`, and the replacement of `get_file_format` in the rules of the application is not necessary. `_make_limit` calls a type
+  of a number, so it keeps its replacement.
+
+**Ranges of `Float64`.** Three groups of settings of the editor and the tests have a range such as `0.1:0.05:1.0`, and about 10 test sets stopped there. The
+library of Giulia has only ranges of `Int` and `Char`, and a range of `Float64` is not planned there now. So the support functions of the converter have the type
+`FractionRange` with the results of Julia.
+
+**Seven more forms for tests of the platform.** At 94eb2f03b the converter refused 147 test sets of the platform. With
+these forms it takes 70 of them, and 77 stay refused (choices of the assistant):
+
+- **A local name of a module**, such as `tools = ProjecturedKernel.ToolModule`. The module stands in each place of the name. This is a step on
+  the form of the method before the converter reads it, so no other part of the converter knows a module as a value.
+- **`===` as a value**, such as `map(===, items, others)`: a closure.
+- **A `break` in a loop over two lists**: a variable that the outer loop asks.
+- **A literal command**, such as `` `git add $path` ``. Giulia has them since 046972585.
+- **`issetequal`, `allequal`, `diff`, `countlines` and `setdiff` with three lists**: support functions.
+- **`a ⊇ b`**: `issubset(b, a)`.
+- **The question whether a package is loaded**, `any(id -> id.name == "X", keys(Base.loaded_modules))`: the converter answers whether the program has
+  the package. A program of Giulia loads no package later, so the answer does not change in the run.
+
+**Four forms for the new conversions of Giulia.** With the local branch `own-convert` (9a744b3c4), Giulia converts the values of lists, results
+and fields before the run, and it refuses nine methods of the editor that it took before. The converter has a form for each of the four
+messages. They are in the table of the messages in the converter guide. The sample program checks them only with the texts of the messages, because
+`own-convert` is not on `main` of Giulia. A question to that Giulia with small texts passed for each form. If `own-convert` can take the old texts
+again before its land, the forms go away in one step when it is on `main`.
+
+The trial in the real program found two faults in these forms, and both are repaired:
+
+- **A tuple for elements of lists**, such as `(paths[i], names[i]) = …`, takes its parts one by one only at that place. A loop such as
+  `for (a, b) in rows` keeps its form.
+- **A value that can be `nothing`** opens only for the field whose type is in the message. The converter compares the text of the type. Before the
+  repair, a type that the converter did not know became `Any`, and another argument was opened.
+
+Two more faults came from the trial and from the fourth run of the platform tests, and both are repaired:
+
+- **The type of an empty list.** A list with two `for`, whose rule reads variables with an open type, had an unknown type, so an empty list stopped
+  the program. Each graph without a saved place stopped for this reason. Julia knows the type, but the converter counted the inner rule twice. It now
+  compares the closures of the rules by name, so an empty list keeps the type that Julia gives it.
+- **The declaration `outside_effect`** stood behind the first value of an early variable, and Giulia takes it only at the start of the body. This left
+  out 5 test sets of the platform.
+
+The hash of a definition with a literal command changed with the form for commands, so two replacements of SDL have a new hash.
+
+The converter still refuses the test sets with `@test_logs`, `@allocated`, `@eval`, a matrix, and a closure with keywords
+that the program gives to another function.
+
+**The fourth run of the platform tests** (2026-12-28 02:01, converter and rules c0ee16cac, Giulia 046972585): 596 of 1,474 test sets pass. The third
+run had 387. Each test set of the third run that has a name in the answer still passes. 27 of the new ones run only because of the new forms. The run
+tried only a part of the 55 stopped methods again, because each try runs the tests and takes about a minute.
+
+| Outcome | Test sets |
+|---|---:|
+| pass | 596 |
+| stop at `get_theme_place`, which asks for the module of a type | 261 |
+| stop at the values of a theme, a tuple with names that only the run knows | 227 |
+| stop at another method that has no text | 142 |
+| stop at another gap of the language or of the library | 90 |
+| end by time | 46 |
+| not in the program: the converter or Giulia refuses the test | 112 |
+
+The rules of the application window have a replacement for the first two causes and for 7 more methods that stop tests. The rules of the platform tests
+take the same file of replacements next, so nobody writes them a second time.
+
+**A proposal for the log (not decided, and not built).** The largest group of the 77 test sets is the log: 14 test sets use `@test_logs`, and 3 use
+`global_logger`. The converter leaves out all 115 lines such as `@warn` of the editor. So the page of the messages in the editor also stays empty in
+Giulia. Giulia has `stderr` now, so the reason in the converter guide is no longer true. The proposal has three parts:
+
+- Giulia gets `AbstractLogger`, `ConsoleLogger`, `global_logger` and `with_logger` with the meaning of Julia. The editor extends four functions of
+  them for its own logger, in `source/platform/log/MessageLogCapture.jl`.
+- The converter writes a line such as `@warn "text" value` as a call that asks the logger first. So a line that nobody reads computes no value, as in
+  Julia.
+- `@test_logs` becomes a logger that keeps the messages, and a check of the kept messages.
+
+The user decides whether the first part belongs to the library of Giulia or to the support functions of the converter. The store of the global logger is
+a value that the program changes, so it needs a start constant, and a new start constant also needs the word of the user.
+
+**What waits for the library or the language of Giulia**, by the first message of each method. The coordinator brings this list to the user:
+
+| Function or type | Methods | Place in the editor |
+|---|---:|---|
+| Dates: `DateTime`, `Date`, `UTM`, the periods, `Dates.format` | 5 | the time axis of a chart |
+| `nonmissingtype` | 2 | the filter text and the counts of a column |
+| `AbstractVector` as a value | 2 | an arranged projection. The rules of the editor have two replacements until Giulia has it. |
+| `range` with `length` | 1 | the samples of a function in a chart |
+| `first:last` of two `Int32` | 1 | the keys of SDL |
+| `atexit` | 1 | the end of the terminals |
+| `global_logger` | 1 | the message log |
+| `isprint` | 1 | a key in a reference |
+| `Base.Fix1` and `Base.Fix2` | 1 | a comparison in a filter |
+| `applicable` of a function value of the run | 1 | a button of a task |
+
+**One stop text has two cases.** The text is "a type parameter as a type, when its value is a tuple in the place of an open type". When the type
+parameter has the value `NamedTuple`, Giulia 046972585 passes it. This is the case of at least 208 of the 213 test sets of the third run. When a
+type parameter gets its value from a tuple in the run, as in `name => value` and `Some(value)`, the run still ends. Part 6.2b of the values of
+Giulia gives it. The converter has no form for it. The rules of the editor have replacements for single methods, and they go away with 6.2b.
+
 ### Four small forms on the branch `converter-small-forms`
 
 Each form has a sample in the tests of the converter, and Giulia 046972585 ran each sample. The count is the methods whose first message the
