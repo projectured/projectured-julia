@@ -662,6 +662,8 @@ function test_forms()
     end
     @testset "a union with a type that Giulia does not have" begin
         @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
+        mixed = SampleProgram.list_mixed_tags(1, SampleProgram.PlainTag("a"))
+        @test length(mixed) == 2 && mixed[1].value == 1 && mixed[2].value == "a" && SampleProgram.list_mixed_tags(1, SampleProgram.PlainTag(2))[2].value == 2
         @test SampleProgram.list_views(1, "a") isa Vector{Any} && SampleProgram.list_views(1, 2) == [1, 2] && SampleProgram.list_views("a", nothing)[1] == "a" && SampleProgram.join_edges(5, [5, 1]) == [0, 5, 5, 1]
         @test SampleProgram.describe_query("near") == "the text near" && !SampleProgram.is_expression("near")
         @test SampleProgram.measure_query("near") == 4 && SampleProgram.measure_query("", 1) == 0 && SampleProgram.name_outcome(:good) == "good"
