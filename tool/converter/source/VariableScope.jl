@@ -71,7 +71,7 @@ function visit_scope!(names::ScopeNames, x)
     elseif head === :let
         names.is_deep && append!(names.assigned, filter(item -> item isa Symbol, get_let_parts(items[1])))
         visit_inside!(items...)
-    elseif is_comprehension(x) || is_test_set(x) || is_test_mark(x) && items[1].name === Symbol("@test_throws")
+    elseif is_comprehension(x) || is_test_set(x) || is_test_mark(x) && items[1].name === Symbol("@test_throws") || head === :call && items[1] isa LibraryMacro && items[1].name === LOG_CHECK_MACRO
         visit_inside!(items...)
     else
         foreach(item -> visit_scope!(names, item), items)

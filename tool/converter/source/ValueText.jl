@@ -244,6 +244,7 @@ function write_library_value!(c::Conversion, meaning::Meaning)
     meaning.value === missing && has_support(c, "Missing") && return "Missing()"
     meaning.thing in LIBRARY_VALUES && string(meaning.thing[2]) in c.names.library.names && return string(meaning.thing[2])
     meaning.value === ENV && has_support(c, "EnvDict") && return "EnvDict()"
+    meaning.value isa Base.CoreLogging.LogLevel && has_log(c.names) && string(meaning.thing[2]) in c.names.library.names && return string(meaning.thing[2])
     add_reason!(c, :library_value, get_label(meaning.thing))
     return make_plain_name(meaning.thing[2])
 end
@@ -1006,6 +1007,7 @@ function write_call!(c::Conversion, x::Expr)::String
         callee.name === Symbol("@something") && !isempty(arguments) && return write_value!(c, make_first_something(c, arguments))
         callee.name === Symbol("@elapsed") && length(arguments) == 1 && return write_value!(c, make_timed_code(c, arguments[1]))
         callee.name in LOG_MACROS && return "nothing"
+        callee.name === LOG_CHECK_MACRO && popfirst!(arguments)         # the place of the code
         callee.name === Symbol("@cmd") && find_library_type(c.names, Cmd) !== nothing && return write_command!(c, arguments)
         pattern = get(PATTERN_MACROS, callee.name, nothing)
         pattern === nothing || find_library_type(c.names, pattern) === nothing ||

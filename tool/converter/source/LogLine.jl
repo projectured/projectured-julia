@@ -1,0 +1,72 @@
+# The lines of the log of Julia, such as `@warn "a message" name = value`. Giulia has no macro of the log. Its library has the function
+# `log_message`, which calls a function without arguments for the message and the values of a line. Nobody calls this function when no logger takes
+# the line, so such a line computes nothing, as in Julia.
+#
+# This step comes before the text of a method, so the function of a line follows the rules of each other closure.
+# Without `log_message` in the library, a line of the log stays out of the program (`LOG_MACROS`).
+
+"The macros of the log, each with the name of its level in `Base.CoreLogging`."
+const LOG_LEVEL_NAMES = Dict{Symbol, Symbol}(Symbol("@debug") => :Debug, Symbol("@info") => :Info, Symbol("@warn") => :Warn, Symbol("@error") => :Error)
+
+const LOG_CHECK_MACRO = Symbol("@test_logs")
+
+"The results that the library of Giulia expects from the methods of a logger."
+const LOGGER_RESULTS = Dict{Any, String}(Base.CoreLogging.min_enabled_level => "LogLevel", Base.CoreLogging.shouldlog => "Bool", Base.CoreLogging.catch_exceptions => "Bool")
+
+"The scoped value of the library that holds the global logger. A test or a start that can reach a change of the global logger gives it a value, as for a constant that changes."
+const LOG_PLACE = (Base.CoreLogging, :LOG_PLACE)
+const LOG_CHANGE = Need((Base.CoreLogging, :global_logger), 1)
+
+has_log(names::ProgramNames) = haskey(names.library.functions, "log_message")
+
+"The code `form` of a method of `owner` with a call of `log_message` for each line of the log, and a call of `check_logs` for each `@test_logs`."
+function open_log_lines(names::ProgramNames, owner::Module, form)
+    has_log(names) && form isa Expr && !(form.head in (:quote, :inert)) || return form
+    parts = Any[open_log_lines(names, owner, part) for part in form.args]
+    if form.head === :call && parts[1] isa LibraryMacro
+        haskey(LOG_LEVEL_NAMES, parts[1].name) && return make_log_call(names, owner, LOG_LEVEL_NAMES[parts[1].name], parts[2], parts[3:end])
+        parts[1].name === LOG_CHECK_MACRO && "check_logs" in names.library.support_names && return make_log_check(form, parts[3:end])
+    end
+    return all(place -> parts[place] === form.args[place], eachindex(parts)) ? form : Expr(form.head, parts...)
+end
+
+"""
+The call of `log_message` for a line of the log. Julia makes the group from the name of the file. The name of the line has the file and the number of
+the line, and the logger counts with it for `maxlog`. A value with the calls of an exception gets a variable before the call, because only the
+`catch` around the line has them.
+"""
+function make_log_call(names::ProgramNames, owner::Module, level::Symbol, line::LineNumberNode, arguments)
+    group = Symbol(replace(first(splitext(basename(string(line.file)))), r"\W" => "_"))
+    kept = Expr[]; values = Any[]
+    for argument in arguments[2:end]
+        get_head(argument) === :... && (push!(values, argument); continue)
+        is_named = get_head(argument) in (:(=), :kw)
+        value = is_named ? argument.args[2] : argument
+        if mentions_name(value, (:catch_backtrace,))
+            name = find_free_name(:exception_record, value, [part.args[1] for part in kept])
+            push!(kept, Expr(:(=), name, value))
+            value = name
+        end
+        push!(values, Expr(:kw, is_named ? argument.args[1] : make_value_name(argument), value))
+    end
+    record = Expr(:->, Expr(:tuple), Expr(:block, Expr(:tuple, arguments[1], Expr(:tuple, Expr(:parameters, values...)))))
+    file = relpath(string(line.file), names.rules.root)
+    call = Expr(:support, "log_message", record, GlobalRef(Base.CoreLogging, level), QuoteNode(nameof(owner)), QuoteNode(group), QuoteNode(Symbol(group, "_", line.line)), file, line.line)
+    return isempty(kept) ? call : Expr(:let, Expr(:block, kept...), Expr(:block, call))
+end
+
+"The name of a value without a written name in a line of the log. Julia takes the code of the value, and Giulia takes a word: `store_path` for `store.path`."
+make_value_name(code) = code isa Symbol ? code : Symbol(replace(string(remove_lines(code)), r"\W+" => "_"))
+
+"""
+The call of `check_logs` for `@test_logs patterns... options... code`. A pattern becomes a list with its parts, because Giulia compares a part whose
+type only the run knows, and no tuple with such a part.
+"""
+function make_log_check(form::Expr, arguments)
+    options = Dict{Symbol, Any}(argument.args[1] => argument.args[2] for argument in arguments[1:end-1] if get_head(argument) in (:(=), :kw))
+    patterns = [Expr(:ref, GlobalRef(Core, :Any), argument.args...) for argument in arguments[1:end-1] if get_head(argument) === :tuple]
+    is_any = get(options, :match_mode, QuoteNode(:all)) == QuoteNode(:any)
+    level = get(options, :min_level, GlobalRef(Base.CoreLogging, :Info))
+    text = first(get_code_text(form), 100)
+    return Expr(:support, "check_logs", Expr(:->, Expr(:tuple), Expr(:block, arguments[end])), Expr(:ref, GlobalRef(Core, :Any), patterns...), is_any, level, text)
+end

@@ -215,7 +215,7 @@ end
 
 "Convert a definition. `forms` has the forms that an answer of Giulia asks for, such as `:by_index`."
 function convert_definition(names::ProgramNames, definition::Definition, forms = Set{Symbol}())
-    form = definition.kind === :method ? change_local_signatures(names, open_local_modules(names, definition.owner, definition.form)) : definition.form
+    form = definition.kind === :method ? change_local_signatures(names, open_log_lines(names, definition.owner, open_local_modules(names, definition.owner, definition.form))) : definition.form
     c = Conversion(names, definition.owner, forms; code = form)
     thing = find_defined_thing(names, definition)
     counts = 0:0
@@ -633,6 +633,7 @@ function write_missing_result!(c::Conversion, thing, signature, body)
     is_print = thing !== nothing && find_meaning(c.names, thing...).value in PRINT_FUNCTIONS
     is_own_function = thing !== nothing && is_own_thing(c.names, thing) && find_meaning(c.names, thing...).kind === :function
     is_own_function && (!(thing in c.names.stopping) || thing in c.names.used_stopping) && !(STOPPING_BODY in c.forms) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
+    has_log(c.names) && thing !== nothing && haskey(LOGGER_RESULTS, find_meaning(c.names, thing...).value) && return string("::", LOGGER_RESULTS[find_meaning(c.names, thing...).value])
     WIDE_RESULT in c.forms && return "::Any"
     :result_type in c.forms || is_print || return ""
     thing !== nothing && haskey(FIXED_RESULTS, find_meaning(c.names, thing...).value) && return string("::", FIXED_RESULTS[find_meaning(c.names, thing...).value])

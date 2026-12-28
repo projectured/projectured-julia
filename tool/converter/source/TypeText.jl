@@ -87,11 +87,15 @@ ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing,
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
 
-"Whether a global name of the program means a function that the library of Giulia has: a function that `Base` exports, with the same name."
+"Whether a global name of the program means a function that the library of Giulia has: a function that `Base` exports or that `Base.CoreLogging` makes, with the same name."
 function is_library_function(names::ProgramNames, meaning::Meaning)
     name = meaning.thing[2]
-    return meaning.kind === :function && haskey(names.library.functions, string(name)) && Base.isexported(Base, name) && getglobal(Base, name) === meaning.value
+    return meaning.kind === :function && haskey(names.library.functions, string(name)) &&
+        (Base.isexported(Base, name) && getglobal(Base, name) === meaning.value || is_log_thing(meaning.value, name))
 end
+
+"Whether `value` is the function of the log of Julia with this name."
+is_log_thing(value, name::Symbol) = value isa Function && parentmodule(value) === Base.CoreLogging && nameof(value) === name
 
 """
 Whether the function `value` of Julia, with this name, takes methods of a program in Giulia. The
