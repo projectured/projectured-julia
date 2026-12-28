@@ -462,13 +462,17 @@ function fetch_value(value)::Any
     return value
 end
 
-# `wait(value)` for a value with an open type. A type of the program with its own `wait` has an error here.
+# `wait(value)` for a value with an open type. The converter tests before it for the types of the program with their own `wait`.
 function wait_for_open_value(value)::Any
     if value isa Task
         return wait(value)
     elseif value isa Base.Condition
         return wait(value)
     elseif value isa Timer
+        return wait(value)
+    elseif value isa Process
+        return wait(value)
+    elseif value isa ProcessChain
         return wait(value)
     end
     error("the converter knows no `wait` for this value")
