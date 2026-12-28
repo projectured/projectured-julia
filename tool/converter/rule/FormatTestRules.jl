@@ -1,0 +1,35 @@
+# The rules of the program with the tests of the domains that the whole editor opens: the formats of files, and the domains that such a format
+# needs. The last value of the file is the `ProgramRules`. `SuiteRules.jl` says what such a program is. One program has all these tests, because
+# the packages below them take most of the time of a conversion.
+
+import ProjecturedKernel, ProjecturedPlatform, ProjecturedConsole, ProjecturedPDF, ProjecturedJSON, ProjecturedYAML, ProjecturedXML, ProjecturedMarkdown, ProjecturedRST, ProjecturedSQL, ProjecturedBook, ProjecturedMath,
+    ProjecturedGraph, ProjecturedChart, ProjecturedSequenceChart, ProjecturedMermaid, ProjecturedWorkflow, ProjecturedFormula, ProjecturedJulia, ProjecturedResearch
+import ProjecturedKernelExample, ProjecturedKernelTest, ProjecturedPlatformExample, ProjecturedPlatformTest
+
+const FORMAT_DOMAINS = ["JSON", "YAML", "XML", "Markdown", "RST", "SQL", "Book", "Math", "Graph", "Chart", "SequenceChart", "Mermaid", "Workflow", "Formula", "Julia", "Research"]
+for domain in FORMAT_DOMAINS, kind in ("Example", "Test")
+    Core.eval(Main, :(import $(Symbol("Projectured", domain, kind))))
+end
+include(joinpath(@__DIR__, "SuiteRules.jl"))
+foreach(file -> include(joinpath(@__DIR__, file)), ("HelpTable.jl", "FloatRange.jl", "LinePatterns.jl", "DateTexts.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl"))
+
+# The types of the themes that stand under the tools, which the replacement of `get_theme_place` lists with `TYPE_NAMES`.
+Core.eval(ProjecturedPlatform.StyleModule, :(collect_tool_theme_types(type::Type) =
+    filter(T -> first(get_theme_place(T)) === :tools, $(ProjecturedPlatform.DomainModule.compute_document_types)(type))))
+
+# A function of the replacements that Julia does not have. It says whether a key of JSON needs no quotes in a path.
+Core.eval(ProjecturedJSON.JsonModule, Expr(:function, :is_plain_key))
+
+let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), Symbol("test_", lowercase(domain))) for domain in FORMAT_DOMAINS]
+    # The guards of the layers read the source files as Julia code.
+    layer_guards = [Symbol("test_", lowercase(domain), "_layering") for domain in FORMAT_DOMAINS]
+    make_suite_rules(make_editor_rules, "formats", ProjecturedKernelTest.TestSuite("the formats", suites),
+        [["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedPDF"]; ["Projectured$domain" for domain in FORMAT_DOMAINS]],
+        [["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest"]; ["Projectured$domain$kind" for domain in FORMAT_DOMAINS for kind in ("Example", "Test")]];
+        replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl"],
+        helpers = [HelpTable => "HelpTable.jl", FloatRanges => "FloatRange.jl", LinePatterns => "LinePatterns.jl", DateTexts => "DateTexts.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
+        julia_tests = layer_guards,
+        test_constants = [ProjecturedPlatform.StyleModule => (:_IMAGE_SIZE_SOURCE,), ProjecturedPlatformTest => (:POSITION_NAVIGATION_KEYS, :TREE_NAVIGATION_KEYS)],
+        # A test makes the steps of a text with a type in a variable.
+        called_types = Type[ProjecturedKernel.ReferenceModule.ReferenceStep])
+end
