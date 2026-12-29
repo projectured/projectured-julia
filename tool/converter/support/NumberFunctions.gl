@@ -394,3 +394,15 @@ end
 function exp(x::Int)::Float64
     return exp(Float64(x))
 end
+
+# `abs` of a value whose type only the run knows.
+function abs(value)::Any
+    if value isa Float64
+        return reinterpret(Float64, reinterpret(Int, value) & typemax(Int))
+    end
+    number = value::Int
+    if number < 0
+        return -number
+    end
+    return number
+end

@@ -2593,6 +2593,40 @@ take_outer_values(values) = values[[1, 3]]
 list_named_results(step::Int) = [string(name, compute()) for (name, compute) in ["near" => () -> step, "far" => () -> 2 * step]]
 find_passed_tests(value) = [name for (name, passes) in ["none" => ==(0), "digit" => <(10), "large" => >=(10)] if passes(value)]
 
+"Some rows as one value. A list of another type becomes a list of the type of the field."
+struct RowGroup
+    rows::Vector{Any}
+end
+RowGroup(rows...) = RowGroup(Any[rows...])
+RowGroup(row::FixedRow) = RowGroup(Any[row])
+count_grouped_rows(rows::Vector{FixedRow}) = (length(RowGroup(rows).rows), length(RowGroup(rows[1]).rows), length(RowGroup(rows[1], 2, 3).rows), length(RowGroup().rows))
+
+"Whether two values have a type of one family, such as `PlainTag{Int}` and `PlainTag{String}`."
+have_one_family(one, other) = typeof(one).name === typeof(other).name
+
+"A local function with a method for one value and one for two values, both with keywords."
+function press_keys(label::String)
+    press(text, key; times = 1) = string(text, repeat(key, times))
+    press(key; options...) = press(label, key; options...)
+    return [press("a", "b"), press("c"; times = 2), press("a", "b"; times = 3)]
+end
+
+"Two closures that have an inner function with one name."
+function change_two_ways(numbers::Vector{Int})
+    function double_items(items)
+        change_item(item) = 2 * item
+        return [change_item(item) for item in items]
+    end
+    function raise_items(items)
+        change_item(item) = item + 1
+        return [change_item(item) for item in items]
+    end
+    return (double_items(numbers), raise_items(numbers))
+end
+
+"The dictionary after a call of `setindex!` whose value the code uses."
+count_after_change(sizes::Dict{String, Int}) = length(setindex!(sizes, 1, "new"))
+
 "The value that a comparison such as `<(3)` waits with, or `nothing` for another function."
 get_compared_value(comparison) = comparison isa Base.Fix2 ? comparison.x : nothing
 

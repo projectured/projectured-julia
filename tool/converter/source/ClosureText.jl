@@ -72,7 +72,10 @@ end
 function write_closure_parts!(c::Conversion, signature, body)
     positional, keywords = split_closure_arguments(signature)
     keyword_names = reduce(vcat, map(find_names_of_argument, keywords); init = Symbol[])
-    return write_in_scope!(c, :closure, body; arguments = find_argument_names(signature), keywords = keyword_names) do
+    functions = c.local_functions
+    # A function inside of the closure is its own, so another closure can have one with the same name.
+    c.local_functions = copy(functions)
+    parts = write_in_scope!(c, :closure, body; arguments = find_argument_names(signature), keywords = keyword_names) do
         c.depth += 1
         texts, start = write_argument_parts!(c, positional; is_closure = true)
         named, _ = write_argument_parts!(c, keywords; is_closure = true, is_keyword = true)
@@ -82,6 +85,8 @@ function write_closure_parts!(c::Conversion, signature, body)
         is_one_tuple = isempty(named) && length(texts) == 1 && startswith(texts[1], '(') && endswith(texts[1], ')')
         return string("(", join(texts, ", "), isempty(named) ? "" : "; ", join(named, ", "), is_one_tuple ? ",)" : ")"), [start; lines]
     end
+    c.local_functions = functions
+    return parts
 end
 
 """
@@ -152,6 +157,7 @@ function one method. The function selects the code by the types of its values, a
 the statements stay the same.
 """
 function join_local_methods(c::Conversion, items)
+    items = split_local_methods(c, items)
     names = [is_local_function(item) ? get_signature_call(item.args[1]).args[1] : nothing for item in items]
     repeated = unique(name for name in names if name isa Symbol && count(isequal(name), names) > 1)
     for name in repeated
@@ -162,6 +168,46 @@ function join_local_methods(c::Conversion, items)
         names = [is_local_function(item) ? get_signature_call(item.args[1]).args[1] : nothing for item in items]
     end
     return items
+end
+
+"""
+The statements `items` with one local function for each count of values, such as `press(box, key)` and `press(key)`. The function of the first
+count keeps the name. Each use of the name must be a call that shows its count of values. Otherwise the statements stay the same.
+"""
+function split_local_methods(c::Conversion, items)
+    get_name(item) = is_local_function(item) ? get_signature_call(item.args[1]).args[1] : nothing
+    for name in unique(name for name in map(get_name, items) if name isa Symbol)
+        counts = unique(find_value_counts(get_signature_call(item.args[1])) for item in items if get_name(item) === name)
+        length(counts) > 1 && !(nothing in counts) && all(isdisjoint(counts[i], counts[j]) for i in eachindex(counts) for j in 1:(i - 1)) || continue
+        all(item -> has_only_calls(item, name, counts), items) || continue
+        names = [place == 1 ? name : gensym(name) for place in eachindex(counts)]
+        foreach(other -> add_variable!(c, other, :block), names[2:end])
+        items = Any[rename_calls(item, name, counts, names) for item in items]
+    end
+    return items
+end
+
+"The smallest and the largest count of values without a name in the call or the head `x`, as a range, or `nothing` when an argument is a list with `...`."
+function find_value_counts(x::Expr)
+    values = filter(argument -> get_head(argument) !== :parameters, x.args[2:end])
+    any(argument -> get_head(argument) === :..., values) && return nothing
+    return count(argument -> get_head(argument) !== :kw, values):length(values)
+end
+
+"Whether the code `x` uses the local function `name` only in calls with one of the `counts` of values."
+function has_only_calls(x, name::Symbol, counts)
+    x isa Expr && !(x.head in (:quote, :inert)) || return x !== name
+    is_call = x.head === :call && x.args[1] === name
+    is_call && (given = find_value_counts(x); given === nothing || !any(range -> last(given) in range, counts)) && return false
+    return all(part -> has_only_calls(part, name, counts), is_call ? x.args[2:end] : x.args)
+end
+
+"The code `x` with one of `names` for each call of the local function `name`, by the count of its values."
+function rename_calls(x, name::Symbol, counts, names)
+    x isa Expr && !(x.head in (:quote, :inert)) || return x
+    parts = Any[rename_calls(part, name, counts, names) for part in x.args]
+    x.head === :call && x.args[1] === name && (parts[1] = names[findfirst(range -> last(find_value_counts(x)) in range, counts)])
+    return Expr(x.head, parts...)
 end
 
 "One local function for `methods`, which have plain arguments of the same count, or `nothing` for other methods."

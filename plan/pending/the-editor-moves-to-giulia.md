@@ -3394,6 +3394,12 @@ The first platform count and the first count of the formats showed these causes.
 - [x] `intersect` for an open value, `max` with five values, `joinpath` with seven and eight parts, and `backtrace()`.
 - [x] `exp` with the algorithm and the table of Julia, so each result has the same bits.
 - [x] `Base.PkgId` and `Base.UUID` are types of the support files. The constant `LOADABLE_STANDARD_LIBRARIES` has a text now. Giulia has no `UInt128`, so a `UUID` keeps its digits as a text.
+- [x] A struct with a constructor for any number of values, such as `CompoundOperation(operations...)`, gets its default constructor in the text. Without it, Giulia gives the call with a list of
+  another type to the method with `operations...` (fault 297 of Giulia). 5 test sets of the charts stopped because of it. This text goes away after a repair in Giulia.
+- [x] Each pair of a list of names with closures is `Pair{String,Function}(name, closure)`, because Giulia converts no pair with a closure (fault 299 of Giulia). This text goes away after a repair too.
+- [x] `vcat` and `abs` for values whose types only the run knows, `Symbol` of a character, `typeof(a).name === typeof(b).name`, and `getproperty(mod, name)` for the name of a module with a table.
+- [x] A local function with methods for other counts of values gets one function for each count, and two closures can have an inner function with one name. 3 test sets of the platform wait for this.
+- [x] The value of a call of `setindex!`, by a support function.
 
 **The first counts were too low because of a script.** My script for the rounds gave no refused method another form after round 45, so each such method then only stopped. The limit is 150
 now. The first count of the platform, 1,325 of 1,485, has 63 sets that stopped at two such methods.

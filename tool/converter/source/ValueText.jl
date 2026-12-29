@@ -455,6 +455,9 @@ function find_typename_argument(c::Conversion, x)
     return get_head(x) === :. && length(x.args) == 2 && x.args[2] == QuoteNode(:name) ? x.args[1] : nothing
 end
 
+"Whether `x` is the code `typeof(value).name`, which is the same in Julia for two types with other parts in the braces."
+names_type_of_value(c::Conversion, x) = get_head(x) === :. && x.args[2:end] == [QuoteNode(:name)] && find_type_question(c, x.args[1]) == "typeof"
+
 is_typename_call(c::Conversion, x) = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], Base.typename)
 
 "The type without its braces, as `Box` for `Box{Int}`. Giulia has a question for it."
@@ -554,7 +557,11 @@ list gets the type of its values when the program runs.
 """
 function write_list!(c::Conversion, items)
     key = find_function_pair_key(c, items)
-    key === nothing || return write_value!(c, Expr(:ref, Expr(:curly, GlobalRef(Core, :Pair), GlobalRef(Core, nameof(key)), GlobalRef(Core, :Function)), items...))
+    if key !== nothing
+        # Giulia converts no pair with a closure (fault 299). So each pair gets the type of the list.
+        type = Expr(:curly, GlobalRef(Core, :Pair), GlobalRef(Core, nameof(key)), GlobalRef(Core, :Function))
+        return write_value!(c, Expr(:ref, type, [Expr(:call, type, item.args[2:3]...) for item in items]...))
+    end
     type = something(find_literal_type(c, items), find_function_row_type(c, items), Some(nothing))
     type === nothing || return string(write_type_value!(c, type), "[", join(write_elements!(c, items), ", "), "]")
     has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
@@ -1567,9 +1574,11 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         is_text = arguments[2] isa String || get_head(arguments[2]) === :string || get_head(arguments[2]) === :call && has_meaning(c, arguments[2].args[1], string)
         is_text || return write_value!(c, Expr(:support, "write_open_value", arguments...))
     end
+    # Giulia has no call of `setindex!`. A statement of this kind is an assignment already, and this call gives a value.
+    value === setindex! && !has_splat && length(arguments) == 3 && has_support(c, "set_item!") && return write_value!(c, Expr(:support, "set_item!", arguments...))
     value in (repr, sprint) && (arguments = map(write_output_context, arguments))
-    if value in (===, !==, ==, !=) && length(arguments) == 2 && all(part -> is_typename_call(c, part), arguments)
-        left, right = map(part -> write_plain_type!(c, part.args[2]), arguments)
+    if value in (===, !==, ==, !=) && length(arguments) == 2 && all(part -> is_typename_call(c, part) || names_type_of_value(c, part), arguments)
+        left, right = map(part -> write_plain_type!(c, find_typename_argument(c, part)), arguments)
         return string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")")
     end
     if c.names.rules.has_one_thread && value === Threads.threadid && isempty(arguments)
