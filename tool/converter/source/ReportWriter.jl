@@ -92,7 +92,7 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     write_stored_program(io, program, answer)
     write_replacements(io, program, answer)
     write_stored_values(io, program, answer)
-    write_log_count(io, definitions)
+    write_log_count(io, program)
     write_plans(io, reasons, written)
     write_reasons(io, reasons, written)
     write_rest(io, program, reasons, written)
@@ -122,11 +122,11 @@ function write_stored_values(io::IO, program::ConvertedProgram, answer::GiuliaAn
 end
 
 "The count of the lines of the log that the texts leave out. Without such a line, nothing."
-function write_log_count(io::IO, definitions)
-    counts = [count_log_lines(converted.definition.form) for converted in definitions if is_accepted(converted) && !(:replacement in converted.forms)]
+function write_log_count(io::IO, program::ConvertedProgram)
+    counts = [count_log_lines(program.names, converted.definition) for converted in program.definitions if is_accepted(converted) && !(:replacement in converted.forms)]
     sum(counts; init = 0) == 0 && return nothing
     println(io, "## The lines of the log\n")
-    println(io, "Giulia has no error output for a program yet. So ", sum(counts), " lines such as `@warn` in ", count(>(0), counts), " accepted definitions write nothing.\n")
+    println(io, "The converter has no text for ", sum(counts), " lines such as `@warn` in ", count(>(0), counts), " accepted definitions, so they write nothing.\n")
     return nothing
 end
 

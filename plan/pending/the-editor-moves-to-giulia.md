@@ -3142,7 +3142,7 @@ The user said yes to the log in the library of Giulia. Giulia has it on the loca
 **Open:**
 
 - [ ] The search for the reached constants finds the six sets, and they pass.
-- [ ] The sample of the converter has lines of the log. It passes in Julia, and it needs a run in Giulia.
+- [x] The sample of the converter has lines of the log. It passes in Julia and in Giulia 687ad5962.
 - [x] The start of the program gives the place of the log, `LOG_PLACE`. The user agreed to this on 2026-12-28 at 18:48 (decision 295 of Giulia).
 - [ ] Three replacements change with the log. `_report_on_console` and `install_message_log_capture!` go, and `_read_settings_values` gets its three lines of the log.
   The first one is done. The other two are in the rules of the executable of "Giulia projectured".
@@ -3437,13 +3437,37 @@ large runs were lost to one text each.
 - [ ] The platform.
 - [x] The formats: 458 of 592 sets pass. The session "Giulia projectured" ran this count.
 
-### The land of `converter-constants`, 2026-12-29
+### The land with the log of Julia, 2026-12-29
 
-The user approved the land on 2026-12-29 at 12:37, when the converter tests with Giulia and the window tests pass. The branch `converter-constants-land` has the fixed commit 38e186df7, `main`, and
-only the repairs that the tests need:
+The first part of `converter-constants` (up to 38e186df7) and `converter-log` land together, on the branch `converter-constants-land`, with Giulia 687ad5962 as the fixed commit.
 
-- [x] A pair with a closure has the type of its list, and a closure computes a default value that names a variable by the name of the argument.
-- [x] An empty dictionary gets the type of its field (fault 298 of Giulia).
-- [x] The replacement of `_get_native_window_place` reads `SDL_WINDOWPOS_CENTERED` as a constant. It called it, so the tests of both windows waited.
-- [ ] All checks of one commit are green.
-- [ ] The user says whether the land can also bring the commits of `converter-log`, because the approved question did not name them.
+**The measure against `main`** (converter 3d20f281a with Giulia 687ad5962, and `main` 86ba7624b with its Giulia 046972585; the lines of the 1,000 inputs are equal):
+
+| The JSON editor | `main` | The land | Change |
+|---|---|---|---|
+| Instructions of the start | 0.0152 G | 0.0124 G | 18 % fewer |
+| Instructions with 1 input | 2.327 G | 2.136 G | 8 % fewer |
+| Instructions with 1,000 inputs | 196.5 G | 185.9 G | 5.4 % fewer |
+| The program file | 14,309,089 bytes | 14,753,889 bytes | 3.1 % more |
+
+The new Giulia alone adds 1.5 % to the program file, and the converter adds 1.6 %. The limit was 2 %. The user accepted the 3.1 % on 2026-12-29. The editor writes 2,009 lines of the
+log for the 1,000 inputs, and `main` writes none.
+
+**The window test compared empty pictures.** It has three repairs:
+
+- [x] After a new size of a window in X11 with the graphics driver, the first picture that the test reads can be black, in both languages. The session waits for one blink of the caret.
+- [x] The driver `dummy` sends no event for a new size, so the editor painted nothing. 54 of the 1,000 inputs had an empty picture. The input `size` sends the event now.
+- [x] A picture with only one colour is red, also when both languages have it.
+
+**A fault of the editor in Julia, not repaired here.** In an X server without a screen, with OpenGL in software, a window that the program made 120 pixels less high showed the page 120
+pixels too low until the next paint. No trial used a real graphics card, or a window that a person resizes.
+
+### The land of the newer part of `converter-constants`
+
+The commits of `converter-constants` after 38e186df7 land after `main` is in the branch and these checks are green. New forms go into another branch.
+
+- [ ] The converter tests and the file of the C calls, without Giulia and with Giulia 687ad5962.
+- [ ] The window checks with Giulia.
+- [ ] The measure against `main`: instructions of the JSON editor, and the size of its program file. The limit is 2 %.
+- [ ] A count of the 38 kernel sets that need a repair of the converter.
+- [ ] The user approves the land and the push.

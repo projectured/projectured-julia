@@ -7,7 +7,7 @@
 using Test
 isdefined(@__MODULE__, :ConverterModule) || include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
-using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, count_log_lines, fill_value_names, has_same_content, SUPPORT_FOLDER,
+using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, count_log_lines, has_log, write_log_count, fill_value_names, has_same_content, SUPPORT_FOLDER,
     make_value_code, write_stored_values, store_missing_values!, find_missing_parts, GiuliaAnswer, GiuliaVerdict
 
 const FOREIGN_RULES = include(joinpath(@__DIR__, "sample", "ForeignRules.jl"))
@@ -151,8 +151,13 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     end
 
     @testset "calls that talk to Julia" begin
-        # The line of the log stays out, and the report counts it.
-        @test !occursin("the call", find_foreign(:count_call).text) && count_log_lines(find_foreign(:count_call).definition.form) == 1
+        # Without a log in the library of Giulia, the line of the log stays out, and the report counts it. The small library of the tests has no log.
+        has_text = has_log(FOREIGN_CALLS.names)
+        @test isempty(ARGS) ? !has_text : has_text
+        @test occursin("the call", find_foreign(:count_call).text) == has_text
+        @test count_log_lines(FOREIGN_CALLS.names, find_foreign(:count_call).definition) == (has_text ? 0 : 1)
+        @test sprint(write_log_count, FOREIGN_CALLS) == (has_text ? "" :
+            "## The lines of the log\n\nThe converter has no text for 2 lines such as `@warn` in 2 accepted definitions, so they write nothing.\n\n")
         @test find_foreign(:has_lost_package).text == "function has_lost_package()\n    return false\nend" && find_foreign(:has_own_package).text == "function has_own_package()\n    return true\nend"
         @test find_foreign(:is_compiling).text == "function is_compiling()\n    return ((Int32(0) != 0) || false)\nend"
         @test occursin("\n    if !(size > 0)\n        throw(AssertionError(\"the size is \$(size)\"))\n    end\n", find_foreign(:check_size).text)
@@ -192,7 +197,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             counts = count_day(record, "calls")
             # A check that fails in both languages gives the same outcome too, so each test must pass.
             @test all(test -> test.julia == "passed", record.tests)
-            @test occursin("So 2 lines such as `@warn` in 2 accepted definitions write nothing.", read(joinpath(folder, "report.md"), String))
+            @test !occursin("## The lines of the log", read(joinpath(folder, "report.md"), String))   # each line has a text
             @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", read(joinpath(folder, "report-calls.md"), String))
             @test counts.tests == counts.same == 19 && counts.checks == counts.same_checks == 52
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))

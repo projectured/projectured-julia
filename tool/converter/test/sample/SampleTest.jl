@@ -920,6 +920,9 @@ function test_forms()
         @test logger.logs[1].kwargs[:twice] == 14 && calls == [7]
         Base.CoreLogging.with_logger(() -> SampleProgram.keep_limit(7, 5, calls), Test.TestLogger(min_level = Base.CoreLogging.Error))
         @test calls == [7]
+        output = IOBuffer()
+        show(IOContext(output, :compact => true), SampleProgram.Slot(["a", "b"]))
+        @test endswith(String(take!(output)), "Slot([\"a\", \"b\"])")   # the fields, as for a type without a `show` of its own
     end
     @testset "code as a value" begin
         code = SampleProgram.make_sum_code()
