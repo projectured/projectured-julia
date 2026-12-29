@@ -266,11 +266,11 @@ function test_file_change_store()
                 @test get_file_disk_state(file).band === nothing && _get_watched_text(file) == "mine\n"
                 @test evaluate_operation(nothing, SaveFileOperation(file)) === true
                 @test read(path, String) == "mine\n\n"
-                # Load it: the file takes the document that the read found.
+                # The save of the file is no change.
                 @test _wait_for_file_change(store)
-                @test drain_file_changes!(; store) == 1
-                @test (@test_logs _read_file_text!(file)) === file
+                @test (@test_logs drain_file_changes!(; store)) == 0
                 @test get_file_disk_state(file).band === nothing
+                # Load it: the file takes the document that the read found.
                 _edit_watched_text!(file, "mine again\n")
                 write(path, "last\n")
                 @test _wait_for_file_change(store)
