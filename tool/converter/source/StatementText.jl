@@ -23,11 +23,34 @@ Write the lines of `x`, which give the variable `name` its first value. When a l
 another type, as in `items = is_open ? Any[] : Int[]`, each of the lines gives an open type.
 """
 function write_first_value!(c::Conversion, x, name::String)
-    is_open = open_name!(c, name)
+    is_open = open_name!(c, name) || mixes_tuple_and_list(c, x) && has_support(c, "open_value")
     is_open && push!(c.open_goals, name)
     write_statement!(c, x, name)
     is_open && delete!(c.open_goals, name)
     return nothing
+end
+
+"""
+Whether the conditional `x` gives a tuple in one branch and a list in another one, and the method has a type parameter. Giulia can check such a method
+only at a call in the run, so no message asks for the open type of the variable.
+"""
+function mixes_tuple_and_list(c::Conversion, x)
+    isempty(c.type_variables) && return false
+    kinds = list_branch_kinds(c, x)
+    return :tuple in kinds && :list in kinds
+end
+
+"The kinds of the values that the branches of `x` give: `:tuple`, `:list` or `:other`. A name is a list when the condition asks for it."
+function list_branch_kinds(c::Conversion, x, lists = Symbol[])
+    if get_head(x) in (:if, :elseif) && length(x.args) == 3
+        test = x.args[1]
+        is_test = get_head(test) === :call && length(test.args) == 3 && has_meaning(c, test.args[1], isa) && test.args[2] isa Symbol && is_type_name(c, test.args[3])
+        tested = is_test && compute_type(c, test.args[3]) <: AbstractVector ? [test.args[2]] : Symbol[]
+        return [list_branch_kinds(c, x.args[2], tested); list_branch_kinds(c, x.args[3])]
+    end
+    get_head(x) === :block && !isempty(x.args) && return list_branch_kinds(c, x.args[end], lists)
+    is_list = x in lists || get_head(x) in (:vect, :comprehension, :typed_comprehension) || get_head(x) === :call && has_meaning(c, x.args[1], collect)
+    return [get_head(x) === :tuple ? :tuple : is_list ? :list : :other]
 end
 
 "Whether the variable needs an open type, because Giulia refused the definition without it. This is true for the first value only."

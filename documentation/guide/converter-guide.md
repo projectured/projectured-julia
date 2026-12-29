@@ -85,8 +85,10 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | an enumeration, such as `@enum State off on` | A struct `State` with the field `number`, and a function for each value. So a use of `on` is the call `on()`. |
 | `(::typeof(f))(value) = …` | A method of `f`. |
 | `convert(T, value)`, and a method of the program for `convert` | The same text. Giulia calls the methods of `convert` also at each place with a type, such as a field, an item of a list or a result, as Julia does. |
+| `PlaceNotes(Dict{Int,Int}())`, an empty dictionary or set of another type than the field | `PlaceNotes(Dict{Int,Any}())`. In a method of the same constructor, Giulia does not convert the dictionary. |
 | `:(left + $size)`, a quoted code | `make_quoted_code(:call, Any[:+, :left, size])`. It gives an `Expr`, a type of the support functions with the parts that Julia gives. A place in the source stays as a `LineNumberNode`. |
 | `Shapes`, a module as a value | `Module(:Shapes, list_names_of_Shapes)` when the rules have the field `module_tables`. Without it, the definition is refused with the reason `a module as a value`. |
+| `@__MODULE__` | The module of this code, as a module as a value. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
 | `NamedTuple{(:x, :y)}((a, b))`, which a macro writes | `(x = a, y = b)`, when the names and the values stand in the code. `NamedTuple()` is `(;)`. |
 | `NamedTuple{(:x,), Tuple{Float64}}((a,))`, with the types of the parts | `(x = Float64[a][1],)`: each value has the text of `convert(Float64, a)`. |
@@ -134,7 +136,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `Base.issingletontype(typeof(value))` | `is_single_value(value)` of the support functions. For a closure with a number or another value without references, the run stops with an error, because Giulia does not give the parts of a closure. |
 | `value isa A || value isa B` | `value isa Union{A,B}`, because the checker of Giulia then knows the type of `value` behind the test. |
 | `value isa Union{Module, Number}` | `value isa Number`. Giulia has no value that is a module. |
-| `shelf = Kernel.ShelfModule`, a local name of a module | The line goes away, and `shelf.find_row(1)` becomes `find_row(1)`. `isdefined(shelf, :name)` becomes the answer of Julia, `true` or `false`. The converter does it only when the code uses the name in no other way. |
+| `shelf = Kernel.ShelfModule`, a local name of a module | The line goes away, and `shelf.find_row(1)` becomes `find_row(1)`. `isdefined(shelf, :name)` and `Base.isexported(shelf, :name)` become the answer of Julia, `true` or `false`. The converter does it only when the code uses the name in no other way. |
 | `f(query::Union{AbstractString,Regex})`, an argument whose union has a type that Giulia does not have | `f(query::AbstractString)`. No code can make a value of such a type in Giulia. The field of a struct, such as `process::Union{Base.Process,Nothing}`, loses the type in the same way. The method stays refused when its body makes a value of the type, or when another method has the shorter signature. |
 | `query isa Regex`, a test for a type whose values only a constructor or a literal makes, when Giulia does not have the type | `false`. The branch that needs the test goes away, because no value in Giulia can have the type. The types are `Regex`, `RegexMatch`, `Cmd`, `Base.Process` and those of a library besides `Base`, such as `FileWatching.FolderMonitor`. |
 | `[left, right]`, a list of two, three or four variables | `list_values(left, right)`, a support function. Values of one type give a list of this type, also for the checker. When the types are different and only the run knows them, the run finds the type of the list, and Giulia alone would stop there. |
@@ -186,6 +188,9 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `randn()` and `randn(count)` | A support function with the same distribution. For a seed, it gives other numbers than Julia. |
 | `sleep(seconds)` with a number of an open type | `sleep_for_seconds(seconds)`, a support function, only after Giulia refused the method. |
 | `NamedTuple{(:size, :kind)}[]`, a list that says only the names of the parts | `NamedTuple[]`. The list also takes a tuple with other names, and Julia stops there. |
+| `catch_backtrace()` in a local function that `catch` blocks call | The function gets the trace as its last argument, and each call gives `catch_backtrace()`, because Giulia has it only in the block. |
+| a name without a value, such as one that a module imports and that its module never defines | `read_unknown_name(:name)`, a support function that throws the `UndefVarError` of Julia when the run reads the name. |
+| a list or a struct that a macro puts into the code as a value | `CodeStep[CodeStep(:near, nothing), CodeStep(:far, 2)]`. Each run of the code makes the value again. In Julia, it is one value, so the program must not change it. |
 | `collect(0.5:count)` | `make_number_list(0.5, count)`, a support function, as for a range of whole numbers. |
 | `IdDict(near => 1, far => 2)` | `make_identity_dictionary([near => 1, far => 2])`, a support function. The list of the pairs gives the types of the dictionary. |
 | `setindex!(sizes, 1, "new")` as a value | `set_item!(sizes, 1, "new")`, a support function that gives the object, because Giulia has no call of `setindex!`. |
@@ -687,8 +692,9 @@ each default value of the method stops with the same error. After the last answe
 A test function of Julia becomes one test of Giulia or more:
 
 - `@test check` becomes an `if` with an error, and `@test_throws` becomes a `try`. `@test_throws "words" code` asks whether the text of the
-  exception has these words, and a regular expression in their place asks for a match. `@test_throws KeyError(:b) code` compares the type and
-  each field of the exception, as in Julia. The converter refuses a function or a variable in the place of the words.
+  exception has these words, and a regular expression in their place asks for a match. A local variable in their place holds the words.
+  `@test_throws KeyError(:b) code` compares the type and each field of the exception, as in Julia. The converter refuses a function in the
+  place of the words.
 - `@test_throws MethodError count_row([4, 5])` becomes `count_row(open_value([4, 5]))`, and so does a `TypeError`. Giulia knows the types of the
   values and refuses such a call before the run. With open values, the call throws in the run, as in Julia.
 - `@test a ≈ b atol = 0.1` is the call with the option as a keyword, `≈(a, b; atol = 0.1)`, as in Julia.

@@ -22,6 +22,9 @@ const SIDE_COUNT = 4
 
 hide_box(box::Box) = Box(0)
 
+"The module of this code."
+get_home() = @__MODULE__
+
 macro draw(box)
     return esc(box)
 end

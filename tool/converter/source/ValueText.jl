@@ -80,8 +80,23 @@ function write_literal!(c::Conversion, x)
     x isa Pair && return write_value!(c, Expr(:call, GlobalRef(Base, :(=>)), wrap_literal(x[1]), wrap_literal(x[2])))
     x isa NamedTuple && return write_value!(c, Expr(:tuple, Expr(:parameters, (Expr(:kw, name, wrap_literal(value)) for (name, value) in pairs(x))...)))
     x isa Tuple && return write_value!(c, Expr(:tuple, map(wrap_literal, x)...))
+    x isa Vector && return write_value!(c, Expr(:ref, eltype(x), map(wrap_literal, x)...))
+    fields = is_own_thing(c.names, (parentmodule(typeof(x)), nameof(typeof(x)))) && !ismutable(x) ? find_constructor_values(x) : nothing
+    fields === nothing || return write_value!(c, Expr(:call, typeof(x), map(wrap_literal, fields)...))
     add_reason!(c, :other_form, string("a literal of the type ", nameof(typeof(x))))
     return "0"
+end
+
+"The values of the fields of the struct `x` when the constructor makes `x` again from them, or `nothing`."
+function find_constructor_values(x)
+    is_ready = isstructtype(typeof(x)) && all(place -> isdefined(x, place), 1:nfields(x))
+    fields = is_ready ? Any[getfield(x, place) for place in 1:nfields(x)] : Any[]
+    is_same = is_ready && try
+        Base.invokelatest(typeof(x), fields...) === x
+    catch
+        false
+    end
+    return is_same ? fields : nothing
 end
 
 "A value that a macro put into the code, as code."
@@ -137,26 +152,16 @@ function write_name!(c::Conversion, name::Symbol)
     haskey(c.locals, name) && return c.locals[name]
     haskey(c.typed_arguments, name) && return c.typed_arguments[name]
     haskey(c.type_variables, name) && return make_plain_name(name)
-    is_missing_parameter(c, name) && return write_value!(c, Expr(:support, "read_unknown_name", QuoteNode(name)))
     return write_global!(c, find_global(c, name))
 end
 
 """
-Whether `name` is a type parameter of the struct that the method makes, and the method has no value for it. An example is `Box(size = T(1))`
-for a `struct Box{T}`. In Julia, `T` is then a global name without a value, and the call throws an `UndefVarError`. The constructor function
-with names has the default values of these constructors, and it names the struct in `::Type{<:Box}`.
+Whether `x` is a global name without a value, and the program can say so. In Julia, a read of such a name throws an `UndefVarError`. An example is
+the default value in `Box(size = T(1))` for a `struct Box{T}`, because the constructor without the type in braces has no value for `T`.
 """
-function is_missing_parameter(c::Conversion, name::Symbol)
-    has_support(c, "read_unknown_name") && find_global(c, name).kind === :unknown || return false
-    signature = get_head(c.code) in (:function, :(=)) ? get_signature_call(c.code.args[1]) : nothing
-    get_head(signature) === :call || return false
-    places = Any[signature.args[1]]
-    for argument in signature.args[2:end]
-        type = get_head(argument) === :(::) ? argument.args[end] : nothing
-        get_head(type) === :curly && type.args[1] === :Type && get_head(type.args[2]) === :<: && push!(places, only(type.args[2].args))
-    end
-    types = map(place -> compute_type(c, place), places)
-    return any(type -> type isa UnionAll && any(variable -> variable.name === name, find_own_variables(type)), types)
+function is_unknown_name(c::Conversion, x)
+    is_name = x isa GlobalRef || x isa Symbol && !haskey(c.locals, x) && !haskey(c.type_variables, x)
+    return is_name && has_support(c, "read_unknown_name") && find_global(c, x).kind === :unknown
 end
 
 "The text of a global name in the place of a value."
@@ -166,6 +171,7 @@ function write_global!(c::Conversion, meaning::Meaning)
         return write_type_value!(c, meaning.value)
     end
     kind === :module && return write_module!(c, meaning.value)
+    kind === :unknown && has_support(c, "read_unknown_name") && return write_value!(c, Expr(:support, "read_unknown_name", QuoteNode(thing[2])))
     kind === :unknown && (add_reason!(c, :other_form, string("the unknown name ", thing[2])); return make_plain_name(thing[2]))
     is_own = is_own_thing(c.names, thing)
     if kind === :function
@@ -1051,7 +1057,7 @@ function write_call!(c::Conversion, x::Expr)::String
         return write_type_parameter_call!(c, callee, arguments)
     end
     # Julia reads the function first, so the arguments have no effect.
-    callee isa Symbol && !haskey(c.locals, callee) && is_missing_parameter(c, callee) && return write_name!(c, callee)
+    is_unknown_name(c, callee) && return write_value!(c, callee)
     meaning = find_global(c, callee)
     if meaning === nothing
         return write_value_call!(c, callee, arguments)
@@ -1115,7 +1121,7 @@ function write_call!(c::Conversion, x::Expr)::String
     if kind === :type || kind === :type_value
         filled = write_dictionary(c, meaning.value, callee, arguments)
         filled === nothing || return write_value!(c, filled)
-        arguments = make_set_items(meaning.value, arguments)
+        arguments = make_set_items(meaning.value, name_empty_values(c, meaning.value, arguments))
         return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     if kind !== :function

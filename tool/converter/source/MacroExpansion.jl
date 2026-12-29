@@ -30,6 +30,9 @@ function is_own_macro(rules::ProgramRules, owner::Module, callee)
     return value isa Function && is_own_module(rules, parentmodule(value))
 end
 
+"Whether the name of a macro has a value in the module. A mark of this converter stands for a macro of the library."
+is_known_macro(owner::Module, callee) = !(callee isa Symbol) || Base.invokelatest(isdefined, owner, callee)
+
 "The form without the macros of the program, or with a mark when a macro does not expand."
 function expand_macros(rules::ProgramRules, owner::Module, form)
     marked = mark_library_macros(rules, owner, form)
@@ -63,6 +66,8 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
     x.head === :quote && return x
     if x.head === :macrocall
         name = get_macro_name(x.args[1])
+        # A macro without a definition is a word that the macro around it reads. Alone, it does not expand.
+        is_known_macro(owner, x.args[1]) || return x
         arguments = Any[mark_library_macros(rules, owner, argument) for argument in x.args[3:end]]
         is_own_macro(rules, owner, x.args[1]) && return Expr(:macrocall, x.args[1], x.args[2], arguments...)
         # `@doc name` is the documentation of `name`, and `@doc text definition` is the definition.
@@ -85,6 +90,17 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         return Expr(:call, LibraryMacro(name), arguments...)
     end
     return Expr(x.head, Any[mark_library_macros(rules, owner, argument) for argument in x.args]...)
+end
+
+"""
+The code `form` of the module `owner` with the name of this module in the place of `@__MODULE__`. A package on top of all others has its own name
+inside. The hash of a definition is that of the code with the macro.
+"""
+function name_own_module(owner::Module, form)
+    form isa Expr || return form
+    form.head === :call && form.args[1] === LibraryMacro(Symbol("@__MODULE__")) && return GlobalRef(parentmodule(owner), nameof(owner))
+    parts = Any[name_own_module(owner, part) for part in form.args]
+    return all(place -> parts[place] === form.args[place], eachindex(parts)) ? form : Expr(form.head, parts...)
 end
 
 "The words of a literal command, as Julia splits its text. Each word is a tuple with its texts and its values."

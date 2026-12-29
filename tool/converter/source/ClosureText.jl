@@ -157,7 +157,7 @@ function one method. The function selects the code by the types of its values, a
 the statements stay the same.
 """
 function join_local_methods(c::Conversion, items)
-    items = split_local_methods(c, items)
+    items = pass_traces(c, split_local_methods(c, items))
     names = [is_local_function(item) ? get_signature_call(item.args[1]).args[1] : nothing for item in items]
     repeated = unique(name for name in names if name isa Symbol && count(isequal(name), names) > 1)
     for name in repeated
@@ -185,6 +185,52 @@ function split_local_methods(c::Conversion, items)
         items = Any[rename_calls(item, name, counts, names) for item in items]
     end
     return items
+end
+
+"""
+The statements `items` where each local function that calls `catch_backtrace()` outside of a `catch` block gets the trace as its last argument. Giulia
+has this call only in the block, so each call of the function there gives the trace. The function must have plain arguments, and each use of its name
+must be a call.
+"""
+function pass_traces(c::Conversion, items)
+    done = Symbol[]
+    is_ready(item) = is_local_function(item) && get_head(item.args[1]) === :call && item.args[1].args[1] isa Symbol && !(item.args[1].args[1] in done) &&
+        reads_trace(c, item.args[2]) && all(argument -> argument isa Symbol || get_head(argument) === :(::), item.args[1].args[2:end])
+    while (place = findfirst(is_ready, items)) !== nothing
+        name = push!(done, items[place].args[1].args[1])[end]
+        all(item -> has_only_calls(item, name, [find_value_counts(items[place].args[1])]), items) || continue
+        items = Any[add_trace(item, name) for item in items]
+        trace = gensym("trace")
+        signature, body = items[place].args
+        items[place] = Expr(items[place].head, Expr(:call, signature.args[1:end-1]..., trace), replace_trace(c, body, trace))
+    end
+    return items
+end
+
+is_trace_call(c::Conversion, x) = get_head(x) === :call && length(x.args) == 1 && has_meaning(c, x.args[1], catch_backtrace)
+
+"The parts of `x` that run in the same function and outside of a `catch` block of `x`."
+function find_open_parts(x)
+    is_closed = !(x isa Expr) || x.head in (:quote, :inert) || is_closure(x) || is_local_function(x)
+    return is_closed ? Int[] : filter(place -> x.head !== :try || place != 3, eachindex(x.args))
+end
+
+"Whether the code `x` calls `catch_backtrace()` outside of a `catch` block of its own."
+reads_trace(c::Conversion, x) = is_trace_call(c, x) || any(place -> reads_trace(c, x.args[place]), find_open_parts(x))
+
+"The code `x` with the variable `trace` in the place of these calls."
+function replace_trace(c::Conversion, x, trace::Symbol)
+    is_trace_call(c, x) && return trace
+    places = find_open_parts(x)
+    return isempty(places) ? x : Expr(x.head, (place in places ? replace_trace(c, part, trace) : part for (place, part) in enumerate(x.args))...)
+end
+
+"The code `x` with the trace as one more value of each call of the local function `name`."
+function add_trace(x, name::Symbol)
+    x isa Expr && !(x.head in (:quote, :inert)) || return x
+    parts = Any[add_trace(part, name) for part in x.args]
+    x.head === :call && x.args[1] === name && push!(parts, Expr(:call, GlobalRef(Base, :catch_backtrace)))
+    return Expr(x.head, parts...)
 end
 
 "The smallest and the largest count of values without a name in the call or the head `x`, as a range, or `nothing` when an argument is a list with `...`."

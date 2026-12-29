@@ -2407,7 +2407,7 @@ print_wrong_session(side::IO) = print_session(side, SampleProgram, SHAPE_SESSION
 function list_shelf_sides(box::Box)
     shelf = SampleProgram
     sides = map(step -> shelf.get_side(box) + step, [1, 2])
-    isdefined(shelf, :Box) && !isdefined(shelf, :LostBox) && push!(sides, shelf.LIMIT)
+    isdefined(shelf, :Box) && !Base.isexported(shelf, :LostBox) && push!(sides, shelf.LIMIT)
     return sides
 end
 
@@ -2666,6 +2666,50 @@ end
 
 "The smallest and the largest one of three numbers, each with a type that only the run knows."
 find_both_ends(sizes::Vector{Any}) = (min(sizes[1], sizes[2], sizes[3]), max(sizes[1], sizes[2], sizes[3]))
+
+"What `work` gives, or a line about its error. A function outside of the `catch` block reads the trace."
+function describe_fault(work, label::String)
+    describe(exception) = string(label, ": ", exception.msg, catch_backtrace() === nothing ? " nowhere" : " somewhere")
+    value = try
+        work()
+    catch exception
+        describe(exception)
+    end
+    return value
+end
+
+"The parts of the type `T` in a list, or in the value alone or two times."
+function list_parts_of(value, ::Type{T}, is_doubled::Bool) where {T}
+    candidates = value isa AbstractVector ? value : is_doubled ? [value, value] : (value,)
+    found = T[]
+    for candidate in candidates
+        candidate isa T && push!(found, candidate)
+    end
+    return found
+end
+
+"The size, or an error: no name `lost_size` and no function `find_lost_size` has a value."
+read_lost_name(size::Int) = size > 2 ? lost_size + size : size
+call_lost_name(size::Int) = size > 2 ? find_lost_size(size) : size
+
+"A macro that reads `mark\"near\"` in its argument. No macro has the name `@mark_str`."
+macro read_mark(code)
+    return Meta.isexpr(code, :macrocall) && code.args[1] === Symbol("@mark_str") ? uppercase(code.args[end]) : code
+end
+
+get_own_mark() = @read_mark mark"near"
+
+"A step with its size. The macro puts a list of such steps into the code as a value."
+struct CodeStep
+    name::Symbol
+    size::Union{Nothing, Int}
+end
+
+macro list_code_steps(names...)
+    return CodeStep[CodeStep(name, place == 1 ? nothing : place) for (place, name) in enumerate(names)]
+end
+
+count_code_steps() = sum(step -> step.size === nothing ? 10 : step.size, @list_code_steps near far wide)
 
 "The sizes with their kinds, in a list that says only the names of the parts."
 function list_named_kinds(sizes::Vector{Any})

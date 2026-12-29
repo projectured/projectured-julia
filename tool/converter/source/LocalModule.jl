@@ -3,9 +3,9 @@
 
 """
 The code of a method without its local names of modules: `tools = Kernel.Tools; tools.run(1)` becomes the call of `run` of the module. A name
-stays as it is when it has another value too, and when the code uses it in another way than `tools.run` and `isdefined(tools, :run)`.
-Julia answers the second one here, because the names of a module do not change in a run. In the same way, `Row = Kernel.TableRow; Row(1)` becomes
-the call of the type.
+stays as it is when it has another value too, and when the code uses it in another way than `tools.run`, `isdefined(tools, :run)` and
+`Base.isexported(tools, :run)`. Julia answers the two questions here, because the names of a module do not change in a run. In the same way,
+`Row = Kernel.TableRow; Row(1)` becomes the call of the type.
 """
 function open_local_modules(names::ProgramNames, owner::Module, form)
     get_head(form) in (:function, :(=)) && length(form.args) == 2 || return form
@@ -19,7 +19,7 @@ function open_local_modules(names::ProgramNames, owner::Module, form)
             count_name(form.args[1], name) == 0 && count_writes(form.args[2], name) == length(modules) && (form = replace_type_name(names, form, name, first(modules)))
             continue
         end
-        count_name(form, name) == length(modules) + count_module_uses(form.args[2], name) || continue
+        count_name(form, name) == length(modules) + count_module_uses(form.args[2], name, first(modules)) || continue
         form = replace_module_name(names, form, name, first(modules))
     end
     return form
@@ -40,17 +40,21 @@ end
 "Whether `x` is `name.field`."
 is_name_field(x, name::Symbol) = is_field(x) && x.args[1] === name
 
-"Whether `x` is `isdefined(name, :field)`."
-is_name_question(x, name::Symbol) =
-    get_head(x) === :call && length(x.args) == 3 && x.args[1] === :isdefined && x.args[2] === name && x.args[3] isa QuoteNode
+"The answer of Julia when `x` is `isdefined(name, :field)` or `Base.isexported(name, :field)` for the module `owner`, or `nothing` for other code."
+function answer_name_question(x, name::Symbol, owner::Module)
+    get_head(x) === :call && length(x.args) == 3 && x.args[2] === name && x.args[3] isa QuoteNode || return nothing
+    question = x.args[1] === :isdefined ? isdefined : x.args[1] == :(Base.isexported) ? Base.isexported : return nothing
+    return Base.invokelatest(question, owner, x.args[3].value)
+end
 
-count_module_uses(x, name::Symbol)::Int =
-    is_name_field(x, name) || is_name_question(x, name) ? 1 : x isa Expr ? sum(part -> count_module_uses(part, name), x.args; init = 0) : 0
+count_module_uses(x, name::Symbol, owner::Module)::Int =
+    is_name_field(x, name) || answer_name_question(x, name, owner) !== nothing ? 1 : x isa Expr ? sum(part -> count_module_uses(part, name, owner), x.args; init = 0) : 0
 
 "The code `x` without the statements that give `name` its module, and with `owner` in the place of the name."
 function replace_module_name(names::ProgramNames, x, name::Symbol, owner::Module)
     is_name_field(x, name) && return GlobalRef(owner, x.args[2].value)
-    is_name_question(x, name) && return Base.invokelatest(isdefined, owner, x.args[3].value)
+    answer = answer_name_question(x, name, owner)
+    answer === nothing || return answer
     x isa Expr && !(x.head in (:quote, :inert)) || return x
     is_name_statement(statement) = get_head(statement) === :(=) && statement.args[1] === name
     x.head === :block && any(is_name_statement, x.args) && (x = Expr(:block, filter(!is_name_statement, x.args)...))
