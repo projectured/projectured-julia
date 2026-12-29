@@ -1120,11 +1120,15 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test call(:join_lists, ([1, 2], (3,), "a")) == collect(Iterators.flatten(([1, 2], (3,), "a"))) && all(count -> call(:take_values, [1, 2, 3], count) == collect(Iterators.take([1, 2, 3], count)), 0:4)
         # The place of a value converts it, so a struct has no other constructor. A list of lists has one `vcat`.
         @test LIBRARY === SMALL_LIBRARY || endswith(get_sample(:MarkTable).text, "    marks::Vector{Pair{Symbol,Any}}\nend")
+        # An empty dictionary gets the type of the field.
+        @test LIBRARY === SMALL_LIBRARY || occursin("PlaceNotes(Dict{Int,Any}(), String[])", SAMPLE.definitions[last(find_indices(:PlaceNotes))].text)
         @test occursin("join_all_lists(Any[get_list_parts(lists)...])", get_sample(:join_mark_lists).text)
         # A library function as a value, a list whose type is an argument, and a text of a list.
         @test startswith(get_sample(:measure_stamps).text, "function measure_stamps(count::Int; now::Function = (() -> time()))\n") && occursin("filter(isidentifier, texts)", get_sample(:find_names).text)
         @test startswith(get_sample(:collect_values_of).text, "function collect_values_of(items, T::Type{T_value}) where {T_value}\n    found = T_value[]\n")
-        @test occursin("return join(Any[temporary_2, temporary_1...])\n", convert_definition(SAMPLE.names, get_sample(:write_marks).definition, Set([:counted_call])).text)
+        # The same two variables stand at each place. Their numbers say nothing.
+        @test occursin(r"(temporary_\d+) = first\n\s+(temporary_\d+) = String\[\]\n\s+for other in others\n\s+push!\(\2, string\(between, other\)\)\n\s+end\n\s+return join\(Any\[\1, \2\.\.\.\]\)\n",
+            convert_definition(SAMPLE.names, get_sample(:write_marks).definition, Set([:counted_call])).text)
         # A tuple with names has no other one as a part with a known type. The message about another value opens it too.
         @test occursin("(title = \"box\", sides = open_value((left = size, right = 2)))", get_sample(:describe_sides).text)
         message = "a part with the type @NamedTuple{left::Int} in the type of a tuple with names is not in the language yet; write `Any`"
