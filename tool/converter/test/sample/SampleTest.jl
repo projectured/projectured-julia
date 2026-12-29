@@ -871,6 +871,7 @@ function test_forms()
         @test SampleProgram.list_half_steps(3) == [0.5, 1.5, 2.5] && SampleProgram.list_half_steps(0) == Float64[]
         @test SampleProgram.list_named_kinds(Any[2, "a"]) == [(size = 2, kind = :whole), (size = "a", kind = :other)] && isempty(SampleProgram.list_named_kinds(Any[]))
         @test SampleProgram.describe_fault(() -> 3, "work") == 3 && SampleProgram.describe_fault(() -> error("no size"), "work") == "work: no size somewhere"
+        @test SampleProgram.list_parts_of(Any[1, "a", 2], Int, false) == [1, 2] && SampleProgram.list_parts_of(3, Int, false) == [3] && SampleProgram.list_parts_of("a", String, true) == ["a", "a"]
         @test SampleProgram.read_lost_name(1) == 1 && SampleProgram.call_lost_name(2) == 2
         @test_throws UndefVarError SampleProgram.read_lost_name(3)
         @test_throws UndefVarError SampleProgram.call_lost_name(3)

@@ -3404,6 +3404,18 @@ The first platform count and the first count of the formats showed these causes.
 - [x] `randn`, with the distribution of Julia and other numbers for a seed. No code of the editor gives a seed to it.
 - [x] `min` and `max` of three numbers of open types, a range that starts with a number with a point, and `IdDict` with several pairs. 4 test sets of the formats wait for this.
 - [x] `sleep` with a number of an open type. 13 test sets of the kernel wait for this, in the agent loop.
+- [x] `@__MODULE__` in a method, as a module as a value. The hash of a definition is that of the code with the macro, so no replacement needs a new hash.
+- [x] A local function that calls `catch_backtrace()` outside of a `catch` block gets the trace as its last argument. The platform sets with `test_part_click` wait for this.
+- [x] An empty dictionary or set gets the type of its field. Giulia does not convert it in a method of the same constructor (fault 298 of Giulia). This form goes away after a repair.
+- [x] A name without a value throws the `UndefVarError` of Julia when the run reads it. 2 test sets wait for this: one test imports `is_form_record` from a module that does not define it, and
+  one checks this error itself.
+- [x] A macro without a definition stays in the arguments of a macro of the program, such as `glob"b*"` in `@reference_case`. 1 set of the kernel waits for this.
+- [x] A list and a struct that a macro puts into the code are made again from their values. 2 sets of the kernel wait for this.
+- [x] `@test_throws words code` with a local variable that holds the words. 1 set of the kernel waits for this.
+- [x] A variable with a list in one branch and a tuple in another one has an open type in a method with a type parameter. Giulia can check such a method only at a call in the run, so no message
+  asks for the form. `test_appearance_tab` waits for this.
+- [x] `Base.isexported(shelf, :name)` for a local name of a module. 1 set of the kernel waits for this.
+- [ ] Tables of names for `ToolModule` in the rules of the kernel tests (4 sets) and for `TaskModule` in those of the platform tests (1 set). Only the tests use them, and they do not land.
 - [ ] The watched folders: when the branch `watched-folders` of Giulia is on `main`, the start of the converted editor is `with(LOG_PLACE => make_log_place(), WATCH_PLACE => make_watch_place()) do … end`.
   Then all monitors of the program share one open file of `inotify`. The library has `FolderMonitor`, `wait`, `take!`, `isopen`, `close` and `FileEvent` then, with the names of Julia. Until then, the line has only
   the place of the log. The user approved this work on 2026-12-29 at 12:37, and the land in Giulia has its own question.
@@ -3414,4 +3426,19 @@ now. The first count of the platform, 1,325 of 1,485, has 63 sets that stopped a
 **A small run goes before each large one.** The script runs 24 test sets that passed in an older run. When more than 2 of them have a problem, it ends. The coordinator asked for this after two
 large runs were lost to one text each.
 
-**The final counts** of the kernel, the platform and the formats use one Giulia, c1d2b9dfa with a limit of 40 s for a test, and one commit of the converter.
+**The final counts** of the kernel, the platform and the formats use one Giulia, 30e2e582a with a limit of 40 s for a test, and one commit of the converter, 38e186df7.
+
+- [x] The kernel: 654 of 806 sets pass, and 607 of the 657 sets of the goal. The first count had 613 and 601. No set that passed in the first count fails now. The run used 4 cores for 13 min 35 s.
+- [ ] The platform.
+- [x] The formats: 458 of 592 sets pass. The session "Giulia projectured" ran this count.
+
+### The land of `converter-constants`, 2026-12-29
+
+The user approved the land on 2026-12-29 at 12:37, when the converter tests with Giulia and the window tests pass. The branch `converter-constants-land` has the fixed commit 38e186df7, `main`, and
+only the repairs that the tests need:
+
+- [x] A pair with a closure has the type of its list, and a closure computes a default value that names a variable by the name of the argument.
+- [x] An empty dictionary gets the type of its field (fault 298 of Giulia).
+- [x] The replacement of `_get_native_window_place` reads `SDL_WINDOWPOS_CENTERED` as a constant. It called it, so the tests of both windows waited.
+- [ ] All checks of one commit are green.
+- [ ] The user says whether the land can also bring the commits of `converter-log`, because the approved question did not name them.

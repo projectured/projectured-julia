@@ -2407,7 +2407,7 @@ print_wrong_session(side::IO) = print_session(side, SampleProgram, SHAPE_SESSION
 function list_shelf_sides(box::Box)
     shelf = SampleProgram
     sides = map(step -> shelf.get_side(box) + step, [1, 2])
-    isdefined(shelf, :Box) && !isdefined(shelf, :LostBox) && push!(sides, shelf.LIMIT)
+    isdefined(shelf, :Box) && !Base.isexported(shelf, :LostBox) && push!(sides, shelf.LIMIT)
     return sides
 end
 
@@ -2676,6 +2676,16 @@ function describe_fault(work, label::String)
         describe(exception)
     end
     return value
+end
+
+"The parts of the type `T` in a list, or in the value alone or two times."
+function list_parts_of(value, ::Type{T}, is_doubled::Bool) where {T}
+    candidates = value isa AbstractVector ? value : is_doubled ? [value, value] : (value,)
+    found = T[]
+    for candidate in candidates
+        candidate isa T && push!(found, candidate)
+    end
+    return found
 end
 
 "The size, or an error: no name `lost_size` and no function `find_lost_size` has a value."
