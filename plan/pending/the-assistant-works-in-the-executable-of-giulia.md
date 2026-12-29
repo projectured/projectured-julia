@@ -42,8 +42,7 @@ In Julia, an empty command starts an agent inside the process of the editor, the
 | network connections at 127.0.0.1 | | 2 | part 4 of step 4 of [the plan for tasks, files and processes](https://github.com/projectured/giulia/blob/main/plan/pending/a-program-has-tasks-files-and-processes.md), in work since 2026-12-29 |
 | an HTTP server and MCP: the packages HTTP and ModelContextProtocol | 8,700 and 4,500 | 2 | not measured |
 | the MCP adapter, `source/adapter/mcp` | 600 | 2 | 5 of its 24 methods could run in the same older count |
-| the names of the functions | | 2 | done: a table of 3.4 MB |
-| the docstrings | about 4,000 texts with 2.3 MB | 3 | the program has none |
+| the names and the docstrings of the modules, types and functions | | 2 and 3 | done: a table of 3.4 MB in the program, `ToolNames.jl` of the converter |
 | code that comes while the program runs | | 4 | [a program runs new code in its own process](https://github.com/projectured/giulia/blob/main/plan/pending/a-program-runs-new-code-in-its-own-process.md), step 1 in work |
 
 The documents of the conversation and the view of the tab are already in the program.
@@ -61,7 +60,7 @@ The documents of the conversation and the view of the tab are already in the pro
 | 7 | The source of the editor does not change for a gap of Giulia. | the owner, 2026-12-27 |
 | 8 | No test reaches a model. The tests talk to the agent of the test suite, [FakeAcpAgent.jl](../../test/adapter/acp/FakeAcpAgent.jl). A person tries the real agent. | the rule of the tests |
 | 9 | The tool server listens only at 127.0.0.1 on a free port, and it answers only a request with its secret, as in Julia. | as in Julia |
-| 10 | The docstrings are a file beside the program. The program reads it at the first search, so the start and the program stay as they are. | proposal of the assistant |
+| 10 | The tools ask for a docstring as in Julia, through the same functions. In Julia, the answer comes from the tables of `Base.Docs`. An executable of Giulia has no such tables, so the converter reads them one time, when it makes the program, and puts the texts into the program. There is no separate file. | the owner asked for this on 2026-12-29; the converter does it already |
 
 **One decision comes after a measure.** The tool server needs a small part of HTTP: one address, a request with JSON, an answer with JSON, and the check of the secret. There are two ways:
 
@@ -82,8 +81,8 @@ The number of steps is fixed. Each step ends with its tests green, the documents
   4. A person used the folder with their own agent.
 - [ ] **Step 2: the tool server.** The decision about HTTP comes first. Then the agent gets `search_api`, `search_guides` and `read_resource`. The folder gets the guides, which are 0.5 MB; the complete `documentation` has 3.7 MB.
   The tool `execute_julia_code` is not in the list yet, so the agent does not try it. *Done when* a client in a test lists the tools and calls each one, a request without the secret gets the status 401, and the MCP test sets that need no code pass. *Needs* step 1 and the network connections.
-- [ ] **Step 3: the help texts.** The converter writes the docstrings with the signatures into the file of decision 10. `read_function_documentation` joins the tools, and `search_api` also finds a function by the words of its docstring. *Done when* 100 searches give the same
-  hits in the same order as in Julia, and the plan has the time of the first search and its memory. *Needs* step 2.
+- [ ] **Step 3: the help texts.** The texts are in the program already. `read_function_documentation` joins the tools, and `search_api` also finds a function by the words of its docstring. The Help tab has a second table with the docstrings of the types, `HelpTable.jl` of the converter.
+  This step makes one table of both. *Done when* 100 searches give the same hits in the same order as in Julia, the Help tab shows the same texts as before, and the plan has the time of the first search and its memory. *Needs* step 2.
 - [ ] **Step 4: the code tool.** `execute_julia_code` runs the code of the agent in the window. The description of the tool says which language it is. An error of the checker is an answer for the agent, and then no line of the code ran. *Done when* these four points are right:
   1. 20 recorded requests, such as "sort the entries by key" or "open this file in a new tab", change the document as the same requests in Julia.
   2. One `Ctrl+Z` takes back the change of one call.
