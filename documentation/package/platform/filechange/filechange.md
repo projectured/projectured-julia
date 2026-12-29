@@ -34,14 +34,14 @@ A store has a `watch_limit`, by default `FOLDER_WATCH_LIMIT` (1000), because the
 
 A watcher reads nothing of a changed file. It compares the time and the size of the file with what it saw, notes the path in the store, and wakes the editor. It hashes no text and parses no document, for any kind of file. The drain, on the editor task, reports each change once to the receiver of the file: `receive_file_change!(editor, receiver)`. The file-format slice declares this function. The drain decides nothing: the receiver decides what the change means.
 
-A file document is the receiver of its own file. It adds one to the count of changes in its `disk` field (`FileDiskState`), and it reads the file when a view of it is drawn:
+A file document is the receiver of its own file. When the file on disk has the time and the size of its last read, load or save, the report is no change, and the file does nothing. So a save of the editor reads nothing and prints nothing again. For each other report, the file adds one to the count of changes in its `disk` field (`FileDiskState`), and it reads the file when a view of it is drawn:
 
 1. The text of a file is a background cell in `disk`. Its inputs are the path and the count of changes. A view of the file reads the cell (`demand_file_text`) while the count is past the count that the file loaded, and the print of the file asks in the same way (`FileToContent`), so a zoom tab around a file, which has no view of the file, follows it too. A second ask in one frame records no second demand. The read records a demand, and after the frame a task waits until the file is whole, hashes it and parses it. A file that nothing draws reads nothing: a card below the screen of a dashboard waits until a scroll shows it.
 2. The answer is stored by `ApplyFileTextOperation`, with the check of a change:
 
 | Answer | What the file does |
 | --- | --- |
-| the hash it already holds | nothing: its own save or load wrote that text, and nothing is logged |
+| the hash it already holds | nothing: another program wrote the same text again, and nothing is logged |
 | a file with no edits, a file that a person does not edit, or a file that was not read yet | loads the new document |
 | a file with edits, or with no history that says | keeps what it holds, and shows its band with "Load it" and "Keep mine" |
 

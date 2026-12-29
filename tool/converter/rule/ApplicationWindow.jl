@@ -23,6 +23,7 @@ using ProjecturedPlatform.DomainModule: compute_insertion_candidates, make_inser
 using ProjecturedPlatform.ExplorerModule: get_explorer_content_file, get_session_explorer_content, save_explorer_content!
 using ProjecturedPlatform.FileFormatModule: find_open_file_document
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsLine, GraphicsPointerShape, GraphicsRect, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: print_natural_text
 using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
 using ProjecturedPlatform.SettingsModule: get_settings_file, get_settings_group!, write_settings_file!
 using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure, get_scaled_theme!, load_appearance!, save_appearance!
@@ -33,6 +34,7 @@ using ProjecturedBook.BookModule: BookDocument
 using ProjecturedChart.ChartModule: Chart
 using ProjecturedFormula.FormulaModule: ComputeFormulasOperation, FormulaEnvironment, FormulaFormula
 using ProjecturedGraph.GraphModule: GraphGraph
+using ProjecturedJulia.JuliaModule: parse_julia
 using ProjecturedResearch.ResearchModule: ResearchQuestion
 using ProjecturedWorkflow.WorkflowModule: WorkflowStep
 
@@ -449,14 +451,21 @@ end
 
 """
 The texts of the case `name` of the script `application-window-tests.jl`: the start of the window, a part that fails, the files of the settings, the documents
-of a new tab, a formula, `file` or `page of the file` with the name of a format, or the name of a gesture.
+of a new tab, a formula, the text of a formula, `file` or `page of the file` with the name of a format, or the name of a gesture.
+
+The logger of the case takes errors only, so the tab "Message log" shows no line about the time of a frame.
 """
-function run_window_case(name::String)
+run_window_case(name::String) =
+    Base.CoreLogging.with_logger(() -> compute_case_texts(name), Base.CoreLogging.ConsoleLogger(stderr, Base.CoreLogging.Error))
+
+"The texts of the case `name`, with the logger of the caller."
+function compute_case_texts(name::String)
     name == "start" && return run_application_start()
     name == "part that fails" && return run_failing_part()
     name == "files of the settings" && return run_settings_files()
     name == "documents of a new tab" && return [describe_chosen_documents()]
     name == "formula" && return [compute_example_formula()]
+    name == "text of a formula" && return [print_natural_text(parse_julia("a + b * 2"))]
     startswith(name, "file ") && return run_file_gesture(String(name[6:end]))
     startswith(name, "page of the file ") && return run_file_page(String(name[18:end]))
     return run_gesture(name)

@@ -177,7 +177,7 @@ const ADDED = Symbol("the converter")
 
 """
 One definition of the program. `kind` is `:method`, `:function_name`, `:struct`,
-`:abstract_type`, `:constant` or `:other`. `written` is the form of the source, and
+`:abstract_type`, `:primitive_type`, `:constant` or `:other`. `written` is the form of the source, and
 `form` is the form without macros of the program. `macro_name` names the macro that
 made the definition, and it is `nothing` for a definition that a person wrote. It is
 `ADDED` for a method that the program does not have in Julia.
@@ -191,6 +191,9 @@ struct Definition
     form::Any
     macro_name::Union{Symbol, Nothing}
 end
+
+"Whether a definition makes a type."
+makes_type(definition::Definition) = definition.kind in (:struct, :abstract_type, :primitive_type)
 
 get_head(x) = x isa Expr ? x.head : nothing
 
@@ -323,11 +326,35 @@ function read_form!(reader::DefinitionReader, owner::Module, path::String, form,
         nothing
     elseif macro_name !== nothing && find_documented_definition(form) !== nothing
         read_form!(reader, owner, path, find_documented_definition(form), macro_name, line)
+    elseif head in (:if, :elseif) && asks_only_about_julia(owner, form.args[1])
+        branch = Core.eval(owner, form.args[1])::Bool ? 2 : 3
+        branch <= length(form.args) && read_form!(reader, owner, path, form.args[branch], macro_name, line)
     else
         push!(reader.definitions, make_definition(reader, owner, path, form, macro_name, line))
         add_found_method!(reader, last(reader.definitions))
     end
     return nothing
+end
+
+"""
+Whether the condition of an `if` outside of a method asks only about Julia, such as `VERSION < v"1.11"` and `isdefined(Base, :StringVector)`.
+The converter runs with the Julia of the program, so the program has the definitions of the branch that this Julia takes. A condition with
+a name of the program can have another answer in Giulia, and one without a name is code of a macro.
+"""
+function asks_only_about_julia(owner::Module, condition)
+    names = find_condition_names!(Symbol[], Base.invokelatest(macroexpand, owner, condition))
+    is_name_of_julia(name) = Base.invokelatest(isdefined, owner, name) && find_root_module(Base.binding_module(owner, name)) in (Base, Core)
+    return !isempty(names) && all(is_name_of_julia, names)
+end
+
+"Add the names that the code `x` reads. A name behind a point and a name of a keyword or of a part are no such names."
+function find_condition_names!(names::Vector{Symbol}, x)
+    x isa Symbol && push!(names, x)
+    x isa GlobalRef && push!(names, x.name)
+    x isa Expr && !(x.head in (:quote, :inert)) || return names
+    parts = x.head === :. ? x.args[1:1] : x.head in (:(=), :kw) ? x.args[2:end] : x.args
+    foreach(part -> find_condition_names!(names, part), parts)
+    return names
 end
 
 "The code of an expression of a macro without the notes about its lines."
@@ -395,6 +422,11 @@ function read_macro_call!(reader::DefinitionReader, owner::Module, path::String,
     elseif name === Symbol("@static") && !is_own_macro(reader.rules, owner, form.args[1])
         read_form!(reader, owner, path, Base.invokelatest(macroexpand, owner, form; recursive = false), macro_name, line)
         return nothing
+    elseif name === Symbol("@generated") && !is_own_macro(reader.rules, owner, form.args[1]) && is_method_with_body(form.args[end])
+        # The code of such a method makes the code that runs. The mark in its body keeps the reason, and a replacement can take the method by its name.
+        signature, body = form.args[end].args
+        read_form!(reader, owner, path, Expr(:function, signature, Expr(:block, Expr(:macrocall, form.args[1], form.args[2], body))), macro_name, line)
+        return nothing
     elseif name !== Symbol("@kwdef") && !is_own_macro(reader.rules, owner, form.args[1])
         push!(reader.definitions, Definition(:other, owner, path, line, form, expand_macros(reader.rules, owner, form), macro_name))
         return nothing
@@ -410,6 +442,8 @@ function read_macro_call!(reader::DefinitionReader, owner::Module, path::String,
     read_form!(reader, owner, path, use_loaded_names!(reader, owner, remove_hidden_methods(remove_hints(expanded))), something(macro_name, name), line)
     return nothing
 end
+
+is_method_with_body(x) = is_short_method(x) || get_head(x) === :function && length(x.args) == 2
 
 "The name that Julia gives to a function that a macro defines without `esc`, such as `#12#read_gesture`."
 const HIDDEN_FUNCTION_NAME = r"^#\d+#.+$"
@@ -469,8 +503,9 @@ replace_hidden_name(x, old::Symbol, new::Symbol) = x === old ? new : x isa Expr 
 
 """
 Read an enumeration as the definitions that it has in Giulia: a struct with the number of the
-value, and a function without an argument for each value. Julia gives the numbers, because the
-code does not need to write them.
+value, a function without an argument for each value, and the methods of `print` and `show` that
+write the name of a value. Julia gives the numbers, because the code does not need to write them.
+A method of the program itself for `print` or `show` stays, and the enumeration gets no other one.
 """
 function read_enumeration!(reader::DefinitionReader, owner::Module, path::String, form::Expr, line::Int)
     head = form.args[3]
@@ -480,6 +515,16 @@ function read_enumeration!(reader::DefinitionReader, owner::Module, path::String
     make!(:struct, Expr(:struct, false, name, Expr(:block, Expr(:(::), :number, GlobalRef(Core, nameof(Base.Enums.basetype(type)))))))
     for value in Base.invokelatest(instances, type)
         make!(:method, Expr(:(=), Expr(:call, Symbol(value)), Expr(:block, Expr(:call, name, Integer(value)))))
+    end
+    for action in (print, show)
+        Base.invokelatest(which, action, Tuple{IO, type}).module === Base.Enums || continue
+        choice = nothing
+        for (place, value) in Iterators.reverse(enumerate(Base.invokelatest(instances, type)))
+            question = Expr(:call, :(==), :(value.number), Integer(value))
+            write_name = Expr(:block, Expr(:call, Expr(:., :Base, QuoteNode(:print)), :io, string(value)))
+            choice = Expr(place == 1 ? :if : :elseif, question, write_name, (choice === nothing ? () : (choice,))...)
+        end
+        make!(:method, Expr(:(=), Expr(:call, Expr(:., :Base, QuoteNode(nameof(action))), :(io::IO), :(value::$name)), Expr(:block, choice, :(return nothing))))
     end
     return nothing
 end
@@ -504,6 +549,7 @@ is_definition(x) = get_head(x) in (:function, :struct, :abstract, :const, :macro
 function make_definition(reader::DefinitionReader, owner::Module, path::String, form::Expr, macro_name, line::Int)
     kind = form.head === :function ? (length(form.args) == 1 && !is_signature(form.args[1]) ? :function_name : :method) :
            is_short_method(form) ? :method : form.head === :struct ? :struct : form.head === :abstract ? :abstract_type :
+           form.head === :primitive ? :primitive_type :
            form.head === :const ? :constant : form.head === :macro ? :macro : :other
     if macro_name === nothing && kind === :method && length(form.args) == 2 && get_head(form.args[2]) === :block && form.args[2].args[1] isa LineNumberNode
         line = form.args[2].args[1].line                    # a docstring gives its own line to the definition behind it

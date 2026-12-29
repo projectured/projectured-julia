@@ -9,7 +9,8 @@ program that it reads. A program gives its own rules as a `ProgramRules`.
 The work has these steps, one fragment or more for each:
 
 - [`DefinitionReader.jl`](DefinitionReader.jl) — reads the files of the packages in
-  the order of a load, and gives each definition with the module that evaluates it.
+  the order of a load, and gives each definition with the module that evaluates it. Of
+  code such as `if VERSION < v"1.11"`, it takes the branch that Julia takes.
 - [`MacroExpansion.jl`](MacroExpansion.jl) — expands the macros of the program with
   Julia, and marks each macro of a library.
 - [`CodeValue.jl`](CodeValue.jl) — gives a quoted code of a method as the calls that make it.
@@ -25,6 +26,8 @@ The work has these steps, one fragment or more for each:
   [`ClosureText.jl`](ClosureText.jl), [`StatementText.jl`](StatementText.jl) and
   [`DefinitionText.jl`](DefinitionText.jl) — write a definition in the language of Giulia, and
   collect the reasons on the way.
+- [`JumpText.jl`](JumpText.jl) — gives a method with a `@goto` to a last call that throws a form without the jump.
+- [`LocalType.jl`](LocalType.jl) — converts each value of a local variable with a written type.
 - [`ForeignCallText.jl`](ForeignCallText.jl) — writes the calls of C, with their types and the libraries
   that they name.
 - [`ForeignDeclaration.jl`](ForeignDeclaration.jl) — takes the declarations of C that the program uses from
@@ -101,6 +104,8 @@ include("MethodQuestion.jl")
 include("OpenType.jl")
 include("ModuleTable.jl")
 include("MissingType.jl")
+include("JumpText.jl")
+include("LocalType.jl")
 include("DefinitionText.jl")
 include("ForeignCallText.jl")
 include("ChangingConstant.jl")

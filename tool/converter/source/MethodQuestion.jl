@@ -66,9 +66,9 @@ function can_name_types(names::ProgramNames, types)
     return isempty(c.reasons)
 end
 
-"The structs and the abstract types that the definitions make."
+"The types that the definitions make."
 function find_program_types(names::ProgramNames, definitions::Vector{Definition})
-    things = [find_defined_thing(names, definition) for definition in definitions if definition.kind in (:struct, :abstract_type)]
+    things = [find_defined_thing(names, definition) for definition in definitions if makes_type(definition)]
     values = [find_meaning(names, thing...).value for thing in things if thing !== nothing]
     return filter!(value -> value isa Type, values)
 end
