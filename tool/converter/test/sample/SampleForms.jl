@@ -911,6 +911,30 @@ function repeat_letter(letter::String; length::Int = 2)
 end
 
 repeat_twice() = string(repeat_letter("a"), repeat_letter("b"; length = 3))
+
+"The packages that the program can load, each with its number."
+const KNOWN_PACKAGES = (Dates = Base.PkgId(Base.UUID("ADE2ca70-3891-5945-98fb-dc099432e06a"), "Dates"), Printf = Base.PkgId(Base.UUID("de0858da-6303-5e67-8744-51eddeeeb8d7"), "Printf"))
+
+"The names of the packages, the number of the first one, the text of the second one, and whether the program knows another one."
+describe_packages() = ([String(name) for name in keys(KNOWN_PACKAGES)], string(KNOWN_PACKAGES[:Dates].uuid), repr(KNOWN_PACKAGES.Printf), haskey(KNOWN_PACKAGES, :Plots))
+
+"The text of an exception with the calls at this place, outside of a `catch`."
+describe_calls() = sprint(showerror, ErrorException("a stop"), backtrace())
+
+"The double of each number, for a value whose type only the run knows, and the numbers that two such values share."
+double_open_values(box) = (map(item -> 2item, box[1]), map((item, other) -> item + other, box[1], box[2]), intersect(box[1], box[2]))
+
+"The largest of five numbers, a path of eight parts, one of seven, and the powers of the number of Euler for a number of each type."
+find_largest_side(box) = max(box[1] - 1, box[2], -box[1], 2 * box[2], 0)
+join_long_path(name::String) = (joinpath("a", "b", "c", "d", "e", "f", "g", name), joinpath("a", "b", "c", "d", "e", "f", name))
+compute_exponentials(x::Float64, count::Int) = (exp(x), exp(count))
+
+"Adds the numbers from the smallest one. The local function has a keyword with the name of a function that the method calls too."
+function add_in_order(numbers)
+    ordered = sort(numbers)
+    take(; sort = 1) = sum(ordered[1:sort])
+    return (take(), take(; sort = 2))
+end
 get_empty_type() = Union{}
 
 get_stored_type(T) = T

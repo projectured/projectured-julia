@@ -71,7 +71,8 @@ end
 "The text of the arguments of a closure, and its lines. The variables are its own."
 function write_closure_parts!(c::Conversion, signature, body)
     positional, keywords = split_closure_arguments(signature)
-    return write_in_scope!(c, :closure, body; arguments = find_argument_names(signature)) do
+    keyword_names = reduce(vcat, map(find_names_of_argument, keywords); init = Symbol[])
+    return write_in_scope!(c, :closure, body; arguments = find_argument_names(signature), keywords = keyword_names) do
         c.depth += 1
         texts, start = write_argument_parts!(c, positional; is_closure = true)
         named, _ = write_argument_parts!(c, keywords; is_closure = true, is_keyword = true)

@@ -512,3 +512,12 @@ end
 function throw_method_error()::Nothing
     return select_no_method(open_value(nothing))
 end
+
+# The calls at this place, as Julia gives them. Giulia has them only behind a `catch`, so this function throws an exception of its own.
+function backtrace()
+    try
+        error("a question for the calls")
+    catch
+        return catch_backtrace()
+    end
+end

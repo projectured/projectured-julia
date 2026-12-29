@@ -135,7 +135,7 @@ function make_editor_rules(name::String, modules, entries, find_area; replacemen
         name_constructor = NameConstructor(ProjecturedPlatform.SerializationModule, :make_from_names, make_file_type(), type -> ProjecturedPlatform.SerializationModule._get_schema_type(type) === type),
         method_questions = make_method_questions(),
         fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding},
-            styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,
+            styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), typeof(documents.LOADABLE_STANDARD_LIBRARIES), ProjecturedPlatform.TaskModule.ResultCodes,
             ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels, Regex],
         macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type],
         # It makes the compiled files of a package.

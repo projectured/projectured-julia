@@ -293,6 +293,14 @@ function test_forms()
 
     @testset "names" begin
         @test SampleProgram.repeat_twice() == "aabbb"
+        @test SampleProgram.add_in_order([3, 1, 2]) == (1, 3)
+        @test SampleProgram.find_largest_side(Any[1.5, 2]) === 4.0 && SampleProgram.find_largest_side([-1, -2]) === 1
+        @test SampleProgram.join_long_path("h") == ("a/b/c/d/e/f/g/h", "a/b/c/d/e/f/h")
+        @test SampleProgram.compute_exponentials(-745.0, 1) === (5.0e-324, 2.718281828459045) && SampleProgram.compute_exponentials(0.1, 710) === (1.1051709180756477, Inf)
+        @test SampleProgram.describe_packages() == (["Dates", "Printf"], "ade2ca70-3891-5945-98fb-dc099432e06a", "Base.PkgId(Base.UUID(\"de0858da-6303-5e67-8744-51eddeeeb8d7\"), \"Printf\")", false)
+        @test startswith(SampleProgram.describe_calls(), "a stop") && occursin("describe_calls", SampleProgram.describe_calls())
+        @test SampleProgram.double_open_values(Any[(1, 2), [2, 3, 4]]) == ((2, 4), [3, 5], [2])
+        @test SampleProgram.double_open_values(Any[[1, 2], (2, 3)]) == ([2, 4], [3, 5], [2])
     end
 
     @testset "folds" begin

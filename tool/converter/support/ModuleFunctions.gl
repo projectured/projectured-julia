@@ -103,3 +103,57 @@ function get_named_value(mod::Module, name::Symbol)::Any
     end
     return row.value
 end
+
+# The number of a package. Giulia has no `UInt128`, so the value keeps the text that Julia prints.
+struct UUID
+    digits::String
+    function UUID(text::AbstractString)
+        digits = lowercase(String(text))
+        if !is_package_number(digits)
+            throw(ArgumentError(string("Malformed UUID string: ", repr(String(text)))))
+        end
+        return new(digits)
+    end
+end
+
+function is_package_number(digits::String)::Bool
+    if ncodeunits(digits) != 36
+        return false
+    end
+    for place in 1:36
+        sign = Int(codeunit(digits, place))
+        if place in (9, 14, 19, 24)
+            if sign != 45
+                return false
+            end
+        elseif !(48 <= sign && sign <= 57 || 97 <= sign && sign <= 102)
+            return false
+        end
+    end
+    return true
+end
+
+function Base.print(io::IO, number::UUID)::Nothing
+    print(io, number.digits)
+    return nothing
+end
+
+function Base.show(io::IO, number::UUID)::Nothing
+    print(io, "Base.UUID(\"", number.digits, "\")")
+    return nothing
+end
+
+# A package with its number and its name.
+struct PkgId
+    uuid::Union{UUID, Nothing}
+    name::String
+end
+
+function PkgId(name::AbstractString)::PkgId
+    return PkgId(nothing, String(name))
+end
+
+function Base.show(io::IO, package::PkgId)::Nothing
+    print(io, "Base.PkgId(", repr(package.uuid), ", ", repr(package.name), ")")
+    return nothing
+end

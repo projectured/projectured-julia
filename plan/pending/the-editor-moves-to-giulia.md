@@ -3367,7 +3367,7 @@ program has only one type for code, the `Expr` of `parse-code`.
 
 - [x] The converter writes the calls before it writes the text of a method, so a value behind a dollar sign follows the rules of each other value ([CodeValue.jl](../../tool/converter/source/CodeValue.jl)).
 - [x] `esc`, `gensym` and `Base.remove_linenums!` are support functions.
-- [ ] Giulia accepts the support functions and the sample.
+- [x] Giulia 687ad5962 accepts the support functions and the sample: the three tests of the sample pass.
 - [ ] The second kernel run shows which of the 47 sets pass.
 
 **Modules as values (44 sets of the kernel tests, all outside of the goal).** The user said yes to the tables on 2026-12-29, for the tests only. The first binary has no names and no texts for the
@@ -3381,4 +3381,24 @@ Choices of the assistant (proposals):
 - The table has each name that a person wrote, because a test counts them. A value that the program can not have stops at the read. A question for the names of a module without a table
   stops too, because an empty list would be a wrong answer.
 - [x] The small sample program `ModuleProgram` passes in Giulia 687ad5962.
-- [ ] The rules of the kernel tests name the modules of the tests, and the replacements for the docstrings read the tables.
+- [x] The rules of the kernel tests name 22 modules of the tests, and the replacements for the docstrings read the tables (branch `count-trial`, f78681698). The second kernel run
+  tests them.
+
+### Repairs from the first counts with one Giulia, 2026-12-29
+
+The first platform count and the first count of the formats showed these causes. Each repair has a sample with a test.
+
+- [x] A local function with a keyword that has the name of another function, such as `take(; sort = 1)`: the keyword keeps its name.
+- [x] `map` for two values whose types only the run knows. An open `map` for one value is wrong: a method of the program goes before the rule that Giulia has for a tuple with names, and
+  357 test sets stopped because of it.
+- [x] `intersect` for an open value, `max` with five values, `joinpath` with seven and eight parts, and `backtrace()`.
+- [x] `exp` with the algorithm and the table of Julia, so each result has the same bits.
+- [x] `Base.PkgId` and `Base.UUID` are types of the support files. The constant `LOADABLE_STANDARD_LIBRARIES` has a text now. Giulia has no `UInt128`, so a `UUID` keeps its digits as a text.
+
+**The first counts were too low because of a script.** My script for the rounds gave no refused method another form after round 45, so each such method then only stopped. The limit is 150
+now. The first count of the platform, 1,325 of 1,485, has 63 sets that stopped at two such methods.
+
+**A small run goes before each large one.** The script runs 24 test sets that passed in an older run. When more than 2 of them have a problem, it ends. The coordinator asked for this after two
+large runs were lost to one text each.
+
+**The final counts** of the kernel, the platform and the formats use one Giulia, c1d2b9dfa with a limit of 40 s for a test, and one commit of the converter.
