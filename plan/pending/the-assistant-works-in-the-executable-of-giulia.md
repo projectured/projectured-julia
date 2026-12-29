@@ -100,7 +100,7 @@ The documents of the conversation and the view of the tab are already in the pro
 
 ### JSON goes through the converter
 
-The owner chose this way on 2026-12-29. The tests of the adapter called 123 methods of JSON and StructUtils. Giulia took 67 of them after a complete check. It could not judge 23, because they use a definition that is not there. 33 are open. The work has a fixed limit: these 33 methods. 31 are in these five groups, and the other 2 are in the table of the six gaps below.
+The owner chose this way on 2026-12-29. The tests of the adapter called 123 methods of JSON and StructUtils. Giulia took 67 of them after a complete check. It could not judge 23, because they use a definition that is not there. 33 are open. The work has a fixed limit: these 33 methods, and the six gaps below. 31 methods are in these five groups, and the other 2 are in the table of the six gaps.
 
 | What is missing | Methods | What we do |
 |---|---:|---|
@@ -112,7 +112,7 @@ The owner chose this way on 2026-12-29. The tests of the adapter called 123 meth
 
 - **A number that is too large** for `Int64` or `Float64` throws an exception that names the number. Julia gives a `BigInt` or a `BigFloat`, and Giulia does not have them.
 - **An array with more than one dimension** is no part of this work. A message has only lists.
-- **The limit holds.** If the work finds a gap that is not in the table, the session stops and asks the owner.
+- **The limit holds.** If the work finds a gap that is in neither table, the session stops and asks the owner.
 - **The small functions come first,** because other packages need them too. The gaps of the 33 methods also occur in 331 of the 1,621 methods of DataFrames.jl and the packages below it that have no text for Giulia. For 139 of them there is no other gap.
 - **A method that Giulia takes can still give a wrong result.** So the tests of the package JSON run in Giulia, as far as they use only these methods. The plan names each test that cannot run, with its cause.
 - **The source of the editor and of AgentClientProtocol does not change,** and the dependencies in Julia stay as they are.
@@ -124,7 +124,7 @@ The owner chose this way on 2026-12-29. The tests of the adapter called 123 meth
 - The last 8 need small things: `repeat` and `sizeof` for one more type, a local variable with a type (3), the name `parse`, a type as the value of a keyword, and `Enum`.
 - The table had the wrong group for some methods, and its rows are correct now. The numbers have 6 methods: `isint`, `isfloat`, `parsefloat64`, `parsenumber`, `_number` and a method of `lift`. Two methods of the writer, `json!` and the call of `WriteClosure`, belong to no group.
 
-**Six gaps are not in the table above.** The 33 methods and the messages for their errors need them. **They wait for the word of the owner,** because the limit does not hold them. The last column is a proposal of the assistant.
+**Six gaps are not in the table above.** The 33 methods and the messages for their errors need them. **The owner approved them on 2026-12-29,** with the proposals of the last column, and the limit grew by exactly these six.
 
 | | What is missing | Where | Proposal |
 |---|---|---|---|
