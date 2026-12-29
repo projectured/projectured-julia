@@ -33,6 +33,7 @@ const WINDOW_CASES = [
     "files of the settings" => 954067420,
     "documents of a new tab" => 701663989,
     "formula" => 267,
+    "text of a formula" => 357817826,
     "run code" => 404376441,
     # A small agent in a process of its own gets a message, streams an answer, asks for a permission, and is stopped. The texts are the messages that it got.
     "chat" => 371857235,
