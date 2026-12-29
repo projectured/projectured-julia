@@ -135,7 +135,41 @@ The owner chose this way on 2026-12-29. The tests of the adapter called 123 meth
 | 5 | A struct whose fields stay without a value, with `BigInt` and `BigFloat` | `NumberResult` | a part of the rule for the numbers |
 | 6 | Four lists and tables that never change, and one question for the version of Parsers | `JSONTypes.names`, `NEEDESCAPE`, `ESCAPECHARS`, `ESCAPELENS`, `SCANFLOATTAIL` | the rules say that they never change; the rule for the numbers replaces the question |
 
-**What the converter does itself, and what a person writes.** About 40 definitions get their text by hand, in the rules for the two packages. The two packages have 498 methods. When a new version of a package changes one of these definitions, the converter reports it.
+**The state of the work.** Each part is on a branch, and nothing is on `main`.
+
+- [x] **The functions of the library of Giulia:** `keytype`, `valtype`, `ndims`, `isone`, `prod`, `oftype`, `unsigned`, and `sizeof` of a type and of a list of numbers. A test compares each one with stock Julia.
+- [x] **The general rules of the converter.** Any program can use them:
+  - A definition that depends on the version of Julia: the converter takes the form that Julia uses.
+  - `@goto` to a last call that always throws: the call stands at the place of the jump.
+  - A local variable with a written type, such as `size::Int = 3`.
+  - A replacement names the types, the constants and the functions of the program as Julia does.
+  - A value of an `@enum` has the text of its name. Before, the text was `State(1)`, also in the editor. The messages of JSON showed this fault.
+- [x] **The rules for the packages** are in the folder `tool/converter/library/`, with one file for each package. A person wrote 50 definitions: 41 for JSON, 8 for StructUtils and 1 for AgentClientProtocol.
+- [x] **The check of the methods.** Giulia takes all methods of JSON and StructUtils that the tests of the adapter called, without the two for dates and the one for a macro. Of AgentClientProtocol, four methods are open: `convert_from_json` for a union and for a type, `_convert_member_to_json`, and `_is_request_served`. They are part of the build of the chat.
+- [x] **The function `wait_for_answer`** needs one rule for this one method. It has the same result as in Julia.
+- [ ] **`resize!` to a larger length.** The writer makes its buffer longer with it when a text is longer than the first buffer. Giulia has `resize!` only to a smaller length. This gap is in neither table, so it waits for a word of the owner. The trial used a form of 5 lines.
+
+**The tests of the package JSON in Giulia.** The five test files become 343 small tests. 166 of them pass in both languages, and 177 do not. No failed test uses a feature that the program needs. A name such as `parse` 291 is line 291 of the test file `parse.jl` of the package.
+
+| Tests | Cause | Names of the tests |
+|---|---|---|
+| 60 | a struct or a named tuple as a value of JSON | `parse`: 291, 765, 801, 803, 848, 849, 864, 922, 924, 925, 926, 928, 929, 930, 931, 932, 933, 934, 935, 950; `escaped_keys`: 55, 117, 124, 167; `json`: 261, 310, 311, 312, 313, 369, 370, 371, 373, 374, 375, 378, 379, 381, 382, 385, 386, 388, 389, 404, 405, 406, 407, 408, 409, 412, 420, 421, 422, 423, 426, 434, 435, 436, 744, 750 |
+| 39 | the type `Object` of the package | `object`: 6, 23, 49, 68, 80, 90, 102, 113, 135, 149, 152, 155, 164, 252, 297, 364, 377, 388, 397, 406, 412; `parse`: 277, 286, 294, 297, 496, 509, 520, 940, 945, 954; `escaped_keys`: 98, 103; `json`: 545, 651, 441, 699, 733, 735 |
+| 25 | a number of another type: `BigInt`, `BigFloat`, `Int128`, `UInt128`, `Float16`, `Rational` | `lazy`: 148; `parse`: 541, 542, 568, 581, 584, 586, 590, 600, 601, 602, 603, 606, 607, 610, 611, 614, 615, 771, 792, 312, 469, 869; `json`: 48, 308 |
+| 15 | a value of the type `LazyValue` as an argument of `parse`, and its functions | `lazy`: 38, 86, 180, 71; `parse`: 260, 262, 264, 266, 267, 270, 271, 273, 274, 292, 487 |
+| 10 | a list with more than one dimension | `parse`: 787, 788, 790, 807, 812, 817, 822, 827, 831, 840 |
+| 10 | a dictionary with other types than `Dict{String,Any}` | `parse`: 855, 857, 858, 859, 860, 861, 862, 490; `escaped_keys`: 99, 100 |
+| 8 | a date or a version | `lazy`: 42, 55; `parse`: 775, 779, 780, 781, 782; `json`: 283 |
+| 2 | fails in Julia too, because the tests stand in a module of their own | `json`: 126, 267 |
+| 2 | another `float_style` | `json`: 315, 316 |
+| 2 | the function `parse!`, which fills a value that exists | `parse`: 643, 796 |
+| 2 | the error of a macro as a value, `LoadError` | `json`: 392, 393 |
+| 1 | the value `missing` | `parse`: 785 |
+| 1 | the test itself writes a file with `mktemp`, and the converter does not read this form | `lazy`: 27 |
+
+**A test with many texts.** The editor reads and writes JSON only as `Dict{String,Any}`, lists, texts, numbers, `true`, `false` and `nothing`. So one more test takes each text of the five test files in this form. It reads the text, writes the value, and compares both results with stock Julia. All results are equal. The test leaves out three kinds of texts, where the two readers differ and the program does not depend on it: a number that Julia rounds as a `BigFloat`, a list so deep that Julia has no room for it, and a decimal number with an `f` after it, such as `1.5f3`.
+
+**What the converter does itself, and what a person writes.** 49 definitions get their text by hand, in the rules for the two packages. The two packages have 498 methods. When a new version of a package changes one of these definitions, the converter reports it.
 
 **Rejected:**
 
