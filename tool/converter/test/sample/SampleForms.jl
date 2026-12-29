@@ -2639,5 +2639,26 @@ end
 "The code of `left + get(:size, 1)`, part for part."
 make_sum_code() = Expr(:call, :+, :left, Expr(:call, :get, QuoteNode(:size), 1))
 
+"The code of a short method `name` that calls `work` with its value, a quoted name and each of `arguments`."
+make_method_code(name::Symbol, arguments::Vector{Any}) = :($name(value) = work(value, :size, $(arguments...)))
+
+"The statements of a code with two lines, without the places of the lines."
+function list_code_statements(size::Int)::Vector{Any}
+    code = quote
+        left = $(size + 1)
+        show(left)
+    end
+    return Base.remove_linenums!(code).args
+end
+
+"The code of a function that gives its value again. The name of the value stands nowhere else."
+function make_copy_code(name::Symbol)
+    value = gensym(name)
+    return :($value -> $value)
+end
+
+"A code that has another code as a value. Only the second dollar sign takes a value of this method."
+make_code_of_code(size) = :(:(left + $right) => $size)
+
 "Whether an operator binds its values stronger than another one."
 is_stronger(one::Symbol, other::Symbol) = Base.isoperator(one) && Base.operator_precedence(one) > Base.operator_precedence(other)

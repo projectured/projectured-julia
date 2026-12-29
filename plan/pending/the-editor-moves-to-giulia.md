@@ -3356,3 +3356,29 @@ reads have exact types.
 **Group E: a value of an open type is enough.** In Julia, `@test_throws MethodError push!(table, 1 => 2)` throws in the run. Giulia refuses the call
 before the run, because it knows the type of `table`. I tried the same checks with `open_value(table)` in a small program: `push!`, `delete!`,
 `empty!`, a write at an index and a function of the program each throw the `MethodError` in the run. So these test sets need no decision of the user.
+
+### Quoted code and modules as values, 2026-12-29
+
+The kernel count of 2026-12-29 has two causes that hold back many sets each: a quoted code, such as `:(left + $size)`, and a module as a value. Both forms are on the branch
+`converter-constants`.
+
+**Quoted code (47 sets of the kernel tests).** The text of a quoted code is a call of `make_quoted_code`, a support function that makes an `Expr` from its kind and its parts. The
+program has only one type for code, the `Expr` of `parse-code`.
+
+- [x] The converter writes the calls before it writes the text of a method, so a value behind a dollar sign follows the rules of each other value ([CodeValue.jl](../../tool/converter/source/CodeValue.jl)).
+- [x] `esc`, `gensym` and `Base.remove_linenums!` are support functions.
+- [ ] Giulia accepts the support functions and the sample.
+- [ ] The second kernel run shows which of the 47 sets pass.
+
+**Modules as values (44 sets of the kernel tests, all outside of the goal).** The user said yes to the tables on 2026-12-29, for the tests only. The first binary has no names and no texts for the
+assistant. About 24 of the sets only read names, docstrings and values. The other 20 run new code too, so they wait for the plan "a program runs new code in its own process".
+
+Choices of the assistant (proposals):
+
+- The field `module_tables` of the rules names the modules with a table. The rules of the program do not use it, so the text of the executable stays the same.
+- A module is a value of the struct `Module`: its name, and the function that gives its table. The table has the names, whether the module exports them, their values and their
+  docstrings, each with its signature as a text. `ToolNames.jl` of the executable keeps its own table as text, and it uses the same struct.
+- The table has each name that a person wrote, because a test counts them. A value that the program can not have stops at the read. A question for the names of a module without a table
+  stops too, because an empty list would be a wrong answer.
+- [x] The small sample program `ModuleProgram` passes in Giulia 687ad5962.
+- [ ] The rules of the kernel tests name the modules of the tests, and the replacements for the docstrings read the tables.

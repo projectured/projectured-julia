@@ -512,8 +512,3 @@ end
 function throw_method_error()::Nothing
     return select_no_method(open_value(nothing))
 end
-
-# The type of a module. Giulia has no modules, so no code makes such a value. A struct of the program can have a field with this type beside `nothing`.
-struct Module
-    name::Symbol
-end

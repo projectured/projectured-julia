@@ -85,6 +85,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | an enumeration, such as `@enum State off on` | A struct `State` with the field `number`, and a function for each value. So a use of `on` is the call `on()`. |
 | `(::typeof(f))(value) = …` | A method of `f`. |
 | `convert(T, value)`, and a method of the program for `convert` | The same text. Giulia calls the methods of `convert` also at each place with a type, such as a field, an item of a list or a result, as Julia does. |
+| `:(left + $size)`, a quoted code | `make_quoted_code(:call, Any[:+, :left, size])`. It gives an `Expr`, a type of the support functions with the parts that Julia gives. A place in the source stays as a `LineNumberNode`. |
+| `Shapes`, a module as a value | `Module(:Shapes, list_names_of_Shapes)` when the rules have the field `module_tables`. Without it, the definition is refused with the reason `a module as a value`. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
 | `NamedTuple{(:x, :y)}((a, b))`, which a macro writes | `(x = a, y = b)`, when the names and the values stand in the code. `NamedTuple()` is `(;)`. |
 | `NamedTuple{(:x,), Tuple{Float64}}((a,))`, with the types of the parts | `(x = Float64[a][1],)`: each value has the text of `convert(Float64, a)`. |
@@ -431,6 +433,32 @@ that the code computes a value of the same type once more. Two limits:
 - **Each test starts with a new value.** It does not see what a test before it wrote. So a test that needs the change of another test
   has another result in Giulia.
 - **A change outside of the `with` is lost, and nothing says so.** This needs a run that starts at no test and at no start function of a part.
+
+### Modules that the program reads as values
+
+A program can ask a module for its names, their values and their docstrings, as a search for a function does. Giulia has no modules, so the rules
+name each module that gets a table:
+
+```julia
+module_tables = [ShapeModule]
+```
+
+| In Julia | In the converted text |
+|---|---|
+| `ShapeModule` as a value | `Module(:ShapeModule, list_names_of_ShapeModule)`, and the converter writes the function with the table |
+| `names(mod)`, `nameof(mod)` | the same calls, which read the table |
+| `isdefined(mod, name)`, `getfield(mod, name)`, `Base.isexported(mod, name)` | `has_named_value(mod, name)`, `get_named_value(mod, name)`, `exports_name(mod, name)` |
+
+A value without a known type also goes to these functions, and they look in the run whether it is a module. Three limits:
+
+- **The table is the state after the load.** A name that the program adds to a module in a run is not in it.
+- **A value that Giulia can not have stays out.** Its name is in the table, and a read of the value stops with a message. Macros are such values.
+- **A module without a table has only its name.** A question for its names stops with a message.
+
+Giulia has no docstrings, so code that reads `Base.Docs` needs a replacement. It finds the docstrings of a name in the field `docstrings` of its
+row, each behind its signature: `find_module_name(mod, name).docstrings`. The function `list_table_modules()` gives all modules with a table.
+
+[ModuleTable.jl](../../tool/converter/source/ModuleTable.jl) has these rules.
 
 ### Calls of C
 

@@ -55,6 +55,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     rules.list_constructor === nothing || append!(reader.definitions, make_list_constructors(rules.list_constructor, reader.definitions, find_called_types(ProgramNames(rules, library), reader.definitions)))
     rules.name_constructor === nothing || append!(reader.definitions, make_name_constructors(rules.name_constructor, ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_start_definitions(rules, reader.definitions))
+    append!(reader.definitions, make_module_tables(rules, reader.definitions))
     append!(reader.definitions, make_method_answers(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_open_type_methods(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_item_type_methods(ProgramNames(rules, library), reader.definitions))
@@ -215,7 +216,7 @@ end
 
 "Convert a definition. `forms` has the forms that an answer of Giulia asks for, such as `:by_index`."
 function convert_definition(names::ProgramNames, definition::Definition, forms = Set{Symbol}())
-    form = definition.kind === :method ? change_local_signatures(names, open_log_lines(names, definition.owner, open_local_modules(names, definition.owner, definition.form))) : definition.form
+    form = definition.kind === :method ? change_local_signatures(names, open_log_lines(names, definition.owner, open_local_modules(names, definition.owner, open_quoted_code(names, definition.form)))) : definition.form
     c = Conversion(names, definition.owner, forms; code = form)
     thing = find_defined_thing(names, definition)
     counts = 0:0

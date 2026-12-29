@@ -896,6 +896,14 @@ function test_forms()
         @test code == SampleProgram.make_sum_code() && hash(code) == hash(SampleProgram.make_sum_code()) && code != code.args[3]
         push!(code.args[3].args, :more)
         @test last(SampleProgram.list_code_names(code)) == "more" && code != SampleProgram.make_sum_code()
+        method = SampleProgram.make_method_code(:run, Any[1, :right])
+        @test method.head === :(=) && method.args[1] == :(run(value)) && last(method.args[2].args) == :(work(value, :size, 1, right))
+        @test last(SampleProgram.make_method_code(:run, Any[]).args[2].args) == :(work(value, :size))
+        @test SampleProgram.list_code_statements(4) == Any[:(left = 5), :(show(left))]
+        one, other = SampleProgram.make_copy_code(:size), SampleProgram.make_copy_code(:size)
+        @test one.head === :-> && last(one.args[2].args) === one.args[1] && one.args[1] !== other.args[1] && startswith(string(one.args[1]), "##size#")
+        nested = SampleProgram.make_code_of_code(3)
+        @test nested.args[1] === :(=>) && nested.args[3] === 3 && nested.args[2].args[1].args[3] == Expr(:$, :right)
         @test SampleProgram.is_stronger(:*, :+) && !SampleProgram.is_stronger(:+, :*) && !SampleProgram.is_stronger(:left, :+)
     end
     @testset "a session" begin

@@ -61,6 +61,7 @@ function write_value!(c::Conversion, x)::String
     x isa Symbol && return write_name!(c, x)
     x isa QuoteNode && return write_quoted!(c, x.value)
     x isa GlobalRef && return write_global!(c, find_global(c, x))
+    x isa ModuleTable && return write_module_table!(c, x)
     x isa Union{Function, Type, Module} && return write_global!(c, something(find_global(c, x), Meaning(:module, (Main, :Main), x)))
     return write_literal!(c, x)
 end
@@ -164,7 +165,7 @@ function write_global!(c::Conversion, meaning::Meaning)
     if kind === :type || kind === :type_value
         return write_type_value!(c, meaning.value)
     end
-    kind === :module && (add_reason!(c, :module_as_value); return make_plain_name(thing[2]))
+    kind === :module && return write_module!(c, meaning.value)
     kind === :unknown && (add_reason!(c, :other_form, string("the unknown name ", thing[2])); return make_plain_name(thing[2]))
     is_own = is_own_thing(c.names, thing)
     if kind === :function
@@ -1465,8 +1466,9 @@ function join_type_tests(c::Conversion, x::Expr)
     return Expr(:call, left.args[1:2]..., Expr(:curly, GlobalRef(Core, :Union), left.args[3], right.args[3]))
 end
 
-"The type of a type test without `Module`. Giulia has no modules, so no value there is one."
+"The type of a type test without `Module`. Giulia has no modules, so no value is one in a program without a table of a module."
 function drop_module_type(c::Conversion, x)
+    isempty(c.names.rules.module_tables) || return x
     is_module(part) = has_meaning(c, part, Module)
     is_module(x) && return Union{}
     get_head(x) === :curly && has_meaning(c, x.args[1], Union) && any(is_module, x.args[2:end]) || return x
@@ -1524,6 +1526,8 @@ end
 function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     meaning.value in READING_FUNCTIONS && (arguments = map(argument -> copy_view(c, argument), arguments))
     value, thing = meaning.value, meaning.thing
+    from_module = make_module_call(c, value, arguments)
+    from_module === nothing || return write_value!(c, from_module)
     arguments = write_out_called_type(c, value, arguments)
     has_splat = any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
     value === join && !has_splat && !isempty(arguments) && (arguments = Any[write_joined_texts(c, arguments[1]); arguments[2:end]])
@@ -1591,7 +1595,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), Expr(:(::), arguments[1], type), arguments[2:end]...))
     elseif value in (wait, fetch) && length(arguments) == 1 && !has_splat && get_head(arguments[1]) !== :(::) && :open_wait in c.forms && has_support(c, WAIT_FUNCTIONS[value])
         return write_open_wait!(c, value, arguments[1])
-    elseif value === nameof && :open_name in c.forms && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
+    elseif value === nameof && (:open_name in c.forms || !isempty(c.names.rules.module_tables)) && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
         return write_value!(c, Expr(:support, "get_name_of", arguments[1]))
     elseif value === string && has_splat && :counted_call in c.forms && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
         return write_value!(c, Expr(:call, GlobalRef(Base, :join), Expr(:ref, :Any, arguments...)))

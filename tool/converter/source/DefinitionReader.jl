@@ -132,6 +132,8 @@ What the converter must know about one program.
   With a limit, the run counts only what the converter has a text for, and Giulia gets each part.
 - `branch_functions`: the functions that Giulia has in a branch of its own, by the name of this branch. An example is
   `"giulia-parser" => ["parse_code"]`. The program gets them and all that they use, as in [`LibraryBranch.jl`](LibraryBranch.jl).
+- `module_tables`: the modules that code of the program reads as values. Each one gets a table of its names, as in
+  [`ModuleTable.jl`](ModuleTable.jl). Without such a module, a module as a value has a reason.
 """
 struct ProgramRules
     name::String
@@ -157,14 +159,15 @@ struct ProgramRules
     build_macros::Vector{Symbol}
     whole_program_limit::Union{String, Nothing}
     branch_functions::Vector{Pair{String, Vector{String}}}
+    module_tables::Vector{Module}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], list_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, name_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], build_macros = Symbol[], whole_program_limit = nothing, branch_functions = Pair{String, Vector{String}}[]) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, list_functions, foreign_packages, list_constructor, name_constructor, method_questions, fixed_types, macro_questions, start_constants, build_macros, whole_program_limit, branch_functions)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], list_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, name_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], build_macros = Symbol[], whole_program_limit = nothing, branch_functions = Pair{String, Vector{String}}[], module_tables = Module[]) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, list_functions, foreign_packages, list_constructor, name_constructor, method_questions, fixed_types, macro_questions, start_constants, build_macros, whole_program_limit, branch_functions, module_tables)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.list_functions, rules.foreign_packages, rules.list_constructor, rules.name_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.build_macros, rules.whole_program_limit, rules.branch_functions)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.list_functions, rules.foreign_packages, rules.list_constructor, rules.name_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.build_macros, rules.whole_program_limit, rules.branch_functions, rules.module_tables)
 
 "The path of a file relative to the folder of the program. The file of a package with declarations of C is in a folder `declaration`."
 get_source_path(rules::ProgramRules, file::String) = startswith(file, rules.root) ? relpath(file, rules.root) : joinpath("declaration", basename(file))

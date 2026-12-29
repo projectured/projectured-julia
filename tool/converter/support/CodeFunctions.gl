@@ -16,6 +16,51 @@ mutable struct Expr
     end
 end
 
+# The code of the kind `head` with the parts `args`. The converter writes a quoted code with it, such as `:(a + b)`.
+function make_quoted_code(head::Symbol, args::Vector{Any})::Expr
+    code = Expr(head)
+    code.args = args
+    return code
+end
+
+# The code with the mark that the names in it belong to the caller of a macro.
+function escape_code(code)::Expr
+    return make_quoted_code(:escape, Any[code])
+end
+
+# A name that no other code has. Julia counts these names, and here ten letters from the random numbers of the system make the difference.
+function gensym()::Symbol
+    return Symbol(string("##", draw_letters()))
+end
+
+function gensym(name)::Symbol
+    return Symbol(string("##", name, "#", draw_letters()))
+end
+
+# Take the places in the source out of a code and out of all its parts, and give the same value again. A place that is an argument of a macro stays.
+function remove_line_numbers!(code)
+    drop_line_numbers!(code)
+    return code
+end
+
+function drop_line_numbers!(code)::Nothing
+    if code isa Expr
+        if code.head === :block || code.head === Symbol("quote")
+            kept = Any[]
+            for part in code.args
+                if !(part isa LineNumberNode || part isa Expr && part.head === :line)
+                    push!(kept, part)
+                end
+            end
+            code.args = kept
+        end
+        for part in code.args
+            drop_line_numbers!(part)
+        end
+    end
+    return nothing
+end
+
 # A value that the code names and does not compute, such as the symbol of `:size`.
 struct QuoteNode
     value::Any
