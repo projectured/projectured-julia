@@ -79,10 +79,9 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     definitions = program.definitions
     reasons, good, lower, upper = find_states(program, answer)
     written = findall(is_written_method, definitions)
-    root = program.names.rules.root
     is_asked = has_verdicts(answer)
     println(io, "# What ", is_asked ? "Giulia" : "the converter", " accepts of ", program.part === nothing ? "" : string("the part `", program.part, "` of "), program.names.rules.name, "\n")
-    println(io, "Made by `tool/converter` from the commit `", readchomp(`git -C $root rev-parse --short HEAD`), "` of the program and the commit `", answer.version, "` of Giulia.\n")
+    println(io, "Made by `tool/converter` from the commit `", read_program_version(program.names.rules), "` of the program and the commit `", answer.version, "` of Giulia.\n")
     is_asked || println(io, "**Giulia did not get this program", join([""; something(program.names.rules.whole_program_limit, String[])], ": it "), ".** So each count says only what the table of the converter has no reason against.\n")
     println(io, "- **Accepted**: neither the table of the converter nor the checker of Giulia has a reason against the definition.")
     println(io, "- **Can run**: the definition is accepted, and so is all that it needs. The converter does not find which method a call selects, so this number has a lower and an upper limit.\n")
@@ -138,6 +137,7 @@ function write_kinds(io::IO, definitions, good, lower, upper)
         "methods that the converter added, and Julia does not have" => converted -> converted.definition.macro_name === ADDED,
         "structs" => converted -> converted.definition.kind === :struct,
         "abstract types" => converted -> converted.definition.kind === :abstract_type,
+        "primitive types" => converted -> converted.definition.kind === :primitive_type,
         "constants" => converted -> converted.definition.kind === :constant,
         "functions without a method" => converted -> converted.definition.kind === :function_name,
         "other code at the top level" => converted -> converted.definition.kind === :other]

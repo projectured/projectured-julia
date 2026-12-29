@@ -16,7 +16,7 @@ function find_runnable(program::ConvertedProgram, good::Set{Int}; needs_all::Boo
         thing, kind = converted.thing, converted.definition.kind
         thing === nothing && continue
         kind === :method && push!(get!(methods, thing, Int[]), index)
-        kind in (:struct, :abstract_type) && (types[thing] = index)
+        makes_type(converted.definition) && (types[thing] = index)
         kind === :constant && (constants[thing] = index)
     end
     runnable = copy(good)

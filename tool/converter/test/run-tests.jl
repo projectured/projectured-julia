@@ -214,7 +214,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         methods = [converted for converted in SAMPLE.definitions if converted.thing !== nothing && converted.thing[1] === Base && !(converted.thing[2] in (:isempty, :getproperty, :convert, :lastindex, :eltype, :size, :keys))]
         @test all(is_accepted, methods)
         @test [compute_slot(converted) for converted in methods] == ["length(Texts)", "getindex(Texts,Int)", "==(Box,Box)",
-            "setproperty!(Tally,Symbol,Any)", "propertynames(Tally)", "==(Wrapped,Wrapped)", "show(IO,Slot)", "getindex(Slot)",
+            "setproperty!(Tally,Symbol,Any)", "propertynames(Tally)", "==(Wrapped,Wrapped)", "show(IO,Slot)", "print(IO,LampState)", "show(IO,LampState)", "getindex(Slot)",
             "length(Crowd)", "getindex(Crowd,Any)", "setindex!(Crowd,Any,Any)", "push!(Crowd,Any)", "pop!(Crowd)", "iterate(Crowd,Vararg{Any})", "length(Team)", "iterate(Team,Any)", "getindex(Team,Int)", "hash(PartBag,UInt64)", "getindex(NoteList,Int)", "isless(ReleaseMonth,ReleaseMonth)", "setindex!(Tray,Any,Any)", "wait(CountedWork)", "fetch(CountedWork)"]
         @test startswith(methods[3].text, "function Base.:(==)(a::Box, b::Box)\n")
     end
@@ -709,6 +709,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test get_sample(:LampState).text == "struct LampState\n    number::UInt8\nend"
         @test [get_sample(name).text for name in (:lamp_on, :lamp_broken)] == [string("function ", name, "()\n    return LampState(UInt8(", number, "))\nend") for (name, number) in ("lamp_on" => 4, "lamp_broken" => 5)]
         @test occursin("if (lamp.state === lamp_broken())\n        return lamp_broken()\n", get_sample(:press_switch!).text)
+        @test [converted.text for converted in SAMPLE.definitions if occursin("value::LampState)", converted.text)] ==
+            [string("function Base.", name, "(io::IO, value::LampState)::Nothing\n    if (value.number == UInt8(0))\n        print(io, \"lamp_off\")\n    elseif (value.number == UInt8(4))\n        print(io, \"lamp_on\")\n",
+                "    elseif (value.number == UInt8(5))\n        print(io, \"lamp_broken\")\n    end\n    return nothing\nend") for name in ("print", "show")]
         # A keyword with a reserved name has the same other name in the method and in each call.
         @test startswith(get_sample(:repeat_letter).text, "function repeat_letter(letter::String; length_2::Int = 2)\n")
         @test occursin("repeat_letter(\"b\"; length_2 = 3)", get_sample(:repeat_twice).text)
@@ -1539,6 +1542,38 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test Base.invokelatest(() -> (ModuleTest.test_modules(); true))
     end
 
+    @testset "jumps, and definitions that depend on Julia" begin
+        program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "JumpRules.jl")), LIBRARY)
+        find_methods(name) = [converted for converted in program.definitions if converted.definition.kind === :method && converted.thing !== nothing && converted.thing[2] === name]
+        @test program.failures == [] && all(name -> isempty(get_kinds(only(find_methods(name)))), (:read_digits, :name_sign, :check_size, :get_age, :make_bytes))
+        reading = only(find_methods(:read_digits)).text
+        @test count("stop_reading(problem, place)", reading) == 6 && !occursin("goto", reading)
+        # The last statements stay behind the text only where a path without a jump reaches them.
+        @test count("stop_reading(", only(find_methods(:name_sign)).text) == 1 && count("stop_reading(", only(find_methods(:check_size)).text) == 2
+        # A label in front of other statements, and a name with two meanings, keep their reason.
+        @test all(name -> unique(get_kinds(only(find_methods(name)))) == [:other_form], (:count_down, :find_even))
+        # The program has the definitions of the Julia that runs the converter. A question about the program itself keeps its reason.
+        @test occursin("\"new\"", only(find_methods(:get_age)).text) && isempty(find_methods(:get_early_age)) && isempty(find_methods(:get_name))
+        @test count(converted -> :top_level_code in get_kinds(converted), program.definitions) == 1
+    end
+
+    @testset "variables with a written type, and names of the program in a replacement" begin
+        program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "JumpRules.jl")), LIBRARY)
+        find_methods(name) = [converted for converted in program.definitions if converted.definition.kind === :method && converted.thing !== nothing && converted.thing[2] === name]
+        find_type(name) = only(converted for converted in program.definitions if converted.definition.kind !== :method && converted.thing !== nothing && converted.thing[2] === name)
+        # Each assignment converts its value, also the one from a tuple. A method that uses the value of such an assignment keeps its reason.
+        reading = only(find_methods(:parse))
+        @test isempty(get_kinds(reading)) && count(r"place = \(?convert\(Int, .+\)::Int", reading.text) == 3
+        @test get_kinds(only(find_methods(:count_twice))) == [:type_assertion]
+        # `parse` is a function of the language, so the one of the program gets an ending, also in the text of a replacement.
+        @test startswith(reading.text, "function parse_JumpProgram(") && occursin("= parse_JumpProgram(text, 1)", only(find_methods(:count_letters)).text)
+        # A primitive type and a method that makes code have a name, so a replacement can take them.
+        @test length(program.replacements) == 4 && all(use -> use.state === :used, program.replacements)
+        @test startswith(find_type(:Level).text, "struct Level\n") && isempty(get_kinds(only(find_methods(:get_type_name))))
+        # The name `T` belongs to the type parameter, so the type of the program with this name gets an ending.
+        @test occursin("kind::T_Kinds", find_type(:Item).text) && occursin("struct T_Kinds", find_type(:T).text)
+    end
+
     @testset "the tests of a program" begin
         # A set with a variable of the function stays in it, and each other set is a test of its own.
         tests = filter(converted -> haskey(BOXES.names.tests, converted.thing), BOXES.definitions)
@@ -1641,9 +1676,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # A replacement names a type of the program as Julia does. The type can have another name in Giulia.
         own_name = SAMPLE.names.names[(SampleProgram, :Box)]
         SAMPLE.names.names[(SampleProgram, :Box)] = "Box_SampleProgram"
-        text = ConverterModule.fill_program_types(SAMPLE.names, SampleProgram, "function f(box::Box, a)::Vector{Box}\n    return \"Box\" == 'B' || a === :Box || box.Box || Room # Box\nend")
+        text = ConverterModule.fill_program_names(SAMPLE.names, SampleProgram, "function f(box::Box, a)::Vector{Box}\n    return \"Box\" == 'B' || a === :Box || box.Box || Room # Box\nend")
         SAMPLE.names.names[(SampleProgram, :Box)] = own_name
         @test text == "function f(box::Box_SampleProgram, a)::Vector{Box_SampleProgram}\n    return \"Box\" == 'B' || a === :Box || box.Box || Room # Box\nend"
+        # A name of the module `Base` becomes the name that Giulia has for it. The language has the type `Base.Condition` with this name.
+        @test ConverterModule.fill_program_names(SAMPLE.names, SampleProgram, "f(Base.Condition(), Base.RefValue(1), Base.parse(Int, a), Base.ReentrantLock())") == "f(Base.Condition(), Ref(1), parse(Int, a), ReentrantLock())"
         @test fill_type_names(SAMPLE.names, InteractiveUtils, "return TYPE_NAMES(subtypes, SampleProgram.Shape)") == "return Type[Box, Room, Square, Triangle]"
         # The list needs the types, and not the methods that make their values.
         listed = use_replacement(SAMPLE.names, equal, make_use("function Base.:(==)(a::Box, b::Box)\n    return length(TYPE_NAMES(tuple, SampleProgram.Label)) == 1\nend"))
@@ -1916,7 +1953,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         long_text = string('"', "a word \\\" and ( more, " ^ 40_000, '"')
         @test needs_type(string("show(", long_text, "); (value isa Box)")) && !needs_type(string("show(", long_text, "); (value isa Int)"))
         @test find_method_head(string("function f(a = ", long_text, ")\n    return a\nend")) == string("function f(a = ", long_text, ")")
-        @test ConverterModule.fill_program_types(SAMPLE.names, SampleProgram, string("show(", long_text, ")")) == string("show(", long_text, ")")
+        @test ConverterModule.fill_program_names(SAMPLE.names, SampleProgram, string("show(", long_text, ")")) == string("show(", long_text, ")")
         @test !needs_type("function keep(value, declared_type)\n    if (value isa declared_type || value isa Int)") && needs_type("if (value isa declared_type || value isa Box)")
         # A local function with a method for each kind of value is one function, and one that calls itself has a result type.
         @test get_kinds(get_sample(:get_unclear_kind)) == [:closure_form]
@@ -1957,7 +1994,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 790 | 646 | 81.8 % |", report)
+        @test occursin("| methods that a person wrote | 791 | 647 | 81.8 % |", report)
         @test occursin("| another form of Julia | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
@@ -2083,13 +2120,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 790 && count_day(first_day, "").accepted == 646
+        @test count_day(first_day, "").methods == 791 && count_day(first_day, "").accepted == 647
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 790 | 790 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 791 | 791 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -2107,7 +2144,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 644 (81.5 %) | 646 (81.8 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 645 (81.5 %) | 647 (81.8 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -2122,8 +2159,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         only_whole = first(row.name for row in limited.definitions if row.part == "" && row.kind == "method" && !any(part -> part.name == row.name, parts))
         report(record, before) = sprint(io -> write_day_report(io, "the sample program", record, before, String[]; lists = ["two" => [in_part, only_whole]], whole_program_limit = "needs more memory than there is"))
         text = report(limited, asked)
-        @test occursin("| the whole program | methods | 790 | 790 | 0 |\n|  | methods that the converter has a text for | ", text)
-        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 646 (81.8 %) | - |\n| the part `boxes` | methods | ", text)
+        @test occursin("| the whole program | methods | 791 | 791 | 0 |\n|  | methods that the converter has a text for | ", text)
+        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 647 (81.8 %) | - |\n| the part `boxes` | methods | ", text)
         @test occursin("Giulia got the whole program in only one of the two runs, so nothing compares its definitions.", text)
         @test occursin("| Definitions of the part `boxes` | Count |", text) && occursin("| Definitions of the whole program, only by the converter | Count |", report(limited, limited))
         # A method of a list has what a part found about it. A method that no part has is not measured.
@@ -2260,6 +2297,14 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 rules = include(joinpath(@__DIR__, "sample", "ModuleRules.jl"))
                 run = Base.invokelatest(run_part, rules, "modules", abspath(ARGS[1]), folder)
                 @test run.faults == [] && !isempty(run.tests) && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+            end
+        end
+
+        @testset "the jumps in Giulia" begin
+            mktempdir() do folder
+                rules = include(joinpath(@__DIR__, "sample", "JumpRules.jl"))
+                run = Base.invokelatest(run_part, rules, "jumps", abspath(ARGS[1]), folder)
+                @test run.faults == [] && length(run.tests) == 2 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
             end
         end
 
