@@ -206,8 +206,16 @@ function test_file_change_store()
                 @test read(path, String) == "saved\n\n"
                 @test get_file_disk_state(file).file_hash == hash("saved\n\n")
                 @test _wait_for_file_change(store)
-                # The write of the save counts as a change, and the read finds the hash of the
-                # file: nothing changes and nothing is logged.
+                # The file on disk has the time and the size of the save, so the file counts no
+                # change and reads nothing: a count prints the page of the file again.
+                read_count = get_file_disk_state(file).read_count
+                @test (@test_logs drain_file_changes!(; store)) == 0
+                @test get_file_disk_state(file).read_count == read_count
+                @test _get_watched_text(file) == "saved\n" && get_file_disk_state(file).band === nothing
+                # Another program writes the same text: the file counts it, and the read finds the
+                # hash of the file, so nothing changes and nothing is logged.
+                write(path, "saved\n\n")
+                @test _wait_for_file_change(store)
                 @test (@test_logs drain_file_changes!(; store)) == 1
                 @test (@test_logs _read_file_text!(file)) === file
                 @test _get_watched_text(file) == "saved\n" && get_file_disk_state(file).band === nothing
@@ -251,9 +259,9 @@ function test_file_change_store()
                 @test keep isa KeepFileEditsOperation
                 evaluate_operation(nothing, keep)
                 @test get_file_disk_state(file).band === nothing && get_file_disk_state(file).file_hash == hash("theirs again\n")
-                # A report of text that the file knows already changes nothing and logs nothing.
+                # A report of the file that the file knows already is no change and logs nothing.
                 lock(() -> push!(store.changed, abspath(path)), store.lock)
-                @test drain_file_changes!(; store) == 1
+                @test (@test_logs drain_file_changes!(; store)) == 0
                 @test (@test_logs _read_file_text!(file)) === file
                 @test get_file_disk_state(file).band === nothing && _get_watched_text(file) == "mine\n"
                 @test evaluate_operation(nothing, SaveFileOperation(file)) === true
