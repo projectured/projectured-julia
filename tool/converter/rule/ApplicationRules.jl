@@ -34,7 +34,7 @@ let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "Proj
     find_area(path) = (parts = splitpath(path); length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[1])
     make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; ToolNames; FloatRanges; LinePatterns; DateTexts; NumberTexts; TomlTexts; CellMethods; ApplicationWindow],
         [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "ToolNames.jl", "FloatRange.jl", "LinePatterns.jl", "DateTexts.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl", "ApplicationWindow.jl")]], find_area;
-        branch = "application", replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl", "CodeReplacements.gl"],
+        branch = "application", replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl", "CodeReplacements.gl", "ProgramReplacements.gl"],
         # The parser of Giulia, which reads the formulas.
         branch_functions = ["giulia-parser" => ["parse_code"]],
         # The work of the image sizes has one place in the program, because an editor keeps its demands for each such work.

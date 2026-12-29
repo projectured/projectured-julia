@@ -777,12 +777,6 @@ function _get_smallest_window_span(lo::Real, hi::Real)::Float64
     return 1e4 * (power * 2.220446049250313e-16)
 end
 
-# replaces ProjecturedPlatform.SerializationModule.get_file_format_extensions(::JuliaFileFormat) hash b8b5a31f535cebb3
-# The program has no parser of Julia. So it opens a file of Julia code as a text.
-function get_file_format_extensions(::JuliaFileFormat)
-    return ()
-end
-
 # replaces ProjecturedChart.ChartModule._layout(p::ChartPlotToGraphicsCanvas, plot::ChartPlot, w::Int, h::Int, t) hash 2a9a15da8c89caa5
 # Giulia has no function `empty` for a list.
 function _layout_ChartModule(p::ChartPlotToGraphicsCanvas, plot::ChartPlot, w::Int, h::Int, t)

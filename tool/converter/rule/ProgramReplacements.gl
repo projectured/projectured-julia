@@ -1,0 +1,7 @@
+# The replacements that only the program `projectured` has. The programs with the tests have the text of Julia for these definitions.
+
+# replaces ProjecturedPlatform.SerializationModule.get_file_format_extensions(::JuliaFileFormat) hash b8b5a31f535cebb3
+# The parser of Giulia reads one expression, and a file of Julia code has many definitions and comments. So the program opens a file of Julia code as a text.
+function get_file_format_extensions(::JuliaFileFormat)
+    return ()
+end

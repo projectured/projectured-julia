@@ -105,24 +105,36 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   |---|---|---|---|
   | kernel | 479 | 656 | 2026-12-27, 46599d030 |
   | platform | 1,183 | 1,474 | 2026-12-28, 5b34b3526, Giulia 41dedcc6d |
-  | JSON | 39 | 42 | 2026-12-28, 7029b8228, Giulia 8544676dd, as each row below |
+  | JSON | 39 | 42 | 2026-12-29, 38e186df7, Giulia 30e2e582a, as each row below |
   | YAML | 10 | 10 | |
   | XML | 6 | 6 | |
-  | Markdown | 27 | 28 | |
+  | Markdown | 27 | 29 | |
   | reStructuredText | 12 | 16 | |
   | SQL | 8 | 8 | |
   | Math | 8 | 11 | |
-  | book | 1 | 2 | |
-  | graph | 73 | 82 | |
-  | chart | 43 | 62 | |
-  | sequence chart | 40 | 47 | |
+  | book | 2 | 2 | |
+  | graph | 78 | 82 | |
+  | chart | 47 | 62 | |
+  | sequence chart | 44 | 47 | |
   | Mermaid | 20 | 22 | |
-  | workflow | 44 | 47 | |
-  | research | 5 | 63 | |
-  | formula | 3 | 58 | |
-  | Julia code | 30 | 87 | |
-  | **the 16 formats together** | **369** | **591** | 330 of 590 in the first count of the same day; all 591 pass in Julia |
+  | workflow | 45 | 47 | |
+  | research | 57 | 63 | |
+  | formula | 14 | 58 | |
+  | Julia code | 41 | 87 | |
+  | **the 16 formats together** | **458** | **592** | 369 on 2026-12-28; all pass in Julia |
   | SDL backend | no count yet | | |
+
+  **The count of 2026-12-29 of the 16 formats** has the same converter (38e186df7) and the same Giulia (30e2e582a) as the counts of the kernel and of the platform. 458 of 592 sets pass, and no set that passed on 2026-12-28 fails. 11 sets need more than 1 s, and the longest needs 2.7 s. The coordinator gave the five groups. A set with more than one cause stands at the first one, so one repair does not always make its whole row pass.
+
+  | Group | Test sets | Causes |
+  |---|---|---|
+  | a repair of the converter | 33 | 8 an empty list or dictionary whose type only Julia finds; 6 a method such as `min`, `abs` or `vcat` for these types is not in the support files; 5 `CompoundOperation(list)`; 5 a helper of the tests has no text; 4 a module as a value; 3 not known yet; 2 a `.jl` file has no format in the test program |
+  | on a branch of Giulia | 10 | Julia code with more than one statement (`statements-in-a-text`) |
+  | no branch of Giulia | 30 | 10 comments and docstrings in Julia code; 7 a form such as `f.(xs)` or `let`; 5 a type parameter in a call that selects its method in the run; 3 dates; 2 `randn`; 1 each: a matrix, a function without a name with a variable number of arguments, the name of a field of an open type |
+  | new code in the running program | 49 | 44 a formula computes its value; 3 `eval`; 2 `eval` of a method and the list of the methods. The plan is `new-code-in-a-program` of Giulia |
+  | can never pass as it is | 12 | 6 the text has `module`, `using` or `import`, which the parser does not get; 6 the test compares with the parser of Julia. No set measures the memory or the layout of Julia |
+
+  `test_markdown_to_syntax` counts as a set that does not pass. It gives `nothing`, and a test of Giulia must give a `Bool`, so it left the program, and the run says 591 sets.
 
   **The second count of the 16 formats** (2026-12-28, 14:40) has a limit of 40 s for each set. No set that passed before fails now. 4 of the 369 sets need more than 1 s of processor time, and the longest one needs 2.4 s. The causes of the 222 others:
 
@@ -778,6 +790,28 @@ The tenth complete conversion (2026-12-28, 15:22 to 15:49) took the merge of `ke
 - **The next build merges `kernel-names-trial` e8effcfcb** for `main` ad35dfb06 and for the loop over `fieldnames(typeof(value))`. The files of the table are the same there.
 - **The 4 test sets above 1 s are no loss for a person.** They are tests of the workflow view, which search the window with up to 46,000 clicks. Giulia needs 1.6 to 2.4 times the time of Julia there, and the profile has no method that stands out.
 - **Three quarters of that time is in the functions of the run process,** and not in the code of the editor. `perf` of three of these sets gives, with the functions below: a property or a field by its name 19 %, the selection of a method 18 %, `make_struct` with types that the compiler does not know 14 %, operations with open values 11 %, memory 7.5 %. The groups overlap. The largest function is `find_selection_row`, with 15 % of the time. So the gap to Julia comes mostly from types that the compiler does not know.
+
+### The parser of Giulia reads the formulas (2026-12-29)
+
+`parse_julia` of the program calls `parse_code` of Giulia, as the user decided on 2026-12-28. Only this function has a replacement. The 50 functions that make the document from an `Expr` come from their Julia text.
+
+- **The texts.** A run of the tests of formula and research in Julia wrote each text that they give to `parse_julia`: 1,092 different texts. For 1,085 of them, the document is equal to the one of Julia. Giulia refuses five: `s += i * A` in a loop, `let …`, `h(x::T) where {T <: Real} = x`, `V .* A` and `(sleep(1.0); 2)`. "Giulia macro" has them for a later plan. Two have another form with the same meaning, because the parser of Giulia does not say how a person wrote it: `function g(x) x * A end` becomes `g(x) = x * A`, and `map(V) do v; v + A end` becomes `map(v -> v + A, V)`.
+- **Decision of the assistant:** a function with a body of one statement gets the short form, because a formula is one line.
+- **The types.** The support file `CodeFunctions.gl` of the converter has `Expr`, `QuoteNode`, `isexpr`, `isoperator` and `operator_precedence`. The last two agree with Julia for 7,314 names.
+- **The library.** The parser is on a branch of its own in Giulia. The field `branch_functions` of the rules names the branch and its functions, and the converter makes the library with them one time for a commit of Giulia, in 35 seconds. A thing of the parser whose name the library or a support function has gets the name of its branch before its own one, such as `giulia_parser_peek`.
+- **A fault of Giulia:** a store has no files of the parser, so `giulia merge giulia-parser` fails there (fault 285, repaired on a branch of "Giulia macro"). Until it lands, the converter puts two links into the store (`link_program_files`).
+- **What it does not read:** a text with several definitions, comments, and Julia code with the forms of a module.
+
+### The faults that the common count of 2026-12-29 found
+
+The count of the formats uses the converter that also the kernel and the platform use, so their numbers fit together.
+
+- **A constructor lost its wrapper for a plain list.** `MarkdownRoot(elements = [a, b])` puts the list into a `CellVector`. `@document` asks a function of the program for each field, and the reader gives this function its methods one after the other. A call in compiled code kept its old answer, so 64 of 66 documents had no wrapper. During the read, the function now has one method that never changes, and it asks a new function with the methods found so far (38e186df7). Why Julia keeps the old answer is open. It is not a part of this plan.
+- **A call with a list selects another constructor.** `CompoundOperation(list)` selects `CompoundOperation(operations...)`, and Julia selects the constructor with one value. The older converter wrote an own method for this. "Giulia converter 2" has the rule.
+- **The rounds ended too early.** A method that Giulia refuses gets another form, and some methods need three forms, one after the other. The scripts of the count allow 150 rounds now, and they allowed 45 before.
+- **Decision of the assistant:** `test_formula_frame_guards` has a replacement that only stops. The test waits for the value of a formula in each frame, and the limit of a test counts only the time of the processor. So the test would never end.
+- **Decision of the assistant:** three modules have a table of their names for the tests: `ProjecturedMathExample`, `ProjecturedJuliaExample` and `GraphModule`.
+
 
 ### One command for the folder
 
