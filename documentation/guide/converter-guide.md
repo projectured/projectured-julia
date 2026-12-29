@@ -526,7 +526,9 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 
 | In Julia | In the converted text |
 |---|---|
-| `@debug`, `@info`, `@warn`, `@error`, `@logmsg` | Nothing. Giulia has no error output for a program yet, and the report counts these lines. The values in such a line are not computed. The window program writes the message of a fault to its output, by a replacement. |
+| `@debug`, `@info`, `@warn`, `@error` | A call of `log_message` from the library of Giulia, with a function that computes the message and the values. When no logger takes the line, nobody calls this function, as in Julia. A library of Giulia without `log_message` gives no text, and the report counts these lines. |
+| `@logmsg` | Nothing, and the report counts these lines. The values in such a line are not computed. |
+| `@test_logs patterns... code` | A call of `check_logs` from [LogFunctions.gl](../../tool/converter/support/LogFunctions.gl). |
 | `Base.generating_output()`, `ccall(:jl_generating_output, Cint, ())` | `false`, and 0 as an `Int32` |
 | `any(id -> id.name == "Tools", keys(Base.loaded_modules))` | `true` when the program has this package, and else `false`. A program of Giulia loads no package in its run. |
 | `Base.cumulative_compile_time_ns()` and `Base.gc_time_ns()` | 0, because no compiler runs, and Giulia gives a program no time of its search for free memory |
