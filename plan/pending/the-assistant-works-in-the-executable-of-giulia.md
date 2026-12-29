@@ -147,7 +147,7 @@ The owner chose this way on 2026-12-29. The tests of the adapter called 123 meth
 - [x] **The rules for the packages** are in the folder `tool/converter/library/`, with one file for each package. A person wrote 50 definitions: 41 for JSON, 8 for StructUtils and 1 for AgentClientProtocol.
 - [x] **The check of the methods.** Giulia takes all methods of JSON and StructUtils that the tests of the adapter called, without the two for dates and the one for a macro. Of AgentClientProtocol, four methods are open: `convert_from_json` for a union and for a type, `_convert_member_to_json`, and `_is_request_served`. They are part of the build of the chat.
 - [x] **The function `wait_for_answer`** needs one rule for this one method. It has the same result as in Julia.
-- [ ] **`resize!` to a larger length.** The writer makes its buffer longer with it when a text is longer than the first buffer. Giulia has `resize!` only to a smaller length. This gap is in neither table, so it waits for a word of the owner. The trial used a form of 5 lines.
+- [x] **`resize!` to a larger length.** The writer makes its buffer longer with it when a text is longer than the first buffer. This gap was in neither table, so the work stopped there. **The owner approved it on 2026-12-29:** a list of numbers becomes longer, and each new place has the value 0. Julia gives any bits there.
 
 **The tests of the package JSON in Giulia.** The five test files become 343 small tests. 166 of them pass in both languages, and 177 do not. No failed test uses a feature that the program needs. A name such as `parse` 291 is line 291 of the test file `parse.jl` of the package.
 
