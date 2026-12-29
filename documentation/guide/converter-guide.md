@@ -1234,8 +1234,9 @@ The converter expands each macro after the program is loaded. A macro can ask a 
 the program can give this function a new method later in its load. The macro then gets another answer than in the load, so the
 converted text has other code than Julia runs.
 
-The rules name such functions in `macro_questions`. The converter hides their methods first, and gives each one back when
-it reads the definition of this method. So a macro gets the answers of its place in the program. In the editor, these are the two
+The rules name such functions in `macro_questions`. The converter hides their methods first, and a macro gets the answer of the
+methods that the converter read before it. So a macro gets the answers of its place in the program. The functions have all their methods again after the
+last file. In the editor, these are the two
 functions that `@document` asks about the type of a field. Without the rule, the list `CellVector` had other field types than in Julia.
 
 **How to find such a function.** Compare a value that the macro makes, such as the declared types of a document, in the

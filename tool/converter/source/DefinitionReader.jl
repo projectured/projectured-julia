@@ -212,11 +212,25 @@ end
 
 is_short_method(x) = get_head(x) === :(=) && is_signature(x.args[1])
 
+"""
+The methods that the reader read so far for `asked`, a function of the `macro_questions`, each with its module. During the read, `asked`
+has only one method, which gives the answer of `answering`, a function with the methods in `forms`.
+
+Each method that the reader finds makes a new `answering`. A call in compiled code can keep the answer that it got before the function
+had this method, and a new function has no such call.
+"""
+mutable struct FoundMethods
+    asked::Function
+    forms::Vector{Pair{Module, Expr}}
+    answering::Function
+end
+
 mutable struct DefinitionReader
     rules::ProgramRules
     definitions::Vector{Definition}
     failures::Vector{String}            # each form that the reader can not read, with its place
     hidden_counts::Dict{Tuple{Module, String}, Int}     # how many constants with a hidden name the reader found in a module
+    found_methods::Vector{FoundMethods}                 # those of each function of the `macro_questions`
 end
 
 """
@@ -224,35 +238,56 @@ The definitions of all packages of the program, and what the reader could not re
 
 The reader goes through the files in the order of the load, and the packages are loaded already. So a
 macro could ask a function for an answer that the program gives only later in its load. The reader hides
-the methods of the `macro_questions` first, and gives each one back at its definition. A method of a
-package that is loaded and is no part of the program stays.
+the methods of the `macro_questions` first, and a macro gets the answer of the methods before its place.
+After the last file, each function has its methods again. A method of a package that is loaded and is no
+part of the program stays.
 """
 function read_program_definitions(rules::ProgramRules)
-    reader = DefinitionReader(rules, Definition[], String[], Dict())
     find_own_methods(asked) = filter(method -> is_own_module(rules, method.module), collect(methods(asked)))
     counts = [length(find_own_methods(asked)) for asked in rules.macro_questions]
     foreach(asked -> foreach(Base.delete_method, find_own_methods(asked)), rules.macro_questions)
+    reader = DefinitionReader(rules, Definition[], String[], Dict(), [FoundMethods(asked, [], make_empty_function(nameof(asked))) for asked in rules.macro_questions])
+    passing_methods = map(make_passing_method!, reader.found_methods)
     for (package, entry) in zip(rules.packages, rules.entries)
         read_file!(reader, parentmodule(package), entry)
     end
-    for (asked, count) in zip(rules.macro_questions, counts)
-        found = length(find_own_methods(asked))
-        found == count || error("the program defines ", found, " of the ", count, " methods of ", asked)
+    foreach(Base.delete_method, passing_methods)
+    for (found, count) in zip(reader.found_methods, counts)
+        length(found.forms) == count || error("the program defines ", length(found.forms), " of the ", count, " methods of ", found.asked)
+        foreach(((owner, form),) -> Core.eval(owner, form), found.forms)
     end
     return reader
 end
 
-"Give a function of the `macro_questions` its method back when `definition` is this method."
-function restore_method!(rules::ProgramRules, definition::Definition)
+"A new function with the name `name` and without a method."
+make_empty_function(name::Symbol) = Core.eval(Module(), Expr(:function, name))
+
+"Give `found.asked` a method that passes each question to `found.answering`."
+function make_passing_method!(found::FoundMethods)
+    Core.eval(@__MODULE__, :((::$(typeof(found.asked)))(arguments...) = Base.invokelatest($found.answering, arguments...)))
+    return only(filter(method -> method.module === @__MODULE__, collect(Base.invokelatest(methods, found.asked))))
+end
+
+"Keep the method of `definition` for the macros behind it when it belongs to a function of the `macro_questions`."
+function add_found_method!(reader::DefinitionReader, definition::Definition)
     definition.kind === :method || return nothing
     callee = definition.form.args[1]
     while get_head(callee) in (:where, :(::), :call)
         callee = callee.args[1]
     end
-    any(asked -> get_macro_name(callee) === nameof(asked), rules.macro_questions) || return nothing
-    Base.invokelatest(Core.eval, definition.owner, callee) in rules.macro_questions && Core.eval(definition.owner, definition.form)
+    any(found -> get_macro_name(callee) === nameof(found.asked), reader.found_methods) || return nothing
+    asked = Base.invokelatest(Core.eval, definition.owner, callee)
+    place = findfirst(found -> found.asked === asked, reader.found_methods)
+    place === nothing && return nothing
+    found = reader.found_methods[place]
+    push!(found.forms, definition.owner => definition.form)
+    found.answering = make_empty_function(nameof(asked))
+    foreach(((owner, form),) -> Core.eval(owner, replace_callee(form, Expr(:(::), typeof(found.answering)))), found.forms)
     return nothing
 end
+
+"The form of a method, with `callee` in the place of the function that gets the method."
+replace_callee(x::Expr, callee) = Expr(x.head, x.head === :call ? callee : replace_callee(x.args[1], callee), x.args[2:end]...)
 
 function read_file!(reader::DefinitionReader, owner::Module, path::String)
     path = normpath(path)
@@ -290,7 +325,7 @@ function read_form!(reader::DefinitionReader, owner::Module, path::String, form,
         read_form!(reader, owner, path, find_documented_definition(form), macro_name, line)
     else
         push!(reader.definitions, make_definition(reader, owner, path, form, macro_name, line))
-        restore_method!(reader.rules, last(reader.definitions))
+        add_found_method!(reader, last(reader.definitions))
     end
     return nothing
 end
