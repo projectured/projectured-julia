@@ -116,7 +116,13 @@ The code for a call that can read a name of a module, or `nothing` for another c
 method gives it. So the support function decides in the run, because the text for a field would give a wrong answer for a module.
 """
 function make_module_call(c::Conversion, value, arguments)
-    !isempty(c.names.rules.module_tables) && haskey(MODULE_FUNCTIONS, value) && length(arguments) == 2 && can_be_module(c, arguments[1]) || return nothing
+    !isempty(c.names.rules.module_tables) && length(arguments) == 2 || return nothing
+    # An own `getproperty` of the program can take a value, so only the name of a module gives this code.
+    if value === getproperty
+        meaning = find_global(c, arguments[1])
+        return meaning !== nothing && meaning.value isa Module ? Expr(:support, "get_named_value", arguments...) : nothing
+    end
+    haskey(MODULE_FUNCTIONS, value) && can_be_module(c, arguments[1]) || return nothing
     return Expr(:support, MODULE_FUNCTIONS[value], arguments...)
 end
 

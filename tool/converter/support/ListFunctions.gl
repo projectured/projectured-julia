@@ -374,6 +374,29 @@ function join_two_lists(first::Vector{T}, rest::Vector{T})::Vector{T} where {T}
     return append!(append!(T[], first), rest)
 end
 
+# `vcat` of two values that no method of the library takes, such as two lists with items of unrelated types. The list gets the nearest type above its items.
+# Julia changes numbers of two types into one type, and it finds the type of an empty list from the types of the two lists. Both are an error here.
+function vcat(first, second)::Any
+    items = Any[]
+    for part in Any[first, second]
+        if part isa AbstractVector
+            for item in part
+                push!(items, item)
+            end
+        else
+            push!(items, part)
+        end
+    end
+    if length(items) == 0
+        error("`vcat` has two empty lists of different types")
+    end
+    joined = collect_shared(items)
+    if joined isa Vector{Real} || joined isa Vector{Integer} || joined isa Vector{AbstractFloat} || joined isa Vector{Signed} || joined isa Vector{Unsigned}
+        error("`vcat` has numbers of different types")
+    end
+    return joined
+end
+
 function join_two_lists(first::Vector{Pair{A,Any}}, rest::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
     return append_open_pairs!(copy(first), rest)
 end
@@ -995,4 +1018,10 @@ function isassigned(items::AbstractArray, place::Int)::Bool
         end
         rethrow()
     end
+end
+
+# The value of a call `setindex!(object, value, place)`, which is the object in Julia.
+function set_item!(object, value, place)::Any
+    object[place] = value
+    return object
 end

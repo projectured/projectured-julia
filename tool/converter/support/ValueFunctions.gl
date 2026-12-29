@@ -521,3 +521,8 @@ function backtrace()
         return catch_backtrace()
     end
 end
+
+# The library has a symbol of a text only.
+function Base.Symbol(sign::Char)::Symbol
+    return Symbol(string(sign))
+end

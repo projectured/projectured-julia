@@ -40,6 +40,9 @@ list_exported_names(mod::Module) = [name for name in names(mod) if name !== name
 "The value of a name of a module, or `nothing`."
 find_value(mod::Module, name::Symbol) = isdefined(mod, name) ? getfield(mod, name) : nothing
 
+"The value of a name of `Shapes`."
+get_shape_value(name::Symbol) = getproperty(Shapes, name)
+
 "The first known module that has a name, and whether it exports it."
 function find_owner(name::Symbol)
     for mod in list_known_modules()

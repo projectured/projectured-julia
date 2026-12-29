@@ -13,6 +13,7 @@ function test_modules()
     @testset "the values of a module" begin
         @test ModuleProgram.is_module(shapes) && !ModuleProgram.is_module(:Shapes) && string(shapes) != ""
         @test ModuleProgram.find_value(shapes, :SIDE_COUNT) == 4 && ModuleProgram.find_value(shapes, :none) === nothing
+        @test ModuleProgram.get_shape_value(:SIDE_COUNT) == 4
         @test ModuleProgram.find_value(shapes, :Box) === ModuleProgram.Shapes.Box
         @test Symbol("@draw") in names(shapes; all = true)
         @test ModuleProgram.find_value(shapes, :measure_box)(ModuleProgram.Shapes.Box(3), 1) == 5

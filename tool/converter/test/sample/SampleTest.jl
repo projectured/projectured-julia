@@ -863,6 +863,10 @@ function test_forms()
         @test SampleProgram.find_first_present(item -> item > 1 ? item : nothing, [1, 2, 3]) == 2 && SampleProgram.find_first_present(item -> nothing, [1]) == "none"
         @test SampleProgram.take_outer_values((1, "a", :b)) === (1, :b) && SampleProgram.take_outer_values([4, 5, 6]) == [4, 6]
         @test SampleProgram.list_named_results(3) == ["near3", "far6"]
+        @test SampleProgram.press_keys("d") == ["ab", "dcc", "abbb"] && SampleProgram.change_two_ways([1, 2]) == ([2, 4], [2, 3])
+        @test SampleProgram.count_after_change(Dict("old" => 2)) == 2
+        @test SampleProgram.count_grouped_rows([SampleProgram.FixedRow([1]), SampleProgram.FixedRow([2])]) == (2, 1, 3, 0)
+        @test SampleProgram.have_one_family(SampleProgram.PlainTag(1), SampleProgram.PlainTag("a")) && !SampleProgram.have_one_family(1, "a")
         @test SampleProgram.find_passed_tests(0) == ["none", "digit"] && SampleProgram.find_passed_tests(12) == ["large"]
         @test SampleProgram.get_compared_value(<(3)) == 3 && SampleProgram.get_compared_value(sqrt) === nothing
         calls = Int[]
