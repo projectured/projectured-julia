@@ -134,6 +134,22 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   | new code in the running program | 48 | 44 a formula computes its value; 2 `eval`; 2 `eval` of a method and the list of the methods. The plan is `new-code-in-a-program` of Giulia |
   | can never pass as it is | 12 | 6 the text has `module`, `using` or `import`, which the parser does not get; 6 the test compares with the parser of Julia. No set measures the memory or the layout of Julia |
 
+  **The 29 sets whose gap has no branch in Giulia,** sorted by the number of sets (read in the plans of Giulia on 2026-12-29). Three gaps have no plan that names them.
+
+  | Sets | Gap, with an example | Plan of Giulia |
+  |---|---|---|
+  | 9 | comments and docstrings in the text of code: `# c` above `x = 1` | `parse-code-gives-the-text-as-it-was-written`, step 3; approved, no code yet |
+  | 5 | a type parameter in a call that selects its method in the run: "the type T in a call …" | `a-call-selects-its-method-when-the-program-runs`, step 4; approved |
+  | 4 | a call and an operator with a dot: `f.(xs)`, `a .+ b` (3 sets), and a matrix (1 set) | `a-matrix-is-a-type-of-the-library`, the matrix itself and step 5; the design is approved, the build is not. One of these sets also has the operators `∈` and `∉`, for which no plan was found |
+  | 3 | the time as a value: `DateTime`, `Date`, `Dates.year(t)` | only a sentence in `a-program-has-tasks-files-and-processes`, whose step 3 is to bring `DateTime` for `now()`. Nothing names `Date` or the functions of a date |
+  | 2 | random numbers of the normal distribution: `randn` | the same plan: `randn` waits until a program needs it. "Giulia converter 2" writes it as a support function, so no work in Giulia is necessary for these sets |
+  | 1 | a limit in the braces of a call: `Vector{<:Real}()` in a text for `parse_code` | **none** |
+  | 1 | a function without a name with a variable number of arguments: `part(steps...) = …` in a function | **none** found; the plan of the values has `f(items...)` for methods only |
+  | 1 | the name of a field from a value of an open type: `getproperty(study, kind.field)` | `a-field-is-found-by-its-name` is done for names of an exact type; **none** found for an open name |
+  | 1 | a list from a rule without brackets: `sum(f(i) for i in 1:3)` in a text for `parse_code` | `the-language-gets-the-values-of-julia`, part 4.3.2 |
+  | 1 | a short method with a `where` in a text for `parse_code`: `f(x::T) where {T} = x` | read by `parse_written_code` of the branch `written-tree`; the editor must use it (step 4 of the first plan) |
+  | 1 | `let t = A + 1, u = t; u * B end` | `a-program-keeps-the-simple-forms-of-julia`, step 3; approved. The set also has a local function with a `where`, which stays refused by a decision |
+
   **474 of 592 sets pass with the repairs after the count** (2026-12-29, 13:34), and no set was lost. A trial put only the new texts into the store of the count and ran all its tests: the constructor for a list, `vcat` of two lists with other items, and a function of a module by its name (converter-constants 3f4e3e47e), and the rule for `.jl` files, the replacement for `_take!` of RST and the comparison of two Math trees (this branch). The next complete count must confirm the number.
 
   - **An RST directive without options ended the parser,** also in the program itself. The dictionary of its options is empty, and the converter does not know the types of an empty dictionary. Julia gives a `Dict{Any,Any}` there (measured), so the replacement gives it too. The converter gets no general rule: in another place, the answer of Julia can be another one, and "Giulia converter 2" asks the user first.
