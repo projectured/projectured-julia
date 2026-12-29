@@ -2688,6 +2688,9 @@ function list_parts_of(value, ::Type{T}, is_doubled::Bool) where {T}
     return found
 end
 
+"A type, or a text."
+choose_kind(name::Symbol) = name === :box ? Box : string(name)
+
 "The size, or an error: no name `lost_size` and no function `find_lost_size` has a value."
 read_lost_name(size::Int) = size > 2 ? lost_size + size : size
 call_lost_name(size::Int) = size > 2 ? find_lost_size(size) : size

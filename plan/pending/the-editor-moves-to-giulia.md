@@ -3415,6 +3415,11 @@ The first platform count and the first count of the formats showed these causes.
 - [x] A variable with a list in one branch and a tuple in another one has an open type in a method with a type parameter. Giulia can check such a method only at a call in the run, so no message
   asks for the form. `test_appearance_tab` waits for this.
 - [x] `Base.isexported(shelf, :name)` for a local name of a module. 1 set of the kernel waits for this.
+- [x] A call of a type for which Julia has no method, such as `CsList([1, 2])`, throws a `MethodError`. 1 set of the kernel waits for this.
+- [x] A type in braces that is not below its limit, such as `DmBounded("text")`, throws a `TypeError`: the added method of the constructor has a second one for each other type.
+  2 sets of the kernel wait for this.
+- [x] A method that gives a type or another value has the result type `Any`, such as `build_cell_struct_field_type`. 1 set of the kernel waits for this.
+- [x] The replacement of `get_stored_value` makes the new list and the new tuple with names, so it does the same as Julia. 1 set of the kernel waits for this.
 - [ ] Tables of names for `ToolModule` in the rules of the kernel tests (4 sets) and for `TaskModule` in those of the platform tests (1 set). Only the tests use them, and they do not land.
 - [ ] The watched folders: when the branch `watched-folders` of Giulia is on `main`, the start of the converted editor is `with(LOG_PLACE => make_log_place(), WATCH_PLACE => make_watch_place()) do … end`.
   Then all monitors of the program share one open file of `inotify`. The library has `FolderMonitor`, `wait`, `take!`, `isopen`, `close` and `FileEvent` then, with the names of Julia. Until then, the line has only

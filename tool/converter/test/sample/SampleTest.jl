@@ -233,6 +233,8 @@ function test_forms()
         @test SampleProgram.count_things(entry, SampleProgram.Entry("a")) == (2, true)
         slot = SampleProgram.Slot(String[])
         @test_throws MethodError slot[] = 1
+        @test_throws MethodError SampleProgram.ItemKind()       # no argument gives its type parameter
+        @test_throws MethodError SampleProgram.ItemKind(1)
     end
 
     @testset "tasks" begin
@@ -872,6 +874,8 @@ function test_forms()
         @test SampleProgram.list_named_kinds(Any[2, "a"]) == [(size = 2, kind = :whole), (size = "a", kind = :other)] && isempty(SampleProgram.list_named_kinds(Any[]))
         @test SampleProgram.describe_fault(() -> 3, "work") == 3 && SampleProgram.describe_fault(() -> error("no size"), "work") == "work: no size somewhere"
         @test SampleProgram.list_parts_of(Any[1, "a", 2], Int, false) == [1, 2] && SampleProgram.list_parts_of(3, Int, false) == [3] && SampleProgram.list_parts_of("a", String, true) == ["a", "a"]
+        @test_throws TypeError SampleProgram.keep_shape(3)
+        @test SampleProgram.choose_kind(:box) === Box && SampleProgram.choose_kind(:near) == "near"
         @test SampleProgram.read_lost_name(1) == 1 && SampleProgram.call_lost_name(2) == 2
         @test_throws UndefVarError SampleProgram.read_lost_name(3)
         @test_throws UndefVarError SampleProgram.call_lost_name(3)

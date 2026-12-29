@@ -93,7 +93,7 @@ function _admit_constructed_value!(T, name, cell, declared_type, value)::Nothing
 end
 
 # replaces ProjecturedKernel.DocumentModule.get_stored_value(value) hash 31c78770402dc171
-# TEMPORARY until Giulia has a `map` whose result has a type that only the run knows. A list or a tuple with names that holds a referenced document stops the run. Each other value has the result of Julia.
+# TEMPORARY until Giulia has a `map` whose result has a type that only the run knows.
 function get_stored_value(value)::Any
     plain = get_document(value)
     holds_reference = false
@@ -109,15 +109,24 @@ function get_stored_value(value)::Any
                 holds_reference = true
             end
         end
-    elseif plain isa NamedTuple
+        if !holds_reference
+            return plain
+        end
+        stored = Any[]
+        for part in plain
+            push!(stored, get_document(part))
+        end
+        return narrow_list(stored)
+    end
+    if plain isa NamedTuple
         for part in plain
             if get_document(part) !== part
                 holds_reference = true
             end
         end
-    end
-    if holds_reference
-        error("get_stored_value: a list or a tuple with names that holds a referenced document has no form in Giulia yet")
+        if holds_reference
+            return change_parts(get_document, plain)
+        end
     end
     return plain
 end
