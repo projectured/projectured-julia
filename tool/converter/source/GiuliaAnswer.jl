@@ -60,6 +60,9 @@ has_verdicts(answer::GiuliaAnswer) = !isempty(answer.verdicts)
 "The version of Giulia that the checkout with the file `giulia_file` has."
 read_giulia_version(giulia_file::String) = readchomp(`git -C $(dirname(giulia_file)) rev-parse --short HEAD`)
 
+"The commit of the folder of a program, or `none` for installed packages, which have no repository."
+read_program_version(rules::ProgramRules) = success(`git -C $(rules.root) rev-parse`) ? readchomp(`git -C $(rules.root) rev-parse --short HEAD`) : "none"
+
 "The file with the commit of Giulia that the table fits and that the daily run uses."
 const FIXED_COMMIT_FILE = joinpath(@__DIR__, "..", "giulia-commit")
 
@@ -464,7 +467,7 @@ struct that has an error.
 The type above such a type is in the result too when the text does not define it.
 """
 function find_missing_types(program::ConvertedProgram, indices::Vector{Int})
-    defined = Set(program.definitions[index].thing for index in indices if program.definitions[index].definition.kind in (:struct, :abstract_type))
+    defined = Set(program.definitions[index].thing for index in indices if makes_type(program.definitions[index].definition))
     is_type(thing) = find_meaning(program.names, thing...).kind === :type
     things = Set{Thing}()
     for index in indices
@@ -509,7 +512,7 @@ end
 "The names of the types of the program that a text with the definitions `indices` does not have."
 function find_missing_type_names(program::ConvertedProgram, indices, stand_ins)
     get_types(definitions) = Set{String}(get_name(program.names, converted.thing) for converted in definitions
-        if converted.definition.kind in (:struct, :abstract_type) && converted.thing !== nothing)
+        if makes_type(converted.definition) && converted.thing !== nothing)
     there = get_types(program.definitions[index] for index in indices)
     foreach(thing -> push!(there, get_name(program.names, thing)), stand_ins)
     return setdiff!(get_types(program.definitions), there)

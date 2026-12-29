@@ -163,7 +163,8 @@ end
 """
 The names of all things that the definitions make. Two things with one name get the name of
 their module behind it, then the names of all modules around them, and then a number. So does
-a thing with the name of a thing in the library of Giulia.
+a thing with the name of a thing in the library of Giulia, and one with the name of a type parameter
+of any definition, because the text of this definition could not name the thing.
 """
 function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definitions::Vector{Definition}, tests::Dict{Thing, TestOrigin})
     names = ProgramNames(rules, library, tests)
@@ -175,12 +176,14 @@ function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definit
         thing === nothing || thing in seen || !is_own_thing(names, thing) || (push!(seen, thing); push!(things, thing))
     end
     foreach(thing -> names.names[thing] = make_plain_name(thing[2]), things)
+    parameters = Set{String}()
+    foreach(definition -> collect_parameter_names!(parameters, definition.form), definitions)
     for make_ending in (nameof, owner -> join(filter(!=(:Main), fullname(owner)), "_"))
         counts = Dict{String, Int}()
         foreach(name -> counts[name] = get(counts, name, 0) + 1, values(names.names))
         for thing in things
             name = names.names[thing]
-            counts[name] > 1 || is_reserved(names, name) || continue
+            counts[name] > 1 || is_reserved(names, name) || name in parameters || continue
             names.names[thing] = add_ending(make_plain_name(thing[2]), make_ending(thing[1]))
         end
     end
@@ -195,11 +198,25 @@ function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definit
     return names
 end
 
+"Add the names of the type parameters in the code `x`: those of a `where`, of a struct and of an abstract type."
+function collect_parameter_names!(found::Set{String}, x)
+    x isa Expr && !(x.head in (:quote, :inert)) || return nothing
+    head = x.head === :struct ? x.args[2] : x.head === :abstract ? x.args[1] : nothing
+    get_head(head) === :<: && (head = head.args[1])
+    bounds = x.head === :where || get_head(head) === :curly ? (x.head === :where ? x : head).args[2:end] : ()
+    for bound in bounds
+        name = split_bound(bound)[1]
+        name isa Symbol && push!(found, make_plain_name(name))
+    end
+    foreach(part -> collect_parameter_names!(found, part), x.args)
+    return nothing
+end
+
 "A name with an ending that makes it different from another one. A `!` stays the last letter."
 add_ending(name::String, ending) = endswith(name, '!') ? string(chop(name), "_", ending, "!") : string(name, "_", ending)
 
 "Whether the language or the library of Giulia has a thing with this name."
-is_reserved(names::ProgramNames, name::String) = name in RESERVED_NAMES || name in names.library.names
+is_reserved(names::ProgramNames, name::String) = name in RESERVED_NAMES || name in LANGUAGE_FUNCTION_NAMES || name in names.library.names
 
 function get_name(names::ProgramNames, thing::Thing)
     haskey(names.names, thing) && return names.names[thing]

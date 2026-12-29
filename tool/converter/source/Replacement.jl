@@ -86,7 +86,8 @@ function read_replacements(files::Vector{String})
             head === nothing && error(place, ": write `# replaces <definition> hash <hash>` or `# adds <definition>`")
             first_line = something(findfirst(line -> !startswith(line, "#"), lines[start+1:stop]), stop - start + 1) + start
             reason = join([strip(line[2:end]) for line in lines[start+1:first_line-1]], " ")
-            text = strip(join(lines[first_line:stop], "\n"))
+            last_line = something(findlast(line -> !isempty(strip(line)) && !startswith(line, "#"), lines[first_line:stop]), 0) + first_line - 1     # the title of the next section is no part of it
+            text = strip(join(lines[first_line:last_line], "\n"))
             isempty(reason) && error(place, ": a replacement needs its reason")
             isempty(text) && error(place, ": a replacement needs a definition in Giulia")
             push!(replacements, Replacement(head[1], head[2], reason, text, file, start))
@@ -94,6 +95,28 @@ function read_replacements(files::Vector{String})
     end
     allunique(replacement.definition for replacement in replacements) || error("two replacements have one definition")
     return replacements
+end
+
+"The folder with the files of replacements for packages. The name of a file is the name of its package."
+const PACKAGE_REPLACEMENT_FOLDER = normpath(joinpath(@__DIR__, "..", "library"))
+
+"""
+The files with replacements that the converter has for the modules `packages`, such as `library/JSON.gl` for the package JSON. The rules of a program
+that uses these packages give them in `replacements`. The function defines each function that such a file adds, without a method.
+"""
+function define_package_replacements!(packages::Vector{Module})
+    files = String[]
+    for package in packages
+        file = joinpath(PACKAGE_REPLACEMENT_FOLDER, string(nameof(package), ".gl"))
+        isfile(file) || continue
+        push!(files, file)
+        for replacement in filter(is_added, read_replacements([file]))
+            path = Symbol.(eachsplit(first(eachsplit(replacement.definition, '(')), '.'))
+            owner = foldl((place, name) -> Base.invokelatest(getglobal, place, name), path[2:end-1]; init = package)
+            Base.invokelatest(isdefined, owner, last(path)) || Core.eval(owner, Expr(:function, last(path)))
+        end
+    end
+    return files
 end
 
 """
@@ -122,17 +145,39 @@ fill_value_names(owner::Module, text::String) = replace(text, r"\bVALUE_NAMES\((
     string("Symbol[", join((string(":", name) for name in listed), ", "), "]")
 end)
 
-"The words of a text of Giulia that can be the name of a type, and the parts of the text that have no names: a character, a text and a comment."
-const TYPE_WORDS = r"'(?:[^'\\]|\\.)+'|\"(?:[^\"\\]++|\\.)*+\"|#[^\n]*|(?<![\w.])(?<![^:]:)[A-Z]\w*"
+"""
+The words of a text of Giulia that can be a name of the program, and the parts of the text that have no names: a character, a text, a comment and
+a mark such as `TYPE_NAMES(function, type)`.
+Such a word begins with a capital letter, or stands before a bracket as the name of a function. The names of modules can stand before it, as in `Shapes.draw(`.
+`Base.parse(` names the function of the library, also when the program has a function with this name. A method of the library begins with `function Base.`.
+Giulia has the name `Base.Condition` for the type with this name in Julia, so this word stays.
+"""
+const PROGRAM_WORDS = r"'(?:[^'\\]|\\.)+'|function Base\.|(?:VALUE_NAMES|TYPE_NAMES|NAME_TABLE)\([^)]*\)|\"(?:[^\"\\]++|\\.)*+\"|#[^\n]*|(?<![\w.])(?<![^:]:)(?:[A-Z]\w*+\.)*+(?:[A-Z]\w*+(?!!)|[a-z_]\w*+!?+(?=\())"
+
+"The name that Giulia has for the thing with the name `name` in the module `Base` of Julia."
+function find_library_name(name::Symbol)
+    value = isdefined(Base, name) ? getglobal(Base, name) : nothing
+    return value isa Type ? get(GIULIA_TYPES, value, get(LIBRARY_TYPE_NAMES, value, String(name))) : String(name)
+end
 
 """
-The text of a replacement for a definition of the module `owner`. A replacement names a type of the program as Julia does. A type with
-the name of a type in the library of Giulia has another name in Giulia, so this name takes its place.
+The text of a replacement for a definition of the module `owner`. A replacement names a type, a constant and a function of the program as Julia
+does. Such a thing can have another name in Giulia, because the library of Giulia or another package has its name too. This name takes its place.
+The name of a module of the program goes away, because Giulia has no modules. A constant whose name begins with a small letter needs its name
+of Giulia in the text.
 """
-fill_program_types(names::ProgramNames, owner::Module, text::String) = replace(text, TYPE_WORDS => word -> begin
-    isletter(first(word)) || return word
-    meaning = find_meaning(names, owner, Symbol(word))
-    meaning.kind === :type ? get(names.names, meaning.thing, word) : word
+fill_program_names(names::ProgramNames, owner::Module, text::String) = replace(text, PROGRAM_WORDS => word -> begin
+    (isletter(first(word)) || first(word) == '_') && !occursin(r"[ (]", word) || return word
+    path = Symbol.(eachsplit(word, '.'))
+    path[1] === :Base && return find_library_name(last(path))
+    place = owner
+    for name in path[1:end-1]
+        meaning = find_meaning(names, place, name)
+        meaning.kind === :module && is_own_module(names, meaning.value) || return word
+        place = meaning.value
+    end
+    meaning = find_meaning(names, place, last(path))
+    meaning.kind in (:type, :function, :constant, :global) ? get(names.names, meaning.thing, String(last(path))) : word
 end)
 
 "The mark in a replacement that stands for the types that a function gives for a type."
@@ -225,7 +270,7 @@ function match_replacements(names::ProgramNames, definitions::Vector{Definition}
     isempty(replacements) && return found, uses
     places = Dict{String, Vector{Int}}()
     for (index, definition) in enumerate(definitions)
-        definition.kind in (:method, :struct, :abstract_type, :constant) || continue
+        definition.kind in (:method, :constant) || makes_type(definition) || continue
         thing = find_defined_thing(names, definition)
         thing === nothing && definition.kind !== :method || push!(get!(places, get_definition_name(names, definition, thing), Int[]), index)
     end

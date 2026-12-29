@@ -119,7 +119,7 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
         return ConvertedDefinition(converted.definition, converted.thing, converted.counts, converted.text, reasons, converted.needs, Set([:replacement]))
     end
     owner = converted.definition.owner
-    plain = fill_name_tables(names, owner, fill_value_names(owner, fill_program_types(names, owner, use.replacement.text)))
+    plain = fill_name_tables(names, owner, fill_value_names(owner, fill_program_names(names, owner, use.replacement.text)))
     text = fill_type_names(names, owner, plain)
     needs = find_named_things(names, replace(plain, TYPE_NAMES_MARK => ""))
     listed = setdiff(find_named_things(names, text), needs)                         # the types of a list
@@ -179,7 +179,7 @@ function find_defined_thing(names::ProgramNames, definition::Definition)
         meaning = find_global(c, callee)
         (meaning === nothing || meaning.kind === :unknown) && return nothing
         return something(find_named_type(meaning), meaning.thing)
-    elseif kind === :struct || kind === :abstract_type
+    elseif makes_type(definition)
         head = kind === :struct ? form.args[2] : form.args[1]
         while get_head(head) in (:<:, :curly); head = head.args[1]; end
         meaning = find_global(c, head)
@@ -214,9 +214,16 @@ function is_second_name(names::ProgramNames, definition::Definition)
     return name !== nothing && find_meaning(names, definition.owner, name).kind in (:type, :type_value, :function, :module)
 end
 
+"The form of a method without the forms that Giulia does not have and that other statements can replace."
+function change_method_forms(names::ProgramNames, definition::Definition)
+    form = open_quoted_code(names, name_own_module(definition.owner, definition.form))
+    form = open_log_lines(names, definition.owner, open_local_modules(names, definition.owner, form))
+    return replace_jumps(names, definition.owner, convert_typed_variables(names, change_local_signatures(names, form)))
+end
+
 "Convert a definition. `forms` has the forms that an answer of Giulia asks for, such as `:by_index`."
 function convert_definition(names::ProgramNames, definition::Definition, forms = Set{Symbol}())
-    form = definition.kind === :method ? change_local_signatures(names, open_log_lines(names, definition.owner, open_local_modules(names, definition.owner, open_quoted_code(names, name_own_module(definition.owner, definition.form))))) : definition.form
+    form = definition.kind === :method ? change_method_forms(names, definition) : definition.form
     c = Conversion(names, definition.owner, forms; code = form)
     thing = find_defined_thing(names, definition)
     counts = 0:0
@@ -227,6 +234,8 @@ function convert_definition(names::ProgramNames, definition::Definition, forms =
         write_struct!(c, form, thing)
     elseif kind === :abstract_type
         write_abstract_type!(c, form, thing)
+    elseif kind === :primitive_type
+        add_reason!(c, :other_form, "a primitive type")
     elseif kind === :constant
         write_constant!(c, form, thing)
     elseif kind === :function_name
