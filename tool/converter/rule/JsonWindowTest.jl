@@ -7,7 +7,7 @@ using ..JsonWindow
 test_first_picture() = @test JsonWindow.compute_text_number(JsonWindow.run_json_windows(1)) == 858374042
 
 # Giulia gives each test 1 s of the processor. So this test takes the inputs of one window, and the executable gets all 1,000 inputs.
-test_window_inputs() = @test JsonWindow.compute_text_number(JsonWindow.run_json_windows(25)) == 178838108
+test_window_inputs() = @test JsonWindow.compute_text_number(JsonWindow.run_json_windows(25)) == 561915577
 
 # So this test takes each 2,000th key or click, and the executable gets them all.
 function test_key_and_click_events()
@@ -17,7 +17,7 @@ function test_key_and_click_events()
 end
 
 # The loop of the real editor, as for a person. The five sessions need more than 1 s, so four tests share them. This one has a new place, a new size and a close.
-test_window_change_session() = @test JsonWindow.compute_text_number(JsonWindow.run_json_session(JsonWindow.list_sessions()[1])) == 65639956
+test_window_change_session() = @test JsonWindow.compute_text_number(JsonWindow.run_json_session(JsonWindow.list_sessions()[1])) == 34079304
 
 # The editor goes on after a fault.
 test_fault_session() = @test JsonWindow.compute_text_number(JsonWindow.run_json_session(JsonWindow.list_sessions()[2])) == 938815534

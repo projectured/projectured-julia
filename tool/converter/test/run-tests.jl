@@ -55,6 +55,15 @@ function convert_changed_sample(change, file::String)
     end
 end
 
+"A type with a value of a struct in its braces, whose `==` takes no type variable, as in a package for units."
+module RatedParts
+    struct Measure
+        size::Int
+    end
+    Base.:(==)(a::Measure, b) = error("no other value is a measure")
+    struct Rated{S, T} end
+end
+
 "A test function of Julia with a check that fails, for the outcomes of its test sets."
 module FailingTest
     using Test
@@ -764,6 +773,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test startswith(convert_again(:find_shape, :result_type), "function find_shape(size::Int)::Union{Nothing,Box,Label}\n")
         @test startswith(convert_again(:apply, :result_type), "function apply(action::Function, value)::Any\n")
         # No code can name the type of a closure.
+        @test startswith(convert_again(:choose_kind, :result_type), "function choose_kind(name::Symbol)::Any\n")
         @test startswith(convert_again(:make_shrinker, :result_type), "function make_shrinker(size::Int)::Function\n")
         # A constructor that gives values of more than one type gets the struct as its result.
         @test occursin("function Tile(key, shape)::Tile\n", convert_again(:Tile, :result_type))
@@ -1138,6 +1148,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test call(:escape_raw_string, text, mark) == Base.escape_raw_string(text, mark) && sprint(io -> call(:escape_raw_string, io, text, mark)) == Base.escape_raw_string(text, mark)
         end
         @test call(:escape_raw_string, "\"") == Base.escape_raw_string("\"") && sprint(io -> call(:escape_raw_string, io, "\"")) == "\\\""
+        circle = Ref{Any}()
+        circle[] = circle
+        for value in (1 => "a", [1, 2] => Any[1, :b], 1:3, circle, Ref{Any}((1, nothing)), missing)
+            @test sprint(io -> call(:show_default, io, value)) == sprint(Base.show_default, value)
+        end
         # Texts with characters of one byte and of more, and with a line end.
         for text in ("", "a", "añb", "ab\n", "ab\r\n", "\n", "ñ\n", "a\n\n", "\r", SubString("xañb", 2))
             @test same(:codeunits, text) && same(:sizeof, text) && same(:chomp, text) && all(place -> same(:isvalid, text, place), -1:7)
@@ -1215,11 +1230,17 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("return get_ItemKind_type(typeof(item))\n", get_sample(:find_item_kind).text) && occursin("return make_list_of_type(eltype(items), Any[a, b])\n", get_sample(:list_same_type).text)
         added = [converted.text for converted in SAMPLE.definitions if converted.thing !== nothing && converted.thing[1] === ConverterModule.OpenTypeModule]
         @test added == ["function make_RowKeep_value(::Type{T1}, value_1, value_2) where {T1}\n    return RowKeep{T1}(value_1, value_2)\nend", "function make_ShapeKeep_value(::Type{T1}, value_1) where {T1<:Shape}\n    return ShapeKeep{T1}(value_1)\nend",
+            "function make_ShapeKeep_value(::Type{T1}, value_1)::ShapeKeep where {T1}\n    error(string(throw_type_error()))\nend",
             "function get_ItemKind_type(::Type{T1}) where {T1}\n    return ItemKind{T1}\nend", "function make_ItemKind_value(::Type{T1}) where {T1}\n    return ItemKind{T1}()\nend"]
         # A type parameter of the method, a list with `...` and a type of the language need no added method.
         find_added(form) = length(ConverterModule.make_open_type_methods(SAMPLE.names, [Definition(:method, SampleProgram, "", 1, form, form, nothing)]))
         @test [find_added(form) for form in (:(f(a::T) where {T} = RowKeep{T}(a, 1)), :(f(a::T, b) where {T <: Shape} = ShapeKeep{T}(a)), :(f(a) = Tuple{typeof(a)}), :(f(a) = Val{a}()), :(f(a) = RowKeep{Int}(a, 1)), :(f(a) = (RowKeep{typeof(a)}(a, 1), RowKeep{eltype(a)}(a, 2))))] == [0, 0, 0, 0, 0, 1]
         in_method(code) = Conversion(SAMPLE.names, SampleProgram; code)
+        # Forms of other packages: a value in the braces of a type, a method that makes a tuple, and a function without a method in a block.
+        @test !ConverterModule.has_open_braces(RatedParts.Rated{RatedParts.Measure(1)}) && ConverterModule.has_open_braces(RatedParts.Rated{<:Any, Int})
+        write_method(form) = convert_definition(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing))
+        @test occursin("return (slot.letters...,)", write_method(:(Base.Tuple(slot::Slot) = Tuple(slot.letters))).text)
+        @test get_kinds(write_method(:(get_side(size::Slot) = (function find_mark end; size)))) == [:other_form]
         @test ConverterModule.make_open_type_call(in_method(:(f(a) = a)), :(RowKeep{typeof(a)}), Any[:(a...)]) === nothing && ConverterModule.make_open_type_call(in_method(:(f(a) = a)), :(RowKeep{Int}), Any[:a, 1]) === nothing
         # A variable gets another name when the code calls the function with this name.
         @test occursin("(items, reverse_2::Bool)\n    if reverse_2\n        return reverse(items)\n", get_sample(:order_items).text)
@@ -2047,7 +2068,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 795 | 648 | 81.5 % |", report)
+        @test occursin("| methods that a person wrote | 796 | 649 | 81.5 % |", report)
         @test occursin("| another form of Julia | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
@@ -2173,13 +2194,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 795 && count_day(first_day, "").accepted == 648
+        @test count_day(first_day, "").methods == 796 && count_day(first_day, "").accepted == 649
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 795 | 795 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 796 | 796 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -2197,7 +2218,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 646 (81.3 %) | 648 (81.5 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 647 (81.3 %) | 649 (81.5 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -2212,8 +2233,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         only_whole = first(row.name for row in limited.definitions if row.part == "" && row.kind == "method" && !any(part -> part.name == row.name, parts))
         report(record, before) = sprint(io -> write_day_report(io, "the sample program", record, before, String[]; lists = ["two" => [in_part, only_whole]], whole_program_limit = "needs more memory than there is"))
         text = report(limited, asked)
-        @test occursin("| the whole program | methods | 795 | 795 | 0 |\n|  | methods that the converter has a text for | ", text)
-        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 648 (81.5 %) | - |\n| the part `boxes` | methods | ", text)
+        @test occursin("| the whole program | methods | 796 | 796 | 0 |\n|  | methods that the converter has a text for | ", text)
+        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 649 (81.5 %) | - |\n| the part `boxes` | methods | ", text)
         @test occursin("Giulia got the whole program in only one of the two runs, so nothing compares its definitions.", text)
         @test occursin("| Definitions of the part `boxes` | Count |", text) && occursin("| Definitions of the whole program, only by the converter | Count |", report(limited, limited))
         # A method of a list has what a part found about it. A method that no part has is not measured.
@@ -2335,7 +2356,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (81, 81, 602, 602)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (81, 81, 607, 607)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)

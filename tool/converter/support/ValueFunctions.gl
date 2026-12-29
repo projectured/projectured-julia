@@ -524,6 +524,11 @@ function throw_method_error()::Nothing
     return select_no_method(open_value(nothing))
 end
 
+# A `TypeError`, as from a type in braces that is not below its limit. A program can not make this exception, so a value of a wrong type makes it.
+function throw_type_error()::Nothing
+    return open_value("a type that is not below its limit")::Nothing
+end
+
 # The calls at this place, as Julia gives them. Giulia has them only behind a `catch`, so this function throws an exception of its own.
 function backtrace()
     try
