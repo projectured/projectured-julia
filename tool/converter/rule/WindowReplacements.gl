@@ -18,53 +18,6 @@ function record_paint_fault!(exception; origin)::Bool
     return true
 end
 
-# replaces ProjecturedKernel.FaultModule._format_fault_message(exception; maximum_length::Integer = 400) hash 031c6a26ba89b11b
-# Giulia has no `replace` for a text, so the lines of the message are joined with a space. A `try` gives no value in Giulia.
-function _format_fault_message(exception; maximum_length::Integer = 400)::String
-    text = ""
-    try
-        text = sprint(showerror, exception)
-    catch failure
-        if !is_fault_exception(failure)
-            rethrow()
-        end
-        text = string(nameof(typeof(exception)))
-    end
-    lines = String[]
-    for part in split(text, '\n')
-        push!(lines, String(part))
-    end
-    line = join(lines, " ")
-    if length(line) > maximum_length
-        return string(first(line, maximum_length), "…")
-    end
-    return line
-end
-
-# replaces ProjecturedKernel.FaultModule._format_fault_traceback(exception, traceback; maximum_lines::Integer = 12) hash 91d056df89bead0f
-# Giulia joins no parts of a text, so each part becomes a text of its own.
-function _format_fault_traceback(exception, traceback; maximum_lines::Integer = 12)::String
-    if traceback === nothing
-        return ""
-    end
-    text = ""
-    try
-        text = sprint(showerror, exception, traceback)
-    catch failure
-        if !is_fault_exception(failure)
-            rethrow()
-        end
-    end
-    lines = String[]
-    for part in split(text, '\n')
-        push!(lines, String(part))
-    end
-    if length(lines) <= maximum_lines
-        return text
-    end
-    return string(join(lines[1:maximum_lines], "\n"), "\n  …")
-end
-
 # adds ProjecturedPlatform.StyleModule.find_program_folder()
 # The folder above the one of the file that runs, such as `json-editor` for `json-editor/bin/json-editor`. Giulia has no `Sys.BINDIR`, and Linux names the file.
 function find_program_folder()::String
@@ -160,21 +113,6 @@ function _refuse_key_focus!(win::Ptr{Nothing})::Nothing
     return nothing
 end
 
-# replaces ProjecturedKernel.GestureModule._constrain_field(name::Symbol, value) hash 56ac12b760a50c80
-# Giulia makes no tuple with a name that only the run knows. The patterns of the editor constrain one of these three fields.
-function _constrain_field(name::Symbol, value)::NamedTuple
-    if value === nothing
-        return (;)
-    elseif name === :char
-        return (char = value,)
-    elseif name === :key
-        return (key = value,)
-    elseif name === :button
-        return (button = value,)
-    end
-    error(string("_constrain_field: no pattern constrains the field ", name))
-end
-
 # replaces ProjecturedPlatform.GraphicsModule.map_event_position(event::Union{Event, Gesture}, move) hash e21ff14acb061f3d
 # TEMPORARY until Giulia has a `convert` to a type that only the run knows. Each position of an event or a gesture is an `Int`.
 function map_event_position(event::Union{Event, Gesture}, move)::Any
@@ -203,37 +141,6 @@ function _make_limit(::Type{T}, limit::Real)::Real where {T}
         return Int(limit)
     end
     return Float64(limit)
-end
-
-# replaces ProjecturedKernel.EditorModule._compute_frame_part_measures(stages::_FrameStages) hash d919cbecdc885f47
-# TEMPORARY until Giulia has a pair with a tuple whose type only the run knows. The Julia text subtracts with `max.(0, whole .- part)`, and here each of the six counts has a term, so the type of the tuple is exact.
-function _compute_frame_part_measures(stages::_FrameStages)
-    seconds(part) = stages.part_seconds[_get_measured_part_index(part)]
-    counts(part) = stages.part_counts[_get_measured_part_index(part)]
-    subtract(whole::NTuple{6,Int}, part::NTuple{6,Int}) = (max(0, whole[1] - part[1]), max(0, whole[2] - part[2]),
-        max(0, whole[3] - part[3]), max(0, whole[4] - part[4]), max(0, whole[5] - part[5]), max(0, whole[6] - part[6]))
-    reader = (max(0.0, seconds(:read) - seconds(:input)), subtract(counts(:read), counts(:input)))
-    print = (max(0.0, seconds(:print) - seconds(:paint)), subtract(counts(:print), counts(:paint)))
-    part_seconds = (:feed => seconds(:feed), :report => seconds(:report), :input => seconds(:input), :reader => first(reader),
-        :evaluate => seconds(:evaluate), :print => first(print), :paint => seconds(:paint))
-    part_counts = (:feed => counts(:feed), :report => counts(:report), :input => counts(:input), :reader => last(reader),
-        :evaluate => counts(:evaluate), :print => last(print), :paint => counts(:paint))
-    return (part_seconds, part_counts)
-end
-
-# replaces ProjecturedPlatform.DomainModule._camel_words(s::AbstractString) hash a86567509b74a029
-# Giulia has no regular expression. A space goes between a small letter or a digit and the capital letter behind it.
-function _camel_words(s::AbstractString)::String
-    words = ""
-    is_small = false
-    for letter in String(s)
-        if is_small && 'A' <= letter && letter <= 'Z'
-            words = string(words, ' ')
-        end
-        words = string(words, letter)
-        is_small = 'a' <= letter && letter <= 'z' || '0' <= letter && letter <= '9'
-    end
-    return lowercase(words)
 end
 
 # replaces ProjecturedPlatform.WidgetModule.OpenContextMenuOperation(layers, source, point, placement) hash 2884ecf0cd1b16f5

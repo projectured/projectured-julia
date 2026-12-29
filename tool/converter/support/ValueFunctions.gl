@@ -43,32 +43,9 @@ function minmax(one::Float64, other::Float64)::Tuple{Float64, Float64}
     return (min(one, other), max(one, other))
 end
 
-# `convert(T, value)` for a type with own methods in the program, and for a type that only the run knows. The program gives its methods to this
-# function. The element of a list with a type gets this type, as `convert` gives it.
-function convert_value(type::Type{T}, value)::T where {T}
-    return T[value][1]
-end
-
 # The type that the converter writes for the value `Union{}`, which Giulia does not have. No value has this type and no other type is below it, as in Julia.
 # But this type is not below each other type.
 struct Never end
-
-# Giulia does not convert a pair in a list.
-function convert_value(type::Type{Pair{A,B}}, value::Pair)::Pair{A,B} where {A, B}
-    return Pair{A,B}(value.first, value.second)
-end
-
-# A list becomes a vector, and each item gets the type of its items. A vector of this type stays the same object.
-function convert_value(type::Type{Vector{T}}, value::AbstractVector)::Vector{T} where {T}
-    if value isa Vector{T}
-        return value
-    end
-    items = T[]
-    for item in value
-        push!(items, convert_value(T, item))
-    end
-    return items
-end
 
 # `parse(Int, value)` for a value with an open type.
 function parse_integer(text::AbstractString)::Int
@@ -118,23 +95,6 @@ function find_field_index(type::Type, name::Symbol)::Int
         end
     end
     return 0
-end
-
-# `left * right`, when only the types of the values say whether it is a product or one text.
-function multiply_or_join(left::A, right::B) where {A, B}
-    return left * right
-end
-
-function multiply_or_join(left::AbstractString, right::AbstractString)::String
-    return string(left, right)
-end
-
-function multiply_or_join(left::AbstractString, right::Char)::String
-    return string(left, right)
-end
-
-function multiply_or_join(left::Char, right::AbstractString)::String
-    return string(left, right)
 end
 
 # The count of the bytes of two calls of `write`.
@@ -534,10 +494,6 @@ function write_in_base(number::T, base::Int, pad::Int)::String where {T}
         return string("-", text)
     end
     return text
-end
-
-# The value that a call gives to a local function for a keyword that the call does not name. The function then computes the default value.
-struct NoKeyword
 end
 
 # A `MethodError`, as from a call without a method for its values. A program can not make this exception, so the run makes it: no value of the program is a `MissingMethod`.

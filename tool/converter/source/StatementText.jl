@@ -168,8 +168,6 @@ function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
     end
     if goal === nothing && x.head === :call && length(x.args) == 3 && is_push(c, x)
         check_changed_place!(c, x.args[2])
-        pair_push = make_pair_push(c, "push_pair!", x.args[2:end])
-        pair_push === nothing || return write_line!(c, write_value!(c, pair_push))
         return write_line!(c, string("push!(", write_arguments!(c, name_item_types(c, x.args[2:end])), ")"))
     end
     text = write_value!(c, x)
@@ -358,12 +356,7 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
     head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && (value = name_field_tuple(c, target.args[2].value, value))
     # The goal and the place use the value, so it gets a variable when it is no simple one.
     write_part!(item) = (text = write_value!(c, item); item === value && goal !== nothing && !is_simple(value) ? keep_value!(c, text) : text)
-    if head === :ref && length(target.args) == 2 && gives_pair(value) && !mentions_name(target.args[2], (:end, :begin)) && has_support(c, "set_pair!")
-        # A list of pairs changes the type of the pair in Julia, and only the run knows whether `target` is such a list.
-        text, list, index = write_in_order!(write_part!, c, Any[value, target.args...])
-        write_line!(c, string("set_pair!(", list, ", ", index, ", ", text, ")"))
-        return write_goal!(c, text, goal)
-    elseif head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && find_global(c, target) === nothing
+    if head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && find_global(c, target) === nothing
         target.args[2].value in c.names.property_names && add_need!(c, (Base, :setproperty!), 3)
         # Julia computes the object of a field first, and then the value.
         object, text = write_in_order!(write_part!, c, Any[target.args[1], value])

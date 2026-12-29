@@ -465,11 +465,11 @@ function write_index!(c::Conversion, x::Expr)
     is_parameter = target isa Symbol && haskey(c.typed_arguments, target)
     gives_item_type(c, target) && return write_value!(c, Expr(:support, "make_list_of_type", target, Expr(:ref, :Any, indices...)))
     if is_parameter || meaning !== nothing && meaning.kind in (:type, :type_value) || get_head(target) === :curly
-        if takes_open_pairs(c, target) && any(item -> get_head(item) === :..., indices) && has_support(c, "convert_value")
-            return write_value!(c, Expr(:support, "convert_value", Expr(:curly, GlobalRef(Base, :Vector), target), Expr(:ref, :Any, indices...)))
-        end
+        # Giulia converts no part of a list with `...`, so the whole list gets the type.
+        names_pair_type(c, target) && any(item -> get_head(item) === :..., indices) &&
+            return write_value!(c, Expr(:call, GlobalRef(Base, :convert), Expr(:curly, GlobalRef(Base, :Vector), target), Expr(:ref, :Any, indices...)))
         text = write_type!(c, target)
-        fit_item(item) = has_meaning(c, target, String) ? make_whole_text(c, item, "this array") : name_item_type(c, fit_pair(c, target, item))
+        fit_item(item) = has_meaning(c, target, String) ? make_whole_text(c, item, "this array") : name_item_type(c, item)
         return string(text, "[", join(write_elements!(c, Any[fit_item(item) for item in indices]; takes_each = has_meaning(c, target, Any)), ", "), "]")
     end
     isempty(indices) && return string(write_value!(c, target), "[]")
@@ -774,7 +774,7 @@ function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
     list = make_variable!(c)
     # The loop below gives a variable of the rule its name in Giulia, so an item that is a variable becomes a whole text there.
     fit_text(value) = value isa Symbol && :whole_text in c.forms ? Expr(:whole_text, value) : make_whole_text(c, value, "this array")
-    fit_value(value) = x.head !== :typed_comprehension ? (type === String ? fit_text(value) : value) : has_meaning(c, x.args[1], String) ? fit_text(value) : fit_pair(c, x.args[1], value)
+    fit_value(value) = x.head !== :typed_comprehension ? (type === String ? fit_text(value) : value) : has_meaning(c, x.args[1], String) ? fit_text(value) : value
     body = write_generator_loop(value -> Expr(:call, GlobalRef(Base, :push!), list, fit_value(value)), generator; has_shape)
     body === nothing && return write_missing_comprehension!(c, x)
     write_line!(c, string(c.locals[list], " = ", element, "[]"))
@@ -782,25 +782,8 @@ function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
     return is_exact ? c.locals[list] : string(is_unknown && !is_argument ? "narrow_filled_list(" : "narrow_list(", c.locals[list], ")")
 end
 
-"""
-The code `Pair{A,B}(a, b)` for the element `a => b` of a list with the type `Pair{A,B}`, or `x` for each other element. Julia converts
-the pair when it goes into the list, and Giulia has no `convert` for a pair. When `A` or `B` takes values of many types, each other
-element can be a pair of another type too, such as the result of a call. So `convert_value` converts it.
-"""
-function fit_pair(c::Conversion, type, x)
-    is_pair(x) && names_pair_type(c, type) && return Expr(:call, type, x.args[2:3]...)
-    return takes_open_pairs(c, type) && get_head(x) !== :... && has_support(c, "convert_value") ? Expr(:support, "convert_value", type, x) : x
-end
-
 "Whether the code `type` is a type such as `Pair{A,B}`."
 names_pair_type(c::Conversion, type) = get_head(type) === :curly && length(type.args) == 3 && has_meaning(c, type.args[1], Pair)
-
-"Whether the code `type` is a type `Pair{A,B}` where `A` or `B` takes values of many types."
-function takes_open_pairs(c::Conversion, type)
-    names_pair_type(c, type) || return false
-    pair = compute_type(c, type)
-    return pair isa DataType && !any(part -> part isa TypeVar, pair.parameters) && !all(isconcretetype, pair.parameters)
-end
 
 """
 The arguments of a call of the library function `value`. A type in the place of a function, as in `sum(Float64, items)`, becomes the closure
@@ -1122,7 +1105,7 @@ function write_call!(c::Conversion, x::Expr)::String
     if kind === :type || kind === :type_value
         filled = write_dictionary(c, meaning.value, callee, arguments)
         filled === nothing || return write_value!(c, filled)
-        arguments = make_set_items(meaning.value, open_absent_values(c, meaning.value, name_empty_values(c, meaning.value, arguments)))
+        arguments = make_set_items(meaning.value, arguments)
         return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     if kind !== :function
@@ -1130,7 +1113,6 @@ function write_call!(c::Conversion, x::Expr)::String
     end
     if is_own_thing(c.names, thing)
         add_need!(c, thing, count_values(arguments))
-        arguments = give_selecting_functions!(c, thing, arguments)
         return string(get_name(c.names, thing), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     return write_library_call!(c, meaning, arguments)
@@ -1376,33 +1358,8 @@ function write_value_call!(c::Conversion, callee, arguments)
     end
     named = find_named_type_call(c, callee, arguments)
     named === nothing || return write_value!(c, named)
-    if any(argument -> get_head(argument) in (:parameters, :kw), arguments)
-        path = find_only_function(c, callee)
-        path === nothing || return write_value!(c, Expr(:call, path, arguments...))
-        add_reason!(c, :call_of_value)
-    end
     constructor !== nothing && can_be_type(c, callee) && !any(argument -> get_head(argument) in (:parameters, :kw, :...), arguments) && return write_call_of_type_or_function!(c, callee, arguments)
     return write_arguments!(c, arguments; callee)
-end
-
-"""
-The code of the function that the variable `name` always has, such as `Tools._merge_ranks` for `merge = Tools._merge_ranks`, or `nothing`. The
-definition gives such a variable a value at one place only. Giulia selects a method by keywords only for a function with a name.
-"""
-function find_only_function(c::Conversion, name)
-    name isa Symbol && haskey(c.locals, name) || return nothing
-    values = Any[]
-    function visit(x)
-        head = get_head(x)
-        head === nothing && return nothing
-        head === :(=) && name in find_target_names(x.args[1]) && push!(values, x.args[1] === name ? x.args[2] : nothing)
-        (head in (:->, :function) || head === :(=) && is_signature(x.args[1])) && name in find_argument_names(x.args[1]) && push!(values, nothing)
-        head in (:local, :global) && return nothing
-        return foreach(visit, x.args)
-    end
-    visit(c.code)
-    meaning = length(values) == 1 ? find_global(c, only(values)) : nothing
-    return meaning !== nothing && meaning.kind === :function ? only(values) : nothing
 end
 
 "The function of Giulia that gives the type for `typeof(value)` or for `Base.typename(T).wrapper`, or `nothing` for other code."
@@ -1690,8 +1647,6 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:support, "raise_or_repeat", arguments...))
     elseif value in (getproperty, getfield, hasfield, isdefined, fieldtype, setproperty!) && (value in (getfield, isdefined) ? EXACT_READ_NAME : :exact_field_name) in c.forms && length(arguments) == (value === setproperty! ? 3 : 2) && !has_splat && !(arguments[2] isa Union{QuoteNode, Int}) && get_head(arguments[2]) !== :(::)
         return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:(::), arguments[2], GlobalRef(Core, :Symbol)), arguments[3:end]...))
-    elseif value === (*) && :open_product in c.forms && length(arguments) >= 2 && !has_splat && !any(argument -> gives_text(c, argument), arguments)
-        return write_value!(c, foldl((left, right) -> Expr(:support, "multiply_or_join", left, right), arguments))
     elseif value === (*) && length(arguments) >= 2 && !has_splat && any(argument -> gives_text(c, argument), arguments)
         return string("string(", write_arguments!(c, arguments), ")")
     elseif haskey(GIULIA_OPERATORS, value) && length(arguments) >= 2 && !has_splat
@@ -1702,12 +1657,6 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value === Base.inferencebarrier && length(arguments) == 1 && !has_splat && has_support(c, "open_value")
         # It gives its value. In Julia, the compiler does not know the type of the value.
         return write_value!(c, Expr(:support, "open_value", arguments[1]))
-    elseif value === convert && length(arguments) == 2 && !has_splat && names_type(c, arguments[1]) && !has_own_conversion(c, arguments[1])
-        # The element of a list with a type gets this type, as `convert` gives it.
-        return string(write_type!(c, arguments[1]), "[", write_value!(c, arguments[2]), "][1]")
-    elseif value === convert && length(arguments) == 2 && !has_splat && has_support(c, "convert_value")
-        add_need!(c, thing, 2)
-        return write_value!(c, Expr(:support, "convert_value", arguments...))
     elseif value === tryparse && length(arguments) == 2 && !has_splat && has_meaning(c, arguments[1], Bool) && has_support(c, "tryparse_truth")
         return write_value!(c, Expr(:support, "tryparse_truth", arguments[2]))
     elseif value in (parse, tryparse) && length(arguments) == 2 && !has_splat && make_whole_text(c, arguments[2], thing[2]) !== arguments[2]
@@ -1728,11 +1677,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return "nothing"
     elseif value === unsafe_store! && !has_splat
         return write_memory_store!(c, arguments)
-    elseif value === pushfirst! && length(arguments) == 2 && !has_splat && make_pair_push(c, "pushfirst_pair!", arguments) !== nothing
-        return write_value!(c, make_pair_push(c, "pushfirst_pair!", arguments))
     elseif value === push! && !has_splat
-        pair_push = make_pair_push(c, "push_pair!", arguments)
-        pair_push === nothing || return write_value!(c, pair_push)
         # `push!` gives no value in Giulia, and its list in Julia.
         texts = write_values!(c, name_item_types(c, arguments))
         list = is_simple(arguments[1]) ? texts[1] : keep_value!(c, texts[1])
@@ -1875,18 +1820,6 @@ is_type_name(c::Conversion, x) = (meaning = find_global(c, x); meaning !== nothi
 "Whether the code `x` names a type, also with types in braces, or a type parameter."
 names_type(c::Conversion, x) = is_type_name(c, x) || !mentions_name(x, keys(c.locals)) && (get_head(x) === :curly || x isa Symbol && haskey(c.type_variables, x))
 
-"""
-Whether the program has its own method of `convert` for the type that `x` names. A list of Giulia does
-not call it, and `convert_value` does. A type parameter without a limit stands for each type, so it has none: for a type with a
-method of its own, the program throws the `MethodError` of `convert`.
-"""
-function has_own_conversion(c::Conversion, x)
-    type = compute_type(c, x)
-    type isa TypeVar && type.ub === Any && return false
-    target = foldl((body, variable) -> UnionAll(variable, body), values(c.type_variables); init = Type{type})
-    return has_own_method(c.names, convert, (target, Any))
-end
-
 "A value behind a prefix operator. The text of an operator has its own parentheses."
 write_operand!(c::Conversion, x) = write_value!(c, x)
 
@@ -1909,7 +1842,7 @@ function write_arguments!(c::Conversion, arguments; callee = nothing, library_ke
     function add_keyword!(keyword)
         name, value = split_keyword(keyword)
         get_head(keyword) === :... && (value = convert_named_values(c, value))
-        name === nothing && (get_head(keyword) !== :... || callee !== nothing) && add_reason!(c, get_head(keyword) === :... ? :keyword_splat : :named_tuple)
+        name === nothing && get_head(keyword) !== :... && add_reason!(c, :named_tuple)
         push!(items, name !== nothing && :open_named_parts in c.forms && is_named_tuple(value) ? open_named_part(c, value) : value)
         names[length(items)] = name === nothing ? "" : string(make_keyword_name(name, library_keywords), " = ")
         name === nothing && (endings[length(items)] = "...")

@@ -56,7 +56,7 @@ values of those lists that the converter asked for. `foreign_tests` has the test
 call of C. `first_values` has the arguments that make the first value of each constant that changes, and `reached_constants`
 those constants for each test that can reach one. `starts` has the functions that a run of the part starts with and that are no
 tests, such as the start function of a program. `type_value_names` has the arguments, the keywords and the fields that
-get a type of the program as their value somewhere. `function_places` has the places of the arguments that select a method by a function.
+get a type of the program as their value somewhere.
 `listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
 whether the lists and the tables keep them. A whole program keeps each of them.
 """
@@ -78,11 +78,10 @@ struct ProgramNames
     reached_constants::Dict{Thing, Vector{Thing}}
     starts::Set{Thing}
     type_value_names::Set{Symbol}
-    function_places::Dict{Thing, Vector{Int}}
     listed_things::Dict{Thing, Bool}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
@@ -397,10 +396,11 @@ function write_type_value!(c::Conversion, value)
     is_closure_type(plain) && return "Function"
     thing = (plain.name.module, plain.name.name)
     if value isa DataType && value <: Function && (is_function_type(value) || find_meaning(c.names, thing...).kind !== :type)
-        add_reason!(c, :function_type)                                    # the type of one function has no name
         named = is_function_type(value) ? (parentmodule(value.instance), nameof(value.instance)) : nothing
-        named !== nothing && is_own_thing(c.names, named) && add_need!(c, named)
-        return string("typeof(", make_plain_name(named === nothing ? thing[2] : named[2]), ")")
+        named === nothing && (add_reason!(c, :function_type); return string("typeof(", make_plain_name(thing[2]), ")"))
+        is_own_thing(c.names, named) || return string("typeof(", get(GIULIA_FUNCTIONS, value.instance, make_plain_name(named[2])), ")")
+        add_need!(c, named)
+        return string("typeof(", get_name(c.names, named), ")")
     end
     is_plain = plain.name.wrapper === value
     list_name = find_list_name(plain)

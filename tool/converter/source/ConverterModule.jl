@@ -47,8 +47,6 @@ The work has these steps, one fragment or more for each:
   struct that has a constructor with keywords.
 - [`OpenType.jl`](OpenType.jl) — the methods for a type with a part that only the run knows, such as
   `CellVector{eltype(input)}`.
-- [`FunctionSelector.jl`](FunctionSelector.jl) — the methods that a call selects by a function, such as
-  `make_change(::typeof(close_box), box)`.
 - [`MethodQuestion.jl`](MethodQuestion.jl) — the methods that answer whether a function of Julia has a
   method for some values.
 - [`ThingNumber.jl`](ThingNumber.jl) and [`StoreProgram.jl`](StoreProgram.jl) — give each
@@ -97,7 +95,6 @@ include("ListConstructor.jl")
 include("NameConstructor.jl")
 include("MethodQuestion.jl")
 include("OpenType.jl")
-include("FunctionSelector.jl")
 include("MissingType.jl")
 include("DefinitionText.jl")
 include("ForeignCallText.jl")

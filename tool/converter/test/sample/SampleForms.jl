@@ -575,11 +575,11 @@ else
     count_versions(number::Int) = number + 1 + 0
 end
 
-"A method for the type of one function beside one for each value. Giulia has no name for such a type."
+"A method for the type of one function beside one for each value."
 has_power(value) = false
 has_power(::typeof(double_square)) = true
 
-"Each method is for one function, so a selector can stand for the function. A call that gives a variable finds no method in Giulia."
+"Each method is for one function. A call can also give the function in a variable."
 plan_count(::typeof(double_square), number::Int; more = 0) = string("double ", number, " and ", more)
 plan_count(::typeof(count_versions), number::Int, others::Int...) = string("versions of ", number + length(others))
 plan_count(::typeof(count_versions), ::Nothing; keywords...) = "no versions"

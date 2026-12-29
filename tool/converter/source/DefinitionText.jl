@@ -442,7 +442,7 @@ end
 
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
-    form = name_selecting_functions(c, name_list_types(c, form), thing)
+    form = name_list_types(c, form)
     signature = name_open_parameters(c, Expr(:function, name_foreign_arguments(c, form), form.args[2:end]...), thing)
     result_type = nothing; parameters = String[]
     set_field_count!(c, thing)
@@ -698,7 +698,6 @@ function write_method_name!(c::Conversion, callee, thing)
         is_library_function(c.names, meaning) && return get_name(c.names, thing)
         value = meaning.value
         value === Base.unsafe_convert && has_support(c, "unsafe_convert") && return "unsafe_convert"      # Base does not export it
-        value === convert && has_support(c, "convert_value") && return "convert_value"
         takes_own_methods(c.names, value, thing[2]) && return string("Base.", Base.isoperator(thing[2]) ? string(":(", thing[2], ")") : thing[2])
         kind = value in LANGUAGE_FUNCTIONS ? :method_of_language : get(FUNCTION_REASONS, thing[2], :nothing) === :field_by_name ? :field_by_name : :method_of_library
         add_reason!(c, kind, get_label(thing))
@@ -806,35 +805,11 @@ function write_struct!(c::Conversion, form::Expr, thing)
         field isa LineNumberNode || field isa String ? nothing :
         get_head(field) === :function || is_short_method(field) ? (push!(inner, field); nothing) : write_field!(c, field)
     foreach(collect_field, form.args[3].args)
-    converting = isempty(inner) ? make_list_constructor(c, thing) : nothing
-    converting === nothing || push!(inner, converting)
     for method in inner
         write_method!(c, Expr(method.head, name_missing_arguments(c, method.args[1]), method.args[2:end]...), thing)
     end
     c.depth -= 1
     write_line!(c, "end")
-end
-
-"""
-The constructor that converts the lists of the struct `thing`, or `nothing`. Julia gives a struct without an own constructor one that converts
-each value to the type of its field, and Giulia does not. For a field such as `Vector{Pair{Symbol,Any}}`, many callers give a list
-of another type. So this constructor takes each list, and converts it as Julia does. A list with the type of the field stays the same object.
-"""
-function make_list_constructor(c::Conversion, thing)
-    type = thing === nothing ? nothing : find_meaning(c.names, thing...).value
-    type isa DataType && has_support(c, "convert_value") || return nothing
-    is_open(item) = item isa Type && (!isconcretetype(item) || any(is_open, item.parameters))
-    is_open_list(field) = field isa DataType && field <: Vector && is_open(eltype(field))
-    fields = Any[fieldtypes(type)...]; taken = Any[is_open_list(field) ? AbstractVector : field for field in fields]
-    get_types(method) = Any[Base.unwrap_unionall(method.sig).parameters[2:end]...]
-    makes_value(method) = any(line -> has_part(part -> get_head(part) === :new, line), Base.uncompressed_ast(method).code)
-    methods_of_type = collect(Base.invokelatest(methods, type))
-    any(is_open_list, fields) && any(method -> all(==(Any), get_types(method)) && makes_value(method), methods_of_type) || return nothing
-    any(method -> get_types(method) == taken, methods_of_type) && return nothing
-    names = [Symbol("value_", place) for place in eachindex(fields)]
-    values = Any[is_open_list(field) ? Expr(:support, "convert_value", field, name) : name for (name, field) in zip(names, fields)]
-    call = Expr(:call, thing[2], map((name, field) -> Expr(:(::), name, field), names, taken)...)
-    return Expr(:function, Expr(:(::), call, type), Expr(:block, Expr(:return, Expr(:call, GlobalRef(thing...), values...))))
 end
 
 function write_field!(c::Conversion, field)

@@ -340,7 +340,6 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
     choices = form === :result_type && kind === :open_result ? ((form,), (WIDE_RESULT,)) :
         form === :open_named_parts ? ((form,), (form, :result_type), (WIDE_RESULT,)) :
         form === :exact_field_name ? ((form,), (form, EXACT_READ_NAME)) :
-        kind === :converted_tuple ? ((OPEN_RULE_LIST,), (WIDE_RESULT,)) :
         kind === :mixed_list ? ((:open_call,), (:mixed_list,)) :
         variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
         named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])), (OPEN_RULE_LIST,), (:open_call,), (:mixed_list,)) : ((form,),)

@@ -205,32 +205,6 @@ function _has_own_show(value)
     return has_own_show(value)
 end
 
-# replaces ProjecturedKernel.ProjectionModule._scan_atomic!(p, doc, out) hash 2364fccd06c189ea
-# TEMPORARY until Giulia gives the names of the fields of a type without its braces, such as `TextString`. The names come from the type of the value, and they are the same.
-function _scan_atomic!(p, doc, out)
-    intype = _dtype(doc)
-    outtype = _dtype(out)
-    bound_field = nothing
-    bound_type = nothing
-    value_field = nothing
-    value_checkpoint = nothing
-    retype = nothing
-    for fname in fieldnames(typeof(out))
-        val = peek(getfield(out, fname))
-        if val isa Bound
-            bound_field = val.input
-            bound_type = val.type
-            value_field = fname
-            value_checkpoint = typeof(val.render)
-            retype = val.retype
-            setproperty!(out, fname, val.render)
-        elseif val isa Union{Collection,Project}
-            error("ProjectionTemplate: node markers are not yet supported (leaf-only)")
-        end
-    end
-    return AtomicWiring(intype, outtype, bound_field, bound_type, value_field, value_checkpoint, retype)
-end
-
 # replaces ProjecturedKernel.ProjectionModule._with_path_cells(node, cells::NamedTuple) hash c8e30dcf2dfa67ec
 # TEMPORARY until Giulia has a call of a type that only the run knows. `make_from_values` makes the node.
 function _with_path_cells(node, cells::NamedTuple)
@@ -464,12 +438,6 @@ function is_settings_target(target, group::SettingsGroup)::Bool
     return has_own_settings_method(target, group)
 end
 
-# replaces ProjecturedPlatform.NaturalModule._has_syntax_projection(type::Type) hash 23443f59fc419d9e
-# TEMPORARY until Giulia has the type `Union{}` as a value. No program of Giulia has this value now, and each other type gets the answer of Julia.
-function _has_syntax_projection(type::Type)::Bool
-    return has_syntax_projection_method(type)
-end
-
 # replaces ProjecturedSDL.SdlModule.SdlRenderer(handle::Ptr, fonts::SdlFonts) hash 0c7d65fdb2988b04
 # TEMPORARY until Giulia has a type `Ptr` without the type of its target. The editor gives it only the address of a renderer, which has no target type in Giulia.
 function SdlRenderer(handle::Ptr{Nothing}, fonts::SdlFonts)::SdlRenderer
@@ -500,18 +468,6 @@ function _is_hashed_faithfully(value)::Bool
         end
     end
     return fieldcount(typeof(value)) > 0
-end
-
-# replaces ProjecturedKernel.FaultModule._get_fault_count_bucket(count::Integer) hash 4f28b6698abb1281
-# Giulia has no `log10`. The loop counts how many times 10 goes into the count.
-function _get_fault_count_bucket(count::Integer)::Int
-    bucket = 0
-    rest = Int(count)
-    while rest >= 10
-        rest = div(rest, 10)
-        bucket = bucket + 1
-    end
-    return bucket
 end
 
 # replaces ProjecturedSDL.SdlModule._read_x11_monitors() hash 617ad3fa9ad1e9b0
@@ -648,43 +604,6 @@ function _wrap_list_value_of_kind(K, list_type, value)
         return copy_document(K, make_typed_list(list_type, value))
     end
     return value
-end
-
-# replaces ProjecturedPlatform.TextModule._read_page_key(p::_TextLayoutProjection, iomap::_TextLayoutIoMap, row, char::Int, ends, step::Int) hash 7e91238fa9c45ed0
-# TEMPORARY until the converter gives a tuple with a part of an open type the type of its field. The distance that the caret moves is an `Int`, and its last line here says so.
-function _read_page_key(p::Union{TextBlockToGraphicsCanvas,TextToGraphics}, iomap::Union{TextBlockToGraphicsCanvasIoMap,TextToGraphicsIoMap}, row, char::Int, ends, step::Int)
-    page = iomap.visible_height
-    if !(page isa Real && page > 0)
-        return nothing
-    end
-    styled, places = (iomap.input, iomap.places)
-    x = _seg_cursor_x(row, char, p.measure)
-    caret = _find_caret_at_point(p, iomap, x, max(0, row.y + div(row.height, 2) + step * round(Int, page)))
-    if caret === nothing
-        return nothing
-    end
-    flat = get_flat_caret(styled, caret, places)
-    if flat === nothing
-        return nothing
-    end
-    current = _text_flat_span(styled, flat, places)
-    if current === nothing
-        return nothing
-    end
-    found = _find_caret_coordinate(styled, _get_line_segments(places, current.span[1]), current, places)
-    if found === nothing
-        return nothing
-    end
-    move = found.coordinate.y - row.y
-    if move == 0
-        return nothing
-    end
-    if ends === nothing
-        selection = make_flat_caret_reference(flat)
-    else
-        selection = _make_flat_selection_reference(ends.anchor, flat)
-    end
-    return KeepPointOperation(ReplaceSelectionOperation(selection), (0, Int(move)))
 end
 
 # replaces ProjecturedPlatform.SerializationModule._find_pred_type(names::_PredNames, name::Symbol) hash 8152f8e7959dd32d

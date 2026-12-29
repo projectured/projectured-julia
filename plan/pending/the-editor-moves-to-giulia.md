@@ -3095,9 +3095,12 @@ core runs each set with an outside effect again.
 It starts when the coordinator of Giulia names the commit, in one branch with `converter-constants` and `converter-log`. `symbols-and-own-lists` is on `main` of Giulia. The commit
 comes after `functions-and-keywords`, `macro-forms-next` with `selection-rows`, and `lists-in-brackets` with `names-of-function-types`, and with `library-log` when the user says yes.
 
-- [ ] `giulia-commit` names the new commit. `FunctionSelector.jl` goes, and `typeof(f)` stays in the head of a method.
-- [ ] The forms of e9a52222a go (`:converted_tuple`, `:converted_part`, `:absent_value`, `convert_value`), except `_count_wtree_rows_before` (fault 259) and the field
-  `vector::AbstractVector` of `InsertDataFrameColumnOperation` (fault 266).
+- [x] `giulia-commit` names the new commit, 687ad5962. `FunctionSelector.jl` is gone, and `typeof(f)` stays in the head of a method. The keywords of a closure and of a local
+  function stay too, also in the call of a value.
+- [x] The forms of e9a52222a are gone (`:converted_tuple`, `:converted_part`, `:absent_value`, `convert_value`), except `_count_wtree_rows_before` (fault 259) and the field
+  `vector::AbstractVector` of `InsertDataFrameColumnOperation` (fault 266). Each place with a type calls `convert` now (decision 281 of Giulia). So the constructor of a struct with
+  lists of pairs, the forms for a pair in `push!`, and the empty dictionary of another type are gone too. Two forms stay: Giulia converts no part of a list with `...`, and no part of a
+  tuple with names.
 - [ ] The replacements for `Fix1` and `range` go, and the form for the keywords of a closure.
 - [ ] `AppearanceToWidget.jl` and `AppearancePartToWidget.jl` keep closures with keywords in a tuple with names, and call `controls.button("a", 1; tooltip = "t")` where only the
   run knows `controls`. "Giulia converter" tested this on Giulia 8fa625f49: the run stops at the read of the part, "the value is a tuple with names; test it with `isa NamedTuple`
@@ -3106,7 +3109,7 @@ comes after `functions-and-keywords`, `macro-forms-next` with `selection-rows`, 
 - [x] A keyword of a library function keeps its name: `range(first, last; length = n)`. The converter wrote `length_2`, the name of a reserved word in the program.
 - [x] A support function of the converter never has the name of a helper of the library. The library of `own-append-and-float-ranges` has a `find_common_multiple` and a
   `join_parts` for its ranges. With the same name, the converter lost its form for `[a; b]` without a message. Now this is an error at the start of a run.
-- [ ] `FractionRange` in `NumberFunctions.gl` and `prepend!` in `ListFunctions.gl` have a twin in the library. Look whether the support functions can go.
+- [x] `FractionRange` in `NumberFunctions.gl` and `prepend!` in `ListFunctions.gl` are gone, because the library has both.
 - [ ] These 31 replacements go. They are on the trial branch, and "Giulia projectured" has them in the rules of the executable:
   - `EditorReplacements.gl`: `ImmutableSet iterate`, `ImmutableTable iterate`, `_constrain_field`, `_get_fault_count_bucket`, `_get_output_path_computations`, `_has_syntax_projection`, `_read_page_key`, `_scan_atomic!`
   - `WindowReplacements.gl`: `_camel_words`, `_compute_frame_part_measures`, `_format_fault_message`, `_format_fault_traceback`
@@ -3154,7 +3157,8 @@ remaining sets of the program, by cause:
 
 | Sets | Cause | What repairs it |
 | ---: | --- | --- |
-| 10 | the assistant runs Julia code that the model wrote (`run_julia_code!`) | new code in a program that runs, which Giulia has only as a plan |
+| 7 | the scripted model of the assistant waits for an irregular time: `rand`, and `sleep` of a number whose type only the run knows | the library of Giulia has `rand`. `sleep` waits for Giulia |
+| 3 | the assistant runs Julia code that the model wrote (`run_julia_code!`) | new code in a program that runs, which Giulia has only as a plan |
 | 10 | the assistant asks for the list of the loaded packages (`_collect_surface_packages`) | the question about a module as a value. The 10 sets pass with an empty list |
 | 7 | `String` of a `Vector{UInt8}` | `bytes-and-buffers` |
 | 6 | `atexit`, for the programs of a terminal | the library of Giulia |
@@ -3170,6 +3174,8 @@ remaining sets of the program, by cause:
 | 1 | `convert(Vector{String}, list)` with the own method of `CellVector` | the form `convert_value` goes with the next fixed commit. A small program with the method of `convert` passes |
 | 1 each | `_mp_print_julia_tree` (`Meta.parse`), `save_document` (`Serialization`), `_collect_source_types` (`methods`), `_ft_measure_map_bytes` and `_ttg_measure_gesture_bytes` (`@allocated`) | they stay on the list, the last two with the count of the memory |
 
+- [x] **The random numbers of the library.** Nine sets of the table pass with `rand`: the seven sets of the scripted model, `test_link` and `test_plot_geometry_folding`. So **1,368 of the 1,485**
+  platform sets pass in this trial. The scripted model has a temporary replacement with `sleep(seconds::Float64)`, because `sleep` of Giulia needs a number whose type the checker knows.
 - [x] **A list of tuples gets its type.** `narrow_list` gave a list of tuples back as `Vector{Any}`, because Giulia had no list type from the type of a tuple. It has one now, also for named
   tuples, so `[row for row in rows]` is a table again. `test_arrangement_filter_sort` passes. An instance refuses a type that no text of the program names, so this holds for tests and executables.
 - [x] **The product of two texts in open variables**, `log.typing * event.text`: each key in a window with the gesture log stops there. `macro-forms-next` and `bytes-and-buffers` have the
