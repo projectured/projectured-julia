@@ -47,8 +47,8 @@ let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "Proj
         # The tables of the variants of a message, and the version that the client says to the agent.
         fixed_types = Type[Dict{String, DataType}, Vector{Pair{DataType, Vector{String}}}, VersionNumber],
         build_macros = [Symbol("@compile_ahead"), Symbol("@setup_workload"), Symbol("@compile_workload")],
-        # The parser of Giulia, which reads the formulas.
-        branch_functions = ["giulia-parser" => ["parse_code"]],
+        # The parser of Giulia, which reads the formulas and the Julia code.
+        branch_functions = ["giulia-parser" => ["parse_written_code"]],
         # The work of the image sizes has one place in the program, because an editor keeps its demands for each such work.
         start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, :_IMAGE_SIZE_SOURCE)],
         parts = Dict("application" => ProgramPart([:run_projectured, :write_window_case, :write_application_picture, filter(name -> startswith(string(name), "test_"), Base.names(ApplicationWindowTest; all = true))...], Module[ApplicationWindowTest],

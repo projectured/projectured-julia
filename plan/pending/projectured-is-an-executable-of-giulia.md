@@ -827,6 +827,21 @@ The tenth complete conversion (2026-12-28, 15:22 to 15:49) took the merge of `ke
 - **A fault of Giulia:** a store has no files of the parser, so `giulia merge giulia-parser` fails there (fault 285, repaired on a branch of "Giulia macro"). Until it lands, the converter puts two links into the store (`link_program_files`).
 - **What it does not read:** a text with several definitions, comments, and Julia code with the forms of a module.
 
+### The parser of Giulia reads Julia code as a person wrote it (2026-12-29)
+
+The branch `written-tree` of Giulia (5e77c60df, not landed) has `parse_written_code`. It gives the tree of `Meta.parseall`, the comments, and a part with the text of each statement that Giulia does not know. This is step 4 of the plan `parse-code-gives-the-text-as-it-was-written` of Giulia. The work is on the branch `written-code`, so the seventh folder and the counts before it have the older reader.
+
+- **The adapter is small.** A comment becomes the marker that the reader of the editor writes into the text in Julia. All other functions between the tree and the document come from their Julia text. The short form of a function is no longer a decision here, because the tree says how a person wrote it.
+- **A statement that Giulia does not know becomes a `JuliaInsertion`,** the document for code that nobody read yet, as the plan of Giulia says. **Decision of the assistant:** a text whose statements are all refused is an error, as a text that Julia can not read. So typed text stays as a person typed it.
+- **The texts of the tests:** 1,388 texts of the tests of formula, research and Julia code. 1,313 documents are equal to those of Julia, and none is wrong. Giulia refuses 65 texts, and 9 texts have a refused statement. One text is refused by both.
+- **A later repair of the parser changes no result.** The commit 4c1f79696 of `written-tree` repairs a comment inside a loop behind `@async`, such as `@async for x in # a`. No file of the editor has this form. With it and without it, the trees of all 1,388 texts and of all 935 source files of the editor are equal.
+- **The refused texts stay as their text.** The session of the parser gave the reasons on 2026-12-29:
+  - `Base.:(==)(a, b) = 1`, `(::Type{T})(a) = 1` and `(r = f(x)) !== nothing`: the parser reads each one as another tree than Julia. A check refuses them, so that no wrong document appears without a message.
+  - `@show x`, the operators `//`, `\`, `∈`, `∉` and `≡`, `s = :(=)`, `f = Base.:+` and a text above a macro call: each one is a new form of the language. The parser takes only the forms that the language has, so each one is a question of the plan of the simple forms.
+- **The tests in Julia with the reader of Giulia behind them:** 20 test sets of these three formats fail. All others pass, so the new reader can bring at most about 18 of the 134 sets of the count. A conversion must confirm this.
+- **85 files of the editor:** Giulia refuses 614 of their 1,728 statements, most of them for `a ? b : c`. Each refused statement keeps its letters in the printed text. 64 files give the same document after a print and a new read. The others have a statement that the reader of the editor refuses too, a file that is one refused statement, such as a module, or a letter such as `'\n'`, which the printer of the editor writes without its escape sign. This last fault is in Julia too, and it has a task of its own.
+- **The largest file** (`WidgetToGraphics.jl`, 915 kB) needs 0.07 s and 85 MB in Giulia.
+
 ### The faults that the common count of 2026-12-29 found
 
 The count of the formats uses the converter that also the kernel and the platform use, so their numbers fit together.

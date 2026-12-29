@@ -1,13 +1,23 @@
-# The parser of Julia code in the program: the parser of Giulia reads the text, and the document comes from the same functions as in Julia.
-# It takes one expression, as in a formula. It refuses a text with several definitions, and it leaves out the comments.
+# The parser of Julia code in the program: the parser of Giulia reads the text as a person wrote it, and the document comes from the same functions as in Julia.
+# Its tree is that of `Meta.parseall`, with the comments, and with a part for each statement that is not in the language of Giulia.
 
 # adds ProjecturedJulia.JuliaModule._make_parsed_expression(part)
-# The `Expr` of Julia for a part of the code that `parse_code` gives.
+# The `Expr` of Julia for a part of the code that `parse_written_code` gives. A comment becomes the marker that the reader of the editor writes into the text.
 function _make_parsed_expression(part)::Any
     if !(part isa Code)
         return part
     end
     head = String(part.head)
+    if head == "comment" || head == "long_comment"
+        if head == "long_comment"
+            kind = :multiline
+        elseif part.args[2] === :behind
+            kind = :end_of_line
+        else
+            kind = :own_line
+        end
+        return Expr(:call, _JULIA_COMMENT_MARKER, part.args[1], QuoteNode(kind))
+    end
     parts = Any[]
     for value in part.args
         push!(parts, _make_parsed_expression(value))
@@ -16,26 +26,74 @@ function _make_parsed_expression(part)::Any
         return QuoteNode(parts[1])
     elseif head == "macrocall"
         insert!(parts, 2, LineNumberNode(0, nothing))
-    elseif head == "->" && isexpr(parts[1], :tuple, 1) && parts[1].args[1] isa Symbol
-        # Giulia gives a closure with one argument a tuple, and Julia gives it the name.
-        parts[1] = parts[1].args[1]
-    elseif head == "function" && length(parts) == 2 && isexpr(parts[2], :block, 1) && !isexpr(parts[1], :tuple)
-        # Giulia gives `f(x) = x` and `function f(x) x end` the same code. A formula has the short form.
-        head = "="
     end
     code = Expr(Symbol(head))
     code.args = parts
     return code
 end
 
+# adds ProjecturedJulia.JuliaModule._convert_head(::Val{:error}, x::Expr)
+# A statement that is not in the language of Giulia, such as `using Dates`, stays as its text. The document is the one for code that nobody read yet.
+function _convert_head(::Val{:error}, x::Expr)::Any
+    return JuliaInsertion(x.args[1]::String)
+end
+
+# adds ProjecturedJulia.JuliaModule._ends_with_semicolon(source::String, parts::Vector{Any})
+# Whether the last sign of `source` before its last comments is `;`. The last `parts` of the tree are these comments.
+function _ends_with_semicolon(source::String, parts::Vector{Any})::Bool
+    code = rstrip(source)
+    for place in length(parts):-1:1
+        part = parts[place]
+        if !_is_julia_comment_marker(part)
+            break
+        end
+        if part.args[3] == QuoteNode(:multiline)
+            start = findlast("#=", code)
+        else
+            start = findlast(string("#", rstrip(part.args[2]::String)), code)
+        end
+        if start === nothing
+            return false
+        end
+        code = rstrip(code[1:prevind(code, first(start))])
+    end
+    return endswith(code, ";")
+end
+
 # replaces ProjecturedJulia.JuliaModule.parse_julia(text::AbstractString) hash f452ef4e8e966752
-# An executable has no parser of Julia. The parser of Giulia reads one expression, and a text without code gives an empty document.
+# An executable has no parser of Julia. A text whose statements are all refused is an error, as a text that Julia can not read. So typed text stays as a person typed it.
 function parse_julia(text::AbstractString)
     source = String(text)
-    if isempty(strip(source))
-        return JuliaToplevel(_convert_statements(Any[]))
+    parts = (_make_parsed_expression(parse_written_code(source))::Expr).args
+    read_count = 0
+    message = ""
+    for part in parts
+        if isexpr(part, :error)
+            if message == ""
+                message = part.args[3]::String
+            end
+        elseif !_is_julia_comment_marker(part)
+            read_count += 1
+        end
     end
-    return convert_expr(_make_parsed_expression(parse_code(source)))
+    if read_count == 0 && message != ""
+        error(message)
+    end
+    statements = _convert_statements(parts)
+    place = findlast(statement -> !(statement isa Union{JuliaComment,JuliaMultilineComment}), statements)
+    if place !== nothing && _ends_with_semicolon(source, parts)
+        statement = statements[place]
+        if statement isa JuliaEndOfLineComment
+            statement = statement.subject
+        end
+        if statement isa JuliaToplevel
+            statement.trailing_semicolon = true
+        end
+    end
+    if length(statements) == 1
+        return statements[1]
+    end
+    return JuliaToplevel(statements)
 end
 
 # replaces ProjecturedFormula.FormulaModule._formula_value_text(value) hash 15bd10cbc9bc3beb
