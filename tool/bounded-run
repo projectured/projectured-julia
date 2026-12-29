@@ -44,13 +44,19 @@ more than the whole machine can give holds no place. `status` shows the starts t
 wait, the oldest first. Their files are in $BOUNDED_RUN_ROOT/.waiting. A `grow` does
 not wait in this order.
 
+A light job has a cap of 1 GiB at most and no `--cores`, such as a job that only waits
+for another machine. A light start passes the starts that wait: it starts at once when
+the available memory holds its cap and the reserve. The light jobs have 2 GiB of caps of
+their own beside the total, so they take no room in the total that an older start waits
+for. When they use these 2 GiB, a light start waits in the order as each other one.
+
 The budget of a start, under a lock: the caps of the running jobs and the new
 cap are three quarters of the memory of the machine at most together, or
 BOUNDED_RUN_TOTAL (for example 48G), and the memory that is available now holds
-the new cap and a reserve of 6 GiB. The first 8 GiB of the caps of small jobs, with a
-cap of 4 GiB at most, do not count in this total, so a small job does not wait for
-the end of a large one. All caps together are never more than the memory of the
-machine. With `--cores N`, the job also gets N cores of
+the new cap and a reserve of 6 GiB. The first 2 GiB of the caps of light jobs do not count
+in this total. The first 8 GiB of the caps of all other small jobs, with a cap of 4 GiB
+at most, do not count in it either, so a small job does not wait for the end of a large
+one. All caps together are never more than the memory of the machine. With `--cores N`, the job also gets N cores of
 the pool that no running job holds, and its command runs on them only. The pool
 leaves the first quarter of the cores to the person at the machine, and it leaves
 out each core that the kernel keeps for measurements (isolated, nohz_full).
@@ -100,6 +106,8 @@ GIB = 1024 ** 3
 RESERVE = 6 * GIB    # memory that stays free when a job starts with its whole cap
 SMALL_CAP = 4 * GIB  # a job with this cap at most is small
 SMALL_EXTRA = 8 * GIB  # the caps of small jobs that do not count in the total
+LIGHT_CAP = 1 * GIB  # a job with this cap at most and no core is light
+LIGHT_EXTRA = 2 * GIB  # the caps of light jobs that do not count in the total
 TERM_GRACE = 20      # seconds from SIGTERM to SIGKILL of the command
 SAMPLE_WAIT = 5      # seconds for julia to print its stacks after SIGUSR1
 BACKSTOP = 120       # seconds after the bound when systemd ends the unit
@@ -447,15 +455,48 @@ def read_total():
     return parse_size(named) if named else read_machine_memory("MemTotal") * 3 // 4
 
 
-def count_caps(caps, extra):
-    """The bytes of the caps that count in the total: all but the first `extra` bytes of the small ones."""
-    small = sum(cap for cap in caps if cap <= SMALL_CAP)
-    return sum(caps) - min(small, extra)
+def is_light(memory, cores):
+    """Whether a job with the cap `memory` and this number of cores is light."""
+    return memory <= LIGHT_CAP and not cores
 
 
-def get_small_extra(total):
-    """The bytes of the caps of small jobs that do not count in `total`."""
-    return max(0, min(SMALL_EXTRA, read_machine_memory("MemTotal") - total))
+def list_running():
+    return [job for job in list_jobs() if job.get_state() in ("running", "starting")]
+
+
+def list_sizes(running):
+    """The cap and the number of cores of each running job."""
+    return [(job.meta["memory"], len(job.meta.get("cores") or [])) for job in running]
+
+
+def get_extras(total):
+    """The bytes of the caps of small jobs and of light jobs that do not count in `total`."""
+    rest = max(0, read_machine_memory("MemTotal") - total)
+    small = min(SMALL_EXTRA, rest)
+    return small, min(LIGHT_EXTRA, rest - small)
+
+
+def count_light_caps(sizes):
+    """The bytes of the caps of the light jobs. `sizes` has the cap and the number of cores of each job."""
+    return sum(memory for memory, cores in sizes if is_light(memory, cores))
+
+
+def count_caps(sizes, total):
+    """The bytes of the caps that count in `total`: all but the first ones of the light jobs, and
+    the first ones of the other small jobs. A light job above the bytes of the light ones is a small job."""
+    small_extra, light_extra = get_extras(total)
+    light = min(count_light_caps(sizes), light_extra)
+    small = sum(memory for memory, _ in sizes if memory <= SMALL_CAP) - light
+    return sum(memory for memory, _ in sizes) - light - min(small, small_extra)
+
+
+def is_passing(memory, cores):
+    """Under the lock, whether a start passes the older ones that wait: it is light, and the caps
+    of the light jobs that run leave room for it in the bytes that do not count in the total."""
+    if not is_light(memory, cores):
+        return False
+    _, light_extra = get_extras(read_total())
+    return count_light_caps(list_sizes(list_running())) + memory <= light_extra
 
 
 def check_room(memory, cores=0, grown=None):
@@ -463,15 +504,16 @@ def check_room(memory, cores=0, grown=None):
     that it gets. `grown` is the name of a running job that gets the cap `memory`."""
     available = read_machine_memory("MemAvailable")
     total = read_total()
-    extra = get_small_extra(total)
-    running = [job for job in list_jobs() if job.get_state() in ("running", "starting")]
+    small_extra, light_extra = get_extras(total)
+    running = list_running()
     caps = sum(job.meta["memory"] for job in running)
     used = sum(job.get_usage()["memory"] or 0 for job in running)
     # What the running jobs can still take, each up to its cap: the total bounds it.
     growth = sum(max(0, job.meta["memory"] - (job.get_usage()["memory"] or 0)) for job in running)
     old = sum(job.meta["memory"] for job in running if job.name == grown)
-    new_caps = [job.meta["memory"] for job in running if job.name != grown] + [memory]
-    is_room = count_caps(new_caps, extra) <= total and available - (memory - old) >= RESERVE
+    new_cores = cores or sum(len(job.meta.get("cores") or []) for job in running if job.name == grown)
+    new_sizes = list_sizes([job for job in running if job.name != grown]) + [(memory, new_cores)]
+    is_room = count_caps(new_sizes, total) <= total and available - (memory - old) >= RESERVE
     held = set()
     for job in running:
         held.update(job.meta.get("cores") or [])
@@ -480,8 +522,9 @@ def check_room(memory, cores=0, grown=None):
     is_room = is_room and len(chosen) == cores
     text = (f"available {format_size(available)}, {len(running)} running jobs with caps "
             f"{format_size(caps)} using {format_size(used)} (can grow {format_size(growth)}), "
-            f"new cap {format_size(memory)}, total of caps {format_size(total)} and {format_size(extra)} for jobs "
-            f"up to {format_size(SMALL_CAP)}, reserve {format_size(RESERVE)}")
+            f"new cap {format_size(memory)}, total of caps {format_size(total)} and {format_size(small_extra)} for jobs "
+            f"up to {format_size(SMALL_CAP)} and {format_size(light_extra)} for jobs up to {format_size(LIGHT_CAP)} "
+            f"with no core, reserve {format_size(RESERVE)}")
     if cores:
         text += f", cores {len(free)} free of {cores}"
     return is_room, text, chosen
@@ -490,7 +533,7 @@ def check_room(memory, cores=0, grown=None):
 def is_start_possible(memory, cores):
     """Whether the machine has room for a job of `memory` and `cores` when no other job runs."""
     total = read_total()
-    return (count_caps([memory], get_small_extra(total)) <= total and cores <= len(read_core_pool())
+    return (count_caps([(memory, cores)], total) <= total and cores <= len(read_core_pool())
             and memory + RESERVE <= read_machine_memory("MemTotal"))
 
 
@@ -771,8 +814,9 @@ def command_start(arguments):
                     if not arguments.replace:
                         refuse(f"{name} exists ({state}): pass --replace, or run `bounded-run clean {name}`")
                     shutil.rmtree(job.folder)
-                older = [start for start in list_waiting()
-                         if is_holding_place(start) and (start["asked"], start["id"]) < (asked, meta["id"])]
+                older = [] if is_passing(memory, arguments.cores) else [
+                    start for start in list_waiting()
+                    if is_holding_place(start) and (start["asked"], start["id"]) < (asked, meta["id"])]
                 if older:
                     text = (f"{len(older)} older start{'s wait' if len(older) > 1 else ' waits'}, "
                             f"the first is {describe_waiting(older[0])}")
@@ -1202,7 +1246,7 @@ def command_selftest(_arguments):
             shown = re.findall(rf"^{prefix}-(\w+): waiting for room .* cap 64.0M, (\d+) cores$", ask("status").stdout, re.M)
             expect(shown == [("endless", "1000"), ("first", "2"), ("second", "1"), ("third", "1")],
                    "status shows the starts that wait, the oldest first")
-            refused = ask(*get_words("now", 0, "--", "true"))
+            refused = ask(*get_words("now", 1, "--", "true"))
             expect(refused.returncode == 3 and f"3 older starts wait, the first is {prefix}-first" in refused.stderr,
                    "a start with no wait is refused with exit code 3 while others wait")
             time.sleep(LOOK_EVERY + 2)
@@ -1217,6 +1261,50 @@ def command_selftest(_arguments):
         finally:
             for process in waits.values():
                 process.kill()
+            ask("stop", "--all")
+
+    def check_light_starts():
+        """The rule for light jobs, with jobs that only sleep, a total of 5 GiB and a pool of two cores."""
+        folder = root / "light"
+        folder.mkdir()
+        budget = dict(environment, BOUNDED_RUN_ROOT=str(folder), BOUNDED_RUN_TOTAL="5G",
+                      BOUNDED_RUN_CORE_POOL=format_cores(sorted(read_core_pool())[:2]))
+        large = None
+
+        def ask(*words):
+            return subprocess.run([*me, *words], env=budget, capture_output=True, text=True, timeout=60)
+
+        def get_words(name, memory, *options):
+            return ["start", f"{prefix}-{name}", "--memory", memory, "--time", "120s", *options, "--", "sleep", "300"]
+
+        def ask_start(name, memory, *options):
+            return ask(*get_words(name, memory, *options)).returncode
+
+        try:
+            expect([ask_start(*words) for words in (("hold", "4500M"), ("small-a", "4G", "--cores", "1"), ("small-b", "4G"))]
+                   == [0, 0, 0], "a large job and two small ones fill the total and the 8 GiB of the small jobs")
+            large = subprocess.Popen([*me, *get_words("large", "4500M", "--wait-for-room", "90s")],
+                                     env=budget, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            end = time.time() + 20
+            while f"{prefix}-large: waiting" not in ask("status").stdout and time.time() < end:
+                time.sleep(0.2)
+            expect([ask_start(f"light-{number}", "1G") for number in range(2)] == [0, 0],
+                   "light jobs, up to 2 GiB together, start at once while an older start waits")
+            refused = ask(*get_words("light-more", "64M"))
+            expect(refused.returncode == 3 and "1 older start waits" in refused.stderr,
+                   "a light start above these 2 GiB waits in the order")
+            expect(ask("grow", f"{prefix}-light-0", "1100M").returncode == 3,
+                   "a light job that grows above 1 GiB needs room in the total")
+            ask("stop", f"{prefix}-light-0")
+            expect(ask_start("with-core", "64M", "--cores", "1") == 3 and ask_start("above-cap", "1025M") == 3,
+                   "a start with a core and one with a cap above 1 GiB do not pass an older start")
+            expect(ask_start("light-2", "1G") == 0 and large.poll() is None, "a light job starts at once again when another one ends")
+            ask("stop", f"{prefix}-hold")
+            expect(large.wait(30) == 0 and all(f"{prefix}-light-{number}: running" in ask("status").stdout for number in (1, 2)),
+                   "the large job gets its room in the total beside 2 GiB of light jobs")
+        finally:
+            if large is not None:
+                large.kill()
             ask("stop", "--all")
 
     has_julia = shutil.which("julia") is not None
@@ -1340,6 +1428,7 @@ def command_selftest(_arguments):
         run("watch", f"{prefix}-after", "--every", "1", "--timeout", "30s")
         check_small_jobs()
         check_order()
+        check_light_starts()
         folders = sorted(root.glob(f"{prefix}-*"))
         for words in (["clean"], ["clean", "--older", "0s"], ["clean", f"{prefix}-code", "--all"]):
             refused = run(*words)
