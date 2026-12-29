@@ -859,7 +859,7 @@ The seventh folder has the same numbers within 10 %, and its save of 104 kB ende
 
 **The cause of the slow save is in the editor, so Julia has it too.** The watch of the folder reports the own save of the editor as a change. `receive_file_change!` then raises `read_count`, and the text of the file is not final until a background read ends. The layout of the page depends on this text, so it makes its picture again two times: once for "not final" and once for "final". Each time takes 515 MB for a file of 26 kB. After it, the editor sees the same hash and changes nothing.
 
-**A repair of one line works, tested only in memory.** `receive_file_change!` in [DocumentFile.jl](../../source/platform/fileformat/DocumentFile.jl) returns `false` for a file that is not stale, before it raises the count. A change by another program still shows, also beside an unsaved edit. The change of the source waits for the word of the owner. One save, the second of three, on a computer with other work:
+**A repair of one line works.** `receive_file_change!` in [DocumentFile.jl](../../source/platform/fileformat/DocumentFile.jl) returns `false` for a file that is not stale, before it raises the count. A change by another program still shows, also beside an unsaved edit. The owner approved the change of the source on 2026-12-29. It is the branch `own-save-is-no-change` (5005eb1a7), and this branch has it. The land waits for the suite of the platform on GitHub and for the word of the owner. One save, the second of three, on a computer with other work:
 
 | File | Program | Today | With the repair |
 |---|---|---|---|
