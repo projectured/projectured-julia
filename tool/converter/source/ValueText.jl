@@ -554,7 +554,11 @@ list gets the type of its values when the program runs.
 """
 function write_list!(c::Conversion, items)
     key = find_function_pair_key(c, items)
-    key === nothing || return write_value!(c, Expr(:ref, Expr(:curly, GlobalRef(Core, :Pair), GlobalRef(Core, nameof(key)), GlobalRef(Core, :Function)), items...))
+    if key !== nothing
+        # Giulia converts no pair with a closure (fault 299). So each pair gets the type of the list.
+        type = Expr(:curly, GlobalRef(Core, :Pair), GlobalRef(Core, nameof(key)), GlobalRef(Core, :Function))
+        return write_value!(c, Expr(:ref, type, [Expr(:call, type, item.args[2:3]...) for item in items]...))
+    end
     type = something(find_literal_type(c, items), find_function_row_type(c, items), Some(nothing))
     type === nothing || return string(write_type_value!(c, type), "[", join(write_elements!(c, items), ", "), "]")
     has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))

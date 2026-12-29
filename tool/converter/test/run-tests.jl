@@ -249,7 +249,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test collect(keys(get_sample(:make_random_mark).reasons)) == [Reason(:library_function, "rand of a type")]
         # A local function keeps its keywords, and `items...` becomes one tuple.
         marks = get_sample(:write_marks).text
-        @test all(text -> occursin(text, marks), ("function repeat_mark(mark, times = 2; size = (size + 1), ending = \"!\", start)\n", "add_two(size, count; by = 3), join_all(1, (texts...,); between = \" \"), join_all(2, ())", "write_all(1; left = \"-\", right = size)]\n"))
+        @test all(text -> occursin(text, marks), ("temporary_1 = (() -> (size + 1))\n    function repeat_mark(mark, times = 2; size = temporary_1(), ending = \"!\", start)\n", "add_two(size, count; by = 3), join_all(1, (texts...,); between = \" \"), join_all(2, ())", "write_all(1; left = \"-\", right = size)]\n"))
         # Two lists give a dictionary whose types only the run knows, and a rule over written names gives one keyword for each.
         @test occursin("make_filled_dictionary(filled_keys, filled_values)", get_sample(:list_open_sizes).text) && occursin("write_sides(; left = temporary_1, right = temporary_2, middle = 4)", get_sample(:write_wide_sides).text)
         @test occursin("(parse_in_base(Int, text, 16), tryparse_in_base(UInt8, text, 16), count_characters(text, 2, 3), isidentifier(text))", get_sample(:read_shade).text) && occursin("return parse_in_open_base(type, digits, 16)\n", get_sample(:read_sized_shade).text)
@@ -293,6 +293,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The names of a call of a type of the run go into a dictionary, a type loses only its braces, and the folder of the file is a text.
         @test occursin("take_made_value(make_from_names(type, Any[title], list_named_values((; width = 30, make_named_values(names)...))))", get_sample(:make_wide_paper).text)
         @test all(text -> occursin(text, get_sample(:describe_types_above).text), ("    body = type\n", "if !is_no_union(body)", "nameof(get_type_without_braces(body))", "while (is_no_union(above) && "))
+        # Giulia converts no pair with a closure.
+        @test LIBRARY === SMALL_LIBRARY || occursin("Pair{String,Function}[Pair{String,Function}(\"near\", ", get_sample(:list_named_results).text)
         @test occursin(string("basename(", repr(joinpath(@__DIR__, "sample")), ")"), get_sample(:get_sample_folder).text) && occursin("name in (:price, :seat)", get_sample(:has_ticket_field).text)
         @test occursin("StepTable(Tuple{String,Function}[(\"near\", ", get_sample(:STEP_TABLE).text) && occursin("ntuple(function (place::Int)", get_sample(:take_three_bytes).text)
         @test occursin("push!(answers, apply_to_all(Returns(found), [1]))", get_sample(:list_fixed_answers).text) && occursin("apply_to_all(Returns(nothing), [1])", get_sample(:list_fixed_answers).text)
@@ -2214,7 +2216,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (77, 77, 540, 540)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (81, 81, 584, 584)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)
