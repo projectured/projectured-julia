@@ -256,6 +256,22 @@ function compute_check_number(bytes::Vector{UInt8})
     return total
 end
 
+"Whether each pixel has the colour of the first one. A pixel has four bytes."
+function is_single_color(bytes::Vector{UInt8})
+    for place in 5:length(bytes)
+        bytes[place] == bytes[place - 4] || return false
+    end
+    return true
+end
+
+"The number of the picture of the window. A picture with only one colour shows nothing of the document, so it has a text in place of the number."
+function describe_picture(editor::Editor)
+    bytes = read_window_pixels(editor)
+    return is_single_color(bytes) ? EMPTY_PICTURE : string(compute_check_number(bytes))
+end
+
+const EMPTY_PICTURE = "only one colour"
+
 "A number that differs when one letter or the order of the letters differs."
 function compute_text_number(texts::Vector{String})
     total = 7
@@ -314,13 +330,13 @@ function run_json_window(lines::Vector{String})
 end
 
 function describe_state(editor::Editor, line::String, has_picture::Bool)
-    picture = has_picture ? string(compute_check_number(read_window_pixels(editor))) : "-"
+    picture = has_picture ? describe_picture(editor) : "-"
     return string(line, " | ", describe_document(find_json_document(editor)), " | ", picture)
 end
 
 "The document, the caret or the selection, and the number of the picture."
 describe_window(editor::Editor) = (document = find_json_document(editor);
-    string(describe_document(document), " | ", describe_caret(document), " | ", compute_check_number(read_window_pixels(editor))))
+    string(describe_document(document), " | ", describe_caret(document), " | ", describe_picture(editor)))
 
 # ── one event in each window ──
 

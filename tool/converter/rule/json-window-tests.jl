@@ -90,10 +90,14 @@ function join_event_lines(runs, count::Int)
     return lines
 end
 
-"Whether both languages give the same lines. It prints the first lines that differ, each with its number, so that a red run shows its cause."
+"""
+Whether both languages give the same lines, and no line has a picture with only one colour, which shows nothing. It prints the first lines that break this,
+each with its number, so that a red run shows its cause.
+"""
 function has_same_lines(expected::Vector{String}, lines::Vector{String})
-    places = findall(place -> get(expected, place, nothing) != get(lines, place, nothing), 1:max(length(expected), length(lines)))
-    isempty(places) || println(length(places), " lines differ, of ", length(expected), " in Julia and ", length(lines), " in Giulia")
+    is_wrong(place) = (line = get(expected, place, ""); line != get(lines, place, "") || endswith(line, JsonWindow.EMPTY_PICTURE))
+    places = findall(is_wrong, 1:max(length(expected), length(lines)))
+    isempty(places) || println(length(places), " lines differ or show nothing, of ", length(expected), " in Julia and ", length(lines), " in Giulia")
     foreach(place -> println("line ", place, "\nJulia:  ", get(expected, place, "no line"), "\nGiulia: ", get(lines, place, "no line")), first(places, 10))
     return isempty(places)
 end
