@@ -32,6 +32,7 @@ const WINDOW_CASES = [
     "files of the settings" => 954067420,
     "documents of a new tab" => 701663989,
     "formula" => 267,
+    "text of a formula" => 357817826,
     "run code" => 404376441,
     # Each menu, each tool and each edit.
     "menu Gestures" => 153411288,
