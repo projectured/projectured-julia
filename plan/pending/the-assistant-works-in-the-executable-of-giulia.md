@@ -39,7 +39,7 @@ In Julia, an empty command starts an agent inside the process of the editor, the
 | the ACP adapter, `source/adapter/acp` | 1,800 | 1 | Giulia takes 121 of 124 methods |
 | the agent inside the editor: the package ClaudeCodeACP | 3,800 | none | stays out |
 | network connections at 127.0.0.1 | | 2 | part 4 of step 4 of [the plan for tasks, files and processes](https://github.com/projectured/giulia/blob/main/plan/pending/a-program-has-tasks-files-and-processes.md), in work since 2026-12-29 |
-| an HTTP server and MCP: the packages HTTP and ModelContextProtocol | 8,700 and 4,500 | 2 | not measured |
+| an HTTP server and MCP: the packages HTTP and ModelContextProtocol | 8,700 and 4,500 | 2 | not measured; the converter takes them, as section 4 says |
 | the MCP adapter, `source/adapter/mcp` | 600 | 2 | 5 of its 24 methods could run in the same older count |
 | the names and the docstrings of the modules, types and functions | | 2 and 3 | done: a table of 3.4 MB in the program, `ToolNames.jl` of the converter |
 | code that comes while the program runs | | 4 | [a program runs new code in its own process](https://github.com/projectured/giulia/blob/main/plan/pending/a-program-runs-new-code-in-its-own-process.md), step 1 in work |
@@ -135,21 +135,63 @@ The owner chose this way on 2026-12-29. The tests of the adapter called 123 meth
 | 5 | A struct whose fields stay without a value, with `BigInt` and `BigFloat` | `NumberResult` | a part of the rule for the numbers |
 | 6 | Four lists and tables that never change, and one question for the version of Parsers | `JSONTypes.names`, `NEEDESCAPE`, `ESCAPECHARS`, `ESCAPELENS`, `SCANFLOATTAIL` | the rules say that they never change; the rule for the numbers replaces the question |
 
-**What the converter does itself, and what a person writes.** About 40 definitions get their text by hand, in the rules for the two packages. The two packages have 498 methods. When a new version of a package changes one of these definitions, the converter reports it.
+**The state of the work.** Each part is on a branch, and nothing is on `main`.
+
+- [x] **The functions of the library of Giulia:** `keytype`, `valtype`, `ndims`, `isone`, `prod`, `oftype`, `unsigned`, and `sizeof` of a type and of a list of numbers. A test compares each one with stock Julia.
+- [x] **The general rules of the converter.** Any program can use them:
+  - A definition that depends on the version of Julia: the converter takes the form that Julia uses.
+  - `@goto` to a last call that always throws: the call stands at the place of the jump.
+  - A local variable with a written type, such as `size::Int = 3`.
+  - A replacement names the types, the constants and the functions of the program as Julia does.
+  - A value of an `@enum` has the text of its name. Before, the text was `State(1)`, also in the editor. The messages of JSON showed this fault.
+- [x] **The rules for the packages** are in the folder `tool/converter/library/`, with one file for each package. A person wrote 50 definitions: 41 for JSON, 8 for StructUtils and 1 for AgentClientProtocol.
+- [x] **The check of the methods.** Giulia takes all methods of JSON and StructUtils that the tests of the adapter called, without the two for dates and the one for a macro. Of AgentClientProtocol, four methods are open: `convert_from_json` for a union and for a type, `_convert_member_to_json`, and `_is_request_served`. They are part of the build of the chat.
+- [x] **The function `wait_for_answer`** needs one rule for this one method. It has the same result as in Julia.
+- [x] **`resize!` to a larger length.** The writer makes its buffer longer with it when a text is longer than the first buffer. This gap was in neither table, so the work stopped there. **The owner approved it on 2026-12-29:** a list of numbers becomes longer, and each new place has the value 0. Julia gives any bits there.
+
+**The tests of the package JSON in Giulia.** The five test files become 343 small tests. 166 of them pass in both languages, and 177 do not. No failed test uses a feature that the program needs. A name such as `parse` 291 is line 291 of the test file `parse.jl` of the package.
+
+| Tests | Cause | Names of the tests |
+|---|---|---|
+| 60 | a struct or a named tuple as a value of JSON | `parse`: 291, 765, 801, 803, 848, 849, 864, 922, 924, 925, 926, 928, 929, 930, 931, 932, 933, 934, 935, 950; `escaped_keys`: 55, 117, 124, 167; `json`: 261, 310, 311, 312, 313, 369, 370, 371, 373, 374, 375, 378, 379, 381, 382, 385, 386, 388, 389, 404, 405, 406, 407, 408, 409, 412, 420, 421, 422, 423, 426, 434, 435, 436, 744, 750 |
+| 39 | the type `Object` of the package | `object`: 6, 23, 49, 68, 80, 90, 102, 113, 135, 149, 152, 155, 164, 252, 297, 364, 377, 388, 397, 406, 412; `parse`: 277, 286, 294, 297, 496, 509, 520, 940, 945, 954; `escaped_keys`: 98, 103; `json`: 545, 651, 441, 699, 733, 735 |
+| 25 | a number of another type: `BigInt`, `BigFloat`, `Int128`, `UInt128`, `Float16`, `Rational` | `lazy`: 148; `parse`: 541, 542, 568, 581, 584, 586, 590, 600, 601, 602, 603, 606, 607, 610, 611, 614, 615, 771, 792, 312, 469, 869; `json`: 48, 308 |
+| 15 | a value of the type `LazyValue` as an argument of `parse`, and its functions | `lazy`: 38, 86, 180, 71; `parse`: 260, 262, 264, 266, 267, 270, 271, 273, 274, 292, 487 |
+| 10 | a list with more than one dimension | `parse`: 787, 788, 790, 807, 812, 817, 822, 827, 831, 840 |
+| 10 | a dictionary with other types than `Dict{String,Any}` | `parse`: 855, 857, 858, 859, 860, 861, 862, 490; `escaped_keys`: 99, 100 |
+| 8 | a date or a version | `lazy`: 42, 55; `parse`: 775, 779, 780, 781, 782; `json`: 283 |
+| 2 | fails in Julia too, because the tests stand in a module of their own | `json`: 126, 267 |
+| 2 | another `float_style` | `json`: 315, 316 |
+| 2 | the function `parse!`, which fills a value that exists | `parse`: 643, 796 |
+| 2 | the error of a macro as a value, `LoadError` | `json`: 392, 393 |
+| 1 | the value `missing` | `parse`: 785 |
+| 1 | the test itself writes a file with `mktemp`, and the converter does not read this form | `lazy`: 27 |
+
+**A test with many texts.** The editor reads and writes JSON only as `Dict{String,Any}`, lists, texts, numbers, `true`, `false` and `nothing`. So one more test takes each text of the five test files in this form. It reads the text, writes the value, and compares both results with stock Julia. All results are equal. The test leaves out three kinds of texts, where the two readers differ and the program does not depend on it: a number that Julia rounds as a `BigFloat`, a list so deep that Julia has no room for it, and a decimal number with an `f` after it, such as `1.5f3`.
+
+**What the converter does itself, and what a person writes.** 49 definitions get their text by hand, in the rules for the two packages. The two packages have 498 methods. When a new version of a package changes one of these definitions, the converter reports it.
 
 **Rejected:**
 
 - **A rule that replaces the three calls of AgentClientProtocol** with a small reader and writer. It is less work before the chat runs, but no other package gets anything from it.
 - **A small package of our own** for the text of JSON, which the JSON domain, the adapters and AgentClientProtocol use. It takes JSON out of the dependencies of several packages in Julia. But it is one more public package, and each program that uses JSON needs a change.
 
-### HTTP
+### HTTP goes through the converter
 
-**This decision comes after a measure.** The tool server needs a small part of HTTP: one address, a request with JSON, an answer with JSON, and the check of the secret. There are two ways:
+**The converter takes the packages HTTP and ModelContextProtocol.** The owner decided this on 2026-12-29: "No, let's keep http and push the converter until it's sufficient", and "We can of course implement missing features in Giulia too". The agent then gets the same tools by the same way as in Julia, and other parts of the editor can use HTTP later, such as the web window.
 
-- **A. The converter takes HTTP and ModelContextProtocol.** Other parts of the editor can use them later, such as the web window. But HTTP also brings packages for encryption and compression, which call C libraries.
-- **B. A small server in the rules of the converter,** which takes the place of [McpServer.jl](../../source/adapter/mcp/McpServer.jl). It is less code, but it helps only the tools.
+The work starts after a person has the folder with the chat, because the chat needs no HTTP. It follows the way of JSON:
 
-Step 2 counts for A how much Giulia takes. Then the owner decides. The assistant recommends B if the server of A needs a C library, and A if not.
+1. **A measure comes first.** The search starts at the calls of [McpServer.jl](../../source/adapter/mcp/McpServer.jl), with a server at 127.0.0.1. The plan gets the count of the reached methods, the count that Giulia takes, and the causes of the others in groups. Encryption, compression and the second version of HTTP count only when the search reaches them.
+2. **The measure sorts each cause into three groups:** a general rule of the converter, a feature or a library function that Giulia gets, and an edge that needs code by hand. For each feature, the plan says how Julia does it, and how many methods it opens in HTTP and in the other packages with a count: JSON, StructUtils, and DataFrames.jl with the packages below it. So the owner sees which features help the most packages.
+3. **The owner gets this list with a fixed limit** before the work starts, as for JSON.
+4. **The first two groups come first.** Code by hand is for a gap that they can not close.
+5. **A C library or a change of the language is a question of its own** to the owner. A change of the language comes with an example.
+
+**Rejected:**
+
+- **A small server in the rules of the converter,** in the place of `McpServer.jl`. It is less code, but it helps only the tools.
+- **A small helper program** that speaks MCP with the agent on its standard input and output, and with the window through a local socket. It needs no HTTP, but the executable then has another way to the tools than Julia.
 
 ## 5. The steps
 
@@ -161,7 +203,7 @@ The number of steps is fixed. Each step ends with its tests green, the documents
   2. In a window without a screen, a small agent of the test suite in a process of its own gets a message, streams an answer, asks for permission, and is stopped. The close of the window ends its process.
   3. A key press during an answer that streams needs at most twice the time of Julia. The plan has the size of the program, its start and its memory before and after.
   4. A person used the folder with their own agent.
-- [ ] **Step 2: the tool server.** The decision about HTTP comes first. Then the agent gets `search_api`, `search_guides` and `read_resource`. The folder gets the guides, which are 0.5 MB; the complete `documentation` has 3.7 MB.
+- [ ] **Step 2: the tool server.** It starts with the measure of the packages HTTP and ModelContextProtocol, and with the list for the owner, as section 4 says. Then the converter takes what the server reaches, and the agent gets `search_api`, `search_guides` and `read_resource`. The folder gets the guides, which are 0.5 MB; the complete `documentation` has 3.7 MB.
   The tool `execute_julia_code` is not in the list yet, so the agent does not try it. *Done when* a client in a test lists the tools and calls each one, a request without the secret gets the status 401, and the MCP test sets that need no code pass. *Needs* step 1 and the network connections.
 - [ ] **Step 3: the help texts.** The texts are in the program already. `read_function_documentation` joins the tools, and `search_api` also finds a function by the words of its docstring. The Help tab has a second table with the docstrings of the types, `HelpTable.jl` of the converter.
   This step makes one table of both. *Done when* 100 searches give the same hits in the same order as in Julia, the Help tab shows the same texts as before, and the plan has the time of the first search and its memory. *Needs* step 2.
@@ -179,7 +221,7 @@ Step 1 brings the first value for a person: they chat with their agent in the wi
 ## 6. Not in this plan
 
 - **The agent inside the process of the editor.** The separate process gives the same chat.
-- **Models without an agent:** Ollama needs the client side of HTTP, and the interfaces of Anthropic and OpenRouter need encryption. They come later, and way A of section 4 helps them.
+- **Models without an agent:** Ollama needs the client side of HTTP, and the interfaces of Anthropic and OpenRouter need encryption. They come later, and the work on HTTP in step 2 helps them.
 - **The search by meaning,** because it needs a model of Ollama. `search_api` uses the search by words.
 - **The language server.** It also starts a separate program, so it can use the work of step 1 later.
 
