@@ -90,6 +90,14 @@ function join_event_lines(runs, count::Int)
     return lines
 end
 
+"Whether both languages give the same lines. It prints the first lines that differ, each with its number, so that a red run shows its cause."
+function has_same_lines(expected::Vector{String}, lines::Vector{String})
+    places = findall(place -> get(expected, place, nothing) != get(lines, place, nothing), 1:max(length(expected), length(lines)))
+    isempty(places) || println(length(places), " lines differ, of ", length(expected), " in Julia and ", length(lines), " in Giulia")
+    foreach(place -> println("line ", place, "\nJulia:  ", get(expected, place, "no line"), "\nGiulia: ", get(lines, place, "no line")), first(places, 10))
+    return isempty(places)
+end
+
 function run_event(place::Int)
     texts = String[]
     JsonWindow.run_json_events(text -> push!(texts, text), place, length(JsonWindow.list_events()))
@@ -170,7 +178,7 @@ Logging.disable_logging(Logging.Info)
             expected = String[]
             records, _ = Test.collect_test_logs(() -> JsonWindow.run_json_sessions(text -> push!(expected, text)); min_level = Logging.Error)
             log = tempname()
-            @test readlines(pipeline(make_editor_command(folder, `session`); stderr = log)) == expected
+            @test has_same_lines(expected, readlines(pipeline(make_editor_command(folder, `session`); stderr = log)))
             messages = [chopprefix(line, "┌ Error: ") for line in eachline(log) if startswith(line, "┌ Error: ")]
             # An equal fault has one message. The body of the third one only stops in Giulia. A line of the log that has no text is an error too.
             @test length(messages) == length(records) == 3 && messages[1:2] == [record.message for record in records[1:2]]
@@ -179,7 +187,7 @@ Logging.disable_logging(Logging.Info)
         if haskey(ENV, "GITHUB_ACTIONS") || HAS_X11_SERVER
             @testset "a window of X11: $name" for (name, renderer, resources) in [("in memory", "software", ""), ("with the graphics driver", "", ""), ("a scale of 2", "software", "Xft.dpi: 192")]
                 expected, lines = run_x11_sessions(folder, renderer, resources)
-                @test !isempty(expected) && lines == expected
+                @test !isempty(expected) && has_same_lines(expected, lines)
             end
         else
             @test_skip "this system has no X server without a screen, so no window of X11 opens"
@@ -198,9 +206,7 @@ Logging.disable_logging(Logging.Info)
         end
         @testset "$INPUT_COUNT inputs" begin
             expected = JsonWindow.run_json_windows(INPUT_COUNT)
-            lines = readlines(make_editor_command(folder, `$INPUT_COUNT`))
-            foreach(place -> println("Julia:  ", expected[place], "\nGiulia: ", lines[place]), first(findall(lines .!= expected), 5))
-            @test lines == expected
+            @test has_same_lines(expected, readlines(make_editor_command(folder, `$INPUT_COUNT`)))
         end
     end
 end
