@@ -1576,7 +1576,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test length(find_texts(:fill_missing)) == 1
         # A method that calls its type parameter gets one method for each struct below the limit, and none for the abstract type and for the struct with a method of its own.
         @test all(name -> count(==("function read_as(::Type{$name}, value::AbstractDict)"), find_heads(:read_as)) == 1, ("Greeting", "Farewell", "Silence"))
-        @test any(contains("return Greeting(Dict{Any}(value))"), find_texts(:read_as)) && any(startswith("function read_as(type::Type{T}, value::AbstractDict) where {T<:Message}"), find_heads(:read_as))
+        @test any(contains(r"return Greeting\(Dict\{(String,)?Any\}\(value\)\)"), find_texts(:read_as)) && any(startswith("function read_as(type::Type{T}, value::AbstractDict) where {T<:Message}"), find_heads(:read_as))
         @test !any(startswith("function read_as(::Type{Message}"), find_heads(:read_as))
     end
 
@@ -2386,7 +2386,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "JumpRules.jl"))
                 run = Base.invokelatest(run_part, rules, "jumps", abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.tests) == 2 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
             end
         end
 
