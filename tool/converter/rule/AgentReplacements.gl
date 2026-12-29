@@ -1,11 +1,11 @@
 # The replacements for the adapter to an agent, which speaks the Agent Client Protocol. The program has no agent inside, so an empty command starts the program `claude-code-acp`.
 
 # replaces AgentClientProtocol._is_request_served(handler, ::Type{T}) hash b62b5b44937b668a
-# Julia asks for the methods of `answer_request`. The program has one handler, and the list has the types that its methods take.
+# Julia asks for the methods of `answer_request`. The program has one handler, and the list has the types that its methods take. A method for an abstract type takes each type below it.
 function _is_request_served(handler, ::Type{T})::Bool where {T}
     type::Any = T
     for served in TYPE_NAMES(list_served_requests, ProjecturedACP.AcpModule.AcpClientHandler)
-        if type === served
+        if type <: served
             return true
         end
     end
