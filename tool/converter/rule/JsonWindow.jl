@@ -145,6 +145,10 @@ function push_key(window::UInt32, is_down::Bool, code::Int, modifiers::Int)
     return push_event(SDL_KeyboardEvent(UInt32(type), 0, window, is_down, 0, 0, 0, SDL_Keysym(SDL_SCANCODE_UNKNOWN, Int32(code), UInt16(modifiers), 0)))
 end
 
+"An event of the window itself. `change` is the number of SDL for it, and the two numbers after it belong to that kind of event."
+push_window_event(window::UInt32, change::UInt8, first::Int, second::Int) =
+    push_event(SDL_WindowEvent(UInt32(SDL_WINDOWEVENT), 0, window, change, 0, 0, 0, first, second))
+
 push_end() = push_event(SDL_QuitEvent(UInt32(SDL_QUIT), 0))
 
 "SDL gives a letter as its bytes in UTF-8, at most four, and a zero after them. A byte is a `Cchar` there, which has a sign."
@@ -186,11 +190,13 @@ function push_input_line(editor::Editor, line::String)
     elseif kind == "turn"
         push_wheel(window.sdl_id, numbers[1])
     elseif kind == "size"
+        # A window system tells the program the new size of a window. The driver `dummy` does not, and the editor paints nothing without this event.
         SDL_SetWindowSize(window.win, numbers[1], numbers[2])
+        push_window_event(window.sdl_id, UInt8(SDL_WINDOWEVENT_RESIZED), numbers[1], numbers[2])
     elseif kind == "place"
         SDL_SetWindowPosition(window.win, numbers[1], numbers[2])
     elseif kind == "window"
-        push_event(SDL_WindowEvent(UInt32(SDL_WINDOWEVENT), 0, window.sdl_id, numbers[1], 0, 0, 0, numbers[2], numbers[3]))
+        push_window_event(window.sdl_id, UInt8(numbers[1]), numbers[2], numbers[3])
     elseif kind == "move"
         push_move(window.sdl_id, numbers[1], numbers[2], numbers[3])
     elseif kind == "press" || kind == "release"
