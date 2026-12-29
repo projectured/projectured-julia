@@ -2262,7 +2262,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (81, 81, 585, 585)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (81, 81, 586, 586)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)
@@ -2284,7 +2284,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "JumpRules.jl"))
                 run = Base.invokelatest(run_part, rules, "jumps", abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.tests) == 2 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
             end
         end
 
