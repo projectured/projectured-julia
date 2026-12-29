@@ -122,8 +122,8 @@ function make_x11_command(command::Cmd, renderer::String, resources::String)
 end
 
 """
-Run the sessions in Julia and in the editor of `folder`, each in an X server of its own, and give the lines of both. The lines of the faults are not in
-them, because Julia writes them into its log.
+Run the sessions in Julia and in the editor of `folder`, each in an X server of its own, and give the lines of both. The messages of the faults are not
+in them, because both languages write them into the log.
 """
 function run_x11_sessions(folder::String, renderer::String, resources::String)
     runs = map([make_julia_command(`session`), `$(joinpath(folder, "bin", "json-editor")) session`]) do command
@@ -132,7 +132,7 @@ function run_x11_sessions(folder::String, renderer::String, resources::String)
     end
     return map(runs) do (output, process)
         success(process) || error("the sessions stop after the lines ", readlines(output))
-        filter(!startswith("[fault]"), readlines(output))
+        readlines(output)
     end
 end
 
@@ -158,8 +158,8 @@ Logging.disable_logging(Logging.Info)
             foreach(row -> println(row.name, ": Julia ", row.julia, ", Giulia ", row.giulia, " ", first(row.fault, 2000)), rows)
             @test length(rows) == 7 && all(row -> row.julia == "passed" && row.giulia == "passed", rows)
         end
-        # The method of a new text needs a replacement, because a key can perhaps reach it. No key is known that reaches one of these three.
-        @test find_window_ends(joinpath(parent, "json-editor", "bin", "json-editor")) == ["a method of a struct{T}", "a method of a struct{V}", "the type T"]
+        # The method of a new text needs a replacement, because a key can perhaps reach it. No key is known that reaches this one.
+        @test find_window_ends(joinpath(parent, "json-editor", "bin", "json-editor")) == ["the type T"]
         run(`tar --extract --file $(write_editor_archive(joinpath(parent, "json-editor"))) --directory $place`)
         if haskey(ENV, "GITHUB_ACTIONS")
             @test HAS_BARE_SYSTEM   # The daily run must not leave this out in silence.
@@ -169,12 +169,12 @@ Logging.disable_logging(Logging.Info)
         @testset "the loop of the editor" begin
             expected = String[]
             records, _ = Test.collect_test_logs(() -> JsonWindow.run_json_sessions(text -> push!(expected, text)); min_level = Logging.Error)
-            lines = readlines(make_editor_command(folder, `session`))
-            messages = filter(startswith("[fault]"), lines)
-            @test filter(!startswith("[fault]"), lines) == expected
-            # An equal fault has one message. The body of the third one only stops in Giulia.
+            log = tempname()
+            @test readlines(pipeline(make_editor_command(folder, `session`); stderr = log)) == expected
+            messages = [chopprefix(line, "┌ Error: ") for line in eachline(log) if startswith(line, "┌ Error: ")]
+            # An equal fault has one message. The body of the third one only stops in Giulia. A line of the log that has no text is an error too.
             @test length(messages) == length(records) == 3 && messages[1:2] == [record.message for record in records[1:2]]
-            @test startswith(last(messages), "[fault] evaluate in SessionStopOperation: the program has no text for ")
+            @test startswith(messages[end], "[fault] evaluate in SessionStopOperation: the program has no text for ")
         end
         if haskey(ENV, "GITHUB_ACTIONS") || HAS_X11_SERVER
             @testset "a window of X11: $name" for (name, renderer, resources) in [("in memory", "software", ""), ("with the graphics driver", "", ""), ("a scale of 2", "software", "Xft.dpi: 192")]

@@ -173,7 +173,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `Union{}` as a value, and `f(::Type{Union{}})` | `Never`, a struct of the support functions. No other type is below it, as in Julia. One difference: `Union{} <: T` is true in Julia, and `Never <: T` is false. |
 | `ENV` | The constant `ENV` of the library of Giulia. For a library without it, `EnvDict()`, a struct of [SystemFunctions.gl](../../tool/converter/support/SystemFunctions.gl). |
 | `r"^(\w+)$"i`, a regular expression | `Regex("^(\\w+)\$", "i")`. |
-| `Iterators.drop(items, 1)`, `Libc.strftime(format, time)`, `Base.escape_raw_string(io, text)` and other functions with the name of their module | `drop(items, 1)`, `strftime(format, time)` and `escape_raw_string(io, text)` of the library of Giulia, which has no modules. The table `INNER_FUNCTIONS` in [ListCallText.jl](../../tool/converter/source/ListCallText.jl) has them. |
+| `Iterators.drop(items, 1)`, `Libc.strftime(format, time)`, `Base.escape_raw_string(io, text)`, `Base.show_default(io, value)` and other functions with the name of their module | `drop(items, 1)`, `strftime(format, time)` and `escape_raw_string(io, text)` of the library of Giulia, which has no modules. The table `INNER_FUNCTIONS` in [ListCallText.jl](../../tool/converter/source/ListCallText.jl) has them. |
 | `[items..., item]`, where `items` is a list of the program such as `ImmutableList` | `[collect(items)..., item]`, only after Giulia refused the method. |
 | `count_values(items..., item)`, a call with the parts of such a list | `count_values(get_list_parts(items)..., item)`, only after Giulia refused the method. A tuple and an own list of Giulia stay as they are. |
 | `[a; b; c]` | `join_parts(Any[a, b, c])`, a support function. The list has the type of the first part, and a part of another type ends the run with an error. |
@@ -786,8 +786,9 @@ library of C, in version 2.34 or newer. [JsonEditorFolder.jl](../../tool/convert
   It does not ask `xrandr` for the monitors, because a program of Giulia can not start another program.
 - A key or a click can reach a method that Giulia does not accept, or that is not in the list of the part. The editor then writes a message with the
   name of the method and goes on, but the key does nothing.
-- After a fault, the editor writes its message to the output, such as `[fault] read in editor: a fault in a reader`, and goes on. The log of Julia has
-  the same message. For a call without a method and for a field that does not exist, Giulia writes only the first line of the message.
+- The editor writes its log to the error output, as in Julia: a line for each operation, and the message of a fault, such as
+  `[fault] read in editor: a fault in a reader`. After a fault it goes on. For a call without a method and for a field that does not exist, Giulia writes only
+  the first line of the message.
 
 ### Compare the cells on random graphs
 
