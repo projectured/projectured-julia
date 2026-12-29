@@ -665,6 +665,7 @@ function test_forms()
         @test SampleProgram.finish_work(SampleProgram.LateWork(@async 5))
         counted = SampleProgram.CountedWork(Int[])
         @test SampleProgram.finish_any_work(counted) && counted.waits == [1] && SampleProgram.finish_any_work(@async 5)
+        @test SampleProgram.rest_for(0.001) === 0.001 && SampleProgram.rest_for(0) === 0
         @test SampleProgram.count_given_parts(SampleProgram.LateWork(nothing)) == 0 && SampleProgram.count_given_parts(SampleProgram.Team([1, 2])) == 1
         @test SampleProgram.list_content_fields(SampleProgram.LateWork) == [:task] && SampleProgram.get_field_kind(SampleProgram.WorkState, :count) === Int
         @test SampleProgram.get_field_kind(nothing, :count) === Any && SampleProgram.has_content_field(SampleProgram.WorkState, :count) && !SampleProgram.has_content_field(SampleProgram.WorkState, :size)
@@ -863,6 +864,12 @@ function test_forms()
         @test SampleProgram.find_first_present(item -> item > 1 ? item : nothing, [1, 2, 3]) == 2 && SampleProgram.find_first_present(item -> nothing, [1]) == "none"
         @test SampleProgram.take_outer_values((1, "a", :b)) === (1, :b) && SampleProgram.take_outer_values([4, 5, 6]) == [4, 6]
         @test SampleProgram.list_named_results(3) == ["near3", "far6"]
+        @test SampleProgram.make_named_side(:middle, 5) == ((middle = 5,), "1 5 2")
+        @test SampleProgram.find_both_ends(Any[2, 1.5, 3]) == (1.5, 3) && SampleProgram.find_both_ends(Any[4, 2, 3]) == (2, 4)
+        @test SampleProgram.list_half_steps(3) == [0.5, 1.5, 2.5] && SampleProgram.list_half_steps(0) == Float64[]
+        @test SampleProgram.list_named_kinds(Any[2, "a"]) == [(size = 2, kind = :whole), (size = "a", kind = :other)] && isempty(SampleProgram.list_named_kinds(Any[]))
+        near, far = [1], [1]
+        @test SampleProgram.find_own_size(near, far, far) == 2 && SampleProgram.find_own_size(near, far, [1]) == 0
         @test SampleProgram.press_keys("d") == ["ab", "dcc", "abbb"] && SampleProgram.change_two_ways([1, 2]) == ([2, 4], [2, 3])
         @test SampleProgram.count_after_change(Dict("old" => 2)) == 2
         @test SampleProgram.count_grouped_rows([SampleProgram.FixedRow([1]), SampleProgram.FixedRow([2])]) == (2, 1, 3, 0)
@@ -885,6 +892,7 @@ function test_forms()
         @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]
     end
     @testset "random numbers" begin
+        @test SampleProgram.measure_normal_numbers(2000) == (2000, true, true)
         is_share, are_places, name = SampleProgram.pick_names(["a", "b"], 5)
         @test is_share && are_places && name in ("a", "b")
     end

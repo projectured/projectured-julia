@@ -439,6 +439,17 @@ function compute_value(compute::F, ::Type{T})::T where {F, T}
     return compute()
 end
 
+# `sleep(seconds)`, where only the run knows the type of the number.
+function sleep_for_seconds(seconds::Int)::Nothing
+    sleep(seconds)
+    return nothing
+end
+
+function sleep_for_seconds(seconds::Float64)::Nothing
+    sleep(seconds)
+    return nothing
+end
+
 # `wait(value)` for a value with an open type. The converter tests before it for the types of the program with their own `wait`.
 function wait_for_open_value(value)::Any
     if value isa Task

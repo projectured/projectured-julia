@@ -307,6 +307,23 @@ function make_number_list(first::Int, last::Int)::Vector{Int}
     return items
 end
 
+function make_number_list(first::Float64, last::Union{Float64,Int})::Vector{Float64}
+    items = Float64[]
+    for number in first:last
+        push!(items, number)
+    end
+    return items
+end
+
+# The dictionary `IdDict(first => 1, second => 2)`, whose types come from its pairs.
+function make_identity_dictionary(entries::Vector{Pair{K,V}})::IdDict{K,V} where {K, V}
+    dictionary = IdDict{K,V}()
+    for entry in entries
+        dictionary[entry.first] = entry.second
+    end
+    return dictionary
+end
+
 # One part of `T[a; b]`: a list gives its items, and each other value is one item. As in Julia, each item becomes a `T`, such as a
 # `Pair{Type,Any}` from a pair with other types.
 function append_part!(items::Vector{T}, part::Vector{S})::Nothing where {T, S}
@@ -375,20 +392,20 @@ function join_two_lists(first::Vector{T}, rest::Vector{T})::Vector{T} where {T}
 end
 
 # `vcat` of two values that no method of the library takes, such as two lists with items of unrelated types. The list gets the nearest type above its items.
-# Julia changes numbers of two types into one type, and it finds the type of an empty list from the types of the two lists. Both are an error here.
+# Julia changes numbers of two types into one type, and a list without an item still gives its type to the result. Both are an error here.
 function vcat(first, second)::Any
     items = Any[]
     for part in Any[first, second]
         if part isa AbstractVector
+            if length(part) == 0
+                error("`vcat` has an empty list of another type")
+            end
             for item in part
                 push!(items, item)
             end
         else
             push!(items, part)
         end
-    end
-    if length(items) == 0
-        error("`vcat` has two empty lists of different types")
     end
     joined = collect_shared(items)
     if joined isa Vector{Real} || joined isa Vector{Integer} || joined isa Vector{AbstractFloat} || joined isa Vector{Signed} || joined isa Vector{Unsigned}

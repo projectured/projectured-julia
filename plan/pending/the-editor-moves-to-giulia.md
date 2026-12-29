@@ -3400,6 +3400,13 @@ The first platform count and the first count of the formats showed these causes.
 - [x] `vcat` and `abs` for values whose types only the run knows, `Symbol` of a character, `typeof(a).name === typeof(b).name`, and `getproperty(mod, name)` for the name of a module with a table.
 - [x] A local function with methods for other counts of values gets one function for each count, and two closures can have an inner function with one name. 3 test sets of the platform wait for this.
 - [x] The value of a call of `setindex!`, by a support function.
+- [x] A keyword or a part of a tuple with names whose name only the run knows, such as `wrap(; keyword => true)`.
+- [x] `randn`, with the distribution of Julia and other numbers for a seed. No code of the editor gives a seed to it.
+- [x] `min` and `max` of three numbers of open types, a range that starts with a number with a point, and `IdDict` with several pairs. 4 test sets of the formats wait for this.
+- [x] `sleep` with a number of an open type. 13 test sets of the kernel wait for this, in the agent loop.
+- [ ] The watched folders: when the branch `watched-folders` of Giulia is on `main`, the start of the converted editor is `with(LOG_PLACE => make_log_place(), WATCH_PLACE => make_watch_place()) do … end`.
+  Then all monitors of the program share one open file of `inotify`. The library has `FolderMonitor`, `wait`, `take!`, `isopen`, `close` and `FileEvent` then, with the names of Julia. Until then, the line has only
+  the place of the log. The user approved this work on 2026-12-29 at 12:37, and the land in Giulia has its own question.
 
 **The first counts were too low because of a script.** My script for the rounds gave no refused method another form after round 45, so each such method then only stopped. The limit is 150
 now. The first count of the platform, 1,325 of 1,485, has 63 sets that stopped at two such methods.

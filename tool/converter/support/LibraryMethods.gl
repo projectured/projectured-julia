@@ -125,6 +125,15 @@ function min(a::Int, b::Int, c::Int, d::Int)::Int
     return min(min(a, b), min(c, d))
 end
 
+# The library has three numbers of one type. The values of a call with an open type can have different types.
+function max(a::Real, b::Real, c::Real)::Any
+    return max(max(a, b), c)
+end
+
+function min(a::Real, b::Real, c::Real)::Any
+    return min(min(a, b), c)
+end
+
 function max(a::Real, b::Real, c::Real, d::Real, e::Real)::Any
     return max(max(max(max(a, b), c), d), e)
 end
