@@ -34,9 +34,8 @@ end
 
 const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :closure_form => ReasonRow("a closure or a local function in a form that Giulia does not have", "no plan"),
-    :call_of_value => ReasonRow("the call of a value with keywords", "no plan"),
     :function_as_value => ReasonRow("a function of the language that is no value", "no plan"),
-    :function_type => ReasonRow("the type of a function, such as `::typeof(f)` in the head of a method", "no plan"),
+    :function_type => ReasonRow("the type of a function that has no name in the program", "no plan"),
     :type_assertion => ReasonRow("a variable with a written type", "the converter"),
     :type_parameter => ReasonRow("a type parameter in a form that Giulia does not have", "B, step 4"),
     :value_parameter => ReasonRow("a type with a value in its braces", "B, step 4"),
@@ -81,7 +80,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :open_text_zip => ReasonRow("a `zip` with a text of an open type behind its first list", "C"),
     :open_text => ReasonRow("a text from a value with an open type", "A, step 4"),
     :open_operation => ReasonRow("an operation that Giulia does not have for a value with an open type", "no plan"),
-    :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
+    :text_operation => ReasonRow("the power of a text", "A, step 4"),
     :open_field_name => ReasonRow("the name of a field that is a value with an open type", "D"),
     :character_output => ReasonRow("a character that `write` gets", "A, step 5"),
     :tuple_order => ReasonRow("a comparison of two tuples or of two texts with `<` or `>`", "operations"),
@@ -91,9 +90,6 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :text_places => ReasonRow("`eachindex` of a text", "the converter"),
     :named_values => ReasonRow("a list of pairs or a dictionary behind a `;`", "another form"),
     :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
-    :converted_tuple => ReasonRow("a tuple that Giulia must convert for a list or for a result", "the converter"),
-    :converted_part => ReasonRow("a part of a tuple that Giulia must convert for an element", "the converter"),
-    :absent_value => ReasonRow("a value that can be `nothing`, for a field that takes no `nothing`", "the converter"),
     :tuple_in_field => ReasonRow("a tuple with parts of an open type in a field", "the converter"),
     :tuple_at_place => ReasonRow("a tuple with parts of an open type at a place of a list with an open type", "the converter"),
     :present_value => ReasonRow("a function of the language with a value that can be `nothing`", "the converter"),
@@ -144,14 +140,11 @@ get_reason_text(reason::Reason) =
 "The message about a value for which Giulia has no `write`: a character, a number, or a list with bytes or with numbers. It asks for another form, and not for a method of the program."
 const CHARACTER_MESSAGE = r"^there is no write\(\w+, (?:Char|Int32|Vector\{Float32\}|\w+\{UInt8\})\);"
 
-"The message about a tuple or a pair that does not fit into its list, with the type of the list and the name of the value. A call has the name of its function."
-const LIST_ITEM_MESSAGE = r"^(?:this array needs|the element is) ((?:Tuple|Pair|Union|@NamedTuple)\{\S*\}), (the value|[^\s(]+)(?:\(.*\)(?: where \{.*\})?)? gives (?:Tuple|Pair|@NamedTuple)\{"
+"The message about a tuple that does not fit into its list, with the type of the list and the name of the value. A call has the name of its function."
+const LIST_ITEM_MESSAGE = r"^(?:this array needs|the element is) ((?:Tuple|Union|@NamedTuple)\{\S*\}), (the value|[^\s(]+)(?:\(.*\)(?: where \{.*\})?)? gives (?:Tuple|@NamedTuple)\{"
 
 "The message about a tuple that does not fit into a field, with the name of the field and with its type."
 const FIELD_TUPLE_MESSAGE = r"^field (\S+) is ((?:Tuple|Union)\{\S*\}), .+ gives Tuple\{"
-
-"The message about a value that can be `nothing`, for the field of a constructor that takes no `nothing`. It has the type of the field."
-const ABSENT_MESSAGE = r"^there is no method convert\(Type\{(\S+)\}, Nothing\); "
 
 "The message about a call of a type that only the run knows, with the name of the variable that has the type."
 const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType|UnionAll)\b"
@@ -204,10 +197,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
     r"^the selection of setindex!\(.* for a value of the type (?:Tuple\b|@NamedTuple\{)" => :tuple_at_place,
-    r"^the selection of convert\(.* for a value of the type Tuple\{" => :converted_tuple,
     r" is not in the language yet: (part 3|a later part) of step 4 " => :open_type_parameter,
-    r"^the element is .+, and a part of a tuple changes by no method of `convert` yet; " => :converted_part,
-    ABSENT_MESSAGE => :absent_value,
     r"^the type (Type|Val)\b.* is not in the language yet: " => :type_as_argument,
     r"^the type .* as a value is not in the language yet: |^a union is no value in the language|^\S+ is a variable here$" => :type_as_value,
     r": write a tuple with names as " => :named_tuple_call,
@@ -226,11 +216,12 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^there is no vcat\(" => :joined_pairs,
     r"^there is no method eachindex\(Tuple|^`eachindex` needs a value of an exact type, .* gives Tuple\b" => :tuple_places,
     r"^the name of a field needs a value of an exact type" => :open_field_name,
-    r"^`\*` needs a value of an exact type" => :text_operation,
+    r"^`\^` needs a value of an exact type" => :text_operation,
     r"^(wait|fetch) needs a value of an exact type, .* gives Any;" => :open_wait,
     r"needs a value of an exact type" => :open_operation,
     r"^a part with the type .* in the type of a tuple with names is not in the language yet; write `Any`" => :named_tuple_part,
     r"^the result of " => :open_result,
+    r"^the type of the constant " => :open_result,
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
     r"^an array takes the type of its values, " => :open_list,
     r"calls itself (and|through) " => :result_type,
@@ -246,7 +237,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`getfield` finds a field by its name" => :field_by_name,
     r"^field \S+ needs |^the value gives .*, which is never a " => :converted_value,
     r"`: write `object\[index\]` for `getindex`, " => :other_form,
-    r"^`[*^]` needs .*, it gets (String|SubString|Char)" => :text_operation,
+    r"^`\^` needs .*, it gets (String|SubString|Char)" => :text_operation,
     r"^`[<>]` needs two numbers, it gets (Tuple|String|SubString)" => :tuple_order,
     r"^`nameof` needs a type, " => :open_name,
     TYPE_CALL_MESSAGE => :type_call,
@@ -267,7 +258,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :default_value => :default_value,
     :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :empty_function => :empty_function, :known_result => :known_result,
     :own_list_parts => :own_list_parts, :splat_in_tuple => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
-    :converted_value => :converted_parts, :named_values => :named_values, :text_places => :text_places, :converted_tuple => :open_rule_list, :converted_part => :parts_alone, :absent_value => :absent_value)
+    :converted_value => :converted_parts, :named_values => :named_values, :text_places => :text_places, )
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")
@@ -291,6 +282,9 @@ make_empty_function_form(name) = Symbol("a call in the run of ", name)
 
 "The form of a method in which a result without a written type has the type `Any`, because Giulia does not take the type that Julia finds."
 const WIDE_RESULT = :wide_result
+
+"The form of a method in which the name of a field has the type `Symbol` also at `getfield` and `isdefined`."
+const EXACT_READ_NAME = :exact_read_name
 
 "The form of a method in which each list from a rule takes each value, because Giulia knows a wider type for an item than Julia."
 const OPEN_RULE_LIST = :open_rule_list
@@ -331,19 +325,14 @@ const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
     :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])),
     :type_value => (TYPE_VALUE_MESSAGE, found -> make_present_form("Type", found[1])),
     :empty_function => (EMPTY_FUNCTION_MESSAGE, found -> make_empty_function_form(found[1])),
-    :known_result => (RESULT_MESSAGE, found -> make_result_form(found[1])), :tuple_in_field => (FIELD_TUPLE_MESSAGE, found -> make_field_form(found[1], found[2])),
-    :absent_value => (ABSENT_MESSAGE, found -> make_absent_form(found[1])))
+    :known_result => (RESULT_MESSAGE, found -> make_result_form(found[1])), :tuple_in_field => (FIELD_TUPLE_MESSAGE, found -> make_field_form(found[1], found[2])))
 
 "The form in which a tuple for the field `name` has the type `type` of the field."
 make_field_form(name, type) = Symbol("the field ", name, " takes ", type)
 
-"The form in which a variable for a field of the type `type` has an open type, because its value can be `nothing`. The constructor then throws in the run, as in Julia."
-make_absent_form(type) = Symbol("a variable for a field of the type ", type)
-const ABSENT_FORM = r"^a variable for a field of the type (.+)$"
-
-"The form in which `item`, a variable, a call or the code of a tuple or of a pair, has the type `type` where a list takes it."
+"The form in which `item`, a variable or the code of a tuple, has the type `type` where a list takes it."
 make_item_form(type, item) = Symbol("a list of ", type, " takes ", item)
-const ITEM_FORM = r"^a list of ((?:Tuple|Pair|Union|@NamedTuple)\{.*\}) takes (.+)$"
+const ITEM_FORM = r"^a list of ((?:Tuple|Union|@NamedTuple)\{.*\}) takes (.+)$"
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a
@@ -405,10 +394,10 @@ const GIULIA_FUNCTIONS = Dict{Any, String}(
     fieldtype => "fieldtype", fieldnames => "fieldnames", fieldcount => "fieldcount",
     nameof => "nameof", supertype => "supertype", isabstracttype => "isabstracttype", isconcretetype => "isconcretetype",
     isstructtype => "isstructtype", ismutabletype => "ismutabletype",
-    getproperty => "getproperty", setproperty! => "setproperty!", hasproperty => "hasproperty", propertynames => "propertynames")
+    getproperty => "getproperty", setproperty! => "setproperty!", hasproperty => "hasproperty", propertynames => "propertynames", rand => "rand")
 
 "The functions of Julia that give no value in Giulia, and `nothing` in Julia."
-const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc, print, println, show, showerror])
+const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc, print, println, show, showerror, Base.CoreLogging.handle_message])
 
 "The functions of Julia that print a value, and that take methods of a program for the print of its own types."
 const PRINT_FUNCTIONS = Set{Any}([print, show, showerror])
@@ -417,7 +406,7 @@ const PRINT_FUNCTIONS = Set{Any}([print, show, showerror])
 const OWN_METHOD_FUNCTIONS = Set{Any}([
     setdiff(keys(GIULIA_OPERATORS), (===, !==))..., !, getindex, setindex!, length, push!, pop!, popfirst!, copy,
     isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify, print, show, showerror, write,
-    isequal, hash, iterate, getproperty, setproperty!, hasproperty, propertynames])
+    isequal, hash, iterate, convert, getproperty, setproperty!, hasproperty, propertynames])
 
 """
 The functions of the language that Giulia calls with one count of arguments, which has the object
@@ -478,8 +467,7 @@ const TYPE_REASONS = Dict{Symbol, Symbol}(
     :Channel => :task, :ReentrantLock => :task, :Condition => :task, :GenericCondition => :task, :Event => :task,
     :Timer => :task, :Task => :task, :Semaphore => :task, :AbstractLock => :task, :Atomic => :task,
     :Process => :file_or_process, :Cmd => :file_or_process, :TCPSocket => :file_or_process,
-    :IOStream => :file_or_process, :Module => :module_as_value, :Expr => :code_as_value,
-    :LineNumberNode => :code_as_value, :QuoteNode => :code_as_value, :GlobalRef => :code_as_value,
+    :IOStream => :file_or_process, :Module => :module_as_value, :GlobalRef => :code_as_value,
     :Method => :program_question, :TypeVar => :type_parameter, :UnitRange => :range,
     :StepRange => :range, :AbstractRange => :range, :AbstractUnitRange => :range)
 

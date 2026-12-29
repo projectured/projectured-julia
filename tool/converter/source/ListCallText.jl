@@ -50,11 +50,17 @@ end
 "The functions of Julia for which `f(value)` is the function that compares its argument with `value`."
 const COMPARING_FUNCTIONS = Set{Any}([==, !=, <, <=, >, >=, isequal, in, startswith, endswith, contains, occursin])
 
-"The closure for `==(value)`. The value is computed once, as in Julia."
+"""
+The function for `==(value)`. A literal goes to the function of the library, because a program can read the operator and the value of its result,
+as in `"status" => ==("done")`. Each other value stands in a closure, which computes it once, as Julia does. Giulia has no type for a tuple in the
+place of an open value, and the function of the library asks for this type.
+"""
 function write_comparison!(c::Conversion, compare, value)
+    is_literal = value isa Union{Number, String, Char, QuoteNode}
+    is_literal && has_waiting_method(c.names.library, string(nameof(compare))) && return string(nameof(compare), "(", write_value!(c, value), ")")
     item = gensym("item")
     make_rule(fixed) = Expr(:->, item, Expr(:call, GlobalRef(Base, nameof(compare)), item, fixed))
-    value isa Union{Number, String, Char, QuoteNode} && return write_value!(c, make_rule(value))
+    is_literal && return write_value!(c, make_rule(value))
     fixed = gensym("fixed")
     return write_value!(c, Expr(:let, Expr(:(=), fixed, value), Expr(:block, make_rule(fixed))))
 end
@@ -63,8 +69,9 @@ end
 const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values", Base.structdiff => "remove_named_values",
     Base.shell_split => "shell_split", Base.isidentifier => "isidentifier", Iterators.flatten => "join_lists", Iterators.take => "take_values",
     Iterators.drop => "drop", Iterators.countfrom => "countfrom", Iterators.partition => "partition", Libc.strftime => "strftime", Sys.which => "which", Sys.username => "username",
-    Libc.strerror => "strerror",
-    Base.escape_raw_string => "escape_raw_string", Base.mul_with_overflow => "mul_with_overflow", base64encode => "base64encode",
+    Libc.strerror => "strerror", Meta.isexpr => "isexpr", Base.isoperator => "isoperator", Base.operator_precedence => "operator_precedence",
+    esc => "escape_code", Base.remove_linenums! => "remove_line_numbers!",
+    Base.escape_raw_string => "escape_raw_string", Base.show_default => "show_default", Base.mul_with_overflow => "mul_with_overflow", base64encode => "base64encode",
     Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
 
 "The function of Giulia that does the same as the inner function `value` of `Base`, or `nothing`. The support files have it, or the library."
@@ -92,8 +99,8 @@ function write_list_call!(c::Conversion, value, arguments)
     value === eachindex && length(arguments) == 1 && gives_text_places(c) && return write_value!(c, Expr(:support, "list_places", arguments[1]))
     value === eachindex && length(arguments) == 2 && has_support(c, "list_shared_places") && return write_value!(c, Expr(:support, "list_shared_places", arguments...))
     # The `vcat` of Giulia starts with a list.
-    value === vcat && length(arguments) > 1 && arguments[1] isa Union{Number, String, Char} && has_support(c, "join_parts") &&
-        return write_value!(c, Expr(:support, "join_parts", Expr(:ref, :Any, arguments...)))
+    value === vcat && length(arguments) > 1 && arguments[1] isa Union{Number, String, Char} && has_support(c, "join_list_parts") &&
+        return write_value!(c, Expr(:support, "join_list_parts", Expr(:ref, :Any, arguments...)))
     # Two lists at a time, so each step knows its types. Giulia has a `vcat` for up to four lists.
     value === vcat && (length(arguments) > 4 || :joined_pairs in c.forms && length(arguments) > 1) && has_support(c, "join_two_lists") &&
         return write_value!(c, foldl((joined, part) -> Expr(:support, "join_two_lists", joined, part), arguments))
@@ -188,6 +195,8 @@ The text of a call with a point, such as `f.(items)` or `a .- b`. A support func
 runs, because only then Giulia knows which values are lists. `f` is an operator such as `-`, or code.
 """
 function write_point_call!(c::Conversion, callee, arguments)
+    with_keywords = write_out_point_keywords(c, callee, arguments)
+    with_keywords === nothing || return write_value!(c, with_keywords)
     is_plain = length(arguments) in 1:2 && !any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
     if !(is_plain && has_support(c, "broadcast_values"))
         return add_form!(c, :broadcast, "f.(items)", arguments...)
@@ -198,6 +207,23 @@ function write_point_call!(c::Conversion, callee, arguments)
     type = length(arguments) == 1 && has_support(c, "broadcast_to_type") ? find_point_type(c, callee) : nothing
     type === nothing || return write_value!(c, Expr(:support, "broadcast_to_type", type, rule, arguments...))
     return write_value!(c, Expr(:support, "broadcast_values", rule, arguments...))
+end
+
+"""
+The code of a call with a point and keywords, such as `isapprox.(items, others; atol = limit)`, with a closure that gives the keywords, or `nothing` for
+another call. The keywords get their values one time and before the arguments, as in Julia.
+"""
+function write_out_point_keywords(c::Conversion, callee, arguments)
+    is_keyword(argument) = get_head(argument) in (:parameters, :kw)
+    keywords = [part for argument in arguments if is_keyword(argument) for part in (argument.head === :parameters ? argument.args : (argument,))]
+    plain = filter(!is_keyword, arguments)
+    isempty(keywords) && return nothing
+    all(keyword -> keyword isa Symbol || get_head(keyword) === :kw, keywords) && (callee isa Union{Symbol, GlobalRef} || get_head(callee) === :.) || return nothing
+    length(plain) in 1:2 && !any(argument -> get_head(argument) === :..., plain) && has_support(c, "broadcast_values") || return nothing
+    rows = [(name = keyword isa Symbol ? keyword : keyword.args[1], value = keyword isa Symbol ? keyword : keyword.args[2], kept = gensym("keyword")) for keyword in keywords]
+    names = [gensym("part") for _ in plain]
+    rule = Expr(:->, Expr(:tuple, names...), Expr(:call, callee, Expr(:parameters, (Expr(:kw, row.name, row.kept) for row in rows)...), names...))
+    return Expr(:let, Expr(:block, (Expr(:(=), row.kept, row.value) for row in rows)...), Expr(:block, Expr(:., rule, Expr(:tuple, plain...))))
 end
 
 "The functions of Julia whose results have one type for each value, with this type."

@@ -135,11 +135,8 @@ function make_editor_rules(name::String, modules, entries, find_area; replacemen
         name_constructor = NameConstructor(ProjecturedPlatform.SerializationModule, :make_from_names, make_file_type(), type -> ProjecturedPlatform.SerializationModule._get_schema_type(type) === type),
         method_questions = make_method_questions(),
         fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding},
-            styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), ProjecturedPlatform.TaskModule.ResultCodes,
+            styles.TablePalette, styles.FixedMeasure, typeof(styles._TAILWIND_SHADES), typeof(documents.LOADABLE_STANDARD_LIBRARIES), ProjecturedPlatform.TaskModule.ResultCodes,
             ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels, Regex],
-        # Each search for a font reads the first two lists, and one draw of the JSON example searches about 1,000 times. Each frame reads the names of its measures.
-        start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, :_FONT_FACES), make_start_constant(ProjecturedPlatform.StyleModule, :_FONT_FACE_PATHS),
-            make_start_constant(ProjecturedKernel.EditorModule, :_FRAME_PART_MEASUREMENT_NAMES)],
         macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type],
         # It makes the compiled files of a package.
         build_macros = [Symbol("@compile_ahead")], options...)

@@ -1,15 +1,13 @@
-# The constants whose value a program computes one time, at its start. A constant with a computed value is a
-# function without arguments in Giulia, so each use computes the value again. For a constant that the rules name in
-# `start_constants`, a scoped value beside this function holds the value:
+# The constants with a list or a table that the program changes, or with a cell. Nothing can change the value of a
+# constant in Giulia, and a read of a cell in a computation writes into the cell. So a constant that the rules name in
+# `start_constants` becomes a function without arguments, and a scoped value beside this function holds the value:
 #
 #     const NAMES_AT_START = ScopedValue{Union{Nothing,NameList}}(nothing)
 #
 # `NAMES()` gives this value, and computes a new one when there is none. Each test that can reach the constant runs in
 # `with(NAMES_AT_START => NAMES()) do`, as for the constants of `ChangingConstant.jl`. The start function of a
-# program does the same.
-#
-# The value can also be a list that the tests fill, as in `const STEPS = String[]`. Each test starts with a new list, so
-# it does not see what a test before it wrote. A change in a run without this `with` changes a value that nothing keeps.
+# program does the same. Each test starts with a new value, so it does not see what a test before it wrote. A change in
+# a run without this `with` changes a value that nothing keeps.
 
 "The name of the scoped value that holds the value of the constant `name`."
 get_start_name(name::Symbol) = Symbol(name, "_AT_START")
@@ -20,10 +18,14 @@ converter finds a value for this name as for each other name.
 """
 function make_start_constant(owner::Module, name::Symbol)
     start_name = get_start_name(name)
-    type = Union{Nothing, typeof(getglobal(owner, name))}
-    isdefined(owner, start_name) || Core.eval(owner, Expr(:const, Expr(:(=), start_name, ScopedValue{type}(nothing))))
+    type = typeof(getglobal(owner, name))
+    type <: Vector && has_only_names(eltype(type)) && (type = Vector{NamedTuple})
+    isdefined(owner, start_name) || Core.eval(owner, Expr(:const, Expr(:(=), start_name, ScopedValue{Union{Nothing, type}}(nothing))))
     return (owner, name)
 end
+
+"Whether `type` says only the names of the parts of a tuple, as `NamedTuple{(:a, :b)}`. Giulia has no text for such a type."
+has_only_names(type) = type <: NamedTuple && !isa(type, DataType)
 
 "The definitions of the scoped values, one for each constant that the rules name."
 function make_start_definitions(rules::ProgramRules, definitions::Vector{Definition})

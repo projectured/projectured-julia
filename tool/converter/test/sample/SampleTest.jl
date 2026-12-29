@@ -293,6 +293,14 @@ function test_forms()
 
     @testset "names" begin
         @test SampleProgram.repeat_twice() == "aabbb"
+        @test SampleProgram.add_in_order([3, 1, 2]) == (1, 3)
+        @test SampleProgram.find_largest_side(Any[1.5, 2]) === 4.0 && SampleProgram.find_largest_side([-1, -2]) === 1
+        @test SampleProgram.join_long_path("h") == ("a/b/c/d/e/f/g/h", "a/b/c/d/e/f/h")
+        @test SampleProgram.compute_exponentials(-745.0, 1) === (5.0e-324, 2.718281828459045) && SampleProgram.compute_exponentials(0.1, 710) === (1.1051709180756477, Inf)
+        @test SampleProgram.describe_packages() == (["Dates", "Printf"], "ade2ca70-3891-5945-98fb-dc099432e06a", "Base.PkgId(Base.UUID(\"de0858da-6303-5e67-8744-51eddeeeb8d7\"), \"Printf\")", false)
+        @test startswith(SampleProgram.describe_calls(), "a stop") && occursin("describe_calls", SampleProgram.describe_calls())
+        @test SampleProgram.double_open_values(Any[(1, 2), [2, 3, 4]]) == ((2, 4), [3, 5], [2])
+        @test SampleProgram.double_open_values(Any[[1, 2], (2, 3)]) == ([2, 4], [3, 5], [2])
     end
 
     @testset "folds" begin
@@ -531,6 +539,7 @@ function test_forms()
         @test SampleProgram.draw_known("a"; color = "red") == "a 1 red" && SampleProgram.draw_known("a"; size = 7) == "a 7 black"
         @test SampleProgram.draw_later("a"; size = 5)() == "a 5 black"
         @test SampleProgram.draw_counted("a"; size = 7, color = "red") == "a 7 1" && SampleProgram.draw_counted("a") == "a 12 0"
+        @test SampleProgram.draw_given("a", (size = 7, color = nothing)) == SampleProgram.draw_text("a"; size = 7) && SampleProgram.draw_given("a", (;)) == SampleProgram.draw_text("a")
         @test SampleProgram.name_options(; width = 3) === (kind = "title", width = 3)
     end
     @testset "local functions and closures" begin
@@ -656,10 +665,16 @@ function test_forms()
         @test SampleProgram.finish_work(SampleProgram.LateWork(@async 5))
         counted = SampleProgram.CountedWork(Int[])
         @test SampleProgram.finish_any_work(counted) && counted.waits == [1] && SampleProgram.finish_any_work(@async 5)
+        @test SampleProgram.count_given_parts(SampleProgram.LateWork(nothing)) == 0 && SampleProgram.count_given_parts(SampleProgram.Team([1, 2])) == 1
         @test SampleProgram.list_content_fields(SampleProgram.LateWork) == [:task] && SampleProgram.get_field_kind(SampleProgram.WorkState, :count) === Int
         @test SampleProgram.get_field_kind(nothing, :count) === Any && SampleProgram.has_content_field(SampleProgram.WorkState, :count) && !SampleProgram.has_content_field(SampleProgram.WorkState, :size)
         @test SampleProgram.list_mixed_literals() == (["cut it", nothing, "sort"], Any[1, "a"], [:a, nothing])
         @test SampleProgram.list_mixed_literals()[1] isa Vector{Union{Nothing, String}} && SampleProgram.list_mixed_literals()[2] isa Vector{Any}
+        @test SampleProgram.list_pair_rows()[2] == ("far" => (nothing, "b")) && SampleProgram.list_pair_rows()[1].second[1] == "a"
+        @test SampleProgram.list_mixed_rows()[1][1] == (:run, "D", nothing) && SampleProgram.list_mixed_rows()[1][2][3] == 1.5
+        @test length(SampleProgram.list_mixed_rows()[2][1][1]) == 3 && SampleProgram.list_mixed_rows()[2][2] == ((:d,), 2.5)
+        @test SampleProgram.list_mixed_rows()[3][1].second === 1.0 && SampleProgram.list_mixed_rows()[3][2] == ("far" => 2.5)
+        @test [(row.name, length(row.rows)) for row in SampleProgram.list_literal_rows()] == [(:run, 2), (:stop, 1)] && SampleProgram.list_literal_rows()[2].rows[1] == ("D", 1.5)
     end
     @testset "a union with a type that Giulia does not have" begin
         @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
@@ -801,8 +816,8 @@ function test_forms()
         note = SampleProgram.Slot(["a"])
         @test SampleProgram.has_same_objects(Any[note, 1], Any[note, 1]) && !SampleProgram.has_same_objects([note], [SampleProgram.Slot(["a"])])
         @test SampleProgram.find_addends([1, 2, 3], [4, 5], 7) == ((2, 5), 4) && SampleProgram.find_addends([1, 2], [4, 5], 1) == ((0, 0), 4)
-        @test SampleProgram.compare_numbers([1, 2, 4, 2], [4, 1, 2]) == (true, false, true, true, [1, 2, -2], Int[])
-        @test SampleProgram.compare_numbers([3, 3], [-1, 5]) == (false, true, false, false, [0], [3])
+        @test SampleProgram.compare_numbers([1, 2, 4, 2], [4, 1, 2]) == (true, false, true, true, [1, 2, -2], Int[], true)
+        @test SampleProgram.compare_numbers([3], [-1, 5]) == (false, true, false, false, Int[], [3], false)
         @test SampleProgram.list_command_words("b", ["c d", "e"]) == ["sh", "-c", "b", "a/b.txt", "two words", "-x=1,2", "c d", "e", string("b", Char(96))]
     end
     @testset "values that change their type" begin
@@ -848,12 +863,59 @@ function test_forms()
         @test SampleProgram.find_first_present(item -> item > 1 ? item : nothing, [1, 2, 3]) == 2 && SampleProgram.find_first_present(item -> nothing, [1]) == "none"
         @test SampleProgram.take_outer_values((1, "a", :b)) === (1, :b) && SampleProgram.take_outer_values([4, 5, 6]) == [4, 6]
         @test SampleProgram.list_named_results(3) == ["near3", "far6"]
+        @test SampleProgram.find_passed_tests(0) == ["none", "digit"] && SampleProgram.find_passed_tests(12) == ["large"]
+        @test SampleProgram.get_compared_value(<(3)) == 3 && SampleProgram.get_compared_value(sqrt) === nothing
         calls = Int[]
         @test SampleProgram.read_both_ends(() -> (push!(calls, 1); [3, 4, 5])) == [3, 5] && calls == [1]
         @test SampleProgram.count_word("ab", "abcab") == 2 && SampleProgram.count_word("c", "ab") == 0
     end
+    @testset "a closure takes any number of arguments, a local function takes a type, and a call with a point takes keywords" begin
+        @test SampleProgram.count_given_values(call -> call(1, "a", :b)) === (3, :b) && SampleProgram.count_given_values(call -> call(7)) === (1, 7)
+        @test isequal(SampleProgram.list_items_of_kinds(Any[1, "a", 2, :b]), ([1, 2], ["a"], 4))
+        @test SampleProgram.are_near([1.0, 2.0], [1.05, 2.0], () -> 0.1) && !SampleProgram.are_near([1.0, 2.0], [1.05, 2.0], () -> 0.01)
+        @test SampleProgram.have_small_sums([1, 2], 6) === (true, 0) && SampleProgram.have_small_sums([1, 2], 4) === (false, 3)
+        limits = Float64[]
+        @test SampleProgram.are_near((1.0, 2.0), (1.0, 2.0), () -> (push!(limits, 0.1); 0.1)) && limits == [0.1]
+    end
     @testset "the lines of a file" begin
         @test map(SampleProgram.count_file_lines, ["", "a", "a\n", "a\n\nb"]) == [0, 1, 1, 3]
+    end
+    @testset "random numbers" begin
+        is_share, are_places, name = SampleProgram.pick_names(["a", "b"], 5)
+        @test is_share && are_places && name in ("a", "b")
+    end
+    @testset "the lines of the log" begin
+        @test (@test_logs (:warn, "a number is too large") SampleProgram.keep_limit(7, 5)) == 5
+        @test (@test_logs SampleProgram.keep_limit(3, 5)) == 3
+        @test (@test_logs (:warn, r"too large") match_mode = :any (SampleProgram.log_steps(1); SampleProgram.keep_limit(7, 5))) == 5
+        @test (@test_logs min_level = Base.CoreLogging.Error SampleProgram.keep_limit(7, 5)) == 5
+        calls = Int[]
+        logger = Test.TestLogger()
+        @test SampleProgram.list_log_lines(() -> (SampleProgram.keep_limit(7, 5, calls); SampleProgram.log_steps(4); SampleProgram.log_without_place("lost")), logger) ==
+              ["Warn a number is too large somewhere", "Info step 1 somewhere", "Info step 2 somewhere", "Error lost nowhere"]
+        @test logger.logs[1].kwargs[:twice] == 14 && calls == [7]
+        Base.CoreLogging.with_logger(() -> SampleProgram.keep_limit(7, 5, calls), Test.TestLogger(min_level = Base.CoreLogging.Error))
+        @test calls == [7]
+        output = IOBuffer()
+        show(IOContext(output, :compact => true), SampleProgram.Slot(["a", "b"]))
+        @test endswith(String(take!(output)), "Slot([\"a\", \"b\"])")   # the fields, as for a type without a `show` of its own
+    end
+    @testset "code as a value" begin
+        code = SampleProgram.make_sum_code()
+        @test code.head === :call && length(code.args) == 3
+        @test SampleProgram.list_code_names(code) == ["sum", "+", "left", "get", ":size"]
+        @test code == SampleProgram.make_sum_code() && hash(code) == hash(SampleProgram.make_sum_code()) && code != code.args[3]
+        push!(code.args[3].args, :more)
+        @test last(SampleProgram.list_code_names(code)) == "more" && code != SampleProgram.make_sum_code()
+        method = SampleProgram.make_method_code(:run, Any[1, :right])
+        @test method.head === :(=) && method.args[1] == :(run(value)) && last(method.args[2].args) == :(work(value, :size, 1, right))
+        @test last(SampleProgram.make_method_code(:run, Any[]).args[2].args) == :(work(value, :size))
+        @test SampleProgram.list_code_statements(4) == Any[:(left = 5), :(show(left))]
+        one, other = SampleProgram.make_copy_code(:size), SampleProgram.make_copy_code(:size)
+        @test one.head === :-> && last(one.args[2].args) === one.args[1] && one.args[1] !== other.args[1] && startswith(string(one.args[1]), "##size#")
+        nested = SampleProgram.make_code_of_code(3)
+        @test nested.args[1] === :(=>) && nested.args[3] === 3 && nested.args[2].args[1].args[3] == Expr(:$, :right)
+        @test SampleProgram.is_stronger(:*, :+) && !SampleProgram.is_stronger(:+, :*) && !SampleProgram.is_stronger(:left, :+)
     end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT

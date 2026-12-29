@@ -94,13 +94,12 @@ function add_support_files!(library::GiuliaLibrary, folder::String)
             head = match(r"^(?:mutable )?(struct|function|const) ([A-Za-z0-9_!]+)(.*)$"m, text)
             head === nothing && continue
             if head[2] in old_names
+                # A function of Julia has one meaning, also one of `Libc` or of the log. A helper with a name of its own can have another one in the library,
+                # and the names of the support functions (`has_support`) would not have it.
+                head[1] == "function" && !any(owner -> isdefined(owner, Symbol(head[2])), (Base, Libc, Base.CoreLogging)) &&
+                    error("the library of Giulia has a function ", head[2], " of its own; the support function in ", basename(file), " needs another name")
                 types = head[1] == "function" ? read_argument_types(head[3]) : nothing
-                if types === nothing || any(old -> takes_types(old, types), get(old_arguments, head[2], ()))
-                    # A function of Julia has one meaning, also one of `Libc`. A helper with a name of its own can have another one in the library.
-                    head[1] == "function" && !any(owner -> isdefined(owner, Symbol(head[2])), (Base, Libc)) &&
-                        error("the library of Giulia has a function ", head[2], " of its own; the support function in ", basename(file), " needs another name")
-                    continue
-                end
+                (types === nothing || any(old -> takes_types(old, types), get(old_arguments, head[2], ()))) && continue
             end
             push!(library.support, strip(text))
             head[2] in old_names || (push!(library.names, head[2]); push!(library.support_names, head[2]))
@@ -115,18 +114,23 @@ end
 "The text of the support functions as one program."
 get_support_text(library::GiuliaLibrary) = string(join(library.support, "\n\n"), "\n")
 
-"Read a library from its folder, which has the files that `giulia save` writes for a program."
-function read_library_files(folder::String)
+"""
+Read a library from its folder, which has the files that `giulia save` writes for a program. A file that the folder `plain` does not have
+has functions of another branch. The converter takes their names, so that nothing else gets them. A text can only call those in `called`.
+"""
+function read_library_files(folder::String; plain = folder, called = String[])
     library = GiuliaLibrary(folder)
     for (root, _, files) in walkdir(folder), file in files
         endswith(file, ".gl") || continue
+        is_own = isfile(joinpath(plain, relpath(joinpath(root, file), folder)))
         lines = readlines(joinpath(root, file))
         for (place, line) in enumerate(lines)
             line = startswith(line, "function ") ? read_whole_head(lines, place) : line
-            occursin(OPERATION_HEAD, line) && union!(library.operations, read_operation_slots(line))
+            is_own && occursin(OPERATION_HEAD, line) && union!(library.operations, read_operation_slots(line))
             head = match(DEFINITION_HEAD, line)
             head === nothing && continue
             push!(library.names, head[2])
+            is_own || head[2] in called || continue
             rest = line[ncodeunits(head.match)+1:end]
             head[1] in ("struct", "mutable struct", "abstract type") && (library.types[head[2]] = count_type_parameters(rest))
             head[1] == "function" || continue
@@ -219,3 +223,6 @@ end
 
 "Whether a function of the library has a method that takes each value of the types `types`, which have the form of `read_argument_types`."
 has_library_method(library::GiuliaLibrary, name::String, types) = haskey(library.functions, name) && any(old -> takes_types(old, types), library.functions[name].arguments)
+
+"Whether the library has the method `name(value)` for each value, such as `==(value)`, which gives the function that compares its argument with `value`."
+has_waiting_method(library::GiuliaLibrary, name::String) = string(name, "(Any)") in library.operations || has_library_method(library, name, [["Any"]])

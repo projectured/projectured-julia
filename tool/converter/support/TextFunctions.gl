@@ -331,6 +331,27 @@ function take_text!(value::Union{AbstractString, Symbol})::String
     return string(value)
 end
 
+# `Base.show_default`: the text of a value of a struct with its type and its fields, for a `show` that prints this text in some cases.
+function show_default(io::IO, value)::Nothing
+    type = typeof(value)
+    show(io, type)
+    if Base.get(io, :SHOWN_SET, nothing) === value
+        print(io, "(#= circular reference @-1 =#)")
+        return nothing
+    end
+    print(io, "(")
+    names = fieldnames(type)
+    parts = IOContext(io, :SHOWN_SET => value, :typeinfo => Any)
+    for place in 1:length(names)
+        if place > 1
+            print(io, ", ")
+        end
+        show(parts, getfield(value, names[place]))
+    end
+    print(io, ")")
+    return nothing
+end
+
 # `Base.escape_raw_string`: a text for a literal without signs. The backslashes in front of a mark or of the end get one more each.
 function escape_raw_string(text::AbstractString, mark::Char = '"')::String
     parts = IOBuffer()
@@ -383,13 +404,4 @@ function countlines(path::AbstractString)::Int
         count = count + 1
     end
     return count
-end
-
-# `isvalid(Char, number)` for a number of the type `UInt32`. The numbers from 55296 to 57343 are no characters.
-function isvalid(::Type{Char}, number::UInt32)::Bool
-    return number < UInt32(55296) || number > UInt32(57343) && number < UInt32(1114112)
-end
-
-function contains(text::AbstractString, part)::Bool
-    return occursin(part, text)
 end

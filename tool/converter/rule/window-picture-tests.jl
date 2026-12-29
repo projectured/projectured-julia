@@ -21,7 +21,7 @@ const LIBRARY_FOLDERS = find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2
 
 "The outcomes of the tests of the window program in Julia and in Giulia. The whole editor is no part of this run."
 function run_window_tests(giulia_file::String)
-    program = convert_program(WINDOW_RULES, read_giulia_library(giulia_file), "window")
+    program = convert_program(WINDOW_RULES, read_giulia_library(giulia_file, WINDOW_RULES), "window")
     return mktempdir() do parent
         files, store = joinpath(parent, "program"), joinpath(parent, "store")
         answer = ask_giulia(program, giulia_file; folder = files)

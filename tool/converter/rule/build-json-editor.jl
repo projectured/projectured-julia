@@ -19,7 +19,7 @@ include(joinpath(@__DIR__, "JsonEditorFolder.jl"))
 mktempdir() do parent
     giulia_file, folder = abspath(ARGS[1]), joinpath(mkpath(abspath(ARGS[2])), "json-editor")
     files, store = joinpath(parent, "program"), joinpath(parent, "store")
-    program = convert_program(WINDOW_RULES, read_giulia_library(giulia_file), "json")
+    program = convert_program(WINDOW_RULES, read_giulia_library(giulia_file, WINDOW_RULES), "json")
     ask_giulia(program, giulia_file; folder = files, stops = true)
     rm(folder; recursive = true, force = true)
     withenv("LD_LIBRARY_PATH" => find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])) do

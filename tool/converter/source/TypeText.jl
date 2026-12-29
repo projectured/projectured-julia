@@ -56,7 +56,7 @@ values of those lists that the converter asked for. `foreign_tests` has the test
 call of C. `first_values` has the arguments that make the first value of each constant that changes, and `reached_constants`
 those constants for each test that can reach one. `starts` has the functions that a run of the part starts with and that are no
 tests, such as the start function of a program. `type_value_names` has the arguments, the keywords and the fields that
-get a type of the program as their value somewhere. `function_places` has the places of the arguments that select a method by a function.
+get a type of the program as their value somewhere.
 `listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
 whether the lists and the tables keep them. A whole program keeps each of them.
 """
@@ -78,20 +78,23 @@ struct ProgramNames
     reached_constants::Dict{Thing, Vector{Thing}}
     starts::Set{Thing}
     type_value_names::Set{Symbol}
-    function_places::Dict{Thing, Vector{Int}}
     listed_things::Dict{Thing, Bool}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
 
-"Whether a global name of the program means a function that the library of Giulia has: a function that `Base` exports, with the same name."
+"Whether a global name of the program means a function that the library of Giulia has: a function that `Base` exports or that `Base.CoreLogging` makes, with the same name."
 function is_library_function(names::ProgramNames, meaning::Meaning)
     name = meaning.thing[2]
-    return meaning.kind === :function && haskey(names.library.functions, string(name)) && Base.isexported(Base, name) && getglobal(Base, name) === meaning.value
+    return meaning.kind === :function && haskey(names.library.functions, string(name)) &&
+        (Base.isexported(Base, name) && getglobal(Base, name) === meaning.value || is_log_thing(meaning.value, name))
 end
+
+"Whether `value` is the function of the log of Julia with this name."
+is_log_thing(value, name::Symbol) = value isa Function && parentmodule(value) === Base.CoreLogging && nameof(value) === name
 
 """
 Whether the function `value` of Julia, with this name, takes methods of a program in Giulia. The
@@ -105,11 +108,18 @@ takes_own_methods(names::ProgramNames, value, name::Symbol) = value in OWN_METHO
 function find_library_type(names::ProgramNames, value)
     plain = Base.unwrap_unionall(value)
     plain isa DataType || return nothing
-    name = get(LIBRARY_TYPE_NAMES, plain.name.wrapper) do
-        find_root_module(parentmodule(plain)) in (Base, Core) ? string(nameof(plain)) : ""
+    is_waiting_call = is_waiting_call_type(plain)
+    name = is_waiting_call ? string("Fix", plain.parameters[1]) : get(LIBRARY_TYPE_NAMES, plain.name.wrapper) do
+        find_root_module(parentmodule(plain)) in (Base, Core) || is_test_logger(plain) ? string(nameof(plain)) : ""
     end
-    return get(names.library.types, name, -1) == length(plain.parameters) ? name : nothing
+    return get(names.library.types, name, -1) == length(plain.parameters) - is_waiting_call ? name : nothing
 end
+
+"Whether a type is a logger of the package `Test` of Julia. The converter has one in its support files (`LogFunctions.gl`)."
+is_test_logger(plain::DataType) = plain <: Base.CoreLogging.AbstractLogger && nameof(find_root_module(parentmodule(plain))) === :Test
+
+"Whether a type is `Base.Fix1` or `Base.Fix2`. Julia writes them as `Fix{1}` and `Fix{2}`, and Giulia has a struct for each."
+is_waiting_call_type(plain::DataType) = plain.name.wrapper === Base.Fix && plain.parameters[1] isa Int
 
 "Whether `value` is the type `Channel` of Giulia. It has no type parameter, and takes each value. `Channel{Int}` of Julia throws for a value that is no `Int`."
 is_open_channel(names::ProgramNames, value) = value isa Type && value !== Union{} && value <: Channel && get(names.library.types, "Channel", -1) == 0
@@ -386,10 +396,11 @@ function write_type_value!(c::Conversion, value)
     is_closure_type(plain) && return "Function"
     thing = (plain.name.module, plain.name.name)
     if value isa DataType && value <: Function && (is_function_type(value) || find_meaning(c.names, thing...).kind !== :type)
-        add_reason!(c, :function_type)                                    # the type of one function has no name
         named = is_function_type(value) ? (parentmodule(value.instance), nameof(value.instance)) : nothing
-        named !== nothing && is_own_thing(c.names, named) && add_need!(c, named)
-        return string("typeof(", make_plain_name(named === nothing ? thing[2] : named[2]), ")")
+        named === nothing && (add_reason!(c, :function_type); return string("typeof(", make_plain_name(thing[2]), ")"))
+        is_own_thing(c.names, named) || return string("typeof(", get(GIULIA_FUNCTIONS, value.instance, make_plain_name(named[2])), ")")
+        add_need!(c, named)
+        return string("typeof(", get_name(c.names, named), ")")
     end
     is_plain = plain.name.wrapper === value
     list_name = find_list_name(plain)
@@ -398,7 +409,7 @@ function write_type_value!(c::Conversion, value)
         name = list_name !== nothing ? list_name : something(library_name, get_name(c.names, thing))
         is_plain && return name
         own = find_own_variables(value)
-        needed = plain.parameters[1:(list_name !== nothing ? 1 : count_needed_parameters(value))]
+        needed = plain.parameters[(is_waiting_call_type(plain) ? 2 : 1):(list_name !== nothing ? 1 : count_needed_parameters(value))]
         parts = [write_type_part!(c, open_dictionary_part(value, part), own) for part in needed]
         return isempty(parts) || parts == ["<:Any"] ? name : string(name, "{", join(parts, ","), "}")
     end

@@ -228,7 +228,7 @@ end
 """
 The code of a tuple with names from the list `x` behind a `;`. The keywords `options...` of the method are one already. A message of Giulia
 says when the list has another type. For an argument without a type, only the run knows it, so this argument always goes through the support function.
-So do the pairs of an argument `fields...`, which are a tuple.
+So do the pairs of an argument `fields...`, which are a tuple, and the pairs of a rule, such as `(name => value for (name, value) in options)`.
 """
 function convert_named_values(c::Conversion, x; is_needed::Bool = :named_values in c.forms)
     signature = get_head(c.code) in (:function, :(=)) ? get_signature_call(c.code.args[1]) : nothing
@@ -236,7 +236,8 @@ function convert_named_values(c::Conversion, x; is_needed::Bool = :named_values 
     keywords = Any[part for argument in arguments if get_head(argument) === :parameters for part in argument.args]
     is_open = Expr(:..., x) in arguments || any(argument -> (get_head(argument) === :kw ? argument.args[1] : argument) === x, [arguments; keywords])
     is_own_list = Expr(:..., x) in keywords
-    return (is_needed || is_open) && !is_own_list && has_support(c, "make_named_values") ? Expr(:support, "make_named_values", x) : x
+    is_rule = get_head(x) in (:generator, :comprehension, :typed_comprehension)
+    return (is_needed || is_open || is_rule) && !is_own_list && has_support(c, "make_named_values") ? Expr(:support, "make_named_values", x) : x
 end
 
 """
@@ -247,5 +248,15 @@ is_unwrapped_type(c::Conversion, x) = x isa Symbol && has_part(c.code) do part
     get_head(part) === :(=) && part.args[1] === x && get_head(part.args[2]) === :call && any(value -> has_meaning(c, part.args[2].args[1], value), (Base.unwrap_unionall, supertype))
 end
 
-"Whether `x` is a call that gives the type of the items of a list, as `eltype(list)[a, b]` has it."
-gives_item_type(c::Conversion, x) = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eltype) && has_support(c, "make_list_of_type")
+"""
+Whether `x` is a type that only the run knows and that can stand before a list: a call that gives the type of the items of a list, as
+`eltype(list)[a, b]` has it, or the type parameter of a local function, as in `T[a, b]`.
+"""
+gives_item_type(c::Conversion, x) = has_support(c, "make_list_of_type") &&
+    (get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eltype) || is_type_of_closure(c, x))
+
+"Whether the variable `x` is a type parameter of a local function, which gets a type as its argument in Giulia."
+is_type_of_closure(c::Conversion, x) = x isa Symbol && has_part(c.code) do part
+    (part !== c.code && is_local_function(part) || is_closure(part)) && get_head(part.args[1]) === :where && x in part.args[1].args[2:end] &&
+        write_out_type_parameters(c, part.args[1]) !== part.args[1]
+end

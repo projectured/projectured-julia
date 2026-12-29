@@ -125,6 +125,19 @@ function min(a::Int, b::Int, c::Int, d::Int)::Int
     return min(min(a, b), min(c, d))
 end
 
+function max(a::Real, b::Real, c::Real, d::Real, e::Real)::Any
+    return max(max(max(max(a, b), c), d), e)
+end
+
+# The library joins up to six parts of a path.
+function joinpath(one::AbstractString, two::AbstractString, three::AbstractString, four::AbstractString, five::AbstractString, six::AbstractString, seven::AbstractString)::String
+    return joinpath(joinpath(one, two, three, four, five, six), seven)
+end
+
+function joinpath(one::AbstractString, two::AbstractString, three::AbstractString, four::AbstractString, five::AbstractString, six::AbstractString, seven::AbstractString, eight::AbstractString)::String
+    return joinpath(joinpath(one, two, three, four, five, six), seven, eight)
+end
+
 function max(a::Int, b::Int32)::Int
     return max(a, Int(b))
 end
@@ -537,6 +550,28 @@ function map(change::F, items::AbstractVector, others::AbstractVector, more::Abs
     return narrow_list(values)
 end
 
+# In Julia, `map` takes two values that a loop takes and gives a list, or a tuple for two tuples. Giulia itself has `map` for one tuple with names, so an open method for one value would take its calls.
+function map(change::F, items, others)::Any where {F}
+    if items isa NamedTuple && others isa NamedTuple
+        throw(ArgumentError("map has no text for two tuples with names"))
+    end
+    values = Any[]
+    others_list = Any[]
+    for other in others
+        push!(others_list, other)
+    end
+    for item in items
+        if length(values) == length(others_list)
+            break
+        end
+        push!(values, change(item, others_list[length(values) + 1]))
+    end
+    if items isa Tuple && others isa Tuple
+        return (values...,)
+    end
+    return narrow_list(values)
+end
+
 # The items of the first list that the second value does not have, each one time.
 function setdiff(first::Vector{T}, second)::Vector{T} where {T}
     kept = T[]
@@ -575,6 +610,18 @@ function intersect(first::Vector{T}, second)::Vector{T} where {T}
         end
     end
     return kept
+end
+
+# In Julia, another first value than a list or a set gives a list too.
+function intersect(first, second)::Any
+    if first isa AbstractSet
+        throw(ArgumentError("intersect has no text for this type of set"))
+    end
+    items = Any[]
+    for item in first
+        push!(items, item)
+    end
+    return intersect(narrow_list(items), second)
 end
 
 # The type of the set is the one that Julia gives to a list of these parts.
