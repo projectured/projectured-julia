@@ -2678,6 +2678,29 @@ function describe_fault(work, label::String)
     return value
 end
 
+"The size, or an error: no name `lost_size` and no function `find_lost_size` has a value."
+read_lost_name(size::Int) = size > 2 ? lost_size + size : size
+call_lost_name(size::Int) = size > 2 ? find_lost_size(size) : size
+
+"A macro that reads `mark\"near\"` in its argument. No macro has the name `@mark_str`."
+macro read_mark(code)
+    return Meta.isexpr(code, :macrocall) && code.args[1] === Symbol("@mark_str") ? uppercase(code.args[end]) : code
+end
+
+get_own_mark() = @read_mark mark"near"
+
+"A step with its size. The macro puts a list of such steps into the code as a value."
+struct CodeStep
+    name::Symbol
+    size::Union{Nothing, Int}
+end
+
+macro list_code_steps(names...)
+    return CodeStep[CodeStep(name, place == 1 ? nothing : place) for (place, name) in enumerate(names)]
+end
+
+count_code_steps() = sum(step -> step.size === nothing ? 10 : step.size, @list_code_steps near far wide)
+
 "The sizes with their kinds, in a list that says only the names of the parts."
 function list_named_kinds(sizes::Vector{Any})
     rows = NamedTuple{(:size, :kind)}[]

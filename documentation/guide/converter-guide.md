@@ -189,6 +189,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `sleep(seconds)` with a number of an open type | `sleep_for_seconds(seconds)`, a support function, only after Giulia refused the method. |
 | `NamedTuple{(:size, :kind)}[]`, a list that says only the names of the parts | `NamedTuple[]`. The list also takes a tuple with other names, and Julia stops there. |
 | `catch_backtrace()` in a local function that `catch` blocks call | The function gets the trace as its last argument, and each call gives `catch_backtrace()`, because Giulia has it only in the block. |
+| a name without a value, such as one that a module imports and that its module never defines | `read_unknown_name(:name)`, a support function that throws the `UndefVarError` of Julia when the run reads the name. |
+| a list or a struct that a macro puts into the code as a value | `CodeStep[CodeStep(:near, nothing), CodeStep(:far, 2)]`. Each run of the code makes the value again. In Julia, it is one value, so the program must not change it. |
 | `collect(0.5:count)` | `make_number_list(0.5, count)`, a support function, as for a range of whole numbers. |
 | `IdDict(near => 1, far => 2)` | `make_identity_dictionary([near => 1, far => 2])`, a support function. The list of the pairs gives the types of the dictionary. |
 | `setindex!(sizes, 1, "new")` as a value | `set_item!(sizes, 1, "new")`, a support function that gives the object, because Giulia has no call of `setindex!`. |
@@ -690,8 +692,9 @@ each default value of the method stops with the same error. After the last answe
 A test function of Julia becomes one test of Giulia or more:
 
 - `@test check` becomes an `if` with an error, and `@test_throws` becomes a `try`. `@test_throws "words" code` asks whether the text of the
-  exception has these words, and a regular expression in their place asks for a match. `@test_throws KeyError(:b) code` compares the type and
-  each field of the exception, as in Julia. The converter refuses a function or a variable in the place of the words.
+  exception has these words, and a regular expression in their place asks for a match. A local variable in their place holds the words.
+  `@test_throws KeyError(:b) code` compares the type and each field of the exception, as in Julia. The converter refuses a function in the
+  place of the words.
 - `@test_throws MethodError count_row([4, 5])` becomes `count_row(open_value([4, 5]))`, and so does a `TypeError`. Giulia knows the types of the
   values and refuses such a call before the run. With open values, the call throws in the run, as in Julia.
 - `@test a ≈ b atol = 0.1` is the call with the option as a keyword, `≈(a, b; atol = 0.1)`, as in Julia.

@@ -740,6 +740,8 @@ function test_forms()
     @testset "words in the text of an exception" begin
         @test_throws "no marker for" SampleProgram.name_marker(:line)
         @test_throws "for line" SampleProgram.name_marker(:line)
+        words = "no marker"
+        @test_throws words SampleProgram.name_marker(:line)
     end
     @testset "places in a list and digits" begin
         @test SampleProgram.take_names(["near", "far", "nearest"], [3, 1, 3]) == ["nearest", "near", "nearest"]
@@ -869,6 +871,10 @@ function test_forms()
         @test SampleProgram.list_half_steps(3) == [0.5, 1.5, 2.5] && SampleProgram.list_half_steps(0) == Float64[]
         @test SampleProgram.list_named_kinds(Any[2, "a"]) == [(size = 2, kind = :whole), (size = "a", kind = :other)] && isempty(SampleProgram.list_named_kinds(Any[]))
         @test SampleProgram.describe_fault(() -> 3, "work") == 3 && SampleProgram.describe_fault(() -> error("no size"), "work") == "work: no size somewhere"
+        @test SampleProgram.read_lost_name(1) == 1 && SampleProgram.call_lost_name(2) == 2
+        @test_throws UndefVarError SampleProgram.read_lost_name(3)
+        @test_throws UndefVarError SampleProgram.call_lost_name(3)
+        @test SampleProgram.get_own_mark() == "NEAR" && SampleProgram.count_code_steps() == 10 + 2 + 3
         near, far = [1], [1]
         @test SampleProgram.find_own_size(near, far, far) == 2 && SampleProgram.find_own_size(near, far, [1]) == 0
         @test SampleProgram.press_keys("d") == ["ab", "dcc", "abbb"] && SampleProgram.change_two_ways([1, 2]) == ([2, 4], [2, 3])

@@ -214,10 +214,10 @@ end
 """
 `@test_throws Type code` runs the code in a `try`, and asks the exception for its type. `@test_throws Type(values...) code` also compares each
 field of the exception, as Julia does. `@test_throws "words" code` asks whether the text of the exception has these words, and a regular
-expression in the place of the words asks for a match.
+expression in the place of the words asks for a match. A local variable there holds the words.
 """
 function write_throw_check!(c::Conversion, x::Expr)
-    has_words = length(x.args) == 3 && (x.args[2] isa String || is_pattern(x.args[2]))
+    has_words = length(x.args) == 3 && (x.args[2] isa String || is_pattern(x.args[2]) || haskey(c.locals, x.args[2]))
     made_type = length(x.args) == 3 ? find_exception_type(c, x.args[2]) : nothing
     if length(x.args) != 3 || !has_words && made_type === nothing && !is_type_name(c, x.args[2])
         add_reason!(c, :other_form, "a check of an exception with something else than its type, its value or a text")
