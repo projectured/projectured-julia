@@ -19,7 +19,7 @@ using .ConverterModule: can_be_in_program, find_constructor_values, run_part, Gi
     ADDED, find_giulia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
     convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, stop_method!, restore_stopped_methods!, restore_accepted_methods!, find_waiting_callers, join_refused_names, write_stopping_method, tests_missing_type, find_running_constants, misses_definition, find_lost_names, find_library_type, STOPPING_BODY, stop_idle_methods!, is_inside_module, Need, Conversion, write_type_value!, write_supertype!, make_program_names, TrialProgram, remove_hidden_methods, expand_macros, make_text_form, make_present_form, make_test_returns, has_name_inside, takes_types, describe_giulia_version, read_giulia_version, make_default_form, ProgramNames, has_waiting_method,
     send_text, TRIAL_BRANCH, LIBRARY_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_type_call_form, make_part_form, make_early_form, make_item_form, calls_own_function, read_operation_slots,
-    find_element_type, visit_generators!, find_run_methods, find_code_lines, find_last_line, read_method_list, write_method_list, write_list_report, collect_definition_names, TYPE_ONLY, LISTED_TYPE, find_test_part, ConvertedDefinition, ConvertedProgram
+    find_element_type, visit_generators!, find_run_methods, find_code_lines, find_last_line, read_method_list, write_method_list, write_list_report, collect_definition_names, write_stored_program, TYPE_ONLY, LISTED_TYPE, find_test_part, ConvertedDefinition, ConvertedProgram
 
 isempty(ARGS) || println(describe_giulia_version(read_giulia_version(abspath(ARGS[1]))))
 const SMALL_LIBRARY = add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER)
@@ -2306,6 +2306,34 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("The list has 2 methods. Giulia accepts 1 of them (50.0 %).", report)
         @test occursin("- `SampleProgram.get_area(box::Box)`: can run\n", report) && occursin("- `$(refused)`: refused, ", report)
         @test !occursin("## The lists of methods", sprint(write_day_report, "the sample program", record, nothing, String[]))
+    end
+
+    @testset "the methods with the types of a tuple that no run calls" begin
+        rules = include(joinpath(@__DIR__, "sample", "TupleRules.jl"))
+        function stop_methods(run_methods)
+            program = Base.invokelatest(convert_program, rules, LIBRARY)
+            Base.invokelatest(stop_idle_methods!, program, run_methods, Module[])
+            return program, last.(collect_definition_names(program))
+        end
+        skipper, indices = "Base.iterate(skipper::Skipper, ", "Base.iterate(indices::Indices, "
+        nothing_place, union_place = "(_, place)::Tuple{Nothing, Any})", "(_, place)::Tuple{Union{Nothing, Int}, Any})"
+        program, names = stop_methods(String[])
+        # The method for each tuple stops for the calls of the other one, and its error has both names. It stays the only one that stops for them.
+        @test !(skipper * nothing_place in names) && skipper * "state::Tuple)" in names
+        text = only(converted.text for converted in program.definitions if startswith(converted.text, "function Base.iterate(skipper::Skipper, state::Tuple)"))
+        @test occursin("does not have $(skipper)state::Tuple), or $skipper$nothing_place", text)
+        # Of three methods, the one with the wider tuple goes first, and then no method is between the other two.
+        @test sort!(reduce(vcat, values(program.names.left_out))) == [indices * nothing_place, indices * union_place, skipper * nothing_place]
+        report = sprint(io -> write_stored_program(io, program, GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[], [1])))
+        @test occursin("because no run calls them and another method stops for their calls: 3.", report) && occursin("`$skipper$nothing_place`", report)
+        # A method with a default value is more than one method, and `find_end` has no other method.
+        @test count(startswith("TupleProgram.find_place("), names) == 2 && count(startswith("TupleProgram.find_end("), names) == 1
+        # When a run calls the method between the two, the first one stays: its calls would run the method between them.
+        _, names = stop_methods([indices * union_place])
+        @test indices * nothing_place in names && indices * union_place in names && !(skipper * nothing_place in names)
+        # A method that a run calls stays, and it takes the place of no other one.
+        program, names = stop_methods([skipper * nothing_place, indices * "state::Tuple)"])
+        @test skipper * nothing_place in names && indices * nothing_place in names && isempty(program.names.left_out)
     end
 
     @testset "the replacements that need a person" begin

@@ -59,6 +59,8 @@ tests, such as the start function of a program. `type_value_names` has the argum
 get a type of the program as their value somewhere.
 `listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
 whether the lists and the tables keep them. A whole program keeps each of them.
+`left_out` has the names of the methods that `leave_out_tuple_methods!` took out of the program, for the method
+that stops for the calls of each one.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -79,9 +81,10 @@ struct ProgramNames
     starts::Set{Thing}
     type_value_names::Set{Symbol}
     listed_things::Dict{Thing, Bool}
+    left_out::Dict{Definition, Vector{String}}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
