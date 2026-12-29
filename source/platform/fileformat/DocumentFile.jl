@@ -866,8 +866,9 @@ that noted the change read nothing of the file and knows nothing of what the cha
 means: the receiver decides. A [`FileDocument`](@ref) adds one to the count of
 changes in its [`FileDiskState`](@ref), and reads the file when a view of it is
 drawn ([`demand_file_text`](@ref)); the answer of that read is stored by
-[`ApplyFileTextOperation`](@ref). The default takes none, and so does a file with no
-name.
+[`ApplyFileTextOperation`](@ref). A file on disk with the time and the size of the
+last read, load or save is no change ([`is_file_stale`](@ref)), so a file does not
+take its own save. The default takes none, and so does a file with no name.
 """
 function receive_file_change! end
 
@@ -876,6 +877,9 @@ receive_file_change!(editor, receiver) = false
 function receive_file_change!(editor, file::FileDocument)
     isempty(get_filename(file)) && return false
     state = get_file_disk_state(file)
+    # A count makes the text of the file not final until a task read it, and each print
+    # that depends on this text runs again. An own save has nothing to read.
+    state.file_stamp === nothing || is_file_stale(file) || return false
     state.read_count += 1
     true
 end
@@ -1000,12 +1004,12 @@ end
     ApplyFileTextOperation(file, read_count, answer)
 
 Store what the read of the file of `file` found for the change `read_count`. An
-answer that a newer change follows is dropped. The hash of the new text equals the
-hash of the file after its own save or load, and nothing happens. A file that was not
-read yet, a file that a person does not edit, and a file with no edits since its
-last load or save take the new document ([`ReloadFileOperation`](@ref)). A file with
-edits that are not saved, or with no history that says, keeps what it holds and
-shows its band: "Load it" takes the new document, and "Keep mine" keeps the edits
+answer that a newer change follows is dropped. Nothing happens when the new text has
+the hash of the last load or save of the file. A file that was not read yet, a file
+that a person does not edit, and a file with no edits since its last load or save
+take the new document ([`ReloadFileOperation`](@ref)). A file with edits that are not
+saved, or with no history that says, keeps what it holds and shows its band: "Load
+it" takes the new document, and "Keep mine" keeps the edits
 ([`KeepFileEditsOperation`](@ref)). A read that failed logs its exception and
 changes nothing.
 
