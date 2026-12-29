@@ -30,8 +30,8 @@ let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), 
         [["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedPDF"]; ["Projectured$domain" for domain in FORMAT_DOMAINS]],
         [["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest"]; ["Projectured$domain$kind" for domain in FORMAT_DOMAINS for kind in ("Example", "Test")]];
         replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl", "CodeReplacements.gl"],
-        # Four tests read the names of these modules.
-        module_tables = Module[ProjecturedMathExample, ProjecturedJuliaExample, ProjecturedGraph.GraphModule],
+        # Seven tests read the names of these modules.
+        module_tables = Module[ProjecturedMathExample, ProjecturedJuliaExample, ProjecturedGraph.GraphModule, ProjecturedJulia.JuliaModule, ProjecturedResearch.ResearchModule, ProjecturedWorkflow.WorkflowModule],
         # The parser of Giulia, which reads the formulas.
         branch_functions = ["giulia-parser" => ["parse_code"]],
         helpers = [HelpTable => "HelpTable.jl", ToolNames => "ToolNames.jl", FloatRanges => "FloatRange.jl", LinePatterns => "LinePatterns.jl", DateTexts => "DateTexts.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],

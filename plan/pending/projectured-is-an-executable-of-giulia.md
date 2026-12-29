@@ -128,11 +128,18 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
 
   | Group | Test sets | Causes |
   |---|---|---|
-  | a repair of the converter | 33 | 8 an empty list or dictionary whose type only Julia finds; 6 a method such as `min`, `abs` or `vcat` for these types is not in the support files; 5 `CompoundOperation(list)`; 5 a helper of the tests has no text; 4 a module as a value; 3 not known yet; 2 a `.jl` file has no format in the test program |
+  | a repair of the converter | 35, and 16 of them pass since then | 8 an empty list or dictionary whose type only Julia finds; 6 a method such as `min`, `abs` or `vcat` for these types is not in the support files; 5 `CompoundOperation(list)`; 5 a helper of the tests has no text; 5 a module as a value; 3 not known yet; 3 a `.jl` file has no format in the test program |
   | on a branch of Giulia | 10 | Julia code with more than one statement (`statements-in-a-text`) |
-  | no branch of Giulia | 30 | 10 comments and docstrings in Julia code; 7 a form such as `f.(xs)` or `let`; 5 a type parameter in a call that selects its method in the run; 3 dates; 2 `randn`; 1 each: a matrix, a function without a name with a variable number of arguments, the name of a field of an open type |
-  | new code in the running program | 49 | 44 a formula computes its value; 3 `eval`; 2 `eval` of a method and the list of the methods. The plan is `new-code-in-a-program` of Giulia |
+  | no branch of Giulia | 29 | 9 comments and docstrings in Julia code; 7 a form such as `f.(xs)` or `let`; 5 a type parameter in a call that selects its method in the run; 3 dates; 2 `randn`; 1 each: a matrix, a function without a name with a variable number of arguments, the name of a field of an open type |
+  | new code in the running program | 48 | 44 a formula computes its value; 2 `eval`; 2 `eval` of a method and the list of the methods. The plan is `new-code-in-a-program` of Giulia |
   | can never pass as it is | 12 | 6 the text has `module`, `using` or `import`, which the parser does not get; 6 the test compares with the parser of Julia. No set measures the memory or the layout of Julia |
+
+  **474 of 592 sets pass with the repairs after the count** (2026-12-29, 13:34), and no set was lost. A trial put only the new texts into the store of the count and ran all its tests: the constructor for a list, `vcat` of two lists with other items, and a function of a module by its name (converter-constants 3f4e3e47e), and the rule for `.jl` files, the replacement for `_take!` of RST and the comparison of two Math trees (this branch). The next complete count must confirm the number.
+
+  - **An RST directive without options ended the parser,** also in the program itself. The dictionary of its options is empty, and the converter does not know the types of an empty dictionary. Julia gives a `Dict{Any,Any}` there (measured), so the replacement gives it too. The converter gets no general rule: in another place, the answer of Julia can be another one, and "Giulia converter 2" asks the user first.
+  - **Three more modules have a table of their names for the tests** (a decision of the assistant): `JuliaModule`, `ResearchModule` and `WorkflowModule`. No run has them yet.
+
+  **The 7 sets with a form that `parse_code` refuses** (tried by "Giulia macro" on 2026-12-29 with the texts of the tests): none of them passes with the branch `simple-spellings` alone. One passes with `parse_written_code` of the branch `written-tree` (a short method with `where`). Three need a call or an operator with a dot, such as `f.(xs)` and `a .+ b`, in step 5 of the plan of the matrices. One needs a list from a rule without brackets, `sum(f(i) for i in 1:3)`. One has `Vector{<:Real}()`, which has no plan. The one with `let` also has a local function with a `where`, which stays refused.
 
   `test_markdown_to_syntax` counts as a set that does not pass. It gives `nothing`, and a test of Giulia must give a `Bool`, so it left the program, and the run says 591 sets.
 

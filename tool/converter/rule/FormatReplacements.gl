@@ -199,6 +199,22 @@ function _parse_blocks_MarkdownModule(lines::Vector{String})::Vector{MarkdownDoc
     return blocks
 end
 
+# replaces ProjecturedRST.RstModule._take!(options, names) hash aa2cab71b49ee60f
+# The converter does not know the types of an empty dictionary from a rule. Here, Julia gives a `Dict{Any,Any}`.
+function _take!(options, names)::Tuple
+    kept = filter(o -> !(o.name in names), options)
+    taken = Dict{String,String}()
+    for option in options
+        if option.name in names
+            taken[option.name::String] = option.value::String
+        end
+    end
+    if length(taken) == 0
+        return (Dict{Any,Any}(), kept)
+    end
+    return (taken, kept)
+end
+
 # replaces ProjecturedRST.RstModule._bullet_match(line::AbstractString) hash 813ab5b4338dbd1c
 # Giulia has no regular expression. LinePatterns has a function in the place of each pattern.
 function _bullet_match(line::AbstractString)
@@ -1108,8 +1124,8 @@ function _math_equal(a, b)::Bool
             if length(xs) != length(ys)
                 return false
             end
-            for (u, v) in zip(xs, ys)
-                if !_math_equal(u, v)
+            for place in 1:length(xs)
+                if !_math_equal(xs[place], ys[place])
                     return false
                 end
             end
