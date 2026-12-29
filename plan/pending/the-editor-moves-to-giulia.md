@@ -3471,3 +3471,22 @@ The commits of `converter-constants` after 38e186df7 land after `main` is in the
 - [ ] The measure against `main`: instructions of the JSON editor, and the size of its program file. The limit is 2 %.
 - [ ] A count of the 38 kernel sets that need a repair of the converter.
 - [ ] The user approves the land and the push.
+
+### The next fixed commit of Giulia, after 687ad5962
+
+The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as
+Julia without it.
+
+These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
+
+- [ ] The default constructor beside `Group(parts...)` goes (fault 297). It is in `DefinitionText.jl`.
+- [ ] The type of an empty dictionary or set in a constructor goes, `name_empty_values` in `TupleText.jl` (fault 298).
+- [ ] `deepcopy`, `atexit`, `invoke` with a `Val` type, `supertype` without parameters, and a method with `items...` beside one with two arguments need no list of stops (branch `six-gaps`).
+- [ ] The start of the converted editor has `WATCH_PLACE => make_watch_place()` beside the place of the log, and the replacements for the watched folders go.
+- [ ] Julia code with more than one statement, with comments and with docstrings goes through `parse_written_code`.
+- [ ] `2x`, a short definition, a chain of comparisons and a symbol with other characters stay as they are in Julia.
+
+These gaps close with `wrong-answers`:
+
+- [ ] The pair of a name and a closure keeps its text without `Pair{String,Function}` (fault 299). It is in `ValueText.jl`.
+- [ ] `narrow_list` goes where a loop only fills a list.
