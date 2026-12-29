@@ -182,6 +182,12 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `(ins, text, place = Any) -> …`, and a local function with a default value | The same text. The converter refuses a default value that needs lines of its own, has a closure, or names an argument behind it. |
 | a local function with more than one method | One local function. It selects the code with `isa`, and the most exact method comes first, as in Julia. Another value throws a `MethodError`, by a call of `throw_method_error()` of the support functions, because a program can not make this exception in Giulia. The converter refuses methods without an order, with another count of arguments, or with default values. |
 | `press(box, key) = …` beside `press(key) = …`, two methods of a local function with other counts of values | One local function for each count, `press` and `press_2`, and each call has the right name. Each use of the name must be a call that shows its count of values. |
+| `write(; name => value)` and `(; name => value)`, where only the run knows the name | `write(; make_named_values(Any[name => value])...)`, a support function. |
+| `randn()` and `randn(count)` | A support function with the same distribution. For a seed, it gives other numbers than Julia. |
+| `sleep(seconds)` with a number of an open type | `sleep_for_seconds(seconds)`, a support function, only after Giulia refused the method. |
+| `NamedTuple{(:size, :kind)}[]`, a list that says only the names of the parts | `NamedTuple[]`. The list also takes a tuple with other names, and Julia stops there. |
+| `collect(0.5:count)` | `make_number_list(0.5, count)`, a support function, as for a range of whole numbers. |
+| `IdDict(near => 1, far => 2)` | `make_identity_dictionary([near => 1, far => 2])`, a support function. The list of the pairs gives the types of the dictionary. |
 | `setindex!(sizes, 1, "new")` as a value | `set_item!(sizes, 1, "new")`, a support function that gives the object, because Giulia has no call of `setindex!`. |
 | a local function that calls itself | The same function with the result type `Any`, when the program writes none. |
 | a local function with keywords | The same text. |

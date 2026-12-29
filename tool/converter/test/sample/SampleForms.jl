@@ -2501,6 +2501,10 @@ Base.wait(work::CountedWork) = (push!(work.waits, 1); nothing)
 
 "The work can be a task, a process or a work of the program."
 finish_any_work(work) = (wait(work); true)
+
+"Sleeps for a number of seconds whose type only the run knows, and gives this number."
+rest_for(seconds) = (sleep(seconds); seconds)
+
 Base.fetch(work::CountedWork) = length(work.waits)
 
 "The value of a task or of a work of the program."
@@ -2624,6 +2628,9 @@ function change_two_ways(numbers::Vector{Int})
     return (double_items(numbers), raise_items(numbers))
 end
 
+"A tuple with a name that only the run knows, and a call with such a keyword."
+make_named_side(name::Symbol, size::Int) = ((; name => size), write_sides(; left = 1, right = 2, name => size))
+
 "The dictionary after a call of `setindex!` whose value the code uses."
 count_after_change(sizes::Dict{String, Int}) = length(setindex!(sizes, 1, "new"))
 
@@ -2650,6 +2657,31 @@ are_near(items, others, make_limit) = all(isapprox.(items, others; atol = make_l
 have_small_sums(items::Vector{Int}, limit::Int) = (all(item + step < limit for item in items, step in 1:3), sum(item + step >= limit ? 1 : 0 for item in items, step in 1:3))
 
 # ── random numbers ──
+
+"The count of some random numbers of the normal distribution, and whether their mean and the mean of their squares are near 0 and 1."
+function measure_normal_numbers(count::Int)
+    numbers = randn(count)
+    return (length(numbers), abs(sum(numbers) / count) < 0.2, abs(sum(number * number for number in numbers) / count - 1) < 0.3)
+end
+
+"The smallest and the largest one of three numbers, each with a type that only the run knows."
+find_both_ends(sizes::Vector{Any}) = (min(sizes[1], sizes[2], sizes[3]), max(sizes[1], sizes[2], sizes[3]))
+
+"The sizes with their kinds, in a list that says only the names of the parts."
+function list_named_kinds(sizes::Vector{Any})
+    rows = NamedTuple{(:size, :kind)}[]
+    foreach(size -> push!(rows, (size = size, kind = size isa Int ? :whole : :other)), sizes)
+    return rows
+end
+
+"The numbers from 0.5 to `count` in steps of 1."
+list_half_steps(count::Int) = collect(0.5:count)
+
+"The size that belongs to `wanted` itself, or 0. Another list with the same items has no size here."
+function find_own_size(near::Vector{Int}, far::Vector{Int}, wanted::Vector{Int})
+    sizes = IdDict(near => 1, far => 2)
+    return get(sizes, wanted, 0)
+end
 
 "Whether a random number is below 1, whether random places are in `names`, and a random name of the list."
 function pick_names(names::Vector{String}, count::Int)

@@ -25,11 +25,15 @@ function is_test_function(definition::Definition)
         (has_checks(definition.form.args[2]) || is_test_call(definition.form.args[2]))
 end
 
-"Whether the code of a function is only a call of another test function with values, as `test_row() = test_part(\"row\")`."
+"Whether the code of a function has only calls of other test functions with values, as `test_row() = test_part(\"row\")`, also inside of a test set."
 function is_test_call(x)
     statements = get_statements(x)
-    length(statements) == 1 && get_head(statements[1]) === :call && length(statements[1].args) >= 2 || return false
-    return statements[1].args[1] isa Symbol && startswith(string(statements[1].args[1]), "test_")
+    if length(statements) == 1 && is_test_set(statements[1])
+        body = read_test_set(statements[1])[2]
+        return body !== nothing && is_test_call(body)
+    end
+    is_call(part) = get_head(part) === :call && length(part.args) >= 2 && part.args[1] isa Symbol && startswith(string(part.args[1]), "test_")
+    return !isempty(statements) && all(is_call, statements)
 end
 
 "The title of a test set, and its body. The title is `nothing` when it is no plain text, and the body when the set has options."

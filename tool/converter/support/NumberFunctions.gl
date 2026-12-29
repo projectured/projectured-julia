@@ -400,9 +400,31 @@ function abs(value)::Any
     if value isa Float64
         return reinterpret(Float64, reinterpret(Int, value) & typemax(Int))
     end
+    if value isa Int32
+        if value < Int32(0)
+            return Int32(0) - value
+        end
+        return value
+    end
     number = value::Int
     if number < 0
         return -number
     end
     return number
+end
+
+# A random number of the normal distribution, by the polar method. It is random as in Julia, but a program that gives a seed gets other numbers than in Julia.
+function randn()::Float64
+    while true
+        first = 2.0 * rand() - 1.0
+        second = 2.0 * rand() - 1.0
+        size = first * first + second * second
+        if size > 0.0 && size < 1.0
+            return first * sqrt(-2.0 * log(size) / size)
+        end
+    end
+end
+
+function randn(count::Int)::Vector{Float64}
+    return [randn() for place in 1:count]
 end

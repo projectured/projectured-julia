@@ -6,7 +6,7 @@ function write_tuple!(c::Conversion, items)
         texts = write_elements!(c, items; is_tuple = true)
         return length(texts) == 1 ? string("(", texts[1], ",)") : string("(", join(texts, ", "), ")")
     end
-    parts = [part for item in items for part in (get_head(item) === :parameters ? item.args : (item,))]
+    parts = [open_keyword(c, part) for item in items for part in (get_head(item) === :parameters ? item.args : (item,))]
     parts = Any[get_head(part) === :... ? Expr(:..., convert_named_values(c, part.args[1])) : part for part in parts]
     split = map(split_keyword, parts)
     for (part, (name, _)) in zip(parts, split)
@@ -19,6 +19,12 @@ function write_tuple!(c::Conversion, items)
         return string("(; ", join((get_head(part) === :... ? string(text, "...") : string(name, " = ", text) for (part, name, text) in zip(parts, names, texts)), ", "), ")")
     end
     return string("(", join((string(name, " = ", text) for (name, text) in zip(names, texts)), ", "), length(parts) == 1 ? ",)" : ")")
+end
+
+"The part `name => value` behind a `;`, whose name only the run knows, as the parts of a list with this pair. Each other part stays the same."
+function open_keyword(c::Conversion, part)
+    is_pair(part) && split_keyword(part)[1] === nothing && has_support(c, "make_named_values") || return part
+    return Expr(:..., Expr(:support, "make_named_values", Expr(:ref, :Any, part)))
 end
 
 "Whether `x` is the code of a tuple with names, such as `(; a = 1)`."

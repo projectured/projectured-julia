@@ -472,7 +472,9 @@ function write_index!(c::Conversion, x::Expr)
         # Giulia converts no part of a list with `...`, so the whole list gets the type.
         names_pair_type(c, target) && any(item -> get_head(item) === :..., indices) &&
             return write_value!(c, Expr(:call, GlobalRef(Base, :convert), Expr(:curly, GlobalRef(Base, :Vector), target), Expr(:ref, :Any, indices...)))
-        text = write_type!(c, target)
+        # `NamedTuple{(:size, :kind)}[]` says only the names of the parts. Giulia has no text for this type, so its list takes each tuple with names.
+        says_only_names = get_head(target) === :curly && length(target.args) == 2 && has_meaning(c, target.args[1], NamedTuple) && get_head(target.args[2]) === :tuple
+        text = says_only_names ? "NamedTuple" : write_type!(c, target)
         fit_item(item) = has_meaning(c, target, String) ? make_whole_text(c, item, "this array") : name_item_type(c, item)
         return string(text, "[", join(write_elements!(c, Any[fit_item(item) for item in indices]; takes_each = has_meaning(c, target, Any)), ", "), "]")
     end
@@ -676,11 +678,11 @@ function find_made_struct(c::Conversion, x::Expr)
     return plain isa DataType && isstructtype(plain) && is_own_module(c.names.rules, plain.name.module) ? plain.name.wrapper : nothing
 end
 
-"The functions that wait for a task, each with its support function for a value with an open type."
-const WAIT_FUNCTIONS = Dict{Any, String}(wait => "wait_for_open_value", fetch => "fetch_value")
+"The functions that wait for a task or for a time, each with its support function for a value with an open type."
+const WAIT_FUNCTIONS = Dict{Any, String}(wait => "wait_for_open_value", fetch => "fetch_value", sleep => "sleep_for_seconds")
 
 """
-`wait(value)` or `fetch(value)` for a value with an open type. A test of the type selects each method of the program, and the support function
+`wait(value)`, `fetch(value)` or `sleep(value)` for a value with an open type. A test of the type selects each method of the program, and the support function
 takes the types of the library.
 """
 function write_open_wait!(c::Conversion, callee, x)
@@ -1146,6 +1148,8 @@ function write_dictionary(c::Conversion, type, callee, arguments)
     type isa DataType && all(is_pair, arguments) && return write_filled_dictionary(callee, arguments)
     # Without the types in braces, Giulia takes them from a list of the pairs.
     type === Dict && length(arguments) > 1 && all(is_pair, arguments) && return Expr(:call, callee, Expr(:vect, arguments...))
+    type === IdDict && length(arguments) > 1 && all(is_pair, arguments) && has_support(c, "make_identity_dictionary") &&
+        return Expr(:support, "make_identity_dictionary", Expr(:vect, arguments...))
     # No call gets a list whose count only the run knows, and a library with a method for a tuple of pairs takes the list itself.
     type === Dict && length(arguments) == 1 && get_head(arguments[1]) === :... && has_library_method(c.names.library, "Dict", [["Tuple"]]) && return Expr(:call, callee, arguments[1].args[1])
     # Giulia does not find a type parameter of the method in `Dict{K,V}(pairs...)`. A part that is no pair is an error in both forms.
@@ -1602,7 +1606,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:support, "fetch_value", arguments[1]))
     elseif !has_splat && !isempty(arguments) && get_head(arguments[1]) !== :(::) && (type = find_present_type(c, value, thing[2])) !== nothing
         return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), Expr(:(::), arguments[1], type), arguments[2:end]...))
-    elseif value in (wait, fetch) && length(arguments) == 1 && !has_splat && get_head(arguments[1]) !== :(::) && :open_wait in c.forms && has_support(c, WAIT_FUNCTIONS[value])
+    elseif value in (wait, fetch, sleep) && length(arguments) == 1 && !has_splat && get_head(arguments[1]) !== :(::) && :open_wait in c.forms && has_support(c, WAIT_FUNCTIONS[value])
         return write_open_wait!(c, value, arguments[1])
     elseif value === nameof && (:open_name in c.forms || !isempty(c.names.rules.module_tables)) && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
         return write_value!(c, Expr(:support, "get_name_of", arguments[1]))
@@ -1853,6 +1857,7 @@ function write_arguments!(c::Conversion, arguments; callee = nothing, library_ke
     items = callee === nothing ? Any[] : Any[callee]        # the values, in the order of the run
     endings = Dict{Int, String}(); names = Dict{Int, String}()          # by the places of the items
     function add_keyword!(keyword)
+        keyword = open_keyword(c, keyword)
         name, value = split_keyword(keyword)
         get_head(keyword) === :... && (value = convert_named_values(c, value))
         name === nothing && get_head(keyword) !== :... && add_reason!(c, :named_tuple)

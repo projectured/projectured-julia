@@ -242,11 +242,32 @@ function join_methods(c::Conversion, name::Symbol, methods)
 end
 
 """
+The head `signature` with a call in the place of each default value that names a variable around the function by the name of an argument, such as
+`size = size + 1`. Giulia has no such default value, so a closure in front of the function computes it when a call needs it.
+"""
+function move_own_defaults!(c::Conversion, signature)
+    positional, keywords = split_closure_arguments(signature)
+    arguments = [positional; keywords]
+    find_names(parts) = reduce(vcat, map(find_names_of_argument, parts); init = Symbol[])
+    calls = IdDict{Any, Any}()
+    for (place, argument) in enumerate(arguments)
+        get_head(argument) in (:kw, :(=)) || continue
+        value = argument.args[2]
+        mentions_name(value, find_names(arguments[place:end])) && !mentions_name(value, find_names(arguments[1:place-1])) || continue
+        variable = make_variable!(c)
+        write_statement!(c, Expr(:(=), variable, Expr(:->, Expr(:tuple), value)), nothing)
+        calls[argument] = Expr(argument.head, argument.args[1], Expr(:call, variable))
+    end
+    replace_defaults(part) = haskey(calls, part) ? calls[part] : part isa Expr ? Expr(part.head, map(replace_defaults, part.args)...) : part
+    return isempty(calls) ? signature : replace_defaults(signature)
+end
+
+"""
 A function inside a method is a closure with a name. It has one method in Giulia. One that calls itself needs a result type.
 When a closure names it before this place, the function gets another name, and the variable takes it here.
 """
 function write_local_function!(c::Conversion, x::Expr)
-    signature = write_out_type_parameters(c, x.args[1])
+    signature = move_own_defaults!(c, write_out_type_parameters(c, x.args[1]))
     check_closure_form!(c, signature, true)
     name = get_signature_call(signature).args[1]
     name isa Symbol || return add_reason!(c, :closure_form, "a method of a value")
