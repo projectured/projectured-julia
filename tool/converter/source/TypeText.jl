@@ -444,7 +444,9 @@ end
 "Whether the braces of a type of the program have a limit, as in `Box{<:Item,Int}`, and not only types."
 function has_open_braces(value::Type)
     value isa UnionAll || return false
-    return any(in(find_own_variables(value)), Base.unwrap_unionall(value).parameters[1:count_needed_parameters(value)])
+    own = find_own_variables(value)
+    # A part can be a value of a package, whose `==` takes no type variable.
+    return any(part -> any(variable -> variable === part, own), Base.unwrap_unionall(value).parameters[1:count_needed_parameters(value)])
 end
 
 """

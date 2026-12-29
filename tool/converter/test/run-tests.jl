@@ -55,6 +55,15 @@ function convert_changed_sample(change, file::String)
     end
 end
 
+"A type with a value of a struct in its braces, whose `==` takes no type variable, as in a package for units."
+module RatedParts
+    struct Measure
+        size::Int
+    end
+    Base.:(==)(a::Measure, b) = error("no other value is a measure")
+    struct Rated{S, T} end
+end
+
 "A test function of Julia with a check that fails, for the outcomes of its test sets."
 module FailingTest
     using Test
@@ -1199,6 +1208,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         find_added(form) = length(ConverterModule.make_open_type_methods(SAMPLE.names, [Definition(:method, SampleProgram, "", 1, form, form, nothing)]))
         @test [find_added(form) for form in (:(f(a::T) where {T} = RowKeep{T}(a, 1)), :(f(a::T, b) where {T <: Shape} = ShapeKeep{T}(a)), :(f(a) = Tuple{typeof(a)}), :(f(a) = Val{a}()), :(f(a) = RowKeep{Int}(a, 1)), :(f(a) = (RowKeep{typeof(a)}(a, 1), RowKeep{eltype(a)}(a, 2))))] == [0, 0, 0, 0, 0, 1]
         in_method(code) = Conversion(SAMPLE.names, SampleProgram; code)
+        # Forms of other packages: a value in the braces of a type, a method that makes a tuple, and a function without a method in a block.
+        @test !ConverterModule.has_open_braces(RatedParts.Rated{RatedParts.Measure(1)}) && ConverterModule.has_open_braces(RatedParts.Rated{<:Any, Int})
+        write_method(form) = convert_definition(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing))
+        @test occursin("return (slot.letters...,)", write_method(:(Base.Tuple(slot::Slot) = Tuple(slot.letters))).text)
+        @test get_kinds(write_method(:(get_side(size::Slot) = (function find_mark end; size)))) == [:other_form]
         @test ConverterModule.make_open_type_call(in_method(:(f(a) = a)), :(RowKeep{typeof(a)}), Any[:(a...)]) === nothing && ConverterModule.make_open_type_call(in_method(:(f(a) = a)), :(RowKeep{Int}), Any[:a, 1]) === nothing
         # A variable gets another name when the code calls the function with this name.
         @test occursin("(items, reverse_2::Bool)\n    if reverse_2\n        return reverse(items)\n", get_sample(:order_items).text)

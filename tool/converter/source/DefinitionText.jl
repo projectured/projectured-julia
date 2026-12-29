@@ -682,7 +682,8 @@ end
 function set_field_count!(c::Conversion, thing)
     thing === nothing && return nothing
     value = find_meaning(c.names, thing...).value
-    value isa Type && isstructtype(Base.unwrap_unionall(value)) && !isabstracttype(value) && (c.field_count = fieldcount(Base.unwrap_unionall(value)); c.can_leave_fields = ismutabletype(Base.unwrap_unionall(value)))
+    # A tuple has no fixed count of parts.
+    value isa Type && !(value <: Tuple) && isstructtype(Base.unwrap_unionall(value)) && !isabstracttype(value) && (c.field_count = fieldcount(Base.unwrap_unionall(value)); c.can_leave_fields = ismutabletype(Base.unwrap_unionall(value)))
     return nothing
 end
 

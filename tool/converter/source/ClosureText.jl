@@ -137,6 +137,7 @@ function write_out_type_parameters(c::Conversion, signature)
 end
 
 function write_closure!(c::Conversion, x::Expr)
+    length(x.args) == 2 || (add_reason!(c, :other_form, "a function without a method"); return "nothing")
     other = @something(make_returns_call(c, x), make_gathered_closure(c, x), Some(nothing))
     other === nothing || return write_value!(c, other)
     signature = write_out_type_parameters(c, x.args[1])
