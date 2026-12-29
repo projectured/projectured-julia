@@ -8,7 +8,7 @@ computer changes the settings. The server is off, and the assistant is on only i
 """
 module ApplicationWindow
 
-using ..ChatWindow: run_chat_case
+using ..ChatWindow: measure_chat_keys, run_chat_case
 using ProjecturedKernel.BackendModule: Backend, quit_backend!, wait_for_input
 using ProjecturedKernel.CellModule: AbstractCell, RecordedCellFaultException, set_cell_computation!
 using ProjecturedKernel.DocumentModule: Document
@@ -452,8 +452,8 @@ end
 
 """
 The texts of the case `name` of the script `application-window-tests.jl`: the start of the window, a part that fails, the files of the settings, the documents
-of a new tab, a formula, the text of a formula, `chat` with the command of an agent, `file` or `page of the file` with the name of a format, or the
-name of a gesture.
+of a new tab, a formula, the text of a formula, `chat` or `keys of the chat` with the command of an agent, `file` or `page of the file` with the
+name of a format, or the name of a gesture.
 
 The logger of the case takes errors only, so the tab "Message log" shows no line about the time of a frame.
 """
@@ -469,6 +469,7 @@ function compute_case_texts(name::String)
     name == "formula" && return [compute_example_formula()]
     name == "text of a formula" && return [print_natural_text(parse_julia("a + b * 2"))]
     startswith(name, "chat ") && return run_chat_case(String(name[6:end]))
+    startswith(name, "keys of the chat ") && return measure_chat_keys(String(name[18:end]))
     startswith(name, "file ") && return run_file_gesture(String(name[6:end]))
     startswith(name, "page of the file ") && return run_file_page(String(name[18:end]))
     return run_gesture(name)

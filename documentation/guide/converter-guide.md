@@ -914,7 +914,8 @@ for all its texts, and it comes from Julia. More cases click places of the pages
 The case `chat` talks to an agent in the tool "Assistant". The agent is [small-agent.jl](../../tool/converter/rule/small-agent.jl), a program in a process of
 its own, which has no model. [ChatWindow.jl](../../tool/converter/rule/ChatWindow.jl) has the steps of the case: a message with an answer that streams, a
 question for a permission, a stop of the turn, and the close of the window. The texts of this case are the messages that the agent got, so they show that the
-agent ends with the window.
+agent ends with the window. The case `keys of the chat` is not in the lists, because it gives a time: the time of a key press while an answer streams. A person
+runs it by hand, in Julia and in the converted editor, and compares both.
 
 The test suite of the editor runs in Julia, so it can not show that the converted code does the same. These cases do.
 

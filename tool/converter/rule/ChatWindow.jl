@@ -7,6 +7,7 @@ module ChatWindow
 
 using ProjecturedKernel.EditorModule: run_editor!
 using ProjecturedKernel.EventModule: Event, WindowInput
+using ProjecturedKernel.PerformanceModule: get_frame_count
 using ProjecturedPlatform.ApplicationModule: ApplicationModule, DrawnPart, DrawnText, WorkloadClick, WorkloadKey, WorkloadStep, WorkloadTyping, WorkloadWait, _make_application_editor, _make_tool_target, make_application_settings, run_workload_steps!
 using ProjecturedPlatform.ConversationModule: ConversationDraft
 using ProjecturedPlatform.DisplayModule: WorkloadBackend
@@ -43,14 +44,60 @@ close of the window ended the agent. A step whose target the window does not dra
 function run_chat_case(agent::String)
     root = mktempdir()
     log = joinpath(root, "agent.txt")
+    run_workload_steps!(open_chat_window(agent, root, log), get_chat_steps(log); timeout = ANSWER_TIME_LIMIT)
+    timedwait(() -> last(readlines(log)) == "end", Float64(ANSWER_TIME_LIMIT))
+    return readlines(log)
+end
+
+"The editor of the window in the folder `root`, with the agent `agent` that writes into the file `log`."
+function open_chat_window(agent::String, root::String, log::String)
     settings = make_application_settings(nothing; assistant = :acp, mcp = false, agent_command = string(agent, " ", log))
-    editor = run_editor!(; wait = false) do
+    return run_editor!(; wait = false) do
         _make_application_editor(String[], settings; backend = WorkloadBackend(; events = Event[]), root = root,
             width = 1280, height = 800, measure = FontFileMeasure(), appearance = Appearance(), llm = nothing)
     end
-    run_workload_steps!(editor, get_chat_steps(log); timeout = ANSWER_TIME_LIMIT)
-    timedwait(() -> last(readlines(log)) == "end", Float64(ANSWER_TIME_LIMIT))
-    return readlines(log)
+end
+
+"The letters that a measure types before it reads a time, so that Julia has the machine code of the frames."
+const FIRST_KEY_COUNT = 50
+
+"The letters whose times a measure reads."
+const MEASURED_KEY_COUNT = 100
+
+"A step that gives no input. It adds the count of the frames that the window drew to `counts`."
+struct FrameCountStep <: WorkloadStep
+    counts::Vector{Int}
+end
+
+function ApplicationModule.find_workload_inputs(editor, step::FrameCountStep)
+    push!(step.counts, get_frame_count(editor.frame_measurements))
+    return WindowInput[]
+end
+
+"""
+The time of a key press in the draft of the chat while an answer streams, as one line of text. The agent sends a part of the answer after each 50 ms. The time of
+one key is that of the slowest frame between this key and the next one, in milliseconds. No test compares this line, because it is another one in each run.
+"""
+function measure_chat_keys(agent::String)
+    root = mktempdir()
+    log = joinpath(root, "agent.txt")
+    counts = Int[]
+    steps = WorkloadStep[WorkloadClick(_make_tool_target("Assistant")), get_message_steps("wait")..., WorkloadWait(DrawnText(r"part 5")),
+        WorkloadClick(DrawnPart(input -> input isa ConversationDraft))]
+    for _ in 1:FIRST_KEY_COUNT+MEASURED_KEY_COUNT
+        push!(steps, WorkloadTyping("a"), FrameCountStep(counts))
+    end
+    editor = open_chat_window(agent, root, log)
+    run_workload_steps!(editor, steps; timeout = ANSWER_TIME_LIMIT)
+    store = editor.frame_measurements
+    column = store.columns[:frame_time]
+    times = Float64[]
+    for key in FIRST_KEY_COUNT+1:length(counts)
+        counts[key] > counts[key-1] && push!(times, maximum(column[mod1(frame, store.capacity)] for frame in counts[key-1]+1:counts[key]) * 1000)
+    end
+    sort!(times)
+    return [string("keys ", length(times), ", frames ", last(counts) - counts[FIRST_KEY_COUNT], ", median ", round(times[cld(length(times), 2)]; digits = 2), " ms, slowest ",
+        round(last(times); digits = 2), " ms")]
 end
 
 end # module
