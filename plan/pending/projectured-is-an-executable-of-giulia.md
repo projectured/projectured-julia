@@ -838,6 +838,22 @@ The count of the formats uses the converter that also the kernel and the platfor
 - **Decision of the assistant:** three modules have a table of their names for the tests: `ProjecturedMathExample`, `ProjecturedJuliaExample` and `GraphModule`.
 
 
+### The eighth folder (2026-12-29)
+
+The conversion of 16:36 to 16:57 took 3fd6f9066 of this branch and 944808ff0 of Giulia. It has 31,400 definitions, 47 of them only stop, and no definition is lost. The question to Giulia needed 15.8 GB at most, the build 111 s, and the program has 83,918,113 bytes. The folder is `/var/tmp/projectured-trial-8`, and its store `/var/tmp/re-trial-11/store` stays as long as the owner has the folder.
+
+- **The checks:** each of the 14 example files opens, and a letter with a save changes the same 8 files as in the seventh folder. Four window sizes fill the screen. The RST file with directives without options opens now, where the seventh folder ended.
+- **The parser of Giulia is missing in this program.** The script read the library without the rules, so `parse_julia` and `_make_parsed_expression` only stop. The script gives the rules now, and `make.sh` ends when one of the two is in the list of the stops. A person sees no difference in this folder, because a formula has no value in this program anyway.
+- **A save of a large JSON file needs much memory.** Each save adds the memory that the table shows, and it does not come back before the next save:
+
+| File | Before the tab | Tab open | Save 1 | Memory after save 1 | Memory after save 2 |
+|---|---|---|---|---|---|
+| 26 kB | 511 MB | 831 MB | 8.3 s | 1.9 GB | 2.8 GB |
+| 52 kB | 511 MB | 1.4 GB | 13.9 s | 3.2 GB | 5.6 GB |
+| 104 kB | 512 MB | 2.5 GB | ended at the limit of 6 GB after 17.7 s | | |
+
+The seventh folder has the same numbers within 10 %, and its save of 104 kB ended with 6.2 GB. One letter needs 0.04 to 0.15 s in the most cases. The cause is open.
+
 ### One command for the folder
 
 [build-program-folder.jl](../../tool/converter/rule/build-program-folder.jl) with the word `json-editor` or `projectured` makes the program and the folder for a person. Its constants name the start function, the README and the examples of each program. The command for the whole program did not run yet.
