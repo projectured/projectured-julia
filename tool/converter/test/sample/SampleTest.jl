@@ -868,6 +868,7 @@ function test_forms()
         @test SampleProgram.find_both_ends(Any[2, 1.5, 3]) == (1.5, 3) && SampleProgram.find_both_ends(Any[4, 2, 3]) == (2, 4)
         @test SampleProgram.list_half_steps(3) == [0.5, 1.5, 2.5] && SampleProgram.list_half_steps(0) == Float64[]
         @test SampleProgram.list_named_kinds(Any[2, "a"]) == [(size = 2, kind = :whole), (size = "a", kind = :other)] && isempty(SampleProgram.list_named_kinds(Any[]))
+        @test SampleProgram.describe_fault(() -> 3, "work") == 3 && SampleProgram.describe_fault(() -> error("no size"), "work") == "work: no size somewhere"
         near, far = [1], [1]
         @test SampleProgram.find_own_size(near, far, far) == 2 && SampleProgram.find_own_size(near, far, [1]) == 0
         @test SampleProgram.press_keys("d") == ["ab", "dcc", "abbb"] && SampleProgram.change_two_ways([1, 2]) == ([2, 4], [2, 3])

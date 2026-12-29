@@ -85,8 +85,10 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | an enumeration, such as `@enum State off on` | A struct `State` with the field `number`, and a function for each value. So a use of `on` is the call `on()`. |
 | `(::typeof(f))(value) = …` | A method of `f`. |
 | `convert(T, value)`, and a method of the program for `convert` | The same text. Giulia calls the methods of `convert` also at each place with a type, such as a field, an item of a list or a result, as Julia does. |
+| `PlaceNotes(Dict{Int,Int}())`, an empty dictionary or set of another type than the field | `PlaceNotes(Dict{Int,Any}())`. In a method of the same constructor, Giulia does not convert the dictionary. |
 | `:(left + $size)`, a quoted code | `make_quoted_code(:call, Any[:+, :left, size])`. It gives an `Expr`, a type of the support functions with the parts that Julia gives. A place in the source stays as a `LineNumberNode`. |
 | `Shapes`, a module as a value | `Module(:Shapes, list_names_of_Shapes)` when the rules have the field `module_tables`. Without it, the definition is refused with the reason `a module as a value`. |
+| `@__MODULE__` | The module of this code, as a module as a value. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
 | `NamedTuple{(:x, :y)}((a, b))`, which a macro writes | `(x = a, y = b)`, when the names and the values stand in the code. `NamedTuple()` is `(;)`. |
 | `NamedTuple{(:x,), Tuple{Float64}}((a,))`, with the types of the parts | `(x = Float64[a][1],)`: each value has the text of `convert(Float64, a)`. |
@@ -186,6 +188,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `randn()` and `randn(count)` | A support function with the same distribution. For a seed, it gives other numbers than Julia. |
 | `sleep(seconds)` with a number of an open type | `sleep_for_seconds(seconds)`, a support function, only after Giulia refused the method. |
 | `NamedTuple{(:size, :kind)}[]`, a list that says only the names of the parts | `NamedTuple[]`. The list also takes a tuple with other names, and Julia stops there. |
+| `catch_backtrace()` in a local function that `catch` blocks call | The function gets the trace as its last argument, and each call gives `catch_backtrace()`, because Giulia has it only in the block. |
 | `collect(0.5:count)` | `make_number_list(0.5, count)`, a support function, as for a range of whole numbers. |
 | `IdDict(near => 1, far => 2)` | `make_identity_dictionary([near => 1, far => 2])`, a support function. The list of the pairs gives the types of the dictionary. |
 | `setindex!(sizes, 1, "new")` as a value | `set_item!(sizes, 1, "new")`, a support function that gives the object, because Giulia has no call of `setindex!`. |

@@ -87,6 +87,17 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
     return Expr(x.head, Any[mark_library_macros(rules, owner, argument) for argument in x.args]...)
 end
 
+"""
+The code `form` of the module `owner` with the name of this module in the place of `@__MODULE__`. A package on top of all others has its own name
+inside. The hash of a definition is that of the code with the macro.
+"""
+function name_own_module(owner::Module, form)
+    form isa Expr || return form
+    form.head === :call && form.args[1] === LibraryMacro(Symbol("@__MODULE__")) && return GlobalRef(parentmodule(owner), nameof(owner))
+    parts = Any[name_own_module(owner, part) for part in form.args]
+    return all(place -> parts[place] === form.args[place], eachindex(parts)) ? form : Expr(form.head, parts...)
+end
+
 "The words of a literal command, as Julia splits its text. Each word is a tuple with its texts and its values."
 list_command_words(owner::Module, x) =
     [Expr(:tuple, (part isa AbstractString ? String(part) : part for part in word.args)...) for word in Base.invokelatest(macroexpand, owner, x).args[end].args]

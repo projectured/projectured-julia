@@ -2667,6 +2667,17 @@ end
 "The smallest and the largest one of three numbers, each with a type that only the run knows."
 find_both_ends(sizes::Vector{Any}) = (min(sizes[1], sizes[2], sizes[3]), max(sizes[1], sizes[2], sizes[3]))
 
+"What `work` gives, or a line about its error. A function outside of the `catch` block reads the trace."
+function describe_fault(work, label::String)
+    describe(exception) = string(label, ": ", exception.msg, catch_backtrace() === nothing ? " nowhere" : " somewhere")
+    value = try
+        work()
+    catch exception
+        describe(exception)
+    end
+    return value
+end
+
 "The sizes with their kinds, in a list that says only the names of the parts."
 function list_named_kinds(sizes::Vector{Any})
     rows = NamedTuple{(:size, :kind)}[]
