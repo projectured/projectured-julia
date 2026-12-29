@@ -355,7 +355,7 @@ const GIULIA_TYPES = Dict{Any, String}(
     Int64 => "Int", Int32 => "Int32", Int16 => "Int16", Int8 => "Int8",
     UInt64 => "UInt64", UInt32 => "UInt32", UInt16 => "UInt16", UInt8 => "UInt8",
     Float64 => "Float64", Float32 => "Float32", Char => "Char", Symbol => "Symbol",
-    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType", Type => "Type", UnionAll => "UnionAll", Val => "Val",
+    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType", Type => "Type", UnionAll => "UnionAll", Union => "Union", Val => "Val",
     Number => "Number", Real => "Real", Integer => "Integer", Signed => "Signed", Unsigned => "Unsigned",
     AbstractFloat => "AbstractFloat", AbstractString => "AbstractString", AbstractChar => "AbstractChar",
     Function => "Function", WeakRef => "WeakRef", IO => "IO", IOBuffer => "IOBuffer", IOContext => "IOContext",
@@ -370,7 +370,7 @@ const GIULIA_TYPES = Dict{Any, String}(
 
 "The types of Julia that the library of Giulia has with another name, because a definition there has no module."
 const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref",
-    OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError", Threads.Atomic => "Atomic")
+    OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError", Threads.Atomic => "Atomic", Base.BufferStream => "BufferStream")
 
 "The operators of Julia that Giulia has. The number is the count of the values."
 const GIULIA_OPERATORS = Dict{Any, String}(
