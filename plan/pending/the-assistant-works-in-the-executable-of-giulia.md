@@ -178,14 +178,15 @@ The owner chose this way on 2026-12-29. The tests of the adapter called 123 meth
 
 ### HTTP goes through the converter
 
-**The converter takes the packages HTTP and ModelContextProtocol.** The owner decided this on 2026-12-29: "No, let's keep http and push the converter until it's sufficient". The agent then gets the same tools by the same way as in Julia, and other parts of the editor can use HTTP later, such as the web window.
+**The converter takes the packages HTTP and ModelContextProtocol.** The owner decided this on 2026-12-29: "No, let's keep http and push the converter until it's sufficient", and "We can of course implement missing features in Giulia too". The agent then gets the same tools by the same way as in Julia, and other parts of the editor can use HTTP later, such as the web window.
 
 The work starts after a person has the folder with the chat, because the chat needs no HTTP. It follows the way of JSON:
 
 1. **A measure comes first.** The search starts at the calls of [McpServer.jl](../../source/adapter/mcp/McpServer.jl), with a server at 127.0.0.1. The plan gets the count of the reached methods, the count that Giulia takes, and the causes of the others in groups. Encryption, compression and the second version of HTTP count only when the search reaches them.
-2. **The owner gets a list with a fixed limit** before the work starts, as for JSON.
-3. **A general rule of the converter or a function of the library comes first.** A definition by hand is for a gap that no general rule can close.
-4. **A C library or a change of the language is a question of its own** to the owner.
+2. **The measure sorts each cause into three groups:** a general rule of the converter, a feature or a library function that Giulia gets, and an edge that needs code by hand. For each feature, the plan says how Julia does it, and how many methods it opens in HTTP and in the other packages with a count: JSON, StructUtils, and DataFrames.jl with the packages below it. So the owner sees which features help the most packages.
+3. **The owner gets this list with a fixed limit** before the work starts, as for JSON.
+4. **The first two groups come first.** Code by hand is for a gap that they can not close.
+5. **A C library or a change of the language is a question of its own** to the owner. A change of the language comes with an example.
 
 **Rejected:**
 
