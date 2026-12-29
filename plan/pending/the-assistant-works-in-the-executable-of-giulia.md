@@ -71,7 +71,7 @@ The documents of the conversation and the view of the tab are already in the pro
 | `start_agent_connection!` | `pkgversion(@__MODULE__)` | a rule gives the version as a text |
 | `_open_builtin_agent`, `_make_agent_invocation` | the package ClaudeCodeACP is not in the program | decision 4: the empty command starts a program from the `PATH` |
 | `convert_from_json` and `_convert_member_to_json` for `Union{Nothing,T}`, and `convert_from_json` for each other type | a type parameter that a call can leave without a type, and a question for `Union` | a rule for each |
-| `read_json` | a keyword of `JSON.parse` | it goes away with the rule for JSON |
+| `read_json` | a keyword of `JSON.parse` | the work on JSON in section 4 gives this form |
 | `_is_request_served` | the question `which` for a method | a question for a method, as the converter has for other functions |
 
 **The constants:** 20 tables of the protocol say which type a text names. They never change, so they need a rule that says so, and the start computes none of them.
@@ -90,20 +90,39 @@ The documents of the conversation and the view of the tab are already in the pro
 | 3 | The code that the assistant writes is Giulia. | the owner, 2026-12-26 |
 | 4 | An empty command starts `claude-code-acp` from the `PATH`, because the program has no agent inside. When this program is not there, the tab says how a person installs it, and where the command stands in the Settings tab. | proposal of the assistant |
 | 5 | The folder for a person does not hold an agent. Its README says how to install one. | proposal of the assistant |
-| 6 | JSON and AgentClientProtocol go through the converter, so other programs can use these rules later. The rules stand in `tool/converter/library/`, one file for each package. | proposal of the assistant |
+| 6 | JSON and AgentClientProtocol go through the converter, so other programs can use these rules later. The rules stand in `tool/converter/library/`, one file for each package. | the owner for JSON, 2026-12-29: "I approve", after "It's better to be able to convert more packages on the long term" |
 | 7 | The source of the editor does not change for a gap of Giulia. | the owner, 2026-12-27 |
 | 8 | No test reaches a model. The tests talk to the agent of the test suite, [FakeAcpAgent.jl](../../test/adapter/acp/FakeAcpAgent.jl). A person tries the real agent. | the rule of the tests |
 | 9 | The tool server listens only at 127.0.0.1 on a free port, and it answers only a request with its secret, as in Julia. | as in Julia |
 | 10 | The tools ask for a docstring as in Julia, through the same functions. In Julia, the answer comes from the tables of `Base.Docs`. An executable of Giulia has no such tables, so the converter reads them one time, when it makes the program, and puts the texts into the program. There is no separate file. | the owner asked for this on 2026-12-29; the converter does it already |
 
-**One decision comes from the measure of step 1: how the program gets JSON.** AgentClientProtocol calls JSON in only three forms: `JSON.parse(text; dicttype)`, `JSON.json(value)` and `JSON.json(io, value)`. The values are always plain: a dictionary, a list, a text, a number, a `Bool` or `nothing`. There are two ways:
+### JSON goes through the converter
 
-- **A. JSON and StructUtils go through the converter,** as decision 6 says. The repair of the 33 called methods needs `@goto`, addresses, `BigInt` and the package Parsers in Giulia or in the converter.
-- **B. A rule replaces these three calls** with a small reader and a small writer for plain values, in the file for JSON in `tool/converter/library/`. It needs no change of the language. The other parts of the editor that use JSON3 can call the same reader and writer later, and so can the tool server of step 2.
+The owner chose this way on 2026-12-29. The tests of the adapter called 123 methods of JSON and StructUtils, and 90 of them work. The work has a fixed limit: the 33 others, in these five groups.
 
-The assistant recommends B. It changes decision 6 for JSON, so the owner decides.
+| What is missing | Methods | What we do |
+|---|---:|---|
+| functions of the library such as `keytype`, `valtype`, `ndims`, `isone`, `prod`, `oftype` and `unsigned`; questions about types such as `nonmissingtype` and `issingletontype`; small forms | 18 | Most of the functions go into the library of Giulia, with the results of Julia. A form gets a general rule of the converter, or a repair in the checker of Giulia. |
+| `@goto invalid`, a jump to one last call that always throws an exception | 5 | a general rule: the call stands at the place of the jump |
+| an address into the memory of a text: `pointer(text)`, and the type `PtrString` that holds it | 4 | a rule for this package: `PtrString` holds the text, a place and a length, and it has the same functions |
+| numbers with a decimal point: the package Parsers reads them, and internal functions of Julia print them | 3 | a rule for this package: the functions of Giulia read and print them |
+| two methods for dates and one for a macro | 3 | nothing, because no message uses them |
 
-**Another decision comes after a measure.** The tool server needs a small part of HTTP: one address, a request with JSON, an answer with JSON, and the check of the secret. There are two ways:
+- **A number that is too large** for `Int64` or `Float64` throws an exception that names the number. Julia gives a `BigInt` or a `BigFloat`, and Giulia does not have them.
+- **An array with more than one dimension** is no part of this work. A message has only lists.
+- **The limit holds.** If the work finds a gap that is not in the table, the session stops and asks the owner.
+- **The small functions come first,** because other packages need them too. The gaps of the 33 methods also occur in 331 of the 1,621 methods of DataFrames.jl and the packages below it that have no text for Giulia. For 139 of them there is no other gap.
+- **A method that Giulia takes can still give a wrong result.** So the tests of the package JSON run in Giulia, as far as they use only these methods. The plan names each test that cannot run, with its cause.
+- **The source of the editor and of AgentClientProtocol does not change,** and the dependencies in Julia stay as they are.
+
+**Rejected:**
+
+- **A rule that replaces the three calls of AgentClientProtocol** with a small reader and writer. It is less work before the chat runs, but no other package gets anything from it.
+- **A small package of our own** for the text of JSON, which the JSON domain, the adapters and AgentClientProtocol use. It takes JSON out of the dependencies of several packages in Julia. But it is one more public package, and each program that uses JSON needs a change.
+
+### HTTP
+
+**This decision comes after a measure.** The tool server needs a small part of HTTP: one address, a request with JSON, an answer with JSON, and the check of the secret. There are two ways:
 
 - **A. The converter takes HTTP and ModelContextProtocol.** Other parts of the editor can use them later, such as the web window. But HTTP also brings packages for encryption and compression, which call C libraries.
 - **B. A small server in the rules of the converter,** which takes the place of [McpServer.jl](../../source/adapter/mcp/McpServer.jl). It is less code, but it helps only the tools.
@@ -114,7 +133,7 @@ Step 2 counts for A how much Giulia takes. Then the owner decides. The assistant
 
 The number of steps is fixed. Each step ends with its tests green, the documents up to date, and one commit. Each land needs its own word of the owner.
 
-- [ ] **Step 1: the chat with a separate agent.** *The measure is done, and the decision about JSON comes next.* It starts with a measure: the converter reads JSON, AgentClientProtocol and the ACP adapter, and the plan gets the count of the methods that can run and the causes of the others.
+- [ ] **Step 1: the chat with a separate agent.** *The measure is done. The work on JSON of section 4 is in progress since 2026-12-29.* It starts with a measure: the converter reads JSON, AgentClientProtocol and the ACP adapter, and the plan gets the count of the methods that can run and the causes of the others.
   Then the connection goes into the program, with the answer that streams, the tool calls of the agent, its questions for permission, the Stop button, its options, and the list of its earlier sessions. *Done when* these four points are right:
   1. The test sets of the ACP adapter pass in Giulia, or the plan names the cause of each other one.
   2. In a window without a screen, a small agent of the test suite in a process of its own gets a message, streams an answer, asks for permission, and is stopped. The close of the window ends its process.
@@ -150,4 +169,5 @@ Step 1 brings the first value for a person: they chat with their agent in the wi
 | A wait for the agent holds the window, because Giulia has one thread. | All waits for the agent are waits of a task for an open file, and the window goes on during them. Point 3 of step 1 measures it. |
 | The agent and the program do not agree about the version of the protocol. | The program refuses an agent with another version and names both, as in Julia. |
 | Step 4 waits long for the plan for new code. | The steps 1 to 3 do not depend on it, and each one can land alone. |
+| The reader and the writer of JSON are slower than in Julia, because the rules replace the addresses. | Point 3 of step 1 measures a key press during an answer. The plan also gets the time to read and to write one long message, in Giulia and in Julia. |
 | A program on the same computer uses the tools of the window. | Decision 9, and a test for a request without the secret. |
