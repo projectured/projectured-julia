@@ -1,0 +1,44 @@
+# Replacements for the tests of the adapter to an agent. The fake agent of these tests reads and writes its messages with the package JSON3, which the program does not have.
+# So it uses the package JSON of the client.
+
+# replaces ProjecturedACPTest.send_fake_message(agent::FakeAcpAgent, message::AbstractDict) hash e92e495171f651f0
+# The program does not have the package JSON3.
+function send_fake_message(agent::FakeAcpAgent, message::AbstractDict)
+    lock(function ()
+        if isopen(agent.to_client)
+            write(agent.to_client, write_json(message), '\n')
+        end
+        return nothing
+    end, agent.lock)
+    return nothing
+end
+
+# replaces ProjecturedACPTest._read_fake_messages(agent::FakeAcpAgent) hash d0da793ebb7a2e12
+# The program does not have the package JSON3.
+function _read_fake_messages(agent::FakeAcpAgent)
+    try
+        for line in eachline(agent.from_client)
+            if !isempty(line)
+                message = read_json(line)::Dict{String,Any}
+                lock(() -> push!(agent.received, message), agent.lock)
+                if haskey(message, "method") && haskey(message, "id")
+                    errormonitor(@async _answer_fake_request(agent, message))
+                elseif haskey(message, "id")
+                    channel = lock(() -> get(agent.pending, message["id"], nothing), agent.lock)
+                    if channel !== nothing
+                        put!(channel, message)
+                    end
+                end
+            end
+        end
+    finally
+        close(agent.to_client)
+    end
+    return nothing
+end
+
+# replaces ProjecturedACPTest._make_child_command() hash 365a0e64a5dcc213
+# The program does not know the Julia that made it, so the child agent runs with the `julia` of the search path.
+function _make_child_command()::Vector{String}
+    return String["julia", "--startup-file=no", "-e", _CHILD_AGENT]
+end

@@ -1,0 +1,38 @@
+# The replacements for the adapter to an agent, which speaks the Agent Client Protocol. The program has no agent inside, so an empty command starts the program `claude-code-acp`.
+
+# replaces AgentClientProtocol._is_request_served(handler, ::Type{T}) hash b62b5b44937b668a
+# Julia asks for the methods of `answer_request`. The program has one handler, and the list has the types that its methods take.
+function _is_request_served(handler, ::Type{T})::Bool where {T}
+    type::Any = T
+    for served in TYPE_NAMES(list_served_requests, ProjecturedACP.AcpModule.AcpClientHandler)
+        if type === served
+            return true
+        end
+    end
+    return false
+end
+
+# replaces ProjecturedACP.AcpModule._open_builtin_agent(handler::AcpClientHandler) hash 4c0f0118f9bad55a
+# Julia runs the agent `ClaudeCodeACP` as a task of its process.
+function _open_builtin_agent(handler::AcpClientHandler)
+    connection = handler.connection
+    command = addenv(Cmd(Cmd(String["claude-code-acp"]); dir = connection.directory), connection.environment)
+    try
+        return open_connection(handler, command; log_line = _log_agent_line)
+    catch exception
+        if !(exception isa Base.IOError)
+            rethrow()
+        end
+        error(string("The program `claude-code-acp` can not start: ", sprint(showerror, exception), ". Install it from https://github.com/projectured/ClaudeCodeACP.jl, or set the command of another agent in the settings of the assistant."))
+    end
+end
+
+# replaces ProjecturedACP.AcpModule._make_agent_invocation(connection::AcpConnection, arguments::Vector{String}, environment::Dict{String, String}) hash c20b01da1dc8970c
+# The program `claude-code-acp` answers `--login` itself.
+function _make_agent_invocation(connection::AcpConnection, arguments::Vector{String}, environment::Dict{String,String})
+    command = connection.command
+    if isempty(command)
+        command = String["claude-code-acp"]
+    end
+    return addenv(Cmd(Cmd(vcat(command, arguments)); dir = connection.directory), merge(connection.environment, environment))
+end

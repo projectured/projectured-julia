@@ -1,4 +1,4 @@
-# Tests the window of the whole editor without a screen: its start, its menus and tools, a file of each format, new tabs, and clicks at places with no text.
+# Tests the window of the whole editor without a screen: its start, its menus and tools, a file of each format, new tabs, a chat with an agent, and clicks at places with no text.
 #
 #     julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/application-window-tests.jl <program> [<case>...]
 #
@@ -17,7 +17,8 @@ ENV["SDL_RENDER_DRIVER"] = "software"
 using Logging, Test
 include(joinpath(@__DIR__, "LibraryFolders.jl"))
 import ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON, ProjecturedYAML, ProjecturedXML, ProjecturedMarkdown, ProjecturedRST, ProjecturedSQL, ProjecturedBook, ProjecturedMath,
-    ProjecturedGraph, ProjecturedChart, ProjecturedSequenceChart, ProjecturedMermaid, ProjecturedWorkflow, ProjecturedFormula, ProjecturedJulia, ProjecturedResearch
+    ProjecturedGraph, ProjecturedChart, ProjecturedSequenceChart, ProjecturedMermaid, ProjecturedWorkflow, ProjecturedFormula, ProjecturedJulia, ProjecturedResearch, ProjecturedACP
+include(joinpath(@__DIR__, "ChatWindow.jl"))
 include(joinpath(@__DIR__, "ApplicationWindow.jl"))
 using .ApplicationWindow: run_window_case
 
@@ -33,6 +34,8 @@ const WINDOW_CASES = [
     "documents of a new tab" => 701663989,
     "formula" => 267,
     "run code" => 404376441,
+    # A small agent in a process of its own gets a message, streams an answer, asks for a permission, and is stopped. The texts are the messages that it got.
+    "chat" => 371857235,
     # Each menu, each tool and each edit.
     "menu Gestures" => 153411288,
     "menu Command palette" => 883680988,
@@ -99,17 +102,20 @@ const BROKEN_CASES = Dict("documents of a new tab" => "Giulia has no matrix, so 
     "new tab cell vector" => "the list of the kinds has a row for `Cell matrix`",
     "file graph" => "a save places the boxes of the graph again in Julia, and not in Giulia; the cause is not known")
 
+"What the program gets for the case `name`: its name, and for the chat also the command of the small agent."
+get_case_argument(name::String) = name == "chat" ? string("chat ", first(Base.julia_cmd()), " --startup-file=no ", joinpath(@__DIR__, "small-agent.jl")) : name
+
 "Run the case `name` in the converted editor of the file `program`. The result has its lines, or one line with the fault that ended the process."
 function run_program_case(program::String, name::String)
     file, messages = tempname(), tempname()
-    process = run(pipeline(addenv(`$program $name $file`, "LD_LIBRARY_PATH" => nothing); stdout = devnull, stderr = messages); wait = false)
+    process = run(pipeline(addenv(`$program $(get_case_argument(name)) $file`, "LD_LIBRARY_PATH" => nothing); stdout = devnull, stderr = messages); wait = false)
     timedwait(() -> process_exited(process), CASE_TIME_LIMIT; pollint = 0.05) === :ok || (kill(process); return [string("fault the case has no end after ", CASE_TIME_LIMIT, " s")])
     success(process) || return [string("fault the process stops with the code ", process.exitcode, " and the signal ", process.termsignal, ": ", first(read(messages, String), 1000))]
     return readlines(file)
 end
 
 "The lines of the case `name` in Julia, as the converted editor writes them into its file."
-run_julia_case(name::String) = String.(split(join(run_window_case(name), '\n'), '\n'))
+run_julia_case(name::String) = String.(split(join(run_window_case(get_case_argument(name)), '\n'), '\n'))
 
 "Whether the lines of the converted editor are right for the case `name`. A case with no number of its own must have no fault and a target for each step."
 function has_right_lines(name::String, number::Union{Int, Nothing}, lines::Vector{String})
