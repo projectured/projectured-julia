@@ -48,7 +48,10 @@ function make_open_type_call(c::Conversion, x, arguments)
     return Expr(:call, find_open_type_function(type, arguments !== nothing), x.args[2:end]..., something(arguments, ())...)
 end
 
-"The added method for a struct with `part_count` types in its braces. `value_count` is the count of the values of the constructor, or `nothing` for the type itself."
+"""
+The added methods for a struct with `part_count` types in its braces. `value_count` is the count of the values of the constructor, or `nothing` for the type itself.
+A constructor with a limit for one of the types has a second method, which throws a `TypeError` for another type, as Julia does.
+"""
 function make_open_type_method(definition::Definition, type, part_count::Int, value_count::Union{Int, Nothing})
     plain = Base.unwrap_unionall(type)
     names = [Symbol("T", place) for place in 1:part_count]
@@ -56,8 +59,14 @@ function make_open_type_method(definition::Definition, type, part_count::Int, va
     limits = Any[variable.ub === Any || Base.has_free_typevars(variable.ub) ? name : Expr(:<:, name, variable.ub) for (name, variable) in zip(names, plain.parameters)]
     filled = Expr(:curly, GlobalRef(plain.name.module, plain.name.name), names...)
     call = Expr(:call, find_open_type_function(type, value_count !== nothing), (Expr(:(::), Expr(:curly, :Type, name)) for name in names)..., values...)
-    form = Expr(:function, Expr(:where, call, limits...), Expr(:block, Expr(:return, value_count === nothing ? filled : Expr(:call, filled, values...))))
-    return Definition(:method, definition.owner, definition.file, definition.line, form, form, ADDED)
+    make_method(head, body) = (form = Expr(:function, head, Expr(:block, body)); Definition(:method, definition.owner, definition.file, definition.line, form, form, ADDED))
+    added = [make_method(Expr(:where, call, limits...), Expr(:return, value_count === nothing ? filled : Expr(:call, filled, values...)))]
+    if value_count !== nothing && limits != names
+        # The support function throws, and the `error` around it ends the path for Giulia.
+        refusal = Expr(:call, GlobalRef(Base, :error), Expr(:call, GlobalRef(Base, :string), Expr(:support, "throw_type_error")))
+        push!(added, make_method(Expr(:where, Expr(:(::), call, filled.args[1]), names...), refusal))
+    end
+    return added
 end
 
 """
@@ -80,7 +89,7 @@ function make_open_type_methods(names::ProgramNames, definitions::Vector{Definit
             if type !== nothing
                 braces = (called === nothing ? x : called).args[2:end]
                 key = (type, length(braces), called === nothing ? nothing : length(x.args) - 1)
-                any(is_open, braces) && !(key in seen) && (push!(seen, key); push!(made, make_open_type_method(definition, key...)))
+                any(is_open, braces) && !(key in seen) && (push!(seen, key); append!(made, make_open_type_method(definition, key...)))
             end
             foreach(part -> visit(part, part === called), x.args)
         end

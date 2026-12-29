@@ -1121,6 +1121,8 @@ function write_call!(c::Conversion, x::Expr)::String
         return write_value!(c, Expr(:support, "convert_to_bool", arguments[1]))
     end
     if kind === :type || kind === :type_value
+        refused = find_missing_constructor(c, meaning.value, thing, arguments)
+        refused === nothing || return write_value!(c, refused)
         filled = write_dictionary(c, meaning.value, callee, arguments)
         filled === nothing || return write_value!(c, filled)
         arguments = make_set_items(meaning.value, name_empty_values(c, meaning.value, arguments))
@@ -1267,6 +1269,17 @@ function write_open_named_parts!(c::Conversion, callee, arguments)
     length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw)) || return nothing
     names, values = write_values!(c, Any[callee.args[2], arguments[1]])
     return string("NamedTuple{", names, "}(", values, ")")
+end
+
+"""
+The code for a call of the type `value` of the program without its braces when Julia has no method for each such call, or `nothing` for another call. No
+argument gives a type parameter of the type then. Julia computes the arguments, and then throws a `MethodError`.
+"""
+function find_missing_constructor(c::Conversion, value, thing, arguments)
+    value isa UnionAll && thing !== nothing && is_own_thing(c.names, thing) && has_support(c, "throw_method_error") && isempty(methods(value)) || return nothing
+    any(argument -> get_head(argument) in (:..., :parameters), arguments) && return nothing
+    lines = [Expr(:(=), gensym("argument"), get_head(argument) === :kw ? argument.args[2] : argument) for argument in arguments]
+    return Expr(:let, Expr(:block, lines...), Expr(:block, Expr(:support, "throw_method_error")))
 end
 
 "The type that a call makes a value of. The call needs a method of this type."

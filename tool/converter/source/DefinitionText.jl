@@ -639,7 +639,7 @@ A method of a print has it at once, because the print of a part can reach the me
 A method of an operation of `FIXED_RESULTS` has the type of this table.
 A method that always throws gives no value in Giulia, and no caller can then use the value of
 another method of the function, or of a call of this method. With `Any` it can. A method that only stops and gives a type
-in Julia has `Any` too, because Giulia has no call of a value with the type `Type`.
+in Julia has `Any` too, because Giulia has no call of a value with the type `Type`. So has a method that gives a type or another value.
 """
 function write_missing_result!(c::Conversion, thing, signature, body)
     is_print = thing !== nothing && find_meaning(c.names, thing...).value in PRINT_FUNCTIONS
@@ -665,6 +665,7 @@ function write_missing_result!(c::Conversion, thing, signature, body)
     type = callee === nothing ? Base.invokelatest(Base.infer_return_type, value, all_values) :
         Union{map(last, Base.invokelatest(Base.code_typed_by_type, all_values; optimize = false))...}
     STOPPING_BODY in c.forms && type <: Type && return "::Any"
+    type isa Union && any(member -> member <: Type, Base.uniontypes(type)) && return "::Any"
     trial = Conversion(c.names, c.owner)
     text = type === Union{} ? "Any" : write_type_value!(trial, type)
     if !isempty(trial.reasons)
@@ -692,7 +693,8 @@ end
 function set_field_count!(c::Conversion, thing)
     thing === nothing && return nothing
     value = find_meaning(c.names, thing...).value
-    value isa Type && isstructtype(Base.unwrap_unionall(value)) && !isabstracttype(value) && (c.field_count = fieldcount(Base.unwrap_unionall(value)); c.can_leave_fields = ismutabletype(Base.unwrap_unionall(value)))
+    # A tuple has no fixed count of parts.
+    value isa Type && !(value <: Tuple) && isstructtype(Base.unwrap_unionall(value)) && !isabstracttype(value) && (c.field_count = fieldcount(Base.unwrap_unionall(value)); c.can_leave_fields = ismutabletype(Base.unwrap_unionall(value)))
     return nothing
 end
 

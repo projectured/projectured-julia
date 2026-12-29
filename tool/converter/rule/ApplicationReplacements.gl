@@ -59,9 +59,9 @@ function update_help_groups!(list::Union{DocumentTypeList,ProjectionList})::Any
         return list
     end
     if list isa DocumentTypeList
-        _write_help_children!(list, make_help_groups(DOCUMENT_TEXT))
+        _write_help_children!(list, make_help_groups(DOCUMENT_TEXT, list_document_types()))
     else
-        _write_help_children!(list, make_help_groups(PROJECTION_TEXT))
+        _write_help_children!(list, make_help_groups(PROJECTION_TEXT, list_projection_types()))
     end
     return list
 end
@@ -75,26 +75,12 @@ function acquire_document!(editor, list::Union{DocumentTypeList,ProjectionList})
     return nothing
 end
 
-# replaces ProjecturedPlatform.HelpModule._is_projection_entry(entry::HelpEntry) hash d94a8c41c7afb012
-# An entry of `HelpTable.jl` holds what the help says about its type, and not the type.
-function _is_projection_entry(entry::HelpEntry)::Bool
-    type = entry.type
-    return type isa HelpType && type.is_projection
-end
-
-# replaces ProjecturedPlatform.HelpModule._is_document_entry(entry::HelpEntry) hash 5737d87837b5ae69
-# An entry of `HelpTable.jl` holds what the help says about its type, and not the type.
-function _is_document_entry(entry::HelpEntry)::Bool
-    type = entry.type
-    return type isa HelpType && !type.is_projection
-end
-
 # replaces ProjecturedPlatform.HelpModule._get_help_module_path(entry::HelpEntry) hash 8692fa058d1eab28
-# An entry of `HelpTable.jl` holds what the help says about its type, and not the type.
+# Giulia has no `parentmodule`. `HelpTable.jl` has the path of the module of each type.
 function _get_help_module_path(entry::HelpEntry)::String
     type = entry.type
-    if type isa HelpType
-        return type.module_path
+    if type isa Type
+        return find_type_module(string(nameof(type)))
     end
     return ""
 end

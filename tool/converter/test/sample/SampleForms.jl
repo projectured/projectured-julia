@@ -463,7 +463,10 @@ struct Slot
     letters::Vector{String}
 end
 
-Base.show(io::IO, slot::Slot) = (print(io, "Slot("); show(io, length(slot.letters)); print(io, ")"))
+function Base.show(io::IO, slot::Slot)
+    get(io, :compact, false) && return Base.show_default(io, slot)
+    print(io, "Slot("); show(io, length(slot.letters)); print(io, ")")
+end
 
 "The value of the closure is that of a call for its effect behind two conditions."
 function add_new!(items::Vector{Int}, item::Int)
@@ -2725,6 +2728,9 @@ function list_parts_of(value, ::Type{T}, is_doubled::Bool) where {T}
     end
     return found
 end
+
+"A type, or a text."
+choose_kind(name::Symbol) = name === :box ? Box : string(name)
 
 "The size, or an error: no name `lost_size` and no function `find_lost_size` has a value."
 read_lost_name(size::Int) = size > 2 ? lost_size + size : size
