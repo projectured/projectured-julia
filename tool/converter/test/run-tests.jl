@@ -1508,6 +1508,21 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test Base.invokelatest(() -> (ModuleTest.test_modules(); true))
     end
 
+    @testset "jumps, and definitions that depend on Julia" begin
+        program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "JumpRules.jl")), LIBRARY)
+        find_methods(name) = [converted for converted in program.definitions if converted.definition.kind === :method && converted.thing !== nothing && converted.thing[2] === name]
+        @test program.failures == [] && all(name -> isempty(get_kinds(only(find_methods(name)))), (:read_digits, :name_sign, :check_size, :get_age, :make_bytes))
+        reading = only(find_methods(:read_digits)).text
+        @test count("stop_reading(problem, place)", reading) == 6 && !occursin("goto", reading)
+        # The last statements stay behind the text only where a path without a jump reaches them.
+        @test count("stop_reading(", only(find_methods(:name_sign)).text) == 1 && count("stop_reading(", only(find_methods(:check_size)).text) == 2
+        # A label in front of other statements, and a name with two meanings, keep their reason.
+        @test all(name -> unique(get_kinds(only(find_methods(name)))) == [:other_form], (:count_down, :find_even))
+        # The program has the definitions of the Julia that runs the converter. A question about the program itself keeps its reason.
+        @test occursin("\"new\"", only(find_methods(:get_age)).text) && isempty(find_methods(:get_early_age)) && isempty(find_methods(:get_name))
+        @test count(converted -> :top_level_code in get_kinds(converted), program.definitions) == 1
+    end
+
     @testset "the tests of a program" begin
         # A set with a variable of the function stays in it, and each other set is a test of its own.
         tests = filter(converted -> haskey(BOXES.names.tests, converted.thing), BOXES.definitions)
@@ -2229,6 +2244,14 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 rules = include(joinpath(@__DIR__, "sample", "ModuleRules.jl"))
                 run = Base.invokelatest(run_part, rules, "modules", abspath(ARGS[1]), folder)
                 @test run.faults == [] && !isempty(run.tests) && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+            end
+        end
+
+        @testset "the jumps in Giulia" begin
+            mktempdir() do folder
+                rules = include(joinpath(@__DIR__, "sample", "JumpRules.jl"))
+                run = Base.invokelatest(run_part, rules, "jumps", abspath(ARGS[1]), folder)
+                @test run.faults == [] && length(run.tests) == 2 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
             end
         end
 

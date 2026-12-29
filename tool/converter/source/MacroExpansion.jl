@@ -68,6 +68,9 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         # `@doc name` is the documentation of `name`, and `@doc text definition` is the definition.
         name in HINT_MACROS && length(arguments) > (name === Symbol("@doc")) && return arguments[end]
         name === Symbol("@raw_str") && return arguments[1]
+        # `JumpText.jl` knows some of the jumps, and each other one is a form that Giulia does not have.
+        name === Symbol("@goto") && return Expr(:symbolicgoto, arguments...)
+        name === Symbol("@label") && length(arguments) == 1 && return Expr(:symboliclabel, arguments...)
         name === Symbol("@cmd") && return Expr(:call, LibraryMacro(name), list_command_words(owner, x)...)
         # `@async value` is a task with a function without arguments, and `@lock` is a `try` with a `finally`.
         name === Symbol("@async") && length(arguments) == 1 && !has_interpolation(arguments[1]) &&

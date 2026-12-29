@@ -323,11 +323,35 @@ function read_form!(reader::DefinitionReader, owner::Module, path::String, form,
         nothing
     elseif macro_name !== nothing && find_documented_definition(form) !== nothing
         read_form!(reader, owner, path, find_documented_definition(form), macro_name, line)
+    elseif head in (:if, :elseif) && asks_only_about_julia(owner, form.args[1])
+        branch = Core.eval(owner, form.args[1])::Bool ? 2 : 3
+        branch <= length(form.args) && read_form!(reader, owner, path, form.args[branch], macro_name, line)
     else
         push!(reader.definitions, make_definition(reader, owner, path, form, macro_name, line))
         add_found_method!(reader, last(reader.definitions))
     end
     return nothing
+end
+
+"""
+Whether the condition of an `if` outside of a method asks only about Julia, such as `VERSION < v"1.11"` and `isdefined(Base, :StringVector)`.
+The converter runs with the Julia of the program, so the program has the definitions of the branch that this Julia takes. A condition with
+a name of the program can have another answer in Giulia, and one without a name is code of a macro.
+"""
+function asks_only_about_julia(owner::Module, condition)
+    names = find_condition_names!(Symbol[], Base.invokelatest(macroexpand, owner, condition))
+    is_name_of_julia(name) = Base.invokelatest(isdefined, owner, name) && find_root_module(Base.binding_module(owner, name)) in (Base, Core)
+    return !isempty(names) && all(is_name_of_julia, names)
+end
+
+"Add the names that the code `x` reads. A name behind a point and a name of a keyword or of a part are no such names."
+function find_condition_names!(names::Vector{Symbol}, x)
+    x isa Symbol && push!(names, x)
+    x isa GlobalRef && push!(names, x.name)
+    x isa Expr && !(x.head in (:quote, :inert)) || return names
+    parts = x.head === :. ? x.args[1:1] : x.head in (:(=), :kw) ? x.args[2:end] : x.args
+    foreach(part -> find_condition_names!(names, part), parts)
+    return names
 end
 
 "The code of an expression of a macro without the notes about its lines."

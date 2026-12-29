@@ -538,6 +538,40 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 
 [JuliaProcess.jl](../../tool/converter/source/JuliaProcess.jl) has these rules.
 
+### Jumps to a last call that throws
+
+Giulia has no `@goto`. Many readers of a text have one label at the end of a method, and the code behind it throws. The
+converter writes this code in the place of each jump:
+
+```julia
+function get_size(text, place)
+    place > length(text) && @goto invalid
+    return read_size(text, place)
+    @label invalid
+    stop_reading(text, place)
+end
+```
+
+```
+function get_size(text, place)
+    place > length(text) && return stop_reading(text, place)
+    return read_size(text, place)
+end
+```
+
+The converter takes such a jump only when all of these conditions hold. Each other jump stays a reason in the report.
+
+- The label stands in the body of the method, and no other label and no jump comes after it.
+- The last call never gives a value.
+- Each name in the code behind the label means the same thing at the jump. A loop with a variable of this name breaks the condition.
+- The jump does not stand in a `try`, because the `try` would catch the exception.
+
+### Definitions that depend on the version of Julia
+
+A package can have an `if` around its definitions, such as `if VERSION < v"1.11"` or `if isdefined(Base, :StringVector)`. The program
+gets the definitions of the branch that Julia takes. All names in the condition must belong to Julia itself. A condition with a name of
+the program stays a reason in the report, because it can have another answer in Giulia.
+
 ### Questions for a method
 
 The program can ask `applicable(length, value)`. Giulia has no such question for a function of the

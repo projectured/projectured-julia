@@ -216,7 +216,7 @@ end
 
 "Convert a definition. `forms` has the forms that an answer of Giulia asks for, such as `:by_index`."
 function convert_definition(names::ProgramNames, definition::Definition, forms = Set{Symbol}())
-    form = definition.kind === :method ? change_local_signatures(names, open_log_lines(names, definition.owner, open_local_modules(names, definition.owner, open_quoted_code(names, definition.form)))) : definition.form
+    form = definition.kind === :method ? replace_jumps(names, definition.owner, change_local_signatures(names, open_log_lines(names, definition.owner, open_local_modules(names, definition.owner, open_quoted_code(names, definition.form))))) : definition.form
     c = Conversion(names, definition.owner, forms; code = form)
     thing = find_defined_thing(names, definition)
     counts = 0:0
