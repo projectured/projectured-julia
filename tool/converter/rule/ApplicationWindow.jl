@@ -4,10 +4,11 @@ The application window of ProjecturEd without a screen. The program opens the wi
 converted application gives the same picture as the one in Julia.
 
 The time of the editor is the number of the frame, and the folder has a fixed name, so two runs give the same result. No file and no variable of the
-computer changes the settings. The assistant and the server are off.
+computer changes the settings. The server is off, and the assistant is on only in the case of the chat.
 """
 module ApplicationWindow
 
+using ..ChatWindow: measure_chat_keys, run_chat_case
 using ProjecturedKernel.BackendModule: Backend, quit_backend!, wait_for_input
 using ProjecturedKernel.CellModule: AbstractCell, RecordedCellFaultException, set_cell_computation!
 using ProjecturedKernel.DocumentModule: Document
@@ -106,15 +107,15 @@ end
 The start of the program for a person. It opens the application window on the folder where the person starts it, with a tab for each file of `arguments`,
 and runs the loop of the editor until the person closes the window. After a fault, the window shows a mark in the place of the part and goes on.
 
-The window has the size of the usable part of the screen. It starts with the settings of a new editor and with an empty explorer. The assistant and the server
-are off.
+The window has the size of the usable part of the screen. It starts with the settings of a new editor and with an empty explorer. The assistant is a separate
+agent, which the first message starts: the command of the settings, or `claude-code-acp`. The server is off.
 """
 function run_projectured(arguments::Vector{String})
     # The SDL package does this at its load in Julia. An executable of Giulia loads no package.
     _set_x11_locale_directory!()
     _set_x11_cursor_path!()
     root = pwd()
-    settings = make_application_settings(get_settings_file(); assistant = :none, mcp = false)
+    settings = make_application_settings(get_settings_file(); assistant = :acp, mcp = false)
     editor = _make_application_editor(arguments, settings; backend = SdlBackend(), root = root,
         measure = FontFileMeasure(), appearance = load_appearance!(Appearance()), llm = nothing)
     content_file = get_explorer_content_file(root)
@@ -451,7 +452,8 @@ end
 
 """
 The texts of the case `name` of the script `application-window-tests.jl`: the start of the window, a part that fails, the files of the settings, the documents
-of a new tab, a formula, the text of a formula, `file` or `page of the file` with the name of a format, or the name of a gesture.
+of a new tab, a formula, the text of a formula, `chat` or `keys of the chat` with the command of an agent, `file` or `page of the file` with the
+name of a format, or the name of a gesture.
 
 The logger of the case takes errors only, so the tab "Message log" shows no line about the time of a frame.
 """
@@ -466,6 +468,8 @@ function compute_case_texts(name::String)
     name == "documents of a new tab" && return [describe_chosen_documents()]
     name == "formula" && return [compute_example_formula()]
     name == "text of a formula" && return [print_natural_text(parse_julia("a + b * 2"))]
+    startswith(name, "chat ") && return run_chat_case(String(name[6:end]))
+    startswith(name, "keys of the chat ") && return measure_chat_keys(String(name[18:end]))
     startswith(name, "file ") && return run_file_gesture(String(name[6:end]))
     startswith(name, "page of the file ") && return run_file_page(String(name[18:end]))
     return run_gesture(name)

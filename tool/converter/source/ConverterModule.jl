@@ -52,6 +52,8 @@ The work has these steps, one fragment or more for each:
   struct that has a constructor with keywords.
 - [`OpenType.jl`](OpenType.jl) — the methods for a type with a part that only the run knows, such as
   `CellVector{eltype(input)}`.
+- [`UnionMethod.jl`](UnionMethod.jl) — the methods for a type argument such as `Union{Nothing,T}`, one for each union that the package names.
+- [`TypeCallMethod.jl`](TypeCallMethod.jl) — the methods for a call of a type parameter such as `T(value)`, one for each type of the package below its limit.
 - [`ModuleTable.jl`](ModuleTable.jl) — a module as a value of the program, with a table of its names.
 - [`MethodQuestion.jl`](MethodQuestion.jl) — the methods that answer whether a function of Julia has a
   method for some values.
@@ -102,6 +104,8 @@ include("ListConstructor.jl")
 include("NameConstructor.jl")
 include("MethodQuestion.jl")
 include("OpenType.jl")
+include("UnionMethod.jl")
+include("TypeCallMethod.jl")
 include("ModuleTable.jl")
 include("MissingType.jl")
 include("JumpText.jl")

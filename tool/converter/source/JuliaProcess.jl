@@ -59,6 +59,18 @@ function find_package_answer(c::Conversion, callee, arguments)
     return string(any(owner -> string(nameof(owner)) == body.args[3], [c.names.rules.packages; map(first, c.names.rules.foreign_packages)]))
 end
 
+"""
+The version of a package in `string(something(pkgversion(owner), other))` as a text, or `nothing` for another call. Julia reads the version from
+the files of the package, which a program of Giulia does not have in its run. So the program keeps the version that it had at the conversion.
+"""
+function find_version_text(c::Conversion, callee, arguments)
+    length(arguments) == 1 && get_head(arguments[1]) === :call && length(arguments[1].args) == 3 && has_meaning(c, callee, string) || return nothing
+    choice, question = arguments[1].args[1:2]
+    has_meaning(c, choice, something) && get_head(question) === :call && has_meaning(c, question.args[1], pkgversion) || return nothing
+    version = mentions_name(question, keys(c.locals)) ? nothing : compute_type(c, question)
+    return version === nothing ? nothing : string(version)
+end
+
 "Whether a function is `is_available` of a package that holds a library of C. Its answer depends only on the machine."
 is_library_question(value, thing::Thing) = thing[2] === :is_available && value isa Function && endswith(string(find_root_module(thing[1])), "_jll")
 

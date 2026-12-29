@@ -985,6 +985,8 @@ function write_call!(c::Conversion, x::Expr)::String
     runtime_answer === nothing || return runtime_answer
     package_answer = find_package_answer(c, callee, arguments)
     package_answer === nothing || return package_answer
+    version_text = find_version_text(c, callee, arguments)
+    version_text === nothing || return write_value!(c, version_text)
     foreign_call = read_foreign_call(c, callee, arguments)
     foreign_call === nothing || return write_foreign_call!(c, foreign_call)
     callee isa UnexpandedMacro && return add_form!(c, :unexpanded_macro, "@macro_call()", detail = callee.name)

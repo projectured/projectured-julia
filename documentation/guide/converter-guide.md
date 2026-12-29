@@ -30,6 +30,8 @@ needs no change.
   becomes a method of the function of the library.
 - **An equal name.** The library also has helpers with names of their own. A thing of the program
   with the name of a thing in the library gets the name of its module behind its own name.
+- **The same name in two packages.** A package outside of the folder of the program gives way. When both have a
+  type `Position`, the type of the program stays `Position`, and that of the package `Shapes` is `Position_Shapes`.
 - **The numbers.** The things of the library keep their numbers in the store.
 
 The library takes fewer kinds of values than Julia. For example, it has `isempty` for a text and not
@@ -262,6 +264,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `first, last = f(() -> first = 1)`, where a closure gives a variable of the method its first value | The line `first = nothing` before it. A read before the first value gives `nothing`, and an error in Julia. |
 | `Channel{Any}(1)` and `Channel{Nothing}(1)` | `Channel(1)`. The channel of Giulia has no type parameter and takes each value. The converter refuses each other type, because `put!` of Julia converts the value to it. |
 | `Channel{Task}` as the type of a field | `Channel`. The channel of Giulia has no type parameter, so nothing checks the type of a value that goes in. |
+| `Base.BufferStream()` | The type of [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl), which stands on a pipe of the system. A write of more than 64 KB waits until another task reads. |
+| `for value in channel` | The same loop. Giulia has no `iterate` for a channel, so [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl) has one, with the end and the errors of Julia. |
 | `Threads.Atomic{T}(value)`, `atomic_add!`, `atomic_xchg!`, `atomic_cas!`, `Base.n_avail(channel)` and `WeakKeyDict{K,V}()` | The types and the functions of [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl). All tasks of a program run on one thread, so a plain field is enough. |
 | `missing` and `ismissing(value)` | `Missing()`, a struct of the support code. A program can use it as a mark. `missing == 1` gives `missing` in Julia, so the converter refuses `missing` as an argument of each function of Julia but `===`, `!==`, `ismissing`, `something` and `get`. |
 | `pi`, as in `2pi * radius` | `3.141592653589793`, the `Float64` that Julia uses in each operation with a `Float64` or an `Int`. |
@@ -541,6 +545,7 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 | `@debug`, `@info`, `@warn`, `@error`, `@logmsg` | Nothing. Giulia has no error output for a program yet, and the report counts these lines. The values in such a line are not computed. The window program writes the message of a fault to its output, by a replacement. |
 | `Base.generating_output()`, `ccall(:jl_generating_output, Cint, ())` | `false`, and 0 as an `Int32` |
 | `any(id -> id.name == "Tools", keys(Base.loaded_modules))` | `true` when the program has this package, and else `false`. A program of Giulia loads no package in its run. |
+| `string(something(pkgversion(MyPackage), v"0.0.0"))` | The version that the package had at the conversion, as a text. A program of Giulia does not have the files of its packages. |
 | `Base.cumulative_compile_time_ns()` and `Base.gc_time_ns()` | 0, because no compiler runs, and Giulia gives a program no time of its search for free memory |
 | `Base.gc_bytes()` | 0, because Giulia gives a program no count of its memory. So a measure of the memory of a program is always 0. |
 | `Base.Experimental.task_running_time_ns(task)` | `nothing`, as in Julia without the option `--task-metrics=yes` |
@@ -603,6 +608,47 @@ These methods keep the reason `type_assertion`:
 A package can have an `if` around its definitions, such as `if VERSION < v"1.11"` or `if isdefined(Base, :StringVector)`. The program
 gets the definitions of the branch that Julia takes. All names in the condition must belong to Julia itself. A condition with a name of
 the program stays a reason in the report, because it can have another answer in Giulia.
+
+### A union in a type argument
+
+A method can take a union apart. Julia finds the part `T` at the call:
+
+```julia
+read_as(::Type{Union{Nothing,T}}, value) where {T} = value === nothing ? nothing : read_as(T, value)
+```
+
+Giulia does not take a union apart, so no call of this method finds `T`. The converter adds one method for each union that the package of
+the method names and that fits, such as `Union{Nothing,Name}`:
+
+```
+function read_as(::Type{Union{Nothing,Name}}, value)
+    return value === nothing ? nothing : read_as(Name, value)
+end
+```
+
+The method with `T` stays in the text, and it throws an error for each other union. So a union that only another package names stops with a
+message, and it gives no wrong value. The rule holds for a variable that stands in no other argument. The Julia program does not have the
+added methods.
+
+### A call of a type parameter
+
+A method can make a value of the type that it gets:
+
+```julia
+read_as(::Type{T}, value::AbstractDict) where {T<:Message} = T(value)
+```
+
+Giulia makes this value when the compiler knows the type at the call. In `read_as(request.answer_type, value)`, only the run knows it, and the
+run stops. So the converter adds one method for each struct of the package below `Message`:
+
+```
+function read_as(::Type{Greeting}, value::AbstractDict)
+    return Greeting(value)
+end
+```
+
+The rule holds when the limit is an abstract type of the package that has the method. A struct for which Julia selects another method gets none.
+The Julia program does not have the added methods.
 
 ### Questions for a method
 
@@ -864,6 +910,12 @@ library of C, in version 2.34 or newer. [ProgramFolder.jl](../../tool/converter/
 to this window and describes the window after each input as texts: the start, each menu, each tool, and a file of each format. The number of a case stands
 for all its texts, and it comes from Julia. More cases click places of the pages and of new tabs, and ask only that no code stops.
 [application-window-tests.jl](../../tool/converter/rule/application-window-tests.jl) has the lists of the cases.
+
+The case `chat` talks to an agent in the tool "Assistant". The agent is [small-agent.jl](../../tool/converter/rule/small-agent.jl), a program in a process of
+its own, which has no model. [ChatWindow.jl](../../tool/converter/rule/ChatWindow.jl) has the steps of the case: a message with an answer that streams, a
+question for a permission, a stop of the turn, and the close of the window. The texts of this case are the messages that the agent got, so they show that the
+agent ends with the window. The case `keys of the chat` is not in the lists, because it gives a time: the time of a key press while an answer streams. A person
+runs it by hand, in Julia and in the converted editor, and compares both.
 
 The test suite of the editor runs in Julia, so it can not show that the converted code does the same. These cases do.
 

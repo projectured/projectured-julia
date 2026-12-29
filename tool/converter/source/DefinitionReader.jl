@@ -100,7 +100,8 @@ What the converter must know about one program.
 
 - `packages`: the root modules of the program. They are loaded.
 - `entries`: the first file of each package, in the order of `packages`.
-- `root`: the folder of the program. A file outside of it is no source of the program.
+- `root`: the folder of the program. A file outside of it is a source of the program only when it is in the folder of a
+  package of `packages`.
 - `area_of`: gives the part of the report for the path of a file, relative to `root`.
 - `branch`: the branch of a store that gets the program.
 - `parts`: the parts of the program that a run can take, by their names.
@@ -169,8 +170,23 @@ ProgramRules(name, root, packages, entries, area_of; branch = "program", parts =
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
     ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.list_functions, rules.foreign_packages, rules.list_constructor, rules.name_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.build_macros, rules.whole_program_limit, rules.branch_functions, rules.module_tables)
 
-"The path of a file relative to the folder of the program. The file of a package with declarations of C is in a folder `declaration`."
-get_source_path(rules::ProgramRules, file::String) = startswith(file, rules.root) ? relpath(file, rules.root) : joinpath("declaration", basename(file))
+"The first file of the package outside of the folder of the program that has the file `file`, or `nothing`. The rules name such a package in `packages`."
+function find_outer_entry(rules::ProgramRules, file::String)
+    startswith(file, rules.root) && return nothing
+    place = findfirst(entry -> startswith(file, joinpath(dirname(dirname(entry)), "")), rules.entries)
+    return place === nothing ? nothing : rules.entries[place]
+end
+
+"""
+The path of a file relative to the folder of the program. A file of another package has a path such as
+`package/JSON/src/parse.jl`, and the file of a package with declarations of C is in a folder `declaration`.
+"""
+function get_source_path(rules::ProgramRules, file::String)
+    startswith(file, rules.root) && return relpath(file, rules.root)
+    entry = find_outer_entry(rules, file)
+    entry === nothing && return joinpath("declaration", basename(file))
+    return joinpath("package", first(splitext(basename(entry))), relpath(file, dirname(dirname(entry))))
+end
 
 "The origin of a method that the converter adds: that of an added replacement, or one of the constructor function."
 const ADDED = Symbol("the converter")
@@ -294,7 +310,7 @@ replace_callee(x::Expr, callee) = Expr(x.head, x.head === :call ? callee : repla
 
 function read_file!(reader::DefinitionReader, owner::Module, path::String)
     path = normpath(path)
-    startswith(path, reader.rules.root) || return nothing
+    startswith(path, reader.rules.root) || find_outer_entry(reader.rules, path) !== nothing || return nothing
     form = Meta.parseall(read(path, String); filename = path)
     read_forms!(reader, owner, path, form.args, nothing, 1)
     return nothing

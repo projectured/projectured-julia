@@ -52,6 +52,48 @@ function count_channel_values(channel::Channel)::Int
     return channel.count
 end
 
+# One step of a loop over a channel, as in Julia. The loop takes each value, and waits for the next one. It ends when the channel is closed and empty.
+# When another exception closed the channel, the loop throws it.
+function Base.iterate(channel::Channel, state::Nothing = nothing)::Union{Nothing,Tuple{Any,Nothing}}
+    try
+        return (take!(channel), nothing)
+    catch exception
+        if exception isa InvalidStateException && exception.state === :closed
+            return nothing
+        end
+        rethrow()
+    end
+end
+
+# `Base.BufferStream` of Julia: one task writes bytes into the stream, and another task reads them. After `close`, the reader still gets the bytes that wait, and then
+# the end. The stream stands on a pipe of the system, so a write of more than 64 KB waits until the other task reads. In Julia it never waits.
+struct BufferStream <: AbstractPipe
+    pipe::Pipe
+end
+
+function BufferStream()
+    pipe = Pipe()
+    link_pipe!(pipe)
+    return BufferStream(pipe)
+end
+
+function pipe_reader(stream::BufferStream)::IO
+    return stream.pipe.out
+end
+
+function pipe_writer(stream::BufferStream)::IO
+    return stream.pipe.in
+end
+
+function isopen(stream::BufferStream)::Bool
+    return isopen(stream.pipe.in)
+end
+
+function close(stream::BufferStream)::Nothing
+    close(stream.pipe.in)
+    return nothing
+end
+
 # A dictionary that does not keep its keys. An entry goes away with its key, at the next write into the dictionary.
 mutable struct WeakKeyDict{K,V}
     places::Vector{WeakRef}
