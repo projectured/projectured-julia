@@ -2623,3 +2623,21 @@ end
 
 "Writes a line that says no file."
 log_without_place(text::String) = (@error text _module = nothing _file = nothing _line = nothing; text)
+
+# ── code as a value ──
+
+"The names in a code, in the order of the code. A quoted name has a colon before it, and a sum of two values gives the word `sum` first."
+function list_code_names(code)::Vector{String}
+    code isa Symbol && return [string(code)]
+    code isa QuoteNode && return [string(":", code.value)]
+    code isa Expr || return String[]
+    names = Meta.isexpr(code, :call, 3) && code.args[1] === :+ ? ["sum"] : String[]
+    foreach(part -> append!(names, list_code_names(part)), code.args)
+    return names
+end
+
+"The code of `left + get(:size, 1)`, part for part."
+make_sum_code() = Expr(:call, :+, :left, Expr(:call, :get, QuoteNode(:size), 1))
+
+"Whether an operator binds its values stronger than another one."
+is_stronger(one::Symbol, other::Symbol) = Base.isoperator(one) && Base.operator_precedence(one) > Base.operator_precedence(other)

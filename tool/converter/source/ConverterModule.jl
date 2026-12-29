@@ -14,6 +14,7 @@ The work has these steps, one fragment or more for each:
   Julia, and marks each macro of a library.
 - [`LanguageTable.jl`](LanguageTable.jl) — what Giulia has, and the reasons for what
   it does not have.
+- [`LibraryBranch.jl`](LibraryBranch.jl) — the functions that Giulia has in a branch of its own, such as its parser.
 - [`GiuliaLibrary.jl`](GiuliaLibrary.jl) — the functions of Julia that the library of Giulia has,
   and the support functions that the converter puts beside it.
 - [`VariableScope.jl`](VariableScope.jl) — finds the variables of a method with the scopes of
@@ -109,6 +110,7 @@ include("TestPart.jl")
 include("ElementType.jl")
 include("SlotName.jl")
 include("GiuliaAnswer.jl")
+include("LibraryBranch.jl")
 include("StoppingMethod.jl")
 include("StoredValue.jl")
 include("RunnableCount.jl")

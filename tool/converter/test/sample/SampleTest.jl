@@ -889,6 +889,15 @@ function test_forms()
         Base.CoreLogging.with_logger(() -> SampleProgram.keep_limit(7, 5, calls), Test.TestLogger(min_level = Base.CoreLogging.Error))
         @test calls == [7]
     end
+    @testset "code as a value" begin
+        code = SampleProgram.make_sum_code()
+        @test code.head === :call && length(code.args) == 3
+        @test SampleProgram.list_code_names(code) == ["sum", "+", "left", "get", ":size"]
+        @test code == SampleProgram.make_sum_code() && hash(code) == hash(SampleProgram.make_sum_code()) && code != code.args[3]
+        push!(code.args[3].args, :more)
+        @test last(SampleProgram.list_code_names(code)) == "more" && code != SampleProgram.make_sum_code()
+        @test SampleProgram.is_stronger(:*, :+) && !SampleProgram.is_stronger(:+, :*) && !SampleProgram.is_stronger(:left, :+)
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end
