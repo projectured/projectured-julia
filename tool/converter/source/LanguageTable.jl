@@ -467,8 +467,7 @@ const TYPE_REASONS = Dict{Symbol, Symbol}(
     :Channel => :task, :ReentrantLock => :task, :Condition => :task, :GenericCondition => :task, :Event => :task,
     :Timer => :task, :Task => :task, :Semaphore => :task, :AbstractLock => :task, :Atomic => :task,
     :Process => :file_or_process, :Cmd => :file_or_process, :TCPSocket => :file_or_process,
-    :IOStream => :file_or_process, :Module => :module_as_value, :Expr => :code_as_value,
-    :LineNumberNode => :code_as_value, :QuoteNode => :code_as_value, :GlobalRef => :code_as_value,
+    :IOStream => :file_or_process, :Module => :module_as_value, :GlobalRef => :code_as_value,
     :Method => :program_question, :TypeVar => :type_parameter, :UnitRange => :range,
     :StepRange => :range, :AbstractRange => :range, :AbstractUnitRange => :range)
 

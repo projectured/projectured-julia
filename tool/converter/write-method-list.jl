@@ -17,7 +17,7 @@ using .ConverterModule
 length(ARGS) == 4 || error("write-method-list.jl takes four arguments: <rules> <giulia> <list> <coverage>")
 const PROGRAM_RULES = include(abspath(ARGS[1]))
 
-let label = ARGS[3], names = find_run_methods(convert_program(PROGRAM_RULES, read_giulia_library(abspath(ARGS[2]))), abspath(ARGS[4]))
+let label = ARGS[3], names = find_run_methods(convert_program(PROGRAM_RULES, read_giulia_library(abspath(ARGS[2]), PROGRAM_RULES)), abspath(ARGS[4]))
     isempty(names) && error("no line of the program ran in ", ARGS[4])
     file = PROGRAM_RULES.method_lists[label]
     open(io -> write_method_list(io, label, names), file, "w")

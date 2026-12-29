@@ -31,7 +31,7 @@ const LIBRARY_FOLDERS = find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2
 
 "The outcomes of the tests of the window program in both languages. The editor for a person goes into `folder`."
 function run_window_tests(giulia_file::String, folder::String)
-    program = convert_program(WINDOW_RULES, read_giulia_library(giulia_file), "json")
+    program = convert_program(WINDOW_RULES, read_giulia_library(giulia_file, WINDOW_RULES), "json")
     return mktempdir() do parent
         files, store = joinpath(parent, "program"), joinpath(parent, "store")
         answer = ask_giulia(program, giulia_file; folder = files, stops = true)

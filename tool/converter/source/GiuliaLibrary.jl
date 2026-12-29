@@ -114,18 +114,23 @@ end
 "The text of the support functions as one program."
 get_support_text(library::GiuliaLibrary) = string(join(library.support, "\n\n"), "\n")
 
-"Read a library from its folder, which has the files that `giulia save` writes for a program."
-function read_library_files(folder::String)
+"""
+Read a library from its folder, which has the files that `giulia save` writes for a program. A file that the folder `plain` does not have
+has functions of another branch. The converter takes their names, so that nothing else gets them. A text can only call those in `called`.
+"""
+function read_library_files(folder::String; plain = folder, called = String[])
     library = GiuliaLibrary(folder)
     for (root, _, files) in walkdir(folder), file in files
         endswith(file, ".gl") || continue
+        is_own = isfile(joinpath(plain, relpath(joinpath(root, file), folder)))
         lines = readlines(joinpath(root, file))
         for (place, line) in enumerate(lines)
             line = startswith(line, "function ") ? read_whole_head(lines, place) : line
-            occursin(OPERATION_HEAD, line) && union!(library.operations, read_operation_slots(line))
+            is_own && occursin(OPERATION_HEAD, line) && union!(library.operations, read_operation_slots(line))
             head = match(DEFINITION_HEAD, line)
             head === nothing && continue
             push!(library.names, head[2])
+            is_own || head[2] in called || continue
             rest = line[ncodeunits(head.match)+1:end]
             head[1] in ("struct", "mutable struct", "abstract type") && (library.types[head[2]] = count_type_parameters(rest))
             head[1] == "function" || continue

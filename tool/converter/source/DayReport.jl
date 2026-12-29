@@ -44,7 +44,7 @@ Write the report for one part of the rules, or for the whole program when `part`
 the day needs of it. With a `whole_program_limit` of the rules, Giulia does not get the whole program.
 """
 function run_part(rules::ProgramRules, part::Union{String, Nothing}, giulia_file::String, folder::String)
-    program = convert_program(rules, read_giulia_library(giulia_file), part)
+    program = convert_program(rules, read_giulia_library(giulia_file, rules), part)
     write_file(answer) = open(io -> write_report(io, program, answer), joinpath(folder, part === nothing ? "report.md" : string("report-", part, ".md")), "w")
     if part === nothing && rules.whole_program_limit !== nothing
         answer = GiuliaAnswer(read_giulia_version(giulia_file), Dict(), [])

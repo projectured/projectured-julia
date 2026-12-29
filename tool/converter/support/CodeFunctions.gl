@@ -1,0 +1,145 @@
+# The types with which Julia gives the code of a text, and the functions that read them.
+#
+# The converter puts them beside the library of Giulia, as those of `ListFunctions.gl`. The parser of Giulia gives its own type `Code`, and a program
+# that needs the forms of Julia makes an `Expr` from it.
+
+# A construct of the code: its kind and its parts.
+mutable struct Expr
+    head::Symbol
+    args::Vector{Any}
+    function Expr(head::Symbol, parts...)
+        args = Any[]
+        for part in parts
+            push!(args, part)
+        end
+        return new(head, args)
+    end
+end
+
+# A value that the code names and does not compute, such as the symbol of `:size`.
+struct QuoteNode
+    value::Any
+end
+
+# Two codes are equal when their parts are equal.
+function Base.:(==)(one::Expr, other::Expr)::Bool
+    return one.head === other.head && isequal(one.args, other.args)
+end
+
+function Base.:(==)(one::QuoteNode, other::QuoteNode)::Bool
+    return isequal(one.value, other.value)
+end
+
+function Base.hash(code::Expr, seed::UInt64)::UInt64
+    return hash(code.args, hash(code.head, seed))
+end
+
+function Base.hash(node::QuoteNode, seed::UInt64)::UInt64
+    return hash(node.value, hash(:QuoteNode, seed))
+end
+
+# Whether a value is code of the kind `head`, or of one of the kinds `heads`, and with `count` parts when the call has a count.
+function isexpr(value, head::Symbol)::Bool
+    return value isa Expr && value.head === head
+end
+
+function isexpr(value, heads)::Bool
+    return value isa Expr && value.head in heads
+end
+
+function isexpr(value, head::Symbol, count::Int)::Bool
+    return value isa Expr && value.head === head && length(value.args) == count
+end
+
+function isexpr(value, heads, count::Int)::Bool
+    return value isa Expr && value.head in heads && length(value.args) == count
+end
+
+# The operators of Julia, by their precedence. A space stands around each one. `operator_precedence` says which number belongs to which list.
+const PREFIX_OPERATORS = " ! ' -> ... ¬ √ ∛ ∜ "
+
+const ASSIGNMENT_OPERATORS = " \$= %= &= *%= *= +%= += -%= -= //= /= := <<= = >>= >>>= \\= ^= |= ~ ÷= ≔ ≕ ⊻= ⩴ "
+
+const ARROW_OPERATORS = " --> <-- <--> ← → ↔ ↚ ↛ ↜ ↝ ↞ ↠ ↢ ↣ ↤ ↦ ↩ ↪ ↫ ↬ ↮ ↶ ↷ ↺ ↻ ↼ ↽ ⇀ ⇁ ⇄ ⇆ ⇇ ⇉ ⇋ ⇌ ⇍ ⇎ ⇏ ⇐ ⇒ ⇔ ⇚ ⇛ ⇜ ⇝ ⇠ ⇢ ⇴ ⇶ ⇷ ⇸ ⇹ ⇺ ⇻ ⇼ ⇽ ⇾ ⇿ ⟵ ⟶ ⟷ ⟹ ⟺ ⟻ ⟼ ⟽ ⟾ ⟿ ⤀ ⤁ ⤂ ⤃ ⤄ ⤅ ⤆ ⤇ ⤌ ⤍ ⤎ ⤏ ⤐ ⤑ ⤔ ⤕ ⤖ ⤗ ⤘ ⤝ ⤞ ⤟ ⤠ ⥄ ⥅ ⥆ ⥇ ⥈ ⥊ ⥋ ⥎ ⥐ ⥒ ⥓ ⥖ ⥗ ⥚ ⥛ ⥞ ⥟ ⥢ ⥤ ⥦ ⥧ ⥨ ⥩ ⥪ ⥫ ⥬ ⥭ ⥰ ⥷ ⥺ ⧴ ⬰ ⬱ ⬲ ⬳ ⬴ ⬵ ⬶ ⬷ ⬸ ⬹ ⬺ ⬻ ⬼ ⬽ ⬾ ⬿ ⭀ ⭁ ⭂ ⭃ ⭄ ⭇ ⭈ ⭉ ⭊ ⭋ ⭌ ￩ ￫ "
+
+const COMPARISON_OPERATORS = " != !== < <: <= == === > >: >= ∈ ∉ ∊ ∋ ∌ ∍ ∝ ∥ ∦ ∷ ∺ ∻ ∽ ∾ ≁ ≂ ≃ ≄ ≅ ≆ ≇ ≈ ≉ ≊ ≋ ≌ ≍ ≎ ≐ ≑ ≒ ≓ ≖ ≗ ≘ ≙ ≚ ≛ ≜ ≝ ≞ ≟ ≠ ≡ ≢ ≣ ≤ ≥ ≦ ≧ ≨ ≩ ≪ ≫ ≬ ≭ ≮ ≯ ≰ ≱ ≲ ≳ ≴ ≵ ≶ ≷ ≸ ≹ ≺ ≻ ≼ ≽ ≾ ≿ ⊀ ⊁ ⊂ ⊃ ⊄ ⊅ ⊆ ⊇ ⊈ ⊉ ⊊ ⊋ ⊏ ⊐ ⊑ ⊒ ⊜ ⊢ ⊣ ⊩ ⊬ ⊮ ⊰ ⊱ ⊲ ⊳ ⊴ ⊵ ⊶ ⊷ ⋍ ⋐ ⋑ ⋕ ⋖ ⋗ ⋘ ⋙ ⋚ ⋛ ⋜ ⋝ ⋞ ⋟ ⋠ ⋡ ⋢ ⋣ ⋤ ⋥ ⋦ ⋧ ⋨ ⋩ ⋪ ⋫ ⋬ ⋭ ⋲ ⋳ ⋴ ⋵ ⋶ ⋷ ⋸ ⋹ ⋺ ⋻ ⋼ ⋽ ⋾ ⋿ ⟂ ⟈ ⟉ ⟒ ⦷ ⧀ ⧁ ⧡ ⧣ ⧤ ⧥ ⩦ ⩧ ⩪ ⩫ ⩬ ⩭ ⩮ ⩯ ⩰ ⩱ ⩲ ⩳ ⩵ ⩶ ⩷ ⩸ ⩹ ⩺ ⩻ ⩼ ⩽ ⩾ ⩿ ⪀ ⪁ ⪂ ⪃ ⪄ ⪅ ⪆ ⪇ ⪈ ⪉ ⪊ ⪋ ⪌ ⪍ ⪎ ⪏ ⪐ ⪑ ⪒ ⪓ ⪔ ⪕ ⪖ ⪗ ⪘ ⪙ ⪚ ⪛ ⪜ ⪝ ⪞ ⪟ ⪠ ⪡ ⪢ ⪣ ⪤ ⪥ ⪦ ⪧ ⪨ ⪩ ⪪ ⪫ ⪬ ⪭ ⪮ ⪯ ⪰ ⪱ ⪲ ⪳ ⪴ ⪵ ⪶ ⪷ ⪸ ⪹ ⪺ ⪻ ⪼ ⪽ ⪾ ⪿ ⫀ ⫁ ⫂ ⫃ ⫄ ⫅ ⫆ ⫇ ⫈ ⫉ ⫊ ⫋ ⫌ ⫍ ⫎ ⫏ ⫐ ⫑ ⫒ ⫓ ⫔ ⫕ ⫖ ⫗ ⫘ ⫙ ⫪ ⫫ ⫷ ⫸ ⫹ ⫺ "
+
+const RANGE_OPERATORS = " .. : … ⁝ ⋮ ⋯ ⋰ ⋱ "
+
+const SUM_OPERATORS = " \$ + +% ++ - -% | ¦ ± − ∓ ∔ ∨ ∪ ∸ ≏ ⊎ ⊔ ⊕ ⊖ ⊞ ⊟ ⊻ ⊽ ⋎ ⋓ ⟇ ⧺ ⧻ ⨈ ⨢ ⨣ ⨤ ⨥ ⨦ ⨧ ⨨ ⨩ ⨪ ⨫ ⨬ ⨭ ⨮ ⨹ ⨺ ⩁ ⩂ ⩅ ⩊ ⩌ ⩏ ⩐ ⩒ ⩔ ⩖ ⩗ ⩛ ⩝ ⩡ ⩢ ⩣ "
+
+const PRODUCT_OPERATORS = " % & * *% / \\ · × ÷ · ⅋ ∗ ∘ ∙ ∤ ∧ ∩ ≀ ⊍ ⊓ ⊗ ⊘ ⊙ ⊚ ⊛ ⊠ ⊡ ⊼ ⋄ ⋅ ⋆ ⋇ ⋉ ⋊ ⋋ ⋌ ⋏ ⋒ ⌿ ▷ ⟑ ⟕ ⟖ ⟗ ⦸ ⦼ ⦾ ⦿ ⧶ ⧷ ⨇ ⨝ ⨟ ⨰ ⨱ ⨲ ⨳ ⨴ ⨵ ⨶ ⨷ ⨸ ⨻ ⨼ ⨽ ⩀ ⩃ ⩄ ⩋ ⩍ ⩎ ⩑ ⩓ ⩕ ⩘ ⩚ ⩜ ⩞ ⩟ ⩠ ⫛ "
+
+const SHIFT_OPERATORS = " << >> >>> "
+
+const POWER_OPERATORS = " ^ ↑ ↓ ⇵ ⟰ ⟱ ⤈ ⤉ ⤊ ⤋ ⤒ ⤓ ⥉ ⥌ ⥍ ⥏ ⥑ ⥔ ⥕ ⥘ ⥙ ⥜ ⥝ ⥠ ⥡ ⥣ ⥥ ⥮ ⥯ ￪ ￬ "
+
+# The operators that have no form with a dot before them.
+const OPERATORS_WITHOUT_DOT = " \$ \$= -> ... : :: := ? "
+
+# The precedence of an operator, or 0 for another name and for an operator with one value. It does not know an operator with a mark behind it, such as `+₁`.
+function operator_precedence(name::Symbol)::Int
+    text = get_plain_operator(String(name))
+    word = string(" ", text, " ")
+    if occursin(word, SUM_OPERATORS)
+        return 11
+    elseif occursin(word, PRODUCT_OPERATORS)
+        return 12
+    elseif occursin(word, POWER_OPERATORS)
+        return 15
+    elseif occursin(word, COMPARISON_OPERATORS)
+        return 7
+    elseif name === Symbol("in") || name === Symbol("isa")
+        return 7
+    elseif text == "=>"
+        return 2
+    elseif text == "?"
+        return 3
+    elseif text == "||"
+        return 5
+    elseif text == "&&"
+        return 6
+    elseif text == "<|"
+        return 8
+    elseif text == "|>"
+        return 9
+    elseif text == "//"
+        return 13
+    elseif text == "::"
+        return 16
+    elseif text == "."
+        return 17
+    elseif occursin(word, ASSIGNMENT_OPERATORS)
+        return 1
+    elseif occursin(word, RANGE_OPERATORS)
+        return 10
+    elseif occursin(word, SHIFT_OPERATORS)
+        return 14
+    elseif occursin(word, ARROW_OPERATORS)
+        return 4
+    end
+    return 0
+end
+
+# Whether a name is an operator of Julia. The words `in` and `isa` have a precedence, and Julia counts them as names.
+function isoperator(name::Symbol)::Bool
+    if name === Symbol("in") || name === Symbol("isa")
+        return false
+    end
+    return operator_precedence(name) != 0 || occursin(string(" ", get_plain_operator(String(name)), " "), PREFIX_OPERATORS)
+end
+
+# The operator without the dot with which it works on each item of a list. A name with a space is no operator.
+function get_plain_operator(text::String)::String
+    if occursin(" ", text)
+        return ""
+    elseif text == ".."
+        return text
+    elseif ncodeunits(text) > 1 && startswith(text, ".") && !occursin(string(" ", text, " "), OPERATORS_WITHOUT_DOT)
+        plain = String(SubString(text, 2))
+        if !occursin(string(" ", plain, " "), OPERATORS_WITHOUT_DOT)
+            return plain
+        end
+    end
+    return text
+end
