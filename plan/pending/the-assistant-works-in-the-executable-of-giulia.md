@@ -39,7 +39,7 @@ In Julia, an empty command starts an agent inside the process of the editor, the
 | the ACP adapter, `source/adapter/acp` | 1,800 | 1 | Giulia takes 121 of 124 methods |
 | the agent inside the editor: the package ClaudeCodeACP | 3,800 | none | stays out |
 | network connections at 127.0.0.1 | | 2 | part 4 of step 4 of [the plan for tasks, files and processes](https://github.com/projectured/giulia/blob/main/plan/pending/a-program-has-tasks-files-and-processes.md), in work since 2026-12-29 |
-| an HTTP server and MCP: the packages HTTP and ModelContextProtocol | 8,700 and 4,500 | 2 | not measured |
+| an HTTP server and MCP: the packages HTTP and ModelContextProtocol | 8,700 and 4,500 | 2 | not measured; the converter takes them, as section 4 says |
 | the MCP adapter, `source/adapter/mcp` | 600 | 2 | 5 of its 24 methods could run in the same older count |
 | the names and the docstrings of the modules, types and functions | | 2 and 3 | done: a table of 3.4 MB in the program, `ToolNames.jl` of the converter |
 | code that comes while the program runs | | 4 | [a program runs new code in its own process](https://github.com/projectured/giulia/blob/main/plan/pending/a-program-runs-new-code-in-its-own-process.md), step 1 in work |
@@ -176,14 +176,21 @@ The owner chose this way on 2026-12-29. The tests of the adapter called 123 meth
 - **A rule that replaces the three calls of AgentClientProtocol** with a small reader and writer. It is less work before the chat runs, but no other package gets anything from it.
 - **A small package of our own** for the text of JSON, which the JSON domain, the adapters and AgentClientProtocol use. It takes JSON out of the dependencies of several packages in Julia. But it is one more public package, and each program that uses JSON needs a change.
 
-### HTTP
+### HTTP goes through the converter
 
-**This decision comes after a measure.** The tool server needs a small part of HTTP: one address, a request with JSON, an answer with JSON, and the check of the secret. There are two ways:
+**The converter takes the packages HTTP and ModelContextProtocol.** The owner decided this on 2026-12-29: "No, let's keep http and push the converter until it's sufficient". The agent then gets the same tools by the same way as in Julia, and other parts of the editor can use HTTP later, such as the web window.
 
-- **A. The converter takes HTTP and ModelContextProtocol.** Other parts of the editor can use them later, such as the web window. But HTTP also brings packages for encryption and compression, which call C libraries.
-- **B. A small server in the rules of the converter,** which takes the place of [McpServer.jl](../../source/adapter/mcp/McpServer.jl). It is less code, but it helps only the tools.
+The work starts after a person has the folder with the chat, because the chat needs no HTTP. It follows the way of JSON:
 
-Step 2 counts for A how much Giulia takes. Then the owner decides. The assistant recommends B if the server of A needs a C library, and A if not.
+1. **A measure comes first.** The search starts at the calls of [McpServer.jl](../../source/adapter/mcp/McpServer.jl), with a server at 127.0.0.1. The plan gets the count of the reached methods, the count that Giulia takes, and the causes of the others in groups. Encryption, compression and the second version of HTTP count only when the search reaches them.
+2. **The owner gets a list with a fixed limit** before the work starts, as for JSON.
+3. **A general rule of the converter or a function of the library comes first.** A definition by hand is for a gap that no general rule can close.
+4. **A C library or a change of the language is a question of its own** to the owner.
+
+**Rejected:**
+
+- **A small server in the rules of the converter,** in the place of `McpServer.jl`. It is less code, but it helps only the tools.
+- **A small helper program** that speaks MCP with the agent on its standard input and output, and with the window through a local socket. It needs no HTTP, but the executable then has another way to the tools than Julia.
 
 ## 5. The steps
 
@@ -195,7 +202,7 @@ The number of steps is fixed. Each step ends with its tests green, the documents
   2. In a window without a screen, a small agent of the test suite in a process of its own gets a message, streams an answer, asks for permission, and is stopped. The close of the window ends its process.
   3. A key press during an answer that streams needs at most twice the time of Julia. The plan has the size of the program, its start and its memory before and after.
   4. A person used the folder with their own agent.
-- [ ] **Step 2: the tool server.** The decision about HTTP comes first. Then the agent gets `search_api`, `search_guides` and `read_resource`. The folder gets the guides, which are 0.5 MB; the complete `documentation` has 3.7 MB.
+- [ ] **Step 2: the tool server.** It starts with the measure of the packages HTTP and ModelContextProtocol, and with the list for the owner, as section 4 says. Then the converter takes what the server reaches, and the agent gets `search_api`, `search_guides` and `read_resource`. The folder gets the guides, which are 0.5 MB; the complete `documentation` has 3.7 MB.
   The tool `execute_julia_code` is not in the list yet, so the agent does not try it. *Done when* a client in a test lists the tools and calls each one, a request without the secret gets the status 401, and the MCP test sets that need no code pass. *Needs* step 1 and the network connections.
 - [ ] **Step 3: the help texts.** The texts are in the program already. `read_function_documentation` joins the tools, and `search_api` also finds a function by the words of its docstring. The Help tab has a second table with the docstrings of the types, `HelpTable.jl` of the converter.
   This step makes one table of both. *Done when* 100 searches give the same hits in the same order as in Julia, the Help tab shows the same texts as before, and the plan has the time of the first search and its memory. *Needs* step 2.
@@ -213,7 +220,7 @@ Step 1 brings the first value for a person: they chat with their agent in the wi
 ## 6. Not in this plan
 
 - **The agent inside the process of the editor.** The separate process gives the same chat.
-- **Models without an agent:** Ollama needs the client side of HTTP, and the interfaces of Anthropic and OpenRouter need encryption. They come later, and way A of section 4 helps them.
+- **Models without an agent:** Ollama needs the client side of HTTP, and the interfaces of Anthropic and OpenRouter need encryption. They come later, and the work on HTTP in step 2 helps them.
 - **The search by meaning,** because it needs a model of Ollama. `search_api` uses the search by words.
 - **The language server.** It also starts a separate program, so it can use the work of step 1 later.
 
