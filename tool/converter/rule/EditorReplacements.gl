@@ -165,6 +165,10 @@ function _convert_losslessly(declared_type, value)::Any
     if value isa Union{Nothing,Symbol,Function} || declared_type <: Union{Nothing,Symbol,AbstractString}
         return _NOT_CONVERTED
     end
+    # Julia has no conversion from one kind of document into another one. Only a `ReferencedDocument` has one, into its document.
+    if value isa Document && declared_type <: Union{Nothing,Document} && !(value isa ReferencedDocument)
+        return _NOT_CONVERTED
+    end
     if value isa AbstractVector && has_list_conversion(declared_type)
         return make_typed_list(declared_type, value)
     end
