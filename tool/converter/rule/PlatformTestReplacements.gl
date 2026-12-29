@@ -204,25 +204,61 @@ function walk_part_clicks(document, projection; width = 1200, height = 800, limi
 end
 
 # replaces ProjecturedKernel.LlmModule.stream_turn(b::ScriptedLlm, _request::LlmRequest; on_event::Function) hash db66ca069a5198e5
-# Giulia has no random numbers, so the model refuses an irregular delay. No test asks for one.
+# TEMPORARY until `sleep` of Giulia takes a number whose type only the run knows. An entry of a script is a tuple with names, so its delay has an open type.
 function stream_turn(b::ScriptedLlm, _request::LlmRequest; on_event::Function)::Any
     b.cursor = b.cursor + 1
     if b.cursor > length(b.scripts)
         error("ScriptedLlm: exhausted at round $(b.cursor) (have $(length(b.scripts)))")
     end
-    if b.jitter > 0
-        error("Giulia has no random numbers for the irregular delay of a scripted model")
-    end
     for e in b.scripts[b.cursor]
         on_event(e.event)
+        delay = b.delay
         if e.delay > 0
-            delay = e.delay
-        else
-            delay = b.delay
+            delay = (e.delay::Float64)
+        end
+        if b.jitter > 0
+            delay = delay * (1 + b.jitter * (2 * rand() - 1))
         end
         if delay > 0
-            sleep((delay::Float64))
+            sleep(delay)
         end
     end
     return nothing
+end
+
+# replaces ProjecturedPlatformTest._collect_stream_line_starts(path) hash 1e11dee12da4be6d
+# TEMPORARY until the library of Giulia has `cumsum`. The loop adds the sizes of the lines before each line.
+function _collect_stream_line_starts(path)
+    starts = Int[]
+    start = 0
+    for line in readlines(path)
+        push!(starts, start)
+        start = start + sizeof(line) + 1
+    end
+    return starts
+end
+
+# replaces ProjecturedPlatformTest.UndoTests._has_iomap(iomap, ::Type{T}; depth = 12) hash b500853d0c0360b4
+# In Julia, the walk goes into the memory of a list or of a dictionary, and it never gets to an item. So the answer for them is `false` here.
+function _has_iomap(iomap, type::Type{T}; depth = 12)::Any where {T}
+    if iomap isa T
+        return true
+    end
+    if depth == 0 || iomap isa AbstractArray || iomap isa AbstractDict
+        return false
+    end
+    names = fieldnames(typeof(iomap))
+    for name in names
+        value = getfield(iomap, name)
+        if value isa ReactiveCell{Any}
+            value = value[]
+        end
+        if value isa Document || value isa Projection || value isa Number || value isa AbstractString || value === nothing
+            continue
+        end
+        if _has_iomap(value, type; depth = depth - 1)
+            return true
+        end
+    end
+    return false
 end

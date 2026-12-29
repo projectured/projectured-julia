@@ -50,6 +50,10 @@ function find_reached_constants(names::ProgramNames, converted::Vector{Converted
             haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), constant)
         end
     end
+    if has_log(names)
+        counts = find_callers(converted, definition -> LOG_CHANGE in definition.needs)
+        foreach(test -> haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), LOG_PLACE), union(keys(names.tests), names.starts))
+    end
     return reached
 end
 
@@ -63,6 +67,7 @@ function write_test_scope!(write, c::Conversion, test::Union{Thing, Nothing})
     _, lines = capture_lines!(write, c)
     start_values = list_start_values(c.names)
     pairs = map(constants) do constant
+        constant == LOG_PLACE && return "LOG_PLACE => make_log_place()"
         add_need!(c, constant)
         if haskey(start_values, constant)
             add_need!(c, start_values[constant], 0)

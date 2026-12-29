@@ -20,13 +20,20 @@ Core.eval(ProjecturedPlatform.StyleModule, :(collect_tool_theme_types(type::Type
 # A function of the replacements that Julia does not have. It says whether a key of JSON needs no quotes in a path.
 Core.eval(ProjecturedJSON.JsonModule, Expr(:function, :is_plain_key))
 
+# A function of `CodeReplacements.gl` that Julia does not have. It makes the `Expr` of Julia from the code that the parser of Giulia gives.
+Core.eval(ProjecturedJulia.JuliaModule, Expr(:function, :_make_parsed_expression))
+
 let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), Symbol("test_", lowercase(domain))) for domain in FORMAT_DOMAINS]
     # The guards of the layers read the source files as Julia code.
     layer_guards = [Symbol("test_", lowercase(domain), "_layering") for domain in FORMAT_DOMAINS]
     make_suite_rules(make_editor_rules, "formats", ProjecturedKernelTest.TestSuite("the formats", suites),
         [["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedPDF"]; ["Projectured$domain" for domain in FORMAT_DOMAINS]],
         [["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest"]; ["Projectured$domain$kind" for domain in FORMAT_DOMAINS for kind in ("Example", "Test")]];
-        replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl"],
+        replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl", "CodeReplacements.gl"],
+        # Four tests read the names of these modules.
+        module_tables = Module[ProjecturedMathExample, ProjecturedJuliaExample, ProjecturedGraph.GraphModule],
+        # The parser of Giulia, which reads the formulas.
+        branch_functions = ["giulia-parser" => ["parse_code"]],
         helpers = [HelpTable => "HelpTable.jl", ToolNames => "ToolNames.jl", FloatRanges => "FloatRange.jl", LinePatterns => "LinePatterns.jl", DateTexts => "DateTexts.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
         julia_tests = layer_guards,
         # The lists of the keys and of the events that a test sends, and the tables of three tests.

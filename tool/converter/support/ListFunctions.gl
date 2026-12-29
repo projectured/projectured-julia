@@ -195,7 +195,7 @@ function Base.setindex!(items::Vector{T}, values::V, places::P)::Vector{T} where
     end
     kept = copy(values)
     for index in 1:length(places)
-        items[places[index]] = convert_value(T, kept[index])
+        items[places[index]] = kept[index]
     end
     return items
 end
@@ -227,7 +227,7 @@ end
 
 # `eltype(list)[a, b]`, a list whose type only the run knows. Each value gets this type.
 function make_list_of_type(::Type{T}, items::Vector{Any})::Vector{T} where {T}
-    return convert_value(Vector{T}, items)
+    return convert(Vector{T}, items)
 end
 
 # Julia has a list of bits here, with the same values and the same index.
@@ -237,37 +237,6 @@ function falses(count::Int)::Vector{Bool}
         push!(items, false)
     end
     return items
-end
-
-# `push!(items, pair)`, `pushfirst!(items, pair)` and `items[place] = pair`. In Julia, a list of pairs changes the type of the pair that it takes.
-function push_pair!(items::Vector{Pair{A,B}}, pair::Pair)::Any where {A, B}
-    push!(items, convert_value(Pair{A,B}, pair))
-    return items
-end
-
-function push_pair!(items, pair)::Any
-    push!(items, pair)
-    return items
-end
-
-function pushfirst_pair!(items::Vector{Pair{A,B}}, pair::Pair)::Any where {A, B}
-    pushfirst!(items, convert_value(Pair{A,B}, pair))
-    return items
-end
-
-function pushfirst_pair!(items, pair)::Any
-    pushfirst!(items, pair)
-    return items
-end
-
-function set_pair!(items::Vector{Pair{A,B}}, place::Int, pair::Pair)::Any where {A, B}
-    items[place] = convert_value(Pair{A,B}, pair)
-    return pair
-end
-
-function set_pair!(items, place, pair)::Any
-    items[place] = pair
-    return pair
 end
 
 # Put an item at a place. The item that has this place, and each one behind it, moves by one place.
@@ -342,21 +311,13 @@ end
 # `Pair{Type,Any}` from a pair with other types.
 function append_part!(items::Vector{T}, part::Vector{S})::Nothing where {T, S}
     for item in part
-        if item isa T
-            push!(items, item)
-        else
-            push!(items, convert_value(T, item))
-        end
+        push!(items, item)
     end
     return nothing
 end
 
 function append_part!(items::Vector{T}, part::S)::Nothing where {T, S}
-    if part isa T
-        push!(items, part)
-    else
-        push!(items, convert_value(T, part))
-    end
+    push!(items, part)
     return nothing
 end
 
@@ -382,17 +343,14 @@ end
 
 # A list from a rule has the type of its values, and only the run knows it here. When the values have
 # two types, it is the nearest type above them. An empty list keeps the type that the inference of Julia
-# found, and so does a list of tuples, because a tuple gives no type for a new list in Giulia.
+# found. Tuples of two types give a list of the type `Any`.
 function narrow_list(items::Vector{T})::Any where {T}
     if length(items) == 0
         return items
     end
     first = items[1]
-    if first isa Tuple || first isa NamedTuple
-        return items
-    end
     for item in items
-        if item isa Tuple || item isa NamedTuple || typeof(item) !== typeof(first)
+        if typeof(item) !== typeof(first)
             return collect_shared(items)
         end
     end
@@ -442,7 +400,7 @@ end
 
 function append_open_pairs!(items::Vector{Pair{A,Any}}, pairs::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
     for pair in pairs
-        push!(items, convert_value(Pair{A,Any}, pair))
+        push!(items, pair)
     end
     return items
 end
@@ -714,16 +672,6 @@ function unique!(items::Vector{T})::Vector{T} where {T}
     return items
 end
 
-# The items of `part` before those of the list.
-function prepend!(items::Vector{T}, part)::Vector{T} where {T}
-    place = 0
-    for item in part
-        place = place + 1
-        insert!(items, place, item)
-    end
-    return items
-end
-
 # `Base.tail(values)`: the tuple without its first value.
 function get_rest_values(values::Tuple)::Any
     if length(values) == 0
@@ -895,7 +843,7 @@ end
 
 # `[a; b; c]`: the items of each part that is a list, and each other part itself. Julia finds a common type for the
 # items. Here the type is that of the first part, and a part of another type is an error.
-function join_parts(parts::Vector{Any})::Any
+function join_list_parts(parts::Vector{Any})::Any
     return join_with_first(parts, parts[1])
 end
 

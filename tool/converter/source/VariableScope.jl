@@ -71,7 +71,7 @@ function visit_scope!(names::ScopeNames, x)
     elseif head === :let
         names.is_deep && append!(names.assigned, filter(item -> item isa Symbol, get_let_parts(items[1])))
         visit_inside!(items...)
-    elseif is_comprehension(x) || is_test_set(x) || is_test_mark(x) && items[1].name === Symbol("@test_throws")
+    elseif is_comprehension(x) || is_test_set(x) || is_test_mark(x) && items[1].name === Symbol("@test_throws") || head === :call && items[1] isa LibraryMacro && items[1].name === LOG_CHECK_MACRO
         visit_inside!(items...)
     else
         foreach(item -> visit_scope!(names, item), items)
@@ -169,8 +169,10 @@ Give a variable of Julia its name in Giulia. `kind` says where the variable live
 - `:block`: a variable of the body of a loop or of a part of a `try`. Two such bodies can use one name.
 - `:closure`: a variable that a closure makes. Two closures can use one name.
 - `:argument`: an argument of a closure. It hides each other variable with its name, as in Julia.
+- `:keyword`: a keyword of a closure. A call names it, so it has the name that `make_keyword_name` gives.
 """
 function add_variable!(c::Conversion, name::Symbol, kind::Symbol)
+    kind === :keyword && return c.locals[name] = make_keyword_name(name, ())
     plain = make_plain_name(name)
     can_share = kind in (:block, :closure)
     function is_free(text)
@@ -193,12 +195,13 @@ is_unused_name(name) = all(==('_'), string(name))
 
 """
 Call `write` with the variables of a scope: the names of `arguments`, and those that the code
-`parts` makes in its own scope. After it, the names mean what they did before.
+`parts` makes in its own scope. After it, the names mean what they did before. `keywords` has the
+names of `arguments` that a call names.
 """
-function write_in_scope!(write, c::Conversion, kind::Symbol, parts...; arguments = Symbol[])
+function write_in_scope!(write, c::Conversion, kind::Symbol, parts...; arguments = Symbol[], keywords = Symbol[])
     before = c.locals
     c.locals = copy(before)
-    foreach(name -> is_unused_name(name) || add_variable!(c, name, kind === :closure ? :argument : kind), unique(arguments))
+    foreach(name -> is_unused_name(name) || add_variable!(c, name, name in keywords ? :keyword : kind === :closure ? :argument : kind), unique(arguments))
     foreach(part -> add_scope_variables!(c, part, kind; arguments), parts)
     result = write()
     c.locals = before

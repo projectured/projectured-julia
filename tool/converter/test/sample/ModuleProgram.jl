@@ -1,0 +1,56 @@
+# A program that reads the names, the docstrings and the values of a module.
+module ModuleProgram
+
+"The shapes of a drawing."
+module Shapes
+export Box, measure_box, SIDE_COUNT
+
+"A box with a width."
+struct Box
+    width::Int
+end
+
+"""
+Measure a box.
+"""
+function measure_box end
+
+"Measure a box and add an edge."
+measure_box(box::Box, edge::Int) = box.width + 2 * edge
+
+const SIDE_COUNT = 4
+
+hide_box(box::Box) = Box(0)
+
+macro draw(box)
+    return esc(box)
+end
+end
+
+"No module that the rules name."
+module Colors
+export mix_colors
+mix_colors(one::Int, other::Int) = one + other
+end
+
+list_known_modules() = Module[Shapes]
+
+list_exported_names(mod::Module) = [name for name in names(mod) if name !== nameof(mod)]
+
+"The value of a name of a module, or `nothing`."
+find_value(mod::Module, name::Symbol) = isdefined(mod, name) ? getfield(mod, name) : nothing
+
+"The first known module that has a name, and whether it exports it."
+function find_owner(name::Symbol)
+    for mod in list_known_modules()
+        isdefined(mod, name) && return mod => Base.isexported(mod, name)
+    end
+    return nothing
+end
+
+find_shape_module() = Shapes
+find_color_module() = Colors
+
+"Whether a value is a module, and not the name of one."
+is_module(value) = value isa Module
+end

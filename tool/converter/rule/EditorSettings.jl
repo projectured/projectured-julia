@@ -60,7 +60,7 @@ function make_kernel_rules(name::String, modules, entries, find_area; replacemen
         # The editor calls the type of a document, and that of an event or a gesture, with a list of values.
         list_constructor = ListConstructor(documents, :make_from_values, Union{documents.Document, ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture, called_types...}, count_schema_parameters, find_other_counts),
         method_questions = [make_method_questions(); method_questions],
-        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding}, fixed_types...],
+        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, lists.ImmutableSet, ProjecturedKernel.GestureModule.GesturePattern, bindings.GestureBinding, Vector{bindings.GestureBinding}, typeof(documents.LOADABLE_STANDARD_LIBRARIES), fixed_types...],
         start_constants,
         macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type],
         # It makes the compiled files of a package.

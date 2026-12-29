@@ -69,7 +69,8 @@ end
 const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values", Base.structdiff => "remove_named_values",
     Base.shell_split => "shell_split", Base.isidentifier => "isidentifier", Iterators.flatten => "join_lists", Iterators.take => "take_values",
     Iterators.drop => "drop", Iterators.countfrom => "countfrom", Iterators.partition => "partition", Libc.strftime => "strftime", Sys.which => "which", Sys.username => "username",
-    Libc.strerror => "strerror",
+    Libc.strerror => "strerror", Meta.isexpr => "isexpr", Base.isoperator => "isoperator", Base.operator_precedence => "operator_precedence",
+    esc => "escape_code", Base.remove_linenums! => "remove_line_numbers!",
     Base.escape_raw_string => "escape_raw_string", Base.mul_with_overflow => "mul_with_overflow", base64encode => "base64encode",
     Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
 
@@ -98,8 +99,8 @@ function write_list_call!(c::Conversion, value, arguments)
     value === eachindex && length(arguments) == 1 && gives_text_places(c) && return write_value!(c, Expr(:support, "list_places", arguments[1]))
     value === eachindex && length(arguments) == 2 && has_support(c, "list_shared_places") && return write_value!(c, Expr(:support, "list_shared_places", arguments...))
     # The `vcat` of Giulia starts with a list.
-    value === vcat && length(arguments) > 1 && arguments[1] isa Union{Number, String, Char} && has_support(c, "join_parts") &&
-        return write_value!(c, Expr(:support, "join_parts", Expr(:ref, :Any, arguments...)))
+    value === vcat && length(arguments) > 1 && arguments[1] isa Union{Number, String, Char} && has_support(c, "join_list_parts") &&
+        return write_value!(c, Expr(:support, "join_list_parts", Expr(:ref, :Any, arguments...)))
     # Two lists at a time, so each step knows its types. Giulia has a `vcat` for up to four lists.
     value === vcat && (length(arguments) > 4 || :joined_pairs in c.forms && length(arguments) > 1) && has_support(c, "join_two_lists") &&
         return write_value!(c, foldl((joined, part) -> Expr(:support, "join_two_lists", joined, part), arguments))

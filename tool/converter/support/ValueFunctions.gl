@@ -43,32 +43,9 @@ function minmax(one::Float64, other::Float64)::Tuple{Float64, Float64}
     return (min(one, other), max(one, other))
 end
 
-# `convert(T, value)` for a type with own methods in the program, and for a type that only the run knows. The program gives its methods to this
-# function. The element of a list with a type gets this type, as `convert` gives it.
-function convert_value(type::Type{T}, value)::T where {T}
-    return T[value][1]
-end
-
 # The type that the converter writes for the value `Union{}`, which Giulia does not have. No value has this type and no other type is below it, as in Julia.
 # But this type is not below each other type.
 struct Never end
-
-# Giulia does not convert a pair in a list.
-function convert_value(type::Type{Pair{A,B}}, value::Pair)::Pair{A,B} where {A, B}
-    return Pair{A,B}(value.first, value.second)
-end
-
-# A list becomes a vector, and each item gets the type of its items. A vector of this type stays the same object.
-function convert_value(type::Type{Vector{T}}, value::AbstractVector)::Vector{T} where {T}
-    if value isa Vector{T}
-        return value
-    end
-    items = T[]
-    for item in value
-        push!(items, convert_value(T, item))
-    end
-    return items
-end
 
 # `parse(Int, value)` for a value with an open type.
 function parse_integer(text::AbstractString)::Int
@@ -120,23 +97,6 @@ function find_field_index(type::Type, name::Symbol)::Int
     return 0
 end
 
-# `left * right`, when only the types of the values say whether it is a product or one text.
-function multiply_or_join(left::A, right::B) where {A, B}
-    return left * right
-end
-
-function multiply_or_join(left::AbstractString, right::AbstractString)::String
-    return string(left, right)
-end
-
-function multiply_or_join(left::AbstractString, right::Char)::String
-    return string(left, right)
-end
-
-function multiply_or_join(left::Char, right::AbstractString)::String
-    return string(left, right)
-end
-
 # The count of the bytes of two calls of `write`.
 function add_counts(first::Int, second::Int)::Int
     return first + second
@@ -156,21 +116,21 @@ function raise_or_repeat(left::Char, right::Int)::String
 end
 
 # `one < other` for two tuples: the first two parts that differ decide, and else the shorter tuple is the smaller one.
-function is_before(one::Tuple, other::Tuple)::Bool
+function is_value_before(one::Tuple, other::Tuple)::Bool
     for place in 1:min(length(one), length(other))
         if one[place] != other[place]
-            return is_before(one[place], other[place])
+            return is_value_before(one[place], other[place])
         end
     end
     return length(one) < length(other)
 end
 
-function is_before(one, other)::Bool
+function is_value_before(one, other)::Bool
     return one < other
 end
 
 # The first two bytes that differ decide the order of two texts.
-function is_before(one::String, other::String)::Bool
+function is_value_before(one::String, other::String)::Bool
     for place in 1:min(ncodeunits(one), ncodeunits(other))
         if codeunit(one, place) != codeunit(other, place)
             return codeunit(one, place) < codeunit(other, place)
@@ -179,8 +139,8 @@ function is_before(one::String, other::String)::Bool
     return ncodeunits(one) < ncodeunits(other)
 end
 
-function is_before(one::AbstractString, other::AbstractString)::Bool
-    return is_before(String(one), String(other))
+function is_value_before(one::AbstractString, other::AbstractString)::Bool
+    return is_value_before(String(one), String(other))
 end
 
 # `write(io, value)`, when only the types of the values say whether the value is a character.
@@ -536,10 +496,6 @@ function write_in_base(number::T, base::Int, pad::Int)::String where {T}
     return text
 end
 
-# The value that a call gives to a local function for a keyword that the call does not name. The function then computes the default value.
-struct NoKeyword
-end
-
 # A `MethodError`, as from a call without a method for its values. A program can not make this exception, so the run makes it: no value of the program is a `MissingMethod`.
 struct MissingMethod
 end
@@ -557,7 +513,11 @@ function throw_method_error()::Nothing
     return select_no_method(open_value(nothing))
 end
 
-# The type of a module. Giulia has no modules, so no code makes such a value. A struct of the program can have a field with this type beside `nothing`.
-struct Module
-    name::Symbol
+# The calls at this place, as Julia gives them. Giulia has them only behind a `catch`, so this function throws an exception of its own.
+function backtrace()
+    try
+        error("a question for the calls")
+    catch
+        return catch_backtrace()
+    end
 end

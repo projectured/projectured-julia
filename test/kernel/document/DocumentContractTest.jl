@@ -38,6 +38,11 @@ end
     content::Union{Document, Nothing} = nothing
 end
 
+# A document whose field holds a type of Julia, as an entry of the help does.
+@document struct ToyTypeHolder
+    type::Any
+end
+
 # Two slots that can hold one child twice, or the pair itself.
 @document struct ContractPair
     first::Any
@@ -182,6 +187,29 @@ function test_document_contract()
         # The field that the walk refused is not read, so its value is not computed.
         @test computes[] == 0
         @test length(search_documents(pair, node -> node isa ToyNode)) == 2 && computes[] == 1
+    end
+
+    @testset "a walk takes a type as one value" begin
+        for type in (Int, Vector, Union{Int, Nothing}, ToyNode)
+            node = ToyTypeHolder(type)
+            visits = Any[]
+            search_documents(node, value -> (push!(visits, value); false))
+            # The walk visits the node and the type, and nothing below the type.
+            @test length(visits) == 2 && first(visits) === node && last(visits) === type
+            @test only(search_documents(node, value -> value === type)) === node
+            @test only(search_documents(node, value -> value === type; raw = true)) === type
+        end
+        # A text matches a type by its name with its parameters.
+        for (type, found, missed) in ((Int, "Int", "Float"), (Vector{Int}, "Vector{Int", "Vector{Float"), (Vector, "Vector", "Matrix"),
+                                      (Union{Int, Nothing}, "Union{Nothing, Int", "Missing"), (ToyNode, "ToyNode", "ToyTypeHolder"))
+            node = ToyTypeHolder(type)
+            @test only(search_documents(node, found)) === node
+            @test only(search_documents(node, found; raw = true)) === type
+            @test only(search_documents(node, Regex(string("\\Q", found)))) === node
+            @test isempty(search_documents(node, missed))
+        end
+        # The text of a field below the type is no match, such as the name of the variable of `Vector`.
+        @test isempty(search_documents(ToyTypeHolder(Vector), "TypeVar"))
     end
 
     @testset "@document constructs and unwraps cells" begin

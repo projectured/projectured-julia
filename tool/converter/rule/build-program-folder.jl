@@ -21,7 +21,7 @@ include(joinpath(@__DIR__, "ProgramFolder.jl"))
 
 "Convert the part `part` of the program, let Giulia take it, and save it into the folder `files`. Then put it into the store. The converted program needs much memory, and it goes away with the end of this function."
 function put_part_into_store(part::String, giulia_file::String, files::String, store::String)
-    program = convert_program(PROGRAM_RULES, read_giulia_library(giulia_file), part)
+    program = convert_program(PROGRAM_RULES, read_giulia_library(giulia_file, PROGRAM_RULES), part)
     answer = ask_giulia(program, giulia_file; folder = files, stops = true)
     println(length(answer.kept), " definitions, of which ", length(answer.stopping_methods), " only stop"); flush(stdout)
     put_program_into_store(program, files, giulia_file, store)

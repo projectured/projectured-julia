@@ -31,12 +31,6 @@ function convert_to_length(declared_type, value::AbstractVector)::Any
     return _NOT_CONVERTED
 end
 
-# replaces ProjecturedPlatform.MessageLogModule.install_message_log_capture!(store::MessageLogStore) hash 31530304778f2165
-# A program of Giulia has no logger, and the converter leaves out the lines of the log. So there is no logger to put a capture around.
-function install_message_log_capture!(store::MessageLogStore)::Nothing
-    return nothing
-end
-
 # replaces ProjecturedPlatform.FileChangeModule._start_folder_watch!(store::FileChangeStore, folder::String) hash e9d6f3a66d2b67a1
 # Giulia has no `FolderMonitor`. So the editor looks at the times of the files, as it does in Julia on a system that gives no notification.
 function _start_folder_watch!(store::FileChangeStore, folder::String)::Nothing
@@ -918,6 +912,7 @@ function _read_settings_values(settings::Settings, path::AbstractString)
         try
             return parse_toml_text(read(path, String))
         catch exception
+            log_message(() -> (string("The settings file ", path, " can not be read: ", sprint(showerror, exception)), (;)), Warn, :SettingsModule, :SettingsFile, :SettingsFile_70, "source/platform/settings/SettingsFile.jl", 70)
             return ReturnedValue(found)
         end
     end
@@ -937,6 +932,7 @@ function _read_settings_values(settings::Settings, path::AbstractString)
     for (table, keys_2) in tables
         group = get(groups, table, nothing)
         if ((group === nothing) || !(keys_2 isa AbstractDict))
+            log_message(() -> (string("The settings file ", path, " has a table [", table, "] that no group has."), (;)), Warn, :SettingsModule, :SettingsFile, :SettingsFile_78, "source/platform/settings/SettingsFile.jl", 78)
             continue
         end
         T = get_settings_group_type(group)
@@ -948,6 +944,7 @@ function _read_settings_values(settings::Settings, path::AbstractString)
                 value = convert_setting_value(description, raw)
             end
             if (value === nothing)
+                log_message(() -> (string("The settings file ", path, " can not set ", table, ".", key, " to ", repr(raw), "."), (;)), Warn, :SettingsModule, :SettingsFile, :SettingsFile_86, "source/platform/settings/SettingsFile.jl", 86)
                 continue
             end
             push!(found, (group, description.name, value))
@@ -1116,4 +1113,16 @@ function is_reflection_leaf(x)::Bool
         return true
     end
     return x isa LayoutDirection || x isa _CellState || reflect_child_count(x) == 0
+end
+
+# replaces ProjecturedPlatform.StyleModule.get_theme_presets(::Type{FaultTheme}) hash 1a9c6d3df4d0c8a6
+# TEMPORARY until Giulia calls a type that only the run knows. A preset is a function with no argument, and in Julia the type itself is one.
+function get_theme_presets(::Type{FaultTheme})
+    return Pair{String,Any}[Pair{String,Any}("Plain", () -> FaultTheme()), Pair{String,Any}("Panel", make_fault_log_panel_theme)]
+end
+
+# replaces ProjecturedPlatform.StyleModule.get_theme_presets(::Type{GestureLogTheme}) hash 0f21dacecadbc1b6
+# TEMPORARY until Giulia calls a type that only the run knows.
+function get_theme_presets(::Type{GestureLogTheme})
+    return Pair{String,Any}[Pair{String,Any}("Plain", () -> GestureLogTheme()), Pair{String,Any}("Panel", make_gesture_log_panel_theme)]
 end

@@ -1,0 +1,73 @@
+# The replacements of the tests of the kernel that read the docstrings and the types of a module. The rules name the modules with a table, and
+# `ModuleTable.jl` of the converter says what a table has.
+
+# replaces ProjecturedKernel.ToolModule._collect_binding_docs(mod::Module, sym::Symbol) hash 290d4cf8c6769baa
+# Giulia has no docstrings. The signature of a docstring is a text, which is what the readers search in.
+function _collect_binding_docs(mod::Module, sym::Symbol)::Vector{Pair{Any,String}}
+    found = Pair{Any,String}[]
+    row = find_module_name(mod, sym)
+    if row === nothing
+        return found
+    end
+    for docstring in row.docstrings
+        if docstring.first == "Union{}"
+            push!(found, Pair{Any,String}(Never, docstring.second))
+        else
+            push!(found, Pair{Any,String}(docstring.first, docstring.second))
+        end
+    end
+    return found
+end
+
+# replaces ProjecturedKernel.ToolModule._doc_string(obj) hash e035745230c092c2
+# Giulia does not know the module of a value, so the tables say it. The own name of a module is in its table.
+function _doc_string(obj)::String
+    if obj isa Module
+        return _binding_doc(obj, obj.name)
+    end
+    for mod in list_table_modules()
+        for row in list_module_names(mod)
+            if row.is_at_home && row.value === obj
+                return _binding_doc(mod, row.name)
+            end
+        end
+    end
+    return ""
+end
+
+# replaces ProjecturedKernel.ToolModule._find_docstring_texts(m::Module) hash b3ca013c4a60ac66
+# Giulia has no docstrings.
+function _find_docstring_texts(m::Module)::Vector{String}
+    texts = String[]
+    for docstring in _collect_binding_docs(m, m.name)
+        push!(texts, docstring.second)
+    end
+    return texts
+end
+
+# replaces ProjecturedKernel.ToolModule._struct_types(mod::Module) hash f0a25e9bd3d04509
+# Giulia does not know the module of a type, so the table says it.
+function _struct_types(mod::Module)::Vector{Pair{Symbol,Type}}
+    types = Pair{Symbol,Type}[]
+    present = Set{Symbol}(names(mod; all = true))
+    for row in list_module_names(mod)
+        value = row.value
+        if value isa Type && row.is_at_home && !_is_interface_name(string(row.name), present) && isstructtype(value)
+            push!(types, Pair{Symbol,Type}(row.name, value))
+        end
+    end
+    return types
+end
+
+# replaces ProjecturedKernel.ToolModule._module_functions(mod::Module) hash 13cebe24e419f8a7
+# Giulia does not know the module of a function, so the table says it.
+function _module_functions(mod::Module)::Vector{Pair{Symbol,Any}}
+    functions = Pair{Symbol,Any}[]
+    for row in list_module_names(mod)
+        value = row.value
+        if value isa Function && row.is_at_home
+            push!(functions, Pair{Symbol,Any}(row.name, value))
+        end
+    end
+    return functions
+end

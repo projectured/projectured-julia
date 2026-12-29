@@ -1,0 +1,51 @@
+# The parser of Julia code in the program: the parser of Giulia reads the text, and the document comes from the same functions as in Julia.
+# It takes one expression, as in a formula. It refuses a text with several definitions, and it leaves out the comments.
+
+# adds ProjecturedJulia.JuliaModule._make_parsed_expression(part)
+# The `Expr` of Julia for a part of the code that `parse_code` gives.
+function _make_parsed_expression(part)::Any
+    if !(part isa Code)
+        return part
+    end
+    head = String(part.head)
+    parts = Any[]
+    for value in part.args
+        push!(parts, _make_parsed_expression(value))
+    end
+    if head == "quote" && length(parts) == 1 && parts[1] isa Symbol
+        return QuoteNode(parts[1])
+    elseif head == "macrocall"
+        insert!(parts, 2, LineNumberNode(0, nothing))
+    elseif head == "->" && isexpr(parts[1], :tuple, 1) && parts[1].args[1] isa Symbol
+        # Giulia gives a closure with one argument a tuple, and Julia gives it the name.
+        parts[1] = parts[1].args[1]
+    elseif head == "function" && length(parts) == 2 && isexpr(parts[2], :block, 1) && !isexpr(parts[1], :tuple)
+        # Giulia gives `f(x) = x` and `function f(x) x end` the same code. A formula has the short form.
+        head = "="
+    end
+    code = Expr(Symbol(head))
+    code.args = parts
+    return code
+end
+
+# replaces ProjecturedJulia.JuliaModule.parse_julia(text::AbstractString) hash f452ef4e8e966752
+# An executable has no parser of Julia. The parser of Giulia reads one expression, and a text without code gives an empty document.
+function parse_julia(text::AbstractString)
+    source = String(text)
+    if isempty(strip(source))
+        return JuliaToplevel(_convert_statements(Any[]))
+    end
+    return convert_expr(_make_parsed_expression(parse_code(source)))
+end
+
+# replaces ProjecturedFormula.FormulaModule._formula_value_text(value) hash 15bd10cbc9bc3beb
+# Giulia has no `MIME`. Julia gives the short form of an item only for a value with more than one line.
+function _formula_value_text(value)::String
+    is_collection = value isa AbstractArray || value isa AbstractDict || value isa AbstractSet
+    if is_collection
+        text = repr(value; context = IOContext(IOBuffer(), (:compact => true)))
+    else
+        text = repr(value)
+    end
+    return String(first(split(text, '\n')))
+end

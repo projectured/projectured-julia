@@ -26,12 +26,17 @@ Core.eval(ProjecturedPlatform.StyleModule, :(collect_tool_theme_types(type::Type
 # A function of the replacements that Julia does not have. It says whether a key of JSON needs no quotes in a path.
 Core.eval(ProjecturedJSON.JsonModule, Expr(:function, :is_plain_key))
 
+# A function of `CodeReplacements.gl` that Julia does not have. It makes the `Expr` of Julia from the code that the parser of Giulia gives.
+Core.eval(ProjecturedJulia.JuliaModule, Expr(:function, :_make_parsed_expression))
+
 let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "ProjecturedJSON", "ProjecturedYAML", "ProjecturedXML", "ProjecturedMarkdown", "ProjecturedRST", "ProjecturedSQL", "ProjecturedBook",
         "ProjecturedMath", "ProjecturedGraph", "ProjecturedChart", "ProjecturedSequenceChart", "ProjecturedMermaid", "ProjecturedWorkflow", "ProjecturedFormula", "ProjecturedJulia", "ProjecturedResearch"]
     find_area(path) = (parts = splitpath(path); length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[1])
     make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; ToolNames; FloatRanges; LinePatterns; DateTexts; NumberTexts; TomlTexts; CellMethods; ApplicationWindow],
         [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "ToolNames.jl", "FloatRange.jl", "LinePatterns.jl", "DateTexts.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl", "ApplicationWindow.jl")]], find_area;
-        branch = "application", replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl"],
+        branch = "application", replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl", "CodeReplacements.gl"],
+        # The parser of Giulia, which reads the formulas.
+        branch_functions = ["giulia-parser" => ["parse_code"]],
         # The work of the image sizes has one place in the program, because an editor keeps its demands for each such work.
         start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, :_IMAGE_SIZE_SOURCE)],
         parts = Dict("application" => ProgramPart([:run_projectured, :write_window_case, :write_application_picture, filter(name -> startswith(string(name), "test_"), Base.names(ApplicationWindowTest; all = true))...], Module[ApplicationWindowTest],

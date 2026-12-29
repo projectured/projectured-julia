@@ -12,8 +12,10 @@ The work has these steps, one fragment or more for each:
   the order of a load, and gives each definition with the module that evaluates it.
 - [`MacroExpansion.jl`](MacroExpansion.jl) — expands the macros of the program with
   Julia, and marks each macro of a library.
+- [`CodeValue.jl`](CodeValue.jl) — gives a quoted code of a method as the calls that make it.
 - [`LanguageTable.jl`](LanguageTable.jl) — what Giulia has, and the reasons for what
   it does not have.
+- [`LibraryBranch.jl`](LibraryBranch.jl) — the functions that Giulia has in a branch of its own, such as its parser.
 - [`GiuliaLibrary.jl`](GiuliaLibrary.jl) — the functions of Julia that the library of Giulia has,
   and the support functions that the converter puts beside it.
 - [`VariableScope.jl`](VariableScope.jl) — finds the variables of a method with the scopes of
@@ -47,8 +49,7 @@ The work has these steps, one fragment or more for each:
   struct that has a constructor with keywords.
 - [`OpenType.jl`](OpenType.jl) — the methods for a type with a part that only the run knows, such as
   `CellVector{eltype(input)}`.
-- [`FunctionSelector.jl`](FunctionSelector.jl) — the methods that a call selects by a function, such as
-  `make_change(::typeof(close_box), box)`.
+- [`ModuleTable.jl`](ModuleTable.jl) — a module as a value of the program, with a table of its names.
 - [`MethodQuestion.jl`](MethodQuestion.jl) — the methods that answer whether a function of Julia has a
   method for some values.
 - [`ThingNumber.jl`](ThingNumber.jl) and [`StoreProgram.jl`](StoreProgram.jl) — give each
@@ -87,6 +88,8 @@ include("TupleText.jl")
 include("ClosureText.jl")
 include("LocalSignature.jl")
 include("LocalModule.jl")
+include("LogLine.jl")
+include("CodeValue.jl")
 include("StatementText.jl")
 include("SessionCode.jl")
 include("TestCheck.jl")
@@ -96,7 +99,7 @@ include("ListConstructor.jl")
 include("NameConstructor.jl")
 include("MethodQuestion.jl")
 include("OpenType.jl")
-include("FunctionSelector.jl")
+include("ModuleTable.jl")
 include("MissingType.jl")
 include("DefinitionText.jl")
 include("ForeignCallText.jl")
@@ -108,6 +111,7 @@ include("TestPart.jl")
 include("ElementType.jl")
 include("SlotName.jl")
 include("GiuliaAnswer.jl")
+include("LibraryBranch.jl")
 include("StoppingMethod.jl")
 include("StoredValue.jl")
 include("RunnableCount.jl")

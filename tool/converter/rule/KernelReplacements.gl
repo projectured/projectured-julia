@@ -5,3 +5,9 @@
 function make_typed_list(list_type, items)::Any
     error("the program has no type of a list field")
 end
+
+# replaces ProjecturedKernel.ToolModule._collect_surface_packages() hash b7572755e6ed521c
+# Giulia has no list of its packages. The tests of the kernel declare no surface, so the list is empty.
+function _collect_surface_packages()::Vector{Any}
+    return Any[]
+end

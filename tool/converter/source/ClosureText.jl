@@ -5,12 +5,12 @@ The arguments of a closure or of a method: their text, and the lines that take t
 argument such as `(a, b)`. Giulia has this form only in a closure, for names and for a value of
 an exact type. Each other such argument gets a variable first.
 """
-function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = false)
+function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = false, is_keyword::Bool = false)
     texts = String[]
     _, lines = capture_lines!(c) do
         for argument in arguments
             typed = get_head(argument) === :(::) && length(argument.args) == 2 && get_head(argument.args[1]) === :tuple
-            is_closure && get_head(argument) === :... && add_reason!(c, :variable_arguments)
+            is_closure && !is_keyword && get_head(argument) === :... && add_reason!(c, :variable_arguments)
             is_closure && get_head(argument) in (:kw, :(=)) && !isempty(last(capture_lines!(() -> write_value!(c, argument.args[2]), c))) &&
                 add_reason!(c, :closure_form, "a default value with lines of its own")
             if get_head(argument) !== :tuple && !typed
@@ -32,7 +32,7 @@ function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = fals
 end
 
 """
-What Giulia does not have in a closure: a keyword, a written result type and type parameters. A default value names no
+What Giulia does not have in a closure: a written result type and type parameters. A default value names no
 argument after it, and needs neither lines of its own nor a closure.
 """
 function check_closure_form!(c::Conversion, signature, is_local::Bool)
@@ -46,8 +46,8 @@ function check_closure_form!(c::Conversion, signature, is_local::Bool)
         end
         signature = signature.args[1]
     end
-    arguments = get_signature_arguments(signature)
-    any(argument -> get_head(argument) === :parameters || get_head(signature) === :block, arguments) && add_reason!(c, :closure_form, "a keyword")
+    positional, keywords = split_closure_arguments(signature)
+    arguments = [positional; keywords]
     for (place, argument) in enumerate(arguments)
         get_head(argument) in (:kw, :(=)) || continue
         later = reduce(vcat, map(find_names_of_argument, arguments[place:end]); init = Symbol[])
@@ -60,15 +60,27 @@ end
 "Whether `x` is a closure or has one in it."
 mentions_closure(x) = x isa Expr && !(x.head in (:quote, :inert)) && (is_closure(x) || is_local_function(x) || any(mentions_closure, x.args))
 
-"The arguments and the lines of a closure, whose variables are its own."
+"The arguments of a closure before and behind the `;`. The code of `(a; b = 1) -> a` is a block with the two arguments."
+function split_closure_arguments(signature)
+    arguments = get_signature_arguments(signature)
+    get_head(signature) === :block && return arguments[1:min(end, 1)], arguments[2:end]
+    positional = filter(argument -> get_head(argument) !== :parameters, arguments)
+    return positional, Any[keyword for argument in arguments if get_head(argument) === :parameters for keyword in argument.args]
+end
+
+"The text of the arguments of a closure, and its lines. The variables are its own."
 function write_closure_parts!(c::Conversion, signature, body)
-    arguments = [part for argument in get_signature_arguments(signature) for part in (get_head(argument) === :parameters ? argument.args : (argument,))]
-    return write_in_scope!(c, :closure, body; arguments = find_argument_names(signature)) do
+    positional, keywords = split_closure_arguments(signature)
+    keyword_names = reduce(vcat, map(find_names_of_argument, keywords); init = Symbol[])
+    return write_in_scope!(c, :closure, body; arguments = find_argument_names(signature), keywords = keyword_names) do
         c.depth += 1
-        texts, start = write_argument_parts!(c, arguments; is_closure = true)
+        texts, start = write_argument_parts!(c, positional; is_closure = true)
+        named, _ = write_argument_parts!(c, keywords; is_closure = true, is_keyword = true)
         _, lines = capture_lines!(() -> write_statement!(c, body, :return), c)
         c.depth -= 1
-        return texts, [start; lines]
+        # `((a, b)) -> a` has two arguments, and `((a, b),) -> a` has one.
+        is_one_tuple = isempty(named) && length(texts) == 1 && startswith(texts[1], '(') && endswith(texts[1], ')')
+        return string("(", join(texts, ", "), isempty(named) ? "" : "; ", join(named, ", "), is_one_tuple ? ",)" : ")"), [start; lines]
     end
 end
 
@@ -124,10 +136,7 @@ function write_closure!(c::Conversion, x::Expr)
     other === nothing || return write_value!(c, other)
     signature = write_out_type_parameters(c, x.args[1])
     check_closure_form!(c, signature, false)
-    texts, lines = write_closure_parts!(c, signature, x.args[2])
-    # `((a, b)) -> a` has two arguments, and `((a, b),) -> a` has one.
-    ending = length(texts) == 1 && startswith(texts[1], '(') && endswith(texts[1], ')') ? ",)" : ")"
-    return write_closure_text(c, string("(", join(texts, ", "), ending), lines)
+    return write_closure_text(c, write_closure_parts!(c, signature, x.args[2])...)
 end
 
 "The text of a closure: `x -> value` for one `return`, and a `function` for more lines."
@@ -198,12 +207,12 @@ function write_local_function!(c::Conversion, x::Expr)
     text = write_target_name!(c, name)
     text in c.local_functions && add_reason!(c, :closure_form, "more than one method")
     push!(c.local_functions, text)
-    texts, lines = write_closure_parts!(c, signature, x.args[2])
+    arguments, lines = write_closure_parts!(c, signature, x.args[2])
     while get_head(signature) === :where; signature = signature.args[1]; end
     result = get_head(signature) === :(::) ? string("::", write_type!(c, signature.args[2])) : mentions_name(x.args[2], (name,)) ? "::Any" : ""
     is_early = make_early_form(text) in c.forms
     is_early && (variable = text; text = make_temporary!(c))
-    write_line!(c, string("function ", text, "(", join(texts, ", "), ")", result))
+    write_line!(c, string("function ", text, arguments, result))
     append!(c.lines, lines)
     write_line!(c, "end")
     is_early && write_line!(c, string(variable, " = ", text))

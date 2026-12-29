@@ -575,11 +575,11 @@ else
     count_versions(number::Int) = number + 1 + 0
 end
 
-"A method for the type of one function beside one for each value. Giulia has no name for such a type."
+"A method for the type of one function beside one for each value."
 has_power(value) = false
 has_power(::typeof(double_square)) = true
 
-"Each method is for one function, so a selector can stand for the function. A call that gives a variable finds no method in Giulia."
+"Each method is for one function. A call can also give the function in a variable."
 plan_count(::typeof(double_square), number::Int; more = 0) = string("double ", number, " and ", more)
 plan_count(::typeof(count_versions), number::Int, others::Int...) = string("versions of ", number + length(others))
 plan_count(::typeof(count_versions), ::Nothing; keywords...) = "no versions"
@@ -911,6 +911,30 @@ function repeat_letter(letter::String; length::Int = 2)
 end
 
 repeat_twice() = string(repeat_letter("a"), repeat_letter("b"; length = 3))
+
+"The packages that the program can load, each with its number."
+const KNOWN_PACKAGES = (Dates = Base.PkgId(Base.UUID("ADE2ca70-3891-5945-98fb-dc099432e06a"), "Dates"), Printf = Base.PkgId(Base.UUID("de0858da-6303-5e67-8744-51eddeeeb8d7"), "Printf"))
+
+"The names of the packages, the number of the first one, the text of the second one, and whether the program knows another one."
+describe_packages() = ([String(name) for name in keys(KNOWN_PACKAGES)], string(KNOWN_PACKAGES[:Dates].uuid), repr(KNOWN_PACKAGES.Printf), haskey(KNOWN_PACKAGES, :Plots))
+
+"The text of an exception with the calls at this place, outside of a `catch`."
+describe_calls() = sprint(showerror, ErrorException("a stop"), backtrace())
+
+"The double of each number, for a value whose type only the run knows, and the numbers that two such values share."
+double_open_values(box) = (map(item -> 2item, box[1]), map((item, other) -> item + other, box[1], box[2]), intersect(box[1], box[2]))
+
+"The largest of five numbers, a path of eight parts, one of seven, and the powers of the number of Euler for a number of each type."
+find_largest_side(box) = max(box[1] - 1, box[2], -box[1], 2 * box[2], 0)
+join_long_path(name::String) = (joinpath("a", "b", "c", "d", "e", "f", "g", name), joinpath("a", "b", "c", "d", "e", "f", name))
+compute_exponentials(x::Float64, count::Int) = (exp(x), exp(count))
+
+"Adds the numbers from the smallest one. The local function has a keyword with the name of a function that the method calls too."
+function add_in_order(numbers)
+    ordered = sort(numbers)
+    take(; sort = 1) = sum(ordered[1:sort])
+    return (take(), take(; sort = 2))
+end
 get_empty_type() = Union{}
 
 get_stored_type(T) = T
@@ -2171,6 +2195,15 @@ end
 fetch_work(work::LateWork) = fetch(work.task)
 finish_work(work::LateWork) = (wait(work.task); istaskdone(work.task::Task))
 
+"How many parts of a value have another value than `nothing`. The value can be a struct or a tuple, whose names are numbers."
+function count_given_parts(value)
+    count = 0
+    for name in fieldnames(typeof(value))
+        getfield(value, name) === nothing || (count += 1)
+    end
+    return count
+end
+
 "The fields of a type that only the run knows, without those of the state of a view."
 list_content_fields(T) = [name for name in fieldnames(T) if name !== :selection]
 get_field_kind(T, name::Symbol) = T === nothing ? Any : fieldtype(T, name)
@@ -2581,3 +2614,75 @@ are_near(items, others, make_limit) = all(isapprox.(items, others; atol = make_l
 
 "Whether all sums of two numbers stay below a limit, and the count of the other sums. Only the values of the rule count, and not its shape."
 have_small_sums(items::Vector{Int}, limit::Int) = (all(item + step < limit for item in items, step in 1:3), sum(item + step >= limit ? 1 : 0 for item in items, step in 1:3))
+
+# ── random numbers ──
+
+"Whether a random number is below 1, whether random places are in `names`, and a random name of the list."
+function pick_names(names::Vector{String}, count::Int)
+    share = rand()
+    places = rand(1:length(names), count)
+    return (0 <= share < 1, length(places) == count && all(place -> 1 <= place <= length(names), places), rand(names))
+end
+
+"A random mark. Giulia has no random number of a type."
+make_random_mark() = rand(UInt32)
+
+# ── the log ──
+
+"The number or the limit. The value `twice` of the line is computed only when a logger takes the line."
+function keep_limit(number::Int, limit::Int, calls::Vector{Int} = Int[])
+    number <= limit && return number
+    @warn "a number is too large" number limit twice = (push!(calls, number); 2 * number)
+    return limit
+end
+
+"Writes a line for each step. The log gets the first two."
+log_steps(count::Int) = foreach(step -> (@info string("step ", step) maxlog = 2), 1:count)
+
+"The lines that `action` writes into the log, as texts."
+function list_log_lines(action, logger)
+    Base.CoreLogging.with_logger(action, logger)
+    return [string(record.level, " ", record.message, " ", record.line === nothing ? "nowhere" : "somewhere") for record in logger.logs]
+end
+
+"Writes a line that says no file."
+log_without_place(text::String) = (@error text _module = nothing _file = nothing _line = nothing; text)
+
+# ── code as a value ──
+
+"The names in a code, in the order of the code. A quoted name has a colon before it, and a sum of two values gives the word `sum` first."
+function list_code_names(code)::Vector{String}
+    code isa Symbol && return [string(code)]
+    code isa QuoteNode && return [string(":", code.value)]
+    code isa Expr || return String[]
+    names = Meta.isexpr(code, :call, 3) && code.args[1] === :+ ? ["sum"] : String[]
+    foreach(part -> append!(names, list_code_names(part)), code.args)
+    return names
+end
+
+"The code of `left + get(:size, 1)`, part for part."
+make_sum_code() = Expr(:call, :+, :left, Expr(:call, :get, QuoteNode(:size), 1))
+
+"The code of a short method `name` that calls `work` with its value, a quoted name and each of `arguments`."
+make_method_code(name::Symbol, arguments::Vector{Any}) = :($name(value) = work(value, :size, $(arguments...)))
+
+"The statements of a code with two lines, without the places of the lines."
+function list_code_statements(size::Int)::Vector{Any}
+    code = quote
+        left = $(size + 1)
+        show(left)
+    end
+    return Base.remove_linenums!(code).args
+end
+
+"The code of a function that gives its value again. The name of the value stands nowhere else."
+function make_copy_code(name::Symbol)
+    value = gensym(name)
+    return :($value -> $value)
+end
+
+"A code that has another code as a value. Only the second dollar sign takes a value of this method."
+make_code_of_code(size) = :(:(left + $right) => $size)
+
+"Whether an operator binds its values stronger than another one."
+is_stronger(one::Symbol, other::Symbol) = Base.isoperator(one) && Base.operator_precedence(one) > Base.operator_precedence(other)

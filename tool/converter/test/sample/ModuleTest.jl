@@ -1,0 +1,21 @@
+module ModuleTest
+using Test
+using ..ModuleProgram
+
+function test_modules()
+    shapes = ModuleProgram.find_shape_module()
+    @testset "the names of a module" begin
+        @test ModuleProgram.list_exported_names(shapes) == [:Box, :SIDE_COUNT, :measure_box]
+        @test :hide_box in names(shapes; all = true) && !(:hide_box in names(shapes))
+        @test nameof(shapes) === :Shapes && shapes === ModuleProgram.find_shape_module() && shapes != ModuleProgram.find_color_module()
+        @test ModuleProgram.find_owner(:hide_box) == (shapes => false) && ModuleProgram.find_owner(:Box) == (shapes => true) && ModuleProgram.find_owner(:mix_colors) === nothing
+    end
+    @testset "the values of a module" begin
+        @test ModuleProgram.is_module(shapes) && !ModuleProgram.is_module(:Shapes) && string(shapes) != ""
+        @test ModuleProgram.find_value(shapes, :SIDE_COUNT) == 4 && ModuleProgram.find_value(shapes, :none) === nothing
+        @test ModuleProgram.find_value(shapes, :Box) === ModuleProgram.Shapes.Box
+        @test Symbol("@draw") in names(shapes; all = true)
+        @test ModuleProgram.find_value(shapes, :measure_box)(ModuleProgram.Shapes.Box(3), 1) == 5
+    end
+end
+end
