@@ -79,6 +79,8 @@ The documents of the conversation and the view of the tab are already in the pro
 **The causes in JSON and StructUtils,** by the number of reached methods without a text: types such as `BigInt`, `Enum`, `Colon` and those of `Dates` (58), functions such as `pointer` and those of the package Parsers (42), `@goto` and `@label` (6), and others. Giulia did not take 21 more methods that have a text.
 33 of the 123 called methods do not go through, and both directions need some of them. The reader works on addresses in the memory and uses Parsers for each number that is not an integer.
 
+**"Taken" is not a complete check.** Giulia found no error in these methods, but it can not judge a method that uses a definition with an error. Section 4 gives the complete check for JSON and StructUtils. The same check gave one more open method of the protocol: `wait_for_answer` makes a value from a type that only the run knows. It needs a rule. The adapter did not get this check yet: 25 of its 121 taken methods are not judged.
+
 **The tests** use two things that Giulia does not have: `Base.BufferStream` for the fake agent inside the process, and JSON3 for its messages. The child process of the tests is a line of Julia, so the test in Giulia needs a small program of its own.
 
 ## 4. The decisions
@@ -98,22 +100,42 @@ The documents of the conversation and the view of the tab are already in the pro
 
 ### JSON goes through the converter
 
-The owner chose this way on 2026-12-29. The tests of the adapter called 123 methods of JSON and StructUtils, and 90 of them work. The work has a fixed limit: the 33 others, in these five groups.
+The owner chose this way on 2026-12-29. The tests of the adapter called 123 methods of JSON and StructUtils. Giulia took 67 of them after a complete check. It could not judge 23, because they use a definition that is not there. 33 are open. The work has a fixed limit: these 33 methods, and the six gaps below. 31 methods are in these five groups, and the other 2 are in the table of the six gaps.
 
 | What is missing | Methods | What we do |
 |---|---:|---|
-| functions of the library such as `keytype`, `valtype`, `ndims`, `isone`, `prod`, `oftype` and `unsigned`; questions about types such as `nonmissingtype` and `issingletontype`; small forms | 18 | Most of the functions go into the library of Giulia, with the results of Julia. A form gets a general rule of the converter, or a repair in the checker of Giulia. |
+| functions of the library such as `keytype`, `valtype`, `ndims`, `isone`, `prod`, `oftype` and `unsigned`; questions about types such as `nonmissingtype` and `issingletontype`; small forms | 14 | Most of the functions go into the library of Giulia, with the results of Julia. A form gets a general rule of the converter, or a repair in the checker of Giulia. |
 | `@goto invalid`, a jump to one last call that always throws an exception | 5 | a general rule: the call stands at the place of the jump |
-| an address into the memory of a text: `pointer(text)`, and the type `PtrString` that holds it | 4 | a rule for this package: `PtrString` holds the text, a place and a length, and it has the same functions |
-| numbers with a decimal point: the package Parsers reads them, and internal functions of Julia print them | 3 | a rule for this package: the functions of Giulia read and print them |
+| an address into the memory of a text: `pointer(text)`, and the type `PtrString` that holds it | 3 | a rule for this package: `PtrString` holds the text, a place and a length, and it has the same functions |
+| numbers: the package Parsers reads those with a decimal point, internal functions of Julia print them, and the struct `NumberResult` holds each number | 6 | a rule for this package: the functions of Giulia read and print them |
 | two methods for dates and one for a macro | 3 | nothing, because no message uses them |
 
 - **A number that is too large** for `Int64` or `Float64` throws an exception that names the number. Julia gives a `BigInt` or a `BigFloat`, and Giulia does not have them.
 - **An array with more than one dimension** is no part of this work. A message has only lists.
-- **The limit holds.** If the work finds a gap that is not in the table, the session stops and asks the owner.
+- **The limit holds.** If the work finds a gap that is in neither table, the session stops and asks the owner.
 - **The small functions come first,** because other packages need them too. The gaps of the 33 methods also occur in 331 of the 1,621 methods of DataFrames.jl and the packages below it that have no text for Giulia. For 139 of them there is no other gap.
 - **A method that Giulia takes can still give a wrong result.** So the tests of the package JSON run in Giulia, as far as they use only these methods. The plan names each test that cannot run, with its cause.
 - **The source of the editor and of AgentClientProtocol does not change,** and the dependencies in Julia stay as they are.
+
+**The check of the groups, on 2026-12-29.** A copy of JSON and StructUtils got a form without the known gaps. The adapter ran with the copy in Julia: all 367 checks passed, and 182 lines of results for texts and values were the same as with the original package. Then the converter and Giulia checked the copy, and each method that Giulia did not take got a body that only stops. So no gap hides behind another one.
+
+- Giulia took 105 of the 117 methods of the copy that the tests called. All 23 methods without a judgement are among them.
+- 4 of the 12 others are for dates and for a macro, and no message uses them.
+- The last 8 need small things: `repeat` and `sizeof` for one more type, a local variable with a type (3), the name `parse`, a type as the value of a keyword, and `Enum`.
+- The table had the wrong group for some methods, and its rows are correct now. The numbers have 6 methods: `isint`, `isfloat`, `parsefloat64`, `parsenumber`, `_number` and a method of `lift`. Two methods of the writer, `json!` and the call of `WriteClosure`, belong to no group.
+
+**Six gaps are not in the table above.** The 33 methods and the messages for their errors need them. **The owner approved them on 2026-12-29,** with the proposals of the last column, and the limit grew by exactly these six.
+
+| | What is missing | Where | Proposal |
+|---|---|---|---|
+| 1 | Code outside of a function that asks for the version of Julia, and defines a function in one of two forms | `_in!`, `mem`, `_tostr`, `stringvec` | a general rule: the converter takes the form that Julia uses |
+| 2 | An address of a counter: the writer keeps `Ptr{Int}` to a `Ref` | `json!`, `WriteClosure` | a rule for this package: the writer keeps the `Ref` |
+| 3 | A number type that the package makes itself, with `primitive type` | `JSONTypes.T` | a rule for this package: a struct with one byte |
+| 4 | A function that makes its code from the types, with `@generated` | `_typename`, for the messages of errors | a rule for this package: the text of the type |
+| 5 | A struct whose fields stay without a value, with `BigInt` and `BigFloat` | `NumberResult` | a part of the rule for the numbers |
+| 6 | Four lists and tables that never change, and one question for the version of Parsers | `JSONTypes.names`, `NEEDESCAPE`, `ESCAPECHARS`, `ESCAPELENS`, `SCANFLOATTAIL` | the rules say that they never change; the rule for the numbers replaces the question |
+
+**What the converter does itself, and what a person writes.** About 40 definitions get their text by hand, in the rules for the two packages. The two packages have 498 methods. When a new version of a package changes one of these definitions, the converter reports it.
 
 **Rejected:**
 
