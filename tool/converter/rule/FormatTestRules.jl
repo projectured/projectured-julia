@@ -32,8 +32,8 @@ let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), 
         replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl", "CodeReplacements.gl"],
         # Seven tests read the names of these modules.
         module_tables = Module[ProjecturedMathExample, ProjecturedJuliaExample, ProjecturedGraph.GraphModule, ProjecturedJulia.JuliaModule, ProjecturedResearch.ResearchModule, ProjecturedWorkflow.WorkflowModule],
-        # The parser of Giulia, which reads the formulas.
-        branch_functions = ["giulia-parser" => ["parse_code"]],
+        # The parser of Giulia, which reads the formulas and the Julia code.
+        branch_functions = ["giulia-parser" => ["parse_written_code"]],
         helpers = [HelpTable => "HelpTable.jl", ToolNames => "ToolNames.jl", FloatRanges => "FloatRange.jl", LinePatterns => "LinePatterns.jl", DateTexts => "DateTexts.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
         julia_tests = layer_guards,
         # The lists of the keys and of the events that a test sends, and the tables of three tests.

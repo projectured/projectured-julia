@@ -35,8 +35,8 @@ let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "Proj
     make_editor_rules("the application window without a screen", [get_editor_modules(names); HelpTable; ToolNames; FloatRanges; LinePatterns; DateTexts; NumberTexts; TomlTexts; CellMethods; ApplicationWindow],
         [get_editor_entries(names); [joinpath(@__DIR__, file) for file in ("HelpTable.jl", "ToolNames.jl", "FloatRange.jl", "LinePatterns.jl", "DateTexts.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl", "ApplicationWindow.jl")]], find_area;
         branch = "application", replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl", "CodeReplacements.gl", "ProgramReplacements.gl"],
-        # The parser of Giulia, which reads the formulas.
-        branch_functions = ["giulia-parser" => ["parse_code"]],
+        # The parser of Giulia, which reads the formulas and the Julia code.
+        branch_functions = ["giulia-parser" => ["parse_written_code"]],
         # The work of the image sizes has one place in the program, because an editor keeps its demands for each such work.
         start_constants = [make_start_constant(ProjecturedPlatform.StyleModule, :_IMAGE_SIZE_SOURCE)],
         parts = Dict("application" => ProgramPart([:run_projectured, :write_window_case, :write_application_picture, filter(name -> startswith(string(name), "test_"), Base.names(ApplicationWindowTest; all = true))...], Module[ApplicationWindowTest],
