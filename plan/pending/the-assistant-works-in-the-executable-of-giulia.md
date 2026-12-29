@@ -1,7 +1,6 @@
 # The assistant works in the executable of Giulia
 
-> **Status (2026-12-29):** new. The owner gave the subject and the five steps on this day. Section 4 says which decision comes from the owner and which one is a proposal of the assistant.
-> No step starts before the owner says so.
+> **Status (2026-12-29):** approved by the owner on this day, with the start of step 1. Section 4 says which decision comes from the owner and which one is a proposal of the assistant, which the owner approved with the plan.
 
 ## 1. The problem
 
