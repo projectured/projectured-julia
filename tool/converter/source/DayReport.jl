@@ -31,7 +31,7 @@ function write_day_reports(rules::ProgramRules, giulia_file::String, folder::Str
     must_run = Set{String}(name for (name, part) in rules.parts if part.must_run)
     faults = [collect_all(:faults); find_replacement_faults(collect_all(:uses)); find_test_faults(tests, must_run);
         find_gone_tests(tests, old_record === nothing ? TestRow[] : old_record.tests, must_run)]
-    record = DayRecord(string(today()), readchomp(`git -C $(rules.root) rev-parse --short HEAD`), first(runs).giulia_version, string(VERSION), collect_all(:definitions), tests)
+    record = DayRecord(string(today()), read_program_version(rules), first(runs).giulia_version, string(VERSION), collect_all(:definitions), tests)
     open(io -> write_day_record(io, record), joinpath(folder, DAY_RECORD_FILE), "w")
     lists = [name => read_method_list(rules.method_lists[name]) for name in sort!(collect(keys(rules.method_lists)))]
     foreach(((name, names),) -> open(io -> write_list_report(io, name, record, names), joinpath(folder, string("list-", replace(name, ' ' => '-'), ".md")), "w"), lists)

@@ -31,7 +31,7 @@ function replace_jumps(names::ProgramNames, owner::Module, form::Expr)
     foreach(name -> c.locals[name] = "", [arguments; find_scope_names(form.args[2]; is_deep = true).assigned])
     isempty(last_part) || has_part(x -> get_head(x) in (:symbolicgoto, :symboliclabel), Expr(:block, last_part...)) && return form
     !isempty(last_part) && ends_with_throw(c, last(last_part)) && keeps_names(arguments, form.args[2], last_part) || return form
-    body = replace_jump(Expr(:block, statements[1:place-1]...), label, make_last_return(last_part))
+    body = replace_jump(names, Expr(:block, statements[1:place-1]...), label, make_last_return(last_part))
     has_part(x -> is_jump(x, label), body) && return form
     ends_each_path(body) || append!(body.args, last_part)
     return Expr(form.head, form.args[1], body)
@@ -41,10 +41,10 @@ end
 make_last_return(last_part) = length(last_part) == 1 ? Expr(:return, last_part[1]) : Expr(:block, last_part[1:end-1]..., Expr(:return, last_part[end]))
 
 "The code `x` with `part` in the place of each jump to `label`. A jump in a `try` stays."
-function replace_jump(x, label::Symbol, part::Expr)
+function replace_jump(names::ProgramNames, x, label::Symbol, part::Expr)
     is_jump(x, label) && return part
     x isa Expr && !(x.head in (:quote, :inert, :try)) || return x
-    return Expr(x.head, map(inner -> replace_jump(inner, label, part), x.args)...)
+    return map_code(inner -> replace_jump(names, inner, label, part), names, x)
 end
 
 """

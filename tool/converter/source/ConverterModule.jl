@@ -27,6 +27,7 @@ The work has these steps, one fragment or more for each:
   [`DefinitionText.jl`](DefinitionText.jl) — write a definition in the language of Giulia, and
   collect the reasons on the way.
 - [`JumpText.jl`](JumpText.jl) — gives a method with a `@goto` to a last call that throws a form without the jump.
+- [`LocalType.jl`](LocalType.jl) — converts each value of a local variable with a written type.
 - [`ForeignCallText.jl`](ForeignCallText.jl) — writes the calls of C, with their types and the libraries
   that they name.
 - [`ForeignDeclaration.jl`](ForeignDeclaration.jl) — takes the declarations of C that the program uses from
@@ -104,6 +105,7 @@ include("OpenType.jl")
 include("ModuleTable.jl")
 include("MissingType.jl")
 include("JumpText.jl")
+include("LocalType.jl")
 include("DefinitionText.jl")
 include("ForeignCallText.jl")
 include("ChangingConstant.jl")

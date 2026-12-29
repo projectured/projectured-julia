@@ -1,0 +1,28 @@
+# The rules for the package AgentClientProtocol, version 0.1. Any program that uses this package can take them. documentation/guide/converter-guide.md says how.
+
+# replaces AgentClientProtocol.wait_for_answer(request::OutgoingRequest; timeout::Real = Inf) hash 1e8543b53122a91f
+# Giulia has no call of a type that only the run knows. For an answer `null`, `convert_from_json` makes the empty object of this type, because a call selects its method in the run.
+function wait_for_answer(request::OutgoingRequest; timeout::Real = Inf)::Any
+    if isfinite(timeout) && timedwait(() -> isready(request.answer), Float64(timeout); pollint = 0.05) !== :ok
+        error(string("The answer of `", request.method, "` did not come in ", timeout, " s."))
+    end
+    answer = fetch(request.answer)
+    if haskey(answer, "error")
+        failure = answer["error"]
+        if !(failure isa AbstractDict)
+            failure = Dict{String,Any}()
+        end
+        code = get(failure, "code", INTERNAL_ERROR)
+        number = INTERNAL_ERROR
+        if code isa Integer && typemin(Int) <= code && code <= typemax(Int)
+            number = Int(code)
+        end
+        throw(ProtocolException(number, string(get(failure, "message", "The other side answered an error.")), get(failure, "data", nothing)))
+    end
+    result = get(answer, "result", nothing)
+    type = request.response_type
+    if result === nothing && type <: ProtocolObject && !isabstracttype(type)
+        return convert_from_json(type, Dict{String,Any}())
+    end
+    return convert_from_json(type, result)
+end

@@ -82,7 +82,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `(; width, height) = box` | `width = box.width` and `height = box.height` |
 | a loop whose condition needs lines | `while true` with a `break` |
 | `for a in items, b in others`, with a `break` | Two loops. A variable gets `true` before the `break`, and the outer loop asks it after the inner loop and ends too. |
-| an enumeration, such as `@enum State off on` | A struct `State` with the field `number`, and a function for each value. So a use of `on` is the call `on()`. |
+| an enumeration, such as `@enum State off on` | A struct `State` with the field `number`, and a function for each value. So a use of `on` is the call `on()`. Two methods, for `print` and `show`, write the name of a value, unless the program has its own ones. |
 | `(::typeof(f))(value) = …` | A method of `f`. |
 | `convert(T, value)`, and a method of the program for `convert` | The same text. Giulia calls the methods of `convert` also at each place with a type, such as a field, an item of a list or a result, as Julia does. |
 | `:(left + $size)`, a quoted code | `make_quoted_code(:call, Any[:+, :left, size])`. It gives an `Expr`, a type of the support functions with the parts that Julia gives. A place in the source stays as a `LineNumberNode`. |
@@ -554,7 +554,9 @@ end
 
 ```
 function get_size(text, place)
-    place > length(text) && return stop_reading(text, place)
+    if place > length(text)
+        return stop_reading(text, place)
+    end
     return read_size(text, place)
 end
 ```
@@ -565,6 +567,22 @@ The converter takes such a jump only when all of these conditions hold. Each oth
 - The last call never gives a value.
 - Each name in the code behind the label means the same thing at the jump. A loop with a variable of this name breaks the condition.
 - The jump does not stand in a `try`, because the `try` would catch the exception.
+
+### Variables with a written type
+
+In Julia, `place::Int = find_place(text)` converts each value that the variable gets, also at a later line. Giulia has no such form.
+So the converter writes the conversion into each assignment:
+
+| In Julia | In Giulia |
+|---|---|
+| `place::Int = find_place(text)` | `place = convert(Int, find_place(text))::Int` |
+| `place += 1` | `place = convert(Int, place + 1)::Int` |
+
+These methods keep the reason `type_assertion`:
+
+- The variable is an argument, or it belongs to a loop, a `let` or a closure.
+- The variable has two written types.
+- The code uses the value of the assignment, as in `other = (place = 1)`. Julia gives the value before the conversion there.
 
 ### Definitions that depend on the version of Julia
 
@@ -879,8 +897,13 @@ const _OPEN_SECTIONS = ScopedValue{Union{Nothing,Tuple{Task,Vector{String}}}}(no
 Giulia has no `methods` too. So `VALUE_NAMES(find_shape)` in the text of a replacement stands for the list of the symbols `name` for which the
 function `find_shape` of the same module has a method with the argument `::Val{name}`. The converter asks Julia for them in each run.
 
-A replacement names a type of the program as Julia does. When the library of Giulia has a type with this name, such as `Event`, the
-type of the program has another name in Giulia, such as `Event_EventModule`. The converter writes this name into the text.
+A replacement names a type, a constant and a function of the program as Julia does, also with the names of modules, such as
+`Shapes.draw(shape)`. When the library of Giulia has a thing with this name, such as `Event` or `parse`, the thing of the program has
+another name in Giulia, such as `Event_EventModule`. The converter writes this name into the text. It finds the types and the constants
+by their first capital letter, and the functions by the bracket behind them. For a constant with a small first letter, write the name
+that it has in Giulia.
+
+Some definitions can only come from a replacement: a `primitive type`, and a method with `@generated`.
 
 Giulia lists no types of a program. So `TYPE_NAMES(find_shape_types, SampleProgram.Shape)` stands for the list of the types that the function
 `find_shape_types` of the same module gives in Julia for the type `Shape`. The path of the type starts with its package. Such a list needs only
@@ -1315,6 +1338,17 @@ stand in the table "Without a guarantee".
 
 ## Use it for another program
 
+The folder `library/` has the replacements for packages that many programs use. The name of a file is the name of its package:
+
+| File | What the program can not do |
+|---|---|
+| [JSON.gl](../../tool/converter/library/JSON.gl) | Read a number that is too large for an `Int64` or a `Float64`, and write a list with more than one dimension. |
+| [StructUtils.gl](../../tool/converter/library/StructUtils.gl) | Make a list with more than one dimension, a value of a union with `Nothing` that is not `nothing`, or a dictionary of another type than `Dict{String,Any}`. JSON uses this package. |
+| [AgentClientProtocol.gl](../../tool/converter/library/AgentClientProtocol.gl) | Nothing that the client side of the protocol needs. |
+
+At each of these places, the program throws an exception that names the cause. If a program uses such a package, give the result of
+`ConverterModule.define_package_replacements!(packages)` in its `replacements`.
+
 The folder `source/` is the general program, and it names no program that it reads. The
 rules of a program are one file whose last value is a `ProgramRules`:
 
@@ -1356,3 +1390,19 @@ Take a clone of Giulia with one commit, as `git clone --depth 1` makes it. A new
 the library with its history. With 24 commits, this took 76 of the 84 seconds of a run.
 
 `foreign-call-tests.jl` in the same folder has the tests of the calls of C, and it also runs alone.
+
+### Test the replacements for a package
+
+```bash
+julia --startup-file=no --project=<a project with JSON> tool/converter/test/package/package-tests.jl ../giulia/giulia <folder>
+```
+
+This script tests [JSON.gl](../../tool/converter/library/JSON.gl) and [StructUtils.gl](../../tool/converter/library/StructUtils.gl) in two ways:
+
+- **The tests of the package JSON itself.** The converter takes a test only as a function without arguments. So
+  [PackageTestFile.jl](../../tool/converter/test/package/PackageTestFile.jl) writes the test files of the package as one module with many small functions.
+  Statements that share a variable stay together. So a check that needs a missing feature stops one small function, and not the whole file.
+- **Many texts.** [JsonRecordTest.jl](../../tool/converter/test/package/JsonRecordTest.jl) reads a file with texts and with what stock Julia makes of each one. The
+  texts are those of the two archives in the test folder of the package, random numbers, random values, and values with one wrong byte.
+
+The file `tests.tsv` in the folder names the outcome of each test in both languages, and the cause of a difference.

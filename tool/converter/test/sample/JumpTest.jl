@@ -21,6 +21,18 @@ test_jumps() = @testset "jumps to a last call" begin
     @test [try_reading(() -> JumpProgram.check_size(size)) for size in (2, 0, -1)] == ["2", "no_size 0", "no_size -1"]
 end
 
+test_written_types() = @testset "variables with a written type" begin
+    @test JumpProgram.parse("abc", 0x01) == (['a', 'b', 'c'], 4)
+    @test JumpProgram.parse("abc", 3)[2] isa Int
+end
+
+test_replaced_definitions() = @testset "definitions with a replacement" begin
+    @test JumpProgram.is_high(JumpProgram.Level(0x09)) && !JumpProgram.is_high(JumpProgram.Level(0x01))
+    @test JumpProgram.get_type_name(Int) == "Int64"
+    @test JumpProgram.Item("a", JumpProgram.Kinds.T(2)).kind.number == 2
+    @test JumpProgram.count_letters("abc") == 3
+end
+
 test_definitions_for_julia() = @testset "definitions that depend on Julia" begin
     @test JumpProgram.get_age() == "new"
     @test JumpProgram.make_bytes(2) == UInt8[0, 0]

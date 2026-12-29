@@ -1,4 +1,4 @@
-"A small program with the forms that packages for more than one Julia have: jumps to a last call that throws, and definitions that depend on Julia."
+"A small program with forms that packages have: jumps to a last call that throws, definitions that depend on Julia, and variables with a written type."
 module JumpProgram
 
 struct ReadingError <: Exception
@@ -112,6 +112,52 @@ end
 if Base.thisminor(VERSION) == v"0.1"
     get_early_age() = 1
 end
+
+"Each value of `place` is an `Int`, also the one from the tuple. The name of the function is one of the language too."
+function parse(text::String, first)
+    place::Int = first
+    letters = Char[]
+    while place <= ncodeunits(text)
+        letter, place = read_letter(text, place)
+        push!(letters, letter)
+        place += 0x01
+    end
+    return letters, place
+end
+
+read_letter(text::String, place) = (text[place], Float64(place))
+
+"The code uses the value of an assignment, so the method keeps its reason."
+function count_twice(first)
+    count::Int = 0
+    other = (count = first)
+    return count + other
+end
+
+"A type of a number with a size of its own. Only a replacement gives it to Giulia."
+primitive type Level 8 end
+Level(size::UInt8) = reinterpret(Level, size)
+
+is_high(level::Level) = level == Level(0x09)
+
+"A type with the name of a type parameter."
+module Kinds
+struct T
+    number::Int
+end
+end
+
+"The field `kind` has the type of the module, and not the type of `value`."
+struct Item{T}
+    value::T
+    kind::Kinds.T
+end
+
+"A method whose code makes the code that runs. Only a replacement gives it to Giulia."
+@generated get_type_name(::Type{T}) where {T} = QuoteNode(string(T))
+
+"The replacement of this method calls the function `parse` of this program by its name in Julia."
+count_letters(text::String) = length(first(parse(text, 1)))
 
 const HAS_NAMES = true
 if HAS_NAMES

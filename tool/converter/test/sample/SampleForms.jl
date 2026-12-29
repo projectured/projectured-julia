@@ -498,6 +498,9 @@ function press_switch!(lamp::Lamp)
     return lamp.state
 end
 
+"The text of a value of an enumeration is its name."
+describe_lamp(lamp::Lamp) = string("the state is $(lamp.state), and not ", lamp_broken)
+
 function use_lamp()
     lamp = Lamp(lamp_off)
     first_state = press_switch!(lamp)
