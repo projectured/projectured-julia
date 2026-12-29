@@ -607,6 +607,26 @@ A package can have an `if` around its definitions, such as `if VERSION < v"1.11"
 gets the definitions of the branch that Julia takes. All names in the condition must belong to Julia itself. A condition with a name of
 the program stays a reason in the report, because it can have another answer in Giulia.
 
+### Days and moments of the package `Dates`
+
+The library of Giulia has the types and the functions of the package `Dates`, with no module in front of a name:
+
+```julia
+start = Dates.Date(2026, 12, 29) + Dates.Month(1)
+text = Dates.format(start, "yyyy-mm-dd")
+```
+
+becomes
+
+```
+start = (Date(2026, 12, 29) + Month(1))
+text = format(start, "yyyy-mm-dd")
+```
+
+A program can have an own function with the name of one of these functions, such as `format`. The converter gives the own function another name, as it
+does for each name of the library. A function of the package that the library does not have stays a reason in the report, such as `Dates.toprev`.
+The packages that the library covers in this way stand in `LIBRARY_PACKAGES` of [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl).
+
 ### Questions for a method
 
 The program can ask `applicable(length, value)`. Giulia has no such question for a function of the

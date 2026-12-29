@@ -1,0 +1,160 @@
+# A part of the library of Giulia with days and moments, for the tests that run without a checkout of Giulia. The functions that these call are not here.
+
+# A count of one unit, such as `Month(3)` or `Hour(12)`.
+abstract type Period₉₄₅₂ end
+
+struct Month₉₄₅₆ <: Period
+    value₉₅₂₂::Int
+end
+
+struct Week₉₄₅₇ <: Period
+    value₉₅₂₃::Int
+end
+
+struct Day₉₄₅₈ <: Period
+    value₉₅₂₄::Int
+end
+
+struct Hour₉₄₅₉ <: Period
+    value₉₅₂₅::Int
+end
+
+abstract type TimeType₉₄₆₄ end
+
+# A moment, exact to a millisecond.
+struct DateTime₉₄₆₆ <: TimeType
+    instant₉₅₃₀::UTInstant{Millisecond}
+
+    function DateTime₉₄₆₆(instant::UTInstant{Millisecond})
+        return new(instant)
+    end
+
+    function DateTime₉₄₆₆(year::Int, month::Int = 1, day::Int = 1, hour::Int = 0, minute::Int = 0,
+                          second::Int = 0, millisecond::Int = 0)
+        check_day(year, month, day)
+        # The hour 24 is the midnight at the end of the day.
+        if hour != 24 || minute != 0 || second != 0 || millisecond != 0
+            check_time_part("Hour", hour, 0, 23)
+        end
+        check_time_part("Minute", minute, 0, 59)
+        check_time_part("Second", second, 0, 59)
+        check_time_part("Millisecond", millisecond, 0, 999)
+        seconds = second + 60 * minute + 3600 * hour + 86400 * totaldays(year, month, day)
+        return new(UTM(millisecond + 1000 * seconds))
+    end
+
+    # The first moment of the day.
+    function DateTime₉₄₆₆(day::Date)
+        return new(UTM(86400000 * value(day)))
+    end
+end
+
+# The moment in a text such as `2026-11-24T10:00:01.5`. The parts from the end can be absent.
+function DateTime₉₄₆₆(text::S) where {S<:AbstractString}
+    return make_moment(read_moment_text(String(text)))
+end
+
+function DateTime₉₄₆₆(text::S, format::F) where {S<:AbstractString, F<:AbstractString}
+    return make_moment(read_time_parts(String(text), split_format(String(format))))
+end
+
+function DateTime₉₄₆₆(time::DateTime)
+    return time
+end
+
+# A day of the calendar.
+struct Date₉₄₆₇ <: TimeType
+    instant₉₅₃₁::UTInstant{Day}
+
+    function Date₉₄₆₇(instant::UTInstant{Day})
+        return new(instant)
+    end
+
+    function Date₉₄₆₇(year::Int, month::Int = 1, day::Int = 1)
+        check_day(year, month, day)
+        return new(UTD(totaldays(year, month, day)))
+    end
+
+    function Date₉₄₆₇(time::DateTime)
+        return new(UTD(days(time)))
+    end
+end
+
+function Date₉₄₆₇(text::S, format::F = "yyyy-mm-dd") where {S<:AbstractString, F<:AbstractString}
+    parts = read_time_parts(String(text), split_format(String(format)))
+    return Date(parts[1], parts[2], parts[3])
+end
+
+function Date₉₄₆₇(day::Date)
+    return day
+end
+
+function value₉₄₇₉(period::P)::Int where {P<:Period}
+    return period.value
+end
+
+function value₉₄₇₉(time::T)::Int where {T<:TimeType}
+    return value(time.instant.periods)
+end
+
+function year₉₄₈₁(time::T)::Int where {T<:TimeType}
+    return yearmonthday(time)[1]
+end
+
+function month₉₄₈₂(time::T)::Int where {T<:TimeType}
+    return yearmonthday(time)[2]
+end
+
+function day₉₄₈₃(time::T)::Int where {T<:TimeType}
+    return yearmonthday(time)[3]
+end
+
+function hour₉₄₈₄(time::DateTime)::Int
+    return mod(fld(value(time), 3600000), 24)
+end
+
+function firstdayofweek₉₄₈₉(day::Date)::Date
+    return Date(UTD(value(day) - dayofweek(day) + 1))
+end
+
+function firstdayofweek₉₄₈₉(time::DateTime)::DateTime
+    return DateTime(firstdayofweek(Date(time)))
+end
+
+function Base.:(+)(time::T, period::P)::T where {T<:TimeType, P<:Period}
+    return add_units(time, period, value(period))
+end
+
+function Base.:(+)(period::P, time::T)::T where {P<:Period, T<:TimeType}
+    return time + period
+end
+
+# A time as a text of the form `format`, such as `format(day, "yyyy-mm-dd")`. The library has the codes y, Y, m, u, d, H, M, S and s.
+function format₉₅₀₁(time::T, format::S)::String where {T<:TimeType, S<:AbstractString}
+    io = IOBuffer()
+    for part in split_format(String(format))
+        write_time_part(io, part, time)
+    end
+    return String(take!(io))
+end
+
+abstract type TimeZone₉₅₁₅ end
+
+struct UTC₉₅₁₆ <: TimeZone
+end
+
+# The time of the machine in its time zone. It changes with each call, so a kept test must declare that it uses it.
+function now₉₅₁₇()::DateTime
+    seconds = time()
+    split = TmStruct(seconds)
+    return DateTime(Int(split.year) + 1900, Int(split.month) + 1, Int(split.mday), Int(split.hour),
+                    Int(split.min), Int(split.sec), Int(floor(1000 * mod(seconds, 1.0))))
+end
+
+function now₉₅₁₇(::Type{UTC})::DateTime
+    return unix2datetime(time())
+end
+
+function datetime2unix₉₅₂₀(time::DateTime)::Float64
+    return (value(time) - UNIX_START) / 1000.0
+end
