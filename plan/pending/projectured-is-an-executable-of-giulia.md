@@ -872,6 +872,19 @@ The seventh folder has the same numbers within 10 %, and its save of 104 kB ende
 - **Nothing leaks in Giulia.** After a full search the process has the same size after save 1, 2 and 3. The memory that the first table shows waits for the next search.
 - **Where the time of Giulia goes:** the search for free memory has 54 % of the samples of a save, and the code of the program has 14 %. This cost belongs to Giulia, and this plan does not change it.
 
+### The ninth folder (2026-12-29)
+
+"Giulia converter" built `/var/tmp/projectured-trial-9` from `assistant-chat-build`, which has this branch with the repair of the slow save and the chat with an agent. The program has 88,368,993 bytes. The same steps as in the eighth folder, on a computer with other work:
+
+| File | Program | Save 1 | Save 2 | Memory after save 2 | Largest memory |
+|---|---|---|---|---|---|
+| 26 kB | folder 8 | 8.3 s | | 2.8 GB | |
+| 26 kB | folder 9 | 2.0 s | 2.0 s | 1.0 GB | 1.1 GB |
+| 104 kB | folder 8 | ended at the limit of 6 GB after 17.7 s | | | |
+| 104 kB | folder 9 | 5.2 s | 6.8 s | 3.0 GB | 3.2 GB |
+
+Each save writes the letters into the file, and the program ends without an error. The tab with the file of 104 kB still needs 11.6 s to open.
+
 ### One command for the folder
 
 [build-program-folder.jl](../../tool/converter/rule/build-program-folder.jl) with the word `json-editor` or `projectured` makes the program and the folder for a person. Its constants name the start function, the README and the examples of each program. The command for the whole program did not run yet.
