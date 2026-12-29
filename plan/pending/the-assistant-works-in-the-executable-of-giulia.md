@@ -176,6 +176,57 @@ The owner chose this way on 2026-12-29. The tests of the adapter called 123 meth
 - **A rule that replaces the three calls of AgentClientProtocol** with a small reader and writer. It is less work before the chat runs, but no other package gets anything from it.
 - **A small package of our own** for the text of JSON, which the JSON domain, the adapters and AgentClientProtocol use. It takes JSON out of the dependencies of several packages in Julia. But it is one more public package, and each program that uses JSON needs a change.
 
+### The build of the chat
+
+**The open methods of the protocol and the adapter** now have these forms. The first five are general rules of the converter, so other programs get them too.
+
+| What was missing | What the program has now |
+|---|---|
+| `convert_from_json(::Type{Union{Nothing,T}}, value)`: Giulia does not take a union apart | the converter adds one method for each union that the package names |
+| `convert_from_json(::Type{T}, value) where {T<:ProtocolObject} = T(value)`, when only the run knows `T` | the converter adds one method for each struct below the limit, about 240 for this package |
+| `for message in channel`, `Base.BufferStream()`, and `merge` of a `Dict{String,Any}` with a `Dict{String,Int}` | functions in the support code of the converter |
+| `string(something(pkgversion(...), v"0.0.0"))` | the version that the package had at the conversion |
+| two types with one name, such as `Position` of the editor and of the protocol | the type of the program keeps its name, and that of the package gets an ending |
+| `_is_request_served`: the question `which` for a method | a replacement with the list of the request types that the editor answers |
+| `_open_builtin_agent` and `_make_agent_invocation` | replacements, as decision 4 says |
+| `send_fake_message` and `_read_fake_messages` of the tests use JSON3 | replacements that use the package JSON of the client |
+
+**The tests of the adapter in Giulia.** They become 65 small tests. 62 give the result of Julia. Two of these wait up to 5 seconds for the end of a process, and `giulia test` gives each test one second, so they ran in an executable. The other three have these causes:
+
+| Test | Cause |
+|---|---|
+| an empty command starts the built-in agent in this process | the program has no agent inside (decision 4) |
+| an agent that needs a sign in says how | for the empty command, the program answers `claude-code-acp --login`, and Julia answers `claude auth login`, which is the command of the agent inside. The test stops at this check, so the checks behind it did not run. |
+| two plans, a Markdown plan and a removal reach the prompt | the fake agent of this test loops over its keywords, as in `for (key, value) in meta`, and Giulia does not have this form. The program does not use it. |
+
+**The conversion of the editor with the chat** has 33,577 definitions. 33,495 have their code, 2 are stored values, and 80 only stop when a call reaches them. 45 of the 80 were there before the chat. The other 35 come with it:
+
+| Package | Count | What they do |
+|---|---|---|
+| StructUtils | 22 | most of them write their code from the fields of a type (`@generated`), and some read a date from a text. The chat makes its messages without them. |
+| JSON | 7 | whole numbers with more than 64 bits, numbers in a rare form, an object from pairs, and the read of a text into a type of the caller |
+| `Base` | 6 | `list[~, …]`, `value[]` and `show` for the lazy values of JSON |
+
+**The window without a screen.** 81 cases give a picture, and the picture must be the one of Julia. 78 are equal. The other three were different before the chat too: the documents of a new tab, the file graph, and a new tab with a cell vector.
+The new case `chat` starts a small agent in a process of its own. It gets a message, streams an answer, asks for permission, and is stopped. The close of the window ends the process.
+
+**The program before and after the chat,** on 2026-12-29. Both programs start with the file `person.json`, five times each, in turn.
+
+| Measure | Before the chat | With the chat |
+|---|---|---|
+| size of the program | 83.9 MB | 88.4 MB |
+| time to the window | 0.32 to 0.49 s | 0.30 to 0.42 s |
+| memory 3 s after the start | 505 MB | 514 MB |
+
+**A key press during an answer that streams.** The agent sends a part of its answer each 50 ms. The test presses 100 keys in the draft of the next message, three times in each language. The time of a key is that of the slowest frame before the next key.
+
+| Measure | Giulia | Julia |
+|---|---|---|
+| median of 100 keys | 6.0, 7.0 and 7.8 ms | 5.3, 5.3 and 5.4 ms |
+| slowest key | 26 to 33 ms | 86 to 165 ms |
+
+So a key press needs 1.3 times the time of Julia, and the limit is 2 times.
+
 ### HTTP goes through the converter
 
 **The converter takes the packages HTTP and ModelContextProtocol.** The owner decided this on 2026-12-29: "No, let's keep http and push the converter until it's sufficient", and "We can of course implement missing features in Giulia too". The agent then gets the same tools by the same way as in Julia, and other parts of the editor can use HTTP later, such as the web window.
@@ -197,7 +248,7 @@ The work starts after a person has the folder with the chat, because the chat ne
 
 The number of steps is fixed. Each step ends with its tests green, the documents up to date, and one commit. Each land needs its own word of the owner.
 
-- [ ] **Step 1: the chat with a separate agent.** *The measure is done. The work on JSON of section 4 is in progress since 2026-12-29.* It starts with a measure: the converter reads JSON, AgentClientProtocol and the ACP adapter, and the plan gets the count of the methods that can run and the causes of the others.
+- [ ] **Step 1: the chat with a separate agent.** *The points 1 to 3 are right since 2026-12-29, as section 4 shows. Point 4 waits for a person who uses the folder.* It starts with a measure: the converter reads JSON, AgentClientProtocol and the ACP adapter, and the plan gets the count of the methods that can run and the causes of the others.
   Then the connection goes into the program, with the answer that streams, the tool calls of the agent, its questions for permission, the Stop button, its options, and the list of its earlier sessions. *Done when* these four points are right:
   1. The test sets of the ACP adapter pass in Giulia, or the plan names the cause of each other one.
   2. In a window without a screen, a small agent of the test suite in a process of its own gets a message, streams an answer, asks for permission, and is stopped. The close of the window ends its process.
