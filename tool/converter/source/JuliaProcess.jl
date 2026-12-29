@@ -65,6 +65,9 @@ is_library_question(value, thing::Thing) = thing[2] === :is_available && value i
 "The lines of the log in the code `x`, which a program of Giulia does not write."
 count_log_lines(x)::Int = !(x isa Expr) ? 0 : sum(count_log_lines, x.args; init = 0) + (x.head === :call && x.args[1] isa LibraryMacro && x.args[1].name in LOG_MACROS)
 
+"The lines of the log in a definition that get no text, as far as the library of Giulia has the log."
+count_log_lines(names::ProgramNames, definition::Definition) = count_log_lines(open_log_lines(names, definition.owner, definition.form))
+
 "Write `@assert condition` or `@assert condition message`."
 function write_assertion!(c::Conversion, condition, message)
     write_line!(c, string("if !", write_value!(c, condition)))

@@ -3142,7 +3142,7 @@ The user said yes to the log in the library of Giulia. Giulia has it on the loca
 **Open:**
 
 - [ ] The search for the reached constants finds the six sets, and they pass.
-- [ ] The sample of the converter has lines of the log. It passes in Julia, and it needs a run in Giulia.
+- [x] The sample of the converter has lines of the log. It passes in Julia and in Giulia 687ad5962.
 - [x] The start of the program gives the place of the log, `LOG_PLACE`. The user agreed to this on 2026-12-28 at 18:48 (decision 295 of Giulia).
 - [ ] Three replacements change with the log. `_report_on_console` and `install_message_log_capture!` go, and `_read_settings_values` gets its three lines of the log.
   The first one is done. The other two are in the rules of the executable of "Giulia projectured".
@@ -3402,3 +3402,30 @@ now. The first count of the platform, 1,325 of 1,485, has 63 sets that stopped a
 large runs were lost to one text each.
 
 **The final counts** of the kernel, the platform and the formats use one Giulia, c1d2b9dfa with a limit of 40 s for a test, and one commit of the converter.
+
+### The land with the log of Julia, 2026-12-29
+
+The first part of `converter-constants` (up to 38e186df7) and `converter-log` land together, on the branch `converter-constants-land`, with Giulia 687ad5962 as the fixed commit.
+
+**The measure against `main`** (converter 3d20f281a with Giulia 687ad5962, and `main` 86ba7624b with its Giulia 046972585; the lines of the 1,000 inputs are equal):
+
+| The JSON editor | `main` | The land | Change |
+|---|---|---|---|
+| Instructions of the start | 0.0152 G | 0.0124 G | 18 % fewer |
+| Instructions with 1 input | 2.327 G | 2.136 G | 8 % fewer |
+| Instructions with 1,000 inputs | 196.5 G | 185.9 G | 5.4 % fewer |
+| The program file | 14,309,089 bytes | 14,753,889 bytes | 3.1 % more |
+
+The new Giulia alone adds 1.5 % to the program file, and the converter adds 1.6 %. The limit was 2 %. The user accepted the 3.1 % on 2026-12-29. The editor writes 2,009 lines of the
+log for the 1,000 inputs, and `main` writes none.
+
+**The window test compared empty pictures.** It has three repairs:
+
+- [x] After a new size of a window in X11 with the graphics driver, the first picture that the test reads can be black, in both languages. The session waits for one blink of the caret.
+- [x] The driver `dummy` sends no event for a new size, so the editor painted nothing. 54 of the 1,000 inputs had an empty picture. The input `size` sends the event now.
+- [x] A picture with only one colour is red, also when both languages have it.
+
+**A fault of the editor in Julia, not repaired here.** In an X server without a screen, with OpenGL in software, a window that the program made 120 pixels less high showed the page 120
+pixels too low until the next paint. No trial used a real graphics card, or a window that a person resizes.
+
+**Forms of the converter after this land** go into a new branch. `converter-constants` keeps the commits after 38e186df7, and it lands after the same checks and the same measure.
