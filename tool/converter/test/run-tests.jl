@@ -1648,6 +1648,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         text = ConverterModule.fill_program_names(SAMPLE.names, SampleProgram, "function f(box::Box, a)::Vector{Box}\n    return \"Box\" == 'B' || a === :Box || box.Box || Room # Box\nend")
         SAMPLE.names.names[(SampleProgram, :Box)] = own_name
         @test text == "function f(box::Box_SampleProgram, a)::Vector{Box_SampleProgram}\n    return \"Box\" == 'B' || a === :Box || box.Box || Room # Box\nend"
+        # A name of the module `Base` becomes the name that Giulia has for it. The language has the type `Base.Condition` with this name.
+        @test ConverterModule.fill_program_names(SAMPLE.names, SampleProgram, "f(Base.Condition(), Base.RefValue(1), Base.parse(Int, a), Base.ReentrantLock())") == "f(Base.Condition(), Ref(1), parse(Int, a), ReentrantLock())"
         @test fill_type_names(SAMPLE.names, InteractiveUtils, "return TYPE_NAMES(subtypes, SampleProgram.Shape)") == "return Type[Box, Room, Square, Triangle]"
         # The list needs the types, and not the methods that make their values.
         listed = use_replacement(SAMPLE.names, equal, make_use("function Base.:(==)(a::Box, b::Box)\n    return length(TYPE_NAMES(tuple, SampleProgram.Label)) == 1\nend"))

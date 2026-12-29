@@ -150,8 +150,15 @@ The words of a text of Giulia that can be a name of the program, and the parts o
 a mark such as `TYPE_NAMES(function, type)`.
 Such a word begins with a capital letter, or stands before a bracket as the name of a function. The names of modules can stand before it, as in `Shapes.draw(`.
 `Base.parse(` names the function of the library, also when the program has a function with this name. A method of the library begins with `function Base.`.
+Giulia has the name `Base.Condition` for the type with this name in Julia, so this word stays.
 """
 const PROGRAM_WORDS = r"'(?:[^'\\]|\\.)+'|function Base\.|(?:VALUE_NAMES|TYPE_NAMES|NAME_TABLE)\([^)]*\)|\"(?:[^\"\\]++|\\.)*+\"|#[^\n]*|(?<![\w.])(?<![^:]:)(?:[A-Z]\w*+\.)*+(?:[A-Z]\w*+(?!!)|[a-z_]\w*+!?+(?=\())"
+
+"The name that Giulia has for the thing with the name `name` in the module `Base` of Julia."
+function find_library_name(name::Symbol)
+    value = isdefined(Base, name) ? getglobal(Base, name) : nothing
+    return value isa Type ? get(GIULIA_TYPES, value, get(LIBRARY_TYPE_NAMES, value, String(name))) : String(name)
+end
 
 """
 The text of a replacement for a definition of the module `owner`. A replacement names a type, a constant and a function of the program as Julia
@@ -162,7 +169,7 @@ of Giulia in the text.
 fill_program_names(names::ProgramNames, owner::Module, text::String) = replace(text, PROGRAM_WORDS => word -> begin
     (isletter(first(word)) || first(word) == '_') && !occursin(r"[ (]", word) || return word
     path = Symbol.(eachsplit(word, '.'))
-    path[1] === :Base && return String(last(path))
+    path[1] === :Base && return find_library_name(last(path))
     place = owner
     for name in path[1:end-1]
         meaning = find_meaning(names, place, name)
