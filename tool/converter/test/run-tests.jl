@@ -958,7 +958,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test describe_giulia_version("1633555c4", "1633555c47ab") == "Giulia 1633555c4, the fixed commit"
         @test startswith(describe_giulia_version(readchomp(IOBuffer("1633555c4\n"))), "Giulia 1633555c4, ")
         @test describe_giulia_version("db4a1665d", "1633555c47ab") == "Giulia db4a1665d, which is not the fixed commit 1633555c4"
-        @test setdiff(SMALL_LIBRARY.names, SMALL_LIBRARY.support_names) == Set(["LARGEST_INT", "contains", "expanduser", "isvalid", "strerror", "isempty", "is_continuation", "max", "ReentrantLock", "islocked", "lock", "unlock", "istaskdone", "identity", "any", "foreach", "IdSet", "Channel", "put!", "take!", "get", "Ref", "sprint", "eltype", "cmp"])
+        @test setdiff(SMALL_LIBRARY.names, SMALL_LIBRARY.support_names) == Set(["LARGEST_INT", "contains", "count_processors", "expanduser", "isvalid", "strerror", "isempty", "is_continuation", "max", "ReentrantLock", "islocked", "lock", "unlock", "istaskdone", "identity", "any", "foreach", "IdSet", "Channel", "put!", "take!", "get", "Ref", "sprint", "eltype", "cmp"])
         @test SMALL_LIBRARY.functions["max"].counts == Set([2, 3, 4, 5]) && "aaaaaaaaaa" in SMALL_LIBRARY.long_numbers
         @test split_signature("a::Vector{Tuple{A,B}}, b = f(1, 2); c = 3, d::Int)::Int") == (["a::Vector{Tuple{A,B}}", "b = f(1, 2)"], ["c = 3", "d::Int"])
         # The program calls a function of the library, and gives it a method of its own.
@@ -1751,12 +1751,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         library = deepcopy(SMALL_LIBRARY); library.types["FolderMonitor"] = 0; push!(library.names, "FolderMonitor")
         program = Base.invokelatest(convert_program, rules, library)
         @test occursin("(watcher isa FolderMonitor)", find_text(program, :stop_watch!)) && startswith(find_text(program, :is_watching), "function is_watching(monitor::FolderMonitor)")
-        # Each test that can make a monitor gives all monitors one place, when the library has it.
-        place = "return with(WATCH_PLACE => make_watch_place()) do\n"
-        @test !occursin("WATCH_PLACE", find_text(program, :test_shared_watch))
-        push!(library.names, "make_watch_place")
-        program = Base.invokelatest(convert_program, rules, library, "watches")
-        @test all(name -> occursin(place, find_text(program, name)), (:test_folder_watch, :test_shared_watch)) && !occursin(place, find_text(program, :compare_watch_counts))
+        # A test that can make a monitor gives all monitors one place, when the library has it.
+        library.functions["mktempdir"] = ConverterModule.add_library_method!(ConverterModule.LibraryFunction(), "()::String"); push!(library.names, "mktempdir")
+        find_part() = Base.invokelatest(convert_program, rules, library, "watches")
+        @test startswith(find_text(find_part(), :test_shared_watch), "function test_shared_watch()\n    declares(outside_effect)\n    first_count, second_count = ")
+        push!(library.names, "make_watch_place"); part = find_part()
+        @test startswith(find_text(part, :test_shared_watch), "function test_shared_watch()\n    declares(outside_effect)\n    return with(WATCH_PLACE => make_watch_place()) do\n        first_count, second_count = ")
+        @test !occursin("WATCH_PLACE", find_text(part, :compare_watch_counts))
         # Without the type in the library of Giulia, no value can have it.
         program = Base.invokelatest(convert_program, rules, SMALL_LIBRARY)
         @test !occursin("FolderMonitor", find_text(program, :stop_watch!))
