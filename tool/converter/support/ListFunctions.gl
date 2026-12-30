@@ -438,6 +438,14 @@ function join_all_lists(lists::Vector{Any})::Any
     return joined
 end
 
+# `push!(items, values...)`
+function push_values!(items::T, values::Vector{Any})::T where {T}
+    for value in values
+        push!(items, value)
+    end
+    return items
+end
+
 function append_open_pairs!(items::Vector{Pair{A,Any}}, pairs::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
     for pair in pairs
         push!(items, pair)

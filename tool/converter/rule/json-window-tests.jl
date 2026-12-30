@@ -2,7 +2,7 @@
 #
 #     julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl [<giulia> [<folder>]]
 #
-# Without <giulia>, the tests of the program run in Julia only. With it, they also run in Giulia. Then `JsonEditorFolder.jl` makes the folder
+# Without <giulia>, the tests of the program run in Julia only. With it, they also run in Giulia. Then `ProgramFolder.jl` makes the folder
 # `json-editor` and its archive in <folder>. The editor of the unpacked archive gets the 1,000 inputs of `JsonWindowInputs.txt`, each key and click
 # of `JsonWindowEvents.jl`, and the sessions of `JsonWindowSession.jl`, and each line of its output must be equal to that of Julia. It runs in a
 # system that has only the library of C.
@@ -18,7 +18,7 @@ include(joinpath(@__DIR__, "LibraryFolders.jl"))
 include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
 using .ConverterModule: ask_command, ask_giulia, compare_test_outcomes, put_program_into_store, run_giulia_server
-include(joinpath(@__DIR__, "JsonEditorFolder.jl"))
+include(joinpath(@__DIR__, "ProgramFolder.jl"))
 
 const WINDOW_RULES = include(joinpath(@__DIR__, "JsonWindowRules.jl"))
 const INPUT_COUNT = 1000
@@ -39,7 +39,7 @@ function run_window_tests(giulia_file::String, folder::String)
         run_giulia_server(giulia_file, store) do command
             put_program_into_store(program, files, giulia_file, store)
             outcomes = compare_test_outcomes(program, answer, ask_command(command, ["test", WINDOW_RULES.branch, "--all"]))
-            write_editor_folder(command, giulia_file, WINDOW_RULES.branch, LIBRARY_FOLDERS, folder)
+            write_program_folder(JSON_EDITOR, command, giulia_file, WINDOW_RULES.branch, LIBRARY_FOLDERS, folder)
         end
         outcomes
     end
@@ -112,7 +112,7 @@ end
 const HAS_BARE_SYSTEM = Sys.which("bwrap") !== nothing && success(pipeline(`bwrap --unshare-all --ro-bind / / true`; stderr = devnull))
 
 "The command that starts the editor of `folder` in a system that has only the library of C, or in this system when it makes no view of the files."
-make_editor_command(folder::String, arguments::Cmd) = HAS_BARE_SYSTEM ? make_bare_system_command(folder, arguments) :
+make_editor_command(folder::String, arguments::Cmd) = HAS_BARE_SYSTEM ? make_bare_system_command(JSON_EDITOR, folder, arguments) :
     addenv(`$(joinpath(folder, "bin", "json-editor")) $arguments`, "LD_LIBRARY_PATH" => nothing)
 
 # ── the window of X11 ──
@@ -172,7 +172,7 @@ Logging.disable_logging(Logging.Info)
         end
         # The method of a new text needs a replacement, because a key can perhaps reach it. No key is known that reaches this one.
         @test find_window_ends(joinpath(parent, "json-editor", "bin", "json-editor")) == ["the type T"]
-        run(`tar --extract --file $(write_editor_archive(joinpath(parent, "json-editor"))) --directory $place`)
+        run(`tar --extract --file $(write_program_archive(joinpath(parent, "json-editor"))) --directory $place`)
         if haskey(ENV, "GITHUB_ACTIONS")
             @test HAS_BARE_SYSTEM   # The daily run must not leave this out in silence.
         elseif !HAS_BARE_SYSTEM

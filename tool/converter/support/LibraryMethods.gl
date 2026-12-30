@@ -74,6 +74,15 @@ function filter(test::F, table::AbstractDict{K,V})::Dict{K,V} where {F, K, V}
     return kept
 end
 
+# The library joins two dictionaries of one type. A dictionary for all values takes the entries of each other one with the same type of keys.
+function merge(first::Dict{K,Any}, other::Dict{K,V})::Dict{K,Any} where {K, V}
+    return merge!(copy(first), other)
+end
+
+function merge(first::Dict{K,Any}, other::Dict{K,Any})::Dict{K,Any} where {K}
+    return merge!(copy(first), other)
+end
+
 function haskey(table::WeakKeyDict{K,V}, key)::Bool where {K, V}
     return find_weak_place(table, key) > 0
 end

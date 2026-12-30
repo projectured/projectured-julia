@@ -92,7 +92,7 @@ Decision 4 of the Giulia plan "a program becomes an executable" stays: an execut
   to Julia. The test at GitHub makes the same check.
 
   *Results of 2026-12-26,* with a build of the branch `libraries-beside-executable` (b375e5c95):
-  - [build-json-editor.jl](../../tool/converter/rule/build-json-editor.jl) makes the folder and the archive, and [JsonEditorFolder.jl](../../tool/converter/rule/JsonEditorFolder.jl) has the code. The folder had 33.0 MB and the archive 14.5 MB, before the repair below.
+  - [build-program-folder.jl](../../tool/converter/rule/build-program-folder.jl) makes the folder and the archive, and [ProgramFolder.jl](../../tool/converter/rule/ProgramFolder.jl) has the code. The folder had 33.0 MB and the archive 14.5 MB, before the repair below.
   - The unpacked archive ran in a system that has only the six files of the C library, with no variable for its libraries. The sessions, all 1,000 inputs and all 4,052 events give the same lines as Julia. The start without an argument waits.
   - `XLOCALEDIR` and `XCURSOR_PATH` have the same values as in Julia, and a value of the user stays. The check of the title and of the pointer needs a real X11 screen, so it belongs to step 4.
   - Decisions of the assistant: `bwrap` makes the system, not a container, because it needs no image. The executable is for each x86-64 processor and has no names for a debugger. `libz` has its licence text in `asset/licence/`, because Julia ships this library without a text in its package files.

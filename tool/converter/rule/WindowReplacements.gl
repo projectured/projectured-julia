@@ -18,6 +18,17 @@ function record_paint_fault!(exception; origin)::Bool
     return true
 end
 
+# adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value::Union{Inset, Point2D, Real})
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A bare number, an inset or a point for a kind of length becomes this kind, as the `convert` of the platform does.
+function convert_to_length(declared_type, value::Union{Inset,Point2D,Real})::Any
+    declared_type === Spacing && return Spacing(value)
+    declared_type === Radius && return Radius(value)
+    declared_type === LineWidth && return LineWidth(value)
+    declared_type === ControlSize && return ControlSize(value)
+    declared_type === IconSize && return IconSize(value)
+    return _NOT_CONVERTED
+end
+
 # adds ProjecturedPlatform.StyleModule.find_program_folder()
 # The folder above the one of the file that runs, such as `json-editor` for `json-editor/bin/json-editor`. Giulia has no `Sys.BINDIR`, and Linux names the file.
 function find_program_folder()::String
@@ -134,15 +145,6 @@ function map_event_position(event::Union{Event, Gesture}, move)::Any
     return make_from_values(type, values)
 end
 
-# replaces ProjecturedKernel.GestureModule._make_limit(::Type{T}, limit::Real) hash 553a3701b32437fa
-# TEMPORARY until Giulia can call a type parameter whose value only the run knows. A limit is an `Int` or a `Float64`.
-function _make_limit(::Type{T}, limit::Real)::Real where {T}
-    if T === Int
-        return Int(limit)
-    end
-    return Float64(limit)
-end
-
 # replaces ProjecturedPlatform.WidgetModule.OpenContextMenuOperation(layers, source, point, placement) hash 2884ecf0cd1b16f5
 # Giulia converts no value of an open type to the type of a field. Each caller gives values of these types.
 function OpenContextMenuOperation(layers, source, point, placement)
@@ -167,4 +169,22 @@ function _get_native_window_place(w::WindowDocument, unit_ratio::Float64)::Tuple
         return (Int32(SDL_WINDOWPOS_CENTERED), Int32(SDL_WINDOWPOS_CENTERED))
     end
     return (Int32(_to_device(w.x, unit_ratio)), Int32(_to_device(w.y, unit_ratio)))
+end
+
+# replaces ProjecturedPlatform.DomainModule.get_insertion_candidates(kept::InsertionCandidates, root::Type) hash 4c752d13734ed17f
+# The Julia text also computes the candidates again after a change of the loaded code. The types of a program of Giulia do not change while it runs.
+function get_insertion_candidates(kept::InsertionCandidates, root::Type)::Vector{Type}
+    if !haskey(kept.types, root)
+        kept.types[root] = compute_insertion_candidates(root)
+    end
+    return kept.types[root]
+end
+
+# replaces ProjecturedPlatform.SyntaxModule._make_insertion_cancel_operation(p::InsertionToSyntaxLeaf, ins) hash 0b7ad5379d1c9a27
+# TEMPORARY until Giulia can call a type that only the run knows. The Julia text calls the type, and `make_from_values` calls the same constructor.
+function _make_insertion_cancel_operation(p::InsertionToSyntaxLeaf, ins)
+    if p.cancel !== nothing
+        return make_replace_document_operation(EmptyReference(), p.cancel(ins))
+    end
+    return make_replace_document_operation(EmptyReference(), make_from_values(get_nothing_document(typeof(ins)), Any[]))
 end

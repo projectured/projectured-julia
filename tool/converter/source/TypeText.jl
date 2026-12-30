@@ -67,6 +67,8 @@ get a type of the program as their value somewhere.
 `own_functions` has the functions of Julia that are functions of the program in Giulia, because the program has methods of them and Giulia does not have them.
 `listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
 whether the lists and the tables keep them. A whole program keeps each of them.
+`left_out` has the names of the methods that `leave_out_tuple_methods!` took out of the program, for the method
+that stops for the calls of each one.
 `left_out_checks` has the checks that a macro refuses code, which the tests in Giulia do not have.
 """
 struct ProgramNames
@@ -88,11 +90,12 @@ struct ProgramNames
     starts::Set{Thing}
     type_value_names::Set{Symbol}
     listed_things::Dict{Thing, Bool}
+    left_out::Dict{Definition, Vector{String}}
     own_functions::Set{Thing}
     left_out_checks::Vector{LeftOutCheck}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Set(), LeftOutCheck[])
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict(), Set(), LeftOutCheck[])
 
 "Whether `thing` belongs to the program: a module of the program has it, or it is one of its `own_functions`."
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1]) || thing in names.own_functions
@@ -206,7 +209,8 @@ end
 The names of all things that the definitions make. Two things with one name get the name of
 their module behind it, then the names of all modules around them, and then a number. So does
 a thing with the name of a thing in the library of Giulia, and one with the name of a type parameter
-of any definition, because the text of this definition could not name the thing.
+of any definition, because the text of this definition could not name the thing. A thing of a package
+outside of the folder of the program gives way, so the program shows its own types with their names in Julia.
 """
 function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definitions::Vector{Definition}, tests::Dict{Thing, TestOrigin})
     names = ProgramNames(rules, library, tests)
@@ -214,19 +218,23 @@ function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definit
     foreach(((thing, origin),) -> thing[2] === origin.name || (names.meanings[thing] = Meaning(:function, thing, nothing)), tests)
     defined = [find_defined_thing(names, definition) for definition in definitions]
     union!(names.own_functions, filter(thing -> is_missing_function(names, find_meaning(names, thing...)), unique(filter(!isnothing, defined))))
-    things = Thing[]; seen = Set{Thing}()
-    for thing in defined
+    things = Thing[]; seen = Set{Thing}(); outer = Set{Thing}()
+    for (definition, thing) in zip(definitions, defined)
+        thing === nothing || startswith(definition.file, rules.root) || push!(outer, thing)
         thing === nothing || thing in seen || !is_own_thing(names, thing) || (push!(seen, thing); push!(things, thing))
     end
     foreach(thing -> names.names[thing] = make_plain_name(thing[2]), things)
     parameters = Set{String}()
     foreach(definition -> collect_parameter_names!(parameters, definition.form), definitions)
     for make_ending in (nameof, owner -> join(filter(!=(:Main), fullname(owner)), "_"))
-        counts = Dict{String, Int}()
-        foreach(name -> counts[name] = get(counts, name, 0) + 1, values(names.names))
+        counts, own_counts = Dict{String, Int}(), Dict{String, Int}()
+        for (thing, name) in names.names
+            counts[name] = get(counts, name, 0) + 1
+            thing in outer || (own_counts[name] = get(own_counts, name, 0) + 1)
+        end
         for thing in things
             name = names.names[thing]
-            counts[name] > 1 || is_reserved(names, name) || name in parameters || continue
+            (thing in outer ? counts : own_counts)[name] > 1 || is_reserved(names, name) || name in parameters || continue
             names.names[thing] = add_ending(make_plain_name(thing[2]), make_ending(thing[1]))
         end
     end

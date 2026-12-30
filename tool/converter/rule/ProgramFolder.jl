@@ -1,4 +1,4 @@
-# Writes the folder that a person gets: the JSON editor of Giulia with the libraries, the tables, the fonts and the licence texts that it needs.
+# Writes the folder that a person gets: a program of Giulia with a window, and the libraries, the tables, the fonts and the licence texts that it needs.
 # The computer of the person needs no Julia, no Giulia and no SDL. The program that includes this file loads `SimpleDirectMediaLayer` before,
 # because SDL loads the libraries, and `ConverterModule`.
 
@@ -16,16 +16,65 @@ const SYSTEM_LIBRARIES = ["ld-linux-x86-64.so.2", "libc.so.6", "libdl.so.2", "li
 "The licence texts of the libraries whose package files carry none: Julia ships this one."
 const LIBRARY_TEXTS = Dict("libz.so.1" => joinpath(REPOSITORY_FOLDER, "asset", "licence", "Zlib.txt"))
 
-"The text for a person who opens the folder."
-const FOLDER_TEXT = """
+"""
+A program that a person gets as a folder. `name` is the name of its folder and of its executable, `start` is the function that starts it, `text` is the README,
+and `examples` is a folder with files that a person can open, or `nothing`.
+"""
+struct FolderProgram
+    name::String
+    start::String
+    text::String
+    examples::Union{Nothing, String}
+end
+
+"The end of each README: what the folder has, and where the sources are."
+const SOURCE_TEXT = """
+share/licenses/README names each part of this folder with its licence. The source of the editor is at https://github.com/projectured/projectured-julia
+and is under the Mozilla Public License 2.0. The source of Giulia is at https://github.com/projectured/giulia and is under the MIT License.
+"""
+
+"The JSON editor."
+const JSON_EDITOR = FolderProgram("json-editor", "run_json_editor(Vector{String})", """
 The JSON editor of ProjecturEd, compiled with Giulia.
 
 Start it with bin/json-editor. It needs Linux with an x86-64 processor and the library of C in version 2.34 or newer, which systems since 2022 have.
 The editor shows an example. It can not open or save a file yet.
 
-share/licenses/README names each part of this folder with its licence. The source of the editor is at https://github.com/projectured/projectured-julia
-and is under the Mozilla Public License 2.0. The source of Giulia is at https://github.com/projectured/giulia and is under the MIT License.
-"""
+""" * SOURCE_TEXT, nothing)
+
+"The whole editor."
+const WHOLE_EDITOR = FolderProgram("projectured", "run_projectured(Vector{String})", """
+ProjecturEd, compiled with Giulia. This is a first test, not a release.
+
+Start it with bin/projectured, in the folder that the Explorer must show. Each argument is a file that gets a tab. The folder example has small files:
+
+    cd example
+    ../bin/projectured person.json
+
+Run bin/projectured --help for the options. The program refuses an option that it does not know.
+
+It needs Linux with an x86-64 processor and the library of C in version 2.34 or newer, which systems since 2022 have.
+
+The assistant is a separate program, an agent that speaks the Agent Client Protocol. The agent claude-code-acp runs the Claude Code program on your computer:
+Claude Code must be installed, and you must be signed in to it. The agent starts with your first message. The program looks for the agent in this order:
+
+  1. The command that you set, with --agent-command or as "Agent command" in the group "Start" of the Settings tab.
+  2. claude-code-acp/bin/claude-code-acp in this folder, if the folder has it.
+  3. claude-code-acp in your PATH.
+
+The agent does not have the tools of the editor yet, so it does not see your open tabs.
+
+The program does not ask before it closes. Save with Ctrl+S.
+
+The memory page, the formulas and the code that a person runs are not available yet. The program then shows a message and goes on.
+
+""" * SOURCE_TEXT, joinpath(@__DIR__, "example"))
+
+"The whole editor without a screen. The script `application-window-tests.jl` starts it one time for each of its cases."
+const EDITOR_CASES = FolderProgram("projectured-cases", "write_window_case(Vector{String})", """
+The tests of ProjecturEd, compiled with Giulia. The script tool/converter/rule/application-window-tests.jl of the source starts bin/projectured-cases.
+
+""" * SOURCE_TEXT, nothing)
 
 "The names of the libraries that the file of a library asks for."
 function read_needed_libraries(file::String)
@@ -40,7 +89,7 @@ function find_library_files(folders::String)
         name = pop!(waiting)
         (haskey(files, name) || name in SYSTEM_LIBRARIES) && continue
         places = filter(isfile, joinpath.(split(folders, ':'), name))
-        isempty(places) && error("the JSON editor needs the library ", name, ", and none of these folders has it: ", folders)
+        isempty(places) && error("the program needs the library ", name, ", and none of these folders has it: ", folders)
         files[name] = realpath(first(places))
         append!(waiting, read_needed_libraries(files[name]))
     end
@@ -56,15 +105,15 @@ function find_licence_files(name::String, file::String)
 end
 
 "Copy the licence text of each part into `share/licenses/` of `folder`, and write the index `README` there."
-function write_licence_texts(folder::String, libraries::Dict{String, String}, giulia_file::String)
+function write_licence_texts(folder::String, libraries::Dict{String, String}, giulia_file::String, executable::String)
     sources = Dict{String, Vector{String}}()   # The file names that each part belongs to.
     texts = Dict{String, Vector{String}}(
         "ProjecturEd" => [joinpath(REPOSITORY_FOLDER, "LICENSE")],
         "Giulia" => joinpath.(dirname(realpath(giulia_file)), ["LICENSE", "THIRD-PARTY.md"]),
         "SimpleDirectMediaLayer.jl" => filter(file -> startswith(basename(file), "LICENSE"), readdir(pkgdir(SimpleDirectMediaLayer); join = true)),
         "palettes" => filter(file -> endswith(file, "-MIT.txt"), readdir(joinpath(REPOSITORY_FOLDER, "asset", "licence"); join = true)))
-    sources["ProjecturEd"] = ["bin/json-editor"]; sources["Giulia"] = ["bin/json-editor"]
-    sources["SimpleDirectMediaLayer.jl"] = ["bin/json-editor"]; sources["palettes"] = ["bin/json-editor, the colours of its palettes"]
+    foreach(part -> sources[part] = [executable], ("ProjecturEd", "Giulia", "SimpleDirectMediaLayer.jl"))
+    sources["palettes"] = [string(executable, ", the colours of its palettes")]
     for (name, file) in libraries, (part, files) in find_licence_files(name, file)
         texts[part] = files
         push!(get!(sources, part, String[]), string("lib/", name, part == "Xorg_libX11" ? " and share/X11/locale" : ""))
@@ -83,12 +132,12 @@ function write_licence_texts(folder::String, libraries::Dict{String, String}, gi
 end
 
 """
-Build the JSON editor of the open store into the empty or new `folder`, with all that it needs. `branch` has the program, and `library_folders` is a text as
-for `LD_LIBRARY_PATH`. The result is the file that a person starts.
+Build `program`, which the open store has in `branch`, into the empty or new `folder`, with all that it needs. `library_folders` is a text as for
+`LD_LIBRARY_PATH`. The result is the file that a person starts. The build of the whole editor needs about 30 minutes.
 """
-function write_editor_folder(command::String, giulia_file::String, branch::String, library_folders::String, folder::String)
-    file = joinpath(mkpath(joinpath(folder, "bin")), "json-editor")
-    answer = ask_command(command, ["build", branch, "run_json_editor(Vector{String})", file, "--processor", "x86-64", "--small"])
+function write_program_folder(program::FolderProgram, command::String, giulia_file::String, branch::String, library_folders::String, folder::String)
+    file = joinpath(mkpath(joinpath(folder, "bin")), program.name)
+    answer = ask_command(command, ["build", branch, program.start, file, "--processor", "x86-64", "--small"]; limit = 4 * 3600)
     isfile(file) || error("Giulia builds no executable: ", first(string(answer), 2000))
     libraries = find_library_files(library_folders)
     target = mkpath(joinpath(folder, "lib"))
@@ -97,28 +146,40 @@ function write_editor_folder(command::String, giulia_file::String, branch::Strin
     end
     copy_folder(joinpath(dirname(dirname(libraries["libX11.so.6"])), "share", "X11", "locale"), joinpath(folder, "share", "X11", "locale"))
     copy_folder(FONT_FOLDER, joinpath(folder, "share", "projectured", "font"))
-    write_licence_texts(folder, libraries, giulia_file)
-    write(joinpath(folder, "README"), FOLDER_TEXT)
+    write_licence_texts(folder, libraries, giulia_file, string("bin/", program.name))
+    write(joinpath(folder, "README"), program.text)
+    program.examples === nothing || copy_folder(program.examples, joinpath(folder, "example"))
     run(`chmod -R u+w,go-w,a+rX $folder`)   # The package files of Julia are read-only.
     return file
 end
 
 copy_folder(source::String, target::String) = (mkpath(dirname(target)); cp(source, target; force = true))
 
+"""
+Copy the agent program of the folder `agent` into the program folder `folder`, where the program looks for it first (`find_agent_program`). `agent` is what
+`compile/build.jl` of ClaudeCodeACP.jl writes: a folder with `bin/claude-code-acp` and the libraries of the agent.
+"""
+function copy_agent_program(agent::String, folder::String)
+    isfile(joinpath(agent, "bin", "claude-code-acp")) || error(agent, " has no bin/claude-code-acp")
+    copy_folder(agent, joinpath(folder, "claude-code-acp"))
+    run(`chmod -R u+w,go-w,a+rX $folder`)
+    return nothing
+end
+
 "Write `folder` into one archive beside it, and give the archive. Two archives of equal folders are equal."
-function write_editor_archive(folder::String)
+function write_program_archive(folder::String)
     archive = string(folder, ".tar.gz")
     run(pipeline(`tar --create --sort=name --mtime=2000-01-01 --owner=0 --group=0 --numeric-owner --directory $(dirname(folder)) $(basename(folder))`, `gzip --no-name -9`, archive))
     return archive
 end
 
 """
-A command that starts the editor of `folder` in a system that has only the library of C: no other library, no Julia, no font and no home folder. It needs the
+A command that starts `program` from its `folder` in a system that has only the library of C: no other library, no Julia, no font and no home folder. It needs the
 program `bwrap`. The variables make a window without a screen.
 """
-function make_bare_system_command(folder::String, arguments::Cmd)
+function make_bare_system_command(program::FolderProgram, folder::String, arguments::Cmd)
     system = dirname(only(filter(file -> basename(file) == "libc.so.6", Base.Libc.Libdl.dllist())))
     views = reduce(vcat, ["--ro-bind", realpath(joinpath(system, name)), string("/lib/x86_64-linux-gnu/", name)] for name in SYSTEM_LIBRARIES)
     return `bwrap --unshare-all --die-with-parent --clearenv --setenv SDL_VIDEODRIVER dummy --setenv SDL_RENDER_DRIVER software --proc /proc --dev /dev --tmpfs /tmp
-        $views --symlink /lib/x86_64-linux-gnu /lib64 --ro-bind $folder /json-editor /json-editor/bin/json-editor $arguments`
+        $views --symlink /lib/x86_64-linux-gnu /lib64 --ro-bind $folder /program /program/bin/$(program.name) $arguments`
 end

@@ -249,6 +249,9 @@ function test_forms()
         @test SampleProgram.add_in_tasks([1, 2]) == (3, 6)
         @test SampleProgram.read_with_lock(ReentrantLock(), number -> number + 1) == (2, false)
         @test SampleProgram.pass_values() == (nothing, 1, "a")
+        @test SampleProgram.pass_lines(["one", "", "two"]) == (["one", "", "two"], true, false)
+        @test SampleProgram.gather_numbers(3) == [1, 2, 3] && isempty(SampleProgram.gather_numbers(0))
+        @test_throws ArgumentError SampleProgram.gather_numbers(2, ArgumentError("no more"))
         @test SampleProgram.run_work_line() == (3, [1, 2, 3], Int[], false, 3, -1, false, true)
         @test SampleProgram.start_later(Task(() -> 5))
         @test SampleProgram.double_in_tasks([4, 5]) == [8, 10, -1] && SampleProgram.count_ended_tasks() == ("last", 2)
@@ -610,6 +613,7 @@ function test_forms()
         @test SampleProgram.count_shown_marks(SampleProgram.make_mark_table(marks)) == 1 && SampleProgram.count_shown_marks(table) == 2
         joined = SampleProgram.join_mark_lists(Any[marks, other_marks[1], marks])
         @test joined isa Vector{Pair{Symbol, Any}} && length(joined) == 6 && joined[4].second === 3
+        @test SampleProgram.add_mark_group!(Any[1], Any[2, "three"]) == Any[1, :group, 2, "three"] && SampleProgram.add_mark_group!(Any[], ()) == Any[:group]
         @test SampleProgram.sum_item_places(:a, 1, "b") == (6, [1, 2, 3]) && SampleProgram.sum_item_places() == (0, Int[])
         @test SampleProgram.get_mark_size("abc"; color = :red) == 3 && SampleProgram.get_mark_size("abc"; size = 1, color = :red) == 1
         @test SampleProgram.is_run_name(SampleProgram.RUN_NAME) && !SampleProgram.is_run_name(:run)

@@ -39,12 +39,15 @@ function print_document(p::AboutPageToSyntax, recursion, page::AboutPage, ctx::P
     iomap_cell[] = SimpleIoMap(p, page, SyntaxNode(() -> _make_about_lines(p, page); sep = "\n", paths...))
 end
 
+# The language that runs the program, and its version.
+_get_language_text() = "Julia " * string(VERSION)
+
 function _make_about_lines(p::AboutPageToSyntax, page::AboutPage)
     lines = SyntaxDocument[SyntaxLeaf(TextString(page.name, p.name))]
     isempty(page.summary) || push!(lines, SyntaxLeaf(TextString(page.summary, p.summary)))
     push!(lines, SyntaxLeaf(TextString("", p.detail)))
     isempty(page.version) || push!(lines, SyntaxLeaf(TextString("Version " * page.version, p.detail)))
-    push!(lines, SyntaxLeaf(TextString("Julia " * string(VERSION), p.detail)))
+    push!(lines, SyntaxLeaf(TextString(_get_language_text(), p.detail)))
     isempty(page.homepage) || push!(lines, SyntaxLeaf(TextString(page.homepage, p.detail)))
     lines
 end

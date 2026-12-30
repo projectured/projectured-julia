@@ -31,6 +31,8 @@ needs no change.
   becomes a method of the function of the library.
 - **An equal name.** The library also has helpers with names of their own. A thing of the program
   with the name of a thing in the library gets the name of its module behind its own name.
+- **The same name in two packages.** A package outside of the folder of the program gives way. When both have a
+  type `Position`, the type of the program stays `Position`, and that of the package `Shapes` is `Position_Shapes`.
 - **The numbers.** The things of the library keep their numbers in the store.
 
 **A function of Julia that the program gets.** A program can add a method to a function of Julia that Giulia does not have, such as
@@ -197,6 +199,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `f(items, T::Type)` with a list `T[]` in the method | `f(items, T::Type{T_value}) where {T_value}` and `T_value[]`. Both signatures take the same types. |
 | `CellVector{eltype(input)}(rule)`, a struct with a part in its braces that only the run knows | `make_CellVector_value(eltype(input), rule)`. The converter adds the method `make_CellVector_value(::Type{T1}, value_1) where {T1}`, which returns `CellVector{T1}(value_1)`. The type itself, such as `File{typeof(format)}`, has the method `get_File_type(::Type{T1})`. [OpenType.jl](../../tool/converter/source/OpenType.jl) has the rules. |
 | `shelf.make(text)`, where `make` gets a type of the program somewhere, such as `NoteShelf(notes; make = Note)` | A test in the run: `make_from_list(shelf.make, Any[text])` for a type, with the constructor function of the rules, and `shelf.make(text)` for each other value. The converter collects the names of these arguments, keywords and fields. |
+| `find_type(layout, Memo)(text)`, a call of the type that a function of the program gives, when the inference of Julia knows each struct that it can give, such as `Note` and `Draft` | `make_from_list(find_type(layout, Memo), Any[text])`, with the constructor function of the rules. A part of the program has the methods for `Note` and `Draft` then, also when no other code makes a value of them. The same is true when the type goes to another method, as in `make_memo(find_type(layout, Memo), text)`. For a function that can give each type below another one, the call stays as it is. |
+| `find_type(layout, Memo)[a, b]` | `make_list_of_type(find_type(layout, Memo), Any[a, b])`, as for `eltype(list)[a, b]`. |
 | `Any[shelf.notes..., note]` or `Any[items..., note]`, where only the run knows the type of the list: a field, an argument without an exact type, or a variable in a list for each value | `Any[get_list_parts(shelf.notes)..., note]`. A list with an own type of the program, a set or a dictionary becomes a list of Giulia, and each other value stays. |
 | `eltype(list)[a, b]`, and `eltype(list)[f(item) for item in items]` | `make_list_of_type(eltype(list), Any[a, b])`, a support function. Each value gets the type, as in Julia. |
 | `Pair{Type,Any}[A => b, rows...]` | `convert(Vector{Pair{Type,Any}}, Any[(A => b), rows...])`, because Giulia converts no part of a list with `...`. |
@@ -306,6 +310,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `first, last = f(() -> first = 1)`, where a closure gives a variable of the method its first value | The line `first = nothing` before it. A read before the first value gives `nothing`, and an error in Julia. |
 | `Channel{Any}(1)` and `Channel{Nothing}(1)` | `Channel(1)`. The channel of Giulia has no type parameter and takes each value. The converter refuses each other type, because `put!` of Julia converts the value to it. |
 | `Channel{Task}` as the type of a field | `Channel`. The channel of Giulia has no type parameter, so nothing checks the type of a value that goes in. |
+| `Base.BufferStream()` | The type of [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl), which stands on a pipe of the system. A write of more than 64 KB waits until another task reads. |
+| `for value in channel` | The same loop. Giulia has no `iterate` for a channel, so [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl) has one, with the end and the errors of Julia. |
 | `Threads.Atomic{T}(value)`, `atomic_add!`, `atomic_xchg!`, `atomic_cas!`, `Base.n_avail(channel)` and `WeakKeyDict{K,V}()` | The types and the functions of [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl). All tasks of a program run on one thread, so a plain field is enough. |
 | `missing` and `ismissing(value)` | `Missing()`, a struct of the support code. A program can use it as a mark. `missing == 1` gives `missing` in Julia, so the converter refuses `missing` as an argument of each function of Julia but `===`, `!==`, `ismissing`, `something` and `get`. |
 | `pi`, as in `2pi * radius` | `3.141592653589793`, the `Float64` that Julia uses in each operation with a `Float64` or an `Int`. |
@@ -591,6 +597,7 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 | `@test_logs patterns... code` | A call of `check_logs` from [LogFunctions.gl](../../tool/converter/support/LogFunctions.gl). |
 | `Base.generating_output()`, `ccall(:jl_generating_output, Cint, ())` | `false`, and 0 as an `Int32` |
 | `any(id -> id.name == "Tools", keys(Base.loaded_modules))` | `true` when the program has this package, and else `false`. A program of Giulia loads no package in its run. |
+| `string(something(pkgversion(MyPackage), v"0.0.0"))` | The version that the package had at the conversion, as a text. A program of Giulia does not have the files of its packages. |
 | `Base.cumulative_compile_time_ns()` and `Base.gc_time_ns()` | 0, because no compiler runs, and Giulia gives a program no time of its search for free memory |
 | `Base.gc_bytes()` | 0, because Giulia gives a program no count of its memory. So a measure of the memory of a program is always 0. |
 | `Base.Experimental.task_running_time_ns(task)` | `nothing`, as in Julia without the option `--task-metrics=yes` |
@@ -656,6 +663,47 @@ These methods keep the reason `type_assertion`:
 A package can have an `if` around its definitions, such as `if VERSION < v"1.11"` or `if isdefined(Base, :StringVector)`. The program
 gets the definitions of the branch that Julia takes. All names in the condition must belong to Julia itself. A condition with a name of
 the program stays a reason in the report, because it can have another answer in Giulia.
+
+### A union in a type argument
+
+A method can take a union apart. Julia finds the part `T` at the call:
+
+```julia
+read_as(::Type{Union{Nothing,T}}, value) where {T} = value === nothing ? nothing : read_as(T, value)
+```
+
+Giulia does not take a union apart, so no call of this method finds `T`. The converter adds one method for each union that the package of
+the method names and that fits, such as `Union{Nothing,Name}`:
+
+```
+function read_as(::Type{Union{Nothing,Name}}, value)
+    return value === nothing ? nothing : read_as(Name, value)
+end
+```
+
+The method with `T` stays in the text, and it throws an error for each other union. So a union that only another package names stops with a
+message, and it gives no wrong value. The rule holds for a variable that stands in no other argument. The Julia program does not have the
+added methods.
+
+### A call of a type parameter
+
+A method can make a value of the type that it gets:
+
+```julia
+read_as(::Type{T}, value::AbstractDict) where {T<:Message} = T(value)
+```
+
+Giulia makes this value when the compiler knows the type at the call. In `read_as(request.answer_type, value)`, only the run knows it, and the
+run stops. So the converter adds one method for each struct of the package below `Message`:
+
+```
+function read_as(::Type{Greeting}, value::AbstractDict)
+    return Greeting(value)
+end
+```
+
+The rule holds when the limit is an abstract type of the package that has the method. A struct for which Julia selects another method gets none.
+The Julia program does not have the added methods.
 
 ### Days, moments and the changes of a folder
 
@@ -802,6 +850,13 @@ function save_document!(editor::Editor)
 end
 ```
 
+Giulia selects no method by the types in a tuple when only the run knows them. So one method such as
+`iterate(skipper::Skipper, state::Tuple{Nothing, Any})` stops each open call of `iterate`, also in the library. When the list does not have
+this method, and another method that only stops takes all its calls, such as `iterate(skipper::Skipper, state::Tuple)`, the program leaves the
+first one out. No call gives another result, because both methods only stop. The error of the other method has both names, and the report of
+the program has the count and the names of the methods that are left out. A method stays when a run calls it, and also when a third method
+is between the two, because its calls would run that one.
+
 A list from the runs of the tests has holes: a person can press a key that no test has, and a window on a real screen calls functions that
 the driver `dummy` never calls. So a part can also name `whole_modules`. All methods that are written in these modules stay, and so does each
 method that another module adds to one of their functions, such as what an operation of the platform does. For the JSON window, these are the modules
@@ -904,8 +959,8 @@ worktree, run the editor in it by hand, outside of `julia-worktree run`, and com
 
 ```bash
 julia --project=environment/all -e 'using SimpleDirectMediaLayer
-  include("tool/converter/source/ConverterModule.jl"); include("tool/converter/rule/JsonEditorFolder.jl")
-  run(make_bare_system_command(realpath("../json-editor-program/json-editor"), `1000`))' > bare-system.txt
+  include("tool/converter/source/ConverterModule.jl"); include("tool/converter/rule/ProgramFolder.jl")
+  run(make_bare_system_command(JSON_EDITOR, realpath("../json-editor-program/json-editor"), `1000`))' > bare-system.txt
 ```
 
 ### Build the JSON editor for another computer
@@ -913,11 +968,15 @@ julia --project=environment/all -e 'using SimpleDirectMediaLayer
 This command builds the JSON editor as a folder with all that it needs, and one archive of it:
 
 ```bash
-julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/build-json-editor.jl ../giulia/giulia ../json-editor-program
+julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/build-program-folder.jl json-editor ../giulia/giulia ../json-editor-program
 ```
 
+With `projectured` in the place of `json-editor`, the command builds the whole editor. This needs about two hours and 14 GB, and it is a first test: a
+method that Giulia refuses stops with its name. The program has each method that its start or a test can reach. Its folder also has `example/`, with one small
+file for each format. The next section tests it.
+
 A person unpacks `json-editor.tar.gz` on a Linux computer with an x86-64 processor and starts `json-editor/bin/json-editor`. The computer needs only the
-library of C, in version 2.34 or newer. [JsonEditorFolder.jl](../../tool/converter/rule/JsonEditorFolder.jl) makes the folder:
+library of C, in version 2.34 or newer. [ProgramFolder.jl](../../tool/converter/rule/ProgramFolder.jl) makes the folder:
 
 | In the folder | What it holds |
 |---|---|
@@ -937,6 +996,38 @@ library of C, in version 2.34 or newer. [JsonEditorFolder.jl](../../tool/convert
 - The editor writes its log to the error output, as in Julia: a line for each operation, and the message of a fault, such as
   `[fault] read in editor: a fault in a reader`. After a fault it goes on. For a call without a method and for a field that does not exist, Giulia writes only
   the first line of the message.
+
+### Test the window of the whole editor
+
+[ApplicationWindow.jl](../../tool/converter/rule/ApplicationWindow.jl) opens the window of the whole editor without a screen. A case of the tests gives inputs
+to this window and describes the window after each input as texts: the start, each menu, each tool, and a file of each format. The number of a case stands
+for all its texts, and it comes from Julia. More cases click places of the pages and of new tabs, and ask only that no code stops.
+[application-window-tests.jl](../../tool/converter/rule/application-window-tests.jl) has the lists of the cases.
+
+The case `chat` talks to an agent in the tool "Assistant". The agent is [small-agent.jl](../../tool/converter/rule/small-agent.jl), a program in a process of
+its own, which has no model. [ChatWindow.jl](../../tool/converter/rule/ChatWindow.jl) has the steps of the case: a message with an answer that streams, a
+question for a permission, a stop of the turn, and the close of the window. The texts of this case are the messages that the agent got, so they show that the
+agent ends with the window. The case `keys of the chat` is not in the lists, because it gives a time: the time of a key press while an answer streams. A person
+runs it by hand, in Julia and in the converted editor, and compares both.
+
+The test suite of the editor runs in Julia, so it can not show that the converted code does the same. These cases do.
+
+1. After a change of the editor, run the cases in Julia. A number that differs shows a case with another picture. When the new picture is right, write the new
+   number into the list:
+
+   ```bash
+   julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/application-window-tests.jl julia
+   ```
+
+2. Build the whole editor, as above. The build also writes the folder `projectured-cases`, whose program runs one case.
+3. Run the cases in this program:
+
+   ```bash
+   julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/application-window-tests.jl ../projectured-program/projectured-cases
+   ```
+
+Each case has a process of its own there, so a case that stops the program does not stop the others. For a case with another number, the script also runs the
+case in Julia, and it prints the first lines that differ. With names of cases as more arguments, the script runs only these cases.
 
 ### Compare the cells on random graphs
 

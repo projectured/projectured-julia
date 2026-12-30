@@ -95,7 +95,16 @@ end
 # count is zero again, and the next start quits video first, which destroys
 # every window and sends no event. So code that can run more than once in the
 # life of a backend starts video here, never with a bare `SDL_Init`.
-_start_sdl_video!() = SDL_WasInit(SDL_INIT_VIDEO) != 0 || SDL_Init(SDL_INIT_VIDEO) == 0
+#
+# SDL sends an `SDL_QUIT` after the close event of the last window by itself. The
+# screen decides what a close does, and it can ask the person first, so the hint
+# turns that event off. An `SDL_QUIT` then comes only from outside, such as from the
+# end of the session of the person.
+function _start_sdl_video!()
+    SDL_WasInit(SDL_INIT_VIDEO) != 0 && return true
+    SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0")
+    SDL_Init(SDL_INIT_VIDEO) == 0
+end
 
 # ════════════════════════════════════════════════════════════════════════
 # Backend
