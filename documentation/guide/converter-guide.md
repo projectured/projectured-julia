@@ -52,7 +52,7 @@ end
   refuses the call before the run. It never gives another value than Julia.
 - **Julia comes first in one case.** When a method of Julia is more exact than a method of the program for some values, a call with such a value would select the method of the
   program in Giulia. Then the converter refuses the methods, with the reason "a method of a function of the library of Julia".
-- **No code of the library calls the function.** In Julia, `eachindex(value)` calls `axes(value)`, so a method of `axes` changes what `eachindex` gives. In Giulia it does not.
+- **Neither the language nor the library calls the function.** In Julia, `eachindex(value)` calls `axes(value)`, so a method of `axes` changes what `eachindex` gives. In Giulia it does not.
 - **The library comes first.** The converter reads the names of the library in each run. As soon as the library has a function that `Base` exports and that takes methods, the methods of the program go to
   this function, and the program has none of its own. When the library has another thing with the name, the converter does not know whether both are the same. So it refuses
   the methods, and a person decides. The two never stand side by side without a message.

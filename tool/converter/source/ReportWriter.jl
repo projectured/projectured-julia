@@ -127,7 +127,7 @@ function write_own_functions(io::IO, program::ConvertedProgram)
     counts = [count(converted -> converted.thing == thing && converted.definition.kind === :method, program.definitions) for thing in things]
     all(iszero, counts) && return nothing
     println(io, "## The functions of Julia that are functions of the program\n")
-    println(io, "The program has methods of these functions, and Giulia does not have the functions. So the program has a function of its own for each one. Its call stops for a value that only a method of Julia takes, and no function of the library calls its methods. When the library gets a function with the same name, the methods go to that one.\n")
+    println(io, "The program has methods of these functions, and Giulia does not have the functions. So the program has a function of its own for each one. Its call stops for a value that only a method of Julia takes. Neither the language nor the library calls its methods, as Julia does with `axes` and `promote_rule`. When the library gets a function with the same name, the methods go to that one.\n")
     write_table(io, ["Function", "Name in Giulia", "Methods"], [(string("`", get_label(thing), "`"), string("`", get_name(program.names, thing), "`"), count) for (thing, count) in zip(things, counts) if count > 0]; numbers = 3:3)
     return nothing
 end
