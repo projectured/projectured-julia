@@ -1688,6 +1688,25 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test count(converted -> :top_level_code in get_kinds(converted), program.definitions) == 1
     end
 
+    @testset "days and moments of the package `Dates`" begin
+        library = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "date-library")), SUPPORT_FOLDER) : LIBRARY
+        if haskey(library.types, "Date")
+            program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "DateRules.jl")), library)
+            find_texts(name) = [converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === name]
+            @test program.failures == [] && all(isempty ∘ get_kinds, program.definitions) && !any(converted -> occursin("Dates.", converted.text), program.definitions)
+            @test only(find_texts(:get_coordinate)[1:1]) == "function get_coordinate(time::Union{Date,DateTime})\n    return Float64(value(DateTime(time)))\nend"
+            # The own functions `format` and `value` of the program are other ones than those of the package.
+            @test all(startswith("function format_DateProgram("), find_texts(:format)) && all(startswith("function value_DateProgram("), find_texts(:value))
+            @test occursin("string(entry.title, \" \", format(entry.time, \"d u HH:MM\"))", last(find_texts(:format)))
+            # A variable with the name of a function gets another name.
+            @test occursin("month_2 = month(day_2)\n    value_2 = value(Day(day(day_2)))", only(find_texts(:describe_day)))
+            @test occursin("minimum(((item) -> DateTime(item)), times)", only(find_texts(:find_ends)))
+        end
+        # Without the group in the library of Giulia, the names of the package stay reasons in the report.
+        program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "DateRules.jl")), GiuliaLibrary())
+        @test any(converted -> any(reason -> reason == Reason(:library_type, "Dates.DateTime"), keys(converted.reasons)), program.definitions)
+    end
+
     @testset "variables with a written type, and names of the program in a replacement" begin
         program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "JumpRules.jl")), LIBRARY)
         find_methods(name) = [converted for converted in program.definitions if converted.definition.kind === :method && converted.thing !== nothing && converted.thing[2] === name]
@@ -2491,6 +2510,14 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "JumpRules.jl"))
                 run = Base.invokelatest(run_part, rules, "jumps", abspath(ARGS[1]), folder)
+                @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+            end
+        end
+
+        haskey(LIBRARY.types, "Date") && @testset "the days and moments in Giulia" begin
+            mktempdir() do folder
+                rules = include(joinpath(@__DIR__, "sample", "DateRules.jl"))
+                run = Base.invokelatest(run_part, rules, "dates", abspath(ARGS[1]), folder)
                 @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
             end
         end

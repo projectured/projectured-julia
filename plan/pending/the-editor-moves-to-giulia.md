@@ -3626,6 +3626,17 @@ text with a process that a signal stopped gives the answers of Julia.
 
 - [ ] The complete converter tests with Giulia, before a land.
 
+### The branch `converter-dates`
+
+- [x] **The types and the functions of the package `Dates` are those of the library of Giulia, when the library has them.** So `Dates.Date(2026, 12, 29)` becomes `Date(2026, 12, 29)`. An own function
+  with such a name, for example `format`, gets another name. A function of the package that the library does not have stays a reason in the report. The table `LIBRARY_PACKAGES` in `LanguageTable.jl`
+  names the packages that the library covers in this way. With a library that has no dates, a program with dates gets the same reasons as before.
+
+**The tests (2026-12-30).** After the merge with `main` 6595ad899, the sets of the converter in Julia give 4,736 passes, no failure and 3 known failures. The new sample `DateProgram.jl` has 4 tests with
+14 checks, and they pass in Julia. They also passed in Giulia before this merge, with a version that has dates. They did not run again in Giulia after it.
+
+The dates are not on `main` of Giulia yet. So the fixed commit 687ad5962 has none, and the whole editor gets its dates only after the raise of this commit.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as

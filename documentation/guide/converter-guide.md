@@ -663,6 +663,27 @@ end
 The rule holds when the limit is an abstract type of the package that has the method. A struct for which Julia selects another method gets none.
 The Julia program does not have the added methods.
 
+### Days and moments of the package `Dates`
+
+The library of Giulia has the types and the functions of the package `Dates`, with no module in front of a name:
+
+```julia
+start = Dates.Date(2026, 12, 29) + Dates.Month(1)
+text = Dates.format(start, "yyyy-mm-dd")
+```
+
+becomes
+
+```
+start = (Date(2026, 12, 29) + Month(1))
+text = format(start, "yyyy-mm-dd")
+```
+
+A program can have an own function with the name of one of these functions, such as `format`. The converter gives the own function another name, as it
+does for each name of the library. A function of the package that the library does not have stays a reason in the report, such as `Dates.toprev`.
+The text of a value has no module either: `repr(Date("2026-11-24"))` gives `Date("2026-11-24")`, and Julia writes `Dates.Date("2026-11-24")`.
+The packages that the library covers in this way stand in `LIBRARY_PACKAGES` of [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl).
+
 ### Questions for a method
 
 The program can ask `applicable(length, value)`. Giulia has no such question for a function of the
