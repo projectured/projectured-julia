@@ -40,6 +40,8 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         # An address without a type for its target, and an object of the program with an address.
         @test occursin("read_clock(Ptr{Nothing}(C_NULL))", find_foreign(:compare_clocks).text)
         @test occursin("(Ptr{UInt32},), unsafe_convert(Ptr{UInt32}, memory)::Ptr{UInt32})", find_foreign(:use_memory).text)
+        # A text goes to C as it is, also when the program converts an address or another reference to this type.
+        @test occursin("(Ptr{Int8},), text)", find_foreign(:count_letters).text)
         @test occursin("Ptr{Division}(address)", find_foreign(:use_memory).text)
         # A struct of four bytes goes to C as one number.
         @test occursin("(UInt32(temporary_1.first_part) | (UInt32(temporary_1.second_part) << 8) | (UInt32(temporary_1.third_part) << 16) | (UInt32(temporary_1.fourth_part) << 24))",

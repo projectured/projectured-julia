@@ -193,9 +193,12 @@ end
 "The array itself for the code `pointer(array)`, and each other code as it is."
 use_whole_array(c::Conversion, x) = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], pointer) ? x.args[2] : x
 
-"Whether the program gives a type of its own an address of the type `type`, with a method of `Base.unsafe_convert`."
+"""
+Whether the program gives a type of its own an address of the type `type`, with a method of `Base.unsafe_convert`. A method for an address or for another
+`Ref` does not count, because C takes these as they are.
+"""
 has_own_address(c::Conversion, type) = type <: Ptr && has_support(c, "unsafe_convert") &&
-    any(method -> is_own_module(c.names.rules, method.module), methods(Base.unsafe_convert, Tuple{Type{type}, Any}))
+    any(method -> is_own_module(c.names.rules, method.module) && !(method.sig <: Tuple{Any, Any, Ref}), methods(Base.unsafe_convert, Tuple{Type{type}, Any}))
 
 "A struct as the number that C reads from its place: the first field has the lowest bits."
 function write_struct_number!(c::Conversion, type, x)

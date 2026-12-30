@@ -28,6 +28,16 @@ end
 
 Base.unsafe_convert(::Type{Ptr{UInt32}}, memory::NumberMemory) = memory.address
 
+"A name in eight bytes. C can read it from an address or from another reference, so these two methods change no call that gives a text to C."
+struct ShortName
+    bytes::UInt64
+end
+
+Base.unsafe_convert(::Type{Ptr{Int8}}, name::Ptr{ShortName}) = Ptr{Int8}(name)
+Base.unsafe_convert(::Type{Ptr{Int8}}, name::Ref{T}) where {T <: ShortName} = Ptr{Int8}(Base.unsafe_convert(Ptr{T}, name))
+
+count_letters(text::String) = Int(@ccall "libc.so.6".strlen(text::Ptr{Int8})::Csize_t)
+
 "The arguments have no type, so C gets the converted values of each type."
 compute_power(base, exponent) = ccall((:pow, MATH_LIBRARY), Cdouble, (Cdouble, Cdouble), base, exponent)
 
