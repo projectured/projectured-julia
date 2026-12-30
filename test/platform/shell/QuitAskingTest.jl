@@ -45,6 +45,24 @@ function _qa_ask!(editor, backend)
     only(window for window in _qa_windows(editor) if window.id === :quit_question)
 end
 
+# The file documents that the tabs of the first window show, in their order.
+_qa_shown_files(editor) =
+    [tab.content.file for group in get_pane_groups(get_window_tree(_qa_windows(editor)[1].content))
+     for tab in group.tabs if tab.content isa FileView]
+
+# The command `command` at the selection of `editor`, as an item of a menu starts it,
+# and the frame after it.
+function _qa_command!(editor, command)
+    place = strip_reference_types(get_selection(editor.document))
+    evaluate_operation(editor, EditorModule.read_rooted_command(editor, place, command))
+    drain_operations!(editor)
+    run_frame!(editor)
+end
+
+# The names and the states in the table of the open files.
+_qa_open_file_rows(editor) =
+    [(row.values[1], row.values[3]) for row in get_session_open_file_list(; editor).table.document.rows]
+
 function test_quit_asking()
 @testset "a window with edits that no save wrote asks before it closes" begin
     @testset "with no such edits, each way to quit quits" begin
@@ -107,6 +125,71 @@ function test_quit_asking()
         run_frame!(editor)
         @test length(_qa_windows(editor)) == 1
         @test get_file_disk_state(file).band isa FileBand
+        @test read(paths[1], String) == "three\n"
+    end
+
+    @testset "the close of a tab keeps the edits, and the question names the file" begin
+        editor, backend, paths = _qa_editor("a.txt", "b.txt")
+        files = [find_open_file_document(path; editor) for path in paths]
+        _edit_watched_text!(files[2], "two")
+        # Ctrl+W closes the tab at once and asks nothing.
+        for _ in 1:2
+            evaluate_operation(editor, _qa_read!(editor, backend, _qa_key(:w; ctrl = true)))
+            drain_operations!(editor)
+            run_frame!(editor)
+            @test length(_qa_windows(editor)) == 1
+        end
+        @test isempty(_qa_shown_files(editor))
+        # The file with no edits leaves the open files, and the other one stays with its state.
+        @test _qa_open_file_rows(editor) == [("b.txt", "unsaved edits")]
+        # An open shows the edits, and not the text of the disk.
+        open_file!(paths[2]; editor)
+        run_frame!(editor)
+        @test only(_qa_shown_files(editor)) === files[2]
+        @test _nav_has_text(backend, "two") && !_nav_has_text(backend, "one")
+        evaluate_operation(editor, _qa_read!(editor, backend, _qa_key(:w; ctrl = true)))
+        drain_operations!(editor)
+        run_frame!(editor)
+        # The quit asks, and Return saves the file that no tab shows.
+        @test _qa_ask!(editor, backend).content.content.content == "b.txt has edits that are not saved."
+        save = _qa_read!(editor, backend, KeyPress('\n'; time = 0.0); id = :quit_question)
+        @test_throws QuitEditorException evaluate_operation(editor, save)
+        @test read(paths[2], String) == "two\n"
+        @test isempty(_qa_open_file_rows(editor))
+    end
+
+    @testset "Close others keeps the edits of each file that it closes" begin
+        editor, backend, paths = _qa_editor("a.txt", "b.txt", "c.txt")
+        files = [find_open_file_document(path; editor) for path in paths]
+        foreach(file -> _edit_watched_text!(file, "two"), files[1:2])
+        _qa_command!(editor, ClosePaneOtherTabsCommand())
+        @test only(_qa_shown_files(editor)) === files[3]
+        @test _qa_open_file_rows(editor) == [("a.txt", "unsaved edits"), ("b.txt", "unsaved edits"), ("c.txt", "")]
+        @test occursin("a.txt\nb.txt", _qa_ask!(editor, backend).content.content.content)
+        evaluate_operation(editor, _qa_read!(editor, backend, _qa_key(:escape); id = :quit_question))
+        # A reload from disk discards the edits of the one file, and a save writes those of the
+        # other one. Neither has a tab, so both leave the open files.
+        evaluate_operation(editor, ReloadFileOperation(files[1]))
+        evaluate_operation(editor, SaveFileOperation(files[2]))
+        run_frame!(editor)
+        @test _qa_open_file_rows(editor) == [("c.txt", "")]
+        @test [read(path, String) for path in paths] == ["one\n", "two\n", "one\n"]
+        @test _qa_is_quit(_qa_read!(editor, backend, _qa_close()))
+    end
+
+    @testset "a refused save of a file with no tab opens its tab, which says why" begin
+        editor, backend, paths = _qa_editor("a.txt")
+        file = find_open_file_document(paths[1]; editor)
+        _edit_watched_text!(file, "two")
+        evaluate_operation(editor, _qa_read!(editor, backend, _qa_key(:w; ctrl = true)))
+        drain_operations!(editor)
+        run_frame!(editor)
+        write(paths[1], "three\n")
+        _qa_ask!(editor, backend)
+        evaluate_operation(editor, _qa_read!(editor, backend, KeyPress('\n'; time = 0.0); id = :quit_question))
+        drain_operations!(editor)
+        run_frame!(editor)
+        @test only(_qa_shown_files(editor)) === file && get_file_disk_state(file).band isa FileBand
         @test read(paths[1], String) == "three\n"
     end
 

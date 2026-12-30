@@ -1,14 +1,17 @@
 # Fragment of `FileFormatModule` — the open files of an editor: the file document
-# of each file that a tab or a page shows, once each. An open of a file that the
-# list holds reaches that document, so one file is one document in an editor, and
-# the explorer lists the files that are open.
+# of each file that a tab or a page shows, once each, and of each file with edits
+# that no save wrote. An open of a file that the list holds reaches that document, so
+# one file is one document in an editor, and the explorer lists the files that are open.
 
 """
     OpenFileList()
 
 The files that an editor holds open: for each file, the file document that a tab
 or a page shows. The acquire of a file document adds it, and the release of its
-last holder takes it away, so the list is what the editor shows now. Each editor has its own
+last holder takes it away. A file with edits that no save wrote stays in the list
+after that release, so the close of its tab loses no edit: an open of the file shows
+the edits again. It leaves the list when a save writes the edits, or when a reload
+from disk discards them. Each editor has its own list
 ([`get_session_open_file_list`](@ref)).
 
 `table` is the table of the files, which the page of the list shows: an
@@ -87,7 +90,8 @@ end
 
 The wrapper of `build_editor` that gives the editor the list of its open files as
 a part ([`get_session_open_file_list`](@ref)): the open of a file document adds
-it, and its release takes it out. It is on by default.
+it, and its release takes it out, unless it has edits that no save wrote. It is on by
+default.
 """
 function wrap_editor!(::Val{:open_files}, layer::Symbol, argument, parts::EditorParts)
     add_editor_part!(parts, _make_open_file_list())
@@ -111,9 +115,9 @@ end
 """
     find_open_file_document(path; editor = find_evaluation_editor()) -> FileDocument or nothing
 
-The file document at `path` that `editor` holds open, or `nothing` when no tab and
-no page shows that file. An open of a file asks it
-first, so a file that is open is not read a second time.
+The file document at `path` in the open files of `editor`, or `nothing` when they do not
+hold that file: no tab and no page shows it, and it has no edits that a save must write.
+An open of a file asks it first, so a file that is open is not read a second time.
 
 Use it to reach the document of a file that is open.
 
@@ -216,11 +220,15 @@ function add_open_file!(editor, file)
     nothing
 end
 
-# The list lets `file` go, once nothing holds it.
+# The list lets `file` go, once nothing holds it and it has no edits that wait for a
+# save. The release of the last holder calls this, and so do a save and a reload, which
+# end the wait.
 function remove_open_file!(editor, file)
-    editor isa Editor || return nothing
-    files = get_session_open_file_list(; editor).files
-    index = findfirst(listed -> listed === file, collect(files))
-    index === nothing || deleteat!(files, index)
+    list = find_editor_part(editor, OpenFileList)
+    list === nothing && return nothing
+    index = findfirst(listed -> listed === file, collect(list.files))
+    (index === nothing || is_document_held(editor, file) || has_unsaved_edits(file) === true) &&
+        return nothing
+    deleteat!(list.files, index)
     nothing
 end

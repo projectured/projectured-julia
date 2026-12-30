@@ -47,8 +47,9 @@ using ProjecturedPlatform.FileChangeModule: get_session_file_change_store,
     is_document_file_watched
 using ProjecturedPlatform.FileFormatModule: FileView, FileViewToWidget, OpenFileList,
     OpenFileListToWidget, ReloadFileOperation, SaveFileOperation, add_open_file!,
-    find_open_file_document, get_session_open_file_list, make_file_tab,
-    make_file_tab_content, make_file_view, open_file_document!, remove_open_file!
+    find_open_file_document, get_session_open_file_list, has_unsaved_edits, make_file_tab,
+    make_file_tab_content, make_file_view, open_file_document!, record_saved_state!,
+    remove_open_file!
 using ProjecturedPlatform.FileSystemModule: FileSystemDirectoryToWidget, FileSystemFile,
     Workspace, WorkspaceExplorer, WorkspaceFolder
 using ProjecturedPlatform.FrameStatisticsModule: get_session_frame_statistics
@@ -702,6 +703,44 @@ function test_explorer()
         @test tabs() == before + 1
     end
 
+    @testset "a file that a person edits on its page stays in the open files until a reload discards the edits" begin
+        root = mktempdir()
+        write(joinpath(root, "a.txt"), "alpha\n")
+        write(joinpath(root, "b.txt"), "beta\n")
+        workspace = Workspace([WorkspaceFolder("work", root)])
+        content = ExplorerSection("Explorer", Any[workspace])
+        editor, backend = _nav_editor(Explorer(content); tabs = true, settings = Settings())
+        list = get_session_open_file_list(; editor)
+        push!(content.entries, list)
+        for (label, shown) in ("Files" => "work", "work" => "a.txt")
+            _nav_press!(editor, backend, _explorer_open_chevron(backend, label))
+            @test _explorer_run_frames_until(editor, () -> _nav_has_text(backend, shown))
+        end
+        _nav_press!(editor, backend, _explorer_click(backend, "a.txt"))
+        @test _explorer_run_frames_until(editor, () -> _nav_has_text(backend, "alpha"))
+        file = find_open_file_document(joinpath(root, "a.txt"); editor)
+        _edit_watched_text!(file, "gamma")
+        # Another file takes the page. The file keeps its edits and its row.
+        _nav_press!(editor, backend, _explorer_click(backend, "b.txt"))
+        @test _explorer_run_frames_until(editor, () -> _nav_has_text(backend, "beta"))
+        @test !is_document_held(editor, file)
+        @test [get_document_title(listed) for listed in list.files] == ["a.txt", "b.txt"]
+        @test get_document_decoration(list).conditions[1].name === :unsaved
+        # An open of the file shows the edits in a tab. The close of the tab keeps them too.
+        evaluate_operation(editor, OpenFileOperation(joinpath(root, "a.txt")))
+        @test find_open_file_document(joinpath(root, "a.txt"); editor) === file && is_document_held(editor, file)
+        _nav_press!(editor, backend, KeyDown(:w, ModifierKeys(ctrl = true); time = 0.0))
+        @test !is_document_held(editor, file) && has_unsaved_edits(file) === true
+        # The menu of its row below Open files reads the file again, which discards the edits.
+        _nav_press!(editor, backend, _explorer_open_chevron(backend, "Open files"))
+        @test _explorer_run_frames_until(editor, () -> count(entry -> entry[1] == "a.txt", _nav_texts(backend)) == 2)
+        opened = _explorer_right_click(editor, backend, "a.txt")
+        menu = only(filter(layer -> layer[1] == "a.txt", opened.layers))[2]
+        _nav_choose!(editor, opened, _nav_find_item(menu, "Reload file from disk"))
+        @test has_unsaved_edits(file) === false && read(joinpath(root, "a.txt"), String) == "alpha\n"
+        @test [get_document_title(listed) for listed in list.files] == ["b.txt"]
+    end
+
     @testset "Back shows the new text of a file that changed while its page was not shown" begin
         root = mktempdir()
         write(joinpath(root, "a.json"), "{\"name\": \"abc\"}")
@@ -821,7 +860,11 @@ function test_explorer()
         @test last_steps(explorer.navigator.address, 2) == files_at(2)
         @test _nav_count(backend, "Open files") == 2 && !_nav_has_text(backend, "rows[")
         @test find_open_file_document(joinpath(root, "b.txt"); editor) === second
-        # A row goes when the editor lets its file go.
+        # A file with edits that no save wrote keeps its row when nothing shows it, and its
+        # row goes after the save.
+        remove_open_file!(editor, file)
+        @test [row.values[1] for row in roster.rows] == ["a.txt", "b.txt"]
+        record_saved_state!(buffer)
         remove_open_file!(editor, file)
         @test [row.values[1] for row in roster.rows] == ["b.txt"]
     end

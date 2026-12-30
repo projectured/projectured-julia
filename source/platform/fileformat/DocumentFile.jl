@@ -349,6 +349,7 @@ function evaluate_operation(editor, op::SaveFileOperation)
         state.file_stamp = compute_file_stamp(abspath(get_filename(file)))
         state.band = nothing
     end
+    remove_open_file!(editor, file)
     true
 end
 
@@ -648,6 +649,7 @@ function evaluate_operation(editor, op::ReloadFileOperation)
         (state.file_stamp = compute_file_stamp(abspath(get_filename(file))))
     state.loaded_count = max(state.loaded_count, state.read_count)
     state.band = nothing
+    remove_open_file!(editor, file)
     _repair_selection!(editor, file)
     nothing
 end
