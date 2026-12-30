@@ -3533,8 +3533,13 @@ Julia needs 161 s.
 - **The tooltip delay** takes nearly all of the time of 72 steps: 28 s in Giulia and 26 s in Julia. A move of the pointer starts it, and a click starts no wait.
 - **The page of the frame times** takes the rest: 27 to 33 s in Giulia and 13 to 14 s in Julia, for the 3 steps after its click. Only the chart package has a projection for this page. The
   platform alone writes each number of up to 1,000 frames as text.
-- **Proposal of the assistant, with no word of the user yet:** only the test sets the tooltip delay and the time of a double click to 0.1 s, with a new keyword of `run_window_workload`. The workload
-  that compiles code ahead keeps 0.5 s, because a check with 0.2 s lost 2 lines of compiled code on 2026-12-14. The coordinator asks the user when `run_code` is on `main` of Giulia.
+- **Only the test sets the tooltip delay and the time of a double click to 0.1 s.** The user approved it on 2026-12-30 ("F: yes to all", point F3). The keyword `settings_groups` of `run_application_workload` and
+  `run_window_workload` gives the settings. The workload that compiles code ahead keeps 0.5 s, because a check with 0.2 s lost 2 lines of compiled code on 2026-12-14.
+- **The checks at GitHub (2026-12-30, Julia 1.13.6):** on 8fbbd55cd, the platform suite has 242,055 passed, 0 failed and 44 known broken, and the static guards are green. `test_window_workload` needs 87.5 s there, and
+  32.5 s of it compile code.
+
+**A session with no agent stops without a warning (point F6).** `stop_external_agent!` asked a session with no connection to stop, and wrote "The agent did not stop." into the log. With only the new check (181ab202c),
+the platform suite is red at this one check and nowhere else. With the repair it is green. Two test files also import `is_form_record` now, which they used without an import.
 
 ### The branch `converter-kernel-sets`
 
