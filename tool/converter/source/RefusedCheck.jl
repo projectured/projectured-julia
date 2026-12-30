@@ -106,9 +106,6 @@ function throws_as_expected(owner::Module, expected, call::Expr, is_evaluated::B
     return value isa Type && (exception isa value || is_evaluated && !(exception isa LoadError) && LoadError("", 0, exception) isa value)
 end
 
-"How often the code names `name`."
-count_name(x, name::Symbol)::Int = x === name ? 1 : x isa Expr ? sum(part -> count_name(part, name), x.args; init = 0) : 0
-
 "The form without the assignments to the variables `names`."
 remove_assignments(x, names) = !(x isa Expr) || x.head === :quote ? x :
     Expr(x.head, Any[remove_assignments(part, names) for part in x.args if !(get_head(part) === :(=) && part.args[1] in names)]...)
