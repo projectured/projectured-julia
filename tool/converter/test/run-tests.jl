@@ -891,7 +891,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[]); own = program.definitions[wrong]
             kept, _ = judge_definitions!(answer, program, sent, sent, TrialProgram(command, "main"); keeps_refused = false, stops = true)
             @test kept == sort(sent) && program.definitions[caller].text == old_text && answer.stopping_methods == Dict(wrong => GiuliaVerdict(:refused, "`*` needs two numbers"))
-            @test endswith(program.definitions[wrong].text, "::Int\n    error(\"the program has no text for SampleProgram.get_number(values::Vector{Any})\")\nend")
+            @test endswith(program.definitions[wrong].text, "::Int\n    stop_at_missing_form(\"the program has no text for SampleProgram.get_number(values::Vector{Any})\")\nend")
             # After the last question, the refused method gets its own body one more time. A method that the converter itself refuses keeps the other body.
             table = only(find_indices(:count_even, program)); answer.stopping_methods[table] = GiuliaVerdict(:refused, "no text")
             refused = ConvertedDefinition(program.definitions[table].definition, nothing, 1:1, "", Dict(Reason(:code_as_value, "") => 1), Set{Need}(), Set{Symbol}())
@@ -922,14 +922,14 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         program = convert_program(SAMPLE_RULES, LIBRARY); answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
         refused = findall(converted -> !is_accepted(converted), program.definitions)
         stop_unconverted_methods!(answer, program)
-        @test !isempty(answer.stopping_methods) && issubset(keys(answer.stopping_methods), refused) && all(index -> is_accepted(program.definitions[index]) && occursin(r"    error\(\"(the program has no text for |no method of )", program.definitions[index].text), keys(answer.stopping_methods))
+        @test !isempty(answer.stopping_methods) && issubset(keys(answer.stopping_methods), refused) && all(index -> is_accepted(program.definitions[index]) && occursin(r"    stop_at_missing_form\(\"(the program has no text for |no method of )", program.definitions[index].text), keys(answer.stopping_methods))
         @test all(index -> program.definitions[index].definition.kind !== :method || !isempty(program.definitions[index].reasons), setdiff(refused, keys(answer.stopping_methods)))
         # A function without a method has one that stops, so a caller has a method to call.
-        @test only(converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === :measure_from_outside) == "function measure_from_outside(value::Never, values...)::Any\n    error(\"no method of measure_from_outside is in the program\")\nend"
+        @test only(converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === :measure_from_outside) == "function measure_from_outside(value::Never, values...)::Any\n    stop_at_missing_form(\"no method of measure_from_outside is in the program\")\nend"
         # Such a body of a method that gives a type has the result type `Any`, because Giulia has no call of a value with the type `Type`.
         # When Giulia refuses the text of the stop too, a wrong default value gets another form, and then each default value stops. The first verdict stays.
         size_method = only(find_indices(:get_mark_size, program)); own_text = program.definitions[size_method]; first_verdict = GiuliaVerdict(:refused, "a wrong body")
-        @test stop_method!(answer, program, size_method, first_verdict) && startswith(program.definitions[size_method].text, "function get_mark_size(name; size = length(name), temporary_1...)::Any\n    error(\"the program has no text for ")
+        @test stop_method!(answer, program, size_method, first_verdict) && startswith(program.definitions[size_method].text, "function get_mark_size(name; size = length(name), temporary_1...)::Any\n    stop_at_missing_form(\"the program has no text for ")
         @test !write_other_form!(program, size_method, "the keyword size needs Int, length(name) gives Any") && occursin("size = length(name)", program.definitions[size_method].text)
         @test stop_method!(answer, program, size_method, GiuliaVerdict(:refused, "a wrong default value")) && startswith(program.definitions[size_method].text, "function get_mark_size(name; size = stop_call(\"the program has no text for ")
         @test answer.stopping_methods[size_method] === first_verdict && !stop_method!(answer, program, size_method, GiuliaVerdict(:refused, "a wrong name"))
@@ -1045,6 +1045,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
     @testset "the support functions give the results of Julia" begin
         support = Module(:Support)
         Core.eval(support, :(get_type_without_braces(type) = type <: Vector ? Vector : Base.typename(type).wrapper))      # Giulia has this question, and Julia does not
+        Core.eval(support, :(stop_at_missing_form(text) = error(text)))       # in Giulia, no `catch` of a test takes this stop
         Core.eval(support, :(const LIBM = "libm.so.6"))
         Core.eval(support, :(using Base: ValueIterator, OneTo, Process, ProcessChain))
         Core.eval(support, :(using Base.CoreLogging: AbstractLogger, LogLevel, Debug, Info, Warn, Error, with_logger))

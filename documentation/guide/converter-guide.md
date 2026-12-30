@@ -798,9 +798,12 @@ and gets a body that only stops with the name of the method:
 
 ```
 function save_document!(editor::Editor)
-    error("the list of the methods that run does not have ProjecturedKernel.EditorModule.save_document!(editor::Editor)")
+    stop_at_missing_form("the list of the methods that run does not have ProjecturedKernel.EditorModule.save_document!(editor::Editor)")
 end
 ```
+
+`stop_at_missing_form` is a function of Giulia for converted programs. It ends a test, and no `catch` of the test takes the stop. So a test can not pass because its code
+expected some error. In an executable, it throws a `MissingFormError`, and the program writes the text to its error output.
 
 A list from the runs of the tests has holes: a person can press a key that no test has, and a window on a real screen calls functions that
 the driver `dummy` never calls. So a part can also name `whole_modules`. All methods that are written in these modules stay, and so does each

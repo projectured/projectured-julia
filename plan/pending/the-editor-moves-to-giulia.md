@@ -3796,6 +3796,9 @@ These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
 - [ ] Julia code with more than one statement, with comments and with docstrings goes through `parse_written_code`.
 - [ ] `2x`, a short definition, a chain of comparisons and a symbol with other characters stay as they are in Julia.
 
+- [ ] A method that the converter can not write stops with `stop_at_missing_form(text)` and not with `error(text)`. This change is a commit of its own directly after the move of the fixed commit. The set
+  `test_reference_rules_the_object_is_closed` then ends, because it passes now for a wrong reason: its code expects an error.
+
 These gaps close with `wrong-answers`:
 
 - [ ] The pair of a name and a closure keeps its text without `Pair{String,Function}` (fault 299). It is in `ValueText.jl`.

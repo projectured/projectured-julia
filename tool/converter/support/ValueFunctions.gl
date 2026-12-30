@@ -9,7 +9,7 @@ end
 
 # A default value that only stops.
 function stop_call(text::String)::Any
-    error(text)
+    stop_at_missing_form(text)
 end
 
 # Whether a type is no union. In Julia, `Base.unwrap_unionall` gives a `DataType` for such a type.

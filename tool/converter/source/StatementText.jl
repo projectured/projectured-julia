@@ -192,6 +192,7 @@ function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
         find_global(c, x.args[1]).value in (throw, error, rethrow) || write_line!(c, "error(\"a call that never gives a value gave one\")")
         return nothing
     end
+    x.head === :support && x.args[1] == MISSING_FORM_STOP && return write_line!(c, write_value!(c, x))
     if goal === nothing && x.head === :call && length(x.args) == 3 && is_push(c, x)
         check_changed_place!(c, x.args[2])
         return write_line!(c, string("push!(", write_arguments!(c, name_item_types(c, x.args[2:end])), ")"))

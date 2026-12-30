@@ -16,12 +16,15 @@ const STOPPING_DEFAULTS = :stopping_defaults
 "Why a method only stops: the converter or Giulia refused it, the list of a part does not have it, or no code of the part makes a value for it. The error starts with this text."
 const STOP_CAUSES = (refused = "the program has no text for ", idle = "the list of the methods that run does not have ", unmade = "no code of the part makes a value for ")
 
+"The function of Giulia that stops at a form that is not there. It ends a test, and no `catch` of the test takes the stop. An executable throws a `MissingFormError`."
+const MISSING_FORM_STOP = "stop_at_missing_form"
+
 "The cause in the text of a method that only stops."
 find_stop_cause(converted::ConvertedDefinition) = something(findfirst(cause -> occursin(cause, converted.text), STOP_CAUSES), :refused)
 
 """
 The definition `index` with a body that only stops, or `nothing` when it is no method, a test, a function that starts the
-program, or a method whose head Giulia does not take. The error has the text of `cause` and then the name of the method.
+program, or a method whose head Giulia does not take. The text of the stop is that of `cause` and then the name of the method.
 A method that stops already needs one more form in `forms`.
 """
 function write_stopping_method(program::ConvertedProgram, index::Int, cause::Symbol = :refused; forms = ())
@@ -29,7 +32,7 @@ function write_stopping_method(program::ConvertedProgram, index::Int, cause::Sym
     definition.kind === :method && old.thing !== nothing && !haskey(names.tests, old.thing) && !(old.thing in names.starts) || return nothing
     STOPPING_BODY in old.forms && issubset(forms, old.forms) && return nothing
     text = string(STOP_CAUSES[cause], get_definition_name(names, definition, old.thing))
-    body = Expr(:block, Expr(:call, GlobalRef(Base, :error), text))
+    body = Expr(:block, Expr(:support, MISSING_FORM_STOP, text))
     signature = STOPPING_DEFAULTS in forms ? stop_defaults(definition.form.args[1], text) : definition.form.args[1]
     form = Expr(definition.form.head, signature, body)
     new = convert_definition(names, Definition(definition.kind, definition.owner, definition.file, definition.line, definition.written, form, definition.macro_name), Set([:result_type, STOPPING_BODY, forms...]))
@@ -172,7 +175,7 @@ function stop_empty_functions!(answer::GiuliaAnswer, program::ConvertedProgram)
         is_lost_value = definition.kind === :method && thing in values && is_own_thing(names, thing) && !haskey(names.tests, thing) && !(thing in names.starts)
         definition.kind === :function_name || is_lost_value || continue
         name = get_name(names, thing)
-        text = string("function ", name, "(value::Never, values...)::Any\n    error(\"no method of ", name, " is in the program\")\nend")
+        text = string("function ", name, "(value::Never, values...)::Any\n    ", MISSING_FORM_STOP, "(\"no method of ", name, " is in the program\")\nend")
         answer.own_definitions[index] = converted
         is_lost_value && (answer.stopping_methods[index] = make_refused_verdict(converted); push!(with_methods, thing))
         program.definitions[index] = ConvertedDefinition(definition, thing, 0:typemax(Int), text, Dict{Reason, Int}(), is_lost_value ? Set{Need}() : converted.needs, union(converted.forms, (STOPPING_BODY,)))
