@@ -146,9 +146,11 @@ the server gives its marks, the names in the colours of their kinds.
 
 `server_text` is the `LanguageServerText` of the text of the file, whose
 `server` holds `nothing` until a tab acquires the file, and then the
-`LanguageServerConnection` of that editor for the command of the file. Its marks
-are the marks of the text (`compute_language_server_marks`). A content that holds
-no marked text has no `server_text`.
+`LanguageServerConnection` of that editor for the command of the file. From then
+on, its marks are the marks of the text (`compute_language_server_marks`). A file
+that no tab acquired leaves the marks of its text as they are, so a second file
+of the same text, such as the one that a save writes, takes no colour from it. A
+content that holds no marked text has no `server_text`.
 
 # Example
 
@@ -165,7 +167,6 @@ function SourceFile(filename::AbstractString, content::Document)
     marked = _find_marked_text(content)
     marked === nothing && return SourceFile(Cell(String(filename)), Cell(content), Cell(nothing))
     server_text = make_language_server_text(filename, () -> marked.text)
-    set_cell_computation!(getfield(marked, :marks), () -> compute_language_server_marks(server_text))
     SourceFile(Cell(String(filename)), Cell(content), Cell(server_text))
 end
 
@@ -198,7 +199,8 @@ _compute_source_file_marks(answer, text::AbstractString) =
 The format of a source file of a language that a language server serves, by
 each extension of `SOURCE_FILE_LANGUAGES`, such as `.c` or `.hpp`: its string is
 the text of the file, which a `MarkedText` holds, and its file is a
-`SourceFile`. The format has no domain, so nothing in the text is a reference.
+`SourceFile`. The format has no domain, so nothing in the text is a reference, and
+the marked text is the one document that a file of the format writes.
 """
 struct SourceFileFormat <: FileFormat end
 
@@ -207,6 +209,7 @@ const _SOURCE_FILE_EXTENSIONS = Tuple(sort!(collect(keys(SOURCE_FILE_LANGUAGES))
 
 get_file_format_extensions(::SourceFileFormat) = _SOURCE_FILE_EXTENSIONS
 get_file_format_domain(::SourceFileFormat) = Union{}
+is_file_domain_node(::SourceFileFormat, node) = node isa MarkedText
 parse_document_string(::SourceFileFormat, string::AbstractString) =
     MarkedText(text = String(string))
 # The text that the content holds, also when a history holds the marked text.
@@ -215,13 +218,17 @@ get_file_type(::SourceFileFormat) = SourceFile
 get_file_format(::SourceFile) = SourceFileFormat()
 
 # The open of a tab acquires the file: it watches the file on disk, as every file
-# does, and takes the server of the editor for the command of the file. It starts
-# no process; the first work of the background cell does.
+# does, and takes the server of the editor for the command of the file, whose
+# answers give the marks of the text. It starts no process; the first work of the
+# background cell does.
 function acquire_document!(editor, file::SourceFile)
     invoke(acquire_document!, Tuple{Any, FileDocument}, editor, file)
     language = find_source_file_language(file.filename)
-    language === nothing || file.server_text === nothing ||
-        (file.server_text.server = get_language_server!(editor, language.command))
+    server_text = file.server_text
+    (language === nothing || server_text === nothing) && return nothing
+    server_text.server = get_language_server!(editor, language.command)
+    marked = _find_marked_text(file.content)
+    set_cell_computation!(getfield(marked, :marks), () -> compute_language_server_marks(server_text))
     nothing
 end
 
