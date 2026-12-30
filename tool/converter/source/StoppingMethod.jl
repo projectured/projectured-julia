@@ -24,15 +24,14 @@ find_stop_cause(converted::ConvertedDefinition) = something(findfirst(cause -> o
 
 """
 The definition `index` with a body that only stops, or `nothing` when it is no method, a test, a function that starts the
-program, or a method whose head Giulia does not take. The error has the text of `cause` and then the name of the method, with
-the names of the methods that the program leaves out because of it.
+program, or a method whose head Giulia does not take. The error has the text of `cause` and then the name of the method.
 A method that stops already needs one more form in `forms`.
 """
 function write_stopping_method(program::ConvertedProgram, index::Int, cause::Symbol = :refused; forms = ())
     names = program.names; old = program.definitions[index]; definition = old.definition
     definition.kind === :method && old.thing !== nothing && !haskey(names.tests, old.thing) && !(old.thing in names.starts) || return nothing
     STOPPING_BODY in old.forms && issubset(forms, old.forms) && return nothing
-    text = string(STOP_CAUSES[cause], join([get_definition_name(names, definition, old.thing); get(names.left_out, definition, String[])], ", or "))
+    text = string(STOP_CAUSES[cause], get_definition_name(names, definition, old.thing))
     body = Expr(:block, Expr(:support, MISSING_FORM_STOP, text))
     signature = STOPPING_DEFAULTS in forms ? stop_defaults(definition.form.args[1], text) : definition.form.args[1]
     form = Expr(definition.form.head, signature, body)
@@ -138,10 +137,10 @@ make_refused_verdict(converted::ConvertedDefinition) = GiuliaVerdict(:refused, j
 Give each method that a person wrote and that is not in the list `run_methods` a body that only stops. A method that is
 written in one of the modules `whole_modules` keeps its own body, and so does a method that another module adds to one of
 their functions. The error of a stopping body says that the list does not have the method, so a run that calls it shows
-what the list lacks. Some of these methods with a tuple in their signature leave the program (`leave_out_tuple_methods!`).
+what the list lacks.
 """
 function stop_idle_methods!(program::ConvertedProgram, run_methods::Vector{String}, whole_modules::Vector{Module})
-    in_list = Set(run_methods); idle = Dict{Int, ConvertedDefinition}()
+    in_list = Set(run_methods)
     for (index, name) in collect_definition_names(program)
         name in in_list && continue
         converted = program.definitions[index]
@@ -149,65 +148,9 @@ function stop_idle_methods!(program::ConvertedProgram, run_methods::Vector{Strin
         converted.thing === nothing || !is_inside_module(first(converted.thing), whole_modules) || continue
         is_foreign_module(program.names.rules, program.definitions[index].definition.owner) && continue
         stopping = write_stopping_method(program, index, :idle)
-        stopping === nothing || (program.definitions[index] = stopping; idle[index] = converted)
+        stopping === nothing || (program.definitions[index] = stopping)
     end
-    return leave_out_tuple_methods!(program, idle)
-end
-
-"""
-Take each method out of the program that has a tuple with written part types in its signature, such as `Tuple{Nothing, Any}`, when
-another method stops for all its calls. Only the methods of `idle` take part. They stop because the list does not have them, and `idle` has
-each of them with its own body. Giulia selects no method by the types in a tuple that only the run knows, so one such method stops each open
-call of its function, also in the library. The error of the other method has both names, and the report has the count.
-"""
-function leave_out_tuple_methods!(program::ConvertedProgram, idle::Dict{Int, ConvertedDefinition})
-    empty!(program.names.left_out)
-    by_thing = Dict{Thing, Vector{Int}}()
-    foreach(index -> push!(get!(Vector{Int}, by_thing, idle[index].thing), index), sort!(collect(keys(idle))))
-    left_out = Int[]; changed = Set{Int}()
-    for indices in filter!(indices -> length(indices) > 1, collect(values(by_thing)))
-        types = Dict(index => compute_call_type(idle[index].definition) for index in indices)
-        filter!(index -> types[index] !== nothing, indices)
-        others = filter(index -> !has_tuple_parts(types[index]), indices)
-        waiting = filter(index -> has_tuple_parts(types[index]) && has_one_method(idle[index].definition), indices)
-        gone = Any[]
-        while true
-            find_other(index) = findfirst(other -> takes_all_calls(types[other], types[index], gone), others)
-            place = findfirst(index -> find_other(index) !== nothing, waiting)
-            place === nothing && break
-            index = popat!(waiting, place); other = others[find_other(index)]
-            push!(get!(Vector{String}, program.names.left_out, idle[other].definition), get_definition_name(program.names, idle[index].definition, idle[index].thing))
-            push!(left_out, index); push!(changed, other); push!(gone, types[index])
-        end
-    end
-    for index in changed
-        program.definitions[index] = idle[index]
-        program.definitions[index] = write_stopping_method(program, index, :idle)
-    end
-    deleteat!(program.definitions, sort!(left_out))
     return nothing
-end
-
-"Whether an argument of a call with the types `type` has a tuple type with written part types, also as one type of a union."
-function has_tuple_parts(type)
-    has_parts(x) = x isa TypeVar ? has_parts(x.ub) : x isa Core.TypeofVararg ? isdefined(x, :T) && has_parts(x.T) : x isa UnionAll ? has_parts(Base.unwrap_unionall(x)) :
-        x isa Union ? any(has_parts, Base.uniontypes(x)) : x isa DataType && x.name === Tuple.name && x !== Tuple
-    return any(has_parts, Base.unwrap_unionall(type).parameters[2:end])
-end
-
-"Whether a definition makes only one method: it has no default value and no keyword."
-has_one_method(definition::Definition) = !any(argument -> get_head(argument) in (:kw, :parameters), get_signature_call(definition.form.args[1]).args)
-
-"""
-Whether each call that Julia gives to the method for the types `type` goes to the method for the types `other` when the first one is not
-there. No other method is between them, and the methods for the types `gone` left the program before.
-"""
-function takes_all_calls(other, type, gone::Vector{Any} = Any[])
-    type <: other || return false
-    all_methods = Base._methods_by_ftype(Tuple{Base.unwrap_unionall(type).parameters[1], Vararg{Any}}, -1, Base.get_world_counter())
-    is_between(signature) = typeintersect(signature, type) !== Union{} && !(signature in [type, other, gone...]) &&
-        !Base.morespecific(signature, type) && !Base.morespecific(other, signature)
-    return !any(match -> is_between(match.method.sig), all_methods)
 end
 
 "Whether `owner` is one of `modules`, or a module inside of one."

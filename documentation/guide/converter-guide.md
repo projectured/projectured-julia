@@ -859,13 +859,6 @@ end
 `stop_at_missing_form` is a function of Giulia for converted programs. It ends a test, and no `catch` of the test takes the stop. So a test can not pass because its code
 expected some error. In an executable, it throws a `MissingFormError`, and the program writes the text to its error output.
 
-Giulia selects no method by the types in a tuple when only the run knows them. So one method such as
-`iterate(skipper::Skipper, state::Tuple{Nothing, Any})` stops each open call of `iterate`, also in the library. When the list does not have
-this method, and another method that only stops takes all its calls, such as `iterate(skipper::Skipper, state::Tuple)`, the program leaves the
-first one out. No call gives another result, because both methods only stop. The error of the other method has both names, and the report of
-the program has the count and the names of the methods that are left out. A method stays when a run calls it, and also when a third method
-is between the two, because its calls would run that one.
-
 A list from the runs of the tests has holes: a person can press a key that no test has, and a window on a real screen calls functions that
 the driver `dummy` never calls. So a part can also name `whole_modules`. All methods that are written in these modules stay, and so does each
 method that another module adds to one of their functions, such as what an operation of the platform does. For the JSON window, these are the modules
