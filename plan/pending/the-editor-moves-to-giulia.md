@@ -3610,8 +3610,11 @@ It starts from `converter-value-gaps`. A program that contains the editor needs 
   type that only the run knows. A variable that gets only functions keeps its call. Each other variable that is no `::Type` gets a test in the run, `if (make isa Type)`, with both forms.
 - [x] **A function that `Base` has and does not export** goes to the function of the library with the same name, such as `Base.process_signaled`. Before, only a table of the converter had such names.
 
-**Facts.** The library of Giulia 687ad5962 has 17 functions whose names `Base` has and does not export. A comparison of the text of each one with `Base` shows that it does the same. So the rule needs no list, and seven
-rows of the table `INNER_FUNCTIONS` go away.
+- [x] **`Symbol(name)` takes each value but a list of bytes.** Giulia takes only a `String` there. After its message, the converter writes `Symbol(string(name))`, as `Base` does.
+
+**Facts.** The library of Giulia 687ad5962 has 11 functions whose names `Base` has and does not export, and the support files have 7. A comparison of the text of each one with `Base` shows that it does the same. So the rule needs
+no list, and seven rows of the table `INNER_FUNCTIONS` go away. Two more support functions had such a name and did another thing, `unsafe_convert` and `load_from_array`. Giulia refused `wake_backend!` because of the first one. They
+have the names `convert_to_address` and `load_from_bytes` now, and a test has the list of the support functions with an inner name of `Base`.
 
 **The checks (2026-12-30).** The converter tests in Julia: 4,988 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 618 checks are equal in both languages. A small
 text with a process that a signal stopped gives the answers of Julia.

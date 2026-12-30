@@ -1814,6 +1814,8 @@ split_key_words(text::AbstractString) = String[name for name in split(text, "+")
 take_first_text!(bytes::Vector{UInt8}, count::Int) = (text = String(bytes[1:count]); deleteat!(bytes, 1:count); text)
 take_all_text!(bytes::Vector{UInt8}) = (text = String(bytes); (text, length(bytes)))
 make_small_symbol(letter::Char) = Symbol(lowercase(letter))
+"The symbols of three values, where one is a symbol already and one is a text."
+join_symbols(name::Symbol, size::Int, title::String) = (Symbol(name), Symbol(size), Symbol(title))
 hash_open(parts, start::UInt) = foldl((made, part) -> hash(part, made), parts; init = start)
 struct PartBag
     parts::Vector{Any}
