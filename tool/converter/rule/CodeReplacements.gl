@@ -32,10 +32,13 @@ function _make_parsed_expression(part)::Any
     return code
 end
 
-# adds ProjecturedJulia.JuliaModule._convert_head(::Val{:error}, x::Expr)
+# replaces ProjecturedJulia.JuliaModule._convert_head(::Val{H}, x::Expr) hash 9e94c92bd677be6f
 # A statement that is not in the language of Giulia, such as `using Dates`, stays as its text. The document is the one for code that nobody read yet.
-function _convert_head(::Val{:error}, x::Expr)::Any
-    return JuliaInsertion(x.args[1]::String)
+function _convert_head(::Val, x::Expr)::Any
+    if x.head === :error
+        return JuliaInsertion(x.args[1]::String)
+    end
+    error(string("unsupported Julia construct: ", repr(x.head)))
 end
 
 # adds ProjecturedJulia.JuliaModule._ends_with_semicolon(source::String, parts::Vector{Any})

@@ -20,8 +20,8 @@ Core.eval(ProjecturedPlatform.StyleModule, :(collect_tool_theme_types(type::Type
 # A function of the replacements that Julia does not have. It says whether a key of JSON needs no quotes in a path.
 Core.eval(ProjecturedJSON.JsonModule, Expr(:function, :is_plain_key))
 
-# A function of `CodeReplacements.gl` that Julia does not have. It makes the `Expr` of Julia from the code that the parser of Giulia gives.
-Core.eval(ProjecturedJulia.JuliaModule, Expr(:function, :_make_parsed_expression))
+# The functions of `CodeReplacements.gl` that Julia does not have. They make the `Expr` of Julia from the code that the parser of Giulia gives.
+foreach(name -> Core.eval(ProjecturedJulia.JuliaModule, Expr(:function, name)), (:_make_parsed_expression, :_ends_with_semicolon))
 
 let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), Symbol("test_", lowercase(domain))) for domain in FORMAT_DOMAINS]
     # The guards of the layers read the source files as Julia code.
