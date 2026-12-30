@@ -780,11 +780,12 @@ end
 # The agent stopped, and the session object holds no open session; the next turn
 # starts the agent again and resumes the kept session. The MCP server stays,
 # because its port and its secret still serve the next session. The queue of the
-# session leaves the feed of the window at its next drain.
+# session leaves the feed of the window at its next drain. The session of a warm-up
+# has no connection, so it has no agent to stop.
 function _close_external_agent_session!(session::ExternalAgentSession)
     session.session_id = ""
     session.events = nothing
-    try
+    session.connection === nothing || try
         Base.invokelatest(stop_agent_connection!, session.connection)
     catch exception
         @warn "The agent did not stop." exception
