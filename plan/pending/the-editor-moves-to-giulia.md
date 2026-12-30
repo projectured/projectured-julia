@@ -3636,6 +3636,10 @@ parameter of a type (45 and 30), and `Face` of StyledStrings (38 and 35).
 **The packages that belong to Julia.** StyledStrings, Markdown, Printf and Future need no new rule: a program names them in its `packages`, and their folder must be a source of the program. Then 53 more methods of the
 packages for tables have a text, and 292 of the 419 methods of these four packages. Of the other 127, 30 need the type `AnnotatedString`, which is in the file `strings/annotated.jl` of `Base`.
 
+**The texts of the whole editor, against `main` 39492e09b (2026-12-30).** 38,235 of 38,700 definitions have a text, and 38,230 with `converter-value-gaps`. Beside the 4 differences of that branch, only methods of
+functions of Julia or of a package changed: `unsafe_write`, `display`, `serialize`, `deserialize`, `receive_notification` and `answer_request` are functions of the program now. So `save_document` and `load_document` have a text
+too. They can not work yet, because Giulia has no `serialize` for a document. `save_document` writes a file beside the old one first, so a stop there leaves the old file as it is.
+
 - [ ] A decision of the user: can a file of `Base`, such as `strings/annotated.jl`, be code of the program? The rules would name the file, and its types and functions that Giulia does not have would belong to
   the program, as the functions of this branch do. The other way is a type `AnnotatedString` in the library of Giulia.
 
