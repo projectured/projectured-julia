@@ -3786,6 +3786,15 @@ It starts from `converter-package-forms`. The user approved the change on 2026-1
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as
 Julia without it.
 
+The branch `converter-next-giulia` moves the fixed commit to f51725dbb. These parts of the converter changed for it:
+
+- The library counts the processors with `count_processors`, and it has the package `FileWatching`. So the support function for the count goes, and the monitor of a folder is the one of the library.
+- The checks that need a function that Giulia lacks name another one, because the library has `mapfoldl` and `get_family` now.
+- `parse_type` takes `Symbol("if")` for a name that is a word of the language.
+- The library has `intersect` for lists, tuples and sets. A call with a list fitted this method and the one of the converter, and the test `test_forms_names` stopped. The converter keeps only the
+  method for other values, such as a text or a rule.
+- A search over all support functions found no other pair of methods of this kind.
+
 These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
 
 - [ ] The default constructor beside `Group(parts...)` goes (fault 297). It is in `DefinitionText.jl`.
