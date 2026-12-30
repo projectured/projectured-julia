@@ -202,6 +202,9 @@ function write_stored_program(io::IO, program::ConvertedProgram, answer::GiuliaA
     println(io, "- Types that Giulia does not accept yet, with an abstract type in their place: ", length(answer.stand_ins),
         ". So Giulia can check the methods that name them. No value has such a type.")
     isempty(answer.stopping_methods) || println(io, "- Refused methods that have a body here that only stops, so that the tests can run: ", length(answer.stopping_methods), ".")
+    unused = sort!(reduce(vcat, values(program.names.left_out); init = String[]))
+    isempty(unused) || println(io, "- Methods that the program does not have, because no run calls them and another method stops for their calls: ", length(unused),
+        ". Each of them has a tuple type in its signature that stops the open calls of its function: ", join((string("`", name, "`") for name in unused), ", "), ".")
     println(io, "- Accepted definitions that stay out: ", length(left_out),
         ". A later definition has the same name and types, a method has the name of a type that Giulia does not accept, or the code asks a value for a type that is not there.\n")
     return nothing

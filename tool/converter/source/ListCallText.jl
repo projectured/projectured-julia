@@ -91,6 +91,10 @@ function write_list_call!(c::Conversion, value, arguments)
     # Giulia selects the method of `vcat` for a list of lists when the program runs, and it has none for open types.
     value === vcat && any(argument -> get_head(argument) === :..., arguments) && has_support(c, "join_all_lists") &&
         return write_value!(c, Expr(:support, "join_all_lists", Expr(:ref, :Any, arguments...)))
+    # `push!` is a function of the language, and it takes no list whose count only the run knows.
+    value === push! && get_head(arguments[1]) !== :... && any(argument -> get_head(argument) === :..., arguments) &&
+        !any(argument -> get_head(argument) in (:parameters, :kw), arguments) && has_support(c, "push_values!") &&
+        return write_value!(c, Expr(:support, "push_values!", arguments[1], Expr(:ref, :Any, arguments[2:end]...)))
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
     value === length && length(arguments) == 3 && has_support(c, "count_characters") && return write_value!(c, Expr(:support, "count_characters", arguments...))
     value === eachindex && length(arguments) == 1 && can_be_tuple(c, arguments[1]) && return write_value!(c, Expr(:support, "list_tuple_places", arguments[1]))

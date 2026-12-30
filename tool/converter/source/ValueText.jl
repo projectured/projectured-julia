@@ -1042,6 +1042,8 @@ function write_call!(c::Conversion, x::Expr)::String
     runtime_answer === nothing || return runtime_answer
     package_answer = find_package_answer(c, callee, arguments)
     package_answer === nothing || return package_answer
+    version_text = find_version_text(c, callee, arguments)
+    version_text === nothing || return write_value!(c, version_text)
     foreign_call = read_foreign_call(c, callee, arguments)
     foreign_call === nothing || return write_foreign_call!(c, foreign_call)
     callee isa UnexpandedMacro && return add_form!(c, :unexpanded_macro, "@macro_call()", detail = callee.name)
@@ -1129,7 +1131,7 @@ function write_call!(c::Conversion, x::Expr)::String
     listed = compute_named_list(c, meaning, x)
     listed === nothing || return write_value!(c, listed)
     # No form for a function of Julia fits here, because the call must reach the methods of the program.
-    thing in c.names.own_functions && return write_own_call!(c, meaning, arguments)
+    thing in c.names.own_functions && return write_own_call!(c, meaning, arguments, x)
     if meaning.value === Base.invokelatest
         values = filter(!is_options, arguments)
         return write_value!(c, Expr(:call, values[1], filter(is_options, arguments)..., values[2:end]...))
@@ -1201,12 +1203,13 @@ function write_call!(c::Conversion, x::Expr)::String
     if kind !== :function
         return write_value_call!(c, callee, arguments)
     end
-    return is_own_thing(c.names, thing) ? write_own_call!(c, meaning, arguments) : write_library_call!(c, meaning, arguments)
+    return is_own_thing(c.names, thing) ? write_own_call!(c, meaning, arguments, x) : write_library_call!(c, meaning, arguments)
 end
 
 "The call of a function of the program."
-function write_own_call!(c::Conversion, meaning::Meaning, arguments)
+function write_own_call!(c::Conversion, meaning::Meaning, arguments, x)
     add_need!(c, meaning.thing, count_values(arguments))
+    any(argument -> is_type_name(c, argument), arguments) && add_given_structs!(c, x)
     return string(get_name(c.names, meaning.thing), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
 end
 
@@ -1468,8 +1471,9 @@ function write_value_call!(c::Conversion, callee, arguments)
     gives_type(x) = get_head(x) === :call && (meaning = find_global(c, x.args[1])) !== nothing && is_own_thing(c.names, meaning.thing) &&
         any(form -> startswith(string(form), string(make_type_call_form(get_name(c.names, meaning.thing)), "(")), c.forms)
     question = find_type_question(c, callee)
-    is_type_call = gives_type(callee) || question !== nothing && make_type_call_form(question) in c.forms || callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
+    is_type_call = gives_type(callee) || find_given_structs(c, callee) !== nothing || question !== nothing && make_type_call_form(question) in c.forms || callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
     if is_type_call && constructor !== nothing && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
+        add_given_structs!(c, callee)
         return write_value!(c, make_list_constructor_call(constructor, callee, arguments))
     end
     named = find_named_type_call(c, callee, arguments)

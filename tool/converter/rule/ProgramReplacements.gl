@@ -1,0 +1,41 @@
+# The replacements that only a program for a person has. The programs with the tests have the text of Julia for these definitions.
+
+# replaces ProjecturedPlatform.SerializationModule.get_file_format_extensions(::JuliaFileFormat) hash b8b5a31f535cebb3
+# The parser of Giulia reads one expression, and a file of Julia code has many definitions and comments. So the program opens a file of Julia code as a text.
+function get_file_format_extensions(::JuliaFileFormat)
+    return ()
+end
+
+# replaces ProjecturedKernel.EditorModule.find_code_unit_thread_notice(backend, loop_thread::Integer = Threads.threadid()) hash f41d46ec36e036cc
+# The notice says how a person starts Julia, and this program is no Julia. It has no server, so no tool call waits for a thread.
+function find_code_unit_thread_notice(backend, loop_thread::Integer = 1)::Union{String,Nothing}
+    return nothing
+end
+
+# replaces ProjecturedPlatform.AssistantModule.DEFAULT_AGENT_INSTRUCTIONS hash bea6725f09bcb087
+# The text of Julia names the tools of the editor, which the server of the program offers. This program has no server yet, so the agent must not look for them.
+const DEFAULT_AGENT_INSTRUCTIONS = string("You run inside an editor for documents that the person uses now, as the agent of its assistant pane.\n\n",
+    "You have no tools for this editor: you can not see or change its windows, tabs and open documents. When the person asks you to show, open, change or ",
+    "arrange something in the editor, say that you can not do it. Do not search for a server or a command that controls the editor. ",
+    "For work on files and for commands, use your own tools.\n\n", ASSISTANT_ANSWER_INSTRUCTIONS)
+
+# replaces ProjecturedPlatform.ApplicationModule.make_assistant_system(text::AbstractString, api; backend::Symbol = :anthropic, settings = AssistantIndexSettings()) hash b226598b083e44ac
+# This text says how to write code for the tools of the editor, and it lists the names that the code can use. The agent of this program has no such tool.
+function make_assistant_system(text::AbstractString, api; backend::Symbol = :anthropic, settings = nothing)::String
+    return ""
+end
+
+# replaces ProjecturedPlatform.ApplicationModule.get_application_greeting_text(backend::Symbol) hash e00b723a69bc201f
+# The text of Julia promises work with the tools of the editor, and it names packages and the backends of a model. The agent of this program works on the files with its own tools.
+function get_application_greeting_text(backend::Symbol)::String
+    paragraphs = String["This window shows what the editor holds. The **Explorer** lists the working directory, the open files, the tasks, the assistants and the tools of the editor, and a press on a row shows its page beside the tree. Each other tab holds one open file.",
+        "`Ctrl+click` a row of the Explorer to open its page in a new tab. The **Files** button of the toolbar lists the working directory, where `Enter` on a file opens it in a new tab. `Ctrl+P` finds a file of the Explorer by its name, and `Ctrl+O` opens a file with the Open dialog. `Ctrl+S` saves the tab that has the focus, and `F5` reads it again from disk. `F1` lists the keys that work where the focus is, and `Ctrl+Shift+P` runs a command by its name.",
+        "`Alt+double click` anything in a tab to select it, `Alt+click` to put the caret into any text, and `Alt` with an arrow to move the selection. `Ctrl+C` copies what is selected, `Ctrl+X` cuts it, `Ctrl+N` notes it, and `Ctrl+V` pastes it into a new tab from `Ctrl+T`.",
+        "Ask me about the files of this folder, or to write or change one. I read and change them with my own tools. I cannot see your open tabs yet, and I cannot change this window."]
+    if backend === :none
+        push!(paragraphs, "No assistant is chosen, so I cannot answer. Choose one in the Start settings of the Settings tab, or start the program with `--assistant=acp`.")
+    else
+        push!(paragraphs, "I am a program of my own that speaks the Agent Client Protocol (ACP). Without an agent command I am Claude Code, which must be installed and signed in; with one, that agent must be installed and signed in with its own sign-in. `Escape` stops my turn.")
+    end
+    return join(paragraphs, "\n\n")
+end

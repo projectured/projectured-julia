@@ -58,7 +58,8 @@ end
 function _make_help_entry_parts(p::HelpEntryToWidget, entry::HelpEntry)
     parts = Any[WidgetLabel(entry.name; text_style = p.name)]
     T = entry.type
-    T isa Type && push!(parts, WidgetLabel(join(String.(fullname(parentmodule(T))), "."); text_style = p.detail))
+    path = _get_help_module_path(entry)
+    isempty(path) || push!(parts, WidgetLabel(path; text_style = p.detail))
     isempty(entry.supertypes) ||
         push!(parts, WidgetLabel(entry.name * " <: " * entry.supertypes; text_style = p.detail))
     T isa Type && T <: Document && push!(parts, WidgetLabel(_format_help_creation(entry); text_style = p.detail))

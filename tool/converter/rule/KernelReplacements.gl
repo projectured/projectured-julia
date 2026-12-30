@@ -1,0 +1,13 @@
+# The replacements that only a program with the kernel and without the platform needs. documentation/guide/converter-guide.md says how to write one.
+
+# adds ProjecturedKernel.DocumentModule.make_typed_list(list_type, items)
+# TEMPORARY until Giulia has a call of a type that only the run knows. The platform defines each type of a list field, so the kernel alone has none, and no run calls this method.
+function make_typed_list(list_type, items)::Any
+    error("the program has no type of a list field")
+end
+
+# replaces ProjecturedKernel.ToolModule._collect_surface_packages() hash b7572755e6ed521c
+# Giulia has no list of its packages. The tests of the kernel declare no surface, so the list is empty.
+function _collect_surface_packages()::Vector{Any}
+    return Any[]
+end

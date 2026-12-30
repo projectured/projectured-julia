@@ -78,7 +78,7 @@ end
 
 """
 Add the definitions of the support files in `folder` that the library does not have. A method is
-there when the library has a method of this function that takes the same types.
+there when the library has a method of this function that replaces it.
 """
 function add_support_files!(library::GiuliaLibrary, folder::String)
     old_names = copy(library.names)
@@ -99,7 +99,7 @@ function add_support_files!(library::GiuliaLibrary, folder::String)
                 head[1] == "function" && !any(owner -> isdefined(owner, Symbol(head[2])), (Base, Libc, Base.CoreLogging)) &&
                     error("the library of Giulia has a function ", head[2], " of its own; the support function in ", basename(file), " needs another name")
                 types = head[1] == "function" ? read_argument_types(head[3]) : nothing
-                (types === nothing || any(old -> takes_types(old, types), get(old_arguments, head[2], ()))) && continue
+                (types === nothing || any(old -> replaces_types(old, types), get(old_arguments, head[2], ()))) && continue
             end
             push!(library.support, strip(text))
             head[2] in old_names || (push!(library.names, head[2]); push!(library.support_names, head[2]))
@@ -220,6 +220,13 @@ takes_types(old, new) = length(old) == length(new) && all(zip(old, new)) do (wid
         return any(other -> other in ("Any", name, plain) || other == "AbstractVector" && plain == "Vector", wide)
     end
 end
+
+"""
+Whether a method of the library with the types `old` replaces a support method with the types `new`. A slot for each value does not replace a slot with
+a type: `count(test, items)` of the library also takes a letter and a text, but `count('a', text)` counts the places of the letter. At a call the method
+with the types is the more exact one.
+"""
+replaces_types(old, new) = takes_types(old, new) && all(((wide, narrow),) -> !("Any" in wide) || "Any" in narrow, zip(old, new))
 
 "Whether a function of the library has a method that takes each value of the types `types`, which have the form of `read_argument_types`."
 has_library_method(library::GiuliaLibrary, name::String, types) = haskey(library.functions, name) && any(old -> takes_types(old, types), library.functions[name].arguments)

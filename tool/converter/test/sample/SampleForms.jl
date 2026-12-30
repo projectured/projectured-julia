@@ -588,6 +588,10 @@ else
     count_versions(number::Int) = number + 1 + 0
 end
 
+"The version of a package, and the text for a module that is no package."
+get_package_version() = string(something(pkgversion(Test), v"0.0.0"))
+get_lost_version() = string(something(pkgversion(@__MODULE__), "none"))
+
 "A method for the type of one function beside one for each value."
 has_power(value) = false
 has_power(::typeof(double_square)) = true
@@ -750,6 +754,37 @@ function pass_values()
     go = Channel{Nothing}(1); numbers = Channel(2); others = Channel{Any}(1)
     put!(go, nothing); put!(numbers, 1); put!(others, "a")
     return (take!(go), take!(numbers), take!(others))
+end
+
+"The numbers that a task puts into a channel, until the task closes it. The channel gets `fault` as the reason of its end when there is one."
+function gather_numbers(count::Int, fault::Union{Nothing, Exception} = nothing)
+    line = Channel{Any}(Inf)
+    producer = @async begin
+        for number in 1:count
+            put!(line, number)
+            yield()
+        end
+        fault === nothing ? close(line) : close(line, fault)
+    end
+    numbers = Any[]
+    for number in line
+        push!(numbers, number)
+    end
+    wait(producer)
+    return numbers
+end
+
+"The lines that a task reads from a stream while this one writes `texts` into it."
+function pass_lines(texts::Vector{String})
+    stream = Base.BufferStream()
+    reader = @async collect(String, eachline(stream))
+    for text in texts
+        write(stream, text, '\n')
+        yield()
+    end
+    was_open = isopen(stream)
+    close(stream)
+    return (fetch(reader)::Vector{String}, was_open, isopen(stream))
 end
 
 function read_with_lock(owned::ReentrantLock, action::Function)
@@ -1184,6 +1219,7 @@ end
 make_mark_table(marks) = MarkTable("marks", marks)
 
 join_mark_lists(lists) = vcat(lists...)
+add_mark_group!(marks::Vector{Any}, others) = push!(marks, :group, others...)
 
 "The rest of the values is a tuple."
 function sum_item_places(items...)

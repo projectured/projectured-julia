@@ -1,0 +1,42 @@
+GraphGraph(
+    vertices = [
+        GraphVertex(
+            content = PrimitiveString(
+                value = "xalpha",
+            ),
+            shape = :rounded,
+        ),
+        GraphVertex(
+            content = PrimitiveString(
+                value = "beta",
+            ),
+            shape = :rounded,
+        ),
+    ],
+    edges = [
+        GraphEdge(
+            source = GraphVertex(
+                content = PrimitiveString(
+                    value = "alpha",
+                ),
+                shape = :rounded,
+            ),
+            target = GraphVertex(
+                content = PrimitiveString(
+                    value = "beta",
+                ),
+                shape = :rounded,
+            ),
+            directed = true,
+            label = nothing,
+            visible = true,
+            line_style = :solid,
+            source_head = false,
+        ),
+    ],
+    highlight_vertex = nothing,
+    highlight_edge = nothing,
+    constraints = [],
+    direction = nothing,
+    groups = [],
+)

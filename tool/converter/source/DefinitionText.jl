@@ -56,6 +56,8 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     rules.name_constructor === nothing || append!(reader.definitions, make_name_constructors(rules.name_constructor, ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_start_definitions(rules, reader.definitions))
     append!(reader.definitions, make_module_tables(rules, reader.definitions))
+    append!(reader.definitions, make_type_call_methods(ProgramNames(rules, library), reader.definitions))
+    add_union_methods!(ProgramNames(rules, library), reader.definitions)
     append!(reader.definitions, make_method_answers(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_open_type_methods(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_item_type_methods(ProgramNames(rules, library), reader.definitions))

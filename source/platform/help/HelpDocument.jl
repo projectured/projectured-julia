@@ -74,6 +74,10 @@ type in the form a person reads, and the docstring of the field on one line.
     fields::Any
 end
 
+# The path of the module that defines the type of `entry`, or "" for an entry with no type.
+_get_help_module_path(entry::HelpEntry) =
+    entry.type isa Type ? join(String.(fullname(parentmodule(entry.type))), ".") : ""
+
 # The version every ProjecturEd package carries, read from the project file of
 # this package.
 _get_package_version() = string(something(pkgversion(parentmodule(@__MODULE__)), ""))

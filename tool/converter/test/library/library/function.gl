@@ -13,11 +13,31 @@ function any₄₆(test::F, items::Vector{T})::Bool where {F, T}
     return false
 end
 
-function foreach₄₇(action::F, items::Vector{T})::Nothing where {F, T}
+function foreach₄₇(action::F, items::I)::Nothing where {F, I}
     for item in items
         action(item)
     end
     return nothing
+end
+
+function minimum₆₅(measure::F, items::I)::Any where {F, I}
+    return minimum(map(measure, collect(items)))
+end
+
+function minimum₆₅(items::I)::Any where {I}
+    return minimum(collect(items))
+end
+
+function maximum₆₆(measure::F, items::I)::Any where {F, I}
+    return maximum(map(measure, collect(items)))
+end
+
+function maximum₆₆(items::I)::Any where {I}
+    return maximum(collect(items))
+end
+
+function sum₆₇(items::I)::Any where {I}
+    return sum(collect(items))
 end
 
 mutable struct IdSet₄₈{T}

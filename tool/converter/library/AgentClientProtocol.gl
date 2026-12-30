@@ -26,3 +26,29 @@ function wait_for_answer(request::OutgoingRequest; timeout::Real = Inf)::Any
     end
     return convert_from_json(type, result)
 end
+
+# replaces AgentClientProtocol._read_structural(variants::Vector{Pair{DataType, Vector{String}}}, other::DataType, value::AbstractDict) hash 3db8372bedee553b
+# Giulia has no call of a type that only the run knows. `convert_from_json` makes the object of the variant from its dictionary.
+function _read_structural(variants::Vector{Pair{DataType,Vector{String}}}, other::DataType, value::AbstractDict)::Any
+    json = _make_plain(value)
+    for (type, keys) in variants
+        if all(key -> haskey(json, key), keys)
+            return convert_from_json(type, json)
+        end
+    end
+    return convert_from_json(other, json)
+end
+
+# replaces AgentClientProtocol._read_tagged(variants::Dict{String, DataType}, default::Union{Nothing, DataType}, other::DataType, key::String, value::AbstractDict) hash 0b41527e2abd04b3
+# As `_read_structural`.
+function _read_tagged(variants::Dict{String,DataType}, default::Union{Nothing,DataType}, other::DataType, key::String, value::AbstractDict)::Any
+    json = _make_plain(value)
+    tag = get(json, key, nothing)
+    type = other
+    if tag === nothing
+        type = something(default, other)
+    elseif tag isa String
+        type = get(variants, tag, other)
+    end
+    return convert_from_json(type, json)
+end
