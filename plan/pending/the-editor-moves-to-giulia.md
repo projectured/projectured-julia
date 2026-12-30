@@ -3559,8 +3559,9 @@ about them.
 - [x] **The converter reads the rules of a method in the order in which Julia computes them.** It compared its list with that of Julia by the place, and it read the code in the order of the syntax tree.
   Julia computes the keywords behind a `;` after the other arguments, the closure of a `do` before the arguments of the call, and the value of `table[key] = value` before the key. The body of a
   function stands before its default values, and the code of a `finally` stands two times in the lowered code. So a list could get the type of another list. The file `rule-forms.jl` has 37 kinds of
-  code for the test. Julia 1.12 computes the second part of `a < b < c` first, so the test leaves out this kind for a Julia before 1.14. In the whole editor, 792 methods have 1,117 such rules. With the converter of `main`, 4 methods had another count of rules than Julia, and one rule had a type that its code
-  contradicts. Now one method has another count: a `show` with `MIME"text/plain"`, which has no text anyway.
+  code for the test. Julia 1.12 computes the second part of `a < b < c` first, so the test leaves out this kind for a Julia before 1.14. In the whole editor, the converter of `main` found 1,117 such
+  rules in 792 methods. 4 of these methods had another count of rules than Julia, and one rule had a type that its code contradicts. Now the converter finds 1,121 rules in 794 methods, and one
+  method has another count: a `show` with `MIME"text/plain"`, which has no text anyway. No rule has a wrong type.
 - [ ] After the raise of the fixed Giulia, `count_processors()` of its library takes the place of `count_system_processors()`.
 
 **The text of the whole editor, compared with `main` 5d3ced65e (2026-12-30).** 13 of 38,686 definitions have another text. The kinds are:
