@@ -69,7 +69,7 @@ end
 const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values",
     Base.structdiff => "remove_named_values", Base.remove_linenums! => "remove_line_numbers!", Iterators.flatten => "join_lists", Iterators.take => "take_values",
     Iterators.drop => "drop", Iterators.countfrom => "countfrom", Iterators.partition => "partition", Libc.strftime => "strftime", Libc.strerror => "strerror",
-    Sys.which => "which", Sys.username => "username", Meta.isexpr => "isexpr", esc => "escape_code", base64encode => "base64encode",
+    Sys.which => "which", Sys.username => "username", Meta.isexpr => "isexpr", esc => "escape_code", base64encode => "base64encode", Base.sync_end => "wait_for_tasks",
     Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
 
 "The function of Giulia that does the same as the inner function `value` of `Base`, or `nothing`. The support files have it, or the library."

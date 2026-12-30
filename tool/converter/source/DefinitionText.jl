@@ -59,6 +59,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     append!(reader.definitions, make_method_answers(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_open_type_methods(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_item_type_methods(ProgramNames(rules, library), reader.definitions))
+    append!(reader.definitions, make_read_only_list_methods(reader.definitions))
     definitions, tests = split_tests(rules, reader.definitions)
     declarations, part_names = take_used_declarations(rules, definitions)
     append!(definitions, declarations)
@@ -481,7 +482,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     c.shared_names = find_shared_names(form)
     empty!(c.variable_kinds); empty!(c.local_functions); empty!(c.opened_names)
     return write_in_scope!(c, :method, body; arguments = names) do
-        name = write_method_name!(c, callee, thing)
+        name = takes_format(c, thing, signature) ? "show_in_format" : write_method_name!(c, callee, thing)
         (arguments, counts), start = capture_lines!(() -> write_signature!(c, signature.args[2:end]), c)
         result = name_types_only!(() -> result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type)), c)
         write_line!(c, string("function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
@@ -691,9 +692,15 @@ end
 function set_field_count!(c::Conversion, thing)
     thing === nothing && return nothing
     value = find_meaning(c.names, thing...).value
-    # A tuple has no fixed count of parts.
-    value isa Type && !(value <: Tuple) && isstructtype(Base.unwrap_unionall(value)) && !isabstracttype(value) && (c.field_count = fieldcount(Base.unwrap_unionall(value)); c.can_leave_fields = ismutabletype(Base.unwrap_unionall(value)))
+    # A tuple has no fixed count of parts, also one with names.
+    value isa Type && !(value <: Union{Tuple, NamedTuple}) && isstructtype(Base.unwrap_unionall(value)) && !isabstracttype(value) && (c.field_count = fieldcount(Base.unwrap_unionall(value)); c.can_leave_fields = ismutabletype(Base.unwrap_unionall(value)))
     return nothing
+end
+
+"Whether a method is a `show(io, format, value)`. The `show` of Giulia has no argument for a format, so a support function has these methods."
+function takes_format(c::Conversion, thing, signature::Expr)
+    is_place(argument) = !(get_head(argument) in (:parameters, :kw, :...))
+    return thing == (Base, :show) && has_support(c, "show_in_format") && count(is_place, signature.args[2:end]) == 3
 end
 
 function write_method_name!(c::Conversion, callee, thing)
@@ -799,7 +806,7 @@ function write_supertype!(c::Conversion, form)
     value = compute_type(c, form)
     plain = Base.unwrap_unionall(value)
     thing = (plain.name.module, plain.name.name)
-    find_list_name(plain) === nothing && (haskey(GIULIA_TYPES, value) || find_library_type(c.names, value) === nothing) || return write_type_value!(c, value)
+    find_list_name(plain) === nothing && !has_other_dimensions(plain) && (haskey(GIULIA_TYPES, value) || find_library_type(c.names, value) === nothing) || return write_type_value!(c, value)
     value === Any || haskey(GIULIA_TYPES, value) || is_own_thing(c.names, thing) || add_reason!(c, :library_supertype, get_label(thing))
     is_own_thing(c.names, thing) && return write_type_value!(c, value)
     return get(GIULIA_TYPES, value, make_plain_name(thing[2]))

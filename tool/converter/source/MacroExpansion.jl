@@ -11,6 +11,11 @@ struct UnexpandedMacro
     name::Symbol
 end
 
+"""
+The macros of Julia whose code has only forms that the converter knows, so Julia expands them. `@nexprs` and `@ntuple` write one piece of code some times.
+"""
+const EXPANDED_MACROS = Set{Symbol}(Symbol.(("@NamedTuple", "@lock", "@nexprs", "@ntuple")))
+
 "The module at the root of `owner`."
 function find_root_module(owner::Module)
     while parentmodule(owner) !== owner && parentmodule(owner) !== Main
@@ -61,6 +66,48 @@ function expand_each_macro(owner::Module, x)
     end
 end
 
+"The code that the macro call `x` makes, or `nothing` when the macro does not take its arguments, such as `@nexprs N code` with a count that only the run knows."
+function expand_macro(owner::Module, x)
+    return try
+        Some(Base.invokelatest(macroexpand, owner, x))
+    catch
+        nothing
+    end
+end
+
+"""
+The code that `@static x` stands for on the computer that converts. Julia computes the condition of an `if`, an `&&` or an `||` when it reads the
+code, and only the code of the chosen branch must have a meaning there. A condition inside of that branch belongs to the run.
+"""
+function take_static_branch(owner::Module, x)
+    head = get_head(x)
+    is_true = Base.invokelatest(Core.eval, owner, x.args[1])::Bool
+    xor(is_true, head === :||) && return x.args[2]
+    length(x.args) == 3 && return get_head(x.args[3]) === :elseif ? take_static_branch(owner, x.args[3]) : x.args[3]
+    return head in (:if, :elseif) ? nothing : is_true
+end
+
+"Whether `x` is the code that starts a task for `@async` and `@spawn`."
+starts_task(x) = get_head(x) === :call && length(x.args) == 2 && x.args[1] == GlobalRef(Base, :schedule) && get_head(x.args[2]) === :call && x.args[2].args[1] == GlobalRef(Core, :Task)
+
+"Whether `x` is the code of an `@sync`, which waits for its tasks itself."
+is_waiting_block(x) = get_head(x) === :let && get_head(x.args[2]) === :block &&
+    any(part -> get_head(part) === :call && part.args[1] == GlobalRef(Base, :sync_end), x.args[2].args)
+
+"""
+The code of `@sync x`. In Julia, the tasks that `x` starts with `@async` and `@spawn` go into a channel, and `Base.sync_end` waits for
+them. Here a list has the tasks. The macros in `x` have their code already. A task belongs to the nearest `@sync` around its text, also when
+a closure starts it, and a task that a called function starts belongs to no block.
+"""
+function make_waiting_block(x)
+    tasks, value = gensym("tasks"), gensym("value")
+    keep_tasks(part) = part isa Expr && part.head !== :quote ? Expr(part.head, map(add_task, part.args)...) : part
+    add_task(part) = is_waiting_block(part) ? part : starts_task(part) ? Expr(:call, GlobalRef(Base, :last), Expr(:call, GlobalRef(Base, :push!), tasks, keep_tasks(part))) : keep_tasks(part)
+    wait_for_end = Expr(:call, GlobalRef(Base, :sync_end), tasks)
+    body = get_head(x) in (:for, :while) ? (add_task(x), wait_for_end, nothing) : (Expr(:(=), value, add_task(x)), wait_for_end, value)
+    return Expr(:let, Expr(:block, Expr(:(=), tasks, Expr(:ref, GlobalRef(Core, :Task)))), Expr(:block, body...))
+end
+
 function mark_library_macros(rules::ProgramRules, owner::Module, x)
     x isa Expr || return x
     x.head === :quote && return x
@@ -73,6 +120,7 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         # `@doc name` is the documentation of `name`, and `@doc text definition` is the definition.
         name in HINT_MACROS && length(arguments) > (name === Symbol("@doc")) && return arguments[end]
         name === Symbol("@raw_str") && return arguments[1]
+        name === Symbol("@MIME_str") && return Expr(:curly, GlobalRef(Base, :MIME), QuoteNode(Symbol(arguments[1])))
         # `JumpText.jl` knows some of the jumps, and each other one is a form that Giulia does not have.
         name === Symbol("@goto") && return Expr(:symbolicgoto, arguments...)
         name === Symbol("@label") && length(arguments) == 1 && return Expr(:symboliclabel, arguments...)
@@ -83,9 +131,12 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         # With one thread, `Threads.@spawn value` starts such a task too. The first of two arguments names a group of threads.
         name === Symbol("@spawn") && rules.has_one_thread && !isempty(arguments) && !has_interpolation(arguments[end]) &&
             return mark_library_macros(rules, owner, Expr(:macrocall, GlobalRef(Base, Symbol("@async")), x.args[2], x.args[end]))
+        name === Symbol("@sync") && length(arguments) == 1 && return make_waiting_block(arguments[1])
         # The tasks of a program share one thread, so a plain field gives what an atomic field gives.
         name === Symbol("@atomic") && length(arguments) == 1 && is_plain_atomic(arguments[1]) && return arguments[1]
-        name in (Symbol("@NamedTuple"), Symbol("@lock")) && return Base.invokelatest(macroexpand, owner, Expr(:macrocall, x.args[1], x.args[2], arguments...))
+        name === Symbol("@static") && length(x.args) == 3 && return mark_library_macros(rules, owner, take_static_branch(owner, x.args[3]))
+        expanded = name in EXPANDED_MACROS ? expand_macro(owner, Expr(:macrocall, x.args[1], x.args[2], arguments...)) : nothing
+        expanded === nothing || return something(expanded)
         # The place of the call says which folder `@__DIR__` gives.
         name === Symbol("@__DIR__") && return Expr(:call, LibraryMacro(name), x.args[2])
         # A line of the log has the place of its code.
