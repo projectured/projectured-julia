@@ -979,7 +979,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test describe_giulia_version("1633555c4", "1633555c47ab") == "Giulia 1633555c4, the fixed commit"
         @test startswith(describe_giulia_version(readchomp(IOBuffer("1633555c4\n"))), "Giulia 1633555c4, ")
         @test describe_giulia_version("db4a1665d", "1633555c47ab") == "Giulia db4a1665d, which is not the fixed commit 1633555c4"
-        @test setdiff(SMALL_LIBRARY.names, SMALL_LIBRARY.support_names) == Set(["LARGEST_INT", "contains", "count_processors", "expanduser", "isvalid", "strerror", "isempty", "is_continuation", "max", "ReentrantLock", "islocked", "lock", "unlock", "istaskdone", "identity", "any", "foreach", "IdSet", "Channel", "put!", "take!", "get", "Ref", "sprint", "eltype", "cmp"])
+        @test setdiff(SMALL_LIBRARY.names, SMALL_LIBRARY.support_names) == Set(["LARGEST_INT", "contains", "count_processors", "expanduser", "isvalid", "strerror", "isempty", "is_continuation", "max", "ReentrantLock", "islocked", "lock", "unlock", "istaskdone", "identity", "any", "foreach", "minimum", "maximum", "sum", "min", "join", "IdSet", "Channel", "put!", "take!", "get", "Ref", "sprint", "eltype", "cmp"])
         @test SMALL_LIBRARY.functions["max"].counts == Set([2, 3, 4, 5]) && "aaaaaaaaaa" in SMALL_LIBRARY.long_numbers
         @test split_signature("a::Vector{Tuple{A,B}}, b = f(1, 2); c = 3, d::Int)::Int") == (["a::Vector{Tuple{A,B}}", "b = f(1, 2)"], ["c = 3", "d::Int"])
         # The program calls a function of the library, and gives it a method of its own.
@@ -1157,7 +1157,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test all(((first, second),) -> isequal(call(:own_setdiff, first, second), setdiff(first, second)) && isequal(call(:own_intersect, collect(first), second), intersect(collect(first), second)), (([1, 2, 2, 3, 1], [3]), (1:5, (2, 3)), (["a", "b"], Set(["b"])), (Int[], [1])))
         @test all(((first, second),) -> isequal(call(:own_intersect, first, second), intersect(first, second)), (("abca", "cad"), ("ab", ['b']), ([1, 2, 3], (x + 1 for x in 1:2))))
         @test all(items -> (set = call(:own_Set, items); expected = Set(items); set == expected && typeof(set) === typeof(expected)), ((:a, :b, :a), 2:4, (1,)))
-        @test call(:own_values, (a = 1, b = "x")) == (1, "x") && call(:own_values, (;)) == () && call(:own_sum, values(Dict(1 => 2, 2 => 3))) === 5
+        @test call(:own_values, (a = 1, b = "x")) == (1, "x") && call(:own_values, (;)) == ()
         @test all(((a, b, options),) -> call(:own_isapprox, a, b; options...) === isapprox(a, b; options...), (([1.0, 2.0], [1.0, 2.0 + 1e-9], (;)), ([1.0, 2.0], [1.0, 2.1], (;)), ([1.0], [1.05], (; atol = 0.1)), (Float64[], Float64[], (;)), ([NaN], [NaN], (;))))
         mktempdir() do folder
             path = joinpath(folder, "a.txt")
@@ -1201,7 +1201,6 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             own, other = IOBuffer(), IOBuffer()
             @test call(:write_open_value, own, value) === write(other, value) && take!(own) == take!(other)
         end
-        @test all(numbers -> call(:own_join, numbers, ", ") == join(numbers, ", "), (Int[], [1], [1, -2, 30]))
         for (left, right) in ((1, 2), (2.5, 1), ((1, 2), (1, 3)), ((1, 2), (1, 2)), ((2,), (1, 5)), ((1,), (1, 5)), ((1, 5), (1,)), ((), (1,)), ((1, (2, 3)), (1, (2, 4))), ((0, 1, 200), (0, 0, 300)), ("a", "b"), ("ab", "abc"), ("", "a"), ("é", "z"), ("a", "a"), ((1, "b"), (1, "a")))
             @test call(:is_value_before, left, right) === (left < right) && call(:is_value_before, right, left) === (right < left)
         end
@@ -1268,7 +1267,6 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         end
         @test call(:own_clamp, 3, 0.0, 1.5) === clamp(3, 0.0, 1.5) && call(:own_append!, Any[1], [2], (3, "a")) == Any[1, 2, 3, "a"] && call(:own_first, values(Dict(1 => "a"))) == "a" && fails(:own_first, values(Dict()))
         @test call(:own_map, +, [1, 2], [3, 4, 5]) == [4, 6] && call(:own_map, string, [1], ["a"], [:b]) == ["1ab"] && call(:list_tuple_places, (1, "a")) == eachindex((1, "a")) && call(:list_tuple_places, [4, 5]) == eachindex([4, 5])
-        @test (seen = Any[]; call(:own_foreach, value -> push!(seen, value), (1, "a")) === nothing && seen == Any[1, "a"])
         @test call(:join_lists, ([1, 2], (3,), "a")) == collect(Iterators.flatten(([1, 2], (3,), "a"))) && all(count -> call(:take_values, [1, 2, 3], count) == collect(Iterators.take([1, 2, 3], count)), 0:4)
         # The place of a value converts it, so a struct has no other constructor. A list of lists has one `vcat`.
         @test LIBRARY === SMALL_LIBRARY || endswith(get_sample(:MarkTable).text, "    marks::Vector{Pair{Symbol,Any}}\nend")
@@ -1447,9 +1445,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test call(:get_list_parts, 1:3) == [1, 2, 3] && call(:get_list_parts, (1, "a")) === (1, "a") && call(:get_list_parts, "ab") == "ab" && call(:get_list_parts, Dict(1 => 2)) == Any[1 => 2] && call(:get_list_parts, 1 => 2) === (1 => 2) && call(:own_filter, isodd, (1, 2, 3)) === (1, 3)
         @test call(:make_list_of_type, Int, Any[1, 2])::Vector{Int} == [1, 2] && call(:make_list_of_type, Any, Any[])::Vector{Any} == []
         @test call(:falses, 3) == falses(3) && call(:falses, 0) == Bool[]
-        found = Any[]
-        call(:own_foreach, item -> push!(found, item), Set([3]))
-        @test found == [3] && call(:own_first, Set([3])) === 3 && fails(:own_first, Set([])) && call(:own_get, () -> 5, (a = 1,), :a) === 1 && call(:own_get, () -> 5, (a = 1,), :b) === 5
+        @test call(:own_first, Set([3])) === 3 && fails(:own_first, Set([])) && call(:own_get, () -> 5, (a = 1,), :a) === 1 && call(:own_get, () -> 5, (a = 1,), :b) === 5
         @test fails(:write_point_values!, [1, 2, 3], 2:3, (1, 2, 3)) && fails(:write_point_values!, [1, 2, 3], 1:1, (1, 2)) && call(:unique!, [2, 1, 2]) == [2, 1]
         @test all(name -> fails(name, Int[]), (:maximum, :argmax)) && fails(:get_rest_values, ()) && fails(:replace_value, (1, 2), 5, 3)
         @test call(:get_rest_values, (1, "a", 2.5)) === Base.tail((1, "a", 2.5)) && call(:replace_value, (1, 2, 3), 5, 2) === Base.setindex((1, 2, 3), 5, 2)
@@ -1480,7 +1476,6 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test call(:own_sum, measure, items) === sum(measure, items) && Base.invokelatest(getglobal(support, :own_sum), measure, items; init = 5) === sum(measure, items; init = 5)
         end
         @test fails(:own_sum, identity, Set([])) && Base.invokelatest(getglobal(support, :own_sum), identity, Set([]); init = 0) === 0
-        @test all(name -> call(Symbol(:own_, name), size -> -size, values(Dict(:a => 1, :b => 2))) === getglobal(Base, name)(size -> -size, values(Dict(:a => 1, :b => 2))), (:minimum, :maximum))
         @test call(:open_value, 3) === 3 && call(:parse_integer, "12") === 12 && call(:parse_integer, SubString("a12", 2)) === 12 && fails(:parse_integer, 12)
         for text in ("12", "-3", "1.5", "a", "", SubString("a12", 2))
             @test call(:tryparse_integer, text) === tryparse(Int, text) && call(:tryparse_float, text) === tryparse(Float64, text)
@@ -1520,6 +1515,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             library = add_support_files!(read_library_files(folder), SUPPORT_FOLDER)
             @test !occursin("function collect(items::Vector", get_support_text(library)) && occursin("function collect(::Type{T}, items::I)", get_support_text(library))
             @test library.functions["collect"].counts == Set([1, 2])
+            # A method for each value does not replace one with types: a letter and a text are patterns, and no tests.
+            write(joinpath(folder, "list.gl"), "function count₁(test::F, items::I)::Int where {F, I}\n    return 0\nend\n")
+            text = get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER))
+            @test occursin("function count(letter::Char, text::T)", text) && occursin("function count(pattern::AbstractString, text::AbstractString)", text) && !occursin("function count(test::F, items::I)", text)
             # A helper of the library with the name of a support function can have another meaning, so the converter does not take it.
             write(joinpath(folder, "list.gl"), "function find_base_digit₁(letter::Char, base::Int)::Int\n    return 0\nend\n")
             @test_throws "has a function find_base_digit of its own" add_support_files!(read_library_files(folder), SUPPORT_FOLDER)
@@ -1714,7 +1713,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
 
     @testset "functions of Julia that are functions of the program" begin
         find_texts(name, program = SAMPLE) = [program.definitions[index].text for index in find_indices(name, program)]
-        @test issubset([(Base, :parent), (Base, :parentindices), (Base, :ndims)], SAMPLE.names.own_functions) && get_name(SAMPLE.names, (Base, :parent)) == "parent"
+        @test issubset([(Base, :parent), (Base, :parentindices)], SAMPLE.names.own_functions) && ((Base, :ndims) in SAMPLE.names.own_functions) == !haskey(LIBRARY.functions, "ndims") && get_name(SAMPLE.names, (Base, :parent)) == "parent"
         @test only(find_texts(:parent)) == "function parent(cut::CutBox)\n    return cut.whole\nend" && startswith(only(find_texts(:parentindices)), "function parentindices(cut::CutBox; from::Int = 0)")
         @test occursin("box = parent(box)", get_sample(:describe_cut).text) && Need((Base, :parent), 1) in get_sample(:describe_cut).needs
         @test all(name -> isempty(get_kinds(get_sample(name))), (:parent, :parentindices, :describe_cut, :list_whole_boxes, :name_missing_whole))

@@ -75,7 +75,8 @@ has no other reason. So the numbers of the calls with types are lower limits.
 [support](../../tool/converter/support/) of the converter. They have two kinds: functions of Julia that the
 library does not have yet, such as `sum`, and helpers that the text of the converter calls, such as
 `append_part!`. When the library gets a method of the same function that takes the same types, the converter
-leaves its own one out. The
+leaves its own one out. A method of the library for each value, such as `count(test, items)`, does not replace one with
+types, such as `count(letter::Char, text)`, because the letter is a pattern there and no test. The
 tests of the converter run these files in Julia, and compare each function with that of Julia. A support file can also give
 a function of the language a method, such as `Base.in(item, items::Tuple)`. The converter leaves it out when
 the library has a method for the same types.

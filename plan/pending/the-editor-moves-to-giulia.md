@@ -3802,7 +3802,7 @@ It starts from `converter-read-only-lists`. The user approved it on 2026-12-30 a
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as
 Julia without it.
 
-The branch `converter-next-giulia` moves the fixed commit to f51725dbb. These parts of the converter changed for it:
+The branch `converter-next-giulia` moves the fixed commit to 41a3651f1. That commit has `choose-by-tuple-parts` and `ten-repairs`, and the repair of fault 345. These parts of the converter changed for it:
 
 - The library counts the processors with `count_processors`, and it has the package `FileWatching`. So the support function for the count goes, and the monitor of a folder is the one of the library.
 - The checks that need a function that Giulia lacks name another one, because the library has `mapfoldl` and `get_family` now.
@@ -3810,6 +3810,10 @@ The branch `converter-next-giulia` moves the fixed commit to f51725dbb. These pa
 - The library has `intersect` for lists, tuples and sets. A call with a list fitted this method and the one of the converter, and the test `test_forms_names` stopped. The converter keeps only the
   method for other values, such as a text or a rule.
 - A search over all support functions found no other pair of methods of this kind.
+- The library has general folds now: `all`, `any`, `count`, `sum`, `minimum` and `maximum` take each value that a loop takes. Its `count(test, items)` also took the calls `count('a', text)` and
+  `count("an", text)`, where the first value is a pattern and no test. So a method of the library with a slot for each value no longer replaces a support method that names a type there.
+- 16 support methods went away, because the general methods of the library do the same: `max` and `min` with an `Int32`, `join` for symbols, numbers and tuples, `foreach` for a tuple and for a set,
+  and the folds over the values of a dictionary. The small libraries of the tests have these general methods too, so the same samples are accepted.
 
 These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
 

@@ -104,20 +104,6 @@ function delete!(environment::EnvDict, name::AbstractString)::EnvDict
     return environment
 end
 
-function max(a::Int32, b::Int32)::Int32
-    if a < b
-        return b
-    end
-    return a
-end
-
-function min(a::Int32, b::Int32)::Int32
-    if b < a
-        return b
-    end
-    return a
-end
-
 function max(a::Float32, b::Float32)::Float32
     return Float32(max(Float64(a), Float64(b)))
 end
@@ -154,22 +140,6 @@ end
 
 function joinpath(one::AbstractString, two::AbstractString, three::AbstractString, four::AbstractString, five::AbstractString, six::AbstractString, seven::AbstractString, eight::AbstractString)::String
     return joinpath(joinpath(one, two, three, four, five, six), seven, eight)
-end
-
-function max(a::Int, b::Int32)::Int
-    return max(a, Int(b))
-end
-
-function max(a::Int32, b::Int)::Int
-    return max(Int(a), b)
-end
-
-function min(a::Int, b::Int32)::Int
-    return min(a, Int(b))
-end
-
-function min(a::Int32, b::Int)::Int
-    return min(Int(a), b)
 end
 
 function haskey(options::KeywordPairs, name::Symbol)::Bool
@@ -211,22 +181,6 @@ function first(table::Dict{K, V})::Pair{K, V} where {K, V}
         return pair
     end
     throw(ArgumentError("collection must be non-empty"))
-end
-
-function join(parts::Vector{Symbol}, separator::String)::String
-    texts = String[]
-    for part in parts
-        push!(texts, string(part))
-    end
-    return join(texts, separator)
-end
-
-function join(parts::Tuple, separator::String)::String
-    texts = String[]
-    for part in parts
-        push!(texts, string(part))
-    end
-    return join(texts, separator)
 end
 
 function startswith(text::AbstractString, start::AbstractString)::Bool
@@ -409,17 +363,6 @@ function map(change::F, one::Tuple, other::Tuple, third::Tuple)::Tuple where {F}
     return (values...,)
 end
 
-function join(numbers::Vector{Int}, delimiter::String)::String
-    io = IOBuffer()
-    for place in 1:length(numbers)
-        if place > 1
-            print(io, delimiter)
-        end
-        print(io, string(numbers[place]))
-    end
-    return String(take!(io))
-end
-
 # Numbers of two types become numbers of one type, as in Julia.
 function clamp(number::Float64, low::Int, high::Int)::Float64
     return clamp(number, Float64(low), Float64(high))
@@ -453,37 +396,6 @@ function append!(items::Vector{T}, others, more)::Vector{T} where {T}
         push!(items, item)
     end
     return items
-end
-
-function foreach(action::F, items::Tuple)::Nothing where {F}
-    for place in 1:length(items)
-        action(items[place])
-    end
-    return nothing
-end
-
-# A set, or a value whose type has an own `iterate`.
-function foreach(action::F, items::T)::Nothing where {F, T}
-    for item in items
-        action(item)
-    end
-    return nothing
-end
-
-function minimum(items::ValueIterator{D})::Any where {D}
-    return minimum(collect(items))
-end
-
-function maximum(items::ValueIterator{D})::Any where {D}
-    return maximum(collect(items))
-end
-
-function minimum(measure::F, items::ValueIterator{D})::Any where {F, D}
-    return minimum(measure, collect(items))
-end
-
-function maximum(measure::F, items::ValueIterator{D})::Any where {F, D}
-    return maximum(measure, collect(items))
 end
 
 # The sum for a set, or for a value whose type has an own `iterate`. The first number becomes an `Int` or a `UInt64` when it is a smaller whole number, as in Julia.
@@ -674,10 +586,6 @@ function values(options::NamedTuple)::Any
         push!(parts, getproperty(options, name::Symbol))
     end
     return (parts...,)
-end
-
-function sum(numbers::ValueIterator{D})::Any where {D}
-    return sum(collect(numbers))
 end
 
 # The first line of a file.
