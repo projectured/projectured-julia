@@ -1,9 +1,10 @@
 # The standard converter converts the editor
 
-> **Status (2026-12-30): proposed.** The owner asked for this plan on 2026-12-30: ProjecturEd stays a correct Julia
-> program, and the standard converter of Giulia converts it with no part that is made only for ProjecturEd. No step
-> has the word of the owner yet. The owner answered the three design questions on 2026-12-30, see section 6. The order
-> and the counts for each way are proposals of the assistant.
+> **Status (2026-12-30): step 1 starts after the trial of the executables.** The owner asked for this plan on 2026-12-30:
+> ProjecturEd stays a correct Julia program, and the standard converter of Giulia converts it with no part that is made
+> only for ProjecturEd. On the same day the owner answered the three design questions of section 6 and said yes to the
+> start of step 1. The steps 2 to 5 need their own words. The order and the counts for each way are proposals of the
+> assistant.
 
 ## 1. The problem
 
