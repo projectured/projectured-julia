@@ -268,7 +268,7 @@ function find_named_type_call(c::Conversion, callee, arguments)
     list = Expr(:ref, GlobalRef(Core, :Any), filter(!is_named, arguments)...)
     made = Expr(:support, "take_made_value", Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list, names))
     is_type_argument(c, callee) && return made
-    return Expr(:if, Expr(:call, GlobalRef(Core, :isa), callee, GlobalRef(Core, :Type)), made, Expr(:value_call, callee, arguments...))
+    return Expr(:if, Expr(:call, GlobalRef(Core, :isa), callee, GlobalRef(Core, :Type)), made, Expr(:value_call, callee, Expr(:parameters, parts...), filter(!is_named, arguments)...))
 end
 
 """

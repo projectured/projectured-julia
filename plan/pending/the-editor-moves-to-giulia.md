@@ -3613,10 +3613,18 @@ It starts from `converter-value-gaps`. A program that contains the editor needs 
 **Facts.** The library of Giulia 687ad5962 has 17 functions whose names `Base` has and does not export. A comparison of the text of each one with `Base` shows that it does the same. So the rule needs no list, and seven
 rows of the table `INNER_FUNCTIONS` go away.
 
-**The checks (2026-12-30).** The converter tests in Julia: 4,986 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 617 checks are equal in both languages. A small
-text with a process that a signal stopped gives the answers of Julia. The complete tests with Giulia and the texts of the whole editor are not compared yet.
+**The checks (2026-12-30).** The converter tests in Julia: 4,988 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 618 checks are equal in both languages. A small
+text with a process that a signal stopped gives the answers of Julia.
 
-- [ ] The complete converter tests with Giulia, and the texts of the whole editor before and after, before a land.
+**The texts of the whole editor, before and after.** Of 38,700 definitions, 9 differ, and the converter accepts 38,232 in place of 38,230:
+
+- Both `run_editor!` methods with a closure in `make`, and `run_window_workload` with a function in `open_file`, lose a test of the run that was always false.
+- `_make_filled_gutter` gets a test in the run, because its argument `gutter_type` can also be a function. The first form of this branch wrote `gutter_type(; ((field => mark),)...)` there. Giulia takes only a tuple with names behind
+  the `;`, so the call of a function gets its names through `make_named_values` too.
+- The method `Base.process_signaled` for `ImitatedProcess` and `wake_backend!` have a text now.
+- `_start_imitated_process`, `run_with_slow_output` and `_push_sdl_event!` stay refused. The keywords of `link_pipe!` are missing in the library of Giulia, and `memset` in the table of the C functions.
+
+- [ ] The complete converter tests with Giulia, before a land.
 
 ### The next fixed commit of Giulia, after 687ad5962
 

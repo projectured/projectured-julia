@@ -1214,6 +1214,7 @@ make_blue_sheet(title, names...) = Sheet(title; color = :blue, names...)
 make_with(make, title; width::Int = 5) = make(title; width, lines = String[title])
 make_green_sheet(title; width = 1, lines = String[]) = Sheet(title; color = :green, width = width + 1, lines)
 list_made_sheets(title) = Any[make_with(Sheet, title), make_with(make_green_sheet, title; width = 6)]
+make_with_field(make, title, field::Symbol, value) = make(title; (field => value,)...)
 "The same with a variable that holds only functions. It has the name of the argument that gets a type."
 function make_sheet_of_kind(kind::Symbol, title, names)
     make = kind === :green ? make_green_sheet : kind === :red ? make_red_card : (title; lines, width = 0) -> string(title, width, length(lines))
