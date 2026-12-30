@@ -33,6 +33,7 @@ using ..PaneModule
 using ..ScreenModule
 using ..DocumentModule
 using ..EditorModule
+using ..EventModule
 using ..IntentModule
 using ..IoMapModule
 using ..ProjectionAlgebraModule
@@ -69,6 +70,7 @@ using ..GestureBindingModule
 import ..EditorModule: wrap_editor!, get_wrapper_layers, wrap_window_content
 import ..GestureBindingModule: make_command_operation
 import ..OperationModule: evaluate_operation, is_self_contained_operation
+import ..ProjectionModule: print_document, read_intent, map_reference_forward, map_reference_backward
 
 
 
@@ -79,12 +81,14 @@ export make_window_menu_bar, make_window_file_menu, make_window_view_menu, make_
        make_window_tool_command
 export make_file_dialog, open_file_dialog!, save_file_dialog!, open_path_dialog!, open_file_search!
 export make_opened_window_projections
+export QuitAskingProjection, QuitAskingIoMap, make_quit_dialog, SaveFilesAndQuitOperation
 export ReachPaneToolCommand, OpenPaneToolOperation, OpenFileDialogOperation, OpenFileSearchOperation
 
 include("WindowShell.jl")
 include("WindowChrome.jl")
 include("FileDialog.jl")
 include("FileSearch.jl")
+include("QuitAsking.jl")
 include("WindowCommands.jl")
 include("WindowShellWrapper.jl")
 

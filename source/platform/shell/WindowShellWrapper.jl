@@ -42,8 +42,12 @@ offers the gesture help and the command palette only when `gesture_help` and
   [`make_window_menu_bar`](@ref) takes it.
 
 A root that is a shell already keeps its bands.
+
+The wrapper also asks before the editor quits while an open file has edits that no
+save wrote ([`QuitAskingProjection`](@ref)).
 """
 function wrap_editor!(::Val{:shell}, layer::Symbol, argument, parts::EditorParts)
+    layer === :screen && return _wrap_quit_question!(parts)
     parts.document isa WidgetShell && return parts
     options = argument === true ? (;) : argument
     measure = get(FontFileMeasure, options, :measure)
@@ -89,7 +93,9 @@ function _make_thread_notice(backend)
     notice === nothing ? String[] : String[notice]
 end
 
-get_wrapper_layers(::Val{:shell}) = (:container => 10,)
+# The question before the quit is around every other wrapper, also around
+# `quit_on_escape`.
+get_wrapper_layers(::Val{:shell}) = (:container => 10, :screen => 110)
 
 """
     make_opened_window_projections(; measure::TextMeasure, gesture_help = true,
