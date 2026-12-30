@@ -1049,6 +1049,20 @@ function test_forms()
         @test isempty(SampleProgram.make_no_places()) && SampleProgram.count_new_places(3) == 3
         @test SampleProgram.copy_places(places) == [1, 2] && SampleProgram.copy_places(places) !== places
     end
+    @testset "copies, common values and the better method" begin
+        boxes = [SampleProgram.Box(1), SampleProgram.Box(2)]
+        copied = deepcopy(boxes)
+        @test copied == boxes && copied !== boxes
+        counter = SampleProgram.Counter(1, [3, 4])
+        other = deepcopy(counter)
+        push!(other.items, 5)
+        @test counter.items == [3, 4] && other.items == [3, 4, 5]
+        @test intersect((:open, :close), (:close, :value)) == [:close] && intersect([1, 2, 3], (3, 1)) == [1, 3]
+        first_box::Any = boxes[1]; last_box::Any = boxes[2]
+        @test SampleProgram.choose_box(first_box, last_box) == "two" && SampleProgram.choose_box(first_box) == "many"
+        @test SampleProgram.get_facet(first_box, Val(:kind)) == "a box and a shape"
+        @test supertype(UnionAll) !== UnionAll && supertype(supertype(UnionAll)) === Any
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end

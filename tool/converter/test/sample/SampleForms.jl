@@ -3109,3 +3109,11 @@ const Places = Vector{Int}
 make_no_places() = Places()
 copy_places(places) = Places(places)
 count_new_places(count::Int) = length(Places(undef, count))
+
+"Two methods take a call with two boxes, and the one with a fixed count of arguments is the better one."
+choose_box(shapes::Shape...) = "many"
+choose_box(box::Box, other::Union{Nothing, Box}) = "two"
+
+"A selected call with a symbol in a type."
+get_facet(shape::Shape, ::Val{:kind}) = "a shape"
+get_facet(box::Box, kind::Val{:kind}) = string("a box and ", invoke(get_facet, Tuple{Shape, Val{:kind}}, box, kind))

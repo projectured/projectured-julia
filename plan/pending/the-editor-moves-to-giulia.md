@@ -3814,6 +3814,9 @@ The branch `converter-next-giulia` moves the fixed commit to 41a3651f1. That com
   `count("an", text)`, where the first value is a pattern and no test. So a method of the library with a slot for each value no longer replaces a support method that names a type there.
 - 16 support methods went away, because the general methods of the library do the same: `max` and `min` with an `Int32`, `join` for symbols, numbers and tuples, `foreach` for a tuple and for a set,
   and the folds over the values of a dictionary. The small libraries of the tests have these general methods too, so the same samples are accepted.
+- Seven programs of `sample/MissingMethods.gl` give the result of Julia in this Giulia: the copies of own structs with `deepcopy`, the common values of two tuples and of a list and a tuple, a method
+  with a fixed count of arguments beside one with a list of them, a selected call with `Val{:kind}`, and the type above the type of a type. The sample has them now. Three programs stay in the file.
+- The complete run of the converter tests with 41a3651f1 found only two old expectations: the count of the checks of the samples (663, all equal), and these seven programs.
 
 These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
 
@@ -3838,7 +3841,7 @@ These gaps close with `wrong-answers`:
 
 The converted packages for tables showed small forms that Giulia refuses. "Giulia converter" ran a sample of each one with f51725dbb. This branch starts at `converter-next-giulia` and
 lands after the move of the fixed commit. Each form has a sample in the part "forms".
-The complete Julia tests of the converter pass on top of the raise to 41a3651f1: 5,184 checks, 3 with a marker, and 75 checks for the calls of C. All 89 sets of the part "forms" pass in both
+The complete Julia tests of the converter pass on top of the raise to 41a3651f1: 5,201 checks, 3 with a marker, and 78 checks for the calls of C. All 90 sets of the part "forms" pass in both
 languages with Giulia 41a3651f1. The branch also holds `converter-variable-types`, and both land together with the raise.
 
 - [x] The call of an operator with a list of values, `*(first, list...)`, has the operator in parentheses. Giulia refuses this call too when only the run knows the count of the list. So the answer
