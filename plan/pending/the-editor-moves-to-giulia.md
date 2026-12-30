@@ -3534,8 +3534,13 @@ Julia needs 161 s.
 - **The tooltip delay** takes nearly all of the time of 72 steps: 28 s in Giulia and 26 s in Julia. A move of the pointer starts it, and a click starts no wait.
 - **The page of the frame times** takes the rest: 27 to 33 s in Giulia and 13 to 14 s in Julia, for the 3 steps after its click. Only the chart package has a projection for this page. The
   platform alone writes each number of up to 1,000 frames as text.
-- **Proposal of the assistant, with no word of the user yet:** only the test sets the tooltip delay and the time of a double click to 0.1 s, with a new keyword of `run_window_workload`. The workload
-  that compiles code ahead keeps 0.5 s, because a check with 0.2 s lost 2 lines of compiled code on 2026-12-14. The coordinator asks the user when `run_code` is on `main` of Giulia.
+- **Only the test sets the tooltip delay and the time of a double click to 0.1 s.** The user approved it on 2026-12-30 ("F: yes to all", point F3). The keyword `settings_groups` of `run_application_workload` and
+  `run_window_workload` gives the settings. The workload that compiles code ahead keeps 0.5 s, because a check with 0.2 s lost 2 lines of compiled code on 2026-12-14.
+- **The checks at GitHub (2026-12-30, Julia 1.13.6):** on 8fbbd55cd, the platform suite has 242,055 passed, 0 failed and 44 known broken, and the static guards are green. `test_window_workload` needs 87.5 s there, and
+  32.5 s of it compile code.
+
+**A session with no agent stops without a warning (point F6).** `stop_external_agent!` asked a session with no connection to stop, and wrote "The agent did not stop." into the log. With only the new check (181ab202c),
+the platform suite is red at this one check and nowhere else. With the repair it is green. Two test files also import `is_form_record` now, which they used without an import.
 
 ### The branch `converter-kernel-sets`
 
@@ -3673,7 +3678,7 @@ It starts from `converter-function-variables`. A program that contains the edito
 - [x] The converter tests in Julia: 4,995 passed and 3 known broken, and 73 of 73 for the calls of C. In Giulia 687ad5962, 81 of 81 tests of the part "forms" with 621 checks and 79 of 79 checks of the sample with calls of C pass.
 - [x] The texts of the whole editor, before and after. Of 38,700 definitions, 6 differ: `_read_settings_values`, `load_appearance!`, `_print_pane_bars`, `_compute_app_load_order`, `build_package_release!` and
   `make_openrouter_relevance_model`. Each one gives its list to `make_sourced_dictionary`. Julia gives a `Dict{Any,Any}` for an empty `Vector{Any}` in four such rules of the editor. No call of C differs.
-- [ ] The complete converter tests with Giulia, before a land.
+- [x] The complete converter tests with Giulia 687ad5962, on `converter-macro-refusals`, which holds this branch: 5,131 passed, 0 failed, 3 known broken, and 81 calls of C.
 
 **Facts, with small texts in Giulia 868d38248.** A call of C takes a value only when Giulia knows its type before the run. `text::T where {T}` has an exact type when the caller knows the type. The check `::Ptr{Int8}` stops for a text and
 passes for an own type and for an open value. Without the check, a text and an own type pass, and an open value stops. An `if text isa String` with a call of C in both branches passes in all cases.
@@ -3694,6 +3699,10 @@ projectured", with the converter 96915b523, on 2026-12-30.
 - [x] The methods for `Base.unsafe_convert` stay with the support function `convert_to_address`. The rule also took this function, so the calls of C did not reach the methods, such as the one for `SdlRenderer` of the
   editor. The complete run with Giulia showed the fault with two red checks, and no test in Julia showed it. Now a test in Julia compares the text of these methods. It also asks for one function of each kind that Julia
   calls itself (`unsafe_convert`, `cconvert`, `convert`, `show`, `getproperty`, `setproperty!`, `iterate`, `hash`): none is a function of the program. In the editor, the rule takes only `Base.display` and `Base.unsafe_write`.
+  Julia itself calls some functions of `Base`, such as `unsafe_write` from `write` and `print`. A method of the program for such a function has no effect inside the library of Giulia.
+- [x] After the merge with `main`: the tests in Julia have 5,026 passed and 0 failed, the calls of C have 75 of 75 checks, the part "forms" is equal in both languages (83 tests, 629 checks), and 38,237 of 38,700 definitions of the whole editor
+  have a text, 6 more than before the branch. The repair for `Base.unsafe_convert` takes one of them back, `wake_backend!`, because Giulia has no `unsafe_convert`. None is lost.
+- [x] The complete converter tests with Giulia 687ad5962, on `converter-macro-refusals`, which holds this branch: 5,131 passed, 0 failed, 3 known broken, and 81 calls of C.
 - [ ] A count with the packages for tables, in the program of "Giulia projectured".
 
 **Decisions** (proposals of the assistant):
@@ -3728,11 +3737,16 @@ packages for tables, only `AnnotatedString` would need this rule, and it stops 3
 
 It starts from `converter-base-functions`. The packages for tables show which small forms of Julia the converter refuses most. The branch has the forms that need no change of Giulia.
 
-- [ ] A lone `:` as a place, an argument or a default value. It is the only reason of 98 methods, together with the index that has it.
-- [ ] `T >: Missing`, `ifelse(test, left, right)` and `one(T)`.
-- [ ] `show(io, format, value)` with a `MIME`. The editor has 7 such methods, and 5 of its tests use them.
-- [ ] `@sync` with the tasks of its code, and `Threads.nthreads()` as 1 under `has_one_thread`. They are the only reasons of the struct `DataFrame`.
-- [ ] A list of the converter lines that refuse a type parameter, and a form for the most frequent ones.
+- [x] A lone `:` as a place, an argument or a default value. It is the only reason of 98 methods, together with the index that has it.
+- [x] `T >: Missing`, `ifelse(test, left, right)` and `one(T)`.
+- [x] `show(io, format, value)` with a `MIME`. The editor has 7 such methods, and 5 of its tests use them.
+- [x] `@sync` with the tasks of its code, and `Threads.nthreads()` as 1 under `has_one_thread`. They are the only reasons of the struct `DataFrame`.
+- [x] A list of the converter lines that refuse a type parameter, and a form for the most frequent ones: a type with a number of dimensions, a part of a union that is only a limit, and a value in the braces of a
+  slot. The others stay refused, such as a type variable deeper in the braces and an open tuple with names.
+- [x] The tests in Julia: 5,083 passed and 0 failed. The part "forms" is equal in both languages (86 tests, 653 checks).
+- [x] The texts of the whole editor: 38,253 of 38,705 definitions have a text, and 38,237 before. Eleven are methods of the editor, such as six methods of `show` with a format, and five are new answers of `has_own_show`,
+  `has_index` and `has_length` for types that the converter knows now. None is lost.
+- [x] The complete converter tests with Giulia 687ad5962, on `converter-macro-refusals`, which holds this branch: 5,131 passed, 0 failed, 3 known broken, and 81 calls of C.
 
 **Decisions** (proposals of the assistant):
 
@@ -3757,10 +3771,11 @@ It starts from `converter-package-forms`. The user approved the change on 2026-1
 - [x] **A write into a list that takes no write throws the error of Julia.** `list[1] = 3` with an `ImmutableList` calls the method of Julia for each `AbstractArray`, which throws a `CanonicalIndexError`. Giulia has no such method and
   refused the program. The converter adds a method `Base.setindex!(list::X, value, place::Int)` that throws, one for each `AbstractVector` type of the program that no method of a package changes. The methods of Julia say which
   types these are.
-- [ ] The converter tests in Julia, and the part "forms" in Giulia.
+- [x] The converter tests in Julia: 5,089 passed and 0 failed. The part "forms" is equal in both languages (86 tests, 658 checks).
 - [ ] The kernel set `test_immutable_a_list_copies_its_items_and_takes_no_write` passes in Giulia.
-- [ ] The texts of the whole editor, before and after.
-- [ ] The complete converter tests with Giulia, before a land.
+- [x] The texts of the whole editor, before and after: 7 list types of the editor get the method, and no other definition of 38,705 differs.
+  After the merge with `main` 4fa77ec12 and the repair for `Base.unsafe_convert`, 38,259 of 38,708 definitions have a text. The part "forms" is equal in both languages again (86 tests, 658 checks).
+- [x] The complete converter tests with Giulia 687ad5962, on `converter-macro-refusals`, which holds this branch: 5,131 passed, 0 failed, 3 known broken, and 81 calls of C.
 
 **Decision** (a proposal of the assistant): the converter adds a method, and it does not change the assignment. So a list whose type only the run knows also throws this error.
 

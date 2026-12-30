@@ -11,7 +11,7 @@ using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, Point2D, S
     color_red
 using ProjecturedPlatform.WidgetModule: ObjectToWidget, ObjectToWidgetIoMap, WidgetButton,
     WidgetCard, WidgetCheckbox, WidgetComposite, WidgetSwitch, WidgetText, WidgetToGraphics,
-    make_object_field_widget, make_object_field_widget_dispatch
+    is_form_record, make_object_field_widget, make_object_field_widget_dispatch
 
 # An object whose parameters are cells, as an object that a person configures
 # has them: a pattern, a flag, and a colour that the form does not show.

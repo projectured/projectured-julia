@@ -149,7 +149,8 @@ end
 
 """
     run_application_workload(files; steps, llm = nothing, timeout = 300,
-                             backend = WorkloadBackend(; events = Event[])) -> Nothing
+                             backend = WorkloadBackend(; events = Event[]),
+                             settings_groups = SettingsGroup[]) -> Nothing
 
 Run the application window as `run_application` runs it, on `backend`, in a
 temporary folder that holds `files`, and give it the [`WorkloadStep`](@ref)s of
@@ -157,7 +158,8 @@ temporary folder that holds `files`, and give it the [`WorkloadStep`](@ref)s of
 the Files pane lists. `llm` is the model of the assistant; with `nothing`, a
 turn of the assistant fails, as it does when no model is named. The backend
 takes the inputs of the steps by [`send_workload_inputs!`](@ref), and a backend
-of another package that has a method of it runs the same steps.
+of another package that has a method of it runs the same steps. The window starts
+with each group of `settings_groups` in place of the default group of its type.
 
 The steps run as [`run_workload_steps!`](@ref) runs them, and after the last
 step the folder is removed. A package calls it in its `@compile_workload`, so
@@ -165,7 +167,8 @@ that its package image holds the code of the steps.
 """
 function run_application_workload(files::AbstractVector{<:Pair}; steps::AbstractVector{<:WorkloadStep},
                                   llm = nothing, timeout::Real = 300,
-                                  backend::Backend = WorkloadBackend(; events = Event[]))
+                                  backend::Backend = WorkloadBackend(; events = Event[]),
+                                  settings_groups::AbstractVector{<:SettingsGroup} = SettingsGroup[])
     directory = mktempdir()
     try
         for (name, text) in files
@@ -174,6 +177,7 @@ function run_application_workload(files::AbstractVector{<:Pair}; steps::Abstract
         # No file and no variable of the environment starts a server, a process
         # or a connection to a model.
         settings = make_application_settings(nothing; assistant = :none, mcp = false)
+        foreach(group -> set_settings_group!(settings, group), settings_groups)
         # The loop writes a line for each operation that it applies; the task of
         # the loop keeps the logger of the scope that starts it.
         logger = Base.CoreLogging.ConsoleLogger(stderr, Base.CoreLogging.Warn)
@@ -517,7 +521,8 @@ _get_held_value(@nospecialize(value)) =
     value isa AbstractCell ? (is_cell_valid(value) ? value[] : nothing) : value
 
 """
-    run_window_workload(; backend = WorkloadBackend(; events = Event[])) -> Nothing
+    run_window_workload(; backend = WorkloadBackend(; events = Event[]),
+                        settings_groups = SettingsGroup[]) -> Nothing
 
 Run the gestures of the application window with [`run_application_workload`](@ref)
 on `backend`: each item of each menu but File › Exit, the open of a text file and
@@ -530,9 +535,12 @@ opens a document of its own type or changes the panes, and the printers compile
 for each type, so the list presses each one.
 
 The package of the platform calls it in its `@compile_workload`, and the package
-of a backend calls it with its own backend.
+of a backend calls it with its own backend. Both keep the default settings of the
+pointer, because a shorter wait for a tooltip compiles less code. A test gives
+shorter waits with `settings_groups`.
 """
-function run_window_workload(; backend::Backend = WorkloadBackend(; events = Event[]))
+function run_window_workload(; backend::Backend = WorkloadBackend(; events = Event[]),
+                             settings_groups::AbstractVector{<:SettingsGroup} = SettingsGroup[])
     files = ["a.txt" => "one two three\nfour\n",
              "b.pred" => print_pred_text(CellVector(Any[PrimitiveString("first"),
                                                          PrimitiveString("second")]))]
@@ -577,7 +585,7 @@ function run_window_workload(; backend::Backend = WorkloadBackend(; events = Eve
         WorkloadKey(:f1), WorkloadKey(:f1),
         WorkloadKey(:p; ctrl = true, shift = true), WorkloadTyping("ab"), WorkloadKey(:escape),
         WorkloadKey(:w; ctrl = true)]
-    run_application_workload(files; steps, backend,
+    run_application_workload(files; steps, backend, settings_groups,
                              llm = make_workload_llm("1 + 1"; answer = "The sum is two."))
 end
 
