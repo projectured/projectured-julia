@@ -719,7 +719,7 @@ function test_explorer()
         _nav_press!(editor, backend, _explorer_click(backend, "a.txt"))
         @test _explorer_run_frames_until(editor, () -> _nav_has_text(backend, "alpha"))
         file = find_open_file_document(joinpath(root, "a.txt"); editor)
-        _edit_watched_text!(file, "gamma")
+        _explorer_edit_file_text!(file, "gamma")
         # Another file takes the page. The file keeps its edits and its row.
         _nav_press!(editor, backend, _explorer_click(backend, "b.txt"))
         @test _explorer_run_frames_until(editor, () -> _nav_has_text(backend, "beta"))
@@ -2432,6 +2432,14 @@ _explorer_draw_file_view(editor, view) =
     run_with_evaluation_editor(editor) do
         length(print_document(FileViewToWidget(), nothing, view, PrinterContext()).output.children)
     end
+
+# An edit of the text of `file` that its history records. An entry is a value, so each
+# edit takes its text as its label: two equal entries would be one step.
+function _explorer_edit_file_text!(file, text)
+    history = get_file_content(file)
+    set_cell_value!(getfield(get_wrapped_document(history), :value), text)
+    UndoModule.push_undo_entry!(history, UndoModule.UndoEntry(text, OperationModule.DoNothingOperation(), nothing))
+end
 
 # Whether `file` holds the text of every change that was reported.
 _explorer_is_file_read(file) =

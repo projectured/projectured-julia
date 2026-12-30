@@ -1,6 +1,9 @@
 # The question before the editor quits while an open file has edits that no save
 # wrote. The wrapper `shell` of `build_editor` puts it around everything.
 
+using ..ProjecturedPlatformTest: _explorer_edit_file_text!, _explorer_is_file_read, _explorer_run_frames_until,
+                                _nav_has_text
+
 # An editor with the chrome of a window and a tab for each file of `names`, which
 # holds the line "one". The answer has the editor, the backend and the paths.
 function _qa_editor(names...; keywords...)
@@ -17,7 +20,7 @@ function _qa_editor(names...; keywords...)
         open_file!(path; editor)
         run_frame!(editor)
         file = find_open_file_document(path; editor)
-        _run_frames_until(editor, () -> _is_file_read(file))
+        _explorer_run_frames_until(editor, () -> _explorer_is_file_read(file))
     end
     (editor, backend, paths)
 end
@@ -75,7 +78,7 @@ function test_quit_asking()
 
     @testset "with such edits, each way to quit asks, and the window stays" begin
         editor, backend, paths = _qa_editor("a.txt", "b.txt"; quit_on_escape = true)
-        _edit_watched_text!(find_open_file_document(paths[1]; editor), "two")
+        _explorer_edit_file_text!(find_open_file_document(paths[1]; editor), "two")
         for event in (_qa_key(:q; ctrl = true), _qa_key(:escape), _qa_close())
             operation = _qa_read!(editor, backend, event)
             @test !_qa_is_quit(operation)
@@ -98,7 +101,7 @@ function test_quit_asking()
     @testset "Return in the question saves the files and quits" begin
         editor, backend, paths = _qa_editor("a.txt", "b.txt", "c.txt")
         for path in paths[1:2]
-            _edit_watched_text!(find_open_file_document(path; editor), "two")
+            _explorer_edit_file_text!(find_open_file_document(path; editor), "two")
         end
         dialog = _qa_ask!(editor, backend).content
         @test occursin("a.txt\nb.txt", dialog.content.content) && !occursin("c.txt", dialog.content.content)
@@ -109,7 +112,7 @@ function test_quit_asking()
 
     @testset "Discard quits and writes nothing" begin
         editor, backend, paths = _qa_editor("a.txt")
-        _edit_watched_text!(find_open_file_document(paths[1]; editor), "two")
+        _explorer_edit_file_text!(find_open_file_document(paths[1]; editor), "two")
         discard = collect(_qa_ask!(editor, backend).content.buttons)[2]
         @test_throws QuitEditorException evaluate_operation(editor, InvokeActionOperation(discard.action))
         @test read(paths[1], String) == "one\n"
@@ -118,7 +121,7 @@ function test_quit_asking()
     @testset "a save that is refused keeps the editor open, and the file says why" begin
         editor, backend, paths = _qa_editor("a.txt", "b.txt")
         file = find_open_file_document(paths[1]; editor)
-        _edit_watched_text!(file, "two")
+        _explorer_edit_file_text!(file, "two")
         write(paths[1], "three\n")
         _qa_ask!(editor, backend)
         evaluate_operation(editor, _qa_read!(editor, backend, KeyPress('\n'; time = 0.0); id = :quit_question))
@@ -131,7 +134,7 @@ function test_quit_asking()
     @testset "the close of a tab keeps the edits, and the question names the file" begin
         editor, backend, paths = _qa_editor("a.txt", "b.txt")
         files = [find_open_file_document(path; editor) for path in paths]
-        _edit_watched_text!(files[2], "two")
+        _explorer_edit_file_text!(files[2], "two")
         # Ctrl+W closes the tab at once and asks nothing.
         for _ in 1:2
             evaluate_operation(editor, _qa_read!(editor, backend, _qa_key(:w; ctrl = true)))
@@ -161,7 +164,7 @@ function test_quit_asking()
     @testset "Close others keeps the edits of each file that it closes" begin
         editor, backend, paths = _qa_editor("a.txt", "b.txt", "c.txt")
         files = [find_open_file_document(path; editor) for path in paths]
-        foreach(file -> _edit_watched_text!(file, "two"), files[1:2])
+        foreach(file -> _explorer_edit_file_text!(file, "two"), files[1:2])
         _qa_command!(editor, ClosePaneOtherTabsCommand())
         @test only(_qa_shown_files(editor)) === files[3]
         @test _qa_open_file_rows(editor) == [("a.txt", "unsaved edits"), ("b.txt", "unsaved edits"), ("c.txt", "")]
@@ -180,7 +183,7 @@ function test_quit_asking()
     @testset "a refused save of a file with no tab opens its tab, which says why" begin
         editor, backend, paths = _qa_editor("a.txt")
         file = find_open_file_document(paths[1]; editor)
-        _edit_watched_text!(file, "two")
+        _explorer_edit_file_text!(file, "two")
         evaluate_operation(editor, _qa_read!(editor, backend, _qa_key(:w; ctrl = true)))
         drain_operations!(editor)
         run_frame!(editor)
@@ -195,7 +198,7 @@ function test_quit_asking()
 
     @testset "the close of one of two windows asks nothing" begin
         editor, backend, paths = _qa_editor("a.txt")
-        _edit_watched_text!(find_open_file_document(paths[1]; editor), "two")
+        _explorer_edit_file_text!(find_open_file_document(paths[1]; editor), "two")
         evaluate_operation(editor, OpenWindowOperation(; id = :second, title = "second", style = :normal,
                                                          width = 200, height = 100, content = PrimitiveString("y")))
         run_frame!(editor)

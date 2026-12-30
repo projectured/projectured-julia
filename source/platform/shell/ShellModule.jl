@@ -31,7 +31,6 @@ using ..FileFormatModule
 using ..FileSystemModule
 using ..PaneModule
 using ..ScreenModule
-using ..SerializationModule
 using ..DocumentModule
 using ..EditorModule
 using ..EventModule

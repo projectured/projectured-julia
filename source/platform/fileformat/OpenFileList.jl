@@ -113,6 +113,28 @@ function _make_open_file_list()
 end
 
 """
+    find_unsaved_files(list::OpenFileList) -> Vector
+
+The files of `list` that have edits, and that a save writes to the disk. A file with
+no name, and a file that a person does not edit, are not in the answer, because no
+save writes them.
+
+Use it to ask before the editor quits, or to save all the files.
+
+# Example
+
+    find_unsaved_files(get_session_open_file_list())
+
+See also `has_unsaved_edits` and `get_session_open_file_list`.
+
+For the assistant.
+"""
+find_unsaved_files(list::OpenFileList) =
+    Any[file for file in list.files
+        if has_unsaved_edits(file) === true && !isempty(get_filename(file)) &&
+           is_editable_file_format(get_file_format(file))]
+
+"""
     find_open_file_document(path; editor = find_evaluation_editor()) -> FileDocument or nothing
 
 The file document at `path` in the open files of `editor`, or `nothing` when they do not

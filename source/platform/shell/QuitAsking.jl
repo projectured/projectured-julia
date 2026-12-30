@@ -47,12 +47,12 @@ function read_intent(p::QuitAskingProjection, recursion, change::Intent, iomap::
     # about the last window comes before that. A dialog that is open takes no close of
     # the window under it, so the question does not open two times.
     if _is_last_window_close(get_wrapped_document(iomap.input), change.gesture)
-        isempty(_find_unsaved_files(p.files)) ||
+        isempty(find_unsaved_files(p.files)) ||
             return Intent(change.gesture, _make_quit_question(p.files))
     end
     answer = read_child_intent(p, recursion, change, iomap, iomap.child_iomap)
     _has_quit(answer.operation) || return answer
-    isempty(_find_unsaved_files(p.files)) && return answer
+    isempty(find_unsaved_files(p.files)) && return answer
     Intent(answer.gesture, _replace_quit(answer.operation, _make_quit_question(p.files)),
            answer.description, answer.domain)
 end
@@ -82,13 +82,6 @@ _replace_quit(::QuitEditorOperation, question) = question
 _replace_quit(operation::CompoundOperation, question) =
     CompoundOperation(Any[_replace_quit(member, question) for member in operation.operations])
 
-# The open files with edits that a save would write. A file with no name, and a file
-# that a person does not edit, have nothing that Ctrl+S writes.
-_find_unsaved_files(files::OpenFileList) =
-    Any[file for file in files.files
-        if has_unsaved_edits(file) === true && !isempty(get_filename(file)) &&
-           is_editable_file_format(get_file_format(file))]
-
 # The most names of files that the question shows.
 const _QUIT_QUESTION_NAME_COUNT = 8
 
@@ -99,7 +92,7 @@ The dialog that asks what to do with the edits of `files` that no save wrote. It
 names the files, and its buttons are Cancel, Discard and Save all.
 """
 function make_quit_dialog(files::OpenFileList)
-    names = [get_document_title(file) for file in _find_unsaved_files(files)]
+    names = [get_document_title(file) for file in find_unsaved_files(files)]
     shown = first(names, _QUIT_QUESTION_NAME_COUNT)
     length(names) > length(shown) && push!(shown, string("and ", length(names) - length(shown), " more"))
     message = length(names) == 1 ? string(only(names), " has edits that are not saved.") :
@@ -131,12 +124,12 @@ end
 is_self_contained_operation(::SaveFilesAndQuitOperation) = true
 
 function evaluate_operation(editor, operation::SaveFilesAndQuitOperation)
-    for file in _find_unsaved_files(operation.files)
+    for file in find_unsaved_files(operation.files)
         evaluate_operation(editor, SaveFileOperation(file))
     end
-    refused = _find_unsaved_files(operation.files)
+    refused = find_unsaved_files(operation.files)
     isempty(refused) && evaluate_operation(editor, QuitEditorOperation())
-    evaluate_operation(editor, OpenFileOperation(abspath(get_filename(first(refused)))))
+    evaluate_operation(editor, OpenFileOperation(abspath(first(refused).filename)))
     nothing
 end
 
