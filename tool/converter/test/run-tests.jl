@@ -1918,7 +1918,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The new order of a union gives its type parameters new numbers, and the first use has the limit.
         @test rename("Union{1{#1},2{#2<:Vector{<:3}}}", "#1", "#2") == ["Union{~7{#1<:Vector{<:~6}},~8{#2}}", "#2", "#1"]
         # A number that is a value in the braces is no number of a thing.
-        @test rename("Val{3}", "AbstractArray{3,0}", "Vector{AbstractArray{#1<:4,2}}", "typeof(5)", "Tuple") == ["Val{3}", "AbstractArray{~6,0}", "Vector{AbstractArray{#1<:~5,2}}", "typeof(~4)", "Tuple"]
+        @test rename("Val{3}", "AbstractArray{3,0}", "Vector{AbstractArray{#1<:4,2}}", "typeof(5)", "Tuple") == ["Val{3}", "AbstractArray{~6,0}", "Vector{AbstractMatrix{#1<:~5}}", "typeof(~4)", "Tuple"]
         mktempdir() do folder
             write(joinpath(folder, "SampleProgram.gl"), "struct Label₇\n    size₈\n    text₉::String\nend\n\nfunction describe₁₀(a, label::Union{Nothing,Label})\n    return 1\nend\n")
             write(joinpath(folder, "numbers"), "5 aaaaaaaaaa SampleProgram.gl\n7 bbbbbbbbbb\n8 cccccccccc\n9 dddddddddd\n10 eeeeeeeeee\n10(Any, Union{Nothing,7}) ffffffffff\n")
@@ -2196,7 +2196,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 "Named{T}(size::Int) where {T}" => "Named{#1}(Int)", "(box::Box{T})(value::T) where {T}" => "(::Box{#1})(#1)", "Base.length(box::Box{T}) where {T}" => "length(Box)",
                 "a(a::Tuple, b::Tuple{}, c::Vector{<:Tuple})" => "a(Tuple,Tuple{},Vector{<:Tuple})", "a(a::Tuple{Vararg{Any}}, b::Tuple{Int,Vararg{Any}})" => "a(Tuple,Tuple{Int,Vararg{Any}})",
                 "a(a::Tuple{Vararg{T}}) where {T}" => "a(Tuple{Vararg{#1}})", "a(a::Tuple{T,Vararg{T}}) where {T<:Integer}" => "a(Tuple{#1<:Integer,Vararg{#1}})",
-                "a(a::Tuple{Vararg{Tuple{Vararg{Int}}}})" => "a(Tuple{Vararg{Tuple{Vararg{Int}}}})")
+                "a(a::Tuple{Vararg{Tuple{Vararg{Int}}}})" => "a(Tuple{Vararg{Tuple{Vararg{Int}}}})", "Grid(items::AbstractArray{<:Any,2})" => "Grid(AbstractMatrix)",
+                "a(a::AbstractArray{Int,2}, b::AbstractArray{Int,1}, c::AbstractArray{Int,0})" => "a(AbstractMatrix{Int},AbstractVector{Int},AbstractArray{Int,0})",
+                "a(a::AbstractArray{T,2}, b::T) where {T<:Real}" => "a(AbstractMatrix{#1<:Real},#1)", "a(a::Vector{<:AbstractArray{<:Any,2}})" => "a(Vector{<:AbstractMatrix})")
             @test compute_method_slot("function " * line) == slot && normalize_slot(slot) == slot
         end
         @test find_message_kind("`for` needs a value of an exact type, item gives Any; test it with `isa` first") === :open_loop

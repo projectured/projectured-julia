@@ -3826,6 +3826,10 @@ These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
 - [ ] The start of the converted editor has `WATCH_PLACE => make_watch_place()` beside the place of the log, and the replacements for the watched folders go. The user agreed to this start value on
   2026-12-30 at 12:46. The converter writes it for each test and each start that can make a `FolderMonitor`. A test of the sample counts the open files of `inotify` in both languages: a second monitor adds none.
   `_start_folder_watch!`, `close_file_change_store!` and `_stop_unused_folder_watch!` have the text of the editor now. The box gets its mark when the four sets `test_file_change_store_…` pass in Giulia.
+- [x] The slot of a method has one name for each abstract array type. Julia writes `AbstractArray{<:Any,2}` and Giulia writes `AbstractMatrix` for one type. The converter computed the first name and
+  read the second one in a message of Giulia. So the message about the constructor `CellTable(items::AbstractMatrix)` went to the struct `CellTable`, and the struct left the program. Now
+  `simplify_type` in `SlotName.jl` gives both names one form, as Julia prints them. Only the constructor stops, because Giulia has no matrix. Four slots of such heads are equal to those of
+  Giulia 41a3651f1. The complete Julia tests pass with it: 5,205 checks, 3 with a marker, and 78 checks for the calls of C.
 - [ ] Julia code with more than one statement, with comments and with docstrings goes through `parse_written_code`.
 - [ ] `2x`, a short definition, a chain of comparisons and a symbol with other characters stay as they are in Julia.
 
