@@ -4,7 +4,7 @@
 # context menu window is not in these editors, so a test takes the menu from the
 # answer of the click and lifts an item from its part, as the window does.
 
-using ProjecturedKernel.EditorModule: drain_operations!, read_rooted_command,
+using ProjecturedKernel.EditorModule: drain_operations!, find_rooted_operation, read_rooted_command,
     read_rooted_operation, run_frame!
 using ProjecturedKernel.EventModule: MouseMove
 using ProjecturedKernel.GestureModule: MouseClick
@@ -44,10 +44,21 @@ _nav_find_item(menu, label) = only(filter(item -> item.action.label == label, _n
 # lifts its operation from that part.
 function _nav_choose!(editor, opened, item)
     evaluate_operation(editor, item.command === nothing ?
-                                   read_rooted_operation(editor, opened.source, item.operation) :
+                                   _nav_lift_operation(editor, opened.source, item.operation) :
                                    read_rooted_command(editor, strip_reference_types(opened.source), item.command))
     drain_operations!(editor)
     run_frame!(editor)
+end
+
+# `operation`, relative to the part at `source`, from the root: from the part outward, the
+# first place from which the readers carry it, as the context menu window looks. No reader
+# follows a route into a row of a tree, so an operation of a row goes up from the tree.
+function _nav_lift_operation(editor, source, operation)
+    lifted = read_rooted_operation(editor, source, operation)
+    lifted === nothing || return lifted
+    find_rooted_operation(editor, source,
+                          relative -> reroot_operation(operation,
+                              Tuple(get_reference_steps(strip_reference_types(relative)))))
 end
 
 function test_navigator_gestures()

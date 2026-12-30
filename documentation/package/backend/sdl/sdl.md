@@ -94,7 +94,7 @@ Each shape of `POINTER_SHAPES` but the open hand and the closed hand has a curso
 | mouse motion | `MouseMove`, coalesced |
 | mouse wheel | `MouseScroll`, merged |
 | window close, window resize | `WindowClose`, `WindowResize` |
-| `SDL_QUIT` | `WindowQuit` on the id `:none` |
+| `SDL_QUIT` | `WindowQuit` on the id `:none`. It comes only from outside, such as from the end of the session: `_start_sdl_video!` turns off the one that SDL sends after the close of the last window |
 | window focus gained | nothing; a new query of the colour settings of the system, whose change comes later as `SystemColorsChange` on the id `:none`, and the next frame paints the whole window again |
 | window exposed, shown, restored, maximized | nothing; the next frame paints the whole window again, because the window system can drop the pixels of a window whose canvas did not change, as after Alt+Tab |
 

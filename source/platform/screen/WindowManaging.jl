@@ -224,7 +224,12 @@ function _apply_window_ops(iomap, change, inner)
             push!(rest, o)
         end
     end
-    Intent(change.gesture, _join_window_answers(given_back, rest, taken))
+    answer = _join_window_answers(given_back, rest, taken)
+    # A bare Escape that closed a window, such as a dialog, goes no further, as one that
+    # closed a popup: a wrapper around the screen quits on an Escape with no answer.
+    answer === nothing && change.gesture isa WindowInput && _is_bare_escape(change.gesture.event) &&
+        (answer = DoNothingOperation())
+    Intent(change.gesture, answer)
 end
 
 # `operations` with each `RecordPopupOpenerOperation` among them, or among the
