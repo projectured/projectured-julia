@@ -9,7 +9,9 @@ test_date_texts() = @testset "texts of days and moments" begin
     time = DateProgram.find_time("2026-02-28T09:05:01")
     @test time == DateTime(2026, 2, 28, 9, 5, 1) && string(time) == "2026-02-28T09:05:01"
     @test DateProgram.find_time("2026-02-29T09:05:01") === nothing && DateProgram.find_time("today") === nothing
-    @test string(Date(2026, 1, 31) + Dates.Month(1)) == "2026-02-28" && repr(Date("2026-11-24")) == "Dates.Date(\"2026-11-24\")"
+    @test string(Date(2026, 1, 31) + Dates.Month(1)) == "2026-02-28"
+    # Giulia writes the type without its module.
+    @test endswith(repr(Date("2026-11-24")), "Date(\"2026-11-24\")")
 end
 
 test_own_names() = @testset "own functions with the names of the package" begin
@@ -30,7 +32,8 @@ end
 
 test_date_types() = @testset "the types of the package" begin
     @test [DateProgram.describe_type(type) for type in (Date, DateTime, Int, String)] == ["time", "time", "number", "other"]
-    @test DateProgram.count_seconds() > 0
+    # A test in Giulia has a clock of its own, so the year is not known here.
+    @test abs(DateProgram.count_seconds() - time()) < 60
 end
 
 end

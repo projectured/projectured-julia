@@ -628,6 +628,7 @@ text = format(start, "yyyy-mm-dd")
 
 A program can have an own function with the name of one of these functions, such as `format`. The converter gives the own function another name, as it
 does for each name of the library. A function of the package that the library does not have stays a reason in the report, such as `Dates.toprev`.
+The text of a value has no module either: `repr(Date("2026-11-24"))` gives `Date("2026-11-24")`, and Julia writes `Dates.Date("2026-11-24")`.
 The packages that the library covers in this way stand in `LIBRARY_PACKAGES` of [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl).
 
 ### Questions for a method

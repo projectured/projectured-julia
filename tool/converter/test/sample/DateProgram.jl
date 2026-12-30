@@ -66,7 +66,7 @@ function describe_day(day::Date)
     return string(month, "/", value)
 end
 
-"The seconds of the clock from the year 2026 on. A run after this year has more of them."
-count_seconds() = Dates.datetime2unix(Dates.now(Dates.UTC)) - Dates.datetime2unix(DateTime(2026))
+"The seconds of the clock from the start of the year 1970 on."
+count_seconds() = Dates.datetime2unix(Dates.now(Dates.UTC))
 
 end
