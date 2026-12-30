@@ -12,10 +12,9 @@ struct UnexpandedMacro
 end
 
 """
-The macros of Julia whose code has only forms that the converter knows, so Julia expands them. `@nexprs` and `@ntuple` write one piece of code some times,
-and `@static` takes the branch for the computer that converts.
+The macros of Julia whose code has only forms that the converter knows, so Julia expands them. `@nexprs` and `@ntuple` write one piece of code some times.
 """
-const EXPANDED_MACROS = Set{Symbol}(Symbol.(("@NamedTuple", "@lock", "@static", "@nexprs", "@ntuple")))
+const EXPANDED_MACROS = Set{Symbol}(Symbol.(("@NamedTuple", "@lock", "@nexprs", "@ntuple")))
 
 "The module at the root of `owner`."
 function find_root_module(owner::Module)
@@ -67,6 +66,27 @@ function expand_each_macro(owner::Module, x)
     end
 end
 
+"The code that the macro call `x` makes, or `nothing` when the macro does not take its arguments, such as `@nexprs N code` with a count that only the run knows."
+function expand_macro(owner::Module, x)
+    return try
+        Some(Base.invokelatest(macroexpand, owner, x))
+    catch
+        nothing
+    end
+end
+
+"""
+The code that `@static x` stands for on the computer that converts. Julia computes the condition of an `if`, an `&&` or an `||` when it reads the
+code, and only the code of the chosen branch must have a meaning there. A condition inside of that branch belongs to the run.
+"""
+function take_static_branch(owner::Module, x)
+    head = get_head(x)
+    is_true = Base.invokelatest(Core.eval, owner, x.args[1])::Bool
+    xor(is_true, head === :||) && return x.args[2]
+    length(x.args) == 3 && return get_head(x.args[3]) === :elseif ? take_static_branch(owner, x.args[3]) : x.args[3]
+    return head in (:if, :elseif) ? nothing : is_true
+end
+
 function mark_library_macros(rules::ProgramRules, owner::Module, x)
     x isa Expr || return x
     x.head === :quote && return x
@@ -91,7 +111,9 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
             return mark_library_macros(rules, owner, Expr(:macrocall, GlobalRef(Base, Symbol("@async")), x.args[2], x.args[end]))
         # The tasks of a program share one thread, so a plain field gives what an atomic field gives.
         name === Symbol("@atomic") && length(arguments) == 1 && is_plain_atomic(arguments[1]) && return arguments[1]
-        name in EXPANDED_MACROS && return Base.invokelatest(macroexpand, owner, Expr(:macrocall, x.args[1], x.args[2], arguments...))
+        name === Symbol("@static") && length(x.args) == 3 && return mark_library_macros(rules, owner, take_static_branch(owner, x.args[3]))
+        expanded = name in EXPANDED_MACROS ? expand_macro(owner, Expr(:macrocall, x.args[1], x.args[2], arguments...)) : nothing
+        expanded === nothing || return something(expanded)
         # The place of the call says which folder `@__DIR__` gives.
         name === Symbol("@__DIR__") && return Expr(:call, LibraryMacro(name), x.args[2])
         # A line of the log has the place of its code.

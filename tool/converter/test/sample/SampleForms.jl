@@ -2874,7 +2874,13 @@ function sum_first_two(values)
 end
 
 "The count of the characters at the end of a line, for the computer that converts."
-count_line_ending() = @static Sys.iswindows() ? 2 : 1
+count_line_ending() = @static if VERSION < v"1.0"
+    count_old_ending()
+elseif Sys.iswindows()
+    2
+else
+    1
+end
 
 "A name of an older version, which still works."
 function get_old_width(box::Box)
