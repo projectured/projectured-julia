@@ -101,15 +101,14 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol}; whole_
 end
 
 """
-The methods for each call in `part` that has no method there with the count of its values. A replacement only names the functions that it calls, so each
-such function without a method in `part` gives all its methods. `by_thing` has the places of the definitions of each thing.
+The methods for each call in `part` that has no method there with the count of its values. A function that is a value, and one that a replacement
+names, gives all its methods when `part` has none of them. `by_thing` has the places of the definitions of each thing.
 """
 function find_methods_of_calls(definitions::Vector{ConvertedDefinition}, by_thing::Dict{Thing, Vector{Int}}, part::Set{Int})
     found = Set{Int}()
     get_kind(index) = definitions[index].definition.kind
     is_function(thing) = all(index -> get_kind(index) in (:method, :function_name), get(by_thing, thing, ()))
-    names_function(index, need) = need.count == -1 && :replacement in definitions[index].forms && is_function(need.thing)
-    for need in Set(need for index in part for need in definitions[index].needs if need.count >= 0 || names_function(index, need))
+    for need in Set(need for index in part for need in definitions[index].needs if need.count >= 0 || need.count == -1 && is_function(need.thing))
         fitting = [index for index in get(by_thing, need.thing, ()) if get_kind(index) === :method && (need.count == -1 || need.count in definitions[index].counts)]
         any(in(part), fitting) || union!(found, fitting)
     end

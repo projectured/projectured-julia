@@ -27,6 +27,17 @@ function open_keyword(c::Conversion, part)
     return Expr(:..., Expr(:support, "make_named_values", Expr(:ref, :Any, part)))
 end
 
+"""
+The code `x` of a tuple whose parts go behind a `;`. The empty tuple of a branch, as in `(is_short ? (count = 1,) : ())...`, becomes the empty tuple
+with names. Julia takes both there, and Giulia takes only the parts of a tuple with names.
+"""
+function name_empty_tuples(x)
+    x == Expr(:tuple) && return Expr(:tuple, Expr(:parameters))
+    get_head(x) in (:if, :elseif) && return Expr(x.head, x.args[1], map(name_empty_tuples, x.args[2:end])...)
+    get_head(x) === :block && !isempty(x.args) && return Expr(:block, x.args[1:end-1]..., name_empty_tuples(x.args[end]))
+    return x
+end
+
 "Whether `x` is the code of a tuple with names, such as `(; a = 1)`."
 is_named_tuple(x) = get_head(x) === :tuple && any(item -> get_head(item) in (:(=), :parameters, :kw), x.args)
 

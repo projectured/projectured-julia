@@ -183,6 +183,12 @@ function measure_work(work)
     return value, Base.gc_time_ns() >= collected && Base.gc_bytes() >= bytes && newly_compiled >= compiled, Base.Experimental.task_running_time_ns(current_task())
 end
 
+"The count of the tasks that run together."
+count_workers() = max(1, Sys.CPU_THREADS)
+
+"The folder of the program that runs."
+get_program_folder() = Sys.BINDIR
+
 "The name of the system. No library has the function for another system."
 function name_system()
     Sys.iswindows() && ccall((:GetVersion, "kernel32"), Cint, ())
@@ -270,6 +276,16 @@ function describe_size(size::Int)
     end
     return "none"
 end
+
+"A mark at a place of a grid."
+struct GridMark
+    name::Symbol
+    place::Int
+end
+
+# The inner rule reads the variable of the outer loop, so only the whole rule gives the type of its values.
+const GRID_MARKS = [GridMark(name, place) for name in (:left, :right) for place in (1, 2)]
+name_grid_marks() = join([string(mark.name, mark.place) for mark in GRID_MARKS], " ")
 
 "The share of a level, with values of other types beside it."
 struct LevelMark{T}

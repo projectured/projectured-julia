@@ -93,6 +93,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         make_copy(limit) = size -> size < limit
         make_other(limit) = size -> size > limit
         @test same(make_test(3), make_copy(3)) && !same(make_test(3), make_copy(4)) && !same(make_test(3), make_other(3)) && !same(length, size)
+        @test startswith(find_foreign(:GRID_MARKS).text, "const GRID_MARKS::Vector{GridMark} = compute_value(Vector{GridMark}) do\n    temporary_1 = GridMark[]\n    for name in (:left, :right)\n        for place in (1, 2)\n")
         @test startswith(find_foreign(:SIZE_RULES).text, "const SIZE_RULES::") && occursin("for rule in SIZE_RULES\n", find_foreign(:describe_size).text)
     end
 
@@ -128,7 +129,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test make_value_code(Dict{Symbol, Any}(:low => (1, "a"))).args[2].args[3] == :((1, "a"))
         # Only a constant of a fixed type gets this text, and only when each part of its value has a code. The small library has no dictionary.
         texts = write_stored_values(FOREIGN_CALLS)
-        @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(vcat([:SIDE_LENGTHS, :LEVEL_MARKS, :CORNER_NAMES, :CORNER_LABELS, :CORNER_KEYS], isempty(ARGS) ? Symbol[] : [:CORNER_COUNTS]))
+        @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(vcat([:SIDE_LENGTHS, :LEVEL_MARKS, :CORNER_NAMES, :CORNER_LABELS, :CORNER_KEYS, :GRID_MARKS], isempty(ARGS) ? Symbol[] : [:CORNER_COUNTS]))
         text = only(stored.text for stored in values(texts) if stored.thing[2] === :LEVEL_MARKS)
         @test occursin("LevelMark(0.14285714285714285, \"low\", (1, :level), nothing)", text) && !occursin("read_levels", text) && startswith(text, "const LEVEL_MARKS::")
         # The report names the constant with the definitions that Giulia does not take.
@@ -163,6 +164,9 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test find_foreign(:has_lost_package).text == "function has_lost_package()\n    return false\nend" && find_foreign(:has_own_package).text == "function has_own_package()\n    return true\nend"
         @test find_foreign(:is_compiling).text == "function is_compiling()\n    return ((Int32(0) != 0) || false)\nend"
         @test occursin("\n    if !(size > 0)\n        throw(AssertionError(\"the size is \$(size)\"))\n    end\n", find_foreign(:check_size).text)
+        # The folder of Julia and the count of the processors belong to the computer that converts, so the run asks for its own.
+        @test find_foreign(:get_program_folder).text == "function get_program_folder()\n    return find_program_directory()\nend"
+        @test find_foreign(:count_workers).text == "function count_workers()\n    return max(1, count_system_processors())\nend"
         # The part for another system stays out.
         @test find_foreign(:name_system).text == """
             function name_system()
@@ -201,7 +205,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             @test all(test -> test.julia == "passed", record.tests)
             @test !occursin("## The lines of the log", read(joinpath(folder, "report.md"), String))   # each line has a text
             @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", read(joinpath(folder, "report-calls.md"), String))
-            @test counts.tests == counts.same == 19 && counts.checks == counts.same_checks == 52
+            @test counts.tests == counts.same == 19 && counts.checks == counts.same_checks == 53
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end

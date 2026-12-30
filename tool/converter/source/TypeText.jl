@@ -46,12 +46,21 @@ struct TestOrigin
 end
 
 """
+What Julia finds for the values of a list from a rule. `element` is their type, or `nothing` when Julia does not know the method of the
+rule. With `is_settled` the types in the code are exact, so each run finds the same type.
+"""
+struct RuleType
+    element::Any
+    is_settled::Bool
+end
+
+"""
 The names of the things of one program in Giulia, and what the converter asked Julia before.
 `tests` has the place in the program in Julia that each test comes from, and `library` is the
 library of Giulia that the program starts with. `stopping` has the functions of the program that
 never give a value, and `used_stopping` those of them with a call whose value the program uses.
 `property_names` has the fields of its structs that have an own `getproperty`.
-`generator_methods` has the method or the constant of each list from a rule, and `element_types` the types of the
+`generator_methods` has the method or the constant of each list from a rule, and `rule_types` the types of the
 values of those lists that the converter asked for. `foreign_tests` has the tests that can reach a
 call of C. `first_values` has the arguments that make the first value of each constant that changes, and `reached_constants`
 those constants for each test that can reach one. `starts` has the functions that a run of the part starts with and that are no
@@ -73,7 +82,7 @@ struct ProgramNames
     used_stopping::Set{Thing}
     property_names::Set{Symbol}
     generator_methods::IdDict{Expr, Definition}
-    element_types::IdDict{Expr, Any}
+    rule_types::IdDict{Expr, RuleType}
     computed_constants::Set{Thing}
     foreign_tests::Set{Thing}
     first_values::Dict{Thing, Tuple}

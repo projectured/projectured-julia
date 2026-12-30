@@ -108,7 +108,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `findfirst(test, items)` and `findlast`, where the type of `items` has an own `iterate` | The same call. A support function goes through the values and counts them. It throws for a dictionary and for a tuple with names, because Julia gives their key. |
 | `findfirst(test, view(items, a:b))`, and the same for `findlast`, `sum`, `all`, `any` and `count` | `findfirst(test, items[(a:b)])`, because these functions only read the values |
 | `[f(item) for item in items if is_good(item)]` | A loop that fills a list. The inference of Julia gives the type of its values. When only the run knows this type, `narrow_list` gives the list the type of its values: their own type, or the nearest type above them when the values have two types. The loop fills a list with a wider type when the type of Julia has a limit that names another variable: `Page{S} where {T,S<:Tag{T}}` gives `Page{<:Tag}[]`. A list of tuples keeps the type that the inference found, because a tuple gives no type for a new list in Giulia. A list over two sources at once with a condition, as `[(x, y) for y in 1:2, x in 1:9 if x > y]`, is a loop in a loop, and the first variable changes fastest. The converter refuses such a list without a condition, which is a matrix. |
-| `Dict(key => value for item in items)`, when only the run knows the types of the pairs | Two lists that a loop fills, and `make_open_dictionary(keys, values)`. The dictionary gets the nearest type above its keys and above its values, as in Julia. An empty dictionary is an error when the inference of Julia does not know the types either. |
+| `Dict(key => value for item in items)`, when only the run knows the types of the pairs | Two lists that a loop fills, and `make_open_dictionary(keys, values)`. The dictionary gets the nearest type above its keys and above its values, as in Julia. An empty dictionary is a `Dict{Any,Any}` when Julia can find no type for the pairs in any run, for example for `items::Vector{Any}`. When a run of Julia can find one, the text has `make_filled_dictionary`, and an empty dictionary is an error. |
 | `f(; (name => find(name) for name in (:first, :last))..., size = 4)` | One keyword for each name: `first = …, last = …, size = 4`. The code must write the names. |
 | `Base.structdiff(values, (size = 0,))` | `remove_named_values(values, (size = 0,))`, a support function. It needs a Giulia with `NamedTuple{names}(values)`. |
 | `sum(f(item) for item in items)` | The same loop, and then the function. For `any` and `all`, the rule becomes a function, because they stop early. |
@@ -117,6 +117,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `f(items...)`, `[items..., x]`, `items...` as the last argument of a method, and `f(; options...)` | The same text. The checker of Giulia decides, and its message has the reason `splat`, `keyword_splat` or `variable_arguments`. |
 | `Base.length(box::Box, items...; options...) = length(box.parts, items...; options...)`, and the same for the other functions of a list | `Base.length(box::Box) = length(box.parts)`. The method gets the count of arguments that the function takes in Giulia, and no keywords. The checker refuses a call with another count. |
 | a method with `options...` that uses `options` in a closure, or in `haskey`, `get`, `keys`, `isempty`, `length` or `options[name]` | The line `temporary_1 = (; options...)` at the start of the method, and `temporary_1` in each use. |
+| `f(; (is_short ? (count = 1,) : ())...)`, an empty tuple in a branch of the value behind the `;` | `(;)` in place of `()`. Giulia takes only the parts of a tuple with names there. Julia takes both. |
 | a method with `options...` that has a loop over `options`, or gives `options` as one argument to a function | The line `temporary_1 = list_keywords((; options...))` at the start of the method. This support function gives a `KeywordPairs`, whose loop gives a pair for each keyword, as in Julia. A loop over a tuple with names gives only the values. |
 | `foldl(f, items; init = start)`, and `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value | A loop that changes one variable, as Julia computes them. The rule of a closure or of a generator stands in the loop itself. |
 | `repr(value; context = :limit => true)`, and the same for `sprint` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))` |
@@ -349,7 +350,7 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `at is Vector, find_next(…) gives Union{Nothing,Vector{Int}}`, for a variable with its first value in `count, at = 0, [1]` | `count, at = (0, open_value([1]))` |
 | `there is no method convert(Type{Dict{Int,Any}}, Nothing)`, for a variable that is `nothing` in some runs | `Row(open_value(measured), count)`, a field of this type gets an open value. The run ends with an error when the value is `nothing`, as in Julia. |
 | `an index needs an array or a text`, in a `@test_throws MethodError`, and an index write in a `@test_throws Exception` | `open_value(cell)[] = 1`, because the test asks for an exception of the run. |
-| `add_named() needs the keyword first`, in a `@test_throws UndefKeywordError` | `add_named(; open_value((second = 2,))...)`, so only the run knows the keywords of the call. |
+| `add_named() needs the keyword first` | `add_named(; open_value((second = 2,))...)`, so only the run knows the keywords of the call, and the run throws the `UndefKeywordError` of Julia. |
 
 `ANSWER_FORMS` in [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl) has the list of these forms.
 
@@ -373,6 +374,9 @@ A constant such as `const NO_PART = gensym(:no_part)` has a symbol that no other
 When another run can give another value, but the value itself is a plain one, the constant has the value of this load
 of the packages. Examples are a preference, a variable of the environment and a path that starts at `@__DIR__`. So the text
 of such a program belongs to the machine that converted it.
+
+A tuple with plain values and symbols has the same rule, because nothing can change it. An example is
+`const NAMES = Tuple(sort!(collect(keys(TABLE))))`, which becomes `const NAMES = ("left", "right")`.
 
 A table that never changes is also a value that Julia can not prove to be the same. So the rules of a program name such
 types in the field `fixed_types`: no code of the program changes a value of these types after its constructor. For a
@@ -473,7 +477,7 @@ module_tables = [ShapeModule]
 A value without a known type also goes to these functions, and they look in the run whether it is a module. Three limits:
 
 - **The table is the state after the load.** A name that the program adds to a module in a run is not in it.
-- **A value that Giulia can not have stays out.** Its name is in the table, and a read of the value stops with a message. Macros are such values.
+- **A value that Giulia can not have stays out.** Its name is in the table, and a read of the value stops with a message. Macros and scoped values are such values.
 - **A module without a table has only its name.** A question for its names stops with a message.
 
 Giulia has no docstrings, so code that reads `Base.Docs` needs a replacement. It finds the docstrings of a name in the field `docstrings` of its
@@ -555,6 +559,9 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 | `Base.gc_bytes()` | 0, because Giulia gives a program no count of its memory. So a measure of the memory of a program is always 0. |
 | `Base.Experimental.task_running_time_ns(task)` | `nothing`, as in Julia without the option `--task-metrics=yes` |
 | `Sys.isapple()`, `Sys.iswindows()`, `Sys.islinux()`, `Sys.isunix()`, `Sys.isbsd()` | The answer of the machine of the converter. The part of an `&&` or an `||` that this system does not run stays out. So the text belongs to one kind of system. |
+| `Sys.BINDIR` | `find_program_directory()` from [SystemFunctions.gl](../../tool/converter/support/SystemFunctions.gl), the folder of the program that runs |
+| `Sys.CPU_THREADS` | `count_system_processors()` from the same file, the processors of the computer that runs the program |
+| each other variable of the library of Julia, such as `DEPOT_PATH` | The definition is refused with the reason `a value of the library of Julia`, because the value belongs to the computer of the converter. |
 | `is_available()` of a package with a library of C, such as `Xorg_libX11_jll` | The answer that Julia gives on the machine of the converter |
 | `@assert condition text` | An `if` that throws an `AssertionError` with the text |
 | `@something first second` | An `if` that computes `second` only when `first` is `nothing` |
@@ -762,6 +769,9 @@ part `one type` has the list `Format[PlainFormat()]`. A part with `whole_lists` 
 the tests of whole packages, which can name a type only in the text of a file.
 
 Giulia refuses a call of a function that has no method for the count of the values. So when each method for a call would stay out, the part takes them with a body that only stops.
+Giulia also refuses the name of a function without a method as a value. So the part takes the methods of such a function in the same way.
+When no method of it can have a text, for example because each one takes a type that Giulia does not have, the function gets a method that takes
+no value. Then the code with the value runs, such as the table of a module, and only a call of the function throws a `MethodError`.
 
 A name can reach much more than a run calls. A window with a JSON document reaches 18,900 definitions, because each
 step of the editor can name many functions. So a part can also have a `run_list`, which names [a list of

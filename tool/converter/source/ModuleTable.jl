@@ -71,6 +71,8 @@ function write_table_value!(c::Conversion, owner::Module, name::Symbol)
     ('@' in string(name) || name in (:eval, :include)) && return nothing
     value = Base.invokelatest(getglobal, owner, name)
     value isa Module && return write_module!(c, value)
+    # Giulia reads a scoped value only in the place of its value, as in `LEVEL[]`, and a table holds no such place.
+    value isa ScopedValue && return nothing
     own = Conversion(c.names, owner)
     text = write_value!(own, GlobalRef(owner, name))
     isempty(own.reasons) && isempty(own.lines) || return nothing

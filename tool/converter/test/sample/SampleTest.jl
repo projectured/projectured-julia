@@ -18,6 +18,13 @@ struct Triangle <: SampleProgram.Shape
 end
 SampleProgram.get_area(triangle::Triangle) = div(triangle.base * triangle.height, 2)
 
+"A type without a value in the part `boxes`. The part has the function for it as a value, so it needs a method of the function."
+struct Ring
+    radius::Int
+end
+get_radius(ring::Ring) = ring.radius
+find_size_function(name::Symbol) = name === :ring ? get_radius : get_area
+
 "A sign that only the tests have. The program without its tests has one method less."
 SampleProgram.get_sign_text(::Val{:square}) = "square"
 
@@ -26,6 +33,7 @@ function test_boxes()
         box = Box(3)
         @test get_area(box) == 9
         @test measure_box(box) == 9
+        @test find_size_function(:box)(box) == 9
 
         @testset "a set with the variable of the function" begin
             @test box.width == 3
@@ -328,6 +336,8 @@ function test_forms()
         open_sizes = SampleProgram.list_open_sizes(Any[(:a, 1), (:b, nothing)])
         @test open_sizes isa Dict{Symbol, Any} && open_sizes[:a] === 1 && open_sizes[:b] == "none"
         @test SampleProgram.list_open_sizes(Any[(:a, 1), (:b, 2)]) isa Dict{Symbol, Int}
+        @test SampleProgram.list_row_sizes(Any[]) isa Dict{Any, Any} && isempty(SampleProgram.list_row_sizes(Any[]))
+        @test SampleProgram.list_row_sizes(Any[(:a, 1), (:b, 2)]) isa Dict{Symbol, Int} && SampleProgram.list_row_sizes(Any[(:a, 1), (:b, "b")]) isa Dict{Symbol, Any}
         @test SampleProgram.count_open_parts(Any[(1, "a"), (2, "b"), (3, :c)]) == 3 && SampleProgram.find_other_letter(["aa", "ab"]) == 'b'
         @test SampleProgram.write_wide_sides((left = 1, right = 2)) == "2 4 3"
         @test SampleProgram.read_shade("ff0") == (4080, nothing, 2, true) && SampleProgram.list_first_words(["a 'b c'", "d e"], 3) == ["a", "b c", "d"]
@@ -846,6 +856,10 @@ function test_forms()
         @test_throws MethodError SampleProgram.count_row([4, 5]; start = 1)
         @test_throws UndefKeywordError SampleProgram.add_named(second = 2)
         @test_throws UndefKeywordError SampleProgram.add_named()
+        @test SampleProgram.try_additions(4) == (5, "UndefKeywordError")
+        @test SampleProgram.count_row_marks(true) == 3 && SampleProgram.count_row_marks(false) == 5
+        @test SampleProgram.list_edge_names() === ("left", "right")
+        @test SampleProgram.has_line_break("ab\ncd", 2, 4) && !SampleProgram.has_line_break("ab\ncd", 1, 2)
         # The other side of a check can be the exception itself, or a regular expression for its text.
         @test_throws KeyError(:b) Dict(:a => 1)[:b]
         @test_throws DimensionMismatch("the sides differ") throw(DimensionMismatch("the sides differ"))

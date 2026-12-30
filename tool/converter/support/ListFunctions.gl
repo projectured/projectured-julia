@@ -454,15 +454,15 @@ function narrow_to_first(items::Vector{T}, first::S)::Vector{S} where {T, S}
 end
 
 # A dictionary from a rule when only the run knows the types of its pairs. The types of the keys and of the values are the nearest
-# types above them, as in Julia. An empty dictionary has the types of the two empty lists.
-function make_open_dictionary(keys::Vector{K}, values::Vector{V})::Any where {K, V}
+# types above them, as in Julia. An empty dictionary has open types, because the inference of Julia finds no type for its pairs.
+function make_open_dictionary(keys::Vector{Any}, values::Vector{Any})::Any
     if length(keys) == 0
-        return Dict{K,V}()
+        return Dict{Any,Any}()
     end
     return fill_open_dictionary(narrow_list(keys), narrow_list(values))
 end
 
-# The same for a rule whose types the inference of Julia does not know either.
+# The same for a rule whose types the inference of Julia can know in the run, and the converter does not.
 function make_filled_dictionary(keys::Vector{Any}, values::Vector{Any})::Any
     if length(keys) == 0
         error("the converter does not know the types of this empty dictionary")

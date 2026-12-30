@@ -1029,6 +1029,9 @@ end
 
 "Only the run knows the types of the values, so the pairs decide the types of the dictionary."
 list_open_sizes(parts) = Dict(name => (size === nothing ? "none" : size) for (name, size) in parts)
+
+"The list holds values of each type, so Julia finds no type for the pairs in any run, and an empty list gives a dictionary with open types."
+list_row_sizes(rows::Vector{Any}) = Dict(first(row) => last(row) for row in rows)
 count_open_parts(parts) = length(Base.IdSet{Any}(part for (_, part) in parts))
 find_other_letter(texts) = only(letter for text in texts for letter in text if letter != 'a')
 
@@ -2565,6 +2568,24 @@ list_first_numbers(count) = Tuple(1:count)
 
 "The sum of two numbers. The call must give the first one."
 add_named(; first, second = 1) = first + second
+
+"The sum of 1 and a number, and the name of the exception of a call that gives no first number."
+function try_additions(second::Int)
+    sum = add_named(first = 1; second)
+    fault = try string(add_named(; second)) catch exception; string(nameof(typeof(exception))) end
+    return sum, fault
+end
+
+"The sum of two keywords. A short row gives its own count, and each other row gives an empty tuple in the place of the keyword."
+add_row_marks(; start::Int, count::Int = 3) = start + count
+count_row_marks(is_short::Bool) = add_row_marks(; start = 2, (is_short ? (count = 1,) : ())...)
+
+"Julia can not prove that each load of the program gives these names. Nothing can change the tuple, so the program has the names of this load."
+const EDGE_NAMES = Tuple(sort!(collect(keys(Dict("right" => 2, "left" => 1)))))
+list_edge_names() = EDGE_NAMES
+
+"Whether the part of the text between two places has a line break. This part is a `SubString`."
+has_line_break(text::String, first::Int, last::Int) = '\n' in SubString(text, first, last)
 
 "The places of a grid that a rule takes. The first variable of the rule changes fastest."
 list_grid_places(limit) = [(x, y) for y in 1:2, x in 1:limit if x > y]
