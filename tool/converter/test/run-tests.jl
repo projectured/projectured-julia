@@ -2620,12 +2620,14 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test is_accepted(answer) && all(owner -> occursin("(name === :Seal_$owner)", answer.text), ("LayoutProgram", "Old")) && count("return :Seal\n", answer.text) == 2
         # The converter writes some of the texts only after it reads the answer of Giulia, so a complete run compares the results of both languages.
         isempty(ARGS) || mktempdir() do folder
-            @test Base.invokelatest(write_day_reports, rules, abspath(ARGS[1]), folder) == String[]
+            # The print of a number in Giulia does not read the option `:compact`, so this test is the only problem of the report.
+            problem = only(Base.invokelatest(write_day_reports, rules, abspath(ARGS[1]), folder))
+            @test startswith(problem, "The test `test_layouts_the_short_text_of_a_number()` gives `stopped` in Giulia and `passed` in Julia: ")
             record = open(read_day_record, joinpath(folder, "day-record.tsv"))
-            # Giulia does not have the type `Type{<:Record}` yet.
-            @test [test.name for test in record.tests if test.giulia != "passed"] == ["test_layouts_a_type_that_only_the_run_knows()"]
+            # Giulia does not have the type `Type{<:Record}` yet either.
+            @test sort!([test.name for test in record.tests if test.giulia != "passed"]) == ["test_layouts_a_type_that_only_the_run_knows()", "test_layouts_the_short_text_of_a_number()"]
             counts = count_day(record, "layouts")
-            @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (7, 6, 11, 9)
+            @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (8, 6, 12, 9)
         end
     end
 

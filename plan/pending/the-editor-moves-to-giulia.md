@@ -3838,19 +3838,19 @@ These gaps close with `wrong-answers`:
 
 The converted packages for tables showed small forms that Giulia refuses. "Giulia converter" ran a sample of each one with f51725dbb. This branch starts at `converter-next-giulia` and
 lands after the move of the fixed commit. Each form has a sample in the part "forms".
-The complete Julia tests of the converter pass on top of the raise to 41a3651f1: 5,184 checks, 3 with a marker, and 75 checks for the calls of C. A box gets its mark when the samples also pass in the
-new fixed Giulia.
+The complete Julia tests of the converter pass on top of the raise to 41a3651f1: 5,184 checks, 3 with a marker, and 75 checks for the calls of C. All 89 sets of the part "forms" pass in both
+languages with Giulia 41a3651f1. The branch also holds `converter-variable-types`, and both land together with the raise.
 
-- [ ] The call of an operator with a list of values, `*(first, list...)`, has the operator in parentheses. Giulia refuses this call too when only the run knows the count of the list. So the answer
+- [x] The call of an operator with a list of values, `*(first, list...)`, has the operator in parentheses. Giulia refuses this call too when only the run knows the count of the list. So the answer
   gives `+` and `*` a loop that starts with `first`. A program with a method of its own for more than two values keeps the call. A method of `*` with one argument stays a gap of Giulia.
-- [ ] `IOBuffer(; sizehint = n)` is `IOBuffer()`, when `n` has no effect.
-- [ ] `sprint(write_value, value; context = (pair, pair))` gives an `IOContext` with both pairs. The sample reads the two keys with a function of its own: `:compact` changes nothing in the print of
+- [x] `IOBuffer(; sizehint = n)` is `IOBuffer()`, when `n` has no effect.
+- [x] `sprint(write_value, value; context = (pair, pair))` gives an `IOContext` with both pairs. The sample reads the two keys with a function of its own: `:compact` changes nothing in the print of
   Giulia, as its documentation says, so `print(io, 1 / 3)` writes all digits there and six in Julia.
-- [ ] `(value,) = place` of a `Ref` is `value = place[]`. The message of Giulia about a tuple, a pair or an array names the variable and the `Ref`. The converter had an old text of this message, so the
+- [x] `(value,) = place` of a `Ref` is `value = place[]`. The message of Giulia about a tuple, a pair or an array names the variable and the `Ref`. The converter had an old text of this message, so the
   form for the parts by their index did not work either.
-- [ ] A constant that names a list type makes the same lists as the type in braces.
-- [ ] `rethrow(exception)` of the caught exception is `rethrow()`, and `rethrow(other)` is `throw(other)`.
-- [ ] The converter no longer works around three faults that f51725dbb repairs: 297 (a default constructor beside `Group(parts...)`), 298 (an empty dictionary in a constructor) and 299 (a pair with a
+- [x] A constant that names a list type makes the same lists as the type in braces.
+- [x] `rethrow(exception)` of the caught exception is `rethrow()`, and `rethrow(other)` is `throw(other)`.
+- [x] The converter no longer works around three faults that f51725dbb repairs: 297 (a default constructor beside `Group(parts...)`), 298 (an empty dictionary in a constructor) and 299 (a pair with a
   closure). A small program for each one passes in Giulia. A list of pairs with closures still names its type `Pair{String,Function}`, because each closure has a type of its own.
 - `rule, target = choice`, where only a limit such as `<:Pair{<:Function,Symbol}` gives the type of `choice`, gets no form. f51725dbb refuses it or stops its server (fault 345 of Giulia). A build with
   the branch `ten-repairs` accepts it as it is.
@@ -3860,7 +3860,7 @@ new fixed Giulia.
 ### The branch `converter-variable-types`
 
 "Giulia projectured" wrote four texts by hand for the program with all packages. The branch starts at `whole-executable`, because the rule for the type that a function gives is only there.
-Both samples pass in Julia and in Giulia f51725dbb. The sample `LayoutProgram.jl` has a test in both languages now, `LayoutTest.jl`, with one set for each form.
+Both samples pass in Julia and in Giulia 41a3651f1. The sample `LayoutProgram.jl` has a test in both languages now, `LayoutTest.jl`, with one set for each form.
 
 - [x] A variable holds the type that a function gives: `type = find_type(layout, Memo); type(text)`, also with an `if`.
 - [x] A call of such a type with names: `find_type(layout, Memo)(; text = value, size = 3)`.
@@ -3870,4 +3870,6 @@ Both samples pass in Julia and in Giulia f51725dbb. The sample `LayoutProgram.jl
   A function that takes only such an address, such as `fclose(file)`, gets a second method. The first form of the rule left it out, and the sample stopped in Giulia there. The Julia tests did not show it.
 - [x] A variable that holds a type in one branch and a function in the other one, `action = is_card ? Card : find_action(name)`. Giulia names it only with the type. So the text of `action(text)` asks in the
   run what the variable holds. The first form took it as a type at each place, and the sample stopped in Giulia.
-- A call of a type that only the run knows, `Type{<:Record}`, waits for Giulia. Its set in `LayoutTest.jl` is the only one that does not pass there.
+- A call of a type that only the run knows, `Type{<:Record}`, waits for Giulia. Its set in `LayoutTest.jl` does not pass there.
+- The print of a number with the option `:compact`, as in a cell of a data frame, waits for Giulia too: Julia writes `0.333333`, and Giulia writes all digits. The set for it in `LayoutTest.jl` does not
+  pass there. The test of the converter expects exactly these two names, so it fails when Giulia gives the text of Julia.

@@ -129,6 +129,9 @@ module Old
 end
 name_type_of(value) = string(nameof(typeof(value)))
 
+"The short text of a value, as in a cell of a table."
+write_short_text(value) = sprint(print, value; context = (:compact => true, :limit => true))
+
 function write_layouts()
     layouts = Layout[PlainLayout(), DraftLayout()]
     records = Record[make_card("a")]
