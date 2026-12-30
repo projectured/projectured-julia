@@ -117,7 +117,6 @@ const RULE_FORMS = [
         isempty([1.0 for _ in 1:n]) || return value
         ['c' for _ in 1:n]
     end),
-    :(chain(n::Int) = length(["a" for _ in 1:n]) < length([1 for _ in 1:n]) <= length([1.0 for _ in 1:n])),
     :(points(n::Int) = take.(["a" for _ in 1:n], [1 for _ in 1:n]; name = [1.0 for _ in 1:n])),
     :(texts(n::Int) = string("x", ["a" for _ in 1:n], [1 for _ in 1:n]) * "$([1.0 for _ in 1:n])"),
     :(pairs_and_filters(n::Int) = Dict([1 for _ in 1:n] => ["a" for _ in 1:n], ['c' for _ in 1:n if n > length([1.0 for _ in 1:n])] => 2)),
@@ -141,3 +140,6 @@ const RULE_FORMS = [
             @test isapprox([1 for _ in 1:n], [1.0 for _ in 1:n]; atol = length(["a" for _ in 1:n]))
         end
     end)]
+
+# An older Julia computes the second part of a chain of comparisons first.
+VERSION < v"1.14-" || push!(RULE_FORMS, :(chain(n::Int) = length(["a" for _ in 1:n]) < length([1 for _ in 1:n]) <= length([1.0 for _ in 1:n])))
