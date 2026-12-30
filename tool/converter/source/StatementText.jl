@@ -53,9 +53,12 @@ function list_branch_kinds(c::Conversion, x, lists = Symbol[])
     return [get_head(x) === :tuple ? :tuple : is_list ? :list : :other]
 end
 
-"Whether the variable needs an open type, because Giulia refused the definition without it. This is true for the first value only."
+"Whether the next value of the variable needs an open type, because Giulia refused the definition without it. This is true for the first value only."
+needs_open_type(c::Conversion, name::String) = make_open_form(name) in c.forms && !(name in c.opened_names) && has_support(c, "open_value")
+
+"Whether the variable needs an open type now. The next value of it does not need one then."
 function open_name!(c::Conversion, name::String)
-    make_open_form(name) in c.forms && !(name in c.opened_names) && has_support(c, "open_value") || return false
+    needs_open_type(c, name) || return false
     push!(c.opened_names, name)
     return true
 end

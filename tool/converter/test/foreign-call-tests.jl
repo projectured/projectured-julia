@@ -39,7 +39,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test occursin("(Ptr{UInt8}, Int32, UInt64), bytes, Int32(value), UInt64((count - 1)))", find_foreign(:fill_bytes).text)
         # An address without a type for its target, and an object of the program with an address.
         @test occursin("read_clock(Ptr{Nothing}(C_NULL))", find_foreign(:compare_clocks).text)
-        @test occursin("(Ptr{UInt32},), unsafe_convert(Ptr{UInt32}, memory)::Ptr{UInt32})", find_foreign(:use_memory).text)
+        @test occursin("(Ptr{UInt32},), convert_to_address(Ptr{UInt32}, memory)::Ptr{UInt32})", find_foreign(:use_memory).text)
         @test occursin("Ptr{Division}(address)", find_foreign(:use_memory).text)
         # A struct of four bytes goes to C as one number.
         @test occursin("(UInt32(temporary_1.first_part) | (UInt32(temporary_1.second_part) << 8) | (UInt32(temporary_1.third_part) << 16) | (UInt32(temporary_1.fourth_part) << 24))",
@@ -181,7 +181,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             end"""
         # In a replacement, a word stands for the names of the methods with a `Val`.
         @test fill_value_names(ForeignProgram, "for name in VALUE_NAMES(count_corners)") == "for name in Symbol[:line, :square]"
-        @test occursin("load_from_array(Int32, bytes, 2, 4)", find_foreign(:read_byte_parts).text)
+        @test occursin("load_from_bytes(Int32, bytes, 2, 4)", find_foreign(:read_byte_parts).text)
     end
 
     @testset "the file of a library" begin

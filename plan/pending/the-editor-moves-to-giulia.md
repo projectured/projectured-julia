@@ -3602,6 +3602,45 @@ differ: two have `(;)` in place of `()`, and the constants `PROJECTURED_RELEASE_
 
 The four sets of `DeclaredApiTest.jl` are not counted yet. They wait for the next count of the kernel sets.
 
+### The branch `converter-function-variables`
+
+It starts from `converter-value-gaps`. A program that contains the editor needs these two rules.
+
+- [x] **A variable that holds a function is no type in a call with names.** A method can give a variable `make` one of some functions, and the converter took the call `make(…; name = value)` for the call of a
+  type that only the run knows. A variable that gets only functions keeps its call. Each other variable that is no `::Type` gets a test in the run, `if (make isa Type)`, with both forms.
+- [x] **A function that `Base` has and does not export** goes to the function of the library with the same name, such as `Base.process_signaled`. Before, only a table of the converter had such names.
+
+- [x] **`Symbol(name)` takes each value but a list of bytes.** Giulia takes only a `String` there. After its message, the converter writes `Symbol(string(name))`, as `Base` does.
+
+**Facts.** The library of Giulia 687ad5962 has 11 functions whose names `Base` has and does not export, and the support files have 7. A comparison of the text of each one with `Base` shows that it does the same. So the rule needs
+no list, and seven rows of the table `INNER_FUNCTIONS` go away. Two more support functions had such a name and did another thing, `unsafe_convert` and `load_from_array`. Giulia refused `wake_backend!` because of the first one. They
+have the names `convert_to_address` and `load_from_bytes` now, and a test has the list of the support functions with an inner name of `Base`.
+
+**The checks (2026-12-30).** The converter tests in Julia: 4,988 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 618 checks are equal in both languages. A small
+text with a process that a signal stopped gives the answers of Julia.
+
+**The texts of the whole editor, before and after.** Of 38,700 definitions, 9 differ, and the converter accepts 38,232 in place of 38,230:
+
+- Both `run_editor!` methods with a closure in `make`, and `run_window_workload` with a function in `open_file`, lose a test of the run that was always false.
+- `_make_filled_gutter` gets a test in the run, because its argument `gutter_type` can also be a function. The first form of this branch wrote `gutter_type(; ((field => mark),)...)` there. Giulia takes only a tuple with names behind
+  the `;`, so the call of a function gets its names through `make_named_values` too.
+- The method `Base.process_signaled` for `ImitatedProcess` and `wake_backend!` have a text now.
+- `_start_imitated_process`, `run_with_slow_output` and `_push_sdl_event!` stay refused. The keywords of `link_pipe!` are missing in the library of Giulia, and `memset` in the table of the C functions.
+
+- [ ] The complete converter tests with Giulia, before a land.
+
+### The branch `converter-open-junctions`
+
+It starts from `converter-function-variables`. The work on the packages for tables found the fault, and the repair can also change a text of the editor, so it has a branch of its own.
+
+- [x] **The variable of `a && b` gets an open type when Giulia asks for it.** `length(items) < 2 && push!(items, item)` gives a list or `false`. `push!` gives no value in Giulia, so `b` has lines of its own, and an `if`
+  gives the value to a variable. Giulia refused this variable, because its two values have two types. The converter knew the message and the form, but the code that writes `&&` did not read the form.
+- [ ] The converter tests in Julia, and the part "forms" of the sample in Giulia.
+- [ ] The texts of the whole editor, before and after.
+
+**Facts.** The first text of a method does not change, because the converter uses the form only after a message of Giulia. In the day record of the whole editor (2026-12-29, 23,634 rows), no method is refused for such a
+variable.
+
 ### The branch `converter-base-functions`
 
 It starts from `converter-value-gaps`. The packages for tables (DataFrames and the packages below it) have 776 methods that the converter refuses. For 283 of them, a reason is a function of `Base` that the
@@ -3635,6 +3674,10 @@ parameter of a type (45 and 30), and `Face` of StyledStrings (38 and 35).
 
 **The packages that belong to Julia.** StyledStrings, Markdown, Printf and Future need no new rule: a program names them in its `packages`, and their folder must be a source of the program. Then 53 more methods of the
 packages for tables have a text, and 292 of the 419 methods of these four packages. Of the other 127, 30 need the type `AnnotatedString`, which is in the file `strings/annotated.jl` of `Base`.
+
+**The texts of the whole editor, against `main` 39492e09b (2026-12-30).** 38,235 of 38,700 definitions have a text, and 38,230 with `converter-value-gaps`. Beside the 4 differences of that branch, only methods of
+functions of Julia or of a package changed: `unsafe_write`, `display`, `serialize`, `deserialize`, `receive_notification` and `answer_request` are functions of the program now. So `save_document` and `load_document` have a text
+too. They can not work yet, because Giulia has no `serialize` for a document. `save_document` writes a file beside the old one first, so a stop there leaves the old file as it is.
 
 - [ ] A decision of the user: can a file of `Base`, such as `strings/annotated.jl`, be code of the program? The rules would name the file, and its types and functions that Giulia does not have would belong to
   the program, as the functions of this branch do. The other way is a type `AnnotatedString` in the library of Giulia.
