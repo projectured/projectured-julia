@@ -216,9 +216,9 @@ function _get_capabilities(llm::OllamaLlm)
     answer = try
         r = HTTP.post(llm.base_url * "/api/show",
                       ["content-type" => "application/json"],
-                      JSON3.write(Dict("model" => llm.model));
+                      JSON.json(Dict("model" => llm.model));
                       status_exception = false)
-        r.status == 200 ? String[String(c) for c in get(JSON3.read(r.body), :capabilities, ())] : String[]
+        r.status == 200 ? String[String(c) for c in get(JSON.parse(r.body), "capabilities", ())] : String[]
     catch
         String[]
     end
@@ -235,22 +235,18 @@ _has_image(request::LlmRequest) = any(m -> any(c -> c isa LlmImage, m.content), 
 # A tool call's arguments arrive as a JSON object, already parsed by the server —
 # unlike Anthropic, which streams them as fragments. Some servers send them as a
 # string holding JSON instead, so both are read.
-_native(v::JSON3.Object) = Dict{String,Any}(String(k) => _native(x) for (k, x) in pairs(v))
-_native(v::JSON3.Array)  = Any[_native(x) for x in v]
-_native(v)               = v
-
 function _tool_input(raw)
     raw === nothing && return Dict{String,Any}()
     if raw isa AbstractString
         isempty(strip(raw)) && return Dict{String,Any}()
         parsed = try
-            JSON3.read(raw)
+            JSON.parse(raw; dicttype = Dict{String,Any})
         catch
             return Dict{String,Any}()
         end
-        return parsed isa JSON3.Object ? _native(parsed) : Dict{String,Any}()
+        return parsed isa Dict{String,Any} ? parsed : Dict{String,Any}()
     end
-    raw isa JSON3.Object ? _native(raw) : Dict{String,Any}()
+    raw isa Dict{String,Any} ? raw : Dict{String,Any}()
 end
 
 """
@@ -287,63 +283,63 @@ function _line_handler(on_event::Function)
     end
 
     function (obj)
-        err = get(obj, :error, nothing)
+        err = get(obj, "error", nothing)
         if err !== nothing
             close_block!()
             on_event(LlmFailure(String(err)))
             return nothing
         end
 
-        msg = get(obj, :message, nothing)
+        msg = get(obj, "message", nothing)
         if msg !== nothing
-            reasoning = String(get(msg, :thinking, ""))
+            reasoning = String(get(msg, "thinking", ""))
             if !isempty(reasoning)
                 open_block!(:thinking, LlmThinkingStart())
                 on_event(LlmThinkingDelta(reasoning))
             end
-            content = String(get(msg, :content, ""))
+            content = String(get(msg, "content", ""))
             if !isempty(content)
                 open_block!(:text, LlmTextStart())
                 on_event(LlmTextDelta(content))
             end
-            calls = get(msg, :tool_calls, nothing)
+            calls = get(msg, "tool_calls", nothing)
             if calls !== nothing
                 for call in calls
-                    f = get(call, :function, nothing)
+                    f = get(call, "function", nothing)
                     f === nothing && continue
                     close_block!()
                     saw_tool[] = true
                     call_count[] += 1
-                    name = String(get(f, :name, ""))
-                    id   = String(get(call, :id, ""))
+                    name = String(get(f, "name", ""))
+                    id   = String(get(call, "id", ""))
                     # A server that names no call still needs one id, because the
                     # result that answers it is paired by id.
                     isempty(id) && (id = "ollama_call_" * string(call_count[]))
-                    input = _tool_input(get(f, :arguments, nothing))
+                    input = _tool_input(get(f, "arguments", nothing))
                     on_event(LlmToolUseStart(id, name))
                     # The whole call arrives at once, so the fragment event carries
                     # the whole argument JSON — a panel that shows arguments as they
                     # stream still has something to show.
-                    on_event(LlmToolInputDelta(JSON3.write(input)))
+                    on_event(LlmToolInputDelta(JSON.json(input)))
                     on_event(LlmToolUseStop(LlmToolUse(id, name, input)))
                 end
             end
         end
 
-        if get(obj, :done, false) === true
+        if get(obj, "done", false) === true
             close_block!()
             # **Ollama reports `done_reason: "stop"` on a turn that made tool
             # calls.** The agent loop runs a tool only when the turn ends in
             # `:tool_use`, so the calls this turn made decide the reason, and the
             # server's word decides only the rest.
-            reason = String(get(obj, :done_reason, "stop"))
+            reason = String(get(obj, "done_reason", "stop"))
             # The last line carries the counts of the round: the prompt the model
             # read, and what it wrote.
             on_event(LlmTurnEnd(saw_tool[]         ? :tool_use :
                                 reason == "length" ? :max_tokens :
                                                      :end_turn,
-                                Int(get(obj, :prompt_eval_count, 0)),
-                                Int(get(obj, :eval_count, 0))))
+                                Int(get(obj, "prompt_eval_count", 0)),
+                                Int(get(obj, "eval_count", 0))))
         end
         nothing
     end
@@ -389,7 +385,7 @@ function stream_turn(llm::OllamaLlm, request::LlmRequest; on_event::Function)
                "accept"       => "application/x-ndjson"];
               status_exception = false,
               decompress       = false) do io
-        write(io, JSON3.write(body))
+        write(io, JSON.json(body))
         HTTP.closewrite(io)
 
         HTTP.startread(io)
@@ -441,7 +437,7 @@ function _drain_lines!(buf::IOBuffer, handle::Function; final::Bool = false)
         line = strip(parts[i])
         isempty(line) && continue
         parsed = try
-            JSON3.read(line)
+            JSON.parse(line; dicttype = Dict{String,Any})
         catch
             nothing
         end
@@ -508,11 +504,11 @@ end
 function _request_meaning_vectors(llm::OllamaLlm, inputs::Vector{String})
     response = HTTP.post(llm.base_url * "/api/embed",
                          ["content-type" => "application/json"],
-                         JSON3.write(Dict("model" => llm.meaning_model, "input" => inputs));
+                         JSON.json(Dict("model" => llm.meaning_model, "input" => inputs));
                          status_exception = false, retry = false,
                          connect_timeout = 5, readtimeout = 300)
     response.status == 200 || error(_describe_meaning_refusal(llm, response))
-    vectors = [Vector{Float32}(vector) for vector in JSON3.read(response.body).embeddings]
+    vectors = [Vector{Float32}(vector) for vector in JSON.parse(response.body)["embeddings"]]
     length(vectors) == length(inputs) ||
         error("Ollama answered $(length(vectors)) meaning vectors for $(length(inputs)) texts.")
     vectors
@@ -528,7 +524,7 @@ the models that server has, and the command that installs the missing one.
 """
 function _describe_chat_refusal(llm::OllamaLlm, status::Integer, body::AbstractString)
     message = try
-        String(get(JSON3.read(body), :error, body))
+        String(get(JSON.parse(body), "error", body))
     catch
         String(body)
     end
@@ -553,7 +549,7 @@ function get_ollama_models(llm::OllamaLlm)
         response = HTTP.get(llm.base_url * "/api/tags"; status_exception = false,
                             readtimeout = 5)
         response.status == 200 || return String[]
-        [String(model.name) for model in JSON3.read(response.body).models]
+        [String(model["name"]) for model in JSON.parse(response.body)["models"]]
     catch
         String[]
     end
@@ -563,7 +559,7 @@ end
 # and the answer says how to pull it.
 function _describe_meaning_refusal(llm::OllamaLlm, response)
     message = try
-        String(get(JSON3.read(response.body), :error, ""))
+        String(get(JSON.parse(response.body), "error", ""))
     catch
         String(response.body)
     end
