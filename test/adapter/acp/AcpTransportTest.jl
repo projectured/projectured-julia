@@ -131,7 +131,10 @@ function test_acp_transport()
             catch exception
                 sprint(showerror, exception)
             end
-            @test occursin("The agent command `projectured-no-such-agent` can not start", message)
+            @test startswith(message, "The agent command `projectured-no-such-agent` can not start: " *
+                                      Libc.strerror(Libc.ENOENT) * ".")
+            # The chat shows this text, so it holds no variable of the environment.
+            @test !occursin("PATH=", message) && !occursin("setenv", message)
             @test connection.transport === nothing
         end
     end
