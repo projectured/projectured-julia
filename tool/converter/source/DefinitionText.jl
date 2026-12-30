@@ -481,7 +481,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     c.shared_names = find_shared_names(form)
     empty!(c.variable_kinds); empty!(c.local_functions); empty!(c.opened_names)
     return write_in_scope!(c, :method, body; arguments = names) do
-        name = write_method_name!(c, callee, thing)
+        name = takes_format(c, thing, signature) ? "show_in_format" : write_method_name!(c, callee, thing)
         (arguments, counts), start = capture_lines!(() -> write_signature!(c, signature.args[2:end]), c)
         result = name_types_only!(() -> result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type)), c)
         write_line!(c, string("function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
@@ -694,6 +694,12 @@ function set_field_count!(c::Conversion, thing)
     # A tuple has no fixed count of parts, also one with names.
     value isa Type && !(value <: Union{Tuple, NamedTuple}) && isstructtype(Base.unwrap_unionall(value)) && !isabstracttype(value) && (c.field_count = fieldcount(Base.unwrap_unionall(value)); c.can_leave_fields = ismutabletype(Base.unwrap_unionall(value)))
     return nothing
+end
+
+"Whether a method is a `show(io, format, value)`. The `show` of Giulia has no argument for a format, so a support function has these methods."
+function takes_format(c::Conversion, thing, signature::Expr)
+    is_place(argument) = !(get_head(argument) in (:parameters, :kw, :...))
+    return thing == (Base, :show) && has_support(c, "show_in_format") && count(is_place, signature.args[2:end]) == 3
 end
 
 function write_method_name!(c::Conversion, callee, thing)

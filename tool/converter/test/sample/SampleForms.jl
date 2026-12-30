@@ -756,6 +756,30 @@ function start_later(task::Task)
     return istaskdone(task)
 end
 
+"The doubles of the numbers, with a task for each number, where a task can start another one. The end of `@sync` waits for all of them."
+function double_in_tasks(numbers::Vector{Int})
+    doubles = [0; copy(numbers)]
+    @sync for (place, number) in enumerate(numbers)
+        @async begin
+            number < 0 && error("the number ", number, " is below zero")
+            yield()
+            doubles[place] = 2 * number
+            place == 1 && @async doubles[end] = -1
+        end
+    end
+    return doubles
+end
+
+"The value of the last task, and the count of the tasks that ended before the end of `@sync`."
+function count_ended_tasks()
+    ended = Int[]
+    last_task = @sync begin
+        @async (yield(); push!(ended, 1))
+        @async (yield(); push!(ended, 2); "last")
+    end
+    return (fetch(last_task), length(ended))
+end
+
 "With one thread, this is the task that `@async` makes."
 start_on_thread(value::Int) = fetch(Threads.@spawn value + 1)::Int
 
@@ -2895,3 +2919,48 @@ end
 # A method of the program for a function of the language, with a keyword that the language does not have.
 Base.copy(cut::CutBox; places::Vector{Int} = copy(cut.places)) = CutBox(cut.whole, places)
 move_cut(cut::CutBox) = copy(cut; places = [place + 1 for place in cut.places])
+
+# ── forms that packages for tables use ──
+
+"A table with columns of numbers. A lone `:` as a place means each row or each column."
+struct NumberTable
+    columns::Vector{Vector{Int}}
+end
+
+Base.getindex(table::NumberTable, row::Int, column::Int) = table.columns[column][row]
+Base.getindex(table::NumberTable, row::Int, ::Colon) = [column[row] for column in table.columns]
+Base.getindex(table::NumberTable, ::Colon, column::Int) = table.columns[column][:]
+Base.setindex!(table::NumberTable, values::Vector{Int}, ::Colon, column::Int) = (table.columns[column][:] = values; table)
+get_first_row(table::NumberTable) = table[1, :]
+get_last_column(table::NumberTable) = table[:, length(table.columns)]
+replace_first_column!(table::NumberTable, values::Vector{Int}) = (table[:, 1] = values; table)
+
+"The name of a choice of rows, where the default is each row."
+name_rows(rows::Union{Int, Vector{Int}, Colon} = :) = rows isa Colon ? "each row" : rows === 1 ? "the first row" : "some rows"
+sum_rows(column::Vector{Int}, rows = :) = sum(view(column, rows))
+
+"The smaller value. `ifelse` computes both values, also the one that it does not select."
+select_smaller(left, right) = ifelse(left < right, left, right)
+select_with_steps(steps::Vector{Int}, is_first::Bool) = ifelse((push!(steps, 1); is_first), length(push!(steps, 2)), string(length(push!(steps, 3))))
+
+"Whether a list with items of the type `T` can have a missing item, and whether a type has each whole number."
+takes_missing(::Vector{T}) where {T} = T >: Missing
+has_whole_numbers(type) = type >: Int
+has_whole_numbers(types::Vector, places::Vector{Int}) = types[pop!(places)] >: types[pop!(places)]
+
+"The number one with the type of the items, and the number after `number`."
+get_unit(::Vector{T}) where {T<:Number} = one(T)
+get_next_number(number::Number) = number + one(number)
+
+"A note that prints in one way for a program, in another way for a person, and in a third way for a page."
+struct PrintedNote
+    text::String
+end
+Base.show(io::IO, note::PrintedNote) = print(io, "note(", note.text, ")")
+Base.show(io::IO, ::MIME"text/plain", note::PrintedNote) = print(io, "a note: ", note.text)
+Base.show(io::IO, mime::MIME"text/html", note::PrintedNote) = (print(io, "<p>"); show(io, MIME("text/plain"), note); print(io, "</p>"))
+print_for_person(value) = sprint(show, MIME"text/plain"(), value)
+print_for_page(note::PrintedNote) = repr(MIME("text/html"), note)
+get_ending(::MIME"text/html") = ".html"
+get_ending(::MIME) = ".txt"
+list_endings() = [get_ending(MIME("text/html")), get_ending(MIME"text/csv"())]

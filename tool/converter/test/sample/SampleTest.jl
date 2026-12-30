@@ -251,6 +251,9 @@ function test_forms()
         @test SampleProgram.pass_values() == (nothing, 1, "a")
         @test SampleProgram.run_work_line() == (3, [1, 2, 3], Int[], false, 3, -1, false, true)
         @test SampleProgram.start_later(Task(() -> 5))
+        @test SampleProgram.double_in_tasks([4, 5]) == [8, 10, -1] && SampleProgram.count_ended_tasks() == ("last", 2)
+        faults = try SampleProgram.double_in_tasks([-4, 5, -6]) catch exception; exception end
+        @test faults isa CompositeException && length(faults.exceptions) == 2 && faults.exceptions[1] isa TaskFailedException
         @test SampleProgram.use_sections() == ("a/b/", "", "")
         @test SampleProgram.has_waiting_calls()
         @test SampleProgram.give_turn!(SampleProgram.Turn("a", 0), "b") == "ab"
@@ -967,6 +970,33 @@ function test_forms()
         @test SampleProgram.sum_first_two([3, 4, 5]) == 7 && SampleProgram.count_line_ending() == (Sys.iswindows() ? 2 : 1)
         @test SampleProgram.get_old_width(cut.whole) == 9
         @test SampleProgram.move_cut(cut).places == [2, 3] && copy(cut).places == [1, 2] && copy(cut).places !== cut.places
+    end
+    @testset "each place of a table" begin
+        table = SampleProgram.NumberTable([[1, 2], [3, 4], [5, 6]])
+        @test table[2, 3] == 6 && SampleProgram.get_first_row(table) == [1, 3, 5]
+        column = SampleProgram.get_last_column(table)
+        @test column == [5, 6] && column !== table.columns[3]
+        first_column = table.columns[1]
+        @test SampleProgram.replace_first_column!(table, [7, 8]) === table && first_column == [7, 8]
+        @test_throws DimensionMismatch SampleProgram.replace_first_column!(table, [7, 8, 9])
+        @test [SampleProgram.name_rows(), SampleProgram.name_rows(1), SampleProgram.name_rows([1, 2])] == ["each row", "the first row", "some rows"]
+        @test SampleProgram.sum_rows([4, 5, 6]) == 15 && SampleProgram.sum_rows([4, 5, 6], [1, 3]) == 10
+    end
+    @testset "a choice, a question about a type, and a number of a type" begin
+        steps = Int[]
+        @test SampleProgram.select_smaller(3, 2) === 2 && SampleProgram.select_smaller(2.5, 3) === 2.5
+        @test SampleProgram.select_with_steps(steps, true) === 2 && SampleProgram.select_with_steps(steps, false) == "6" && steps == [1, 2, 3, 1, 2, 3]
+        @test SampleProgram.takes_missing(Union{Int, Missing}[1]) && !SampleProgram.takes_missing([1])
+        @test SampleProgram.has_whole_numbers(Number) && !SampleProgram.has_whole_numbers(String)
+        @test SampleProgram.has_whole_numbers(Any[Int, Number], [1, 2]) && !SampleProgram.has_whole_numbers(Any[Int, Number], [2, 1])
+        @test SampleProgram.get_unit([5, 6, 7]) === 1 && SampleProgram.get_unit([0.5]) === 1.0 && SampleProgram.get_next_number(1.5) === 2.5
+    end
+    @testset "a print with a format" begin
+        note = SampleProgram.PrintedNote("tea")
+        @test repr(note) == "note(tea)" && SampleProgram.print_for_person(note) == "a note: tea"
+        @test SampleProgram.print_for_page(note) == "<p>a note: tea</p>"
+        @test SampleProgram.print_for_person("tea") == "\"tea\"" && SampleProgram.print_for_person((1, :two)) == "(1, :two)"
+        @test SampleProgram.list_endings() == [".html", ".txt"]
     end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT

@@ -240,6 +240,11 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `@__DIR__` | The path of the folder as a text. |
 | `Base.Cartesian.@nexprs 2 i -> total += values[i]`, `@ntuple`, and `@static if Sys.iswindows() … end` | The code that Julia makes from the macro. `@static` takes the branch for the computer that converts. |
 | `Base.depwarn(text, name)` | `depwarn(text, name)` of the support files. It writes no line, as in Julia without the option `--depwarn`. |
+| `table[1, :]`, and `:` as an argument or as a default value | `table[1, Colon()]`. The support files have the type `Colon` until the library has it, and an own type gets methods with `::Colon`. For an array with one place, `items[:]` gives a copy, and `view(items, :)` gives a view. |
+| `T >: Missing` | `Missing <: T`. The left side gets a variable when the order of the two sides can have an effect. A type parameter with a limit from below, as in `where {T >: Missing}`, has no form. |
+| `ifelse(test, left, right)` | An `if` with the two values. Each one that is no plain name or literal gets its variable first, because Julia computes both. |
+| `MIME"text/plain"`, `MIME("text/plain")` | `Val{Symbol("text/plain")}`, `Val(Symbol("text/plain"))`. Giulia has no other type with a value in its braces. The print of such a value is not that of Julia. |
+| `show(io, format, value)`, `sprint(show, format, value)`, `repr(format, value)` | `show_in_format(io, format, value)` of the support files, which also has the methods that the program gives to such a `show`. Without an own method, `"text/plain"` gives the print of `show`. A list, a dictionary, a set or a function then throws, because Julia prints it for a person on more lines. |
 | `copy(table; copycols = true)`, a function of the language with a keyword | The same text, when the program has a method of the function. Giulia says whether a method has the keyword. Else the converter refuses the call. |
 | `` `git log $path "two words"` ``, a literal command | The same text in backticks, when the library of Giulia has the type `Cmd`. A word with a letter that has a meaning in a command stands as `$("two words")`. Else the converter refuses the command. |
 | `count(startswith("a"), texts)`, and the same for `endswith`, `contains` and `occursin` | `count((value) -> startswith(value, "a"), texts)` |
@@ -325,7 +330,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `0x8000000000010200`, a `UInt64` above the largest `Int` | `reinterpret(UInt64, …)` of the `Int` with the same bits |
 | `struct Table{K,V} <: AbstractDict{K,V}` | The same line. `table[key]` calls the own `haskey` and the own `get`, and throws a `KeyError` for another key. |
 | `Threads.@spawn value` | `@async value`, only when the rules say `has_one_thread`. Without it, the converter refuses the macro. |
-| `Threads.threadid()`, `Threads.threadpooltids(pool)` | `1` and `get_pool_threads(pool)`, which gives `[1]` for the group `:default` and no thread for `:interactive`. Only when the rules say `has_one_thread`. |
+| `@sync for item in items … end`, whose code starts tasks with `@async` or `@spawn` | A list that gets each such task, the loop, and `wait_for_tasks(tasks)`, a support function. It waits for all tasks and then throws a `CompositeException` with the faults, as Julia does. |
+| `Threads.threadid()`, `Threads.nthreads()`, `Threads.threadpooltids(pool)` | `1`, `1` and `get_pool_threads(pool)`, which gives `[1]` for the group `:default` and no thread for `:interactive`. Only when the rules say `has_one_thread`. |
 | a call of a function that always throws | The same call, and an `error` behind it, because Giulia does not know that the path ends there. |
 | `find_marker(kind) = error("no marker")`, a function that only throws, when the program uses its value, as in `marker = find_marker(kind)` | `function find_marker(kind)::Any`. Another program can add a method that gives a value, so the code that uses the value stays. |
 | `["cut it", nothing]` and `[1, "a"]`, lists of literals with more than one type | `Union{Nothing,String}["cut it", nothing]` and `Any[1, "a"]`, with the type that Julia gives the elements. |

@@ -3639,6 +3639,24 @@ packages for tables have a text, and 292 of the 419 methods of these four packag
 - [ ] A decision of the user: can a file of `Base`, such as `strings/annotated.jl`, be code of the program? The rules would name the file, and its types and functions that Giulia does not have would belong to
   the program, as the functions of this branch do. The other way is a type `AnnotatedString` in the library of Giulia.
 
+### The branch `converter-package-forms`
+
+It starts from `converter-base-functions`. The packages for tables show which small forms of Julia the converter refuses most. The branch has the forms that need no change of Giulia.
+
+- [ ] A lone `:` as a place, an argument or a default value. It is the only reason of 98 methods, together with the index that has it.
+- [ ] `T >: Missing`, `ifelse(test, left, right)` and `one(T)`.
+- [ ] `show(io, format, value)` with a `MIME`. The editor has 7 such methods, and 5 of its tests use them.
+- [ ] `@sync` with the tasks of its code, and `Threads.nthreads()` as 1 under `has_one_thread`. They are the only reasons of the struct `DataFrame`.
+- [ ] A list of the converter lines that refuse a type parameter, and a form for the most frequent ones.
+
+**Decisions** (proposals of the assistant):
+
+- **`:` is a value of the type `Colon`,** which the support files have. The plan of Giulia for matrices names the same type for its library. When the library has it, the converter takes that one.
+- **`ifelse` becomes an `if`, and no support function.** Each branch keeps the type of its value, so the code after it has no open type. The converter gives each value a variable first, because Julia computes both.
+- **`@sync` keeps its tasks in a list,** and a support function waits for them at the end. So the tasks run in the order that Julia has with one thread, and the faults come together in a `CompositeException`.
+- **A `MIME{part}` gets the text of a `Val{part}`.** Giulia has no other type with a value in its braces. Two methods of one function that differ only in `MIME` and `Val` would be equal then, and Giulia refuses the second one.
+- **`show_in_format` throws for a list, a dictionary, a set and a function** when the program has no method for it. Julia prints them on more lines, and a print of one line would be a wrong answer.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as

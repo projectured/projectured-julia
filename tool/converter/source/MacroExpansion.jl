@@ -87,6 +87,22 @@ function take_static_branch(owner::Module, x)
     return head in (:if, :elseif) ? nothing : is_true
 end
 
+"Whether `x` is the code that starts a task for `@async` and `@spawn`."
+starts_task(x) = get_head(x) === :call && length(x.args) == 2 && x.args[1] == GlobalRef(Base, :schedule) && get_head(x.args[2]) === :call && x.args[2].args[1] == GlobalRef(Core, :Task)
+
+"""
+The code of `@sync x`. In Julia, the tasks that `x` starts with `@async` and `@spawn` go into a channel, and `Base.sync_end` waits for
+them. Here a list has the tasks. The macros in `x` have their code already.
+"""
+function make_waiting_block(x)
+    tasks, value = gensym("tasks"), gensym("value")
+    keep_tasks(part) = part isa Expr && part.head !== :quote ? Expr(part.head, map(add_task, part.args)...) : part
+    add_task(part) = starts_task(part) ? Expr(:call, GlobalRef(Base, :last), Expr(:call, GlobalRef(Base, :push!), tasks, keep_tasks(part))) : keep_tasks(part)
+    wait_for_end = Expr(:call, GlobalRef(Base, :sync_end), tasks)
+    body = get_head(x) in (:for, :while) ? (add_task(x), wait_for_end, nothing) : (Expr(:(=), value, add_task(x)), wait_for_end, value)
+    return Expr(:let, Expr(:block, Expr(:(=), tasks, Expr(:ref, GlobalRef(Core, :Task)))), Expr(:block, body...))
+end
+
 function mark_library_macros(rules::ProgramRules, owner::Module, x)
     x isa Expr || return x
     x.head === :quote && return x
@@ -99,6 +115,7 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         # `@doc name` is the documentation of `name`, and `@doc text definition` is the definition.
         name in HINT_MACROS && length(arguments) > (name === Symbol("@doc")) && return arguments[end]
         name === Symbol("@raw_str") && return arguments[1]
+        name === Symbol("@MIME_str") && return Expr(:curly, GlobalRef(Base, :MIME), QuoteNode(Symbol(arguments[1])))
         # `JumpText.jl` knows some of the jumps, and each other one is a form that Giulia does not have.
         name === Symbol("@goto") && return Expr(:symbolicgoto, arguments...)
         name === Symbol("@label") && length(arguments) == 1 && return Expr(:symboliclabel, arguments...)
@@ -109,6 +126,7 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         # With one thread, `Threads.@spawn value` starts such a task too. The first of two arguments names a group of threads.
         name === Symbol("@spawn") && rules.has_one_thread && !isempty(arguments) && !has_interpolation(arguments[end]) &&
             return mark_library_macros(rules, owner, Expr(:macrocall, GlobalRef(Base, Symbol("@async")), x.args[2], x.args[end]))
+        name === Symbol("@sync") && length(arguments) == 1 && return make_waiting_block(arguments[1])
         # The tasks of a program share one thread, so a plain field gives what an atomic field gives.
         name === Symbol("@atomic") && length(arguments) == 1 && is_plain_atomic(arguments[1]) && return arguments[1]
         name === Symbol("@static") && length(x.args) == 3 && return mark_library_macros(rules, owner, take_static_branch(owner, x.args[3]))

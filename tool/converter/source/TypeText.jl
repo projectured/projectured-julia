@@ -446,7 +446,7 @@ function write_type_value!(c::Conversion, value)
         return string("Type{", write_type_part!(c, inside, find_own_variables(value)), "}")
     end
     (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)
-    plain isa DataType && plain.name.wrapper === Val && return write_selector_type!(c, only(plain.parameters), find_own_variables(value))
+    plain isa DataType && plain.name.wrapper in (Val, MIME) && return write_selector_type!(c, only(plain.parameters), find_own_variables(value))
     # `Union{Nothing, Box{T}} where T` has the same values as `Union{Nothing, Box}`.
     plain isa Union && return write_type_value!(c, Union{(Base.rewrap_unionall(part, value) for part in Base.uniontypes(plain))...})
     is_closure_type(plain) && return "Function"
@@ -546,7 +546,10 @@ function write_type_part!(c::Conversion, part, own::Vector{TypeVar})
     return write_type_value!(c, part)
 end
 
-"The type `Val{part}` of an argument, where `part` is a symbol, a number, a `Bool` or a type parameter of the method."
+"""
+The type `Val{part}` of an argument, where `part` is a symbol, a number, a `Bool` or a type parameter of the method. A `MIME{part}` gets
+this text too, because Giulia has no other type with a value in its braces.
+"""
 function write_selector_type!(c::Conversion, part, own::Vector{TypeVar})
     part in own && return "Val"
     part isa TypeVar && return string("Val{", write_type_variable!(c, part), "}")
