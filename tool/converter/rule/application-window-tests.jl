@@ -19,6 +19,7 @@ include(joinpath(@__DIR__, "LibraryFolders.jl"))
 import ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON, ProjecturedYAML, ProjecturedXML, ProjecturedMarkdown, ProjecturedRST, ProjecturedSQL, ProjecturedBook, ProjecturedMath,
     ProjecturedGraph, ProjecturedChart, ProjecturedSequenceChart, ProjecturedMermaid, ProjecturedWorkflow, ProjecturedFormula, ProjecturedJulia, ProjecturedResearch, ProjecturedACP
 include(joinpath(@__DIR__, "ChatWindow.jl"))
+include(joinpath(@__DIR__, "ProgramOptions.jl"))
 include(joinpath(@__DIR__, "ApplicationWindow.jl"))
 using .ApplicationWindow: run_window_case
 

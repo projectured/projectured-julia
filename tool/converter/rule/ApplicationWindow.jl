@@ -9,16 +9,18 @@ computer changes the settings. The server is off, and the assistant is on only i
 module ApplicationWindow
 
 using ..ChatWindow: measure_chat_keys, run_chat_case
+using ..ProgramOptions: check_program_options, choose_program_assistant!, get_option_text
 using ProjecturedKernel.BackendModule: Backend, quit_backend!, wait_for_input
 using ProjecturedKernel.CellModule: AbstractCell, RecordedCellFaultException, set_cell_computation!
 using ProjecturedKernel.DocumentModule: Document
 using ProjecturedKernel.EditorModule: Editor, post_operation!, run_editor!, run_measured_frame!
 using ProjecturedKernel.EventModule: Event, MouseDown, MouseMove, MouseUp, WindowInput
-using ProjecturedKernel.FaultModule: get_fault_records
+using ProjecturedKernel.FaultModule: get_fault_records, make_strict_fault_policy
 using ProjecturedKernel.OperationModule: evaluate_operation
 using ProjecturedKernel.ToolModule: run_with_evaluation_editor
 using ProjecturedPlatform.ApplicationModule: ApplicationModule, DrawnText, RestoreExplorerContentOperation, StartSettings, WorkloadClick, WorkloadKey, WorkloadStep, WorkloadTyping, _find_target_place, _get_main_window_id, _is_window_busy, _make_application_editor,
-    _make_file_edit_steps, _make_file_open_steps, _make_tool_target, find_workload_inputs, make_application_settings
+    _make_file_edit_steps, _make_file_open_steps, _make_tool_target, find_workload_inputs, make_application_settings,
+    parse_application_arguments
 using ProjecturedPlatform.DisplayModule: WorkloadBackend, make_workload_file, send_workload_inputs!
 using ProjecturedPlatform.DomainModule: compute_insertion_candidates, make_insertion_document
 using ProjecturedPlatform.ExplorerModule: get_explorer_content_file, get_session_explorer_content, save_explorer_content!
@@ -103,20 +105,40 @@ function write_application_picture(arguments::Vector{String})
     return 0
 end
 
+"The help text of the program for a person."
+get_usage_text() = string("""
+Usage: projectured [options] [files...]
+
+ProjecturEd, a structure editor. Each file gets a tab.
+
+  --root=DIRECTORY         the directory that the Explorer lists (default: the
+                           current directory)
+""", get_option_text())
+
 """
 The start of the program for a person. It opens the application window on the folder where the person starts it, with a tab for each file of `arguments`,
 and runs the loop of the editor until the person closes the window. After a fault, the window shows a mark in the place of the part and goes on.
 
-The window has the size of the usable part of the screen. It starts with the settings of a new editor and with an empty explorer. The assistant is a separate
-agent, which the first message starts: the command of the settings, or `claude-code-acp`. The server is off.
+The window has the size of the usable part of the screen. The options are those of the program of Julia that this program can serve, as `check_program_options`
+says. The assistant is a separate agent, which the first message starts: the command of the command line or of the settings, or `claude-code-acp`, which the
+folder of the program can hold. The server is off.
 """
 function run_projectured(arguments::Vector{String})
+    stopped = check_program_options(arguments, "projectured", get_usage_text(); has_root = true)
+    stopped === nothing || return stopped
+    command = parse_application_arguments(arguments)
+    root = abspath(command.root)
+    if !isdir(root)
+        println(stderr, "projectured: there is no folder ", root)
+        return 1
+    end
     # The SDL package does this at its load in Julia. An executable of Giulia loads no package.
     _set_x11_locale_directory!()
     _set_x11_cursor_path!()
-    root = pwd()
-    settings = make_application_settings(get_settings_file(); assistant = :acp, mcp = false)
-    editor = _make_application_editor(arguments, settings; backend = SdlBackend(), root = root,
+    settings = choose_program_assistant!(make_application_settings(get_settings_file(); agent_command = command.agent_command,
+        fault_policy = command.strict_fault_policy ? make_strict_fault_policy() : nothing))
+    command.assistant === nothing || (get_settings_group!(settings, StartSettings).assistant = command.assistant)
+    editor = _make_application_editor(command.paths, settings; backend = SdlBackend(), root = root,
         measure = FontFileMeasure(), appearance = load_appearance!(Appearance()), llm = nothing)
     content_file = get_explorer_content_file(root)
     post_operation!(editor, RestoreExplorerContentOperation(content_file; folder = root))

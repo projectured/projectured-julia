@@ -1,10 +1,11 @@
 # Builds a program that a person gets: a folder with the executable of Giulia and all that it needs, and its archive.
 #
-#     julia --startup-file=no --heap-size-hint=5G --project=environment/all tool/converter/rule/build-program-folder.jl <program> <giulia> <folder>
+#     julia --startup-file=no --heap-size-hint=5G --project=environment/all tool/converter/rule/build-program-folder.jl <program> <giulia> <folder> [<agent>]
 #
 # - <program>: `json-editor`, or `projectured` for the whole editor
 # - <giulia>: the file `giulia` in the root folder of a checkout of Giulia, after its build
 # - <folder>: gets the folder and the archive with the name of the program. An older folder with this name there goes away.
+# - <agent>: the folder that the build of ClaudeCodeACP.jl writes. The folder of the whole editor then has the agent, and the chat works at once.
 #
 # With the whole editor, <folder> also gets the folder `projectured-cases` for the script `application-window-tests.jl`, which tests the window of the editor.
 #
@@ -15,7 +16,8 @@ include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
 using .ConverterModule: ask_giulia, put_program_into_store, run_giulia_server
 
-length(ARGS) == 3 && ARGS[1] in ("json-editor", "projectured") || error("build-program-folder.jl takes three arguments: json-editor or projectured, <giulia>, <folder>")
+(length(ARGS) == 3 && ARGS[1] == "json-editor") || (length(ARGS) in (3, 4) && ARGS[1] == "projectured") ||
+    error("build-program-folder.jl takes json-editor or projectured, <giulia>, <folder>, and for projectured the folder of an agent")
 const PROGRAM_RULES = include(joinpath(@__DIR__, ARGS[1] == "json-editor" ? "JsonWindowRules.jl" : "ApplicationRules.jl"))
 include(joinpath(@__DIR__, "ProgramFolder.jl"))
 
@@ -39,6 +41,7 @@ mktempdir() do parent
                 folder = joinpath(target, program.name)
                 rm(folder; recursive = true, force = true)
                 write_program_folder(program, command, giulia_file, PROGRAM_RULES.branch, ENV["LD_LIBRARY_PATH"], folder)
+                program === WHOLE_EDITOR && length(ARGS) == 4 && copy_agent_program(abspath(ARGS[4]), folder)
             end
         end
         is_started || error("the server of Giulia does not start")

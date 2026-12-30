@@ -1,4 +1,13 @@
-# The replacements for the adapter to an agent, which speaks the Agent Client Protocol. The program has no agent inside, so an empty command starts the program `claude-code-acp`.
+# The replacements for the adapter to an agent, which speaks the Agent Client Protocol. The program has no agent inside, so an empty command starts the program `claude-code-acp`: the one in the folder of this program, or else the one that the variable `PATH` finds.
+
+# The program of the agent for an empty command. The folder of an executable can bring it, in the folder `claude-code-acp` beside `bin`.
+function find_agent_program()::String
+    file = joinpath(dirname(find_program_directory()), "claude-code-acp", "bin", "claude-code-acp")
+    if isfile(file)
+        return file
+    end
+    return "claude-code-acp"
+end
 
 # replaces AgentClientProtocol._is_request_served(handler, ::Type{T}) hash b62b5b44937b668a
 # Julia asks for the methods of `answer_request`. The program has one handler, and the list has the types that its methods take. A method for an abstract type takes each type below it.
@@ -16,14 +25,19 @@ end
 # Julia runs the agent `ClaudeCodeACP` as a task of its process.
 function _open_builtin_agent(handler::AcpClientHandler)
     connection = handler.connection
-    command = addenv(Cmd(Cmd(String["claude-code-acp"]); dir = connection.directory), connection.environment)
+    command = addenv(Cmd(Cmd(String[find_agent_program()]); dir = connection.directory), connection.environment)
     try
         return open_connection(handler, command; log_line = _log_agent_line)
     catch exception
         if !(exception isa Base.IOError)
             rethrow()
         end
-        error(string("The program `claude-code-acp` can not start: ", sprint(showerror, exception), ". Install it from https://github.com/projectured/ClaudeCodeACP.jl, or set the command of another agent in the settings of the assistant."))
+        # The message of the exception has the command with each variable of its environment, and the chat must not show those, because they can hold a key.
+        reason = "it can not start"
+        if exception.code < 0
+            reason = strerror(-exception.code)
+        end
+        error(string("The agent program `claude-code-acp` did not start: ", reason, ". Install it from https://github.com/projectured/ClaudeCodeACP.jl, or set the command of another agent in the settings, in the group Start."))
     end
 end
 
@@ -32,7 +46,7 @@ end
 function _make_agent_invocation(connection::AcpConnection, arguments::Vector{String}, environment::Dict{String,String})
     command = connection.command
     if isempty(command)
-        command = String["claude-code-acp"]
+        command = String[find_agent_program()]
     end
     return addenv(Cmd(Cmd(vcat(command, arguments)); dir = connection.directory), merge(connection.environment, environment))
 end

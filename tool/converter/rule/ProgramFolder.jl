@@ -51,7 +51,18 @@ Start it with bin/projectured, in the folder that the Explorer must show. Each a
     cd example
     ../bin/projectured person.json
 
+Run bin/projectured --help for the options. The program refuses an option that it does not know.
+
 It needs Linux with an x86-64 processor and the library of C in version 2.34 or newer, which systems since 2022 have.
+
+The assistant is a separate program, an agent that speaks the Agent Client Protocol. The agent claude-code-acp runs the Claude Code program on your computer:
+Claude Code must be installed, and you must be signed in to it. The agent starts with your first message. The program looks for the agent in this order:
+
+  1. The command that you set, with --agent-command or as "Agent command" in the group "Start" of the Settings tab.
+  2. claude-code-acp/bin/claude-code-acp in this folder, if the folder has it.
+  3. claude-code-acp in your PATH.
+
+The agent does not have the tools of the editor yet, so it does not see your open tabs.
 
 The program does not ask before it closes. Save with Ctrl+S.
 
@@ -143,6 +154,17 @@ function write_program_folder(program::FolderProgram, command::String, giulia_fi
 end
 
 copy_folder(source::String, target::String) = (mkpath(dirname(target)); cp(source, target; force = true))
+
+"""
+Copy the agent program of the folder `agent` into the program folder `folder`, where the program looks for it first (`find_agent_program`). `agent` is what
+`compile/build.jl` of ClaudeCodeACP.jl writes: a folder with `bin/claude-code-acp` and the libraries of the agent.
+"""
+function copy_agent_program(agent::String, folder::String)
+    isfile(joinpath(agent, "bin", "claude-code-acp")) || error(agent, " has no bin/claude-code-acp")
+    copy_folder(agent, joinpath(folder, "claude-code-acp"))
+    run(`chmod -R u+w,go-w,a+rX $folder`)
+    return nothing
+end
 
 "Write `folder` into one archive beside it, and give the archive. Two archives of equal folders are equal."
 function write_program_archive(folder::String)

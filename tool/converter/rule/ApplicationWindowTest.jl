@@ -2,6 +2,7 @@
 module ApplicationWindowTest
 
 using Test
+using ..ProgramOptions: check_program_options, describe_wrong_option
 using ..TomlTexts
 
 "A TOML text with each form that a file of settings can have."
@@ -26,6 +27,19 @@ function test_toml_faults()
         end
     end
     @test count == 14
+end
+
+"The program takes the options that it can serve, and names each other one."
+function test_program_options()
+    for option in ("--assistant=acp", "--assistant=none", "--agent-command=/opt/agent --log", "--strict-fault-policy", "--root=/tmp")
+        @test describe_wrong_option(option, true) === nothing
+    end
+    @test describe_wrong_option("--root=/tmp", false) == "unknown option \"--root=/tmp\""
+    @test describe_wrong_option("--mcp=9876", true) == "this program does not have the option --mcp yet"
+    @test describe_wrong_option("--assistant=ollama", true) == "--assistant is acp or none in this program, not \"ollama\""
+    @test describe_wrong_option("--agent-command", true) == "unknown option \"--agent-command\""
+    @test describe_wrong_option("-x", true) == "unknown option \"-x\""
+    @test check_program_options(["--assistant=acp", "a.json"], "program", "usage\n") === nothing
 end
 
 end # module
