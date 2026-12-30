@@ -99,6 +99,10 @@ function test_external_agent_turn()
             @test is_permission_request_open(request)
             texts = [AssistantModule._part_text(part) for part in parts]
             @test any(text -> occursin("33.5", text), texts)
+            # No agent runs, so the stop of the session warns about nothing.
+            session = a.agent_session
+            @test_logs min_level = Base.CoreLogging.Warn (stop_external_agent!(a); wait(session.stop_task))
+            @test a.agent_session === nothing
         end
 
         @testset "the turn says that the agent starts until its session is open" begin
