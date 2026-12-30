@@ -3626,6 +3626,18 @@ text with a process that a signal stopped gives the answers of Julia.
 
 - [ ] The complete converter tests with Giulia, before a land.
 
+### The branch `converter-open-junctions`
+
+It starts from `converter-function-variables`. The work on the packages for tables found the fault, and the repair can also change a text of the editor, so it has a branch of its own.
+
+- [x] **The variable of `a && b` gets an open type when Giulia asks for it.** `length(items) < 2 && push!(items, item)` gives a list or `false`. `push!` gives no value in Giulia, so `b` has lines of its own, and an `if`
+  gives the value to a variable. Giulia refused this variable, because its two values have two types. The converter knew the message and the form, but the code that writes `&&` did not read the form.
+- [ ] The converter tests in Julia, and the part "forms" of the sample in Giulia.
+- [ ] The texts of the whole editor, before and after.
+
+**Facts.** The first text of a method does not change, because the converter uses the form only after a message of Giulia. In the day record of the whole editor (2026-12-29, 23,634 rows), no method is refused for such a
+variable.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as

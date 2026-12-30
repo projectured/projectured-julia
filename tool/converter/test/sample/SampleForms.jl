@@ -1410,6 +1410,9 @@ function count_by_branch(text::String, is_short::Bool)
     end
 end
 
+"A text with the longer list, or with `false` when the list is full. The value has lines of its own, because `push!` gives none in Giulia."
+describe_growth(items::Vector{Int}, item::Int) = string("the list: ", length(items) < 2 && push!(items, item))
+
 has_no_arguments(items...; options...) = isempty(items) && isempty((; options...))
 collect_shapes(shapes::Shape...) = collect(shapes)
 function fill_similar(items::AbstractVector, copies::Vector{Any})
