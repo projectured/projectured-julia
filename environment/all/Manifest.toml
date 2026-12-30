@@ -667,7 +667,7 @@ uuid = "a63ad114-7e13-5084-954f-fe012c677804"
 version = "1.11.0"
 
 [[deps.ModelContextProtocol]]
-deps = ["Base64", "DataStructures", "Dates", "HTTP", "JSON3", "JWTs", "Logging", "MacroTools", "OrderedCollections", "PrecompileTools", "Random", "SHA", "Sockets", "StructTypes", "URIs", "UUIDs"]
+deps = ["Base64", "DataStructures", "Dates", "HTTP", "JSON", "JSON3", "JWTs", "Logging", "MacroTools", "OrderedCollections", "PrecompileTools", "Random", "SHA", "Sockets", "StructTypes", "URIs", "UUIDs"]
 path = "../../../ModelContextProtocol.jl"
 uuid = "318f8e74-e016-4659-bb5b-d8af92946dd5"
 version = "0.7.1"
