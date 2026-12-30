@@ -392,7 +392,13 @@ A whole number with a point, such as `1.0`, stays a `Float64`. The tools of the 
 | write a source file of 1.1 MB to the language server | 1.7 ms | 1.5 ms |
 | write a frame of the web backend with 3,000 texts | 12.2 ms | 2.5 ms |
 
-**Two things stay open for step 2.** The environments keep JSON3 until the branch of the fork is on its `main`, because they take the fork from its main checkout. The recorded calls of seven test packages name JSON3. A stale list gives a warning and no error, and a new record needs a yes of the owner.
+**The order of the two pushes is free, with one line of the manifest.** The line of ModelContextProtocol in `environment/all/Manifest.toml` names the packages that the fork loads. With JSON3 alone in this line, the new fork does not load: "package ModelContextProtocol does not have JSON in its dependencies". With both names, `ProjecturedMCP` loads with the old and with the new fork. A check on 2026-12-30 showed all three cases. The branch has the line with both names.
+
+The best order is `main` of ProjecturEd first, and the `main` of the fork after it. The second push then breaks only branches of ProjecturEd that do not have the new line yet. They get it with their next merge of `main`.
+
+**Two things stay open for step 2.** The manifest keeps JSON3 and StructTypes until the branch of the fork is on its `main`. The recorded calls of seven test packages name JSON3. A stale list gives a warning and no error, and a new record needs a yes of the owner.
+
+**The original package also moved from JSON3 to JSON,** on its `main` on 2026-12-22, for its version 0.8.0. No release has it yet. It needs JSON 1.12 or later and gives a handler a `JSON.Object`, where the branch of the fork gives a `Dict{String,Any}`. The fork keeps its own branch for now, because the rules of the converter are for JSON 1.8.0. A later merge of the original package replaces this branch.
 
 *Rejected:*
 
