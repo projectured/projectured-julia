@@ -402,6 +402,8 @@ function test_forms()
         @test_throws Base.CanonicalIndexError SampleProgram.replace_first_note!(shelf.notes, note)
         @test_throws Base.CanonicalIndexError SampleProgram.replace_first_item!(shelf.notes, note)
         @test startswith(SampleProgram.explain_write(shelf.notes, note), "CanonicalIndexError: setindex! not defined for ") && endswith(SampleProgram.explain_write(shelf.notes, note), "NoteList")
+        counted = SampleProgram.replace_first_item!(SampleProgram.CountedList([1, 2], Int[]), 5)
+        @test counted.items == [5, 2] && counted.places == [1]
         @test shelf.notes[1] == SampleProgram.Note("a", 1) && SampleProgram.explain_write([1, 2], 3) == "written" && SampleProgram.replace_first_item!(Any[1, 2], "a") == Any["a", 2]
         @test SampleProgram.add_note(shelf, "b", 2) == Any[SampleProgram.Note("a", 1), SampleProgram.Note("b", 2)] && SampleProgram.add_note(SampleProgram.NoteShelf((text, size) -> string(text, size), (1, 2)), "b", 2) == Any[1, 2, "b2"]
         @test SampleProgram.make_two_notes("a")[2] == SampleProgram.Note("a", 2) && SampleProgram.make_twice((text, size) -> string(text, size), "a") == ("a1", "a2")
