@@ -900,6 +900,13 @@ The seventh folder has the same numbers within 10 %, and its save of 104 kB ende
 
 Each save writes the letters into the file, and the program ends without an error. The tab with the file of 104 kB still needs 11.6 s to open.
 
+### What the next folder gets (2026-12-30)
+
+- **The options.** [ProgramOptions.jl](../../tool/converter/rule/ProgramOptions.jl) reads those of the program of Julia that this program can serve. Each other word with `--` ends the program with a text. Folder 9 ignored an unknown option without a word.
+- **The agent.** The program starts the command that the person set, else `claude-code-acp/bin/claude-code-acp` in its folder, else `claude-code-acp` in the `PATH`. `copy_agent_program` puts the native build of the agent into the folder. When the agent does not start, the chat shows the name, the reason and what to do, and no variable of the environment.
+- **The texts for a program without Julia** are in [ProgramReplacements.gl](../../tool/converter/rule/ProgramReplacements.gl) and [HelpTable.jl](../../tool/converter/rule/HelpTable.jl). The page About says `Giulia` and the commit, and the status bar does not ask for `--threads`. The user approved both on 2026-12-30.
+- **The text for the agent says that it has no tools of the editor.** The text of Julia names the tools of the server, and the program has no server, so an agent looks for them and finds nothing. This is a decision of the assistant for the time without a server. **When the tool server comes into the program (step 2 of [the plan for the assistant](the-assistant-works-in-the-executable-of-giulia.md)), delete the replacements of `DEFAULT_AGENT_INSTRUCTIONS` and `make_assistant_system`,** so that the agent gets the text of Julia again.
+
 ### One command for the folder
 
 [build-program-folder.jl](../../tool/converter/rule/build-program-folder.jl) with the word `json-editor` or `projectured` makes the program and the folder for a person. Its constants name the start function, the README and the examples of each program. The command for the whole program did not run yet.
