@@ -57,7 +57,7 @@ function map_code(change, names::ProgramNames, x::Expr)
     parts = Any[change(part) for part in x.args]
     all(((part, old),) -> part === old, zip(parts, x.args)) && return x
     changed = Expr(x.head, parts...)
-    x.head === :generator && (names.element_types[changed] = find_element_type(names, x))
+    x.head === :generator && (names.rule_types[changed] = find_rule_type(names, x))
     return changed
 end
 

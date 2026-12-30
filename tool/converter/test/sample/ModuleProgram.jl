@@ -3,6 +3,7 @@ module ModuleProgram
 
 "The shapes of a drawing."
 module Shapes
+using Base.ScopedValues: ScopedValue
 export Box, measure_box, SIDE_COUNT
 
 "A box with a width."
@@ -19,6 +20,10 @@ function measure_box end
 measure_box(box::Box, edge::Int) = box.width + 2 * edge
 
 const SIDE_COUNT = 4
+
+# Giulia reads this value only in the place of its value. The other names of the module keep their row in the table.
+const LEVEL = ScopedValue(2)
+get_level() = LEVEL[]
 
 hide_box(box::Box) = Box(0)
 

@@ -191,6 +191,22 @@ function make_counted_call(c::Conversion, callee, arguments)
 end
 
 """
+The code of a call that gives no value to a keyword without a default value, with its keywords in an open value, or `nothing` for another
+call. The answer of Giulia names the keyword, because Giulia refuses such a call before the run. Julia throws an `UndefKeywordError` in the run.
+"""
+function make_lacking_call(c::Conversion, callee, arguments)
+    asked = [Symbol(match(KEYWORD_FORM, string(form))[1]) for form in c.forms if occursin(KEYWORD_FORM, string(form))]
+    (isempty(asked) || !has_support(c, "open_value")) && return nothing
+    keywords = [Iterators.flatten(get_head(argument) === :parameters ? argument.args : (argument,) for argument in arguments if get_head(argument) in (:parameters, :kw))...]
+    any(keyword -> get_head(keyword) === :..., keywords) && return nothing
+    given = [keyword isa Symbol ? keyword : keyword.args[1] for keyword in keywords]
+    meaning = callee isa Union{Symbol, GlobalRef} && !haskey(c.locals, callee) ? find_global(c, callee) : nothing
+    meaning !== nothing && meaning.value isa Union{Type, Function} || return nothing
+    takes(name) = any(method -> name in Base.kwarg_decl(method), methods(meaning.value))
+    return any(name -> !(name in given) && takes(name), asked) ? open_call_keywords(Expr(:call, callee, arguments...)) : nothing
+end
+
+"""
 The text of a call with a point, such as `f.(items)` or `a .- b`. A support function calls `f` for each part when the program
 runs, because only then Giulia knows which values are lists. `f` is an operator such as `-`, or code.
 """

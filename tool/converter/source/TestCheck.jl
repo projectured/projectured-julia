@@ -272,7 +272,7 @@ function open_call_keywords(x)
     for argument in x.args[2:end]
         head = get_head(argument)
         head === :kw && push!(keywords, argument)
-        head === :parameters && append!(keywords, argument.args)
+        head === :parameters && append!(keywords, [part isa Symbol ? Expr(:kw, part, part) : part for part in argument.args])
     end
     all(keyword -> get_head(keyword) === :kw, keywords) || return x
     values = filter(argument -> !(get_head(argument) in (:kw, :parameters)), x.args[2:end])

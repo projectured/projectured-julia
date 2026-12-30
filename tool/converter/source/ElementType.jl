@@ -9,59 +9,124 @@
 # all lists inside of a test set the line of this set, so the order comes first.
 
 """
-The code of each `value for item in items` in `x`, with its line, in the order in which Julia makes
-them. Julia makes a loop of `T[value for item in items]`, so this list is not in the result.
+The code of each `value for item in items` in `x`, with its line, in the order in which Julia computes them. Julia makes a loop of
+`T[value for item in items]`, so this list is not in the result. Some code stands two times in the lowered code of Julia, and `is_copy` says that `x` is
+the second one. Its closures are those of the first one, so only the rules outside of a closure come a second time.
 """
-function collect_generators!(found::Vector{Pair{Int, Expr}}, x, line::Int)
-    x isa Expr && !(x.head in (:quote, :inert)) || return found
+function collect_generators!(found::Vector{Pair{Int, Expr}}, x, line::Int; is_copy::Bool = false)
+    x isa Expr && x.head !== :inert || return found
+    if x.head === :quote
+        foreach(part -> collect_generators!(found, part, line; is_copy), list_interpolations(x))
+        return found
+    end
+    is_copy && (x.head === :-> || is_local_function(x)) && return found
     is_loop = x.head === :typed_comprehension && get_head(x.args[2]) === :generator && get_head(x.args[2].args[2]) !== :filter
     if x.head === :generator || is_loop
         generator = is_loop ? x.args[2] : x
-        foreach(part -> collect_generators!(found, part, line), generator.args[2:end])
+        foreach(part -> collect_generators!(found, part, line; is_copy), generator.args[2:end])
         is_loop || push!(found, line => x)
-        return collect_generators!(found, generator.args[1], line)
+        return is_copy && !is_loop ? found : collect_generators!(found, generator.args[1], line; is_copy)
     end
-    for part in x.args
-        part isa LineNumberNode ? (line = part.line) : collect_generators!(found, part, line)
+    is_copy && x.head === :filter && return collect_generators!(found, Expr(:block, x.args[2:end]...), line; is_copy)
+    if is_local_function(x)
+        collect_body_generators!(found, x, line)
+        # Each method for a smaller count of arguments computes the default values of the other ones.
+        defaults = [part.args[2] for part in get_signature_call(x.args[1]).args[2:end] if get_head(part) === :kw]
+        for first_place in reverse(eachindex(defaults)), place in first_place:lastindex(defaults)
+            collect_generators!(found, defaults[place], line; is_copy = place > first_place)
+        end
+        return found
+    end
+    x.head === :try && length(x.args) >= 4 && x.args[4] isa Expr &&
+        return collect_generators!(collect_generators!(found, Expr(:block, x.args...), line; is_copy), x.args[4], line; is_copy = true)
+    for part in list_computed_parts(x)
+        part isa LineNumberNode ? (line = part.line) : collect_generators!(found, part, line; is_copy)
     end
     return found
 end
 
+"The code behind each dollar sign that Julia computes for the quoted code `x`. A quote inside of the quote needs one more sign."
+function list_interpolations(x, depth::Int = 0)
+    x isa Expr || return Any[]
+    x.head === :$ && depth == 1 && return x.args
+    inner = x.head === :quote ? depth + 1 : x.head === :$ ? depth - 1 : depth
+    return reduce(vcat, (list_interpolations(part, inner) for part in x.args); init = Any[])
+end
+
+"The rules in the body of the function `x`, and then those in the default values of its keywords. Julia makes a function of its own for the body when there are keywords."
+function collect_body_generators!(found::Vector{Pair{Int, Expr}}, x::Expr, line::Int)
+    collect_generators!(found, x.args[2], line)
+    options = filter(part -> get_head(part) === :parameters, get_signature_call(x.args[1]).args)
+    foreach(part -> collect_generators!(found, part, line), options)
+    return found
+end
+
 """
-The type of the values of `generator`, the code of a list from a rule in a method of the program, or
-`nothing` when Julia does not know the method or finds another count of lists in the method and in
+The code of each rule in a definition, as [`collect_generators!`](@ref) gives it. The default values of the arguments of a method are not in the result, because they
+stand in methods of their own, and the search for the types reads only the method with all arguments.
+"""
+function list_generators(definition::Definition)
+    found = Pair{Int, Expr}[]
+    return is_local_function(definition.form) ? collect_body_generators!(found, definition.form, definition.line) : collect_generators!(found, definition.form, definition.line)
+end
+
+"""
+The parts of the code `x` in the order in which Julia computes them. It computes the keywords behind a `;` after the other arguments, and the value of
+`table[key] = value` before the key. It makes the closure of a `do` before the arguments of the call.
+"""
+function list_computed_parts(x::Expr)
+    is_reversed = x.head === :do || x.head === :(=) && get_head(x.args[1]) in (:ref, :tuple)
+    return is_reversed ? reverse(x.args) : sort(x.args; by = part -> get_head(part) === :parameters)
+end
+
+const UNKNOWN_RULE = RuleType(nothing, false)
+
+"The type of the values of `generator`, the code of a list from a rule in a method of the program, or `nothing`."
+find_element_type(names::ProgramNames, generator::Expr) = find_rule_type(names, generator).element
+
+"""
+What Julia finds for the values of `generator`, the code of a list from a rule in a method of the program. It is `UNKNOWN_RULE`
+when Julia does not know the method or finds another count of lists in the method and in
 the line. For the code of a constant, Julia makes the list again.
 """
-function find_element_type(names::ProgramNames, generator::Expr)
-    haskey(names.element_types, generator) && return names.element_types[generator]
+function find_rule_type(names::ProgramNames, generator::Expr)
+    haskey(names.rule_types, generator) && return names.rule_types[generator]
     definition = get(names.generator_methods, generator, nothing)
-    definition === nothing && return nothing
+    definition === nothing && return UNKNOWN_RULE
     if definition.kind === :constant
-        return names.element_types[generator] = try
-            eltype(Base.invokelatest(Core.eval, definition.owner, Expr(:comprehension, generator)))
+        return names.rule_types[generator] = try
+            RuleType(eltype(Base.invokelatest(Core.eval, definition.owner, Expr(:comprehension, find_whole_generator(definition.form, generator)))), false)
         catch
-            nothing                                     # the rule uses a variable of the code around it
+            UNKNOWN_RULE                                # the rule uses a variable of the code around it
         end
     end
-    written = collect_generators!(Pair{Int, Expr}[], definition.form, definition.line)
+    written = list_generators(definition)
     known = find_generator_types(definition)
     if length(known) == length(written)
-        foreach(((_, code), (_, type)) -> names.element_types[code] = type, written, known)
-        return names.element_types[generator]
+        foreach(((_, code), (_, type)) -> names.rule_types[code] = type, written, known)
+        return names.rule_types[generator]
     end
     for (line, code) in written
         in_line = [other for (place, other) in written if place == line]
         types = [type for (place, type) in known if place == line]
-        names.element_types[code] = length(types) == length(in_line) ? types[findfirst(other -> other === code, in_line)] : nothing
+        names.rule_types[code] = length(types) == length(in_line) ? types[findfirst(other -> other === code, in_line)] : UNKNOWN_RULE
     end
-    return names.element_types[generator]
+    return names.rule_types[generator]
+end
+
+"The rule in the code `x` whose values `generator` computes, with all its loops: `value for a in x for b in y` has the loop of `a` outside of `generator`."
+function find_whole_generator(x, generator::Expr)
+    x isa Expr || return generator
+    get_head(x) in (:generator, :flatten) && get_inner_generator(x) === generator && return x
+    found = (find_whole_generator(part, generator) for part in x.args)
+    return something(Iterators.filter(whole -> whole !== generator, found)..., generator)
 end
 
 "Write down the method or the constant of each list from a rule."
 function collect_generator_methods!(names::ProgramNames, definitions::Vector{Definition})
     for definition in definitions
         definition.kind in (:method, :constant) || continue
-        foreach(((_, code),) -> names.generator_methods[code] = definition, collect_generators!(Pair{Int, Expr}[], definition.form, definition.line))
+        foreach(((_, code),) -> names.generator_methods[code] = definition, list_generators(definition))
     end
     return nothing
 end
@@ -69,12 +134,12 @@ end
 "The types that the inference of Julia finds for the values of the lists from a rule in a method, each with its line."
 function find_generator_types(definition::Definition)
     signature = compute_call_type(definition)
-    signature === nothing && return Pair{Int, Any}[]
+    signature === nothing && return Pair{Int, RuleType}[]
     return try
         method = Base.invokelatest(which, signature)
-        Base.invokelatest(visit_generators!, Pair{Int, Any}[], Set{Any}(), signature, method)
+        Base.invokelatest(visit_generators!, Pair{Int, RuleType}[], Set{Any}(), signature, method)
     catch
-        Pair{Int, Any}[]
+        Pair{Int, RuleType}[]
     end
 end
 
@@ -95,7 +160,7 @@ end
 Add the types of the lists in the code of `method` for the call `signature`, and those in the
 closures that it makes. The rule of a list is a closure too, and its lists follow the list.
 """
-function visit_generators!(found::Vector{Pair{Int, Any}}, seen::Set{Any}, signature, method::Method)
+function visit_generators!(found::Vector{Pair{Int, RuleType}}, seen::Set{Any}, signature, method::Method)
     signature in seen && return found
     push!(seen, signature)
     results = [code for (code, _) in Base.code_typed_by_type(signature; optimize = false) if code isa Core.CodeInfo && code.parent.def === method]
@@ -103,14 +168,13 @@ function visit_generators!(found::Vector{Pair{Int, Any}}, seen::Set{Any}, signat
     code = results[1]
     lowered = Base.uncompressed_ast(method)
     length(lowered.code) == length(code.code) || return found
-    get_type(place) = Base.unwrap_unionall(Core.Compiler.widenconst(code.ssavaluetypes[place]))
+    get_type(place) = join_closure_types(Core.Compiler.widenconst(code.ssavaluetypes[place]))
     is_generator(statement) = get_head(statement) === :call && statement.args[1] isa GlobalRef && statement.args[1].name === :Generator
     statements = [get_head(statement) === :(=) ? statement.args[2] : statement for statement in code.code]
     generators = [place for place in eachindex(statements) if is_generator(statements[place])]
-    get_rule(type) = type isa DataType && length(type.parameters) == 2 ? (type.parameters[2] isa TypeVar ? type.parameters[2].ub : type.parameters[2]) : Any
     # The type of a closure at its place and in the type of its list can differ in the types of its captured variables, and the name is the same.
     get_name(type) = (plain = Base.unwrap_unionall(type); plain isa DataType ? plain.name : plain)
-    rules = Set{Any}(get_name(get_rule(get_type(place))) for place in generators)
+    rules = Set{Any}(get_name(find_closure_of_rule(Core.Compiler.widenconst(code.ssavaluetypes[place]))) for place in generators)
     function visit_closure!(type, arguments = nothing)
         is_closure_type(type) || return nothing
         for match in Base._methods_by_ftype(Tuple{type, Vararg{Any}}, -1, Base.get_world_counter())
@@ -124,14 +188,15 @@ function visit_generators!(found::Vector{Pair{Int, Any}}, seen::Set{Any}, signat
         if place in generators
             type = Core.Compiler.widenconst(code.ssavaluetypes[place])
             lines = Base.IRShow.buildLineInfoNode(lowered.debuginfo, method, place)      # Julia 1.12 gives none for a short method
-            push!(found, (isempty(lines) ? 0 : Int(first(lines).line)) => Base.infer_return_type(Base._iterator_upper_bound, Tuple{type}))
-            plain = Base.unwrap_unionall(type)
+            element = Base.infer_return_type(Base._iterator_upper_bound, Tuple{type})
+            push!(found, (isempty(lines) ? 0 : Int(first(lines).line)) => RuleType(element, isconcretetype(type)))
+            plain = Base.unwrap_unionall(get_type(place))
             items = plain isa DataType && !isempty(plain.parameters) ? Base.infer_return_type(Base._iterator_upper_bound, Tuple{plain.parameters[1]}) : Any
-            visit_closure!(get_rule(plain), (items,))
+            visit_closure!(find_closure_of_rule(type), (items,))
             continue
         end
         type = get_type(place)
-        get_name(type) in rules || visit_closure!(Core.Compiler.widenconst(code.ssavaluetypes[place]))
+        get_name(type) in rules || visit_closure!(type)
         # The body of a method with keywords is a function of its own. A keyword without a default value throws, and up to
         # Julia 1.13 the body stands behind this `throw`, where only the code without types names it.
         plain_statement = get_head(lowered.code[place]) === :(=) ? lowered.code[place].args[2] : lowered.code[place]
@@ -142,6 +207,23 @@ function visit_generators!(found::Vector{Pair{Int, Any}}, seen::Set{Any}, signat
         end
     end
     return found
+end
+
+"""
+One type for the types in a union, or `type` itself for another type. A closure that captures a value which can be `nothing` has two types, one for each type of
+the value, and so has its rule. Both have the same code, and this type stands for both.
+"""
+join_closure_types(type) = type isa Union ? typejoin(Base.uniontypes(type)...) : type
+
+"The type of the closure in `type`, the type of a rule as `Base.Generator` has it, or `Any` when the type does not say it."
+function find_closure_of_rule(type)
+    found = map(Base.uniontypes(type)) do part
+        plain = Base.unwrap_unionall(part)
+        plain isa DataType && length(plain.parameters) == 2 || return Any
+        closure = plain.parameters[2]
+        return closure isa TypeVar ? closure.ub : Base.rewrap_unionall(closure, part)
+    end
+    return isempty(found) ? Any : typejoin(found...)
 end
 
 "Whether a type is that of a closure, which has a name with a `#` and a number."

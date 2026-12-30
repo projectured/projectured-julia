@@ -79,7 +79,8 @@ function test_process_state()
 
     @testset "questions to Julia" begin
         @test ForeignProgram.measure_work(() -> 3) === (3, true, nothing) && !ForeignProgram.is_compiling() && !ForeignProgram.has_lost_package()
-        @test ForeignProgram.name_system() == "Linux"
+        @test ForeignProgram.name_grid_marks() == "left1 left2 right1 right2"
+        @test ForeignProgram.name_system() == "Linux" && isdir(ForeignProgram.get_program_folder()) && isabspath(ForeignProgram.get_program_folder()) && ForeignProgram.count_workers() >= 1
     end
 
     @testset "assertions" begin

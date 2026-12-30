@@ -146,6 +146,9 @@ const LIST_ITEM_MESSAGE = r"^(?:this array needs|the element is) ((?:Tuple|Union
 "The message about a tuple that does not fit into a field, with the name of the field and with its type."
 const FIELD_TUPLE_MESSAGE = r"^field (\S+) is ((?:Tuple|Union)\{\S*\}), .+ gives Tuple\{"
 
+"The message about a call that lacks a keyword without a default value, with the name of the keyword."
+const KEYWORD_MESSAGE = r"^\S+\(\) needs the keyword (\w+)$"
+
 "The message about a call of a type that only the run knows, with the name of the variable that has the type."
 const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType|UnionAll)\b"
 
@@ -205,7 +208,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r" takes only a type below | accept the same calls, and Julia | the default constructor| in braces, because | gives types to a type that has a limit " => :type_parameter,
     r"^`for` needs a value of an exact type" => :open_loop,
     r"^the count of a new array needs a value of an exact type" => :open_count,
-    r"^\S+\(\) needs the keyword \w+$" => :open_splat,
+    KEYWORD_MESSAGE => :open_splat,
     r"^`zip` needs a value of an exact type, .* gives AbstractString;" => :open_text_zip,
     r"^`zip` needs a value of an exact type" => :open_zip,
     r"^(`string`|a text) needs a value of an exact type" => :open_text,
@@ -260,6 +263,10 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :empty_function => :empty_function, :known_result => :known_result,
     :own_list_parts => :own_list_parts, :splat_in_tuple => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
     :converted_value => :converted_parts, :named_values => :named_values, :text_places => :text_places, )
+
+"The form in which a call that lacks the keyword `name` gets its keywords in the run. So it throws an `UndefKeywordError` there, as in Julia."
+make_keyword_form(name) = Symbol("a call without the keyword ", name)
+const KEYWORD_FORM = r"^a call without the keyword (.+)$"
 
 "The form in which the default value of the argument `name` gets the written type of the argument."
 make_default_form(name) = Symbol("the default value of ", name, " has the type of its argument")
@@ -326,6 +333,7 @@ const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
     :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])),
     :type_value => (TYPE_VALUE_MESSAGE, found -> make_present_form("Type", found[1])),
     :empty_function => (EMPTY_FUNCTION_MESSAGE, found -> make_empty_function_form(found[1])),
+    :counted_call => (KEYWORD_MESSAGE, found -> make_keyword_form(found[1])),
     :known_result => (RESULT_MESSAGE, found -> make_result_form(found[1])), :tuple_in_field => (FIELD_TUPLE_MESSAGE, found -> make_field_form(found[1], found[2])))
 
 "The form in which a tuple for the field `name` has the type `type` of the field."
