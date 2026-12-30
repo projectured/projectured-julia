@@ -957,6 +957,7 @@ function test_forms()
     end
     @testset "methods of functions of Julia that Giulia does not have" begin
         inner = SampleProgram.CutBox(SampleProgram.Box(9), [1, 2]); outer = SampleProgram.CutBox(inner, [0])
+        @test SampleProgram.count_directions(inner) == 1
         @test SampleProgram.describe_cut(outer) == (SampleProgram.Box(9), [[1], [2, 3]])
         @test last(SampleProgram.list_whole_boxes([outer, inner])) == SampleProgram.Box(9)
         @test SampleProgram.name_missing_whole(inner) == string(SampleProgram.Box(9)) && SampleProgram.name_missing_whole(3) == "MethodError"

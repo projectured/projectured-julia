@@ -131,11 +131,15 @@ function is_missing_function(names::ProgramNames, meaning::Meaning)
     return !is_known && !has_earlier_method(names, value)
 end
 
-"Whether a method of Julia of the function `value` comes before a method of the program for some values."
+"""
+Whether a method of Julia of the function `value` comes before a method of the program for some values. A method for the type `Union{}` does not
+count. Julia has one beside each question about a type, such as `ndims(::Type{Union{}}, rest...)`, and it only throws.
+"""
 function has_earlier_method(names::ProgramNames, value::Function)
     all_methods = collect(Base.invokelatest(methods, value))
-    is_own = [is_own_module(names, method.module) for method in all_methods]
-    return any(Base.morespecific(other.sig, own.sig) && typeintersect(other.sig, own.sig) !== Union{} for own in all_methods[is_own], other in all_methods[.!is_own])
+    own_methods = filter(method -> is_own_module(names, method.module), all_methods)
+    others = filter(method -> !(method in own_methods) && !(Type{Union{}} in Base.unwrap_unionall(method.sig).parameters), all_methods)
+    return any(Base.morespecific(other.sig, own.sig) && typeintersect(other.sig, own.sig) !== Union{} for own in own_methods, other in others)
 end
 
 "The name of a type of Julia that the library of Giulia has too, with as many type parameters, or `nothing`."

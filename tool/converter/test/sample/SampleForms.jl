@@ -2838,6 +2838,10 @@ end
 Base.parent(cut::CutBox) = cut.whole
 Base.parentindices(cut::CutBox; from::Int = 0) = [place + from for place in cut.places]
 
+# Julia also has `ndims(::Type{Union{}}, rest...)`, which only throws.
+Base.ndims(::Type{<:CutBox}) = 1
+count_directions(cut::CutBox) = ndims(typeof(cut))
+
 "The places of a cut under the name of their first letter."
 Base.NamedTuple(cut::CutBox) = (p = cut.places,)
 
