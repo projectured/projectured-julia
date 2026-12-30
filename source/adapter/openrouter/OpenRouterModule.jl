@@ -2,7 +2,7 @@
     OpenRouterModule
 
 Opt-in package: the Decisions API of OpenRouter as the relevance model of a
-`ToolSet`. Depends on `ProjecturedKernel` plus HTTP/JSON3, and answers the
+`ToolSet`. Depends on `ProjecturedKernel` plus HTTP/JSON, and answers the
 kernel's `RelevanceModel` with `make_openrouter_relevance_model`.
 
 **Every piece of the wire format of the Decisions API lives here and nowhere
@@ -17,7 +17,7 @@ Nothing binds the model by itself: a window that wants it calls
 module OpenRouterModule
 
 using HTTP
-using JSON3
+using JSON
 
 using ..ImmutableModule
 using ..ToolModule

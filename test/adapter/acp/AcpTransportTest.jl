@@ -29,13 +29,13 @@ for line in eachline(stdin)
 end
 """
 
-const _CHILD_ANSWER = replace(JSON3.write(Dict(
+const _CHILD_ANSWER = replace(JSON.json(Dict(
     "jsonrpc" => "2.0", "id" => "ANSWER_ID",
     "result" => Dict("protocolVersion" => 1, "agentCapabilities" => Dict(),
                      "agentInfo" => Dict("name" => "child", "title" => "Child Agent"),
                      "authMethods" => []))), "\"ANSWER_ID\"" => "ANSWER_ID")
 
-const _CHILD_SESSION_ANSWER = replace(JSON3.write(Dict(
+const _CHILD_SESSION_ANSWER = replace(JSON.json(Dict(
     "jsonrpc" => "2.0", "id" => "ANSWER_ID", "result" => Dict("sessionId" => "child-session"))),
     "\"ANSWER_ID\"" => "ANSWER_ID")
 
