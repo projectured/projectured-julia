@@ -39,16 +39,6 @@ function filter(test::F, items::Tuple)::Tuple where {F}
     return (kept...,)
 end
 
-function count(letter::Char, text::T)::Int where {T<:Union{String,SubString{String}}}
-    found = 0
-    for other in text
-        if other == letter
-            found = found + 1
-        end
-    end
-    return found
-end
-
 function isempty(items::AbstractSet)::Bool
     return length(items) == 0
 end
