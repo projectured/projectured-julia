@@ -157,6 +157,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `first(part for part in parts if is_good(part))` | A loop that ends at the first value, as in Julia. Without a value, it throws the same `ArgumentError`. |
 | `collect_rows(name => size for (name, size) in rows)`, a rule as an argument of another function | A list that a loop fills. The function gets a list in place of the rule, so a function that counts on the lazy values of the rule is a fault of the converted text. The list has the type `Any` or the nearest type above its values when the inference of Julia knows no type. |
 | `nameof(value)`, where only the run knows whether `value` is a function or a type | `get_name_of(value)` of the support functions, with one method for a function and one for a type |
+| `nameof(type)`, in a program with two types of one name in two modules | `get_name_in_julia(get_name_of(type))`. The converter writes this function. It gives `:ListNode` for `:ListNode_CollectionModule`, which is the name in Giulia. |
 | `hasmethod(f, Tuple{Val{kind}})`, where `kind` is a variable | `temporary_1 = Val(kind)`, and then `hasmethod(f, Tuple{typeof(temporary_1)})`. |
 | `hasmethod(f, Tuple{Type{typeof(value)}})` | `has_backend_output(typeof(value))`, an added function that the rules name for `f`. See [Questions for a method](#questions-for-a-method). |
 | `T(values...)`, where only the run knows the type `T` | `make_from_values(T, list)`. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
@@ -570,6 +571,7 @@ converter takes only the declarations that the program names, and those that the
 |---|---|
 | a function `open_file(name) = ccall(…)` | The function with the type of its result, `open_file(name)::Ptr{Nothing}`. So a call with an argument of an open type still gives an exact type. |
 | a function that takes the address of letters | Two methods. The second one has `::String` for this argument, so a text whose type only the run knows selects it. |
+| a function that also takes the address of a value without known parts, such as a window or a file | A third method, with `::String` for the text and `::Ptr{Nothing}` for the address, so a call in which only the run knows both types selects it. |
 | an enumeration that `@cenum` makes | Numbers. The type becomes the type of its numbers, and each value becomes a function such as `SDL_QUIT()`. So the text of a value has the number and not the name. |
 | a struct with an array of C, such as `text::NTuple{32, Cchar}` | A struct with a field for each value, `text_1` to `text_32`, because Giulia gives C no struct with a tuple. A constructor still takes the tuple, and `event.text` still gives it. |
 | a union of C, which has only bytes and a `getproperty` for its parts | A struct with numbers of 64 bits. Its `getproperty` computes each part that the program reads from their bits, at the places that Julia gives. |
@@ -1167,6 +1169,18 @@ end
 When the limit of the type parameter is below the type in the rules, the code has only the call of `make_from_values`. When no type of
 the limit is there, as for `where {T <: Number}`, the code has only `T(value)`, and the run ends when only the run knows `T`.
 
+A function of the program can give the type, as in `find_type(layout, Memo)(text)`. When Julia knows each struct that the function can give, the converter
+writes the call of `make_from_values`, and the part gets the methods of these structs. The same is true for a variable:
+
+```julia
+type = is_card ? Card : find_type(layout, Memo)
+return type(text)
+```
+
+Each value of the variable must then be the name of a type, a call of a function of the program, an `if` with such values, or a variable of this kind. A variable that
+only ever has the name of one type needs no such call: the text is `Note(text)`, or it keeps the variable, whose type Giulia knows. A call with names, such as `type(; text = value)`, goes to the constructor function
+[with names](#call-a-type-that-only-the-run-knows-with-names).
+
 The type in the rules can be a union. For the editor it has the documents, the events and the gestures, because a wrapper
 moves an event with a call of its type: `typeof(event)(fields...)`.
 
@@ -1231,7 +1245,8 @@ end
 
 The variable `make` in `make(title; width = 5)` can hold a type and also a function. The converter looks at what the variable holds:
 
-- An argument `make::Type` is always a type, so the call becomes `take_made_value(make_from_names(make, …))`.
+- An argument `make::Type` is always a type, so the call becomes `take_made_value(make_from_names(make, …))`. The same is true for a variable or a call for which Julia
+  knows each struct that it can give.
 - A variable that gets only functions is never a type, so the call stays as it is. Such a value is the name of a function, a closure, an `if`
   with such values, or a variable of this kind.
 - Each other variable gets a test in the run: `if (make isa Type)` does the first form, and the other branch calls the function.

@@ -1,7 +1,7 @@
 "A small program that calls C, for the tests of the converter. Each Linux has the two libraries."
 module ForeignProgram
 
-using ..ForeignDeclarations: ForeignDeclarations, CardAddress, ComputerAddress, FAMILY_VERSION_6, FAMILY_VERSION_4, ether_aton_r, inet_pton
+using ..ForeignDeclarations: ForeignDeclarations, CardAddress, ComputerAddress, FAMILY_VERSION_6, FAMILY_VERSION_4, ether_aton_r, inet_pton, fopen, fputs, fclose
 
 const MATH_LIBRARY = "libm.so.6"
 
@@ -345,5 +345,18 @@ end
 
 make_card_address(first::Int) = CardAddress((first, 2, 3, 4, 5, 6))
 compare_cards(cards::Vector{CardAddress}, others::Vector{CardAddress}) = GC.@preserve cards others Int(ForeignDeclarations.memcmp(pointer(cards), pointer(others), length(cards) * sizeof(CardAddress)))
+
+"A file of C and a text for it. Only the run knows the types of both."
+struct LetterRow
+    file::Any
+    text::Any
+end
+
+function write_letter_row(name::String, text)
+    row = LetterRow(fopen(name, "w"), text)
+    result = fputs(row.text, row.file)
+    fclose(row.file)
+    return result >= 0
+end
 
 end # module

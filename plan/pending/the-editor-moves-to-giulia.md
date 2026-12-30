@@ -3814,3 +3814,13 @@ These gaps close with `wrong-answers`:
 
 - [ ] The pair of a name and a closure keeps its text without `Pair{String,Function}` (fault 299). It is in `ValueText.jl`.
 - [ ] `narrow_list` goes where a loop only fills a list.
+
+### The branch `converter-variable-types`
+
+"Giulia projectured" wrote four texts by hand for the program with all packages. The branch starts at `whole-executable`, because the rule for the type that a function gives is only there.
+
+- [ ] A variable holds the type that a function gives: `type = find_type(layout, Memo); type(text)`, also with an `if`.
+- [ ] A call of such a type with names: `find_type(layout, Memo)(; text = value, size = 3)`.
+- [ ] `nameof(type)` gives the name that Julia has, also when the type has a longer name in Giulia. `string(type)` and the text of a value without a `show` of its own keep the longer name.
+- [ ] A function of C with an open first argument and two methods, such as `SDL_SetWindowTitle(window, title)`, gets a third method, `(window::Ptr{Nothing}, title::String)`. Giulia f51725dbb stops at the
+  open window without it: "C needs Ptr{Nothing}, window gives Any". With it, the call of a small program selects the third method in the run.

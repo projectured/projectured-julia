@@ -2533,21 +2533,37 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
     @testset "a call of the type that a function gives" begin
         rules = include(joinpath(@__DIR__, "sample", "LayoutRules.jl"))
         program = Base.invokelatest(convert_program, rules, LIBRARY, "layouts")
-        names = last.(collect_definition_names(program))
-        get_text(name) = only(converted.text for (converted, given) in zip(program.definitions, names) if startswith(given, string("LayoutProgram.", name, "(")))
+        found = collect_definition_names(program)
+        names = last.(found)
+        get_text(name) = only(program.definitions[index].text for (index, given) in found if startswith(given, string("LayoutProgram.", name, "(")))
         # Julia knows the one type, or each of the two, so the constructor function makes the value.
         @test get_text("make_card") == "function make_card(text::String)\n    return make_from_list(find_card_type(ACard), Any[text])\nend"
         @test get_text("make_memo") == "function make_memo(layout::Layout, text::String)\n    return make_from_list(find_memo_type(layout, AMemo), Any[text])\nend"
         @test get_text("list_memos") == "function list_memos(layout::Layout)\n    return make_list_of_type(find_memo_type(layout, AMemo), Any[])\nend"
-        # Only these calls make a card, a note, a draft and a page, and the part has the constructor method of each one and the methods that take them.
+        # A variable holds the type, and each branch can give another one.
+        @test endswith(get_text("make_held_memo"), "type = find_memo_type(layout, AMemo)\n    return make_from_list(type, Any[text])\nend")
+        @test occursin("return make_from_list(type, Any[text])\n", get_text("make_memo_or_card"))
+        # The name of the type stands for a variable that has only one. A variable with an open type or with a function has no list of structs.
+        @test get_text("make_known_memo") == "function make_known_memo(text::String)\n    return Note(text)\nend"
+        @test occursin("return type(text)\n", get_text("make_held_open")) && occursin("return action(text)\n", get_text("read_or_make"))
+        # Names for the values go to the constructor function with names.
+        @test occursin("take_made_value(make_from_names(find_memo_type(layout, ARow), Any[], list_named_values((text = text, size = 3))))", get_text("make_row"))
+        @test occursin("take_made_value(make_from_names(type, Any[], list_named_values((text = text,))))", get_text("make_held_row"))
+        named = sort!([split(split(converted.text, "Type{<:")[2], "}")[1] for converted in program.definitions if startswith(converted.text, "function make_from_names(")])
+        @test named == ["DraftEntry", "Entry"]
+        # Only these calls make a card, a note, a draft, a page and an entry, and the part has the constructor method of each one and the methods that take them.
         made = sort!([split(split(converted.text, "Type{<:")[2], "}")[1] for converted in program.definitions if startswith(converted.text, "function make_from_list(")])
-        @test made == ["Card", "Draft", "DraftPage", "Note", "Page"]
+        @test made == ["Card", "Draft", "DraftEntry", "DraftPage", "Entry", "Note", "Page"]
         @test "LayoutProgram.describe(memo::Draft)" in names && "LayoutProgram.describe(page::DraftPage)" in names
         # A function that can give each type below another one leaves the call as it is, and so does one that gives no type.
         @test occursin("return find_open_type(types, 1)(text)", get_text("make_open"))
         @test occursin("return find_reader(name)(text)", get_text("read_text"))
         # A type that is only named makes no value.
         @test !("LayoutProgram.describe(memo::Sketch)" in names)
+        # The name of a type is the one that Julia has, also when Giulia has a longer one.
+        @test get_text("name_type_of") == "function name_type_of(value)\n    return string(get_name_in_julia(get_name_of(typeof(value))))\nend"
+        answer = only(converted for converted in program.definitions if startswith(converted.text, "function get_name_in_julia("))
+        @test is_accepted(answer) && all(owner -> occursin("(name === :Seal_$owner)", answer.text), ("LayoutProgram", "Old")) && count("return :Seal\n", answer.text) == 2
     end
 
     @testset "the replacements that need a person" begin

@@ -12,7 +12,7 @@
 #
 # The Julia program does not have these methods. A replacement calls the function in the place
 # of `T(values...)`. The converter also writes the call for the type that a function gives, as in
-# `find_type(Memo)(values...)`, when Julia knows each struct that the function can give. A part of the program then has the
+# `find_type(Memo)(values...)`, also when a variable holds the type, when Julia knows each struct that the function can give. A part of the program then has the
 # methods of each of these structs, also when no other code makes a value of it.
 #
 # When Julia has a constructor `Box()` for a struct with fields, an empty list calls it. The same is true for a
@@ -50,22 +50,50 @@ function infer_called_type(c::Conversion, x::Expr)
 end
 
 """
-The structs that the call `x` can give, such as `Note` and `Card` for `find_type(Memo)`, each below the supertype of the constructor function of the rules.
-The result is `nothing` for a call that can give another type too, such as one with the result `Type{<:Memo}`.
+The type of the type that the variable `name` holds, such as `Union{Type{Note}, Type{Card}}`, or `nothing` when one of its values is no type or when
+Julia does not know it. A value is the name of a type, a call of a function of the program, an `if` with such values, or a variable with only such ones.
 """
-function find_given_structs(c::Conversion, x)
-    constructor = c.names.rules.list_constructor
-    constructor !== nothing && x isa Expr || return nothing
-    type = infer_called_type(c, x)
+function infer_held_type(c::Conversion, name::Symbol, seen::Vector{Symbol} = [name])
+    function infer_value(x)
+        head = get_head(x)
+        head === :block && return any(part -> !(part isa LineNumberNode), x.args) ? infer_value(last(x.args)) : nothing
+        head in (:if, :elseif) && return length(x.args) == 3 ? join_types(map(infer_value, x.args[2:3])) : nothing
+        x isa Symbol && haskey(c.locals, x) && return x in seen ? nothing : infer_held_type(c, x, [seen; x])
+        is_type_name(c, x) && return Type{find_global(c, x).value}
+        return x isa Expr ? infer_called_type(c, x) : nothing
+    end
+    join_types(types) = nothing in types ? nothing : Union{types...}
+    values = find_variable_values(c, name)
+    return values === nothing ? nothing : join_types(map(infer_value, values))
+end
+
+"""
+The type of the type that the code `x` gives as the callee of a call: a call of a function of the program, or a variable that holds the type. A
+variable that only ever has the name of one type gives `nothing`, because Giulia knows this type.
+"""
+function infer_callee_type(c::Conversion, x)
+    x isa Expr && return infer_called_type(c, x)
+    x isa Symbol && haskey(c.locals, x) || return nothing
+    values = something(find_variable_values(c, x), ())
+    return all(value -> is_type_name(c, value) && value == first(values), values) ? nothing : infer_held_type(c, x)
+end
+
+"""
+The structs that the call `x` or the variable `x` can give, such as `Note` and `Card` for `find_type(Memo)`, each below the supertype of `constructor`, a
+constructor function of the rules. The result is `nothing` for code that can give another type too, such as a call with the result `Type{<:Memo}`.
+"""
+function find_given_structs(c::Conversion, x, constructor = c.names.rules.list_constructor)
+    constructor === nothing && return nothing
+    type = infer_callee_type(c, x)
     type === nothing && return nothing
     types = map(part -> Base.isType(part) ? only(part.parameters) : nothing, Base.uniontypes(type))
     is_struct(type) = type isa Type && type <: constructor.supertype && isstructtype(Base.unwrap_unionall(type)) && !isabstracttype(type)
     return all(is_struct, types) ? types : nothing
 end
 
-"The method makes a value of each struct that the call `x` can give, or it gives the type to a method that does."
-function add_given_structs!(c::Conversion, x)
-    for type in something(find_given_structs(c, x), ())
+"The method makes a value of each struct that the code `x` can give, or it gives the type to a method that does."
+function add_given_structs!(c::Conversion, x, constructor = c.names.rules.list_constructor)
+    for type in something(find_given_structs(c, x, constructor), ())
         add_need!(c, find_global(c, Base.unwrap_unionall(type).name.wrapper).thing)
     end
     return nothing
@@ -80,12 +108,17 @@ function find_called_types(names::ProgramNames, definitions::Vector{Definition})
     function visit(c, x)
         x isa Expr || return nothing
         foreach(part -> visit(c, part), x.args)
-        x.head === :call && get_head(x.args[1]) === :call && !any(value -> get_head(value) in (:parameters, :kw, :...), x.args) || return nothing
-        type = infer_called_type(c, x.args[1])
+        x.head === :call && !any(value -> get_head(value) in (:parameters, :kw, :...), x.args) || return nothing
+        type = infer_callee_type(c, x.args[1])
         type === nothing || DataType <: type || push!(called, type => length(x.args) - 1)
         return nothing
     end
-    foreach(definition -> visit(Conversion(names, definition.owner), definition.form), definitions)
+    for definition in definitions
+        c = Conversion(names, definition.owner; code = definition.form)
+        is_method = get_head(definition.form) in (:function, :(=)) && length(definition.form.args) == 2 && is_signature(definition.form.args[1])
+        is_method && foreach(name -> c.locals[name] = "", [find_argument_names(definition.form.args[1]); find_scope_names(definition.form.args[2]; is_deep = true).assigned])
+        visit(c, definition.form)
+    end
     return called
 end
 
