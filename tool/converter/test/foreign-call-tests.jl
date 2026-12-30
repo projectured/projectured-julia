@@ -203,7 +203,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             @test all(test -> test.julia == "passed", record.tests)
             @test !occursin("## The lines of the log", read(joinpath(folder, "report.md"), String))   # each line has a text
             @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", read(joinpath(folder, "report-calls.md"), String))
-            @test counts.tests == counts.same == 19 && counts.checks == counts.same_checks == 52
+            @test counts.tests == counts.same == 19 && counts.checks == counts.same_checks == 53
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end
