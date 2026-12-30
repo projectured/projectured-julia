@@ -3629,6 +3629,23 @@ text with a process that a signal stopped gives the answers of Julia.
 
 - [ ] The complete converter tests with Giulia, before a land.
 
+### The branch `converter-text-address`
+
+It starts from `converter-function-variables`. A program that contains the editor and more packages needs these two repairs.
+
+- [x] **A text stays a text where C needs the address of letters.** A package can give a value of its own an address, with a method of `Base.unsafe_convert`. The converter then wrote `convert_to_address(Ptr{Int8}, name)::Ptr{Int8}` for
+  each argument of this type. A `String` is no `Ptr{Int8}`, so Giulia refused the methods of SDL that take a text, or their run stopped. Now an argument with a written type gets the call only when an own method takes this type.
+  For the address of letters, the check behind the call goes away.
+- [x] **An empty dictionary from a rule over a `Vector{Any}` is a `Dict{Any,Any}`,** as in Julia. `Dict(folder.name => folder for folder in folders)` with an open `folders` stopped there, because the types of such a dictionary can
+  depend on the type of the list. The converter asks the inference of Julia for the case with a `Vector{Any}`. When this case has no exact type, the text gives the list to `make_sourced_dictionary`. An empty list of another type still stops.
+- [ ] The converter tests in Julia, the part "forms" of the sample in Giulia, and the sample with calls of C in Giulia.
+- [ ] The texts of the whole editor, before and after.
+
+**Facts, with small texts in Giulia 868d38248.** A call of C takes a value only when Giulia knows its type before the run. `text::T where {T}` has an exact type when the caller knows the type. The check `::Ptr{Int8}` stops for a text and
+passes for an own type and for an open value. Without the check, a text and an own type pass, and an open value stops. An `if text isa String` with a call of C in both branches passes in all cases.
+
+**Not done (a proposal).** An open value where C needs the address of letters stops. The form with the `if` would close this gap, with two calls of C in the text for each such argument. No program needed it until now.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as

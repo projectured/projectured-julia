@@ -47,12 +47,16 @@ end
 
 """
 What Julia finds for the values of a list from a rule. `element` is their type, or `nothing` when Julia does not know the method of the
-rule. With `is_settled` the types in the code are exact, so each run finds the same type.
+rule. With `is_settled` the types in the code are exact, so each run finds the same type. With `is_open_for_any` they are exact but for the
+type of the source, and Julia finds no exact type for the values when this source is a `Vector{Any}`.
 """
 struct RuleType
     element::Any
     is_settled::Bool
+    is_open_for_any::Bool
 end
+
+RuleType(element, is_settled::Bool) = RuleType(element, is_settled, false)
 
 """
 The names of the things of one program in Giulia, and what the converter asked Julia before.
