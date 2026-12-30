@@ -1001,8 +1001,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test isempty(sizes.reasons) && occursin("    dictionary = Dict{String,Any}()\n    for text in texts\n        if (text != \"\")\n            key = string(\"size of \", text)\n            value = length(text)\n            dictionary[key] = value\n", sizes.text)
             @test isempty(letters.reasons) && occursin("    dictionary = Dict{String,Int}()\n", letters.text)
         end
-        # A function of the support files whose name `Base` has and does not export gets the calls of this function. So each one here does the same as that of Julia, and another one needs another name.
-        is_inner_name(name) = (symbol = Symbol(name); isdefined(Base, symbol) && !Base.isexported(Base, symbol) && getglobal(Base, symbol) isa Function)
+        # A function of the support files gets the calls of a function with its name that `Base` has and does not export, or that a package of `LIBRARY_PACKAGES` has.
+        # So each one here does the same as that of Julia, and another one needs another name.
+        is_inner_name(name) = (symbol = Symbol(name); !Base.isexported(Base, symbol) &&
+            any(owner -> isdefined(owner, symbol) && getglobal(owner, symbol) isa Function, (Base, ConverterModule.LIBRARY_PACKAGES...)))
         @test sort!(filter(is_inner_name, collect(keys(SMALL_LIBRARY.functions)))) == ["escape_raw_string", "isexpr", "isidentifier", "isoperator", "operator_precedence", "shell_split", "show_default"]
         # A function that `Base` has and does not export, such as `Base.process_signaled`, is the function of the library with this name, also as a value.
         # Without it, as in the small library, the reason has the name.
