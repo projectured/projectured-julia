@@ -3588,26 +3588,27 @@ and the rows for the test modules go there.
 
 It starts from `converter-kernel-sets`. The session "Giulia projectured" found the first four gaps with the whole executable.
 
-- [ ] **A letter in a part of a text.** The support method for `'\n' in text` takes each `AbstractString`, also a `SubString{String}`. Giulia refuses the open method `Base.in(item, items::T)` for a type below
+- [x] **A letter in a part of a text.** The support method for `'\n' in text` takes each `AbstractString`, also a `SubString{String}`. Giulia refuses the open method `Base.in(item, items::T)` for a type below
   `AbstractString`, and one such call stopped 13,249 definitions of the whole executable. A small program with Giulia 687ad5962 shows the error without the change and none with it.
-- [ ] **An empty tuple behind a `;`.** In `f(; (is_short ? (count = 1,) : ())...)`, the empty tuple becomes `(;)`, because Giulia takes only the parts of a tuple with names there.
-- [ ] **A function that is only a value.** When a part has no method of the function, it takes the methods with a body that only stops, as it does for a call. Before, only a replacement had this rule.
-- [ ] **A constant with a tuple of plain values** gets the value of this load when Julia can not prove that each computation gives the same value. Nothing can change such a tuple. A plain text or
+- [x] **An empty tuple behind a `;`.** In `f(; (is_short ? (count = 1,) : ())...)`, the empty tuple becomes `(;)`, because Giulia takes only the parts of a tuple with names there.
+- [x] **A function that is only a value.** When a part has no method of the function, it takes the methods with a body that only stops, as it does for a call. Before, only a replacement had this rule.
+- [x] **A constant with a tuple of plain values** gets the value of this load when Julia can not prove that each computation gives the same value. Nothing can change such a tuple. A plain text or
   number has this rule already.
-- [ ] **A function whose methods can not have a text** gets one that takes no value, when the function is a value somewhere. Then the table of a module keeps its text, and a call of the function
+- [x] **A function whose methods can not have a text** gets one that takes no value, when the function is a value somewhere. Then the table of a module keeps its text, and a call of the function
   throws a `MethodError`. The table of `ToolModule` needs this for four sets of `DeclaredApiTest.jl`.
 
+<<<<<<< HEAD
 ### The branch `converter-base-functions`
 
 It starts from `converter-value-gaps`. The packages for tables (DataFrames and the packages below it) have 776 methods that the converter refuses. For 283 of them, a reason is a function of `Base` that the
 library of Giulia does not have and to which a package adds methods, such as `parent`, `axes` and `eachcol`. For 208 of them, it is the only reason. These counts come from a list of the session "Giulia
 projectured", with the converter 96915b523, on 2026-12-30.
 
-- [ ] **Such a function becomes a function of the program,** without `Base.` and with its plain name. The converter guide describes the rule under "The library of Giulia".
-- [ ] The report names each such function with the count of its methods.
-- [ ] `Base.Cartesian.@nexprs`, `@ntuple` and `@static` become the code that Julia makes from them. `Base.depwarn` becomes a support function that writes no line, as in Julia without `--depwarn`.
-- [ ] A call of a function of the language with keywords, such as `copy(table; copycols = true)`, keeps its text when the program has a method of the function. Giulia then says whether a method has the keyword.
-- [ ] A method of the type `NamedTuple` gets its reason. Before, it ended the converter with an error of `fieldcount`.
+- [x] **Such a function becomes a function of the program,** without `Base.` and with its plain name. The converter guide describes the rule under "The library of Giulia".
+- [x] The report names each such function with the count of its methods.
+- [x] `Base.Cartesian.@nexprs`, `@ntuple` and `@static` become the code that Julia makes from them. `Base.depwarn` becomes a support function that writes no line, as in Julia without `--depwarn`.
+- [x] A call of a function of the language with keywords, such as `copy(table; copycols = true)`, keeps its text when the program has a method of the function. Giulia then says whether a method has the keyword.
+- [x] A method of the type `NamedTuple` gets its reason. Before, it ended the converter with an error of `fieldcount`.
 - [ ] A count with the packages for tables, in the program of "Giulia projectured".
 
 **Decisions** (proposals of the assistant):
@@ -3620,6 +3621,25 @@ projectured", with the converter 96915b523, on 2026-12-30.
   converter must stay the one that compares the names, as it does now.
 - **Rejected: a table with a row for each function.** A program with other packages would need new rows, and the methods of the program say it already.
 - **Rejected: also when a method of Julia comes first.** The call would select a method of the program for a value of Julia, and give a wrong value without a message.
+=======
+**The texts of the whole editor, before and after (2026-12-30).** The converter of `main` 39492e09b and that of a1ba73ae1 give 38,700 definitions. Beside the folder of the program in the texts, 4 definitions
+differ: two have `(;)` in place of `()`, and the constants `PROJECTURED_RELEASE_EXCLUSIONS` and `_SOURCE_FILE_EXTENSIONS` have a text now. So the converter accepts 38,230 definitions, and it accepted 38,228 before.
+
+The four sets of `DeclaredApiTest.jl` are not counted yet. They wait for the next count of the kernel sets.
+>>>>>>> converter-value-gaps
+
+**The packages for tables as a program of their own (2026-12-30).** DataFrames and the 17 packages below it have 4,314 methods. With the names of the library of Giulia 687ad5962, the converter accepts 2,805 of them
+without the rule for functions of Julia, and 3,164 with it. Giulia did not get these texts yet, so the numbers are upper limits. With the rule, 59 functions of Julia belong to the program. Only `defalg` keeps the old reason,
+because InlineStrings has a method of it behind two methods of Julia.
+
+The reasons that most of the other 1,150 methods have: `Ordering` (190 methods, 130 with only this reason), a type as a value (95 and 47), a type parameter (82 and 56), `AbstractArray` (78 and 42), `Colon` (69 and 44), a value as a
+parameter of a type (45 and 30), and `Face` of StyledStrings (38 and 35).
+
+**The packages that belong to Julia.** StyledStrings, Markdown, Printf and Future need no new rule: a program names them in its `packages`, and their folder must be a source of the program. Then 53 more methods of the
+packages for tables have a text, and 292 of the 419 methods of these four packages. Of the other 127, 30 need the type `AnnotatedString`, which is in the file `strings/annotated.jl` of `Base`.
+
+- [ ] A decision of the user: can a file of `Base`, such as `strings/annotated.jl`, be code of the program? The rules would name the file, and its types and functions that Giulia does not have would belong to
+  the program, as the functions of this branch do. The other way is a type `AnnotatedString` in the library of Giulia.
 
 ### The next fixed commit of Giulia, after 687ad5962
 
