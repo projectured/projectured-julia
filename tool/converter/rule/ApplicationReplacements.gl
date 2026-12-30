@@ -31,14 +31,6 @@ function convert_to_length(declared_type, value::AbstractVector)::Any
     return _NOT_CONVERTED
 end
 
-# replaces ProjecturedPlatform.FileChangeModule._start_folder_watch!(store::FileChangeStore, folder::String) hash e9d6f3a66d2b67a1
-# Giulia has no `FolderMonitor`. So the editor looks at the times of the files, as it does in Julia on a system that gives no notification.
-function _start_folder_watch!(store::FileChangeStore, folder::String)::Nothing
-    store.watchers[folder] = :poll
-    errormonitor(@async _poll_folder(store, folder))
-    return nothing
-end
-
 # replaces ProjecturedPlatform.HelpModule._get_package_version() hash 0abded630d06f3eb
 # Giulia has no packages. The version is the one that Julia gives when the program is written.
 function _get_package_version()::String
@@ -156,23 +148,6 @@ function convert_text_to_style_color(text::AbstractString)
         push!(parts, 255)
     end
     return ACStyleColor(parts[1] / 255, parts[2] / 255, parts[3] / 255, parts[4] / 255)
-end
-
-# replaces ProjecturedPlatform.FileChangeModule.close_file_change_store!(store::FileChangeStore) hash a2708ccbe37f70d3
-# Giulia has no `FolderMonitor`, so no watcher waits for the system. A poll of a folder stops at its next look, because its folder has no watcher then.
-function close_file_change_store!(store::FileChangeStore)::FileChangeStore
-    lock(store.lock)
-    try
-        empty!(store.watchers)
-        empty!(store.files)
-        empty!(store.changed)
-        empty!(store.folders)
-        empty!(store.changed_folders)
-        empty!(store.wakes)
-    finally
-        unlock(store.lock)
-    end
-    return store
 end
 
 # replaces ProjecturedPlatform.SerializationModule._find_extension_format(extension::AbstractString) hash 24f381a5fe074d51
@@ -829,23 +804,6 @@ function Base.show(io::IO, step::ProjectionReferenceStep)::Any
     print(io, "‹")
     show(IOContext(io, (:introduced => true)), inner)
     print(io, "›")
-    return nothing
-end
-
-# replaces ProjecturedPlatform.FileChangeModule._stop_unused_folder_watch!(store::FileChangeStore, folder::String) hash 4ea47ed7b96bfd56
-# Giulia has no `FolderMonitor`, so no watcher needs an end. A poll of a folder stops at its next look, because its folder has no watcher then.
-function _stop_unused_folder_watch!(store::FileChangeStore, folder::String)
-    for watch in store.files
-        if dirname(watch.path) == folder
-            return nothing
-        end
-    end
-    for watch in store.folders
-        if watch.path == folder
-            return nothing
-        end
-    end
-    pop!(store.watchers, folder, nothing)
     return nothing
 end
 

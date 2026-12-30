@@ -3818,6 +3818,7 @@ These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
 - [ ] `deepcopy`, `atexit`, `invoke` with a `Val` type, `supertype` without parameters, and a method with `items...` beside one with two arguments need no list of stops (branch `six-gaps`).
 - [ ] The start of the converted editor has `WATCH_PLACE => make_watch_place()` beside the place of the log, and the replacements for the watched folders go. The user agreed to this start value on
   2026-12-30 at 12:46. The converter writes it for each test and each start that can make a `FolderMonitor`. A test of the sample counts the open files of `inotify` in both languages: a second monitor adds none.
+  `_start_folder_watch!`, `close_file_change_store!` and `_stop_unused_folder_watch!` have the text of the editor now. The box gets its mark when the four sets `test_file_change_store_…` pass in Giulia.
 - [ ] Julia code with more than one statement, with comments and with docstrings goes through `parse_written_code`.
 - [ ] `2x`, a short definition, a chain of comparisons and a symbol with other characters stay as they are in Julia.
 
