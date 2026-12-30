@@ -240,6 +240,7 @@ says when the list has another type. For an argument without a type, only the ru
 So do the pairs of an argument `fields...`, which are a tuple, and the pairs of a rule, such as `(name => value for (name, value) in options)`.
 """
 function convert_named_values(c::Conversion, x; is_needed::Bool = :named_values in c.forms)
+    x = name_empty_tuples(x)
     signature = get_head(c.code) in (:function, :(=)) ? get_signature_call(c.code.args[1]) : nothing
     arguments = get_head(signature) === :call ? signature.args[2:end] : Any[]
     keywords = Any[part for argument in arguments if get_head(argument) === :parameters for part in argument.args]

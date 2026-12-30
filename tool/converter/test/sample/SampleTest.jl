@@ -18,6 +18,13 @@ struct Triangle <: SampleProgram.Shape
 end
 SampleProgram.get_area(triangle::Triangle) = div(triangle.base * triangle.height, 2)
 
+"A type without a value in the part `boxes`. The part has the function for it as a value, so it needs a method of the function."
+struct Ring
+    radius::Int
+end
+get_radius(ring::Ring) = ring.radius
+find_size_function(name::Symbol) = name === :ring ? get_radius : get_area
+
 "A sign that only the tests have. The program without its tests has one method less."
 SampleProgram.get_sign_text(::Val{:square}) = "square"
 
@@ -26,6 +33,7 @@ function test_boxes()
         box = Box(3)
         @test get_area(box) == 9
         @test measure_box(box) == 9
+        @test find_size_function(:box)(box) == 9
 
         @testset "a set with the variable of the function" begin
             @test box.width == 3
@@ -846,6 +854,9 @@ function test_forms()
         @test_throws UndefKeywordError SampleProgram.add_named(second = 2)
         @test_throws UndefKeywordError SampleProgram.add_named()
         @test SampleProgram.try_additions(4) == (5, "UndefKeywordError")
+        @test SampleProgram.count_row_marks(true) == 3 && SampleProgram.count_row_marks(false) == 5
+        @test SampleProgram.list_edge_names() === ("left", "right")
+        @test SampleProgram.has_line_break("ab\ncd", 2, 4) && !SampleProgram.has_line_break("ab\ncd", 1, 2)
         # The other side of a check can be the exception itself, or a regular expression for its text.
         @test_throws KeyError(:b) Dict(:a => 1)[:b]
         @test_throws DimensionMismatch("the sides differ") throw(DimensionMismatch("the sides differ"))

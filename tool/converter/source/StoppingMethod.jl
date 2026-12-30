@@ -120,12 +120,15 @@ end
 
 "Give each method that the converter refuses a body that only stops, each such constant the value that Julia computed, and each function without a method one that stops."
 function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
-    stop_empty_functions!(answer, program)
     for (index, converted) in enumerate(program.definitions)
-        is_accepted(converted) || stop_method!(answer, program, index, GiuliaVerdict(:refused, join(sort!([get_reason_text(reason) for reason in keys(converted.reasons)]), "; ")))
+        is_accepted(converted) || stop_method!(answer, program, index, make_refused_verdict(converted))
     end
+    stop_empty_functions!(answer, program)
     return nothing
 end
+
+"The verdict of the converter about a definition that it refuses: the texts of its reasons."
+make_refused_verdict(converted::ConvertedDefinition) = GiuliaVerdict(:refused, join(sort!([get_reason_text(reason) for reason in keys(converted.reasons)]), "; "))
 
 """
 Give each method that a person wrote and that is not in the list `run_methods` a body that only stops. A method that is
@@ -155,16 +158,24 @@ is_inside_module(owner::Module, modules::Vector{Module}) =
 Give each function that has no method in the program one that takes no value of a run, because no value has the type `Never`. So a call of
 the function throws a `MethodError` in the run, and `hasmethod` gives `false`, both as in Julia. Giulia refuses a call of a function
 without a method before the run, and its message about this method asks for a call that selects its method in the run.
+
+A function that is a value gets such a method too when none of its methods can have a text, for example because each one takes a type that
+Giulia does not have. Else the code with the value stops too, such as the table of a module.
 """
 function stop_empty_functions!(answer::GiuliaAnswer, program::ConvertedProgram)
     names = program.names
-    with_methods = Set(converted.thing for converted in program.definitions if converted.definition.kind !== :function_name)
+    with_methods = Set(converted.thing for converted in program.definitions if converted.definition.kind !== :function_name && (converted.definition.kind !== :method || is_accepted(converted)))
+    values = Set(need.thing for converted in program.definitions for need in converted.needs if need.count == -1)
     for (index, converted) in enumerate(program.definitions)
-        converted.definition.kind === :function_name && converted.thing !== nothing && !(converted.thing in with_methods) || continue
-        name = get_name(names, converted.thing)
+        (; definition, thing) = converted
+        (thing === nothing || thing in with_methods) && continue
+        is_lost_value = definition.kind === :method && thing in values && is_own_thing(names, thing) && !haskey(names.tests, thing) && !(thing in names.starts)
+        definition.kind === :function_name || is_lost_value || continue
+        name = get_name(names, thing)
         text = string("function ", name, "(value::Never, values...)::Any\n    error(\"no method of ", name, " is in the program\")\nend")
         answer.own_definitions[index] = converted
-        program.definitions[index] = ConvertedDefinition(converted.definition, converted.thing, 0:typemax(Int), text, converted.reasons, converted.needs, union(converted.forms, (STOPPING_BODY,)))
+        is_lost_value && (answer.stopping_methods[index] = make_refused_verdict(converted); push!(with_methods, thing))
+        program.definitions[index] = ConvertedDefinition(definition, thing, 0:typemax(Int), text, Dict{Reason, Int}(), is_lost_value ? Set{Need}() : converted.needs, union(converted.forms, (STOPPING_BODY,)))
     end
     return nothing
 end

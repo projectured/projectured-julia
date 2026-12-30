@@ -115,6 +115,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `f(items...)`, `[items..., x]`, `items...` as the last argument of a method, and `f(; options...)` | The same text. The checker of Giulia decides, and its message has the reason `splat`, `keyword_splat` or `variable_arguments`. |
 | `Base.length(box::Box, items...; options...) = length(box.parts, items...; options...)`, and the same for the other functions of a list | `Base.length(box::Box) = length(box.parts)`. The method gets the count of arguments that the function takes in Giulia, and no keywords. The checker refuses a call with another count. |
 | a method with `options...` that uses `options` in a closure, or in `haskey`, `get`, `keys`, `isempty`, `length` or `options[name]` | The line `temporary_1 = (; options...)` at the start of the method, and `temporary_1` in each use. |
+| `f(; (is_short ? (count = 1,) : ())...)`, an empty tuple in a branch of the value behind the `;` | `(;)` in place of `()`. Giulia takes only the parts of a tuple with names there. Julia takes both. |
 | a method with `options...` that has a loop over `options`, or gives `options` as one argument to a function | The line `temporary_1 = list_keywords((; options...))` at the start of the method. This support function gives a `KeywordPairs`, whose loop gives a pair for each keyword, as in Julia. A loop over a tuple with names gives only the values. |
 | `foldl(f, items; init = start)`, and `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value | A loop that changes one variable, as Julia computes them. The rule of a closure or of a generator stands in the loop itself. |
 | `repr(value; context = :limit => true)`, and the same for `sprint` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))` |
@@ -367,6 +368,9 @@ A constant such as `const NO_PART = gensym(:no_part)` has a symbol that no other
 When another run can give another value, but the value itself is a plain one, the constant has the value of this load
 of the packages. Examples are a preference, a variable of the environment and a path that starts at `@__DIR__`. So the text
 of such a program belongs to the machine that converted it.
+
+A tuple with plain values and symbols has the same rule, because nothing can change it. An example is
+`const NAMES = Tuple(sort!(collect(keys(TABLE))))`, which becomes `const NAMES = ("left", "right")`.
 
 A table that never changes is also a value that Julia can not prove to be the same. So the rules of a program name such
 types in the field `fixed_types`: no code of the program changes a value of these types after its constructor. For a
@@ -738,6 +742,9 @@ part `one type` has the list `Format[PlainFormat()]`. A part with `whole_lists` 
 the tests of whole packages, which can name a type only in the text of a file.
 
 Giulia refuses a call of a function that has no method for the count of the values. So when each method for a call would stay out, the part takes them with a body that only stops.
+Giulia also refuses the name of a function without a method as a value. So the part takes the methods of such a function in the same way.
+When no method of it can have a text, for example because each one takes a type that Giulia does not have, the function gets a method that takes
+no value. Then the code with the value runs, such as the table of a module, and only a call of the function throws a `MethodError`.
 
 A name can reach much more than a run calls. A window with a JSON document reaches 18,900 definitions, because each
 step of the editor can name many functions. So a part can also have a `run_list`, which names [a list of

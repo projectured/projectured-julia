@@ -3584,6 +3584,24 @@ repairs this.
 The rules of the kernel tests and of the platform tests are not on `main`. They stand in the trial branch and in the branches of the whole executable, so the replacement for `BarrierProbeBackend`
 and the rows for the test modules go there.
 
+### The branch `converter-value-gaps`
+
+It starts from `converter-kernel-sets`. The session "Giulia projectured" found the first four gaps with the whole executable.
+
+- [x] **A letter in a part of a text.** The support method for `'\n' in text` takes each `AbstractString`, also a `SubString{String}`. Giulia refuses the open method `Base.in(item, items::T)` for a type below
+  `AbstractString`, and one such call stopped 13,249 definitions of the whole executable. A small program with Giulia 687ad5962 shows the error without the change and none with it.
+- [x] **An empty tuple behind a `;`.** In `f(; (is_short ? (count = 1,) : ())...)`, the empty tuple becomes `(;)`, because Giulia takes only the parts of a tuple with names there.
+- [x] **A function that is only a value.** When a part has no method of the function, it takes the methods with a body that only stops, as it does for a call. Before, only a replacement had this rule.
+- [x] **A constant with a tuple of plain values** gets the value of this load when Julia can not prove that each computation gives the same value. Nothing can change such a tuple. A plain text or
+  number has this rule already.
+- [x] **A function whose methods can not have a text** gets one that takes no value, when the function is a value somewhere. Then the table of a module keeps its text, and a call of the function
+  throws a `MethodError`. The table of `ToolModule` needs this for four sets of `DeclaredApiTest.jl`.
+
+**The texts of the whole editor, before and after (2026-12-30).** The converter of `main` 39492e09b and that of a1ba73ae1 give 38,700 definitions. Beside the folder of the program in the texts, 4 definitions
+differ: two have `(;)` in place of `()`, and the constants `PROJECTURED_RELEASE_EXCLUSIONS` and `_SOURCE_FILE_EXTENSIONS` have a text now. So the converter accepts 38,230 definitions, and it accepted 38,228 before.
+
+The four sets of `DeclaredApiTest.jl` are not counted yet. They wait for the next count of the kernel sets.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as
