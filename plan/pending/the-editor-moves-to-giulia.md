@@ -3453,6 +3453,12 @@ The first part of `converter-constants` (up to 38e186df7) and `converter-log` la
 The new Giulia alone adds 1.5 % to the program file, and the converter adds 1.6 %. The limit was 2 %. The user accepted the 3.1 % on 2026-12-29. The editor writes 2,009 lines of the
 log for the 1,000 inputs, and `main` writes none.
 
+The checks of this land needed three more repairs in the converter:
+
+- [x] A pair with a closure has the type of its list, and a closure computes a default value that names a variable by the name of the argument.
+- [x] An empty dictionary gets the type of its field (fault 298 of Giulia).
+- [x] The replacement of `_get_native_window_place` reads `SDL_WINDOWPOS_CENTERED` as a constant. It called it, so the tests of both windows waited.
+
 **The window test compared empty pictures.** It has three repairs:
 
 - [x] After a new size of a window in X11 with the graphics driver, the first picture that the test reads can be black, in both languages. The session waits for one blink of the caret.
@@ -3466,11 +3472,30 @@ pixels too low until the next paint. No trial used a real graphics card, or a wi
 
 The commits of `converter-constants` after 38e186df7 land after `main` is in the branch and these checks are green. New forms go into another branch.
 
-- [ ] The converter tests and the file of the C calls, without Giulia and with Giulia 687ad5962.
-- [ ] The window checks with Giulia.
-- [ ] The measure against `main`: instructions of the JSON editor, and the size of its program file. The limit is 2 %.
-- [ ] A count of the 38 kernel sets that need a repair of the converter.
+- [x] The converter tests (4,961 pass, 3 known broken) and the file of the C calls (74) with Giulia 687ad5962, on 629a13971.
+- [x] The window checks with Giulia, on 629a13971: the sample of SDL (10), the pictures of the window (4), and the window of the JSON editor (18, 1 known broken).
+- [x] The measure against `main` d5b44df40, on 629a13971. The limit is 2 %. The JSON editor has the same speed: at most 0.06 % more instructions with 0, 1 and 1,000 inputs. Its program file has
+  15,717,096 bytes, which is 0.03 % more.
+- [x] The cost of the conversion of the JSON editor. The instructions of `main` vary by 4 % between two rounds, and the branch shows no larger difference. The memory at the peak is 2,884 MB,
+  against 2,799 and 2,775 MB.
+- [x] A count of the kernel sets with Giulia 30e2e582a, on the merge 81ac6698b with `main` 416617f7d: 676 of 806 pass, against 654. 22 sets are closed, and none is lost.
+- [x] After the merge of `converter-package-rules`, on d0a54304b: the converter tests (4,952 pass, 3 known broken) and the calls of C (68) without Giulia, and the samples `forms` (81 tests),
+  `jumps` (4) and `modules` (1) with Giulia 687ad5962.
 - [ ] The user approves the land and the push.
+
+28 kernel sets waited for a form of this branch, and 21 of them pass now. `test_projection_reference_step_a_short_line_shows_the_printed_part_between_marks` passes too. The other 7:
+
+- 6 sets run code from a text. They wait for `run_code`, in the plan for new code in a program: 4 sets of the reference rules (`_evaluate_answer`), and 2 of the agent loop (`execute_julia_code`).
+- `test_immutable_a_list_copies_its_items_and_takes_no_write` writes into an `ImmutableList`, which has no method of `setindex!`. Proposal of the assistant, with no word of the user yet: an
+  assignment into a list without such a method becomes a call that throws the error of Julia, `CanonicalIndexError`.
+
+For the platform and the formats there is no count with this branch. The repairs have samples, and 16 sets wait for them. The complete count after the next fixed commit of Giulia gives the number.
+
+**A table of names stops as a whole when one value has no text.** `ToolModule` has the scoped value `_CURRENT_CODE_UNIT`, and Giulia refuses a scoped value as a value. With a row for this module
+in the rules of the kernel tests, 4 sets of `DeclaredApiTest.jl` stopped. So the row goes in only when such a name gives a `LostValue`.
+
+**One test of the kernel needs another wait in Giulia.** All tasks of Giulia share one thread, and `wait_for_input` of the test backend `BarrierProbeBackend` returns at once. So the loop of the
+editor never gives time to the task that called it. With `yield()` in this method, the set passes. The rules of the kernel tests get a replacement for it, in the next branch.
 
 ### The next fixed commit of Giulia, after 687ad5962
 
