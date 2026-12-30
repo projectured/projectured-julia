@@ -110,7 +110,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
     @testset "the reasons of a definition" begin
         total = get_sample(:get_total)
         @test get_kinds(total) == [:library_function]
-        @test Reason(:library_function, "prod") in keys(total.reasons)
+        @test Reason(:library_function, "mapfoldl") in keys(total.reasons)
         @test get_sample(:Holder).text == "mutable struct Holder{T}\n    value::T\nend" && isempty(get_kinds(get_sample(:Holder)))
         @test startswith(get_sample(:open_holder).text, "function open_holder(holder::Holder{T}) where {T}\n") && isempty(get_kinds(get_sample(:open_holder)))
         @test is_accepted(get_sample(:LateValue)) && all(index -> isempty(get_kinds(SAMPLE.definitions[index])), find_indices(:Drawer))
@@ -2202,7 +2202,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         report = sprint(write_report, COUNTED_SAMPLE, answer)
         @test occursin("| methods that a person wrote | 861 | 717 | 83.3 % |", report)
         @test occursin("| another form of Julia | the converter | 1 | 1 | 1 |", report)
-        @test occursin("| `prod` | 1 | 1 | 1 |", report)
+        @test occursin("| `mapfoldl` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
         # A refusal without a row is a difference, and so is a refused method that Giulia accepts.
         verdicts[only(find_indices(:measure_box, COUNTED_SAMPLE))] = GiuliaVerdict(:refused, "another message")
@@ -2470,7 +2470,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             # Only the checker of Giulia knows that the library has no `startswith` for these two types.
             @test [index for index in findall(is_accepted, SAMPLE.definitions) if answer.verdicts[index].outcome === :refused] == find_indices(:starts_with_mark)
             @test join_reasons(SAMPLE, answer)[only(find_indices(:starts_with_mark))] == Dict(Reason(:library_method, "startswith(String, Tuple{Char,Char})") => 1)
-            @test answer.verdicts[only(find_indices(:get_total))].outcome === :unknown          # it calls `prod`
+            @test answer.verdicts[only(find_indices(:get_total))].outcome === :unknown          # it calls `mapfoldl`
             @test all(name -> answer.verdicts[only(find_indices(name))].outcome === :accepted, (:get_mixed, :get_gauge_level, :get_any_level, :make_shape, :Couple, :Tile, :have_equal_fields, :count_twice!))
         end
 
