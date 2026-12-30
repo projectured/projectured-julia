@@ -1,5 +1,6 @@
 # The replacements for the adapter to an agent, which speaks the Agent Client Protocol. The program has no agent inside, so an empty command starts the program `claude-code-acp`: the one in the folder of this program, or else the one that the variable `PATH` finds.
 
+# adds ProjecturedACP.AcpModule.find_agent_program()
 # The program of the agent for an empty command. The folder of an executable can bring it, in the folder `claude-code-acp` beside `bin`.
 function find_agent_program()::String
     file = joinpath(dirname(find_program_directory()), "claude-code-acp", "bin", "claude-code-acp")

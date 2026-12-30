@@ -79,6 +79,11 @@ function read_replacements(files::Vector{String})
     for file in files
         lines = readlines(file)
         starts = findall(line -> startswith(line, r"# (replaces|adds) "), lines)
+        # A definition above the first such line has no place in the program.
+        for (place, line) in enumerate(lines[1:(isempty(starts) ? end : first(starts) - 1)])
+            isempty(strip(line)) || startswith(line, "#") ||
+                error(basename(file), ":", place, ": a definition needs a line `# replaces …` or `# adds …` above it")
+        end
         for (position, start) in enumerate(starts)
             stop = position == length(starts) ? length(lines) : starts[position+1] - 1
             place = string(basename(file), ":", start)

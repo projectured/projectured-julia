@@ -33,6 +33,7 @@ Core.eval(ProjecturedJSON.JsonModule, Expr(:function, :is_plain_key))
 foreach(name -> Core.eval(ProjecturedJulia.JuliaModule, Expr(:function, name)), (:_make_parsed_expression, :_ends_with_semicolon))
 
 # The types of the requests that the handler of the editor answers, which the replacement of `_is_request_served` lists with `TYPE_NAMES`.
+Core.eval(ProjecturedACP.AcpModule, Expr(:function, :find_agent_program))
 Core.eval(ProjecturedACP.AcpModule.ACP, :(list_served_requests(handler::Type) =
     [fieldtype(method.sig, 3) for method in methods(answer_request) if fieldtype(method.sig, 2) === handler && fieldtype(method.sig, 3) <: ProtocolObject]))
 

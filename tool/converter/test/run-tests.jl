@@ -1860,7 +1860,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("| **refused by Giulia**: a message |", sprint(write_replacements, BOXES, GiuliaAnswer("0000000", verdicts, String[])))
         mktempdir() do folder
             path = joinpath(folder, "Wrong.gl")
-            for text in ("# replaces a.b\n# a reason\nconst b = 1\n", "# replaces a.b hash 1\nconst b = 1\n", "# replaces a.b hash 1\n# a reason\n")
+            for text in ("# replaces a.b\n# a reason\nconst b = 1\n", "# replaces a.b hash 1\nconst b = 1\n", "# replaces a.b hash 1\n# a reason\n", "const b = 1\n",
+                         "# A comment.\nconst b = 1\n# replaces a.c hash 1\n# a reason\nconst c = 1\n")
                 write(path, text)
                 @test_throws ErrorException read_replacements([path])
             end
