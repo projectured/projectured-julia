@@ -883,6 +883,9 @@ function write_constant!(c::Conversion, form::Expr, thing)
     elseif thing !== nothing && is_plain_constant(find_meaning(c.names, thing...).value)
         # Another run of the computation can give another value, such as a preference or a folder. The program has the value of this load of the packages.
         write_line!(c, string("const ", get_name(c.names, thing), " = ", write_literal!(c, find_meaning(c.names, thing...).value)))
+    elseif thing !== nothing && is_plain_tuple(find_meaning(c.names, thing...).value)
+        # So does a tuple whose computation has no proof, such as the names of a table in their order.
+        write_line!(c, string("const ", get_name(c.names, thing), " = ", write_value!(c, make_value_code(find_meaning(c.names, thing...).value))))
     else
         add_reason!(c, :computed_constant)
         text, lines = capture_lines!(() -> write_in_scope!(() -> write_value!(c, value), c, :method, value), c)
@@ -891,6 +894,9 @@ function write_constant!(c::Conversion, form::Expr, thing)
     end
     return nothing
 end
+
+"Whether `value` is a tuple with plain values, with symbols, and with other such tuples. Nothing can change it."
+is_plain_tuple(value) = value isa Union{Tuple, NamedTuple} && all(part -> part isa Union{Symbol, Nothing} || is_plain_constant(part) || is_plain_tuple(part), values(value))
 
 "A scoped value with its type and its first value, which is a plain value in Giulia."
 function write_scoped_value!(c::Conversion, value::ScopedValue, name::String)

@@ -17,7 +17,8 @@ function test_modules()
         @test ModuleProgram.get_shape_value(:SIDE_COUNT) == 4
         @test ModuleProgram.Shapes.get_home() === shapes && ModuleProgram.get_shape_value(:get_home)() === shapes
         @test ModuleProgram.find_value(shapes, :Box) === ModuleProgram.Shapes.Box
-        @test Symbol("@draw") in names(shapes; all = true)
+        @test Symbol("@draw") in names(shapes; all = true) && ModuleProgram.find_value(shapes, :count_letters) isa Function
+        @test_throws MethodError ModuleProgram.find_value(shapes, :count_letters)(3)
         @test ModuleProgram.find_value(shapes, :measure_box)(ModuleProgram.Shapes.Box(3), 1) == 5
     end
 end

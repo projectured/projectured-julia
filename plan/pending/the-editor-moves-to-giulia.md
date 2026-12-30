@@ -3566,6 +3566,18 @@ about them.
 The rules of the kernel tests and of the platform tests are not on `main`. They stand in the trial branch and in the branches of the whole executable, so the replacement for `BarrierProbeBackend`
 and the rows for the test modules go there.
 
+### The branch `converter-value-gaps`
+
+It starts from `converter-kernel-sets`. The session "Giulia projectured" found the first four gaps with the whole executable.
+
+- [ ] **A letter in a part of a text.** `'\n' in part` for a `SubString{String}` has a method of its own. Giulia refuses the open method `Base.in(item, items::T)` for a type below `AbstractString`.
+- [ ] **An empty tuple behind a `;`.** In `f(; (is_short ? (count = 1,) : ())...)`, the empty tuple becomes `(;)`, because Giulia takes only the parts of a tuple with names there.
+- [ ] **A function that is only a value.** When a part has no method of the function, it takes the methods with a body that only stops, as it does for a call. Before, only a replacement had this rule.
+- [ ] **A constant with a tuple of plain values** gets the value of this load when Julia can not prove that each computation gives the same value. Nothing can change such a tuple. A plain text or
+  number has this rule already.
+- [ ] **A function whose methods can not have a text** gets one that takes no value, when the function is a value somewhere. Then the table of a module keeps its text, and a call of the function
+  throws a `MethodError`. The table of `ToolModule` needs this for four sets of `DeclaredApiTest.jl`.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as

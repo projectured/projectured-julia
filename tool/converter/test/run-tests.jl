@@ -445,6 +445,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("add_named(; open_value((second = 2,))...)\n", checks) && occursin("add_named(; open_value((;))...)\n", checks)
         # The message of Giulia names the keyword, and a call that gives it keeps its text.
         @test find_message_kind("add_named() needs the keyword first") === :open_splat
+        # Behind a `;`, Giulia takes the parts of a tuple with names, and `()` has no names.
+        @test occursin(r"else\n +(\w+) = \(;\)\n +end\n.*; start = 2, \1\.\.\.\)"s, get_sample(:count_row_marks).text)
+        @test get_sample(:EDGE_NAMES).text == "const EDGE_NAMES = (\"left\", \"right\")" && is_accepted(get_sample(:EDGE_NAMES))
         additions = convert_definition(SAMPLE.names, get_sample(:try_additions).definition, Set([:counted_call, make_keyword_form("first")])).text
         @test occursin("add_named(; first = 1, second = second)", additions) && occursin("add_named(; open_value((second = second,))...)", additions)
         # A call of a function in a variable keeps its keywords.
@@ -1506,9 +1509,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             return Set(definitions[index].definition.kind for index in part if definitions[index].thing == (SampleProgram, name))
         end
         @test list_kinds(:Drawer, :Drawer => TYPE_ONLY) == Set([:struct]) && list_kinds(:Drawer, :Drawer => -1) == Set([:struct, :method])
-        # No value can go to `put_item!`, but Giulia refuses its call when the function has no method.
-        @test !(:method in list_kinds(:put_item!, :put_item! => -1)) && :method in list_kinds(:put_item!, :put_item! => 2)
-        @test occursin("no code of the part makes a value for ", only(texts[])) && :method in list_kinds(:put_item!, :put_item! => -1; forms = [:replacement])
+        # No value can go to `put_item!`, but Giulia refuses its call, and its name as a value, when the function has no method.
+        for count in (2, -1)
+            @test :method in list_kinds(:put_item!, :put_item! => count) && occursin("no code of the part makes a value for ", only(texts[]))
+        end
+        @test !(:method in list_kinds(:put_item!, :put_item! => TYPE_ONLY)) && occursin("no code of the part makes a value for ", BOXES.definitions[only(find_indices(:get_radius, BOXES))].text)
         @test :method in list_kinds(:put_item!, :put_item! => 2, :Drawer => -1) && !occursin("no code of the part", only(texts[]))
         # Only a type that is a value itself can go to a method for this type.
         has_label_method(count) = (list_kinds(:get_stored_type, :get_stored_type => -1, :Label => count); any(contains("Type{Label}"), texts[]))
@@ -1582,6 +1587,12 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # Without a table, the program has no module as a value, and no test of a type can find one.
         @test all(name -> get_kinds(find_method(without, name)) == [:module_as_value], (:find_shape_module, :find_color_module, :get_home))
         @test occursin("(value isa Module)", find_method(with_table, :is_module).text) && !occursin("Module", find_method(without, :is_module).text)
+        # A function whose method can not have a text is a value of the table, so it gets a method that takes no value.
+        letters = only(findall(converted -> converted.thing !== nothing && converted.thing[2] === :count_letters, with_table.definitions)); own_letters = with_table.definitions[letters]
+        answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[]); stop_unconverted_methods!(answer, with_table)
+        @test occursin("ModuleName(:count_letters, count_letters, false, true, ", table.text) && !is_accepted(own_letters) && is_accepted(with_table.definitions[letters])
+        @test startswith(with_table.definitions[letters].text, "function count_letters(value::Never, values...)::Any\n") && occursin("Binding", answer.stopping_methods[letters].message)
+        restore_own_texts!(answer, with_table); @test with_table.definitions[letters] === own_letters
         @test Base.invokelatest(() -> (ModuleTest.test_modules(); true))
     end
 
@@ -2327,7 +2338,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
                 @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (81, 81, 608, 608)
                 counts = count_day(record, "boxes")
-                @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
+                @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 15, 14)
                 report = read(joinpath(folder, "day-report.md"), String)
                 @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.get_area(box::Box)`\n", report)
                 @test occursin(r"Tests that give the result of Julia since this run, the first 20 of \d+:\n\n- `test_boxes\(\)` of the part `boxes`\n", report) && occursin("Nothing.", report)
