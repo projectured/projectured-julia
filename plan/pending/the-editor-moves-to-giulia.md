@@ -3844,7 +3844,8 @@ new fixed Giulia.
 - [ ] The call of an operator with a list of values, `*(first, list...)`, has the operator in parentheses. Giulia refuses this call too when only the run knows the count of the list. So the answer
   gives `+` and `*` a loop that starts with `first`. A program with a method of its own for more than two values keeps the call. A method of `*` with one argument stays a gap of Giulia.
 - [ ] `IOBuffer(; sizehint = n)` is `IOBuffer()`, when `n` has no effect.
-- [ ] `sprint(print, value; context = (pair, pair))` gives an `IOContext` with both pairs.
+- [ ] `sprint(write_value, value; context = (pair, pair))` gives an `IOContext` with both pairs. The sample reads the two keys with a function of its own: `:compact` changes nothing in the print of
+  Giulia, as its documentation says, so `print(io, 1 / 3)` writes all digits there and six in Julia.
 - [ ] `(value,) = place` of a `Ref` is `value = place[]`. The message of Giulia about a tuple, a pair or an array names the variable and the `Ref`. The converter had an old text of this message, so the
   form for the parts by their index did not work either.
 - [ ] A constant that names a list type makes the same lists as the type in braces.

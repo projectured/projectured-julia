@@ -3086,8 +3086,8 @@ function write_with_hint(text::String)
     return String(take!(buffer))
 end
 
-"The text of a value for a small place. The context has more than one pair."
-print_for_small_place(value) = sprint(print, value; context = (:limit => true, :compact => true))
+"The text that `write_value` gives a value for a small place. The context has more than one pair."
+print_for_small_place(write_value, value) = sprint(write_value, value; context = (:limit => true, :compact => true))
 
 "The value of a `Ref` as its only part, in the head of a method and in an assignment."
 apply_held((action,)::Ref{Any}, value::Int) = action(value)
