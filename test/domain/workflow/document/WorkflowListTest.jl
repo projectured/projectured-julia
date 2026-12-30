@@ -8,7 +8,7 @@ using ProjecturedKernel.EditorModule: Editor
 using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
 using ProjecturedKernel.ReferenceModule: get_edited_document
 using ProjecturedPlatform.ApplicationModule: make_editor_explorer_content
-using ProjecturedPlatform.DomainModule: get_document_decoration
+using ProjecturedPlatform.DomainModule: DocumentHolders, get_document_decoration
 using ProjecturedPlatform.FileFormatModule: add_open_file!, get_session_open_file_list,
     make_file_tab_content, remove_open_file!
 using ProjecturedPlatform.PrimitiveModule: PrimitiveString
@@ -20,11 +20,13 @@ using ProjecturedPlatform.TreeModule: collect_tree_children, is_explorer_entry_t
 using ProjecturedWorkflow.WorkflowModule: WorkflowEntry, WorkflowList, WorkflowListToWidget,
     WorkflowStep, get_session_workflow_list, make_workflow_decision
 
-# An editor that shows `document`, with the open file list as a part and the list of
-# the workflows over it, as the wrappers `open_files` and `workflows` give them.
+# An editor that shows `document`, with the holders of its documents, the open file list
+# and the list of the workflows over it as parts, as the wrappers `document_release`,
+# `open_files` and `workflows` give them. The open file list asks the holders before it
+# lets a file go.
 function _make_workflow_list_editor(document)
     files = ProjecturedPlatform.FileFormatModule._make_open_file_list()
-    _make_workflow_view_editor(document; parts = Any[files, WorkflowList(files)])
+    _make_workflow_view_editor(document; parts = Any[DocumentHolders(), files, WorkflowList(files)])
 end
 
 # An editor with the parts that the first content of an explorer reads: the logs, the
