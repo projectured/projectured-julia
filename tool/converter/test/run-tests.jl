@@ -1115,6 +1115,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test all(value -> call(:list_bytes, value) == Vector{UInt8}(value), ("", "aé€", SubString("xaé", 2), [1, 2], Any[3], codeunits("é"))) && fails(:list_bytes, [300])
         @test all(((pattern, text),) -> call(:count, pattern, text) === count(pattern, text), (("a", "banana"), ("ana", "banana"), ("x", ""), ("é", "éaé"), (SubString("xa", 2), SubString("xaa", 2))))
         @test all(((first, second),) -> isequal(call(:own_setdiff, first, second), setdiff(first, second)) && isequal(call(:own_intersect, collect(first), second), intersect(collect(first), second)), (([1, 2, 2, 3, 1], [3]), (1:5, (2, 3)), (["a", "b"], Set(["b"])), (Int[], [1])))
+        @test all(((first, second),) -> isequal(call(:own_intersect, first, second), intersect(first, second)), (("abca", "cad"), ("ab", ['b']), ([1, 2, 3], (x + 1 for x in 1:2))))
         @test all(items -> (set = call(:own_Set, items); expected = Set(items); set == expected && typeof(set) === typeof(expected)), ((:a, :b, :a), 2:4, (1,)))
         @test call(:own_values, (a = 1, b = "x")) == (1, "x") && call(:own_values, (;)) == () && call(:own_sum, values(Dict(1 => 2, 2 => 3))) === 5
         @test all(((a, b, options),) -> call(:own_isapprox, a, b; options...) === isapprox(a, b; options...), (([1.0, 2.0], [1.0, 2.0 + 1e-9], (;)), ([1.0, 2.0], [1.0, 2.1], (;)), ([1.0], [1.05], (; atol = 0.1)), (Float64[], Float64[], (;)), ([NaN], [NaN], (;))))
