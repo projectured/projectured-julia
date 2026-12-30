@@ -756,6 +756,63 @@ function start_later(task::Task)
     return istaskdone(task)
 end
 
+"The doubles of the numbers, with a task for each number, where a task can start another one. The end of `@sync` waits for all of them."
+function double_in_tasks(numbers::Vector{Int})
+    doubles = [0; copy(numbers)]
+    @sync for (place, number) in enumerate(numbers)
+        @async begin
+            number < 0 && error("the number ", number, " is below zero")
+            yield()
+            doubles[place] = 2 * number
+            place == 1 && @async doubles[end] = -1
+        end
+    end
+    return doubles
+end
+
+"The value of the last task, and the count of the tasks that ended before the end of `@sync`."
+function count_ended_tasks()
+    ended = Int[]
+    last_task = @sync begin
+        @async (yield(); push!(ended, 1))
+        @async (yield(); push!(ended, 2); "last")
+    end
+    return (fetch(last_task), length(ended))
+end
+
+"The names that a join gets: one name, a pair of names or a list of them."
+const JoinName = Union{Symbol, AbstractString, Pair{<:AbstractString, <:AbstractString}}
+count_join_names(names::Union{<:JoinName, AbstractVector}) = names isa AbstractVector ? length(names) : 1
+find_join_name(name::Union{Nothing, <:AbstractString} = nothing; other::Union{<:JoinName, Nothing} = name) = other === nothing ? "no name" : string(other)
+
+"One value with the type of an array without a dimension."
+struct SingleValue{T} <: AbstractArray{T, 0}
+    value::T
+end
+holds_one_value(value) = value isa Union{AbstractArray{<:Any, 0}, Ref}
+count_directions(::AbstractArray{<:Any, 0}) = 0
+count_directions(::AbstractVector) = 1
+
+"The ends of tasks and blocks in their order. A block waits only for the tasks of its text, also for those of a closure. The block around it and a function that it calls start others."
+function list_block_ends()
+    ends = String[]
+    late = nothing
+    @sync begin
+        @async (yield_often(20); push!(ends, "a task of the outer block"))
+        late = @sync begin
+            start = text -> @async (yield(); push!(ends, text))
+            foreach(start, ["one", "two"])
+            start_late(ends, "a task of the function")
+        end
+        push!(ends, "the inner block")
+    end
+    push!(ends, "the outer block")
+    wait(late)
+    return ends
+end
+yield_often(count::Int) = (for _ in 1:count; yield(); end)
+start_late(ends::Vector{String}, text::String) = @async (yield_often(60); push!(ends, text))
+
 "With one thread, this is the task that `@async` makes."
 start_on_thread(value::Int) = fetch(Threads.@spawn value + 1)::Int
 
@@ -992,8 +1049,11 @@ function write_marks(count::Int)
     return texts, foldl(add_two, [1, 2, count]), add_two(size, count; by = 3), join_all(1, texts...; between = " "), join_all(2)
 end
 
-"Only the run knows the types of the values, so the pairs decide the types of the dictionary."
+"Only the run knows the types of the values, so the pairs decide the types of the dictionary. An empty list with open values gives open types."
 list_open_sizes(parts) = Dict(name => (size === nothing ? "none" : size) for (name, size) in parts)
+
+"The run can know the type of `other`, so the converter does not know the types of an empty dictionary."
+list_filled_sizes(parts, other) = Dict(name => (size === nothing ? other : size) for (name, size) in parts)
 
 "The list holds values of each type, so Julia finds no type for the pairs in any run, and an empty list gives a dictionary with open types."
 list_row_sizes(rows::Vector{Any}) = Dict(first(row) => last(row) for row in rows)
@@ -1855,6 +1915,19 @@ struct NoteList <: AbstractVector{Note}
 end
 Base.size(list::NoteList) = (length(list.notes),)
 Base.getindex(list::NoteList, place::Int) = list.notes[place]
+"A list with a method for a write, which keeps the place of each write."
+struct CountedList <: AbstractVector{Int}
+    items::Vector{Int}
+    places::Vector{Int}
+end
+Base.size(list::CountedList) = (length(list.items),)
+Base.getindex(list::CountedList, place::Int) = list.items[place]
+Base.setindex!(list::CountedList, item, place::Int) = (push!(list.places, place); list.items[place] = item)
+
+"A write into a list that has no method for it, with the type and without it."
+replace_first_note!(list::NoteList, note) = (list[1] = note; list)
+replace_first_item!(list, item) = (list[1] = item; list)
+explain_write(list, item) = try replace_first_item!(list, item); "written" catch exception; sprint(showerror, exception) end
 struct NoteShelf
     make::Any
     notes::Any
@@ -2844,3 +2917,117 @@ make_code_of_code(size) = :(:(left + $right) => $size)
 
 "Whether an operator binds its values stronger than another one."
 is_stronger(one::Symbol, other::Symbol) = Base.isoperator(one) && Base.operator_precedence(one) > Base.operator_precedence(other)
+
+# ── methods of functions of Julia that Giulia does not have ──
+
+"A box that is cut out of another one."
+struct CutBox
+    whole::Union{Box, CutBox}
+    places::Vector{Int}
+end
+
+Base.parent(cut::CutBox) = cut.whole
+Base.parentindices(cut::CutBox; from::Int = 0) = [place + from for place in cut.places]
+
+# Julia also has `ndims(::Type{Union{}}, rest...)`, which only throws.
+Base.ndims(::Type{<:CutBox}) = 1
+count_directions(cut::CutBox) = ndims(typeof(cut))
+
+"The places of a cut under the name of their first letter."
+Base.NamedTuple(cut::CutBox) = (p = cut.places,)
+
+"The first box, and the places of each cut from the inside to the outside."
+function describe_cut(box)
+    places = Vector{Int}[]
+    while box isa CutBox
+        push!(places, parentindices(box; from = 1))
+        box = parent(box)
+    end
+    return (box, places)
+end
+
+"The boxes that these cuts come from, with the function as a value."
+list_whole_boxes(cuts::Vector{CutBox}) = Any[whole for whole in map(parent, cuts)]
+
+"The kind of the exception for a value that no method of the program takes."
+name_missing_whole(value) = try
+    string(parent(value))
+catch exception
+    string(nameof(typeof(exception)))
+end
+
+# Julia has a method of `invperm` for a list. It comes before this one, so a function of the program would give another value for a list.
+Base.invperm(cut) = cut.places
+
+# ── small forms that packages use ──
+
+"The sum of the first two values. The macro writes the code one time for each place."
+function sum_first_two(values)
+    total = 0
+    Base.Cartesian.@nexprs 2 place -> (total += values[place])
+    return total
+end
+
+"The count of the characters at the end of a line, for the computer that converts."
+count_line_ending() = @static if VERSION < v"1.0"
+    count_old_ending()
+elseif Sys.iswindows()
+    2
+else
+    1
+end
+
+"A name of an older version, which still works."
+function get_old_width(box::Box)
+    Base.depwarn("`get_old_width(box)` is an old name of `box.width`", :get_old_width)
+    return box.width
+end
+
+# A method of the program for a function of the language, with a keyword that the language does not have.
+Base.copy(cut::CutBox; places::Vector{Int} = copy(cut.places)) = CutBox(cut.whole, places)
+move_cut(cut::CutBox) = copy(cut; places = [place + 1 for place in cut.places])
+
+# ── forms that packages for tables use ──
+
+"A table with columns of numbers. A lone `:` as a place means each row or each column."
+struct NumberTable
+    columns::Vector{Vector{Int}}
+end
+
+Base.getindex(table::NumberTable, row::Int, column::Int) = table.columns[column][row]
+Base.getindex(table::NumberTable, row::Int, ::Colon) = [column[row] for column in table.columns]
+Base.getindex(table::NumberTable, ::Colon, column::Int) = table.columns[column][:]
+Base.setindex!(table::NumberTable, values::Vector{Int}, ::Colon, column::Int) = (table.columns[column][:] = values; table)
+get_first_row(table::NumberTable) = table[1, :]
+get_last_column(table::NumberTable) = table[:, length(table.columns)]
+replace_first_column!(table::NumberTable, values::Vector{Int}) = (table[:, 1] = values; table)
+
+"The name of a choice of rows, where the default is each row."
+name_rows(rows::Union{Int, Vector{Int}, Colon} = :) = rows isa Colon ? "each row" : rows === 1 ? "the first row" : "some rows"
+sum_rows(column::Vector{Int}, rows = :) = sum(view(column, rows))
+
+"The smaller value. `ifelse` computes both values, also the one that it does not select."
+select_smaller(left, right) = ifelse(left < right, left, right)
+select_with_steps(steps::Vector{Int}, is_first::Bool) = ifelse((push!(steps, 1); is_first), length(push!(steps, 2)), string(length(push!(steps, 3))))
+
+"Whether a list with items of the type `T` can have a missing item, and whether a type has each whole number."
+takes_missing(::Vector{T}) where {T} = T >: Missing
+has_whole_numbers(type) = type >: Int
+has_whole_numbers(types::Vector, places::Vector{Int}) = types[pop!(places)] >: types[pop!(places)]
+
+"The number one with the type of the items, and the number after `number`."
+get_unit(::Vector{T}) where {T<:Number} = one(T)
+get_next_number(number::Number) = number + one(number)
+
+"A note that prints in one way for a program, in another way for a person, and in a third way for a page."
+struct PrintedNote
+    text::String
+end
+Base.show(io::IO, note::PrintedNote) = print(io, "note(", note.text, ")")
+Base.show(io::IO, ::MIME"text/plain", note::PrintedNote) = print(io, "a note: ", note.text)
+Base.show(io::IO, mime::MIME"text/html", note::PrintedNote) = (print(io, "<p>"); show(io, MIME("text/plain"), note); print(io, "</p>"))
+print_for_person(value) = sprint(show, MIME"text/plain"(), value)
+print_for_page(note::PrintedNote) = repr(MIME("text/html"), note)
+get_ending(::MIME"text/html") = ".html"
+get_ending(::MIME) = ".txt"
+list_endings() = [get_ending(MIME("text/html")), get_ending(MIME"text/csv"())]

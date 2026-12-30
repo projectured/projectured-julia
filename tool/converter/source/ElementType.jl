@@ -189,7 +189,7 @@ function visit_generators!(found::Vector{Pair{Int, RuleType}}, seen::Set{Any}, s
             type = Core.Compiler.widenconst(code.ssavaluetypes[place])
             lines = Base.IRShow.buildLineInfoNode(lowered.debuginfo, method, place)      # Julia 1.12 gives none for a short method
             element = Base.infer_return_type(Base._iterator_upper_bound, Tuple{type})
-            push!(found, (isempty(lines) ? 0 : Int(first(lines).line)) => RuleType(element, isconcretetype(type)))
+            push!(found, (isempty(lines) ? 0 : Int(first(lines).line)) => RuleType(element, isconcretetype(type), is_open_for_any(type)))
             plain = Base.unwrap_unionall(get_type(place))
             items = plain isa DataType && !isempty(plain.parameters) ? Base.infer_return_type(Base._iterator_upper_bound, Tuple{plain.parameters[1]}) : Any
             visit_closure!(find_closure_of_rule(type), (items,))
@@ -224,6 +224,18 @@ function find_closure_of_rule(type)
         return closure isa TypeVar ? closure.ub : Base.rewrap_unionall(closure, part)
     end
     return isempty(found) ? Any : typejoin(found...)
+end
+
+"""
+Whether Julia finds no exact type for the values of a rule in a run where the source is a `Vector{Any}`. `type` is the type of the rule, which
+leaves only the type of its source open. A value that the closure of the rule captures can have a more exact type in the run, so the
+type of the closure must be exact.
+"""
+function is_open_for_any(type)
+    closure = find_closure_of_rule(type)
+    !isconcretetype(type) && isconcretetype(closure) || return false
+    element = Base.infer_return_type(Base._iterator_upper_bound, Tuple{Base.Generator{Vector{Any}, closure}})
+    return element !== Union{} && !(element isa DataType)
 end
 
 "Whether a type is that of a closure, which has a name with a `#` and a number."

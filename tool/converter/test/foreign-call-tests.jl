@@ -8,7 +8,7 @@ using Test
 isdefined(@__MODULE__, :ConverterModule) || include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
 using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, count_log_lines, has_log, write_log_count, fill_value_names, has_same_content, SUPPORT_FOLDER,
-    make_value_code, write_stored_values, store_missing_values!, find_missing_parts, GiuliaAnswer, GiuliaVerdict
+    is_missing_function, Meaning, make_value_code, write_stored_values, store_missing_values!, find_missing_parts, GiuliaAnswer, GiuliaVerdict
 
 const FOREIGN_RULES = include(joinpath(@__DIR__, "sample", "ForeignRules.jl"))
 const FOREIGN_LIBRARY = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER) : read_giulia_library(ARGS[1])
@@ -41,6 +41,14 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test occursin("read_clock(Ptr{Nothing}(C_NULL))", find_foreign(:compare_clocks).text)
         @test occursin("(Ptr{UInt32},), convert_to_address(Ptr{UInt32}, memory)::Ptr{UInt32})", find_foreign(:use_memory).text)
         @test occursin("Ptr{Division}(address)", find_foreign(:use_memory).text)
+        # C takes a text as it is where it needs the address of letters. An object with such an address goes through its own method.
+        @test occursin("(Ptr{Int8}, UInt64), text, UInt64(most))", find_foreign(:count_signs).text)
+        @test occursin("(Ptr{Int8},), convert_to_address(Ptr{Int8}, text))", find_foreign(:count_letters).text)
+        # The methods of the program for `unsafe_convert` belong to the function that these calls name.
+        find_addresses(program) = sort!([converted.text for converted in program.definitions if converted.thing == (Base, :unsafe_convert)])
+        @test find_addresses(FOREIGN_CALLS) == find_addresses(FOREIGN_PART) == ["function convert_to_address(::Type{Ptr{$type}}, memory::$memory)\n    return memory.address\nend" for (type, memory) in (("Int8", "LetterMemory"), ("UInt32", "NumberMemory"))]
+        # Julia itself calls these functions, or the language has them. So none of them becomes a function of the program, also when the program has methods of it.
+        @test !any(name -> is_missing_function(FOREIGN_CALLS.names, Meaning(:function, (Base, name), getglobal(Base, name))), (:unsafe_convert, :cconvert, :convert, :show, :getproperty, :setproperty!, :iterate, :hash))
         # A struct of four bytes goes to C as one number.
         @test occursin("(UInt32(temporary_1.first_part) | (UInt32(temporary_1.second_part) << 8) | (UInt32(temporary_1.third_part) << 16) | (UInt32(temporary_1.fourth_part) << 24))",
             find_foreign(:write_address).text)
@@ -203,7 +211,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             @test all(test -> test.julia == "passed", record.tests)
             @test !occursin("## The lines of the log", read(joinpath(folder, "report.md"), String))   # each line has a text
             @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", read(joinpath(folder, "report-calls.md"), String))
-            @test counts.tests == counts.same == 19 && counts.checks == counts.same_checks == 53
+            @test counts.tests == counts.same == 19 && counts.checks == counts.same_checks == 54
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end

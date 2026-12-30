@@ -133,6 +133,16 @@ function compute_slot_types(texts, parameters)
     return [write_type_tree(number_parameters!(marks, type, limits)) for type in types]
 end
 
+"Whether a part in the braces of the type `name` is a value and no type: the value of a `Val`, and the number of the dimensions of an abstract array."
+is_value_place(name::String, place::Int) = name == "Val" || name == "AbstractArray" && place == 2
+
+"The type with the text `name_of(number)` in the place of each short number of a thing. A number that is a value stays, as in `Val{3}` and in `AbstractArray{Int,0}`."
+function name_things(name_of, type::TypeTree)
+    name = replace(type.name, r"(?<![#\w])\d+(?!\w)" => number -> name_of(parse(Int, number)))
+    isempty(type.parts) && return TypeTree(name)
+    return simplify_type(TypeTree(name, [is_value_place(type.name, place) ? part : name_things(name_of, part) for (place, part) in enumerate(type.parts)]))
+end
+
 """
 The types of a slot with the text `name_of(number)` in the place of each short number of a thing.
 The new texts change the order of the members of a union, and with it the numbers of the type
@@ -145,7 +155,7 @@ function rename_slot_types(name_of, texts)
         isempty(type.parts) ? get!(limits, type.name, ANY_TYPE) : (limits[type.name] = split_limit(only(type.parts)))
         return TypeTree(type.name)
     end
-    types = [split_limit(parse_type(replace(text, r"(?<![#\w])\d+(?!\w)" => number -> name_of(parse(Int, number))))) for text in texts]
+    types = [split_limit(name_things(name_of, parse_type(text))) for text in texts]
     marks = Dict{String, String}()
     return [write_type_tree(number_parameters!(marks, type, limits)) for type in types]
 end
