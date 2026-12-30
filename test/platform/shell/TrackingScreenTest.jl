@@ -2,19 +2,26 @@
 # tracking screen of the screen package recognizes the click; the editor itself
 # recognizes none, so a screen with no tracker gets no click.
 
+using ProjecturedKernel.FaultModule: FaultPolicy
+
 function _ts_editor(tracking::Bool)
     count = Ref(0)
     button = WidgetButton("Go"; size = Point2D(120, 40), action = (_editor) -> (count[] += 1))
-    scene = make_window_scene(button, "W"; width = 400, height = 300)
+    editor, backend = _ts_widget_editor(button, tracking)
+    (editor, backend, count)
+end
+
+function _ts_widget_editor(widget, tracking::Bool; options...)
+    scene = make_window_scene(widget, "W"; width = 400, height = 300)
     composed = make_window_scene_projection(
         make_widget_projection_example(measure = FixedMeasure(10, 18, 6, 0)))
     document, projection = make_tracking_screen(scene, composed; gesture_tracking = tracking,
                                                      drag_tracking = tracking)
     backend = HeadlessBackend()
     editor = Editor(document, projection; backend = backend,
-                    devices = Device[Keyboard(), Mouse()])
+                    devices = Device[Keyboard(), Mouse()], options...)
     run_frame!(editor)
-    (editor, backend, count)
+    (editor, backend)
 end
 
 _ts_press!(editor, backend, event) =
@@ -37,6 +44,29 @@ function test_tracking_screen()
         _ts_press!(editor, backend, MouseUp(:left, 10, 10, ModifierKeys(); time = 1.1))
         @test count[] == 1
         @test isempty(editor.timers)
+    end
+
+    @testset "an action that fails runs once, and the next click runs the button under it" begin
+        failed_count, good_count = Ref(0), Ref(0)
+        failing = WidgetButton("Failing"; size = Point2D(120, 40),
+                               action = (_editor) -> (failed_count[] += 1; error("the action fails")))
+        good = WidgetButton("Good"; position = Point2D(0, 100), size = Point2D(120, 40),
+                            action = (_editor) -> (good_count[] += 1; nothing))
+        editor, backend = _ts_widget_editor(WidgetComposite(Any[failing, good]), true;
+            fault_policy = FaultPolicy(is_console_enabled = false, is_sound_enabled = false))
+        click(y, time) = for event in (MouseDown(:left, 10, y, ModifierKeys(); time),
+                                       MouseUp(:left, 10, y, ModifierKeys(); time = time + 0.1))
+            _ts_press!(editor, backend, event)
+        end
+        click(10, 1.0)
+        @test (failed_count[], good_count[]) == (1, 0)
+        @test isempty(editor.document.waiting)
+        click(110, 3.0)
+        @test (failed_count[], good_count[]) == (1, 1)
+        click(110, 5.0)
+        @test (failed_count[], good_count[]) == (1, 2)
+        click(10, 7.0)
+        @test (failed_count[], good_count[]) == (2, 2)
     end
 
     @testset "with no tracker, the editor recognizes no click" begin
