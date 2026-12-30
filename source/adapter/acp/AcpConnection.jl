@@ -194,10 +194,16 @@ function _open_connection_transport(connection::AcpConnection)
     catch exception
         exception isa Base.IOError || rethrow()
         error("The agent command `$(join(connection.command, ' '))` can not start: " *
-              sprint(showerror, exception) * ". Install the agent, or set its command " *
+              _format_start_error(exception) * ". Install the agent, or set its command " *
               "in the settings of the assistant.")
     end
 end
+
+# The error of the system. The message of the exception quotes the command with each
+# variable of its environment, and the chat must not show those, because they can hold
+# a key.
+_format_start_error(exception::Base.IOError) =
+    exception.code < 0 ? Libc.strerror(-exception.code) : "error $(exception.code)"
 
 # The built-in agent: `ClaudeCodeACP` on a task of this process, on two streams.
 # The close of the connection ends the input of the agent, which then ends each
