@@ -3855,7 +3855,8 @@ languages with Giulia 41a3651f1. The branch also holds `converter-variable-types
 - `rule, target = choice`, where only a limit such as `<:Pair{<:Function,Symbol}` gives the type of `choice`, gets no form. f51725dbb refuses it or stops its server (fault 345 of Giulia). A build with
   the branch `ten-repairs` accepts it as it is.
 - `fieldtype(types, i)` with a number is a gap of Giulia: `fieldtype` takes only a name, and `fieldtypes` does not exist.
-- [ ] An argument `(_, place)::Tuple{Nothing, Any}` in the head of a method. It waits for a fixed Giulia with `choose-by-tuple-parts`.
+- [x] An argument `(_, place)::Tuple{Nothing, Any}` in the head of a method. Giulia 41a3651f1 selects the method by the parts of the tuple, also when only the run knows them. The set for it is in
+  `LayoutTest.jl`.
 
 ### The branch `converter-variable-types`
 

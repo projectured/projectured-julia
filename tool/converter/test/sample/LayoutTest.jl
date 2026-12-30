@@ -32,6 +32,12 @@ function test_layouts()
         @test LayoutProgram.name_type_of(LayoutProgram.Seal("o")) == "Seal" && LayoutProgram.name_type_of(LayoutProgram.Old.Seal(1)) == "Seal"
     end
 
+    @testset "the parts of a tuple in the head of a method" begin
+        @test LayoutProgram.find_end((nothing, "a")) == "a" && LayoutProgram.find_end((1, 2)) == 3
+        places = Any[(nothing, "a"), (1, 2), (1, "a"), (nothing, 2, 3), "a"]
+        @test Any[LayoutProgram.find_end(place) for place in places] == Any["a", 3, 0, 0, 0]
+    end
+
     @testset "all forms, with records of an open type" begin
         answer = "card a, note b, page c, note f, card g, note h, row i 3, row j 1, draft b, draft of a page c, draft f, card g, draft h, draft of a row i 3, " *
             "draft of a row j 2, note l, card m, E, N, Seal, Seal, Card"

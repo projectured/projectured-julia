@@ -2627,7 +2627,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             # Giulia does not have the type `Type{<:Record}` yet either.
             @test sort!([test.name for test in record.tests if test.giulia != "passed"]) == ["test_layouts_a_type_that_only_the_run_knows()", "test_layouts_the_short_text_of_a_number()"]
             counts = count_day(record, "layouts")
-            @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (8, 6, 12, 9)
+            @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (9, 7, 14, 11)
         end
     end
 
