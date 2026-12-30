@@ -7,6 +7,7 @@
 
 using ProjecturedKernel.CellModule: AbstractCell, is_cell_provisional
 using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
+using ProjecturedKernel.DocumentModule: get_wrapped_document
 using ProjecturedKernel.EditorModule: build_editor, get_editor_part, run_frame!
 using ProjecturedKernel.EventModule: KeyPress
 using ProjecturedKernel.OperationModule: evaluate_operation
@@ -20,8 +21,8 @@ using ProjecturedLanguageServer.LanguageServerModule: LanguageServerConnection,
     stop_language_servers!
 using ProjecturedPlatform.DomainModule: AcquireDocumentOperation, acquire_document!,
     release_document!
-using ProjecturedPlatform.FileFormatModule: ReloadFileOperation, make_file_tab,
-    make_file_tab_content
+using ProjecturedPlatform.FileFormatModule: ReloadFileOperation, SaveFileOperation,
+    make_file_tab, make_file_tab_content
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
 using ProjecturedPlatform.LayoutModule: SCROLL_LAYOUT_PARTS, ScrollLayout
 using ProjecturedPlatform.NaturalModule: NaturalToGraphics
@@ -205,6 +206,28 @@ end
     @test _sf_wait(() -> _sf_spans(marked.marks) ==
                    [(9, 13, _SF_FUNCTION), (26, 31, _SF_VARIABLE), (48, 53, _SF_VARIABLE)], editor, backend)
     stop_language_servers!(editor)
+end
+
+@testset "a save writes the text to the file, and the text keeps its colours" begin
+    # The text of a tab, and the same text in a history, as an application holds it.
+    for (name, wrap) in ("saved.cc" => identity, "saved_history.cc" => UndoBuffer)
+        server, connection = start_fake_language_server(token_types = ["variable", "function"], tokens = _sf_tokens)
+        path = joinpath(mktempdir(), name)
+        write(path, _SF_SOURCE * "\n")
+        file = make_file_tab(path, wrap)
+        marked = get_wrapped_document(file.content)
+        editor, backend = _sf_editor(file)
+        _sf_give_server!(editor, path, connection)
+        acquire_document!(editor, file)
+        @test _sf_wait(() -> length(marked.marks) == 3, editor, backend)
+        marked.text = replace(marked.text, "= 0" => "= 10")
+        @test evaluate_operation(editor, SaveFileOperation(file)) === true
+        @test read(path, String) == replace(_SF_SOURCE, "= 0" => "= 10") * "\n"
+        # The marks still come from the server of the tab.
+        @test _sf_wait(() -> _sf_spans(marked.marks) ==
+                       [(4, 8, _SF_FUNCTION), (21, 26, _SF_VARIABLE), (44, 49, _SF_VARIABLE)], editor, backend)
+        stop_language_servers!(editor)
+    end
 end
 
 @testset "a walk of the documents before the print leaves the colours to come" begin

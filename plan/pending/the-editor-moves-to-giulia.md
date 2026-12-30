@@ -3654,7 +3654,8 @@ It starts from `converter-function-variables`. The work on the packages for tabl
   gives the value to a variable. Giulia refused this variable, because its two values have two types. The converter knew the message and the form, but the code that writes `&&` did not read the form.
 - [x] The converter tests in Julia: 4,996 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 620 checks are equal in both languages.
 - [x] The texts of the whole editor, before and after: no definition of 38,700 differs.
-- [ ] The complete converter tests with Giulia, before a land.
+- [x] The complete converter tests with Giulia 687ad5962, on the merge with `main` aa82c602e: 5,024 passed, 0 failed, 3 known broken, and 77 of 77 calls of C. On the same merge, the tests in Julia have 5,003 passed
+  and 0 failed, the part "forms" is equal in both languages (81 tests, 620 checks), and no definition of 38,700 differs.
 
 **Facts.** The first text of a method does not change, because the converter uses the form only after a message of Giulia. In the day record of the whole editor (2026-12-29, 23,634 rows), no method is refused for such a
 variable.
