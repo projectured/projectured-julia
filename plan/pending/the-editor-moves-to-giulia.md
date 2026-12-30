@@ -3541,27 +3541,44 @@ Julia needs 161 s.
 It starts from `main` 5d3ced65e. It has the repairs that need no newer Giulia. It leaves out the sets about Julia itself and those about the memory and the methods of Julia, because the user decides
 about them.
 
-- [ ] **A variable of the Julia process gets a function.** The converter wrote `Sys.CPU_THREADS` as `32` and `Sys.BINDIR` as the folder of the Julia of this computer. So an executable on another
+- [x] **A variable of the Julia process gets a function.** The converter wrote `Sys.CPU_THREADS` as `32` and `Sys.BINDIR` as the folder of the Julia of this computer. So an executable on another
   computer started 32 tasks, and it did not find its help files. Now the run asks: `find_program_directory()` reads `/proc/self/exe`, and `count_system_processors()` asks C with `sysconf`. Both are
   support functions. Many tests of the task groups reach the count, so the converter does not wait for the `count_processors()` of a newer Giulia. Each other variable of Julia gets a reason in the
   report, and a constant such as `Sys.WORD_SIZE` stays a value. In the whole editor this takes the text of one definition, `_set_x11_locale_directory!`, and the programs with a window have a
   replacement for it. The builder reads such variables too, and it is no part of the program.
-- [ ] **A scoped value in the table of a module gives a `LostValue`,** and the other names keep their rows. The row for `ToolModule` in the rules of the kernel tests needs this.
-- [ ] **A call that lacks a keyword throws an `UndefKeywordError` in the run.** Giulia refuses the call before the run, and its message names the keyword. This was a form only for `@test_throws`.
-- [ ] **An empty dictionary from a rule gets the type that Julia gives.** `RuleType` in `TypeText.jl` keeps for each rule whether the types in the code are exact. When they are exact and Julia finds no
+- [x] **A scoped value in the table of a module gives a `LostValue`,** and the other names keep their rows. The row for `ToolModule` in the rules of the kernel tests needs this.
+- [x] **A call that lacks a keyword throws an `UndefKeywordError` in the run.** Giulia refuses the call before the run, and its message names the keyword. This was a form only for `@test_throws`.
+- [x] **An empty dictionary from a rule gets the type that Julia gives.** `RuleType` in `TypeText.jl` keeps for each rule whether the types in the code are exact. When they are exact and Julia finds no
   type for the pairs, no run finds one, and the empty dictionary is a `Dict{Any,Any}`. When a run of Julia can find a nearer type, an empty dictionary stays an error, because `Dict{Any,Any}` can be
   a wrong result there. A dictionary with pairs takes its types from them in both cases.
-- [ ] **A constant from a rule with two loops has its type.** The converter asked Julia for the type of the inner loop alone, and that loop uses a variable of the outer one.
-- [ ] **The search for the types of the rules finds a closure with two types.** A local function that captures a value which can be `nothing` has a `Union` of two closure types in the inference of Julia. The
+- [x] **A constant from a rule with two loops has its type.** The converter asked Julia for the type of the inner loop alone, and that loop uses a variable of the outer one.
+- [x] **The search for the types of the rules finds a closure with two types.** A local function that captures a value which can be `nothing` has a `Union` of two closure types in the inference of Julia. The
   search took only one plain type, so it did not find the rules in such a function. One rule that it misses takes the types of all rules of the method, because the converter compares both lists by
   their order. In `test_chart_projection`, two of 107 rules took the types of all. Four sets of this test stop at an empty list and one at an empty dictionary. The next
   count shows whether they pass now.
-- [ ] **The converter reads the rules of a method in the order in which Julia computes them.** It compared its list with that of Julia by the place, and it read the code in the order of the syntax tree.
+- [x] **The converter reads the rules of a method in the order in which Julia computes them.** It compared its list with that of Julia by the place, and it read the code in the order of the syntax tree.
   Julia computes the keywords behind a `;` after the other arguments, the closure of a `do` before the arguments of the call, and the value of `table[key] = value` before the key. The body of a
   function stands before its default values, and the code of a `finally` stands two times in the lowered code. So a list could get the type of another list. The file `rule-forms.jl` has 37 kinds of
   code for the test. Julia 1.12 computes the second part of `a < b < c` first, so the test leaves out this kind for a Julia before 1.14. In the whole editor, 792 methods have 1,117 such rules. With the converter of `main`, 4 methods had another count of rules than Julia, and one rule had a type that its code
   contradicts. Now one method has another count: a `show` with `MIME"text/plain"`, which has no text anyway.
 - [ ] After the raise of the fixed Giulia, `count_processors()` of its library takes the place of `count_system_processors()`.
+
+**The text of the whole editor, compared with `main` 5d3ced65e (2026-12-30).** 13 of 38,686 definitions have another text. The kinds are:
+
+- Four definitions get the types of their rules, because the converter finds the same rules as Julia in the same order: `_emit_autowrap_ctor`, `_gen_concat_chain`, `_FRAME_PART_MEASUREMENT_NAMES`
+  and `make_application_usage`. In the last one, two types were exchanged before.
+- Six definitions ask for the folder of the program in the run. They are `_get_bundle_directory`, `font_search_path`, `get_web_asset_directory` and three of the builder.
+- `get_default_job_count` asks for the count of the processors in the run.
+- `_set_x11_locale_directory!` has no text now, because it reads a variable of a package. So 38,228 definitions have a text, and `main` has 38,229.
+- `build_source_archive` of the builder has one more reason, `Sys.STDLIB`. It had no text before.
+
+**The sets of the kernel in Giulia 30e2e582a (2026-12-30).** 674 of 806 sets pass. The count of the evening before had the same rules of the trial branch and the converter f242c047d, which is `converter-constants` before its merge with
+the rules for the packages. It gave 673. No set is lost. The new one is a set of
+`FaultBarriersTest.jl`, and it needs the replacement for `BarrierProbeBackend`. In an older count, without the row for `ToolModule` in the trial rules, four more sets of `DeclaredApiTest.jl` passed. The table of
+this module still has no text: its function `_collect_docs_of_binding` takes a `Docs.Binding`, so it has no method in Giulia, and Giulia refuses its name as a value. The branch `converter-value-gaps`
+repairs this.
+
+**The tests of the converter with Giulia 687ad5962 (2026-12-30).** All pass: 81 tests of the sample with 611 checks and 19 tests with calls of C with 53 checks give the same results in both languages.
 
 The rules of the kernel tests and of the platform tests are not on `main`. They stand in the trial branch and in the branches of the whole executable, so the replacement for `BarrierProbeBackend`
 and the rows for the test modules go there.
