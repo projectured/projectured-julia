@@ -1915,6 +1915,10 @@ struct NoteList <: AbstractVector{Note}
 end
 Base.size(list::NoteList) = (length(list.notes),)
 Base.getindex(list::NoteList, place::Int) = list.notes[place]
+"A write into a list that has no method for it, with the type and without it."
+replace_first_note!(list::NoteList, note) = (list[1] = note; list)
+replace_first_item!(list, item) = (list[1] = item; list)
+explain_write(list, item) = try replace_first_item!(list, item); "written" catch exception; sprint(showerror, exception) end
 struct NoteShelf
     make::Any
     notes::Any

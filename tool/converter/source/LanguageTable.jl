@@ -379,7 +379,8 @@ const GIULIA_TYPES = Dict{Any, String}(
 
 "The types of Julia that the library of Giulia has with another name, because a definition there has no module."
 const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref",
-    OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError", Threads.Atomic => "Atomic")
+    OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError", Base.CanonicalIndexError => "CanonicalIndexError",
+    Threads.Atomic => "Atomic")
 
 """
 The packages of Julia whose types and functions the library of Giulia has, with no module in front of a name. So `Dates.format` is the function

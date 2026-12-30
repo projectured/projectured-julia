@@ -374,6 +374,17 @@ struct AssertionError <: Exception
     msg::String
 end
 
+# An assignment into a list of the program that has no `setindex!` throws it.
+struct CanonicalIndexError <: Exception
+    func::String
+    type::Any
+end
+
+function Base.showerror(io::IO, fault::CanonicalIndexError)::Nothing
+    print(io, "CanonicalIndexError: ", fault.func, " not defined for ", fault.type)
+    return nothing
+end
+
 # The type of `missing`, which a program can use as a mark. Giulia compares it only with `===`: `missing == 1` gives `false`, and `missing` in Julia.
 struct Missing
 end

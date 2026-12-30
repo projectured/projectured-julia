@@ -229,6 +229,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `a * b` with a text | `string(a, b)` |
 | `setindex!(list, value, place)`, when nothing uses its result | `list[place] = value` |
 | `setindex!(get_items(tray), get_plain(value), place)` | The list, the value and the place get a variable each, in the order of the call, and `part[part_3] = part_2` follows. As the last value of a method of `setindex!`, the same lines and `return nothing`. Only assignments call such a method in Giulia, and they do not use its value. |
+| `list[place] = value`, where `list` is an `AbstractVector` of the program with no `setindex!` | The text does not change. The converter adds a method `Base.setindex!(list::X, value, place::Int)` for this type, which throws a `CanonicalIndexError`, as Julia does. |
 | `eachline(IOBuffer(text))` and `readlines(IOBuffer(text))` | `list_lines(text)`, a support function with the lines as a list. Giulia reads no text from an `IOBuffer`. |
 | `write(io, codeunits(text))`, `write(io, Int32(count))` and `write(io, numbers)` with a `Vector{Float32}` | `write_open_value(io, value)`, a support function that writes the bytes as Julia does. The converter writes it after the message `there is no write(…)`. |
 | `eachindex(text)`, and `eachindex(items, others)` | `list_places(text)`, a support function with the places of the letters, after the message of Giulia. For two lists, `list_shared_places(items, others)`, which throws a `DimensionMismatch` for different lengths. |

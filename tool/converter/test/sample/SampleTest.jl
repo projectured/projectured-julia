@@ -398,6 +398,11 @@ function test_forms()
         @test SampleProgram.move_event(SampleProgram.Event(1), 2) == SampleProgram.Event(3) && SampleProgram.move_event(SampleProgram.Note("a", 1), 2) == SampleProgram.Note("a", 3) && SampleProgram.move_event(1, 2) == 1
         @test SampleProgram.drop_letters("abcd", 2) == "cd"
         shelf = SampleProgram.NoteShelf(SampleProgram.NoteList([SampleProgram.Note("a", 1)]))
+        note = SampleProgram.Note("c", 3)
+        @test_throws Base.CanonicalIndexError SampleProgram.replace_first_note!(shelf.notes, note)
+        @test_throws Base.CanonicalIndexError SampleProgram.replace_first_item!(shelf.notes, note)
+        @test startswith(SampleProgram.explain_write(shelf.notes, note), "CanonicalIndexError: setindex! not defined for ") && endswith(SampleProgram.explain_write(shelf.notes, note), "NoteList")
+        @test shelf.notes[1] == SampleProgram.Note("a", 1) && SampleProgram.explain_write([1, 2], 3) == "written" && SampleProgram.replace_first_item!(Any[1, 2], "a") == Any["a", 2]
         @test SampleProgram.add_note(shelf, "b", 2) == Any[SampleProgram.Note("a", 1), SampleProgram.Note("b", 2)] && SampleProgram.add_note(SampleProgram.NoteShelf((text, size) -> string(text, size), (1, 2)), "b", 2) == Any[1, 2, "b2"]
         @test SampleProgram.make_two_notes("a")[2] == SampleProgram.Note("a", 2) && SampleProgram.make_twice((text, size) -> string(text, size), "a") == ("a1", "a2")
         @test SampleProgram.keep_long(("a", "bc")) == ("bc",) && SampleProgram.keep_long(["a", "bc"]) == ["bc"]

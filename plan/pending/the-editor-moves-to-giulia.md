@@ -3745,6 +3745,22 @@ It starts from `converter-base-functions`. The packages for tables show which sm
 - **A `MIME{part}` gets the text of a `Val{part}`.** Giulia has no other type with a value in its braces. Two methods of one function that differ only in `MIME` and `Val` would be equal then, and Giulia refuses the second one.
 - **`show_in_format` throws for a list, a dictionary, a set, a function, a character, a task, a channel and a lock** when the program has no method for it. Julia prints them on more lines, and a print of one line would be a wrong answer.
 
+### The branch `converter-read-only-lists`
+
+It starts from `converter-package-forms`. The user approved the change on 2026-12-30 ("F: yes to all", point F4).
+
+- [x] **A write into a list that takes no write throws the error of Julia.** `list[1] = 3` with an `ImmutableList` calls the method of Julia for each `AbstractArray`, which throws a `CanonicalIndexError`. Giulia has no such method and
+  refused the program. The converter adds a method `Base.setindex!(list::X, value, place::Int)` that throws, one for each `AbstractVector` type of the program that no method of a package changes. The methods of Julia say which
+  types these are.
+- [ ] The converter tests in Julia, and the part "forms" in Giulia.
+- [ ] The kernel set `test_immutable_a_list_copies_its_items_and_takes_no_write` passes in Giulia.
+- [ ] The texts of the whole editor, before and after.
+- [ ] The complete converter tests with Giulia, before a land.
+
+**Decision** (a proposal of the assistant): the converter adds a method, and it does not change the assignment. So a list whose type only the run knows also throws this error.
+
+**Not done.** A write with another place, such as `list[1:2] = [3, 4]` or `list[0x1] = 3`, has no method in Giulia. No program needed it until now.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as
