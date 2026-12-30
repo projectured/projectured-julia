@@ -1013,7 +1013,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         is_inner_name(name) = (symbol = Symbol(name); isdefined(Base, symbol) && !Base.isexported(Base, symbol) && getglobal(Base, symbol) isa Function)
         @test sort!(filter(is_inner_name, collect(keys(SMALL_LIBRARY.functions)))) == ["escape_raw_string", "isexpr", "isidentifier", "isoperator", "operator_precedence", "shell_split", "show_default"]
         # A function that `Base` has and does not export, such as `Base.process_signaled`, is the function of the library with this name, also as a value.
-        # Without it, the reason has the name.
+        # Without it, as in the small library, the reason has the name.
         form = :(start_later(process) = Base.process_signaled(process)); definition = Definition(:method, SampleProgram, "", 1, form, form, nothing)
         form = :(start_later(processes) = filter(Base.process_signaled, processes)); as_value = Definition(:method, SampleProgram, "", 1, form, form, nothing)
         mktempdir() do folder
@@ -1022,7 +1022,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test isempty(call.reasons) && occursin("return process_signaled(process)\n", call.text) && Need((Base, :process_signaled), 1) in call.needs
             @test occursin("filter(process_signaled, processes)", value.text) && Need((Base, :process_signaled), -1) in value.needs
         end
-        missing_name = convert_definition(SAMPLE.names, definition)
+        missing_name = convert_definition(COUNTED_SAMPLE.names, definition)
         @test get_kinds(missing_name) == [:library_function] && any(reason -> occursin("process_signaled", get_reason_text(reason)), keys(missing_name.reasons))
         @test find_library_gap(SAMPLE, "there is no ReentrantLock(Int); ReentrantLock exists as ReentrantLock()") == "ReentrantLock(Int)"
         # `@async` is a task with a closure, and `@lock` gives the lock back in a `finally`.
