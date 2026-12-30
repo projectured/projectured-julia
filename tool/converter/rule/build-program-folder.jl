@@ -18,6 +18,7 @@ using .ConverterModule: ask_giulia, put_program_into_store, run_giulia_server
 
 (length(ARGS) == 3 && ARGS[1] == "json-editor") || (length(ARGS) in (3, 4) && ARGS[1] == "projectured") ||
     error("build-program-folder.jl takes json-editor or projectured, <giulia>, <folder>, and for projectured the folder of an agent")
+ENV["GIULIA_COMMIT"] = readchomp(`git -C $(dirname(abspath(ARGS[2]))) rev-parse HEAD`)   # The page About names it.
 const PROGRAM_RULES = include(joinpath(@__DIR__, ARGS[1] == "json-editor" ? "JsonWindowRules.jl" : "ApplicationRules.jl"))
 include(joinpath(@__DIR__, "ProgramFolder.jl"))
 

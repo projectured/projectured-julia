@@ -46,7 +46,7 @@ function _get_package_version()::String
 end
 
 # replaces ProjecturedPlatform.HelpModule._get_language_text() hash d342bbe18505d9bb
-# PROPOSAL: the About page names the Julia of the conversion, because the texts of both programs are then equal. The user decides what it says.
+# The program runs in Giulia, so the page About names Giulia and its commit.
 function _get_language_text()::String
     return LANGUAGE_TEXT
 end

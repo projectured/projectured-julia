@@ -59,10 +59,16 @@ function write_help_records!(records, entry::HelpEntry, mark, types)
     return nothing
 end
 
+"""
+The language that runs the program, for the page About: Giulia and its commit. The variable `GIULIA_COMMIT` names the commit, because a build can take another one
+than the file `giulia-commit` of the converter.
+"""
+get_language_text() = string("Giulia ", first(get(() -> strip(read(joinpath(@__DIR__, "..", "giulia-commit"), String)), ENV, "GIULIA_COMMIT"), 9))
+
 const DOCUMENT_TEXT = @julia_text write_help_text(DocumentTypeList())
 const PROJECTION_TEXT = @julia_text write_help_text(ProjectionList())
 const PACKAGE_VERSION = @julia_text HelpModule._get_package_version()
-const LANGUAGE_TEXT = @julia_text HelpModule._get_language_text()
+const LANGUAGE_TEXT = @julia_text get_language_text()
 
 "The types in the tree of the documents. A record of `DOCUMENT_TEXT` has the place of its type in this list."
 list_document_types()::Vector{Type} = @julia_types collect_listed_types(DocumentTypeList())
