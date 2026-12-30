@@ -407,18 +407,22 @@ end
 
 """
 `a && b` and `a || b` as a value. When `b` needs lines, they stand in an `if`, because they
-must not run without `a`.
+must not run without `a`. The variable of the `if` gets an open type when `b` gives no `Bool` and Giulia asks for it.
 """
 function write_junction!(c::Conversion, x::Expr)
     left = write_value!(c, x.args[1])
     count = c.temporary_count
     temporary = make_temporary!(c)
+    is_open = needs_open_type(c, temporary)
+    is_open && push!(c.open_goals, temporary)
     _, lines = capture_lines!(() -> write_block!(c, x.args[2], temporary), c)
-    start = string("    "^(c.depth + 1), temporary, " = ")
+    is_open && delete!(c.open_goals, temporary)
+    start = string("    "^(c.depth + 1), temporary, " = ", is_open ? "open_value(" : "")
     if length(lines) == 1 && startswith(lines[1], start)
         c.temporary_count = count
-        return string("(", left, " ", x.head, " ", chopprefix(lines[1], start), ")")
+        return string("(", left, " ", x.head, " ", chop(chopprefix(lines[1], start); tail = is_open ? 1 : 0), ")")
     end
+    is_open && push!(c.opened_names, temporary)
     write_line!(c, string("if ", x.head === :&& ? left : string("!", left)))
     append!(c.lines, lines)
     write_line!(c, "else")
