@@ -96,13 +96,13 @@ is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
 
 """
-Whether a global name of the program means a function that the library of Giulia has: a function that `Base` has or that `Base.CoreLogging` makes,
-with the same name. `Base` does not export each of them, as `Base.process_signaled`.
+Whether a global name of the program means a function that the library of Giulia has: a function that `Base` or one of the packages in
+`LIBRARY_PACKAGES` has, or one that `Base.CoreLogging` makes, with the same name. `Base` does not export each of them, as `Base.process_signaled`.
 """
 function is_library_function(names::ProgramNames, meaning::Meaning)
     name = meaning.thing[2]
     return meaning.kind === :function && haskey(names.library.functions, string(name)) &&
-        (isdefined(Base, name) && getglobal(Base, name) === meaning.value || is_log_thing(meaning.value, name))
+        (any(owner -> isdefined(owner, name) && getglobal(owner, name) === meaning.value, (Base, LIBRARY_PACKAGES...)) || is_log_thing(meaning.value, name))
 end
 
 "Whether `value` is the function of the log of Julia with this name."
@@ -122,7 +122,7 @@ function find_library_type(names::ProgramNames, value)
     plain isa DataType || return nothing
     is_waiting_call = is_waiting_call_type(plain)
     name = is_waiting_call ? string("Fix", plain.parameters[1]) : get(LIBRARY_TYPE_NAMES, plain.name.wrapper) do
-        find_root_module(parentmodule(plain)) in (Base, Core) || is_test_logger(plain) ? string(nameof(plain)) : ""
+        is_library_module(parentmodule(plain)) || is_test_logger(plain) ? string(nameof(plain)) : ""
     end
     return get(names.library.types, name, -1) == length(plain.parameters) - is_waiting_call ? name : nothing
 end
