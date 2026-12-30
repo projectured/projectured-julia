@@ -139,22 +139,30 @@ The method of a declaration of a function of C, with the type of its result: `op
 `open_file(name, mode)::Ptr{File} = ccall(…)`. Giulia then knows this type also for a call with arguments of an open type.
 
 A function that takes the address of letters gets a second method, `open_file(name::String, mode)`. C needs a value with an
-exact type. When only the run knows that a value is a text, the call selects this method.
+exact type. When only the run knows that a value is a text, the call selects this method. A function that takes the address of a value
+without known parts, such as a file, gets a method for the same reason: `write_file(text::String, file::Ptr{Cvoid})` or `close_file(file::Ptr{Cvoid})`.
 """
 function make_function_forms(definition::Definition)
     call = definition.form.args[1]
     get_head(call) === :call && length(definition.form.args) == 2 || return [definition]
     result = find_result_type(definition.owner, definition.form.args[2])
-    names = Set{Symbol}()
-    collect_text_names!(names, definition.owner, definition.form)
+    types = Dict{Symbol, Any}()
+    collect_argument_types!(types, definition.owner, definition.form)
+    texts = Dict{Symbol, Any}(name => String for (name, type) in types if type in (Cstring, Ptr{Cchar}, Ptr{UInt8}))
+    addresses = Dict{Symbol, Any}(name => Ptr{Cvoid} for (name, type) in types if is_closed_address(type))
     lists = [call.args[2:end]]
-    isempty(names) || push!(lists, [argument in names ? Expr(:(::), argument, String) : argument for argument in call.args[2:end]])
-    return map(lists) do arguments
+    for exact in (texts, isempty(addresses) ? Dict{Symbol, Any}() : merge(texts, addresses))
+        isempty(exact) || push!(lists, [argument isa Symbol && haskey(exact, argument) ? Expr(:(::), argument, exact[argument]) : argument for argument in call.args[2:end]])
+    end
+    return map(unique(lists)) do arguments
         signature = Expr(:call, call.args[1], arguments...)
         form = Expr(definition.form.head, result === nothing ? signature : Expr(:(::), signature, result), definition.form.args[2:end]...)
         Definition(:method, definition.owner, definition.file, definition.line, definition.written, form, definition.macro_name)
     end
 end
+
+"Whether `type` is the address of a value whose parts the declarations do not name: `Ptr{Cvoid}`, or the address of a struct without fields."
+is_closed_address(type) = type isa DataType && type <: Ptr && (target = type.parameters[1]; target === Cvoid || target isa DataType && isstructtype(target) && fieldcount(target) == 0)
 
 "The type of the result of a function whose last line is a call of C, or `nothing` for another function and for a call without a result."
 function find_result_type(owner::Module, body)
@@ -168,16 +176,14 @@ function find_result_type(owner::Module, body)
     return type === Cvoid ? nothing : type
 end
 
-"Put the names that a call of C in the code `x` takes as the address of letters into `found`."
-function collect_text_names!(found::Set{Symbol}, owner::Module, x)
+"Put each name that a call of C in the code `x` takes as an argument into `found`, with the type that C has there."
+function collect_argument_types!(found::Dict{Symbol, Any}, owner::Module, x)
     x isa Expr || return nothing
     parts = x.head === :call ? split_foreign_call(x.args[1], x.args[2:end]) : nothing
     if parts !== nothing
-        for (type, value) in zip(parts[3], parts[4])
-            value isa Symbol && Core.eval(owner, type) in (Cstring, Ptr{Cchar}, Ptr{UInt8}) && push!(found, value)
-        end
+        foreach((type, value) -> value isa Symbol && (found[value] = Core.eval(owner, type)), parts[3], parts[4])
     end
-    foreach(part -> collect_text_names!(found, owner, part), x.args)
+    foreach(part -> collect_argument_types!(found, owner, part), x.args)
     return nothing
 end
 

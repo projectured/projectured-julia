@@ -57,9 +57,14 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     @testset "the declarations of a package" begin
         # The converter takes only the declarations that the program names. An enumeration is a number.
         declared = [converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && endswith(converted.definition.file, "ForeignDeclarations.jl")]
-        @test sort!(unique(declared)) == [:AddressEnd, :C_LIBRARY, :CardAddress, :ComputerAddress, :FAMILY_VERSION_4, :FAMILY_VERSION_6, :ether_aton_r, :getproperty, :inet_pton, :memcmp]
+        @test sort!(unique(declared)) == [:AddressEnd, :C_LIBRARY, :CardAddress, :ComputerAddress, :FAMILY_VERSION_4, :FAMILY_VERSION_6, :LetterFile, :ether_aton_r, :fclose, :fopen, :fputs, :getproperty, :inet_pton, :memcmp]
         @test find_foreign(:FAMILY_VERSION_6).text == "const FAMILY_VERSION_6::UInt32 = UInt32(10)"
         texts(name) = [converted.text for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && converted.thing[2] === name]
+        # A text and the address of a value without known parts get an exact type in a method of their own.
+        @test [match(r"^function fputs\((.*?)\)(?: where|::|\n)", text)[1] for text in texts(:fputs)] == ["text::T, file::T2", "text::String, file::T", "text::String, file::Ptr{Nothing}"]
+        @test length(texts(:fopen)) == 2 && [match(r"^function fclose\((.*?)\)(?: where|::|\n)", text)[1] for text in texts(:fclose)] == ["file::T", "file::Ptr{Nothing}"]
+        # The address of a struct with fields gets no method: `memcmp` takes two of them.
+        @test length(texts(:memcmp)) == 1
         # An array of C becomes a field for each value, and a union becomes numbers of 64 bits.
         @test texts(:CardAddress)[1] == string("struct CardAddress\n", ["    octets_$place::UInt8\n" for place in 1:6]..., "end")
         @test startswith(texts(:CardAddress)[2], "function CardAddress(octets::Tuple)\n    return CardAddress(octets[1], octets[2]")
@@ -211,7 +216,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             @test all(test -> test.julia == "passed", record.tests)
             @test !occursin("## The lines of the log", read(joinpath(folder, "report.md"), String))   # each line has a text
             @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", read(joinpath(folder, "report-calls.md"), String))
-            @test counts.tests == counts.same == 19 && counts.checks == counts.same_checks == 54
+            @test counts.tests == counts.same == 20 && counts.checks == counts.same_checks == 55
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end

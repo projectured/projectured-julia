@@ -3838,7 +3838,8 @@ These gaps close with `wrong-answers`:
 
 The converted packages for tables showed small forms that Giulia refuses. "Giulia converter" ran a sample of each one with f51725dbb. This branch starts at `converter-next-giulia` and
 lands after the move of the fixed commit. Each form has a sample in the part "forms".
-The complete Julia tests of the converter pass: 5,142 checks, 3 with a marker, and 75 checks for the calls of C. A box gets its mark when the samples also pass in the new fixed Giulia.
+The complete Julia tests of the converter pass on top of the raise to 41a3651f1: 5,184 checks, 3 with a marker, and 75 checks for the calls of C. A box gets its mark when the samples also pass in the
+new fixed Giulia.
 
 - [ ] The call of an operator with a list of values, `*(first, list...)`, has the operator in parentheses. Giulia refuses this call too when only the run knows the count of the list. So the answer
   gives `+` and `*` a loop that starts with `first`. A program with a method of its own for more than two values keeps the call. A method of `*` with one argument stays a gap of Giulia.
@@ -3854,3 +3855,18 @@ The complete Julia tests of the converter pass: 5,142 checks, 3 with a marker, a
   the branch `ten-repairs` accepts it as it is.
 - `fieldtype(types, i)` with a number is a gap of Giulia: `fieldtype` takes only a name, and `fieldtypes` does not exist.
 - [ ] An argument `(_, place)::Tuple{Nothing, Any}` in the head of a method. It waits for a fixed Giulia with `choose-by-tuple-parts`.
+
+### The branch `converter-variable-types`
+
+"Giulia projectured" wrote four texts by hand for the program with all packages. The branch starts at `whole-executable`, because the rule for the type that a function gives is only there.
+Both samples pass in Julia and in Giulia f51725dbb. The sample `LayoutProgram.jl` has a test in both languages now, `LayoutTest.jl`, with one set for each form.
+
+- [x] A variable holds the type that a function gives: `type = find_type(layout, Memo); type(text)`, also with an `if`.
+- [x] A call of such a type with names: `find_type(layout, Memo)(; text = value, size = 3)`.
+- [x] `nameof(type)` gives the name that Julia has, also when the type has a longer name in Giulia. `string(type)` and the text of a value without a `show` of its own keep the longer name.
+- [x] A function of C with an open first argument and two methods, such as `SDL_SetWindowTitle(window, title)`, gets a third method, `(window::Ptr{Nothing}, title::String)`. Giulia f51725dbb stops at the
+  open window without it: "C needs Ptr{Nothing}, window gives Any". With it, the call of a small program selects the third method in the run.
+  A function that takes only such an address, such as `fclose(file)`, gets a second method. The first form of the rule left it out, and the sample stopped in Giulia there. The Julia tests did not show it.
+- [x] A variable that holds a type in one branch and a function in the other one, `action = is_card ? Card : find_action(name)`. Giulia names it only with the type. So the text of `action(text)` asks in the
+  run what the variable holds. The first form took it as a type at each place, and the sample stopped in Giulia.
+- A call of a type that only the run knows, `Type{<:Record}`, waits for Giulia. Its set in `LayoutTest.jl` is the only one that does not pass there.

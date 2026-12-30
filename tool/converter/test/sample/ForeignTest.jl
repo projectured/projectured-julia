@@ -100,6 +100,10 @@ function test_number_types()
         @test 0xffffffffffffffff == ~UInt64(0) && 0x8000000000000000 == UInt64(1) << 63 && 0x7fffffffffffffff + 0x0000000000000001 == 0x8000000000000000
     end
 
+    @testset "a file of C with an open type" begin
+        @test ForeignProgram.write_letter_row("/dev/null", "tea") && ForeignProgram.write_letter_row("/dev/null", "")
+    end
+
     @testset "texts of characters and bytes" begin
         @test ForeignProgram.name_key(Int32(97)) === :a && ForeignProgram.name_key(Int32(13)) === :other && Symbol('b') === :b
         @test ForeignProgram.make_text(3) == "abc" && ForeignProgram.make_text(0) == ""
