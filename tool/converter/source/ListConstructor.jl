@@ -51,7 +51,7 @@ end
 
 """
 The type of the type that the variable `name` holds, such as `Union{Type{Note}, Type{Card}}`, or `nothing` when one of its values is no type or when
-Julia does not know it. A value is the name of a type, a call of a function of the program, an `if` with such values, or a variable with only such ones.
+Julia does not know it. A value is the name of a type, `typeof(value)`, a call of a function of the program, an `if` with such values, or a variable with only such ones.
 """
 function infer_held_type(c::Conversion, name::Symbol, seen::Vector{Symbol} = [name])
     function infer_value(x)
@@ -60,11 +60,22 @@ function infer_held_type(c::Conversion, name::Symbol, seen::Vector{Symbol} = [na
         head in (:if, :elseif) && return length(x.args) == 3 ? join_types(map(infer_value, x.args[2:3])) : nothing
         x isa Symbol && haskey(c.locals, x) && return x in seen ? nothing : infer_held_type(c, x, [seen; x])
         is_type_name(c, x) && return Type{find_global(c, x).value}
+        head === :call && length(x.args) == 2 && has_meaning(c, x.args[1], typeof) && return Type
         return x isa Expr ? infer_called_type(c, x) : nothing
     end
     join_types(types) = nothing in types ? nothing : Union{types...}
     values = find_variable_values(c, name)
     return values === nothing ? nothing : join_types(map(infer_value, values))
+end
+
+"""
+Whether the variable `name` gets more than one value and one of them can be no type, as in `action = is_card ? Card : find_action(name)`. The message of
+Giulia about the call of a type names only one of the values, so the run must ask what the variable holds.
+"""
+function can_hold_other_value(c::Conversion, name::Symbol)
+    values = find_variable_values(c, name)
+    values === nothing && return false
+    return (length(values) > 1 || get_head(only(values)) in (:if, :elseif)) && infer_held_type(c, name) === nothing
 end
 
 """

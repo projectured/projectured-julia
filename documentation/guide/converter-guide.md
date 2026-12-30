@@ -571,7 +571,7 @@ converter takes only the declarations that the program names, and those that the
 |---|---|
 | a function `open_file(name) = ccall(…)` | The function with the type of its result, `open_file(name)::Ptr{Nothing}`. So a call with an argument of an open type still gives an exact type. |
 | a function that takes the address of letters | Two methods. The second one has `::String` for this argument, so a text whose type only the run knows selects it. |
-| a function that also takes the address of a value without known parts, such as a window or a file | A third method, with `::String` for the text and `::Ptr{Nothing}` for the address, so a call in which only the run knows both types selects it. |
+| a function that takes the address of a value without known parts, such as a window or a file | One more method, with `::Ptr{Nothing}` for the address and `::String` for a text, so a call in which only the run knows the types selects it. |
 | an enumeration that `@cenum` makes | Numbers. The type becomes the type of its numbers, and each value becomes a function such as `SDL_QUIT()`. So the text of a value has the number and not the name. |
 | a struct with an array of C, such as `text::NTuple{32, Cchar}` | A struct with a field for each value, `text_1` to `text_32`, because Giulia gives C no struct with a tuple. A constructor still takes the tuple, and `event.text` still gives it. |
 | a union of C, which has only bytes and a `getproperty` for its parts | A struct with numbers of 64 bits. Its `getproperty` computes each part that the program reads from their bits, at the places that Julia gives. |
@@ -1178,7 +1178,8 @@ return type(text)
 ```
 
 Each value of the variable must then be the name of a type, a call of a function of the program, an `if` with such values, or a variable of this kind. A variable that
-only ever has the name of one type needs no such call: the text is `Note(text)`, or it keeps the variable, whose type Giulia knows. A call with names, such as `type(; text = value)`, goes to the constructor function
+only ever has the name of one type needs no such call: the text is `Note(text)`, or it keeps the variable, whose type Giulia knows. A variable
+that can also hold a function, such as `action = is_card ? Card : find_action(name)`, gets a question in the run: the text calls `make_from_values` when `action isa Type`, and `action(text)` when not. A call with names, such as `type(; text = value)`, goes to the constructor function
 [with names](#call-a-type-that-only-the-run-knows-with-names).
 
 The type in the rules can be a union. For the editor it has the documents, the events and the gestures, because a wrapper

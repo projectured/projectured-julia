@@ -1474,6 +1474,8 @@ function write_value_call!(c::Conversion, callee, arguments)
     question = find_type_question(c, callee)
     is_type_call = gives_type(callee) || find_given_structs(c, callee) !== nothing || question !== nothing && make_type_call_form(question) in c.forms || callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
     if is_type_call && constructor !== nothing && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
+        is_mixed = callee isa Symbol && can_hold_other_value(c, callee) && !any(argument -> get_head(argument) === :..., arguments)
+        is_mixed && return write_call_of_type_or_function!(c, callee, arguments)
         add_given_structs!(c, callee)
         return write_value!(c, make_list_constructor_call(constructor, callee, arguments))
     end

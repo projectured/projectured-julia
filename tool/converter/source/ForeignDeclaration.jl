@@ -139,8 +139,8 @@ The method of a declaration of a function of C, with the type of its result: `op
 `open_file(name, mode)::Ptr{File} = ccall(…)`. Giulia then knows this type also for a call with arguments of an open type.
 
 A function that takes the address of letters gets a second method, `open_file(name::String, mode)`. C needs a value with an
-exact type. When only the run knows that a value is a text, the call selects this method. A function that also takes the address of a value
-without known parts, such as a file, gets a third method, `write_file(text::String, file::Ptr{Cvoid})`, for the same reason.
+exact type. When only the run knows that a value is a text, the call selects this method. A function that takes the address of a value
+without known parts, such as a file, gets a method for the same reason: `write_file(text::String, file::Ptr{Cvoid})` or `close_file(file::Ptr{Cvoid})`.
 """
 function make_function_forms(definition::Definition)
     call = definition.form.args[1]
@@ -151,7 +151,7 @@ function make_function_forms(definition::Definition)
     texts = Dict{Symbol, Any}(name => String for (name, type) in types if type in (Cstring, Ptr{Cchar}, Ptr{UInt8}))
     addresses = Dict{Symbol, Any}(name => Ptr{Cvoid} for (name, type) in types if is_closed_address(type))
     lists = [call.args[2:end]]
-    for exact in (texts, isempty(texts) || isempty(addresses) ? Dict{Symbol, Any}() : merge(texts, addresses))
+    for exact in (texts, isempty(addresses) ? Dict{Symbol, Any}() : merge(texts, addresses))
         isempty(exact) || push!(lists, [argument isa Symbol && haskey(exact, argument) ? Expr(:(::), argument, exact[argument]) : argument for argument in call.args[2:end]])
     end
     return map(unique(lists)) do arguments

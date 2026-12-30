@@ -139,7 +139,7 @@ function write_layouts()
         append!(records, Record[make_held_memo(layout, "f"), make_memo_or_card(layout, "g", true), make_memo_or_card(layout, "h", false)])
         append!(records, Record[make_row(layout, "i"), make_held_row(layout, "j")])
     end
-    append!(records, Record[make_open(Type[Note], "d"), make_held_open(Type[Note], "k"), make_known_memo("l"), read_or_make("", "m")])
+    append!(records, Record[make_known_memo("l"), read_or_make("", "m")])
     return join([[describe(record) for record in records]; read_text("upper", "e"); read_or_make("upper", "n"); name_type_of(Seal("o")); name_type_of(Old.Seal(1)); name_type_of(records[1])], ", ")
 end
 

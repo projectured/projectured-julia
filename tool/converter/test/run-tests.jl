@@ -2546,6 +2546,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The name of the type stands for a variable that has only one. A variable with an open type or with a function has no list of structs.
         @test get_text("make_known_memo") == "function make_known_memo(text::String)\n    return Note(text)\nend"
         @test occursin("return type(text)\n", get_text("make_held_open")) && occursin("return action(text)\n", get_text("read_or_make"))
+        # Giulia names the variable with the first value, a type. The other value is a function, so the run asks what the variable holds. A variable with only types needs no question.
+        write_with_type(name, variable) = convert_definition(program.names, only(converted.definition for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === name), Set([make_type_call_form(variable)])).text
+        mixed = write_with_type(:read_or_make, "action")
+        @test occursin("action isa Type", mixed) && occursin("make_from_list(action, Any[text])", mixed) && occursin("action(text)", mixed)
+        @test occursin("return make_from_list(type, Any[text])\n", write_with_type(:make_memo_or_card, "type")) && !occursin(" isa Type", write_with_type(:make_held_open, "type"))
         # Names for the values go to the constructor function with names.
         @test occursin("take_made_value(make_from_names(find_memo_type(layout, ARow), Any[], list_named_values((text = text, size = 3))))", get_text("make_row"))
         @test occursin("take_made_value(make_from_names(type, Any[], list_named_values((text = text,))))", get_text("make_held_row"))
@@ -2564,6 +2569,15 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test get_text("name_type_of") == "function name_type_of(value)\n    return string(get_name_in_julia(get_name_of(typeof(value))))\nend"
         answer = only(converted for converted in program.definitions if startswith(converted.text, "function get_name_in_julia("))
         @test is_accepted(answer) && all(owner -> occursin("(name === :Seal_$owner)", answer.text), ("LayoutProgram", "Old")) && count("return :Seal\n", answer.text) == 2
+        # The converter writes some of the texts only after it reads the answer of Giulia, so a complete run compares the results of both languages.
+        isempty(ARGS) || mktempdir() do folder
+            @test Base.invokelatest(write_day_reports, rules, abspath(ARGS[1]), folder) == String[]
+            record = open(read_day_record, joinpath(folder, "day-record.tsv"))
+            # Giulia does not have the type `Type{<:Record}` yet.
+            @test [test.name for test in record.tests if test.giulia != "passed"] == ["test_layouts_a_type_that_only_the_run_knows()"]
+            counts = count_day(record, "layouts")
+            @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (7, 6, 11, 9)
+        end
     end
 
     @testset "the replacements that need a person" begin
