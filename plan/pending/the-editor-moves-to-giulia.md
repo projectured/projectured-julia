@@ -3635,8 +3635,9 @@ It starts from `converter-function-variables`. The work on the packages for tabl
 
 - [x] **The variable of `a && b` gets an open type when Giulia asks for it.** `length(items) < 2 && push!(items, item)` gives a list or `false`. `push!` gives no value in Giulia, so `b` has lines of its own, and an `if`
   gives the value to a variable. Giulia refused this variable, because its two values have two types. The converter knew the message and the form, but the code that writes `&&` did not read the form.
-- [ ] The converter tests in Julia, and the part "forms" of the sample in Giulia.
-- [ ] The texts of the whole editor, before and after.
+- [x] The converter tests in Julia: 4,996 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 620 checks are equal in both languages.
+- [x] The texts of the whole editor, before and after: no definition of 38,700 differs.
+- [ ] The complete converter tests with Giulia, before a land.
 
 **Facts.** The first text of a method does not change, because the converter uses the form only after a message of Giulia. In the day record of the whole editor (2026-12-29, 23,634 rows), no method is refused for such a
 variable.
