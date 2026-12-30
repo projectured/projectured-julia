@@ -447,8 +447,11 @@ function write_type_value!(c::Conversion, value)
     end
     (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)
     plain isa DataType && plain.name.wrapper in (Val, MIME) && return write_selector_type!(c, only(plain.parameters), find_own_variables(value))
-    # `Union{Nothing, Box{T}} where T` has the same values as `Union{Nothing, Box}`.
-    plain isa Union && return write_type_value!(c, Union{(Base.rewrap_unionall(part, value) for part in Base.uniontypes(plain))...})
+    # `Union{Nothing, Box{T}} where T` has the same values as `Union{Nothing, Box}`, and `Union{Nothing, <:Item}` those of `Union{Nothing, Item}`.
+    if plain isa Union
+        own = find_own_variables(value)
+        return write_type_value!(c, Union{(part isa TypeVar && part in own ? part.ub : Base.rewrap_unionall(part, value) for part in Base.uniontypes(plain))...})
+    end
     is_closure_type(plain) && return "Function"
     thing = (plain.name.module, plain.name.name)
     if value isa DataType && value <: Function && (is_function_type(value) || find_meaning(c.names, thing...).kind !== :type)
@@ -458,6 +461,8 @@ function write_type_value!(c::Conversion, value)
         add_need!(c, named)
         return string("typeof(", get_name(c.names, named), ")")
     end
+    # An own type of the program can stand below an array type with another number of dimensions than a list has.
+    has_other_dimensions(plain) && return string("AbstractArray{", write_type_part!(c, plain.parameters[1], find_own_variables(value)), ",", plain.parameters[2], "}")
     is_plain = plain.name.wrapper === value
     list_name = find_list_name(plain)
     if list_name !== nothing || library_name !== nothing || is_own_thing(c.names, thing)
@@ -479,6 +484,9 @@ end
 "The name in Giulia of a type of lists with one dimension, or `nothing` for another type."
 find_list_name(plain::DataType) = plain.name.wrapper === Array && plain.parameters[2] === 1 ? "Vector" :
     plain.name.wrapper === AbstractArray && plain.parameters[2] === 1 ? "AbstractVector" : nothing
+
+"Whether a type is an abstract array with a fixed number of dimensions that is not 1, as `AbstractArray{T,0}` and `AbstractMatrix{T}`."
+has_other_dimensions(plain::DataType) = plain.name.wrapper === AbstractArray && plain.parameters[2] isa Int && plain.parameters[2] !== 1
 
 "Whether a type is the type of one function, such as `typeof(sum)`. Julia gives it a name with a `#`."
 is_function_type(type::DataType) = type <: Function && Base.issingletontype(type) && type.name.name === Symbol("#", nameof(type.instance))

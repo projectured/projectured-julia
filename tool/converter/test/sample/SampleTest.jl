@@ -254,6 +254,11 @@ function test_forms()
         @test SampleProgram.double_in_tasks([4, 5]) == [8, 10, -1] && SampleProgram.count_ended_tasks() == ("last", 2)
         faults = try SampleProgram.double_in_tasks([-4, 5, -6]) catch exception; exception end
         @test faults isa CompositeException && length(faults.exceptions) == 2 && faults.exceptions[1] isa TaskFailedException
+        @test [fault.task.exception.msg for fault in faults.exceptions] == ["the number -4 is below zero", "the number -6 is below zero"]
+        @test SampleProgram.list_block_ends() == ["one", "two", "the inner block", "a task of the outer block", "the outer block", "a task of the function"]
+        @test SampleProgram.find_join_name() == "no name" && SampleProgram.find_join_name("a") == "a" && SampleProgram.find_join_name("a"; other = :b) == "b"
+        @test map(SampleProgram.holds_one_value, Any[SampleProgram.SingleValue("a"), Ref(3), [3], Any[], 3, nothing]) == [true, true, false, false, false, false]
+        @test SampleProgram.count_directions(SampleProgram.SingleValue(3)) == 0 && SampleProgram.count_directions([3]) == 1
         @test SampleProgram.use_sections() == ("a/b/", "", "")
         @test SampleProgram.has_waiting_calls()
         @test SampleProgram.give_turn!(SampleProgram.Turn("a", 0), "b") == "ab"
@@ -874,6 +879,7 @@ function test_forms()
         @test named.width === 1.0 && named.name == "a"
     end
     @testset "a local name of a type, a hidden function, bytes and pairs" begin
+        @test map(SampleProgram.count_join_names, Any[:a, "a", "a" => "b", ["a", "b"], Symbol[]]) == [1, 1, 1, 2, 0]
         @test SampleProgram.is_tag_of_value(3) && SampleProgram.sum_side_steps(Box(4), [1, 2]) == 5 + 4
         @test SampleProgram.list_value_bytes("aé") == UInt8[0x61, 0xc3, 0xa9] && SampleProgram.list_value_bytes([1, 2]) == UInt8[0x01, 0x02]
         options = SampleProgram.list_tag_options("a", 2)

@@ -236,7 +236,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test all(is_accepted, methods)
         @test [compute_slot(converted) for converted in methods] == ["length(Texts)", "getindex(Texts,Int)", "==(Box,Box)",
             "setproperty!(Tally,Symbol,Any)", "propertynames(Tally)", "==(Wrapped,Wrapped)", "show(IO,Slot)", "print(IO,LampState)", "show(IO,LampState)", "getindex(Slot)",
-            "length(Crowd)", "getindex(Crowd,Any)", "setindex!(Crowd,Any,Any)", "push!(Crowd,Any)", "pop!(Crowd)", "iterate(Crowd,Vararg{Any})", "length(Team)", "iterate(Team,Any)", "getindex(Team,Int)", "hash(PartBag,UInt64)", "getindex(NoteList,Int)", "isless(ReleaseMonth,ReleaseMonth)", "setindex!(Tray,Any,Any)", "wait(CountedWork)", "fetch(CountedWork)", "copy(CutBox)"]
+            "length(Crowd)", "getindex(Crowd,Any)", "setindex!(Crowd,Any,Any)", "push!(Crowd,Any)", "pop!(Crowd)", "iterate(Crowd,Vararg{Any})", "length(Team)", "iterate(Team,Any)", "getindex(Team,Int)", "hash(PartBag,UInt64)", "getindex(NoteList,Int)", "isless(ReleaseMonth,ReleaseMonth)", "setindex!(Tray,Any,Any)", "wait(CountedWork)", "fetch(CountedWork)", "copy(CutBox)", "getindex(NumberTable,Int,Int)", "getindex(NumberTable,Int,Colon)",
+            "getindex(NumberTable,Colon,Int)", "setindex!(NumberTable,Vector{Int},Colon,Int)", "show(IO,PrintedNote)", "show_in_format(IO,Val{Symbol(\"text/plain\")},PrintedNote)",
+            "show_in_format(IO,Val{Symbol(\"text/html\")},PrintedNote)"]
         @test startswith(methods[3].text, "function Base.:(==)(a::Box, b::Box)\n")
     end
 
@@ -750,7 +752,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             conversion = Conversion(SAMPLE.names, SampleProgram)
             @test write_type_value!(conversion, type) == text && write_supertype!(conversion, type) == text && isempty(conversion.reasons)
         end
-        @test (conversion = Conversion(SAMPLE.names, SampleProgram); write_type_value!(conversion, AbstractMatrix{Int}); keys(conversion.reasons) == Set([Reason(:library_type, "AbstractArray")]))
+        @test (conversion = Conversion(SAMPLE.names, SampleProgram); write_type_value!(conversion, AbstractMatrix{Int}) == "AbstractArray{Int,2}" && isempty(conversion.reasons))
+        @test (conversion = Conversion(SAMPLE.names, SampleProgram); write_type_value!(conversion, Matrix{Int}); keys(conversion.reasons) == Set([Reason(:library_type, "Array")]))
         @test (conversion = Conversion(SAMPLE.names, SampleProgram); write_type_value!(conversion, Union{}); keys(conversion.reasons) == Set([Reason(:library_type, "Union{}")]))
         @test get_sample(:get_empty_type).text == "function get_empty_type()\n    return Never\nend" && any(index -> startswith(SAMPLE.definitions[index].text, "function make_seed(::Type{Never})"), find_indices(:make_seed))
         # An atomic field is a plain one, because the tasks share one thread. A change of a field has no plain form.
@@ -1148,10 +1151,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         end
         @test call(:depwarn, "an old name", :get_old_width) === nothing === Base.depwarn("an old name", :get_old_width)
         @test all(value -> call(:one, value) === one(value) && call(:one, typeof(value)) === one(typeof(value)), (3, 2.5, true, 0x02, Int32(7), 1.5f0))
-        for value in (3, "a", :b, (1, "a"), nothing, Int, 'c', 1 => 2, SampleProgram.Box(4))
+        for value in (3, "a", :b, (1, "a"), nothing, Int, 2.5, 1 => 2, SampleProgram.Box(4))
             @test sprint(io -> call(:show_in_format, io, Val(Symbol("text/plain")), value)) == sprint(show, MIME("text/plain"), value)
         end
-        @test all(value -> try call(:show_in_format, IOBuffer(), Val(Symbol("text/plain")), value) catch exception; exception isa ArgumentError end, ([1], Dict(1 => 2), Set([1]), sin))
+        @test all(value -> try call(:show_in_format, IOBuffer(), Val(Symbol("text/plain")), value) catch exception; exception isa ArgumentError end, ([1], Dict(1 => 2), Set([1]), sin, 'c', Task(() -> 1), Channel{Int}(1), ReentrantLock()))
         # A lone `:` selects each place of a list. The support files have a type `Colon` of their own.
         list, whole = [4, 5, 6], call(:Colon)
         @test repr(whole) == repr(:) && call(:own_getindex, list, whole) == list[:] == list && call(:own_getindex, list, whole) !== list
@@ -1488,6 +1491,15 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         text = get_sample(:double_in_tasks).text
         @test isempty(get_kinds(get_sample(:double_in_tasks))) && isempty(get_kinds(get_sample(:count_ended_tasks)))
         @test count("push!(tasks", text) == 2 && occursin(r"\n    wait_for_tasks\(tasks\w*\)\n    return doubles\nend$", text)
+        # A part of a union that is only a limit has the values of the limit.
+        @test startswith(get_sample(:count_join_names).text, "function count_join_names(names::Union{") && !occursin("Any", get_sample(:count_join_names).text) && isempty(get_kinds(get_sample(:count_join_names)))
+        @test occursin("name::Union{Nothing,AbstractString} = nothing; other::Union{", get_sample(:find_join_name).text) && isempty(get_kinds(get_sample(:find_join_name)))
+        # A type with dimensions keeps their number, because a type of the program can stand below it.
+        @test occursin("isa Union{AbstractArray{<:Any,0},Ref})", get_sample(:holds_one_value).text) && occursin("struct SingleValue{T} <: AbstractArray{T,0}\n", get_sample(:SingleValue).text)
+        # Each of two blocks keeps only the tasks of its own text, one of them in a closure.
+        text = get_sample(:list_block_ends).text
+        @test isempty(get_kinds(get_sample(:list_block_ends))) && count("push!(tasks", text) == 2 && count("wait_for_tasks(", text) == 2
+        @test !occursin("push!(", get_sample(:start_late).text[1:findfirst("yield_often", get_sample(:start_late).text)[1]])
         @test occursin("in get_pool_threads(pool)\n        if (thread != 1)\n", get_sample(:find_other_threads, program).text)
         @test Reason(:task, "threadid") in keys(get_sample(:find_other_threads).reasons)
         @test occursin("atomic_add!(line.state, step)", get_sample(:change_state!).text)
@@ -1725,6 +1737,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test rename("Vector{Union{1,2,Nothing}}", "@NamedTuple{a1::1,b::Int32}") == ["Vector{Union{Nothing,~7,~8}}", "@NamedTuple{a1::~8,b::Int32}"]
         # The new order of a union gives its type parameters new numbers, and the first use has the limit.
         @test rename("Union{1{#1},2{#2<:Vector{<:3}}}", "#1", "#2") == ["Union{~7{#1<:Vector{<:~6}},~8{#2}}", "#2", "#1"]
+        # A number that is a value in the braces is no number of a thing.
+        @test rename("Val{3}", "AbstractArray{3,0}", "Vector{AbstractArray{#1<:4,2}}", "typeof(5)", "Tuple") == ["Val{3}", "AbstractArray{~6,0}", "Vector{AbstractArray{#1<:~5,2}}", "typeof(~4)", "Tuple"]
         mktempdir() do folder
             write(joinpath(folder, "SampleProgram.gl"), "struct Label₇\n    size₈\n    text₉::String\nend\n\nfunction describe₁₀(a, label::Union{Nothing,Label})\n    return 1\nend\n")
             write(joinpath(folder, "numbers"), "5 aaaaaaaaaa SampleProgram.gl\n7 bbbbbbbbbb\n8 cccccccccc\n9 dddddddddd\n10 eeeeeeeeee\n10(Any, Union{Nothing,7}) ffffffffff\n")
@@ -2111,7 +2125,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 836 | 694 | 83.0 % |", report)
+        @test occursin("| methods that a person wrote | 846 | 704 | 83.2 % |", report)
         @test occursin("| another form of Julia | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
@@ -2237,13 +2251,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 836 && count_day(first_day, "").accepted == 694
+        @test count_day(first_day, "").methods == 846 && count_day(first_day, "").accepted == 704
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 836 | 836 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 846 | 846 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -2261,7 +2275,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 692 (82.8 %) | 694 (83.0 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 702 (83.0 %) | 704 (83.2 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -2276,8 +2290,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         only_whole = first(row.name for row in limited.definitions if row.part == "" && row.kind == "method" && !any(part -> part.name == row.name, parts))
         report(record, before) = sprint(io -> write_day_report(io, "the sample program", record, before, String[]; lists = ["two" => [in_part, only_whole]], whole_program_limit = "needs more memory than there is"))
         text = report(limited, asked)
-        @test occursin("| the whole program | methods | 836 | 836 | 0 |\n|  | methods that the converter has a text for | ", text)
-        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 694 (83.0 %) | - |\n| the part `boxes` | methods | ", text)
+        @test occursin("| the whole program | methods | 846 | 846 | 0 |\n|  | methods that the converter has a text for | ", text)
+        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 704 (83.2 %) | - |\n| the part `boxes` | methods | ", text)
         @test occursin("Giulia got the whole program in only one of the two runs, so nothing compares its definitions.", text)
         @test occursin("| Definitions of the part `boxes` | Count |", text) && occursin("| Definitions of the whole program, only by the converter | Count |", report(limited, limited))
         # A method of a list has what a part found about it. A method that no part has is not measured.
@@ -2399,7 +2413,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (86, 86, 637, 637)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (86, 86, 645, 645)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 15, 14)
                 report = read(joinpath(folder, "day-report.md"), String)

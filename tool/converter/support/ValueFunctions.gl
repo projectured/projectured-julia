@@ -390,10 +390,10 @@ function Base.show(io::IO, all::Colon)::Nothing
     return nothing
 end
 
-# The `show` of Julia with a format. A program gives it methods for its own types. Julia prints a list, a dictionary, a set and a function
-# for a person on more lines, and this function has no such print.
+# The `show` of Julia with a format. A program gives it methods for its own types. Julia has a print for a person for a list, a dictionary, a set,
+# a function, a character, a task, a channel and a lock, and this function has no such print.
 function show_in_format(io::IO, format::Val{Symbol("text/plain")}, value)::Nothing
-    if value isa Union{AbstractVector,AbstractDict,AbstractSet,Function}
+    if value isa Union{AbstractVector,AbstractDict,AbstractSet,Function,Char,Task} || nameof(typeof(value)) in (:Channel, :ReentrantLock, :ValueIterator)
         throw(ArgumentError(string("no print for a person exists for a value of the type ", typeof(value))))
     end
     show(io, value)

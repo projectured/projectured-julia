@@ -3654,8 +3654,16 @@ It starts from `converter-base-functions`. The packages for tables show which sm
 - **`:` is a value of the type `Colon`,** which the support files have. The plan of Giulia for matrices names the same type for its library. When the library has it, the converter takes that one.
 - **`ifelse` becomes an `if`, and no support function.** Each branch keeps the type of its value, so the code after it has no open type. The converter gives each value a variable first, because Julia computes both.
 - **`@sync` keeps its tasks in a list,** and a support function waits for them at the end. So the tasks run in the order that Julia has with one thread, and the faults come together in a `CompositeException`.
+  A task belongs to the nearest `@sync` around its text, as in Julia. So the outer one of two blocks does not wait for a task of the inner one two times, and a task that a called function starts belongs to no block.
+- **A type with a number of dimensions keeps its text,** as `AbstractArray{<:Any,0}`. The first idea was that `value isa AbstractArray{<:Any, 0}` is always `false` in Giulia, because Giulia has no array with zero
+  dimensions. This is wrong: a program can have its own type there, and the package `InvertedIndices`, which `DataFrames` uses, has `struct ZeroDArray{T} <: AbstractArray{T,0}`. Giulia 687ad5962 knows the type.
+  Giulia takes no own `size` for such a type, so the `Base.size` of `ZeroDArray` stays refused.
+- **A number in the braces of a slot can be a value.** The file `numbers` of Giulia writes the `0` of `AbstractArray{Int,0}` and the `3` of `Val{3}` as it writes the number of a thing. So the converter knows a value by its
+  place: the part of a `Val`, and the second part of an `AbstractArray`.
+- **A part of a union that is only a limit gets the type of the limit.** `Union{<:Item, Nothing}` has the same values as `Union{Item, Nothing}`. The nine joins of `DataFrames` have such an argument and no other reason.
+- **The sample with `@sync` needs the branch `converter-open-junctions`.** The line `place == 1 && @async …` gives a task or `false`, and Giulia takes this value only in an open variable. The whole editor can have this form too, so the repair has its own branch.
 - **A `MIME{part}` gets the text of a `Val{part}`.** Giulia has no other type with a value in its braces. Two methods of one function that differ only in `MIME` and `Val` would be equal then, and Giulia refuses the second one.
-- **`show_in_format` throws for a list, a dictionary, a set and a function** when the program has no method for it. Julia prints them on more lines, and a print of one line would be a wrong answer.
+- **`show_in_format` throws for a list, a dictionary, a set, a function, a character, a task, a channel and a lock** when the program has no method for it. Julia prints them on more lines, and a print of one line would be a wrong answer.
 
 ### The next fixed commit of Giulia, after 687ad5962
 

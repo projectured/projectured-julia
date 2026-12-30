@@ -780,6 +780,39 @@ function count_ended_tasks()
     return (fetch(last_task), length(ended))
 end
 
+"The names that a join gets: one name, a pair of names or a list of them."
+const JoinName = Union{Symbol, AbstractString, Pair{<:AbstractString, <:AbstractString}}
+count_join_names(names::Union{<:JoinName, AbstractVector}) = names isa AbstractVector ? length(names) : 1
+find_join_name(name::Union{Nothing, <:AbstractString} = nothing; other::Union{<:JoinName, Nothing} = name) = other === nothing ? "no name" : string(other)
+
+"One value with the type of an array without a dimension."
+struct SingleValue{T} <: AbstractArray{T, 0}
+    value::T
+end
+holds_one_value(value) = value isa Union{AbstractArray{<:Any, 0}, Ref}
+count_directions(::AbstractArray{<:Any, 0}) = 0
+count_directions(::AbstractVector) = 1
+
+"The ends of tasks and blocks in their order. A block waits only for the tasks of its text, also for those of a closure. The block around it and a function that it calls start others."
+function list_block_ends()
+    ends = String[]
+    late = nothing
+    @sync begin
+        @async (yield_often(20); push!(ends, "a task of the outer block"))
+        late = @sync begin
+            start = text -> @async (yield(); push!(ends, text))
+            foreach(start, ["one", "two"])
+            start_late(ends, "a task of the function")
+        end
+        push!(ends, "the inner block")
+    end
+    push!(ends, "the outer block")
+    wait(late)
+    return ends
+end
+yield_often(count::Int) = (for _ in 1:count; yield(); end)
+start_late(ends::Vector{String}, text::String) = @async (yield_often(60); push!(ends, text))
+
 "With one thread, this is the task that `@async` makes."
 start_on_thread(value::Int) = fetch(Threads.@spawn value + 1)::Int
 

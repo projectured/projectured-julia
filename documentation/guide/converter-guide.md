@@ -244,7 +244,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `T >: Missing` | `Missing <: T`. The left side gets a variable when the order of the two sides can have an effect. A type parameter with a limit from below, as in `where {T >: Missing}`, has no form. |
 | `ifelse(test, left, right)` | An `if` with the two values. Each one that is no plain name or literal gets its variable first, because Julia computes both. |
 | `MIME"text/plain"`, `MIME("text/plain")` | `Val{Symbol("text/plain")}`, `Val(Symbol("text/plain"))`. Giulia has no other type with a value in its braces. The print of such a value is not that of Julia. |
-| `show(io, format, value)`, `sprint(show, format, value)`, `repr(format, value)` | `show_in_format(io, format, value)` of the support files, which also has the methods that the program gives to such a `show`. Without an own method, `"text/plain"` gives the print of `show`. A list, a dictionary, a set or a function then throws, because Julia prints it for a person on more lines. |
+| `show(io, format, value)`, `sprint(show, format, value)`, `repr(format, value)` | `show_in_format(io, format, value)` of the support files, which also has the methods that the program gives to such a `show`. Without an own method, `"text/plain"` gives the print of `show`. A list, a dictionary, a set, a function, a character, a task, a channel or a lock then throws, because Julia has another print of it for a person. |
 | `copy(table; copycols = true)`, a function of the language with a keyword | The same text, when the program has a method of the function. Giulia says whether a method has the keyword. Else the converter refuses the call. |
 | `` `git log $path "two words"` ``, a literal command | The same text in backticks, when the library of Giulia has the type `Cmd`. A word with a letter that has a meaning in a command stands as `$("two words")`. Else the converter refuses the command. |
 | `count(startswith("a"), texts)`, and the same for `endswith`, `contains` and `occursin` | `count((value) -> startswith(value, "a"), texts)` |
@@ -286,6 +286,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `minimum(f(item) for item in items)` | `minimum(item -> f(item), items)`, when the library has this method. |
 | `f((g(item) for item in items)...)` and `(first, (g(item) for item in items)...)` | A loop that fills a list, and `f(list...)` or `(first, list...)`. |
 | `Vector{T}(items)` | `collect(T, items)` |
+| `Union{<:Item, Nothing}` | `Union{Item,Nothing}`, which has the same values. |
+| `AbstractArray{<:Any, 0}`, `AbstractMatrix{T}` | `AbstractArray{<:Any,0}`, `AbstractArray{T,2}`. Giulia has no array of these types, but a program can have a type below them. |
 | `[Note(name, size), Envelope(size)]`, a list of calls that make two structs | `collect_shared((Note(name, size), Envelope(size)))`, which gives the list the nearest type above both structs. The inference of Julia says which struct a function makes. |
 | `Pair{Symbol,Any}[:size => 1]`, and a rule with such a type | `Pair{Symbol,Any}(:size, 1)` for each pair, because Giulia does not convert a pair. |
 | `Ref{Any}()`, which has no value until the first write | `Ref{Any}(nothing)`. One difference: a read before the first write gives `nothing`, and Julia throws an `UndefRefError`. |
@@ -330,7 +332,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `0x8000000000010200`, a `UInt64` above the largest `Int` | `reinterpret(UInt64, …)` of the `Int` with the same bits |
 | `struct Table{K,V} <: AbstractDict{K,V}` | The same line. `table[key]` calls the own `haskey` and the own `get`, and throws a `KeyError` for another key. |
 | `Threads.@spawn value` | `@async value`, only when the rules say `has_one_thread`. Without it, the converter refuses the macro. |
-| `@sync for item in items … end`, whose code starts tasks with `@async` or `@spawn` | A list that gets each such task, the loop, and `wait_for_tasks(tasks)`, a support function. It waits for all tasks and then throws a `CompositeException` with the faults, as Julia does. |
+| `@sync for item in items … end`, whose code starts tasks with `@async` or `@spawn` | A list that gets each such task, the loop, and `wait_for_tasks(tasks)`, a support function. It waits for all tasks and then throws a `CompositeException` with the faults, in the order of the tasks, as Julia does. A task belongs to the nearest `@sync` around its text, also when a closure starts it. **A difference:** Julia keeps the tasks in a channel, and here a list has them. So the text is right only with one thread. |
 | `Threads.threadid()`, `Threads.nthreads()`, `Threads.threadpooltids(pool)` | `1`, `1` and `get_pool_threads(pool)`, which gives `[1]` for the group `:default` and no thread for `:interactive`. Only when the rules say `has_one_thread`. |
 | a call of a function that always throws | The same call, and an `error` behind it, because Giulia does not know that the path ends there. |
 | `find_marker(kind) = error("no marker")`, a function that only throws, when the program uses its value, as in `marker = find_marker(kind)` | `function find_marker(kind)::Any`. Another program can add a method that gives a value, so the code that uses the value stays. |

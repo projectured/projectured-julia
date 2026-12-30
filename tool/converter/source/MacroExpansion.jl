@@ -90,14 +90,19 @@ end
 "Whether `x` is the code that starts a task for `@async` and `@spawn`."
 starts_task(x) = get_head(x) === :call && length(x.args) == 2 && x.args[1] == GlobalRef(Base, :schedule) && get_head(x.args[2]) === :call && x.args[2].args[1] == GlobalRef(Core, :Task)
 
+"Whether `x` is the code of an `@sync`, which waits for its tasks itself."
+is_waiting_block(x) = get_head(x) === :let && get_head(x.args[2]) === :block &&
+    any(part -> get_head(part) === :call && part.args[1] == GlobalRef(Base, :sync_end), x.args[2].args)
+
 """
 The code of `@sync x`. In Julia, the tasks that `x` starts with `@async` and `@spawn` go into a channel, and `Base.sync_end` waits for
-them. Here a list has the tasks. The macros in `x` have their code already.
+them. Here a list has the tasks. The macros in `x` have their code already. A task belongs to the nearest `@sync` around its text, also when
+a closure starts it, and a task that a called function starts belongs to no block.
 """
 function make_waiting_block(x)
     tasks, value = gensym("tasks"), gensym("value")
     keep_tasks(part) = part isa Expr && part.head !== :quote ? Expr(part.head, map(add_task, part.args)...) : part
-    add_task(part) = starts_task(part) ? Expr(:call, GlobalRef(Base, :last), Expr(:call, GlobalRef(Base, :push!), tasks, keep_tasks(part))) : keep_tasks(part)
+    add_task(part) = is_waiting_block(part) ? part : starts_task(part) ? Expr(:call, GlobalRef(Base, :last), Expr(:call, GlobalRef(Base, :push!), tasks, keep_tasks(part))) : keep_tasks(part)
     wait_for_end = Expr(:call, GlobalRef(Base, :sync_end), tasks)
     body = get_head(x) in (:for, :while) ? (add_task(x), wait_for_end, nothing) : (Expr(:(=), value, add_task(x)), wait_for_end, value)
     return Expr(:let, Expr(:block, Expr(:(=), tasks, Expr(:ref, GlobalRef(Core, :Task)))), Expr(:block, body...))
