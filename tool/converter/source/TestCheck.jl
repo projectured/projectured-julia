@@ -22,7 +22,7 @@ function is_test_function(definition::Definition)
     definition.kind === :method || return false
     call = get_signature_call(definition.form.args[1])
     return get_head(call) === :call && length(call.args) == 1 && call.args[1] isa Symbol && startswith(string(call.args[1]), "test_") &&
-        (has_checks(definition.form.args[2]) || is_test_call(definition.form.args[2]))
+        (has_checks(definition.form.args[2]) || has_refused_check(definition.form.args[2]) || is_test_call(definition.form.args[2]))
 end
 
 "Whether the code of a function has only calls of other test functions with values, as `test_row() = test_part(\"row\")`, also inside of a test set."
@@ -48,15 +48,18 @@ end
 get_statements(x) = get_head(x) === :block ? Any[part for part in x.args if !(part isa LineNumberNode || part isa String)] : Any[x]
 
 """
-The definitions with a function of its own for each test set that can have one, and the
-tests: the place in the program in Julia that each one comes from.
+The definitions with a function of its own for each test set that can have one, the
+tests: the place in the program in Julia that each one comes from, and the checks that
+the converter leaves out. A test function with no other check gives no definition.
 """
 function split_tests(rules::ProgramRules, definitions::Vector{Definition})
-    result = Definition[]; tests = Dict{Thing, TestOrigin}()
+    result = Definition[]; tests = Dict{Thing, TestOrigin}(); left_out = LeftOutCheck[]
     for definition in definitions
-        is_test_function(definition) ? append!(result, split_test!(tests, rules, definition)) : push!(result, definition)
+        is_test = is_test_function(definition)
+        definition = leave_out_refused_checks!(left_out, definition)
+        is_test ? append!(result, split_test!(tests, rules, definition)) : push!(result, definition)
     end
-    return result, tests
+    return result, tests, left_out
 end
 
 function split_test!(tests::Dict{Thing, TestOrigin}, rules::ProgramRules, definition::Definition)
