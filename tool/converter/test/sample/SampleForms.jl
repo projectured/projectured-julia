@@ -1212,6 +1212,7 @@ end
 make_mark_table(marks) = MarkTable("marks", marks)
 
 join_mark_lists(lists) = vcat(lists...)
+add_mark_group!(marks::Vector{Any}, others) = push!(marks, :group, others...)
 
 "The rest of the values is a tuple."
 function sum_item_places(items...)

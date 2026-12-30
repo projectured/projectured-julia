@@ -23,7 +23,7 @@ function _make_row_menu_operation(explorer::Explorer, gesture)
                                tooltip = TooltipNote(; keys = collect_command_keys(Explorer, command), text))
                 for (label, command, text) in _collect_row_items(explorer, steps)]
     commands = _make_command_items(document)
-    isempty(commands) || append!(push!(items, WidgetSeparator()), commands)
+    isempty(commands) || push!(items, WidgetSeparator(), commands...)
     point = gesture isa MouseClick ? (gesture.x, gesture.y) : nothing
     row = _make_steps(FieldReferenceStep("tree"), FieldReferenceStep("root"), steps...)
     ReplaceViewStateOperation(OpenContextMenuOperation(

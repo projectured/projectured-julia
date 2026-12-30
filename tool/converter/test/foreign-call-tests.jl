@@ -44,8 +44,8 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         # C takes a text as it is where it needs the address of letters. An object with such an address goes through its own method.
         @test occursin("(Ptr{Int8}, UInt64), text, UInt64(most))", find_foreign(:count_signs).text)
         @test occursin("(Ptr{Int8},), convert_to_address(Ptr{Int8}, text))", find_foreign(:count_letters).text)
-        # The methods of the program for `unsafe_convert` belong to the function that these calls name.
-        find_addresses(program) = sort!([converted.text for converted in program.definitions if converted.thing == (Base, :unsafe_convert)])
+        # The methods of the program for `unsafe_convert` belong to the function that these calls name. Those of `ShortName` change no call.
+        find_addresses(program) = sort!([converted.text for converted in program.definitions if converted.thing == (Base, :unsafe_convert) && !occursin("ShortName", converted.text)])
         @test find_addresses(FOREIGN_CALLS) == find_addresses(FOREIGN_PART) == ["function convert_to_address(::Type{Ptr{$type}}, memory::$memory)\n    return memory.address\nend" for (type, memory) in (("Int8", "LetterMemory"), ("UInt32", "NumberMemory"))]
         # Julia itself calls these functions, or the language has them. So none of them becomes a function of the program, also when the program has methods of it.
         @test !any(name -> is_missing_function(FOREIGN_CALLS.names, Meaning(:function, (Base, name), getglobal(Base, name))), (:unsafe_convert, :cconvert, :convert, :show, :getproperty, :setproperty!, :iterate, :hash))

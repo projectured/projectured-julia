@@ -613,6 +613,7 @@ function test_forms()
         @test SampleProgram.count_shown_marks(SampleProgram.make_mark_table(marks)) == 1 && SampleProgram.count_shown_marks(table) == 2
         joined = SampleProgram.join_mark_lists(Any[marks, other_marks[1], marks])
         @test joined isa Vector{Pair{Symbol, Any}} && length(joined) == 6 && joined[4].second === 3
+        @test SampleProgram.add_mark_group!(Any[1], Any[2, "three"]) == Any[1, :group, 2, "three"] && SampleProgram.add_mark_group!(Any[], ()) == Any[:group]
         @test SampleProgram.sum_item_places(:a, 1, "b") == (6, [1, 2, 3]) && SampleProgram.sum_item_places() == (0, Int[])
         @test SampleProgram.get_mark_size("abc"; color = :red) == 3 && SampleProgram.get_mark_size("abc"; size = 1, color = :red) == 1
         @test SampleProgram.is_run_name(SampleProgram.RUN_NAME) && !SampleProgram.is_run_name(:run)
