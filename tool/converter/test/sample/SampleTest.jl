@@ -254,6 +254,14 @@ function test_forms()
         @test_throws ArgumentError SampleProgram.gather_numbers(2, ArgumentError("no more"))
         @test SampleProgram.run_work_line() == (3, [1, 2, 3], Int[], false, 3, -1, false, true)
         @test SampleProgram.start_later(Task(() -> 5))
+        @test SampleProgram.double_in_tasks([4, 5]) == [8, 10, -1] && SampleProgram.count_ended_tasks() == ("last", 2)
+        faults = try SampleProgram.double_in_tasks([-4, 5, -6]) catch exception; exception end
+        @test faults isa CompositeException && length(faults.exceptions) == 2 && faults.exceptions[1] isa TaskFailedException
+        @test [fault.task.exception.msg for fault in faults.exceptions] == ["the number -4 is below zero", "the number -6 is below zero"]
+        @test SampleProgram.list_block_ends() == ["one", "two", "the inner block", "a task of the outer block", "the outer block", "a task of the function"]
+        @test SampleProgram.find_join_name() == "no name" && SampleProgram.find_join_name("a") == "a" && SampleProgram.find_join_name("a"; other = :b) == "b"
+        @test map(SampleProgram.holds_one_value, Any[SampleProgram.SingleValue("a"), Ref(3), [3], Any[], 3, nothing]) == [true, true, false, false, false, false]
+        @test SampleProgram.count_directions(SampleProgram.SingleValue(3)) == 0 && SampleProgram.count_directions([3]) == 1
         @test SampleProgram.use_sections() == ("a/b/", "", "")
         @test SampleProgram.has_waiting_calls()
         @test SampleProgram.give_turn!(SampleProgram.Turn("a", 0), "b") == "ab"
@@ -393,6 +401,13 @@ function test_forms()
         @test SampleProgram.move_event(SampleProgram.Event(1), 2) == SampleProgram.Event(3) && SampleProgram.move_event(SampleProgram.Note("a", 1), 2) == SampleProgram.Note("a", 3) && SampleProgram.move_event(1, 2) == 1
         @test SampleProgram.drop_letters("abcd", 2) == "cd"
         shelf = SampleProgram.NoteShelf(SampleProgram.NoteList([SampleProgram.Note("a", 1)]))
+        note = SampleProgram.Note("c", 3)
+        @test_throws Base.CanonicalIndexError SampleProgram.replace_first_note!(shelf.notes, note)
+        @test_throws Base.CanonicalIndexError SampleProgram.replace_first_item!(shelf.notes, note)
+        @test startswith(SampleProgram.explain_write(shelf.notes, note), "CanonicalIndexError: setindex! not defined for ") && endswith(SampleProgram.explain_write(shelf.notes, note), "NoteList")
+        counted = SampleProgram.replace_first_item!(SampleProgram.CountedList([1, 2], Int[]), 5)
+        @test counted.items == [5, 2] && counted.places == [1]
+        @test shelf.notes[1] == SampleProgram.Note("a", 1) && SampleProgram.explain_write([1, 2], 3) == "written" && SampleProgram.replace_first_item!(Any[1, 2], "a") == Any["a", 2]
         @test SampleProgram.add_note(shelf, "b", 2) == Any[SampleProgram.Note("a", 1), SampleProgram.Note("b", 2)] && SampleProgram.add_note(SampleProgram.NoteShelf((text, size) -> string(text, size), (1, 2)), "b", 2) == Any[1, 2, "b2"]
         @test SampleProgram.make_two_notes("a")[2] == SampleProgram.Note("a", 2) && SampleProgram.make_twice((text, size) -> string(text, size), "a") == ("a1", "a2")
         @test SampleProgram.keep_long(("a", "bc")) == ("bc",) && SampleProgram.keep_long(["a", "bc"]) == ["bc"]
@@ -882,6 +897,7 @@ function test_forms()
         @test named.width === 1.0 && named.name == "a"
     end
     @testset "a local name of a type, a hidden function, bytes and pairs" begin
+        @test map(SampleProgram.count_join_names, Any[:a, "a", "a" => "b", ["a", "b"], Symbol[]]) == [1, 1, 1, 2, 0]
         @test SampleProgram.is_tag_of_value(3) && SampleProgram.sum_side_steps(Box(4), [1, 2]) == 5 + 4
         @test SampleProgram.list_value_bytes("aé") == UInt8[0x61, 0xc3, 0xa9] && SampleProgram.list_value_bytes([1, 2]) == UInt8[0x01, 0x02]
         options = SampleProgram.list_tag_options("a", 2)
@@ -965,6 +981,46 @@ function test_forms()
         nested = SampleProgram.make_code_of_code(3)
         @test nested.args[1] === :(=>) && nested.args[3] === 3 && nested.args[2].args[1].args[3] == Expr(:$, :right)
         @test SampleProgram.is_stronger(:*, :+) && !SampleProgram.is_stronger(:+, :*) && !SampleProgram.is_stronger(:left, :+)
+    end
+    @testset "methods of functions of Julia that Giulia does not have" begin
+        inner = SampleProgram.CutBox(SampleProgram.Box(9), [1, 2]); outer = SampleProgram.CutBox(inner, [0])
+        @test SampleProgram.count_directions(inner) == 1
+        @test SampleProgram.describe_cut(outer) == (SampleProgram.Box(9), [[1], [2, 3]])
+        @test last(SampleProgram.list_whole_boxes([outer, inner])) == SampleProgram.Box(9)
+        @test SampleProgram.name_missing_whole(inner) == string(SampleProgram.Box(9)) && SampleProgram.name_missing_whole(3) == "MethodError"
+    end
+    @testset "small forms that packages use" begin
+        cut = SampleProgram.CutBox(SampleProgram.Box(9), [1, 2])
+        @test SampleProgram.sum_first_two([3, 4, 5]) == 7 && SampleProgram.count_line_ending() == (Sys.iswindows() ? 2 : 1)
+        @test SampleProgram.get_old_width(cut.whole) == 9
+        @test SampleProgram.move_cut(cut).places == [2, 3] && copy(cut).places == [1, 2] && copy(cut).places !== cut.places
+    end
+    @testset "each place of a table" begin
+        table = SampleProgram.NumberTable([[1, 2], [3, 4], [5, 6]])
+        @test table[2, 3] == 6 && SampleProgram.get_first_row(table) == [1, 3, 5]
+        column = SampleProgram.get_last_column(table)
+        @test column == [5, 6] && column !== table.columns[3]
+        first_column = table.columns[1]
+        @test SampleProgram.replace_first_column!(table, [7, 8]) === table && first_column == [7, 8]
+        @test_throws DimensionMismatch SampleProgram.replace_first_column!(table, [7, 8, 9])
+        @test [SampleProgram.name_rows(), SampleProgram.name_rows(1), SampleProgram.name_rows([1, 2])] == ["each row", "the first row", "some rows"]
+        @test SampleProgram.sum_rows([4, 5, 6]) == 15 && SampleProgram.sum_rows([4, 5, 6], [1, 3]) == 10
+    end
+    @testset "a choice, a question about a type, and a number of a type" begin
+        steps = Int[]
+        @test SampleProgram.select_smaller(3, 2) === 2 && SampleProgram.select_smaller(2.5, 3) === 2.5
+        @test SampleProgram.select_with_steps(steps, true) === 2 && SampleProgram.select_with_steps(steps, false) == "6" && steps == [1, 2, 3, 1, 2, 3]
+        @test SampleProgram.takes_missing(Union{Int, Missing}[1]) && !SampleProgram.takes_missing([1])
+        @test SampleProgram.has_whole_numbers(Number) && !SampleProgram.has_whole_numbers(String)
+        @test SampleProgram.has_whole_numbers(Any[Int, Number], [1, 2]) && !SampleProgram.has_whole_numbers(Any[Int, Number], [2, 1])
+        @test SampleProgram.get_unit([5, 6, 7]) === 1 && SampleProgram.get_unit([0.5]) === 1.0 && SampleProgram.get_next_number(1.5) === 2.5
+    end
+    @testset "a print with a format" begin
+        note = SampleProgram.PrintedNote("tea")
+        @test repr(note) == "note(tea)" && SampleProgram.print_for_person(note) == "a note: tea"
+        @test SampleProgram.print_for_page(note) == "<p>a note: tea</p>"
+        @test SampleProgram.print_for_person("tea") == "\"tea\"" && SampleProgram.print_for_person((1, :two)) == "(1, :two)"
+        @test SampleProgram.list_endings() == [".html", ".txt"]
     end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT

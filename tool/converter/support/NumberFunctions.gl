@@ -15,6 +15,14 @@ function isinteger(number::Int)::Bool
     return true
 end
 
+function one(::Type{T})::T where {T<:Number}
+    return convert(T, 1)
+end
+
+function one(number::T)::T where {T<:Number}
+    return convert(T, 1)
+end
+
 function count_ones(bits::UInt64)::Int
     count = 0
     rest = bits

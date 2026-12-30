@@ -36,6 +36,47 @@ function atomic_cas!(atomic::Atomic{T}, expected::T, value::T)::T where {T}
     return before
 end
 
+# The faults of the tasks of an `@sync`.
+struct CompositeException <: Exception
+    exceptions::Vector{Any}
+end
+
+function Base.showerror(io::IO, faults::CompositeException)::Nothing
+    if isempty(faults.exceptions)
+        print(io, "CompositeException()\n")
+        return nothing
+    end
+    showerror(io, faults.exceptions[1])
+    rest = length(faults.exceptions) - 1
+    if rest == 1
+        print(io, "\n\n...and 1 more exception.\n")
+    elseif rest > 1
+        print(io, "\n\n...and ", rest, " more exceptions.\n")
+    end
+    return nothing
+end
+
+# The end of an `@sync`. It waits for each task of the list, also for one that such a task adds, and then it throws all faults together.
+function wait_for_tasks(tasks::Vector{Task})::Nothing
+    faults = Any[]
+    place = 1
+    while place <= length(tasks)
+        try
+            wait(tasks[place])
+        catch fault
+            if !(fault isa TaskFailedException)
+                rethrow()
+            end
+            push!(faults, fault)
+        end
+        place = place + 1
+    end
+    if !isempty(faults)
+        throw(CompositeException(faults))
+    end
+    return nothing
+end
+
 # `Threads.threadpooltids(pool)` of Julia with one thread, which belongs to the group `:default`.
 function get_pool_threads(pool::Symbol)::Vector{Int}
     if pool === :default

@@ -106,7 +106,7 @@ What the converter must know about one program.
 - `branch`: the branch of a store that gets the program.
 - `parts`: the parts of the program that a run can take, by their names.
 - `replacements`: the files with the replacements.
-- `has_one_thread`: whether `Threads.@spawn` becomes `@async`, and `Threads.threadid()` becomes 1. This gives the
+- `has_one_thread`: whether `Threads.@spawn` becomes `@async`, and `Threads.threadid()` and `Threads.nthreads()` become 1. This gives the
   same results only when the program does not need more than one thread.
 - `session_function`: the function `f(io, module, texts)` that runs and prints the texts of a session,
   or `nothing` when the program has none. [`SessionCode.jl`](SessionCode.jl) says what it becomes.

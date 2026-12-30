@@ -379,7 +379,8 @@ const GIULIA_TYPES = Dict{Any, String}(
 
 "The types of Julia that the library of Giulia has with another name, because a definition there has no module."
 const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref",
-    OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError", Threads.Atomic => "Atomic", Base.BufferStream => "BufferStream")
+    OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError", Base.CanonicalIndexError => "CanonicalIndexError",
+    Threads.Atomic => "Atomic", Base.BufferStream => "BufferStream")
 
 """
 The packages of Julia whose types and functions the library of Giulia has, with no module in front of a name. So `Dates.format` is the function
@@ -478,6 +479,12 @@ end
 
 "The functions of Julia whose place the language takes, so that no library can give them a method."
 const LANGUAGE_FUNCTIONS = Set{Any}([keys(GIULIA_OPERATORS)..., keys(GIULIA_FUNCTIONS)..., getindex, setindex!, convert])
+
+"""
+The functions that Julia itself calls for each argument of a call of C. The support function `convert_to_address` has the methods of the
+program for `unsafe_convert`, and nothing in Giulia calls a method for `cconvert`. So neither becomes a function of the program.
+"""
+const FOREIGN_ARGUMENT_FUNCTIONS = Set{Any}([Base.unsafe_convert, Base.cconvert])
 
 "The types of Julia that belong to a feature with a plan of its own."
 const TYPE_REASONS = Dict{Symbol, Symbol}(

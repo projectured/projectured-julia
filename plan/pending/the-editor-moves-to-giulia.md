@@ -3672,12 +3672,108 @@ It starts from `converter-function-variables`. A program that contains the edito
 - [x] The converter tests in Julia: 4,995 passed and 3 known broken, and 73 of 73 for the calls of C. In Giulia 687ad5962, 81 of 81 tests of the part "forms" with 621 checks and 79 of 79 checks of the sample with calls of C pass.
 - [x] The texts of the whole editor, before and after. Of 38,700 definitions, 6 differ: `_read_settings_values`, `load_appearance!`, `_print_pane_bars`, `_compute_app_load_order`, `build_package_release!` and
   `make_openrouter_relevance_model`. Each one gives its list to `make_sourced_dictionary`. Julia gives a `Dict{Any,Any}` for an empty `Vector{Any}` in four such rules of the editor. No call of C differs.
-- [ ] The complete converter tests with Giulia, before a land.
+- [x] The complete converter tests with Giulia 687ad5962, on `converter-macro-refusals`, which holds this branch: 5,131 passed, 0 failed, 3 known broken, and 81 calls of C.
 
 **Facts, with small texts in Giulia 868d38248.** A call of C takes a value only when Giulia knows its type before the run. `text::T where {T}` has an exact type when the caller knows the type. The check `::Ptr{Int8}` stops for a text and
 passes for an own type and for an open value. Without the check, a text and an own type pass, and an open value stops. An `if text isa String` with a call of C in both branches passes in all cases.
 
 **Not done (a proposal).** An open value where C needs the address of letters stops. The form with the `if` would close this gap, with two calls of C in the text for each such argument. No program needed it until now.
+
+### The branch `converter-base-functions`
+
+It starts from `converter-value-gaps`. The packages for tables (DataFrames and the packages below it) have 776 methods that the converter refuses. For 283 of them, a reason is a function of `Base` that the
+library of Giulia does not have and to which a package adds methods, such as `parent`, `axes` and `eachcol`. For 208 of them, it is the only reason. These counts come from a list of the session "Giulia
+projectured", with the converter 96915b523, on 2026-12-30.
+
+- [x] **Such a function becomes a function of the program,** without `Base.` and with its plain name. The converter guide describes the rule under "The library of Giulia".
+- [x] The report names each such function with the count of its methods.
+- [x] `Base.Cartesian.@nexprs`, `@ntuple` and `@static` become the code that Julia makes from them. `Base.depwarn` becomes a support function that writes no line, as in Julia without `--depwarn`.
+- [x] A call of a function of the language with keywords, such as `copy(table; copycols = true)`, keeps its text when the program has a method of the function. Giulia then says whether a method has the keyword.
+- [x] A method of the type `NamedTuple` gets its reason. Before, it ended the converter with an error of `fieldcount`.
+- [x] The methods for `Base.unsafe_convert` stay with the support function `convert_to_address`. The rule also took this function, so the calls of C did not reach the methods, such as the one for `SdlRenderer` of the
+  editor. The complete run with Giulia showed the fault with two red checks, and no test in Julia showed it. Now a test in Julia compares the text of these methods. It also asks for one function of each kind that Julia
+  calls itself (`unsafe_convert`, `cconvert`, `convert`, `show`, `getproperty`, `setproperty!`, `iterate`, `hash`): none is a function of the program. In the editor, the rule takes only `Base.display` and `Base.unsafe_write`.
+  Julia itself calls some functions of `Base`, such as `unsafe_write` from `write` and `print`. A method of the program for such a function has no effect inside the library of Giulia.
+- [x] After the merge with `main`: the tests in Julia have 5,026 passed and 0 failed, the calls of C have 75 of 75 checks, the part "forms" is equal in both languages (83 tests, 629 checks), and 38,237 of 38,700 definitions of the whole editor
+  have a text, 6 more than before the branch. The repair for `Base.unsafe_convert` takes one of them back, `wake_backend!`, because Giulia has no `unsafe_convert`. None is lost.
+- [x] The complete converter tests with Giulia 687ad5962, on `converter-macro-refusals`, which holds this branch: 5,131 passed, 0 failed, 3 known broken, and 81 calls of C.
+- [ ] A count with the packages for tables, in the program of "Giulia projectured".
+
+**Decisions** (proposals of the assistant):
+
+- **The library comes first.** The converter reads the names of the library in each run, so a new function there takes the methods with no change of the converter. When the library has only a
+  thing with the same name, the converter refuses the methods. So the program and the library never have the same function twice without a message.
+- **The rule fits decision 322 of Giulia** (a name belongs to a namespace, and each definition has versions). There, a definition with a plain word belongs to the namespace of the text, and a method for a function of
+  another namespace needs the long form. The converter writes the same two forms: `function parent(…)` for an own function, and `function Base.parent(…)` for a function of the library. One point
+  needs care when decision 322 is built: an own word wins over a word of a link. So a function of the program hides a new function of the library with the same word, and the store gives no message. The
+  converter must stay the one that compares the names, as it does now.
+- **Rejected: a table with a row for each function.** A program with other packages would need new rows, and the methods of the program say it already.
+- **Rejected: also when a method of Julia comes first.** The call would select a method of the program for a value of Julia, and give a wrong value without a message.
+
+**The packages for tables as a program of their own (2026-12-30).** DataFrames and the 17 packages below it have 4,314 methods. With the names of the library of Giulia 687ad5962, the converter accepts 2,805 of them
+without the rule for functions of Julia, and 3,164 with it. Giulia did not get these texts yet, so the numbers are upper limits. With the rule, 60 functions of Julia belong to the program. Only `defalg` keeps the old reason,
+because InlineStrings has a method of it behind two methods of Julia.
+
+The reasons that most of the other 1,150 methods have: `Ordering` (190 methods, 130 with only this reason), a type as a value (95 and 47), a type parameter (82 and 56), `AbstractArray` (78 and 42), `Colon` (69 and 44), a value as a
+parameter of a type (45 and 30), and `Face` of StyledStrings (38 and 35).
+
+**The packages that belong to Julia.** StyledStrings, Markdown, Printf and Future need no new rule: a program names them in its `packages`, and their folder must be a source of the program. Then 53 more methods of the
+packages for tables have a text, and 292 of the 419 methods of these four packages. Of the other 127, 30 need the type `AnnotatedString`, which is in the file `strings/annotated.jl` of `Base`.
+
+**The texts of the whole editor, against `main` 39492e09b (2026-12-30).** 38,235 of 38,700 definitions have a text, and 38,230 with `converter-value-gaps`. Beside the 4 differences of that branch, only methods of
+functions of Julia or of a package changed: `unsafe_write`, `display`, `serialize`, `deserialize`, `receive_notification` and `answer_request` are functions of the program now. So `save_document` and `load_document` have a text
+too. They can not work yet, because Giulia has no `serialize` for a document. `save_document` writes a file beside the old one first, so a stop there leaves the old file as it is.
+
+**Not done (a proposal): a file of `Base` as code of the program.** The rules would name the file, for example `strings/annotated.jl`, and its types and functions that Giulia does not have would belong to the program. In the
+packages for tables, only `AnnotatedString` would need this rule, and it stops 30 methods. That is too small for a new rule. For the types of an order, the better place is the library of Giulia, because its own sort needs them too.
+
+### The branch `converter-package-forms`
+
+It starts from `converter-base-functions`. The packages for tables show which small forms of Julia the converter refuses most. The branch has the forms that need no change of Giulia.
+
+- [x] A lone `:` as a place, an argument or a default value. It is the only reason of 98 methods, together with the index that has it.
+- [x] `T >: Missing`, `ifelse(test, left, right)` and `one(T)`.
+- [x] `show(io, format, value)` with a `MIME`. The editor has 7 such methods, and 5 of its tests use them.
+- [x] `@sync` with the tasks of its code, and `Threads.nthreads()` as 1 under `has_one_thread`. They are the only reasons of the struct `DataFrame`.
+- [x] A list of the converter lines that refuse a type parameter, and a form for the most frequent ones: a type with a number of dimensions, a part of a union that is only a limit, and a value in the braces of a
+  slot. The others stay refused, such as a type variable deeper in the braces and an open tuple with names.
+- [x] The tests in Julia: 5,083 passed and 0 failed. The part "forms" is equal in both languages (86 tests, 653 checks).
+- [x] The texts of the whole editor: 38,253 of 38,705 definitions have a text, and 38,237 before. Eleven are methods of the editor, such as six methods of `show` with a format, and five are new answers of `has_own_show`,
+  `has_index` and `has_length` for types that the converter knows now. None is lost.
+- [x] The complete converter tests with Giulia 687ad5962, on `converter-macro-refusals`, which holds this branch: 5,131 passed, 0 failed, 3 known broken, and 81 calls of C.
+
+**Decisions** (proposals of the assistant):
+
+- **`:` is a value of the type `Colon`,** which the support files have. The plan of Giulia for matrices names the same type for its library. When the library has it, the converter takes that one.
+- **`ifelse` becomes an `if`, and no support function.** Each branch keeps the type of its value, so the code after it has no open type. The converter gives each value a variable first, because Julia computes both.
+- **`@sync` keeps its tasks in a list,** and a support function waits for them at the end. So the tasks run in the order that Julia has with one thread, and the faults come together in a `CompositeException`.
+  A task belongs to the nearest `@sync` around its text, as in Julia. So the outer one of two blocks does not wait for a task of the inner one two times, and a task that a called function starts belongs to no block.
+- **A type with a number of dimensions keeps its text,** as `AbstractArray{<:Any,0}`. The first idea was that `value isa AbstractArray{<:Any, 0}` is always `false` in Giulia, because Giulia has no array with zero
+  dimensions. This is wrong: a program can have its own type there, and the package `InvertedIndices`, which `DataFrames` uses, has `struct ZeroDArray{T} <: AbstractArray{T,0}`. Giulia 687ad5962 knows the type.
+  Giulia takes no own `size` for such a type, so the `Base.size` of `ZeroDArray` stays refused.
+- **A number in the braces of a slot can be a value.** The file `numbers` of Giulia writes the `0` of `AbstractArray{Int,0}` and the `3` of `Val{3}` as it writes the number of a thing. So the converter knows a value by its
+  place: the part of a `Val`, and the second part of an `AbstractArray`.
+- **A part of a union that is only a limit gets the type of the limit.** `Union{<:Item, Nothing}` has the same values as `Union{Item, Nothing}`. The nine joins of `DataFrames` have such an argument and no other reason.
+- **The sample with `@sync` needs the branch `converter-open-junctions`.** The line `place == 1 && @async …` gives a task or `false`, and Giulia takes this value only in an open variable. The whole editor can have this form too, so the repair has its own branch.
+- **A `MIME{part}` gets the text of a `Val{part}`.** Giulia has no other type with a value in its braces. Two methods of one function that differ only in `MIME` and `Val` would be equal then, and Giulia refuses the second one.
+- **`show_in_format` throws for a list, a dictionary, a set, a function, a character, a task, a channel and a lock** when the program has no method for it. Julia prints them on more lines, and a print of one line would be a wrong answer.
+
+### The branch `converter-read-only-lists`
+
+It starts from `converter-package-forms`. The user approved the change on 2026-12-30 ("F: yes to all", point F4).
+
+- [x] **A write into a list that takes no write throws the error of Julia.** `list[1] = 3` with an `ImmutableList` calls the method of Julia for each `AbstractArray`, which throws a `CanonicalIndexError`. Giulia has no such method and
+  refused the program. The converter adds a method `Base.setindex!(list::X, value, place::Int)` that throws, one for each `AbstractVector` type of the program that no method of a package changes. The methods of Julia say which
+  types these are.
+- [x] The converter tests in Julia: 5,089 passed and 0 failed. The part "forms" is equal in both languages (86 tests, 658 checks).
+- [ ] The kernel set `test_immutable_a_list_copies_its_items_and_takes_no_write` passes in Giulia.
+- [x] The texts of the whole editor, before and after: 7 list types of the editor get the method, and no other definition of 38,705 differs.
+  After the merge with `main` 4fa77ec12 and the repair for `Base.unsafe_convert`, 38,259 of 38,708 definitions have a text. The part "forms" is equal in both languages again (86 tests, 658 checks).
+- [x] The complete converter tests with Giulia 687ad5962, on `converter-macro-refusals`, which holds this branch: 5,131 passed, 0 failed, 3 known broken, and 81 calls of C.
+
+**Decision** (a proposal of the assistant): the converter adds a method, and it does not change the assignment. So a list whose type only the run knows also throws this error.
+
+**Not done.** A write with another place, such as `list[1:2] = [3, 4]` or `list[0x1] = 3`, has no method in Giulia. No program needed it until now.
 
 ### The next fixed commit of Giulia, after 687ad5962
 

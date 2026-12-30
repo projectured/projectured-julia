@@ -70,6 +70,7 @@ call of C. `first_values` has the arguments that make the first value of each co
 those constants for each test that can reach one. `starts` has the functions that a run of the part starts with and that are no
 tests, such as the start function of a program. `type_value_names` has the arguments, the keywords and the fields that
 get a type of the program as their value somewhere.
+`own_functions` has the functions of Julia that are functions of the program in Giulia, because the program has methods of them and Giulia does not have them.
 `listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
 whether the lists and the tables keep them. A whole program keeps each of them.
 `left_out` has the names of the methods that `leave_out_tuple_methods!` took out of the program, for the method
@@ -95,11 +96,13 @@ struct ProgramNames
     type_value_names::Set{Symbol}
     listed_things::Dict{Thing, Bool}
     left_out::Dict{Definition, Vector{String}}
+    own_functions::Set{Thing}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict(), Set())
 
-is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
+"Whether `thing` belongs to the program: a module of the program has it, or it is one of its `own_functions`."
+is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1]) || thing in names.own_functions
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
 
 """
@@ -122,6 +125,33 @@ library of Giulia writes its own methods of such a function as `function Base.ea
 takes_own_methods(names::ProgramNames, value, name::Symbol) = value in OWN_METHOD_FUNCTIONS ||
     value isa Function && (Base.isidentifier(name) || Base.isoperator(name)) && isdefined(Base, name) && getglobal(Base, name) === value &&
     any(startswith(string(name, "(")), names.library.operations)
+
+"""
+Whether the program gets a function of Julia as a function of its own, such as `parent` with a method for a type of the program.
+Neither the language nor the library of Giulia has a thing with this name. As soon as the library has one, the methods go to the function of
+the library, or the converter refuses them when it does not know that both functions are the same. So the two never stand side by side.
+
+In Julia, a value of another type goes to a method of Julia. Here the function has no method for it, so its call stops. A function
+is no own one when a method of Julia comes before a method of the program for some values: the call would then select another method.
+"""
+function is_missing_function(names::ProgramNames, meaning::Meaning)
+    (; value, thing) = meaning
+    meaning.kind === :function && !is_own_module(names, thing[1]) && Base.isidentifier(thing[2]) && !isempty(names.library.names) || return false
+    is_known = is_reserved(names, make_plain_name(thing[2])) || value in LANGUAGE_FUNCTIONS || value in FOREIGN_ARGUMENT_FUNCTIONS || haskey(INNER_FUNCTIONS, value) ||
+        haskey(FUNCTION_REASONS, thing[2]) || takes_own_methods(names, value, thing[2])
+    return !is_known && !has_earlier_method(names, value)
+end
+
+"""
+Whether a method of Julia of the function `value` comes before a method of the program for some values. A method for the type `Union{}` does not
+count. Julia has one beside each question about a type, such as `ndims(::Type{Union{}}, rest...)`, and it only throws.
+"""
+function has_earlier_method(names::ProgramNames, value::Function)
+    all_methods = collect(Base.invokelatest(methods, value))
+    own_methods = filter(method -> is_own_module(names, method.module), all_methods)
+    others = filter(method -> !(method in own_methods) && !(Type{Union{}} in Base.unwrap_unionall(method.sig).parameters), all_methods)
+    return any(Base.morespecific(other.sig, own.sig) && typeintersect(other.sig, own.sig) !== Union{} for own in own_methods, other in others)
+end
 
 "The name of a type of Julia that the library of Giulia has too, with as many type parameters, or `nothing`."
 function find_library_type(names::ProgramNames, value)
@@ -190,9 +220,10 @@ function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definit
     names = ProgramNames(rules, library, tests)
     # Julia does not know the function of a test set, so its name has a meaning before the first question.
     foreach(((thing, origin),) -> thing[2] === origin.name || (names.meanings[thing] = Meaning(:function, thing, nothing)), tests)
+    defined = [find_defined_thing(names, definition) for definition in definitions]
+    union!(names.own_functions, filter(thing -> is_missing_function(names, find_meaning(names, thing...)), unique(filter(!isnothing, defined))))
     things = Thing[]; seen = Set{Thing}(); outer = Set{Thing}()
-    for definition in definitions
-        thing = find_defined_thing(names, definition)
+    for (definition, thing) in zip(definitions, defined)
         thing === nothing || startswith(definition.file, rules.root) || push!(outer, thing)
         thing === nothing || thing in seen || !is_own_thing(names, thing) || (push!(seen, thing); push!(things, thing))
     end
@@ -431,9 +462,12 @@ function write_type_value!(c::Conversion, value)
         return string("Type{", write_type_part!(c, inside, find_own_variables(value)), "}")
     end
     (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)
-    plain isa DataType && plain.name.wrapper === Val && return write_selector_type!(c, only(plain.parameters), find_own_variables(value))
-    # `Union{Nothing, Box{T}} where T` has the same values as `Union{Nothing, Box}`.
-    plain isa Union && return write_type_value!(c, Union{(Base.rewrap_unionall(part, value) for part in Base.uniontypes(plain))...})
+    plain isa DataType && plain.name.wrapper in (Val, MIME) && return write_selector_type!(c, only(plain.parameters), find_own_variables(value))
+    # `Union{Nothing, Box{T}} where T` has the same values as `Union{Nothing, Box}`, and `Union{Nothing, <:Item}` those of `Union{Nothing, Item}`.
+    if plain isa Union
+        own = find_own_variables(value)
+        return write_type_value!(c, Union{(part isa TypeVar && part in own ? part.ub : Base.rewrap_unionall(part, value) for part in Base.uniontypes(plain))...})
+    end
     is_closure_type(plain) && return "Function"
     thing = (plain.name.module, plain.name.name)
     if value isa DataType && value <: Function && (is_function_type(value) || find_meaning(c.names, thing...).kind !== :type)
@@ -443,6 +477,8 @@ function write_type_value!(c::Conversion, value)
         add_need!(c, named)
         return string("typeof(", get_name(c.names, named), ")")
     end
+    # An own type of the program can stand below an array type with another number of dimensions than a list has.
+    has_other_dimensions(plain) && return string("AbstractArray{", write_type_part!(c, plain.parameters[1], find_own_variables(value)), ",", plain.parameters[2], "}")
     is_plain = plain.name.wrapper === value
     list_name = find_list_name(plain)
     if list_name !== nothing || library_name !== nothing || is_own_thing(c.names, thing)
@@ -464,6 +500,9 @@ end
 "The name in Giulia of a type of lists with one dimension, or `nothing` for another type."
 find_list_name(plain::DataType) = plain.name.wrapper === Array && plain.parameters[2] === 1 ? "Vector" :
     plain.name.wrapper === AbstractArray && plain.parameters[2] === 1 ? "AbstractVector" : nothing
+
+"Whether a type is an abstract array with a fixed number of dimensions that is not 1, as `AbstractArray{T,0}` and `AbstractMatrix{T}`."
+has_other_dimensions(plain::DataType) = plain.name.wrapper === AbstractArray && plain.parameters[2] isa Int && plain.parameters[2] !== 1
 
 "Whether a type is the type of one function, such as `typeof(sum)`. Julia gives it a name with a `#`."
 is_function_type(type::DataType) = type <: Function && Base.issingletontype(type) && type.name.name === Symbol("#", nameof(type.instance))
@@ -531,7 +570,10 @@ function write_type_part!(c::Conversion, part, own::Vector{TypeVar})
     return write_type_value!(c, part)
 end
 
-"The type `Val{part}` of an argument, where `part` is a symbol, a number, a `Bool` or a type parameter of the method."
+"""
+The type `Val{part}` of an argument, where `part` is a symbol, a number, a `Bool` or a type parameter of the method. A `MIME{part}` gets
+this text too, because Giulia has no other type with a value in its braces.
+"""
 function write_selector_type!(c::Conversion, part, own::Vector{TypeVar})
     part in own && return "Val"
     part isa TypeVar && return string("Val{", write_type_variable!(c, part), "}")
