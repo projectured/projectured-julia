@@ -164,7 +164,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # A macro has the answers of the place where the program loads it, and each method is there again after the reader.
         @test occursin("return \"none\"", get_sample(:get_early_sign).text) && occursin("return \"star\"", get_sample(:get_late_sign).text) && SampleProgram.get_sign_text(Val(:star)) == "star"
         # The pairs decide the types of a dictionary, and a rule over written names gives a keyword for each name.
-        @test occursin("make_filled_dictionary(", get_sample(:list_open_sizes).text) && occursin("make_open_dictionary(", get_sample(:list_row_sizes).text)
+        @test occursin("make_filled_dictionary(", get_sample(:list_filled_sizes).text) && occursin("make_open_dictionary(", get_sample(:list_row_sizes).text)
         @test occursin("left = ", get_sample(:write_wide_sides).text) && occursin("right = ", get_sample(:write_wide_sides).text) && occursin("remove_named_values(sides, (middle = 0,))", get_sample(:drop_middle).text)
         # A list of the methods of a function has the value of Julia, when the code names the function.
         @test occursin("for name in Any[:square, :star]\n", get_sample(:list_sign_names).text) && occursin("list_method_names(asked)", get_sample(:count_method_names).text)
@@ -272,7 +272,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         marks = get_sample(:write_marks).text
         @test all(text -> occursin(text, marks), ("temporary_1 = (() -> (size + 1))\n    function repeat_mark(mark, times = 2; size = temporary_1(), ending = \"!\", start)\n", "add_two(size, count; by = 3), join_all(1, (texts...,); between = \" \"), join_all(2, ())", "write_all(1; left = \"-\", right = size)]\n"))
         # Two lists give a dictionary whose types only the run knows, and a rule over written names gives one keyword for each.
-        @test occursin("make_filled_dictionary(filled_keys, filled_values)", get_sample(:list_open_sizes).text) && occursin("write_sides(; left = temporary_1, right = temporary_2, middle = 4)", get_sample(:write_wide_sides).text)
+        @test occursin("filled_source = parts\n", get_sample(:list_open_sizes).text) && occursin("make_sourced_dictionary(filled_keys, filled_values, filled_source)", get_sample(:list_open_sizes).text) && occursin("write_sides(; left = temporary_1, right = temporary_2, middle = 4)", get_sample(:write_wide_sides).text)
         @test occursin("(parse_in_base(Int, text, 16), tryparse_in_base(UInt8, text, 16), count_characters(text, 2, 3), isidentifier(text))", get_sample(:read_shade).text) && occursin("return parse_in_open_base(type, digits, 16)\n", get_sample(:read_sized_shade).text)
         # A rule as an argument gives a list with the types of its values, and `first` ends its loop at the first value.
         @test occursin("return NamedSizes(narrow_list(temporary_1))", get_sample(:split_named_sizes).text)
@@ -1009,8 +1009,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test isempty(sizes.reasons) && occursin("    dictionary = Dict{String,Any}()\n    for text in texts\n        if (text != \"\")\n            key = string(\"size of \", text)\n            value = length(text)\n            dictionary[key] = value\n", sizes.text)
             @test isempty(letters.reasons) && occursin("    dictionary = Dict{String,Int}()\n", letters.text)
         end
-        # A function of the support files whose name `Base` has and does not export gets the calls of this function. So each one here does the same as that of Julia, and another one needs another name.
-        is_inner_name(name) = (symbol = Symbol(name); isdefined(Base, symbol) && !Base.isexported(Base, symbol) && getglobal(Base, symbol) isa Function)
+        # A function of the support files gets the calls of a function with its name that `Base` has and does not export, or that a package of `LIBRARY_PACKAGES` has.
+        # So each one here does the same as that of Julia, and another one needs another name.
+        is_inner_name(name) = (symbol = Symbol(name); !Base.isexported(Base, symbol) &&
+            any(owner -> isdefined(owner, symbol) && getglobal(owner, symbol) isa Function, (Base, ConverterModule.LIBRARY_PACKAGES...)))
         @test sort!(filter(is_inner_name, collect(keys(SMALL_LIBRARY.functions)))) == ["depwarn", "escape_raw_string", "isexpr", "isidentifier", "isoperator", "operator_precedence", "shell_split", "show_default"]
         # A function that `Base` has and does not export, such as `Base.process_signaled`, is the function of the library with this name, also as a value.
         # Without it, as in the small library, the reason has the name.
@@ -1312,6 +1314,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             built, expected = call(:make_open_dictionary, Any[first(pair) for pair in pairs], Any[last(pair) for pair in pairs]), Dict(key => value for (key, value) in pairs)
             @test isequal(built, expected) && typeof(built) == typeof(expected)
         end
+        @test call(:make_sourced_dictionary, Any[], Any[], Any[]) isa Dict{Any, Any} && fails(:make_sourced_dictionary, Any[], Any[], Int[]) && call(:make_sourced_dictionary, Any[:a], Any[1], Any[2]) isa Dict{Symbol, Int}
         @test call(:make_open_dictionary, Any[], Any[]) isa Dict{Any, Any} && fails(:make_filled_dictionary, Any[], Any[]) && call(:make_filled_dictionary, Any[:a], Any[1]) isa Dict{Symbol, Int}
         @test call(:remove_named_values, (a = 1, b = "b", c = 3), (b = 0, d = 1)) === (a = 1, c = 3) && call(:remove_named_values, (a = 1,), (a = 2,)) === (;)
         for values in (Any[1, 2], Any[1, 2.5], Any["a", "b"], Any[1, "a"], Any[1, nothing])
@@ -1673,6 +1676,25 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The program has the definitions of the Julia that runs the converter. A question about the program itself keeps its reason.
         @test occursin("\"new\"", only(find_methods(:get_age)).text) && isempty(find_methods(:get_early_age)) && isempty(find_methods(:get_name))
         @test count(converted -> :top_level_code in get_kinds(converted), program.definitions) == 1
+    end
+
+    @testset "days and moments of the package `Dates`" begin
+        library = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "date-library")), SUPPORT_FOLDER) : LIBRARY
+        if haskey(library.types, "Date")
+            program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "DateRules.jl")), library)
+            find_texts(name) = [converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === name]
+            @test program.failures == [] && all(isempty ∘ get_kinds, program.definitions) && !any(converted -> occursin("Dates.", converted.text), program.definitions)
+            @test only(find_texts(:get_coordinate)[1:1]) == "function get_coordinate(time::Union{Date,DateTime})\n    return Float64(value(DateTime(time)))\nend"
+            # The own functions `format` and `value` of the program are other ones than those of the package.
+            @test all(startswith("function format_DateProgram("), find_texts(:format)) && all(startswith("function value_DateProgram("), find_texts(:value))
+            @test occursin("string(entry.title, \" \", format(entry.time, \"d u HH:MM\"))", last(find_texts(:format)))
+            # A variable with the name of a function gets another name.
+            @test occursin("month_2 = month(day_2)\n    value_2 = value(Day(day(day_2)))", only(find_texts(:describe_day)))
+            @test occursin("minimum(((item) -> DateTime(item)), times)", only(find_texts(:find_ends)))
+        end
+        # Without the group in the library of Giulia, the names of the package stay reasons in the report.
+        program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "DateRules.jl")), GiuliaLibrary())
+        @test any(converted -> any(reason -> reason == Reason(:library_type, "Dates.DateTime"), keys(converted.reasons)), program.definitions)
     end
 
     @testset "variables with a written type, and names of the program in a replacement" begin
@@ -2112,7 +2134,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 820 | 677 | 82.6 % |", report)
+        @test occursin("| methods that a person wrote | 821 | 678 | 82.6 % |", report)
         @test occursin("| another form of Julia | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
@@ -2238,13 +2260,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 820 && count_day(first_day, "").accepted == 677
+        @test count_day(first_day, "").methods == 821 && count_day(first_day, "").accepted == 678
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 820 | 820 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 821 | 821 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -2262,7 +2284,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 675 (82.3 %) | 677 (82.6 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 676 (82.3 %) | 678 (82.6 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -2277,8 +2299,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         only_whole = first(row.name for row in limited.definitions if row.part == "" && row.kind == "method" && !any(part -> part.name == row.name, parts))
         report(record, before) = sprint(io -> write_day_report(io, "the sample program", record, before, String[]; lists = ["two" => [in_part, only_whole]], whole_program_limit = "needs more memory than there is"))
         text = report(limited, asked)
-        @test occursin("| the whole program | methods | 820 | 820 | 0 |\n|  | methods that the converter has a text for | ", text)
-        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 677 (82.6 %) | - |\n| the part `boxes` | methods | ", text)
+        @test occursin("| the whole program | methods | 821 | 821 | 0 |\n|  | methods that the converter has a text for | ", text)
+        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 678 (82.6 %) | - |\n| the part `boxes` | methods | ", text)
         @test occursin("Giulia got the whole program in only one of the two runs, so nothing compares its definitions.", text)
         @test occursin("| Definitions of the part `boxes` | Count |", text) && occursin("| Definitions of the whole program, only by the converter | Count |", report(limited, limited))
         # A method of a list has what a part found about it. A method that no part has is not measured.
@@ -2400,7 +2422,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (83, 83, 627, 627)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (83, 83, 629, 629)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 15, 14)
                 report = read(joinpath(folder, "day-report.md"), String)
@@ -2422,6 +2444,14 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "JumpRules.jl"))
                 run = Base.invokelatest(run_part, rules, "jumps", abspath(ARGS[1]), folder)
+                @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+            end
+        end
+
+        haskey(LIBRARY.types, "Date") && @testset "the days and moments in Giulia" begin
+            mktempdir() do folder
+                rules = include(joinpath(@__DIR__, "sample", "DateRules.jl"))
+                run = Base.invokelatest(run_part, rules, "dates", abspath(ARGS[1]), folder)
                 @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
             end
         end

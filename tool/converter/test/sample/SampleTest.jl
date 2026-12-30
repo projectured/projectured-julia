@@ -333,6 +333,8 @@ function test_forms()
         open_sizes = SampleProgram.list_open_sizes(Any[(:a, 1), (:b, nothing)])
         @test open_sizes isa Dict{Symbol, Any} && open_sizes[:a] === 1 && open_sizes[:b] == "none"
         @test SampleProgram.list_open_sizes(Any[(:a, 1), (:b, 2)]) isa Dict{Symbol, Int}
+        @test SampleProgram.list_open_sizes(Any[]) isa Dict{Any, Any} && isempty(SampleProgram.list_open_sizes(Any[]))
+        @test SampleProgram.list_filled_sizes(Any[(:a, nothing), (:b, 2)], 3) == Dict(:a => 3, :b => 2)
         @test SampleProgram.list_row_sizes(Any[]) isa Dict{Any, Any} && isempty(SampleProgram.list_row_sizes(Any[]))
         @test SampleProgram.list_row_sizes(Any[(:a, 1), (:b, 2)]) isa Dict{Symbol, Int} && SampleProgram.list_row_sizes(Any[(:a, 1), (:b, "b")]) isa Dict{Symbol, Any}
         @test SampleProgram.count_open_parts(Any[(1, "a"), (2, "b"), (3, :c)]) == 3 && SampleProgram.find_other_letter(["aa", "ab"]) == 'b'
