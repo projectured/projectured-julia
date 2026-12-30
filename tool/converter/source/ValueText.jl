@@ -243,8 +243,18 @@ end
 "The values of Julia that are constants of the library of Giulia: the environment and the standard streams."
 const LIBRARY_VALUES = Set{Thing}((Base, name) for name in (:ENV, :stdin, :stdout, :stderr, :devnull))
 
+"The variables of Julia about its process and its computer, with the function that gives a program of Giulia the value in its run."
+const PROCESS_VARIABLES = Dict{Thing, String}((Sys, :CPU_THREADS) => "count_system_processors", (Sys, :BINDIR) => "find_program_directory")
+
+"""
+The text of a value of the library of Julia. A constant with a plain value, such as `Sys.WORD_SIZE`, is written as it is. A variable has the value of the computer that
+converts, such as the folder of its Julia, so a program that runs on another computer needs a function in its place.
+"""
 function write_library_value!(c::Conversion, meaning::Meaning)
-    meaning.value isa Union{Bool, Int64, Float64, Float32, String, Nothing} && return write_literal!(c, meaning.value)
+    question = get(PROCESS_VARIABLES, meaning.thing, "")
+    has_support(c, question) && return string(question, "()")
+    is_constant = meaning.kind !== :global
+    is_constant && meaning.value isa Union{Bool, Int64, Float64, Float32, String, Nothing} && return write_literal!(c, meaning.value)
     # Julia changes `pi` into a `Float64` in each operation with a `Float64` or an `Int`.
     meaning.value isa AbstractIrrational && return write_literal!(c, Float64(meaning.value))
     meaning.value === C_NULL && return "C_NULL"
@@ -1034,6 +1044,8 @@ function write_call!(c::Conversion, x::Expr)::String
     open_named === nothing || return open_named
     counted = :counted_call in c.forms ? make_counted_call(c, callee, arguments) : nothing
     counted === nothing || return write_value!(c, counted)
+    lacking = make_lacking_call(c, callee, arguments)
+    lacking === nothing || return write_value!(c, lacking)
     if get_head(callee) === :curly
         open_value = make_open_type_call(c, callee, arguments)
         open_value === nothing || return write_value!(c, open_value)
@@ -1168,8 +1180,8 @@ function write_dictionary(c::Conversion, type, callee, arguments)
     pair = get_inner_generator(arguments[1]).args[1]
     is_pair(pair) || return nothing
     if !(type isa DataType)
-        element = find_element_type(c.names, get_inner_generator(arguments[1]))
-        element isa DataType && element <: Pair && isconcretetype(element) && !has_closure_type(element) || return type === Dict ? write_open_dictionary(c, element, arguments[1]) : nothing
+        rule = find_rule_type(c.names, get_inner_generator(arguments[1])); element = rule.element
+        element isa DataType && element <: Pair && isconcretetype(element) && !has_closure_type(element) || return type === Dict ? write_open_dictionary(c, rule, arguments[1]) : nothing
         callee = Expr(:curly, callee, element.parameters...)
     end
     dictionary, key, value = gensym("dictionary"), gensym("key"), gensym("value")
@@ -1181,22 +1193,22 @@ function write_dictionary(c::Conversion, type, callee, arguments)
 end
 
 """
-The code for `Dict(key => value for item in items)` when only the run knows the types of the pairs. `element` is the type that
-the inference of Julia finds for a pair, or `nothing`. A dictionary with pairs takes its types from them, as in Julia. An empty one
-has the types of the inference, and it is an error when they are not known.
+The code for `Dict(key => value for item in items)` when only the run knows the types of the pairs. `rule` is what the inference of
+Julia finds for them. A dictionary with pairs takes its types from them, as in Julia. An empty one is a `Dict{Any,Any}` when the
+inference finds no type of a pair in any run. When a run can find one, an empty dictionary is an error.
 """
-function write_open_dictionary(c::Conversion, element, generator)
+function write_open_dictionary(c::Conversion, rule::RuleType, generator)
     has_support(c, "make_open_dictionary") || return nothing
-    is_known = element isa DataType && element <: Pair && !has_closure_type(element)
+    is_open = rule.is_settled && get_head(generator) === :generator && !(rule.element isa DataType) && rule.element !== Union{}
     keys, values = gensym("filled_keys"), gensym("filled_values")   # `keys` and `values` are functions of the language
-    make_list(place) = Expr(:ref, is_known ? widen_limits(element.parameters[place]) : GlobalRef(Core, :Any))
     # A pair computes its key first.
     loop = write_generator_loop(generator) do pair
         Expr(:block, Expr(:call, GlobalRef(Base, :push!), keys, pair.args[2]), Expr(:call, GlobalRef(Base, :push!), values, pair.args[3]))
     end
     loop === nothing && return nothing
-    return Expr(:let, Expr(:block, Expr(:(=), keys, make_list(1)), Expr(:(=), values, make_list(2))),
-        Expr(:block, loop, Expr(:support, is_known ? "make_open_dictionary" : "make_filled_dictionary", keys, values)))
+    list = Expr(:ref, GlobalRef(Core, :Any))
+    return Expr(:let, Expr(:block, Expr(:(=), keys, list), Expr(:(=), values, list)),
+        Expr(:block, loop, Expr(:support, is_open ? "make_open_dictionary" : "make_filled_dictionary", keys, values)))
 end
 
 """

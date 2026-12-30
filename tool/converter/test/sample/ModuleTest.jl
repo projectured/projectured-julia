@@ -11,6 +11,7 @@ function test_modules()
         @test ModuleProgram.find_owner(:hide_box) == (shapes => false) && ModuleProgram.find_owner(:Box) == (shapes => true) && ModuleProgram.find_owner(:mix_colors) === nothing
     end
     @testset "the values of a module" begin
+        @test :LEVEL in names(shapes; all = true) && ModuleProgram.find_value(shapes, :get_level)() == 2
         @test ModuleProgram.is_module(shapes) && !ModuleProgram.is_module(:Shapes) && string(shapes) != ""
         @test ModuleProgram.find_value(shapes, :SIDE_COUNT) == 4 && ModuleProgram.find_value(shapes, :none) === nothing
         @test ModuleProgram.get_shape_value(:SIDE_COUNT) == 4

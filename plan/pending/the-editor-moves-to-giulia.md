@@ -3481,7 +3481,7 @@ The commits of `converter-constants` after 38e186df7 land after `main` is in the
 - [x] A count of the kernel sets with Giulia 30e2e582a, on the merge 81ac6698b with `main` 416617f7d: 676 of 806 pass, against 654. 22 sets are closed, and none is lost.
 - [x] After the merge of `converter-package-rules`, on d0a54304b: the converter tests (4,952 pass, 3 known broken) and the calls of C (68) without Giulia, and the samples `forms` (81 tests),
   `jumps` (4) and `modules` (1) with Giulia 687ad5962.
-- [ ] The user approves the land and the push.
+- [x] The user approved the land and the push on 2026-12-30: "Yes to all 7". Point 1 of the list was this land, with 676 of 806 kernel sets. `main` is at 5d3ced65e.
 
 28 kernel sets waited for a form of this branch, and 21 of them pass now. `test_projection_reference_step_a_short_line_shows_the_printed_part_between_marks` passes too. The other 7:
 
@@ -3496,6 +3496,75 @@ in the rules of the kernel tests, 4 sets of `DeclaredApiTest.jl` stopped. So the
 
 **One test of the kernel needs another wait in Giulia.** All tasks of Giulia share one thread, and `wait_for_input` of the test backend `BarrierProbeBackend` returns at once. So the loop of the
 editor never gives time to the task that called it. With `yield()` in this method, the set passes. The rules of the kernel tests get a replacement for it, in the next branch.
+
+### The test sets that do not count, 2026-12-29
+
+The three parts have 2,883 test sets together: 806 of the kernel, 1,485 of the platform and 592 of the formats. **The user decided on 2026-12-29: a set that tests Julia itself stays a test for Julia, and it
+does not count for ProjecturEd in Giulia** ("I agree with option A"). These are 38 sets, so the goal is 2,845 sets.
+
+| What the set tests | Sets |
+|---|---|
+| The source text of the editor, or a tool of the tests | 16 |
+| A text with `module`, `using` or `import`, which the parser of Giulia does not take | 7 |
+| The environment of Julia: packages, preferences, the stack, the binary form of values | 6 |
+| A method that a test adds to a finished function | 9 |
+
+- A set enters this list only after somebody read its text, and a new set needs a word of the user. A set that is only difficult stays in the goal.
+- The count shows these sets in a row of their own, and not as passed.
+- The names are in the file `UncountedTestSets.jl`. It goes to the rules of the tests, which are not on `main` yet.
+- The user still decides about 56 other sets: 35 about the memory of Julia and 21 about the list of the methods of a function.
+
+### The window test, 2026-12-30
+
+`test_window_workload` gives 75 steps to the window of the application. Each step finds its target in Giulia. The set does not pass yet, for two reasons:
+
+- The step with the assistant runs Julia code, and `run_julia_code!` has no text until Giulia has `run_code`. The set wants no fault in the window.
+- A test in Giulia has 40 s, and the steps need more. The coordinator said on 2026-12-30 that this limit stays.
+
+All 75 steps, measured outside of a test, with 2 cores and a load of 12 to 19, so the computer was not free. Giulia is abf590486. The numbers of Julia are for warm code, and the first run of
+Julia needs 161 s.
+
+| Tooltip delay | Packages | Giulia | Julia |
+|---|---|---|---|
+| 0.5 s | the platform | 55 to 63 s | 39 and 40 s |
+| 0.5 s | the platform and the charts | not measured | 28 and 30 s |
+| 0.1 s | the platform | 27 and 29 s | 15 and 15 s |
+
+- **The tooltip delay** takes nearly all of the time of 72 steps: 28 s in Giulia and 26 s in Julia. A move of the pointer starts it, and a click starts no wait.
+- **The page of the frame times** takes the rest: 27 to 33 s in Giulia and 13 to 14 s in Julia, for the 3 steps after its click. Only the chart package has a projection for this page. The
+  platform alone writes each number of up to 1,000 frames as text.
+- **Proposal of the assistant, with no word of the user yet:** only the test sets the tooltip delay and the time of a double click to 0.1 s, with a new keyword of `run_window_workload`. The workload
+  that compiles code ahead keeps 0.5 s, because a check with 0.2 s lost 2 lines of compiled code on 2026-12-14. The coordinator asks the user when `run_code` is on `main` of Giulia.
+
+### The branch `converter-kernel-sets`
+
+It starts from `main` 5d3ced65e. It has the repairs that need no newer Giulia. It leaves out the sets about Julia itself and those about the memory and the methods of Julia, because the user decides
+about them.
+
+- [ ] **A variable of the Julia process gets a function.** The converter wrote `Sys.CPU_THREADS` as `32` and `Sys.BINDIR` as the folder of the Julia of this computer. So an executable on another
+  computer started 32 tasks, and it did not find its help files. Now the run asks: `find_program_directory()` reads `/proc/self/exe`, and `count_system_processors()` asks C with `sysconf`. Both are
+  support functions. Many tests of the task groups reach the count, so the converter does not wait for the `count_processors()` of a newer Giulia. Each other variable of Julia gets a reason in the
+  report, and a constant such as `Sys.WORD_SIZE` stays a value. In the whole editor this takes the text of one definition, `_set_x11_locale_directory!`, and the programs with a window have a
+  replacement for it. The builder reads such variables too, and it is no part of the program.
+- [ ] **A scoped value in the table of a module gives a `LostValue`,** and the other names keep their rows. The row for `ToolModule` in the rules of the kernel tests needs this.
+- [ ] **A call that lacks a keyword throws an `UndefKeywordError` in the run.** Giulia refuses the call before the run, and its message names the keyword. This was a form only for `@test_throws`.
+- [ ] **An empty dictionary from a rule gets the type that Julia gives.** `RuleType` in `TypeText.jl` keeps for each rule whether the types in the code are exact. When they are exact and Julia finds no
+  type for the pairs, no run finds one, and the empty dictionary is a `Dict{Any,Any}`. When a run of Julia can find a nearer type, an empty dictionary stays an error, because `Dict{Any,Any}` can be
+  a wrong result there. A dictionary with pairs takes its types from them in both cases.
+- [ ] **A constant from a rule with two loops has its type.** The converter asked Julia for the type of the inner loop alone, and that loop uses a variable of the outer one.
+- [ ] **The search for the types of the rules finds a closure with two types.** A local function that captures a value which can be `nothing` has a `Union` of two closure types in the inference of Julia. The
+  search took only one plain type, so it did not find the rules in such a function. One rule that it misses takes the types of all rules of the method, because the converter compares both lists by
+  their order. In `test_chart_projection`, two of 107 rules took the types of all. Four sets of this test stop at an empty list and one at an empty dictionary. The next
+  count shows whether they pass now.
+- [ ] **The converter reads the rules of a method in the order in which Julia computes them.** It compared its list with that of Julia by the place, and it read the code in the order of the syntax tree.
+  Julia computes the keywords behind a `;` after the other arguments, the closure of a `do` before the arguments of the call, and the value of `table[key] = value` before the key. The body of a
+  function stands before its default values, and the code of a `finally` stands two times in the lowered code. So a list could get the type of another list. The file `rule-forms.jl` has 37 kinds of
+  code for the test. In the whole editor, 792 methods have 1,117 such rules. With the converter of `main`, 4 methods had another count of rules than Julia, and one rule had a type that its code
+  contradicts. Now one method has another count: a `show` with `MIME"text/plain"`, which has no text anyway.
+- [ ] After the raise of the fixed Giulia, `count_processors()` of its library takes the place of `count_system_processors()`.
+
+The rules of the kernel tests and of the platform tests are not on `main`. They stand in the trial branch and in the branches of the whole executable, so the replacement for `BarrierProbeBackend`
+and the rows for the test modules go there.
 
 ### The next fixed commit of Giulia, after 687ad5962
 

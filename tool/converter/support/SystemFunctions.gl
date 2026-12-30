@@ -14,6 +14,16 @@ function homedir()::String
     return home
 end
 
+# The folder of the program that runs, as `Sys.BINDIR` of Julia. A text of the converter calls it.
+function find_program_directory()::String
+    return dirname(readlink("/proc/self/exe"))
+end
+
+# How many processors the computer of this run has, as `Sys.CPU_THREADS` of Julia. A text of the converter calls it. 84 is the number of this question in C.
+function count_system_processors()::Int
+    return max(1, ccall((:sysconf, LIBRARY_OF_SUPPORT), Int, (Int32,), Int32(84)))
+end
+
 # The value of a variable of the environment, or `nothing`.
 function read_environment_text(name::String)::Union{Nothing,String}
     value = ccall((:getenv, LIBRARY_OF_SUPPORT), Ptr{UInt8}, (Ptr{UInt8},), name)
