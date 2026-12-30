@@ -18,6 +18,13 @@ struct Triangle <: SampleProgram.Shape
 end
 SampleProgram.get_area(triangle::Triangle) = div(triangle.base * triangle.height, 2)
 
+"A type without a value in the part `boxes`. The part has the function for it as a value, so it needs a method of the function."
+struct Ring
+    radius::Int
+end
+get_radius(ring::Ring) = ring.radius
+find_size_function(name::Symbol) = name === :ring ? get_radius : get_area
+
 "A sign that only the tests have. The program without its tests has one method less."
 SampleProgram.get_sign_text(::Val{:square}) = "square"
 
@@ -26,6 +33,7 @@ function test_boxes()
         box = Box(3)
         @test get_area(box) == 9
         @test measure_box(box) == 9
+        @test find_size_function(:box)(box) == 9
 
         @testset "a set with the variable of the function" begin
             @test box.width == 3
@@ -391,6 +399,7 @@ function test_forms()
         @test SampleProgram.choose_items([5, 6, 7], [3, 1])::Vector{Int} == [7, 5] && SampleProgram.list_same_type(Any[], 1, "a") isa Vector{Any}
         named = SampleProgram.list_named_shapes("a", SampleProgram.Box(1))
         @test named isa Vector{Tuple{String, SampleProgram.Shape}} && named[1] === ("a", SampleProgram.Box(1)) && SampleProgram.make_small_symbol('A') === :a
+        @test SampleProgram.join_symbols(:width, 3, "a title") === (:width, Symbol("3"), Symbol("a title"))
         @test hash(SampleProgram.PartBag(Any[1, "a"]), UInt(3)) === hash("a", hash(1, UInt(3)))
         @test SampleProgram.order_items([1, 2], true) == [2, 1] && SampleProgram.order_items([1, 2], false) == [1, 2]
         @test SampleProgram.measure_values(Dict(:a => 3, :b => 1)) == (1, 3) && SampleProgram.count_lines_with("ab\nb\nac", "a") == 2
@@ -810,6 +819,10 @@ function test_forms()
         @test list_parts(red) == ("ab", 8, :red, ["x"]) && list_parts(SampleProgram.make_red_sheet("ab", (lines = ["y"], color = :blue))) == ("ab", 3, :blue, ["y"])
         @test_throws UndefKeywordError SampleProgram.make_red_sheet("ab", Dict{Symbol, Any}(:width => 7))
         @test list_parts(SampleProgram.make_blue_sheet("ab", :lines => ["x"], :width => 7)) == ("ab", 7, :blue, ["x"])
+        @test map(list_parts, SampleProgram.list_made_sheets("ab")) == [("ab", 5, :wide, ["ab"]), ("ab", 7, :green, ["ab"])]
+        @test map(make -> list_parts(SampleProgram.make_with_field(make, "ab", :lines, ["x"])), Any[SampleProgram.Sheet, SampleProgram.make_red_card]) == [("ab", 3, :small, ["x"]), ("ab", 3, :red, ["x"])]
+        @test list_parts(SampleProgram.make_sheet_of_kind(:green, "ab", [:width => 8])) == ("ab", 9, :green, ["ab"]) && list_parts(SampleProgram.make_sheet_of_kind(:red, "ab", [])) == ("ab", 3, :red, ["ab"])
+        @test SampleProgram.make_sheet_of_kind(:other, "ab", [:width => 8]) == "ab81"
         @test SampleProgram.write_other_sides(Dict{Symbol, Any}(:left => 1, :right => "b")) == "1 0 b" && SampleProgram.write_other_sides(Any[(:left, 4), (:right, 5), (:middle, 6)]) == "4 6 5"
         @test SampleProgram.write_one_side(:right, "r") == "1 3 r" && SampleProgram.write_one_side(:left, nothing) == "nothing 3 2"
         card = make_paper(:Card, ("abc",), :size => 2)
@@ -846,6 +859,9 @@ function test_forms()
         @test_throws UndefKeywordError SampleProgram.add_named(second = 2)
         @test_throws UndefKeywordError SampleProgram.add_named()
         @test SampleProgram.try_additions(4) == (5, "UndefKeywordError")
+        @test SampleProgram.count_row_marks(true) == 3 && SampleProgram.count_row_marks(false) == 5
+        @test SampleProgram.list_edge_names() === ("left", "right")
+        @test SampleProgram.has_line_break("ab\ncd", 2, 4) && !SampleProgram.has_line_break("ab\ncd", 1, 2)
         # The other side of a check can be the exception itself, or a regular expression for its text.
         @test_throws KeyError(:b) Dict(:a => 1)[:b]
         @test_throws DimensionMismatch("the sides differ") throw(DimensionMismatch("the sides differ"))

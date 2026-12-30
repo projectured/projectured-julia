@@ -1209,6 +1209,19 @@ make_paper(name::Symbol, values::Vector{Any}, names::Vector{Pair{Symbol, Any}}) 
 make_wide_paper(type::Type{<:Paper}, title, names) = type(title; width = 30, names...)
 make_red_sheet(title, names) = Sheet(title; color = :red, names...)
 make_blue_sheet(title, names...) = Sheet(title; color = :blue, names...)
+
+"A sheet of a width, from the type or the function `make`. Only the run knows which of them it is."
+make_with(make, title; width::Int = 5) = make(title; width, lines = String[title])
+make_green_sheet(title; width = 1, lines = String[]) = Sheet(title; color = :green, width = width + 1, lines)
+list_made_sheets(title) = Any[make_with(Sheet, title), make_with(make_green_sheet, title; width = 6)]
+make_with_field(make, title, field::Symbol, value) = make(title; (field => value,)...)
+"The same with a variable that holds only functions. It has the name of the argument that gets a type."
+function make_sheet_of_kind(kind::Symbol, title, names)
+    make = kind === :green ? make_green_sheet : kind === :red ? make_red_card : (title; lines, width = 0) -> string(title, width, length(lines))
+    return make(title; lines = String[title], names...)
+end
+make_red_card(title; lines) = make_red_sheet(title, (; lines))
+
 write_other_sides(table) = write_sides(; middle = 0, table...)
 write_one_side(name::Symbol, side) = write_sides(; left = 1, right = 2, middle = 3, (name => side,)...)
 fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)
@@ -1798,6 +1811,8 @@ split_key_words(text::AbstractString) = String[name for name in split(text, "+")
 take_first_text!(bytes::Vector{UInt8}, count::Int) = (text = String(bytes[1:count]); deleteat!(bytes, 1:count); text)
 take_all_text!(bytes::Vector{UInt8}) = (text = String(bytes); (text, length(bytes)))
 make_small_symbol(letter::Char) = Symbol(lowercase(letter))
+"The symbols of three values, where one is a symbol already and one is a text."
+join_symbols(name::Symbol, size::Int, title::String) = (Symbol(name), Symbol(size), Symbol(title))
 hash_open(parts, start::UInt) = foldl((made, part) -> hash(part, made), parts; init = start)
 struct PartBag
     parts::Vector{Any}
@@ -2540,6 +2555,17 @@ function try_additions(second::Int)
     fault = try string(add_named(; second)) catch exception; string(nameof(typeof(exception))) end
     return sum, fault
 end
+
+"The sum of two keywords. A short row gives its own count, and each other row gives an empty tuple in the place of the keyword."
+add_row_marks(; start::Int, count::Int = 3) = start + count
+count_row_marks(is_short::Bool) = add_row_marks(; start = 2, (is_short ? (count = 1,) : ())...)
+
+"Julia can not prove that each load of the program gives these names. Nothing can change the tuple, so the program has the names of this load."
+const EDGE_NAMES = Tuple(sort!(collect(keys(Dict("right" => 2, "left" => 1)))))
+list_edge_names() = EDGE_NAMES
+
+"Whether the part of the text between two places has a line break. This part is a `SubString`."
+has_line_break(text::String, first::Int, last::Int) = '\n' in SubString(text, first, last)
 
 "The places of a grid that a rule takes. The first variable of the rule changes fastest."
 list_grid_places(limit) = [(x, y) for y in 1:2, x in 1:limit if x > y]

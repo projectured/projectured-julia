@@ -166,12 +166,46 @@ end
 "Whether the code gives the variable `callee` the type `Type`, as in an argument `type::Type{<:Box}`."
 is_type_argument(c::Conversion, callee) = has_part(x -> get_head(x) === :(::) && length(x.args) == 2 && x.args[1] === callee && names_type_of_types(x.args[2]), c.code)
 
+"Whether the value of the code `x` is always a function: the name of one, a closure, an `if` with such values, or a variable with only such ones."
+function gives_function(c::Conversion, x, seen::Vector{Symbol} = Symbol[])
+    is_closure(x) && return true
+    head = get_head(x)
+    head === :block && return any(part -> !(part isa LineNumberNode), x.args) && gives_function(c, last(x.args), seen)
+    head in (:if, :elseif) && return length(x.args) == 3 && all(part -> gives_function(c, part, seen), x.args[2:3])
+    x isa Symbol && haskey(c.locals, x) && return !(x in seen) && holds_function(c, x, [seen; x])
+    x isa Union{Symbol, GlobalRef} || head === :. || return false
+    meaning = find_global(c, x)
+    return meaning !== nothing && meaning.kind === :function
+end
+
+"""
+Whether the variable `name` holds a function at each place: the method gives it a value only with `name = value`, and each such value is
+always a function. An argument and a variable of a loop can hold each value.
+"""
+function holds_function(c::Conversion, name::Symbol, seen::Vector{Symbol} = [name])
+    values = Any[]
+    names_variable(target) = target === name || get_head(target) === :(::) && target.args[1] === name
+    # Whether each place in `x` that gives the variable a value has the form `name = value`.
+    function is_plain(x)
+        x isa Expr && !(x.head in (:quote, :inert)) || return true
+        (is_closure(x) || is_local_function(x)) && name in find_argument_names(x.args[1]) && return false
+        x.head === :try && x.args[2] === name && return false
+        x.head === :(=) && names_variable(x.args[1]) && push!(values, x.args[2])
+        x.head === :(=) && get_head(x.args[1]) === :tuple && mentions_name(x.args[1], (name,)) && return false
+        return all(is_plain, x.args)
+    end
+    get_head(c.code) in (:function, :(=)) && length(c.code.args) == 2 && is_signature(c.code.args[1]) || return false
+    name in find_argument_names(c.code.args[1]) && return false
+    return is_plain(c.code.args[2]) && !isempty(values) && all(value -> gives_function(c, value, seen), values)
+end
+
 """
 Whether the value `callee` of a call can be a type and also a function: a variable or a field with a name of `type_value_names`. An argument
-`type::Type` is always a type, and a function that the method defines itself is never one.
+`type::Type` is always a type. A function that the method defines itself is never one, and neither is a variable that holds only functions.
 """
 function can_be_type(c::Conversion, callee)
     is_type_argument(c, callee) && return false
+    callee isa Symbol && holds_function(c, callee) && return false
     has_part(x -> is_local_function(x) && get_signature_call(x.args[1]).args[1] === callee, c.code) && return false
     name = get_head(callee) === :. && length(callee.args) == 2 && callee.args[2] isa QuoteNode ? callee.args[2].value : callee
     return name isa Symbol && name in c.names.type_value_names && (callee !== name || haskey(c.locals, name))
@@ -220,7 +254,8 @@ end
 
 """
 The code of a call with keywords of a type that only the run knows, or `nothing` for another call. The constructor function with names of the
-rules ([`NameConstructor.jl`](NameConstructor.jl)) makes the value from a list and a dictionary. A value that is no type has no method there.
+rules ([`NameConstructor.jl`](NameConstructor.jl)) makes the value from a list and a dictionary. When the value can also be a function, the run
+tests this, and a function gets the call as it is.
 """
 function find_named_type_call(c::Conversion, callee, arguments)
     constructor = c.names.rules.name_constructor
@@ -231,7 +266,9 @@ function find_named_type_call(c::Conversion, callee, arguments)
     parts = Any[get_head(word) === :... ? Expr(:..., convert_named_values(c, word.args[1]; is_needed = true)) : word for word in words]
     names = Expr(:support, "list_named_values", Expr(:tuple, Expr(:parameters, parts...)))
     list = Expr(:ref, GlobalRef(Core, :Any), filter(!is_named, arguments)...)
-    return Expr(:support, "take_made_value", Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list, names))
+    made = Expr(:support, "take_made_value", Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list, names))
+    is_type_argument(c, callee) && return made
+    return Expr(:if, Expr(:call, GlobalRef(Core, :isa), callee, GlobalRef(Core, :Type)), made, Expr(:value_call, callee, Expr(:parameters, parts...), filter(!is_named, arguments)...))
 end
 
 """
@@ -240,6 +277,7 @@ says when the list has another type. For an argument without a type, only the ru
 So do the pairs of an argument `fields...`, which are a tuple, and the pairs of a rule, such as `(name => value for (name, value) in options)`.
 """
 function convert_named_values(c::Conversion, x; is_needed::Bool = :named_values in c.forms)
+    x = name_empty_tuples(x)
     signature = get_head(c.code) in (:function, :(=)) ? get_signature_call(c.code.args[1]) : nothing
     arguments = get_head(signature) === :call ? signature.args[2:end] : Any[]
     keywords = Any[part for argument in arguments if get_head(argument) === :parameters for part in argument.args]

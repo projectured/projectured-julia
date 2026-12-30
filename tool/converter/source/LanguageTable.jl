@@ -176,11 +176,12 @@ const RESULT_MESSAGE = r"^a method of `\S+` gives an? (\S+), .+ gives Any$"
 """
 The message about a part of a text at a place that takes only a `String`, with the place and with the value. The value is the
 name of a variable, the name of the function that a call calls, or `the value`. A group that a pattern found is a part of the text or `nothing`.
+`Symbol` takes the text of each value in Julia, but it takes a list of bytes as the letters.
 """
 const TEXT_PART_MESSAGE = Regex(string("^(?|(.+?) (?:needs|is) String, (the value|[^\\s({]+).* gives (?:Union\\{Nothing,SubString\\{String\\}\\}|SubString\\{String\\})",
     "|(field \\S+) is Union\\{Nothing,String\\}, (the value|[^\\s({]+).* gives SubString\\{String\\}",
     "|(parse|tryparse) needs a value of an exact type, (the value|[^\\s({]+).* gives Union\\{Nothing,SubString\\{String\\}\\}; test it with `isa` first",
-    "|(Symbol) needs String, (the value|[^\\s({]+).* gives Char)\$"))
+    "|(Symbol) needs String, (the value|[^\\s({]+).* gives (?!.*Vector\\{UInt8\\}).+)\$"))
 
 """
 The reasons that Giulia finds and the table does not. Most of them need the types of all
@@ -379,6 +380,15 @@ const GIULIA_TYPES = Dict{Any, String}(
 "The types of Julia that the library of Giulia has with another name, because a definition there has no module."
 const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref",
     OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError", Threads.Atomic => "Atomic")
+
+"""
+The packages of Julia whose types and functions the library of Giulia has, with no module in front of a name. So `Dates.format` is the function
+`format` there. An own function `format` of the program gets another name.
+"""
+const LIBRARY_PACKAGES = (Dates,)
+
+"Whether the module belongs to Julia itself or to one of these packages."
+is_library_module(owner::Module) = find_root_module(owner) in (Base, Core, LIBRARY_PACKAGES...)
 
 "The operators of Julia that Giulia has. The number is the count of the values."
 const GIULIA_OPERATORS = Dict{Any, String}(

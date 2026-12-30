@@ -3584,6 +3584,68 @@ repairs this.
 The rules of the kernel tests and of the platform tests are not on `main`. They stand in the trial branch and in the branches of the whole executable, so the replacement for `BarrierProbeBackend`
 and the rows for the test modules go there.
 
+### The branch `converter-value-gaps`
+
+It starts from `converter-kernel-sets`. The session "Giulia projectured" found the first four gaps with the whole executable.
+
+- [x] **A letter in a part of a text.** The support method for `'\n' in text` takes each `AbstractString`, also a `SubString{String}`. Giulia refuses the open method `Base.in(item, items::T)` for a type below
+  `AbstractString`, and one such call stopped 13,249 definitions of the whole executable. A small program with Giulia 687ad5962 shows the error without the change and none with it.
+- [x] **An empty tuple behind a `;`.** In `f(; (is_short ? (count = 1,) : ())...)`, the empty tuple becomes `(;)`, because Giulia takes only the parts of a tuple with names there.
+- [x] **A function that is only a value.** When a part has no method of the function, it takes the methods with a body that only stops, as it does for a call. Before, only a replacement had this rule.
+- [x] **A constant with a tuple of plain values** gets the value of this load when Julia can not prove that each computation gives the same value. Nothing can change such a tuple. A plain text or
+  number has this rule already.
+- [x] **A function whose methods can not have a text** gets one that takes no value, when the function is a value somewhere. Then the table of a module keeps its text, and a call of the function
+  throws a `MethodError`. The table of `ToolModule` needs this for four sets of `DeclaredApiTest.jl`.
+
+**The texts of the whole editor, before and after (2026-12-30).** The converter of `main` 39492e09b and that of a1ba73ae1 give 38,700 definitions. Beside the folder of the program in the texts, 4 definitions
+differ: two have `(;)` in place of `()`, and the constants `PROJECTURED_RELEASE_EXCLUSIONS` and `_SOURCE_FILE_EXTENSIONS` have a text now. So the converter accepts 38,230 definitions, and it accepted 38,228 before.
+
+The four sets of `DeclaredApiTest.jl` are not counted yet. They wait for the next count of the kernel sets.
+
+### The branch `converter-dates`
+
+- [x] **The types and the functions of the package `Dates` are those of the library of Giulia, when the library has them.** So `Dates.Date(2026, 12, 29)` becomes `Date(2026, 12, 29)`. An own function
+  with such a name, for example `format`, gets another name. A function of the package that the library does not have stays a reason in the report. The table `LIBRARY_PACKAGES` in `LanguageTable.jl`
+  names the packages that the library covers in this way. With a library that has no dates, a program with dates gets the same reasons as before.
+
+**The tests (2026-12-30).** After the merge with `main` 6595ad899, the sets of the converter in Julia give 4,736 passes, no failure and 3 known failures. The new sample `DateProgram.jl` has 4 tests with
+14 checks, and they pass in Julia. They also passed in Giulia before this merge, with a version that has dates. They did not run again in Giulia after it.
+
+The dates are not on `main` of Giulia yet. So the fixed commit 687ad5962 has none, and the whole editor gets its dates only after the raise of this commit.
+
+### The branch `converter-function-variables`
+
+It starts from `converter-value-gaps`. A program that contains the editor needs these two rules.
+
+- [x] **A variable that holds a function is no type in a call with names.** A method can give a variable `make` one of some functions, and the converter took the call `make(…; name = value)` for the call of a
+  type that only the run knows. A variable that gets only functions keeps its call. Each other variable that is no `::Type` gets a test in the run, `if (make isa Type)`, with both forms.
+- [x] **A function that `Base` has and does not export** goes to the function of the library with the same name, such as `Base.process_signaled`. Before, only a table of the converter had such names.
+
+- [x] **`Symbol(name)` takes each value but a list of bytes.** Giulia takes only a `String` there. After its message, the converter writes `Symbol(string(name))`, as `Base` does.
+
+**Facts.** The library of Giulia 687ad5962 has 11 functions whose names `Base` has and does not export, and the support files have 7. A comparison of the text of each one with `Base` shows that it does the same. So the rule needs
+no list, and seven rows of the table `INNER_FUNCTIONS` go away. Two more support functions had such a name and did another thing, `unsafe_convert` and `load_from_array`. Giulia refused `wake_backend!` because of the first one. They
+have the names `convert_to_address` and `load_from_bytes` now, and a test has the list of the support functions with an inner name of `Base`.
+
+**The checks (2026-12-30).** The converter tests in Julia: 4,992 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 619 checks are equal in both languages. A small
+text with a process that a signal stopped gives the answers of Julia.
+
+**The texts of the whole editor, before and after.** Of 38,700 definitions, 33 differ, and the converter accepts 38,231 in place of 38,230:
+
+- Both `run_editor!` methods with a closure in `make`, and `run_window_workload` with a function in `open_file`, lose a test of the run that was always false.
+- `_make_filled_gutter` gets a test in the run, because its argument `gutter_type` can also be a function. The first form of this branch wrote `gutter_type(; ((field => mark),)...)` there. Giulia takes only a tuple with names behind
+  the `;`, so the call of a function gets its names through `make_named_values` too.
+- The method `Base.process_signaled` for `ImitatedProcess` has a text now. Giulia accepts it, and its test gives the result of Julia. In
+  this check, the text of `wake_backend!` came from `WindowReplacements.gl` and not from the converter, which still refuses this method.
+- `_start_imitated_process` and `run_with_slow_output` stay refused, because the keywords of `link_pipe!` are missing in the library of Giulia.
+- 26 definitions differ only by the names `convert_to_address` and `load_from_bytes`.
+
+Giulia can still refuse a definition for which the converter has a text.
+
+- [x] The complete converter tests with Giulia, before a land. Exit 0 on 5ff5cd10e: 5,019 passed, 0 failed, 3 known broken; the calls of C 77 of 77.
+- [x] The merge with `main` 23fb21814. The converter tests in Julia: 4,999 passed and 3 known broken. The part "forms" in Giulia: 81 of 81 tests with
+  619 checks. In the texts of the whole editor, the same 33 of 38,700 definitions differ from `main`, and the merge loses no change of `main`.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as
