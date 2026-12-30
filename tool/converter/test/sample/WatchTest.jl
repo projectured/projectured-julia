@@ -16,4 +16,11 @@ test_folder_watch() = @testset "the changes of a folder" begin
     @test WatchProgram.stop_watch!(:poll) === nothing
 end
 
+# All monitors of a program share one watch of Linux, because a user gets only 128 of them.
+test_shared_watch() = @testset "two watched folders" begin
+    first_count, second_count = WatchProgram.compare_watch_counts(mktempdir(), mktempdir())
+    @test first_count >= 1
+    @test second_count == first_count
+end
+
 end

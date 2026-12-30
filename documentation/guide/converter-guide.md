@@ -674,7 +674,8 @@ A program can have an own function with the name of one of these functions, such
 does for each name of the library. A function of the package that the library does not have stays a reason in the report, such as `Dates.toprev`.
 The text of a value has no module either: `repr(Date("2026-11-24"))` gives `Date("2026-11-24")`, and Julia writes `Dates.Date("2026-11-24")`.
 The library has the type `FolderMonitor` of the package `FileWatching` in the same way, with `wait` and `close`. A program or a test that makes one
-gets `declares(outside_effect)`. The packages that the library covers in this way stand in `LIBRARY_PACKAGES` of [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl).
+gets `declares(outside_effect)`, and its body stands in `with(WATCH_PLACE => make_watch_place()) do … end`. So all monitors of a run share one watch of
+Linux, as in Julia. Without this place, each monitor has a watch of its own, and Linux gives a user 128 of them. The packages that the library covers in this way stand in `LIBRARY_PACKAGES` of [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl).
 
 ### Questions for a method
 

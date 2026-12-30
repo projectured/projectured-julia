@@ -50,12 +50,22 @@ function find_reached_constants(names::ProgramNames, converted::Vector{Converted
             haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), constant)
         end
     end
-    if has_log(names)
-        counts = find_callers(converted, definition -> LOG_CHANGE in definition.needs)
-        foreach(test -> haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), LOG_PLACE), union(keys(names.tests), names.starts))
+    for (place, maker, is_user) in LIBRARY_PLACES
+        maker in names.library.names || continue
+        counts = find_callers(converted, is_user)
+        foreach(test -> haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), place), union(keys(names.tests), names.starts))
     end
     return reached
 end
+
+"The scoped value of the library that holds the one watch of Linux for all folder monitors of a program. Without it, each monitor has a watch of its own, and Linux gives a user only 128."
+const WATCH_PLACE = (FileWatching, :WATCH_PLACE)
+
+"""
+The scoped values of the library that a test or a start gives, as it gives the first value of a constant that changes. Giulia has no variable of the whole
+program. Each row has the function of the library that makes the value, and the question whether a definition needs it.
+"""
+const LIBRARY_PLACES = [(LOG_PLACE, "make_log_place", definition -> LOG_CHANGE in definition.needs), (WATCH_PLACE, "make_watch_place", definition -> occursin(r"\bFolderMonitor\(", definition.text))]
 
 """
 Write the body of a test or of a start function, with `write`. A body that reaches a constant that changes stands in a
@@ -67,7 +77,8 @@ function write_test_scope!(write, c::Conversion, test::Union{Thing, Nothing})
     _, lines = capture_lines!(write, c)
     start_values = list_start_values(c.names)
     pairs = map(constants) do constant
-        constant == LOG_PLACE && return "LOG_PLACE => make_log_place()"
+        place = findfirst(row -> row[1] == constant, LIBRARY_PLACES)
+        place === nothing || return string(constant[2], " => ", LIBRARY_PLACES[place][2], "()")
         add_need!(c, constant)
         if haskey(start_values, constant)
             add_need!(c, start_values[constant], 0)

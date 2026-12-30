@@ -3424,6 +3424,7 @@ The first platform count and the first count of the formats showed these causes.
 - [ ] The watched folders: when the branch `watched-folders` of Giulia is on `main`, the start of the converted editor is `with(LOG_PLACE => make_log_place(), WATCH_PLACE => make_watch_place()) do … end`.
   Then all monitors of the program share one open file of `inotify`. The library has `FolderMonitor`, `wait`, `take!`, `isopen`, `close` and `FileEvent` then, with the names of Julia. Until then, the line has only
   the place of the log. The user approved this work on 2026-12-29 at 12:37, and the land in Giulia has its own question.
+  The branch `converter-next-giulia` has the converter part: each test and each start that can make a `FolderMonitor` gets the place, and no other one (see "The next fixed commit of Giulia, after 687ad5962").
 
 **The first counts were too low because of a script.** My script for the rounds gave no refused method another form after round 45, so each such method then only stopped. The limit is 150
 now. The first count of the platform, 1,325 of 1,485, has 63 sets that stopped at two such methods.
@@ -3771,7 +3772,8 @@ These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
 - [ ] The default constructor beside `Group(parts...)` goes (fault 297). It is in `DefinitionText.jl`.
 - [ ] The type of an empty dictionary or set in a constructor goes, `name_empty_values` in `TupleText.jl` (fault 298).
 - [ ] `deepcopy`, `atexit`, `invoke` with a `Val` type, `supertype` without parameters, and a method with `items...` beside one with two arguments need no list of stops (branch `six-gaps`).
-- [ ] The start of the converted editor has `WATCH_PLACE => make_watch_place()` beside the place of the log, and the replacements for the watched folders go.
+- [ ] The start of the converted editor has `WATCH_PLACE => make_watch_place()` beside the place of the log, and the replacements for the watched folders go. The user agreed to this start value on
+  2026-12-30 at 12:46. The converter writes it for each test and each start that can make a `FolderMonitor`. A test of the sample counts the open files of `inotify` in both languages: a second monitor adds none.
 - [ ] Julia code with more than one statement, with comments and with docstrings goes through `parse_written_code`.
 - [ ] `2x`, a short definition, a chain of comparisons and a symbol with other characters stay as they are in Julia.
 

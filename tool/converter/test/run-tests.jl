@@ -1750,6 +1750,12 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         library = deepcopy(SMALL_LIBRARY); library.types["FolderMonitor"] = 0; push!(library.names, "FolderMonitor")
         program = Base.invokelatest(convert_program, rules, library)
         @test occursin("(watcher isa FolderMonitor)", find_text(program, :stop_watch!)) && startswith(find_text(program, :is_watching), "function is_watching(monitor::FolderMonitor)")
+        # Each test that can make a monitor gives all monitors one place, when the library has it.
+        place = "return with(WATCH_PLACE => make_watch_place()) do\n"
+        @test !occursin("WATCH_PLACE", find_text(program, :test_shared_watch))
+        push!(library.names, "make_watch_place")
+        program = Base.invokelatest(convert_program, rules, library, "watches")
+        @test all(name -> occursin(place, find_text(program, name)), (:test_folder_watch, :test_shared_watch)) && !occursin(place, find_text(program, :compare_watch_counts))
         # Without the type in the library of Giulia, no value can have it.
         program = Base.invokelatest(convert_program, rules, SMALL_LIBRARY)
         @test !occursin("FolderMonitor", find_text(program, :stop_watch!))
@@ -2526,7 +2532,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "WatchRules.jl"))
                 run = Base.invokelatest(run_part, rules, "watches", abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.tests) == 1 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.tests) == 2 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
             end
         end
 
