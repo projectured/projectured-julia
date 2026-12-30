@@ -403,6 +403,26 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             form = Expr(:function, :(test_row()), body); definition = Definition(:method, SampleProgram, "", 1, form, form, nothing)
             @test length(ConverterModule.split_tests(SAMPLE_RULES, [definition])[2]) == count
         end
+        # A check that a macro refuses code stays when the macro takes the code, when it throws another exception, and when the macro belongs to a library.
+        mark(check) = ConverterModule.mark_refused_checks(SAMPLE_RULES, SampleProgram, Expr(:function, :(test_marks()), Expr(:block, check.args...)))
+        for check in (:(@test_throws LoadError @eval @level "high"), :(@test_throws "needs a number" @macroexpand @level "high"), :(@test_throws r"^a level" macroexpand(@__MODULE__, :(@level "high"))),
+                quote wrong = :(@level "high"); @test_throws ErrorException macroexpand(@__MODULE__, wrong) end)
+            form = mark(Expr(:block, check))
+            @test ConverterModule.has_refused_check(form) && !ConverterModule.has_throw_check(form) && ConverterModule.count_name(form, :wrong) == 0
+        end
+        for check in (:(@test_throws LoadError @eval @level 1), :(@test_throws "needs a name" @macroexpand @level "high"), :(@test_throws LoadError macroexpand(@__MODULE__, :(@level "high"))),
+                :(@test_throws LoadError @eval @assert), :(@test_throws LoadError @eval @level $(Expr(:$, :value))), :(@test_throws ErrorException get_first_level()),
+                quote wrong = :(@level "high"); wrong = :(@level 1); @test_throws ErrorException macroexpand(@__MODULE__, wrong) end)
+            @test !ConverterModule.has_refused_check(mark(Expr(:block, check)))
+        end
+        # A variable with the code stays when something else reads it.
+        kept = mark(quote wrong = :(@level "high"); @test_throws ErrorException macroexpand(@__MODULE__, wrong); @test wrong isa Expr end)
+        @test ConverterModule.has_refused_check(kept) && ConverterModule.count_name(kept, :wrong) == 2
+        @test !occursin("level", replace(get_sample(:test_forms_a_macro_that_refuses_wrong_code, FORMS).text, "get_first_level" => ""))
+        left_out = FORMS.names.left_out_checks
+        @test [(left.titles[end], left.check.macro_name, left.check.expected) for left in left_out] == [("a macro that refuses wrong code", Symbol("@level"), "LoadError"),
+            ("a macro that refuses wrong code", Symbol("@level"), "needs a number"), ("a macro that refuses wrong code", Symbol("@level"), "needs a number"), ("with a list", Symbol("@level"), "ErrorException")]
+        @test occursin("the converter leaves out these checks: 4.", sprint(ConverterModule.write_left_out_checks, left_out)) && isempty(sprint(ConverterModule.write_left_out_checks, empty(left_out)))
         for body in (:(Tag = SampleProgram.PlainTag; Tag = SampleProgram.Box; Tag(1)), :(Tag = SampleProgram.PlainTag; map(Tag -> Tag, [])), :(Tag = 1; Tag))
             form = Expr(:function, :(show_tag()), body)
             @test ConverterModule.open_local_modules(SAMPLE.names, SampleProgram, form) === form
@@ -2242,7 +2262,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 866 | 719 | 83.0 % |", report)
+        @test occursin("| methods that a person wrote | 867 | 720 | 83.0 % |", report)
         @test occursin("| another form of Julia | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
@@ -2368,13 +2388,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 866 && count_day(first_day, "").accepted == 719
+        @test count_day(first_day, "").methods == 867 && count_day(first_day, "").accepted == 720
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 866 | 866 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 867 | 867 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -2392,7 +2412,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 717 (82.8 %) | 719 (83.0 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 718 (82.8 %) | 720 (83.0 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -2407,8 +2427,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         only_whole = first(row.name for row in limited.definitions if row.part == "" && row.kind == "method" && !any(part -> part.name == row.name, parts))
         report(record, before) = sprint(io -> write_day_report(io, "the sample program", record, before, String[]; lists = ["two" => [in_part, only_whole]], whole_program_limit = "needs more memory than there is"))
         text = report(limited, asked)
-        @test occursin("| the whole program | methods | 866 | 866 | 0 |\n|  | methods that the converter has a text for | ", text)
-        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 719 (83.0 %) | - |\n| the part `boxes` | methods | ", text)
+        @test occursin("| the whole program | methods | 867 | 867 | 0 |\n|  | methods that the converter has a text for | ", text)
+        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 720 (83.0 %) | - |\n| the part `boxes` | methods | ", text)
         @test occursin("Giulia got the whole program in only one of the two runs, so nothing compares its definitions.", text)
         @test occursin("| Definitions of the part `boxes` | Count |", text) && occursin("| Definitions of the whole program, only by the converter | Count |", report(limited, limited))
         # A method of a list has what a part found about it. A method that no part has is not measured.
@@ -2578,7 +2598,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (86, 86, 658, 658)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (87, 87, 659, 659)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 15, 14)
                 report = read(joinpath(folder, "day-report.md"), String)

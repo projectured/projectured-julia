@@ -1016,6 +1016,16 @@ function test_forms()
         @test SampleProgram.has_whole_numbers(Any[Int, Number], [1, 2]) && !SampleProgram.has_whole_numbers(Any[Int, Number], [2, 1])
         @test SampleProgram.get_unit([5, 6, 7]) === 1 && SampleProgram.get_unit([0.5]) === 1.0 && SampleProgram.get_next_number(1.5) === 2.5
     end
+    @testset "a macro that refuses wrong code" begin
+        @test SampleProgram.get_first_level() == 1
+        @test_throws LoadError @eval SampleProgram.@level "high"
+        @test_throws "needs a number" @macroexpand SampleProgram.@level "high"
+        wrong = :(SampleProgram.@level high)
+        @test_throws "needs a number" macroexpand(@__MODULE__, wrong)
+        @testset "with a list" begin
+            @test_throws ErrorException macroexpand(@__MODULE__, :(SampleProgram.@level [1]))
+        end
+    end
     @testset "a print with a format" begin
         note = SampleProgram.PrintedNote("tea")
         @test repr(note) == "note(tea)" && SampleProgram.print_for_person(note) == "a note: tea"

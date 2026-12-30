@@ -40,7 +40,7 @@ One test of Giulia, with what both languages say about it.
 - `julia`: `passed`, `failed`, or `absent` when Julia ran no such test set.
 - `giulia`: `waits` when Giulia can not run the test yet, else `passed`, or the outcome that
   Giulia gives to a test that does not pass. `get_giulia_outcome` says when such a test waits.
-- `checks`: the count of the checks that Julia ran for it.
+- `checks`: the count of the checks that Julia ran for it, without those that the converter left out.
 - `fault`: what went wrong, in the language where something did.
 """
 struct TestRow
@@ -142,6 +142,7 @@ function compare_test_outcomes(program::ConvertedProgram, giulia_answer::GiuliaA
         test, origin = get_function(thing), origins[thing]
         name = string(get_name(program.names, thing), "()")
         julia, checks, fault = find_julia_outcome(records[test], origin.titles, paths[test])
+        checks = max(0, checks - count_left_out_checks(program.names.left_out_checks, test, origin.titles, paths[test]))
         problem = get(problems, name, nothing)
         giulia = !(thing in kept) || name in blocked ? "waits" : problem === nothing ? "passed" : get_giulia_outcome(problem, gaps)
         gap = problem === nothing ? nothing : find_used_gap(problem, gaps)

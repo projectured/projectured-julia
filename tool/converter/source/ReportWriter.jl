@@ -167,7 +167,7 @@ function write_tests(io::IO, program::ConvertedProgram, good, lower, upper)
     for (index, converted) in enumerate(program.definitions)
         converted.thing !== nothing && haskey(origins, converted.thing) && push!(get!(by_origin, origins[converted.thing].name, Int[]), index)
     end
-    isempty(by_origin) && return nothing
+    isempty(by_origin) && isempty(program.names.left_out_checks) && return nothing
     println(io, "## The tests\n")
     println(io, "A test set that uses no variable of the function around it is a test of its own in Giulia. So one function of Julia gives several tests.\n")
     julia_tests = program.names.rules.parts[program.part].julia_tests
@@ -176,8 +176,19 @@ function write_tests(io::IO, program::ConvertedProgram, good, lower, upper)
     make_row(name, indices) = (name, length(indices), count(in(good), indices), sum_checks(indices), sum_checks(filter(in(good), indices)),
         sum_checks(filter(in(lower), indices)), sum_checks(filter(in(upper), indices)))
     rows = Any[make_row(string("`", name, "`"), indices) for (name, indices) in sort!(collect(by_origin); by = pair -> string(first(pair)))]
-    push!(rows, make_row("all", reduce(vcat, values(by_origin))))
+    push!(rows, make_row("all", reduce(vcat, values(by_origin); init = Int[])))
     write_table(io, ["Function of Julia", "Tests", "Accepted", "Checks", "Checks in the accepted tests", "In tests that can run, lower limit", "Upper limit"], rows)
+    write_left_out_checks(io, program.names.left_out_checks)
+    return nothing
+end
+
+"The checks that a macro refuses code, which the tests in Giulia do not have. Without such checks, nothing."
+function write_left_out_checks(io::IO, left_out::Vector{LeftOutCheck})
+    isempty(left_out) && return nothing
+    println(io, "These checks ask whether a macro of the program refuses wrong code. In Giulia, the macros run before the conversion, so the converter leaves out these checks: ",
+        length(left_out), ". It ran each macro, and each one refused the code as the check says. The tests in Julia still have them.\n")
+    write_table(io, ["Function of Julia", "Test set", "Macro", "Expected"],
+        [(string("`", left.test[2], "`"), join((something(title, "-") for title in left.titles), ": "), string("`", left.check.macro_name, "`"), string("`", left.check.expected, "`")) for left in left_out]; numbers = ())
     return nothing
 end
 

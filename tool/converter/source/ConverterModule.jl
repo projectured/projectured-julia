@@ -84,6 +84,7 @@ export ProgramRules, ProgramPart, ListConstructor, NameConstructor, MethodQuesti
 include("LanguageTable.jl")
 include("DefinitionReader.jl")
 include("MacroExpansion.jl")
+include("RefusedCheck.jl")
 include("GiuliaLibrary.jl")
 include("TypeText.jl")
 include("VariableScope.jl")
