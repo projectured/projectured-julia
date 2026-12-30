@@ -2,7 +2,7 @@
 
 > **Status (2026-12-30): step 1 starts after the trial of the executables.** The owner asked for this plan on 2026-12-30:
 > ProjecturEd stays a correct Julia program, and the standard converter of Giulia converts it with no part that is made
-> only for ProjecturEd. On the same day the owner answered the three design questions of section 6 and said yes to the
+> only for ProjecturEd. On the same day the owner answered the four design questions of section 6 and said yes to the
 > start of step 1. The steps 2 to 5 need their own words. The order and the counts for each way are proposals of the
 > assistant.
 
@@ -39,7 +39,7 @@ I sorted the 256 replacements by the reason that each one gives in its comment. 
 | **A. The library of Giulia** | patterns 22, dates 16, environment, processes and folders 10, TOML, `@sprintf` and JSON 8, other functions 34 | 90 |
 | **B. The language of Giulia** | a type that only the run knows, as in `K{V}(x)` or `convert(T, x)`: 41. A method that a call selects by the parts of a tuple, `applicable`, `invoke`: 16. Types such as `AbstractVector` as a value: 10. The store of a task: 8. The newest method: 2 | 77 |
 | **C. The converter writes a table** | types below a type, modules and names 41, methods of a function 8, help texts 6, frames and `eval` 4 | 59 |
-| **D. A text or a function that is true only in Julia** | see section 4: the editor changes for 13 of them | 30 |
+| **D. A text or a function that is true only in Julia** | see section 4: the editor changes for 10 of them | 30 |
 
 About 55 of the 90 in way A name a function that the library has now. This comes from a search in the text of the
 library. Nobody tried it yet.
@@ -63,14 +63,14 @@ These parts say something that is true only in Julia, or they use an internal fu
 | `Base.inferencebarrier` | 2 | The converter writes its argument. The function has no other effect in Julia |
 | A preference | 1 | The converter takes the value that Julia has at the conversion |
 | The text of `xrandr` | 1 | The library starts processes now |
-| **The editor does not change** | **17** | |
+| Tasks on a given thread | 3 | Giulia takes the lines of the editor, with a function of its own for the internal C function of Julia. This is part 1 of [the threads](#6-the-answers-of-the-owner-on-2026-12-30) |
+| **The editor does not change** | **20** | |
 | The page About: version and language, with its test | 3 | The application gives both texts. The page does not ask Julia for them |
 | The notice about `--threads` | 1 | The application gives the text for its own start command |
 | The agent program and its sign-in, with a test | 3 | The agent is a separate program, as the owner uses it now. The agent inside of the process stays in a package that only the Julia program loads |
-| Tasks on a given thread | 3 | With one thread, the editor makes an ordinary task and no call of an internal C function of Julia |
 | `_readdirx` and the separator of a path | 2 | Public functions of Julia. `_readdirx` saves a system call for each file, so the time of a large folder is measured first |
 | A window function of macOS | 1 | It is compiled only on macOS |
-| **The editor changes** | **13** | |
+| **The editor changes** | **10** | |
 | **Together** | **30** | |
 
 **Code that a person types.** The plan of Giulia "A program runs new code in its own process" gives a program the function
@@ -87,8 +87,8 @@ word of the owner.
 - [ ] **Step 1: the inventory.** With the newest Giulia, take away each replacement whose missing function exists now,
       convert the editor and run its tests in Giulia. *Done when* a table has a row for each of the 256 replacements
       with its way, A to D, and the replacements that nobody needs are gone.
-- [ ] **Step 2: the changes of the editor.** The 13 changes of section 4, and the two rules of the converter for
-      `Base.inferencebarrier` and for a preference. *Done when* these 16 replacements are gone.
+- [ ] **Step 2: the changes of the editor.** The 10 changes of section 4, and the two rules of the converter for
+      `Base.inferencebarrier` and for a preference. *Done when* these 13 replacements are gone.
 - [ ] **Step 3: the tables.** The general converter asks Julia for types, methods, names and help texts, and it writes
       them as tables that any program can use. It has a part of this now. *Done when* the replacements of way C are gone.
 - [ ] **Step 4: the gaps of Giulia.** Ways A and B, the largest group first: the type that only the run knows. Each gap
@@ -107,6 +107,10 @@ word of the owner.
    its place. 8 replacements exist only for the difference between the two.
 3. **The reader of Julia code:** the converter takes the package JuliaSyntax, about 11,000 lines of plain Julia. Nobody
    tried it yet, so step 1 measures how much of it the converter takes.
+4. **A task on a given thread:** Giulia takes the lines as they are, with `sticky`, `Threads.threadpooltids`,
+   `Threads._spawn_set_thrpool` and a function of its own with the name `jl_set_task_tid`. The owner also ordered part 1
+   of the threads in the plan of Giulia for tasks, files and processes: the names of Julia with one thread, and the store
+   of a task. So 3 changes of the editor are not necessary, and these 3 and the 8 replacements of point 2 go away early.
 
 ## 7. Not in this plan
 
