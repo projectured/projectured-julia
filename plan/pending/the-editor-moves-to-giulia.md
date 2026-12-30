@@ -3638,8 +3638,10 @@ It starts from `converter-function-variables`. A program that contains the edito
   For the address of letters, the check behind the call goes away.
 - [x] **An empty dictionary from a rule over a `Vector{Any}` is a `Dict{Any,Any}`,** as in Julia. `Dict(folder.name => folder for folder in folders)` with an open `folders` stopped there, because the types of such a dictionary can
   depend on the type of the list. The converter asks the inference of Julia for the case with a `Vector{Any}`. When this case has no exact type, the text gives the list to `make_sourced_dictionary`. An empty list of another type still stops.
-- [ ] The converter tests in Julia, the part "forms" of the sample in Giulia, and the sample with calls of C in Giulia.
-- [ ] The texts of the whole editor, before and after.
+- [x] The converter tests in Julia: 4,995 passed and 3 known broken, and 73 of 73 for the calls of C. In Giulia 687ad5962, 81 of 81 tests of the part "forms" with 621 checks and 79 of 79 checks of the sample with calls of C pass.
+- [x] The texts of the whole editor, before and after. Of 38,700 definitions, 6 differ: `_read_settings_values`, `load_appearance!`, `_print_pane_bars`, `_compute_app_load_order`, `build_package_release!` and
+  `make_openrouter_relevance_model`. Each one gives its list to `make_sourced_dictionary`. Julia gives a `Dict{Any,Any}` for an empty `Vector{Any}` in four such rules of the editor. No call of C differs.
+- [ ] The complete converter tests with Giulia, before a land.
 
 **Facts, with small texts in Giulia 868d38248.** A call of C takes a value only when Giulia knows its type before the run. `text::T where {T}` has an exact type when the caller knows the type. The check `::Ptr{Int8}` stops for a text and
 passes for an own type and for an open value. Without the check, a text and an own type pass, and an open value stops. An `if text isa String` with a call of C in both branches passes in all cases.
