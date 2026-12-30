@@ -231,8 +231,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test get_sample(:add_box!).text == "function add_box!(box::Box)\n    temporary_1 = make_boxes(1)\n    push!(temporary_1, box)\n    return temporary_1\nend"
         # A type parameter that is always the type of an argument is `typeof` of it, but not one that also stands inside another type.
         @test occursin("fieldcount(typeof(a))", get_sample(:have_equal_fields).text) && occursin("where {T}\n    return T\nend", get_sample(:get_item_type).text)
-        # A method of a function of the language has the name of the function in its slot, without the `Base.` of its text.
-        methods = [converted for converted in SAMPLE.definitions if converted.thing !== nothing && converted.thing[1] === Base && !(converted.thing in SAMPLE.names.own_functions) && !(converted.thing[2] in (:isempty, :getproperty, :convert, :eltype, :invperm))]
+        # A method of a function of the language has the name of the function in its slot, without the `Base.` of its text. The library of Giulia has more such functions.
+        methods = [converted for converted in COUNTED_SAMPLE.definitions if converted.thing !== nothing && converted.thing[1] === Base && !(converted.thing in COUNTED_SAMPLE.names.own_functions) && !(converted.thing[2] in (:isempty, :getproperty, :convert, :eltype, :invperm))]
         @test all(is_accepted, methods)
         @test [compute_slot(converted) for converted in methods] == ["length(Texts)", "getindex(Texts,Int)", "==(Box,Box)",
             "setproperty!(Tally,Symbol,Any)", "propertynames(Tally)", "==(Wrapped,Wrapped)", "show(IO,Slot)", "print(IO,LampState)", "show(IO,LampState)", "getindex(Slot)",
@@ -1616,8 +1616,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("return copy(cut; places = ", get_sample(:move_cut).text) && isempty(get_kinds(get_sample(:move_cut))) && is_accepted(only(converted for converted in SAMPLE.definitions if converted.thing == (Base, :copy)))
         @test occursin("total = (total + values[1])\n    total = (total + values[2])\n", get_sample(:sum_first_two).text) && get_sample(:count_line_ending).text == "function count_line_ending()\n    return $(Sys.iswindows() ? 2 : 1)\nend"
         @test occursin("    depwarn(\"", get_sample(:get_old_width).text) && isempty(get_kinds(get_sample(:get_old_width)))
-        # Julia has an earlier method of `invperm` for a list. A function of the language is no own one, and a name of the library neither.
-        @test get_kinds(get_sample(:invperm)) == [:method_of_library]
+        # Julia has an earlier method of `invperm` for a list. A function of the language is no own one, and a name of the library neither. The small library has no `invperm`.
+        @test get_kinds(get_sample(:invperm, COUNTED_SAMPLE)) == [:method_of_library]
         @test isdisjoint([(Base, name) for name in (:invperm, :length, :isempty, :wait, :hash)], SAMPLE.names.own_functions)
         @test occursin("| `parent` | `parent` | 1 |\n| `parentindices` | `parentindices` | 1 |\n", sprint(write_report, SAMPLE, GiuliaAnswer("0000000", make_verdicts(SAMPLE), String[])))
         # As soon as the library has the function, the methods go to it. A thing of the library that is not known as the same function gives a reason.
