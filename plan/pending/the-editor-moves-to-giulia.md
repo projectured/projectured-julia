@@ -3646,6 +3646,20 @@ Giulia can still refuse a definition for which the converter has a text.
 - [x] The merge with `main` 23fb21814. The converter tests in Julia: 4,999 passed and 3 known broken. The part "forms" in Giulia: 81 of 81 tests with
   619 checks. In the texts of the whole editor, the same 33 of 38,700 definitions differ from `main`, and the merge loses no change of `main`.
 
+### The branch `converter-open-junctions`
+
+It starts from `converter-function-variables`. The work on the packages for tables found the fault, and the repair can also change a text of the editor, so it has a branch of its own.
+
+- [x] **The variable of `a && b` gets an open type when Giulia asks for it.** `length(items) < 2 && push!(items, item)` gives a list or `false`. `push!` gives no value in Giulia, so `b` has lines of its own, and an `if`
+  gives the value to a variable. Giulia refused this variable, because its two values have two types. The converter knew the message and the form, but the code that writes `&&` did not read the form.
+- [x] The converter tests in Julia: 4,996 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 620 checks are equal in both languages.
+- [x] The texts of the whole editor, before and after: no definition of 38,700 differs.
+- [x] The complete converter tests with Giulia 687ad5962, on the merge with `main` aa82c602e: 5,024 passed, 0 failed, 3 known broken, and 77 of 77 calls of C. On the same merge, the tests in Julia have 5,003 passed
+  and 0 failed, the part "forms" is equal in both languages (81 tests, 620 checks), and no definition of 38,700 differs.
+
+**Facts.** The first text of a method does not change, because the converter uses the form only after a message of Giulia. In the day record of the whole editor (2026-12-29, 23,634 rows), no method is refused for such a
+variable.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as
