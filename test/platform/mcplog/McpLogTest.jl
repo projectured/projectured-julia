@@ -13,6 +13,7 @@ using ProjecturedPlatform.DomainModule: make_insertion_document
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
 using ProjecturedPlatform.McpLogModule: McpCallEntry, McpLog, McpLogFeed, McpLogStore,
     McpLogToWidget, get_session_mcp_log, record_mcp_call!
+using ProjecturedPlatform.SerializationModule: make_pred_document
 using ProjecturedPlatform.StyleModule: FixedMeasure
 
 # Every text that `node` draws, in the order of drawing.
@@ -86,6 +87,19 @@ end
     @test get_document_title(log) == "MCP log"
     # With no editor, a new log that nothing keeps.
     @test get_session_mcp_log() !== log
+end
+
+@testset "an editor that serves no client gives an empty log" begin
+    editor = Editor(McpLog(), McpLogToWidget(); backend = HeadlessBackend(), devices = Device[])
+    log = run_with_evaluation_editor(() -> make_insertion_document(McpLog), editor)
+    @test log isa McpLog
+    @test isempty(log.entries)
+    # A window file that has a tab of the log loads in such an editor too.
+    loaded = run_with_evaluation_editor(editor) do
+        make_pred_document(McpLog, Any[], Dict{Symbol,Any}())
+    end
+    @test loaded isa McpLog
+    @test isempty(loaded.entries)
 end
 
 end

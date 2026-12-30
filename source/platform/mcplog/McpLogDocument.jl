@@ -90,13 +90,15 @@ end
 
 The MCP log of the session of `editor`: by default the editor of the evaluation,
 or of the loop that runs the calling code. Each editor has its own, a part of the
-editor that the wrapper `mcp_log` makes and its [`McpLogFeed`](@ref) fills; with
-no editor, a new empty log, which nothing keeps and nothing fills. An editor with
-no such log is an error. Every MCP log that a person opens in a window of the
-editor is this document.
+editor that the wrapper `mcp_log` makes and its [`McpLogFeed`](@ref) fills. Every
+MCP log that a person opens in a window of the editor is this document.
+
+An editor without the wrapper serves no client, so no call reaches it. Its log is a
+new empty one, which nothing keeps and nothing fills. The same is true with no editor.
 """
 function get_session_mcp_log(; editor = find_evaluation_editor())
-    editor === nothing ? McpLog() : get_editor_part(editor, McpLog)
+    log = find_editor_part(editor, McpLog)
+    log === nothing ? McpLog() : log
 end
 
 make_insertion_document(::Type{McpLog}) = get_session_mcp_log()
