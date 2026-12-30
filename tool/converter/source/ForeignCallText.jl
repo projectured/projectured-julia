@@ -187,14 +187,14 @@ function write_foreign_argument!(c::Conversion, type, x)
     has_own_address(c, type) || return text
     # Only the run knows the method for a value with an open type, and C needs an address with an exact type.
     address = write_address_type!(c, type)
-    return string("unsafe_convert(", address, ", ", text, ")::", address)
+    return string("convert_to_address(", address, ", ", text, ")::", address)
 end
 
 "The array itself for the code `pointer(array)`, and each other code as it is."
 use_whole_array(c::Conversion, x) = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], pointer) ? x.args[2] : x
 
 "Whether the program gives a type of its own an address of the type `type`, with a method of `Base.unsafe_convert`."
-has_own_address(c::Conversion, type) = type <: Ptr && has_support(c, "unsafe_convert") &&
+has_own_address(c::Conversion, type) = type <: Ptr && has_support(c, "convert_to_address") &&
     any(method -> is_own_module(c.names.rules, method.module), methods(Base.unsafe_convert, Tuple{Type{type}, Any}))
 
 "A struct as the number that C reads from its place: the first field has the lowest bits."
@@ -210,7 +210,7 @@ function write_struct_number!(c::Conversion, type, x)
 end
 
 """
-The arguments of `load_from_array` for a read of the memory of an array: the type, the array, the place of its first
+The arguments of `load_from_bytes` for a read of the memory of an array: the type, the array, the place of its first
 value and the size of the type in bytes. The code is `unsafe_load(Ptr{T}(pointer(values, place)))`, or the same without
 the type or the place. `nothing` for another address, and for a type whose size only the run knows. Giulia gives no
 address of an array to a program, because an array can move.
@@ -275,7 +275,7 @@ function collect_foreign_names!(found::Set{Symbol}, x)
 end
 
 "The text of a call that can have an effect outside of the program. In the library of Giulia, the functions for the environment, the process and other programs call C, and `errormonitor` writes a message when its task fails. A `Timer` with a function calls it."
-const OUTSIDE_CALLS = r"\b(?:ccall|unsafe_store!|load_from_array|open|getpid|homedir|expanduser|username|strerror|which|isexecutable|withenv|run|pipeline|errormonitor|Timer|count_system_processors|find_program_directory)\(|\bENV\b"
+const OUTSIDE_CALLS = r"\b(?:ccall|unsafe_store!|load_from_bytes|open|getpid|homedir|expanduser|username|strerror|which|isexecutable|withenv|run|pipeline|errormonitor|Timer|count_system_processors|find_program_directory)\(|\bENV\b"
 
 """
 The tests of the program that can reach one of the `OUTSIDE_CALLS`: a call of C, a write to its memory, a file that a call of `open`

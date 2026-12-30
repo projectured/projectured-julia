@@ -1647,8 +1647,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:support, "write_in_base", number...))
     elseif value === (~) && length(arguments) == 1 && !has_splat && has_support(c, "flip_bits")
         return write_value!(c, Expr(:support, "flip_bits", arguments...))
-    elseif value === unsafe_load && has_support(c, "load_from_array") && (part = find_array_part(c, arguments)) !== nothing
-        return write_value!(c, Expr(:support, "load_from_array", part...))
+    elseif value === unsafe_load && has_support(c, "load_from_bytes") && (part = find_array_part(c, arguments)) !== nothing
+        return write_value!(c, Expr(:support, "load_from_bytes", part...))
     elseif value === isnothing && length(arguments) == 1 && !has_splat
         return string("(", write_value!(c, arguments[1]), " === nothing)")
     elseif value === nfields && length(arguments) == 1 && !has_splat
