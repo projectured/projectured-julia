@@ -3610,8 +3610,11 @@ It starts from `converter-value-gaps`. A program that contains the editor needs 
   type that only the run knows. A variable that gets only functions keeps its call. Each other variable that is no `::Type` gets a test in the run, `if (make isa Type)`, with both forms.
 - [x] **A function that `Base` has and does not export** goes to the function of the library with the same name, such as `Base.process_signaled`. Before, only a table of the converter had such names.
 
-**Facts.** The library of Giulia 687ad5962 has 17 functions whose names `Base` has and does not export. A comparison of the text of each one with `Base` shows that it does the same. So the rule needs no list, and seven
-rows of the table `INNER_FUNCTIONS` go away.
+- [x] **`Symbol(name)` takes each value but a list of bytes.** Giulia takes only a `String` there. After its message, the converter writes `Symbol(string(name))`, as `Base` does.
+
+**Facts.** The library of Giulia 687ad5962 has 11 functions whose names `Base` has and does not export, and the support files have 7. A comparison of the text of each one with `Base` shows that it does the same. So the rule needs
+no list, and seven rows of the table `INNER_FUNCTIONS` go away. Two more support functions had such a name and did another thing, `unsafe_convert` and `load_from_array`. Giulia refused `wake_backend!` because of the first one. They
+have the names `convert_to_address` and `load_from_bytes` now, and a test has the list of the support functions with an inner name of `Base`.
 
 **The checks (2026-12-30).** The converter tests in Julia: 4,988 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 618 checks are equal in both languages. A small
 text with a process that a signal stopped gives the answers of Julia.
@@ -3636,6 +3639,25 @@ text with a process that a signal stopped gives the answers of Julia.
 14 checks, and they pass in Julia. They also passed in Giulia before this merge, with a version that has dates. They did not run again in Giulia after it.
 
 The dates are not on `main` of Giulia yet. So the fixed commit 687ad5962 has none, and the whole editor gets its dates only after the raise of this commit.
+
+### The branch `converter-text-address`
+
+It starts from `converter-function-variables`. A program that contains the editor and more packages needs these two repairs.
+
+- [x] **A text stays a text where C needs the address of letters.** A package can give a value of its own an address, with a method of `Base.unsafe_convert`. The converter then wrote `convert_to_address(Ptr{Int8}, name)::Ptr{Int8}` for
+  each argument of this type. A `String` is no `Ptr{Int8}`, so Giulia refused the methods of SDL that take a text, or their run stopped. Now an argument with a written type gets the call only when an own method takes this type.
+  For the address of letters, the check behind the call goes away.
+- [x] **An empty dictionary from a rule over a `Vector{Any}` is a `Dict{Any,Any}`,** as in Julia. `Dict(folder.name => folder for folder in folders)` with an open `folders` stopped there, because the types of such a dictionary can
+  depend on the type of the list. The converter asks the inference of Julia for the case with a `Vector{Any}`. When this case has no exact type, the text gives the list to `make_sourced_dictionary`. An empty list of another type still stops.
+- [x] The converter tests in Julia: 4,995 passed and 3 known broken, and 73 of 73 for the calls of C. In Giulia 687ad5962, 81 of 81 tests of the part "forms" with 621 checks and 79 of 79 checks of the sample with calls of C pass.
+- [x] The texts of the whole editor, before and after. Of 38,700 definitions, 6 differ: `_read_settings_values`, `load_appearance!`, `_print_pane_bars`, `_compute_app_load_order`, `build_package_release!` and
+  `make_openrouter_relevance_model`. Each one gives its list to `make_sourced_dictionary`. Julia gives a `Dict{Any,Any}` for an empty `Vector{Any}` in four such rules of the editor. No call of C differs.
+- [ ] The complete converter tests with Giulia, before a land.
+
+**Facts, with small texts in Giulia 868d38248.** A call of C takes a value only when Giulia knows its type before the run. `text::T where {T}` has an exact type when the caller knows the type. The check `::Ptr{Int8}` stops for a text and
+passes for an own type and for an open value. Without the check, a text and an own type pass, and an open value stops. An `if text isa String` with a call of C in both branches passes in all cases.
+
+**Not done (a proposal).** An open value where C needs the address of letters stops. The form with the `if` would close this gap, with two calls of C in the text for each such argument. No program needed it until now.
 
 ### The next fixed commit of Giulia, after 687ad5962
 

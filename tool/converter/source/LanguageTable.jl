@@ -176,11 +176,12 @@ const RESULT_MESSAGE = r"^a method of `\S+` gives an? (\S+), .+ gives Any$"
 """
 The message about a part of a text at a place that takes only a `String`, with the place and with the value. The value is the
 name of a variable, the name of the function that a call calls, or `the value`. A group that a pattern found is a part of the text or `nothing`.
+`Symbol` takes the text of each value in Julia, but it takes a list of bytes as the letters.
 """
 const TEXT_PART_MESSAGE = Regex(string("^(?|(.+?) (?:needs|is) String, (the value|[^\\s({]+).* gives (?:Union\\{Nothing,SubString\\{String\\}\\}|SubString\\{String\\})",
     "|(field \\S+) is Union\\{Nothing,String\\}, (the value|[^\\s({]+).* gives SubString\\{String\\}",
     "|(parse|tryparse) needs a value of an exact type, (the value|[^\\s({]+).* gives Union\\{Nothing,SubString\\{String\\}\\}; test it with `isa` first",
-    "|(Symbol) needs String, (the value|[^\\s({]+).* gives Char)\$"))
+    "|(Symbol) needs String, (the value|[^\\s({]+).* gives (?!.*Vector\\{UInt8\\}).+)\$"))
 
 """
 The reasons that Giulia finds and the table does not. Most of them need the types of all

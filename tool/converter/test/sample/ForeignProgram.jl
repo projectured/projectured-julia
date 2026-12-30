@@ -36,7 +36,12 @@ end
 Base.unsafe_convert(::Type{Ptr{Int8}}, name::Ptr{ShortName}) = Ptr{Int8}(name)
 Base.unsafe_convert(::Type{Ptr{Int8}}, name::Ref{T}) where {T <: ShortName} = Ptr{Int8}(Base.unsafe_convert(Ptr{T}, name))
 
-count_letters(text::String) = Int(@ccall "libc.so.6".strlen(text::Ptr{Int8})::Csize_t)
+"A text in the memory of C."
+struct LetterMemory
+    address::Ptr{Cchar}
+end
+
+Base.unsafe_convert(::Type{Ptr{Cchar}}, memory::LetterMemory) = memory.address
 
 "The arguments have no type, so C gets the converted values of each type."
 compute_power(base, exponent) = ccall((:pow, MATH_LIBRARY), Cdouble, (Cdouble, Cdouble), base, exponent)
@@ -50,6 +55,16 @@ end
 find_absolute(number) = Int(@ccall abs(number::Cint)::Cint)
 
 count_bytes(text) = Int(@ccall gc_safe = true "libc.so.6".strlen(text::Cstring)::Csize_t)
+
+"The bytes of a text. The text is a `String` or a [`LetterMemory`](@ref)."
+count_letters(text) = Int(ccall(:strlen, Csize_t, (Ptr{Cchar},), text))
+
+function count_copied_letters(text::String)
+    memory = LetterMemory(ccall(:strdup, Ptr{Cchar}, (Ptr{Cchar},), text))
+    count = count_letters(memory)
+    ccall(:free, Cvoid, (Ptr{Cvoid},), memory.address)
+    return count
+end
 
 is_letter(text::String) = Bool(ccall(:isalpha, Cint, (Cint,), codeunit(text, 1)) == 0 ? 0 : 1)
 is_one(number) = Bool(number)

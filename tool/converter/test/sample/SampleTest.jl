@@ -336,6 +336,8 @@ function test_forms()
         open_sizes = SampleProgram.list_open_sizes(Any[(:a, 1), (:b, nothing)])
         @test open_sizes isa Dict{Symbol, Any} && open_sizes[:a] === 1 && open_sizes[:b] == "none"
         @test SampleProgram.list_open_sizes(Any[(:a, 1), (:b, 2)]) isa Dict{Symbol, Int}
+        @test SampleProgram.list_open_sizes(Any[]) isa Dict{Any, Any} && isempty(SampleProgram.list_open_sizes(Any[]))
+        @test SampleProgram.list_filled_sizes(Any[(:a, nothing), (:b, 2)], 3) == Dict(:a => 3, :b => 2)
         @test SampleProgram.list_row_sizes(Any[]) isa Dict{Any, Any} && isempty(SampleProgram.list_row_sizes(Any[]))
         @test SampleProgram.list_row_sizes(Any[(:a, 1), (:b, 2)]) isa Dict{Symbol, Int} && SampleProgram.list_row_sizes(Any[(:a, 1), (:b, "b")]) isa Dict{Symbol, Any}
         @test SampleProgram.count_open_parts(Any[(1, "a"), (2, "b"), (3, :c)]) == 3 && SampleProgram.find_other_letter(["aa", "ab"]) == 'b'
@@ -402,6 +404,7 @@ function test_forms()
         @test SampleProgram.choose_items([5, 6, 7], [3, 1])::Vector{Int} == [7, 5] && SampleProgram.list_same_type(Any[], 1, "a") isa Vector{Any}
         named = SampleProgram.list_named_shapes("a", SampleProgram.Box(1))
         @test named isa Vector{Tuple{String, SampleProgram.Shape}} && named[1] === ("a", SampleProgram.Box(1)) && SampleProgram.make_small_symbol('A') === :a
+        @test SampleProgram.join_symbols(:width, 3, "a title") === (:width, Symbol("3"), Symbol("a title"))
         @test hash(SampleProgram.PartBag(Any[1, "a"]), UInt(3)) === hash("a", hash(1, UInt(3)))
         @test SampleProgram.order_items([1, 2], true) == [2, 1] && SampleProgram.order_items([1, 2], false) == [1, 2]
         @test SampleProgram.measure_values(Dict(:a => 3, :b => 1)) == (1, 3) && SampleProgram.count_lines_with("ab\nb\nac", "a") == 2
