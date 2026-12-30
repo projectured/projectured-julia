@@ -939,8 +939,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         push!(program.definitions, convert_definition(program.names, Definition(:method, SampleProgram, "", 1, form, form, nothing))); place = lastindex(program.definitions)
         @test !is_accepted(program.definitions[place]) && stop_method!(answer, program, place, first_verdict) && occursin("owner = stop_call(\"the program has no text for ", program.definitions[place].text)
         pop!(program.definitions); delete!(answer.stopping_methods, place); delete!(answer.own_definitions, place)
+        # The library of Giulia can have a function with the name `get_family`. The function of the program then has a longer name.
         for name in (:get_family, :get_run_type)
-            @test startswith(write_stopping_method(program, only(find_indices(name, program))).text, "function $name(value)::Any\n    error(")
+            @test startswith(write_stopping_method(program, only(find_indices(name, program))).text, "function $(get_name(program.names, (SampleProgram, name)))(value)::Any\n    error(")
         end
         # A report about such a program has each method and each function with its own text and its own reasons.
         merge!(answer.verdicts, answer.stopping_methods)
