@@ -832,6 +832,10 @@ A test function of Julia becomes one test of Giulia or more:
   exception has these words, and a regular expression in their place asks for a match. A local variable in their place holds the words.
   `@test_throws KeyError(:b) code` compares the type and each field of the exception, as in Julia. The converter refuses a function in the
   place of the words.
+- A check that a macro of the program refuses wrong code, such as `@test_throws LoadError @eval @level "high"`, goes away. In Giulia, the macros run before the
+  conversion, so the program has no macro that can refuse. The converter runs the macro itself. It leaves out the check only when the macro throws the exception
+  or the text that the check expects, and the report names each such check. The code can also stand in `@macroexpand`, or in `macroexpand(@__MODULE__, code)`
+  with `:(…)` or a local variable that holds it. A test set with no other check gives no test in Giulia.
 - `@test_throws MethodError count_row([4, 5])` becomes `count_row(open_value([4, 5]))`, and so does a `TypeError`. Giulia knows the types of the
   values and refuses such a call before the run. With open values, the call throws in the run, as in Julia.
 - `@test a ≈ b atol = 0.1` is the call with the option as a keyword, `≈(a, b; atol = 0.1)`, as in Julia.

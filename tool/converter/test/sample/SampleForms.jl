@@ -522,6 +522,13 @@ end
 @define_limit get_lower_limit 3
 @define_limit get_upper_limit 8
 
+"The number of a level. The macro refuses each other value."
+macro level(value)
+    value isa Int || error("a level needs a number")
+    return value
+end
+get_first_level() = @level 1
+
 "Defines a function that goes through a list from its last place on. The names of Julia in it have a module."
 macro define_reversal(name)
     return quote

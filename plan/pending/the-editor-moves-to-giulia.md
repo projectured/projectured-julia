@@ -3501,7 +3501,8 @@ editor never gives time to the task that called it. With `yield()` in this metho
 ### The test sets that do not count, 2026-12-29
 
 The three parts have 2,883 test sets together: 806 of the kernel, 1,485 of the platform and 592 of the formats. **The user decided on 2026-12-29: a set that tests Julia itself stays a test for Julia, and it
-does not count for ProjecturEd in Giulia** ("I agree with option A"). These are 38 sets, so the goal is 2,845 sets.
+does not count for ProjecturEd in Giulia** ("I agree with option A"). These are 38 sets. On 2026-12-30, 5 more sets followed, which only check that a macro refuses wrong code. So 43 sets do not count, and **the goal is
+2,840 sets**.
 
 | What the set tests | Sets |
 |---|---|
@@ -3509,11 +3510,14 @@ does not count for ProjecturEd in Giulia** ("I agree with option A"). These are 
 | A text with `module`, `using` or `import`, which the parser of Giulia does not take | 7 |
 | The environment of Julia: packages, preferences, the stack, the binary form of values | 6 |
 | A method that a test adds to a finished function | 9 |
+| That a macro refuses wrong code, and nothing else | 5 |
 
 - A set enters this list only after somebody read its text, and a new set needs a word of the user. A set that is only difficult stays in the goal.
 - The count shows these sets in a row of their own, and not as passed.
 - The names are in the file `UncountedTestSets.jl`. It goes to the rules of the tests, which are not on `main` yet.
 - The user still decides about 56 other sets: 35 about the memory of Julia and 21 about the list of the methods of a function.
+- The last row has two words of the user. On 2026-12-30 at 9:36, "F: yes to all" took out the sets that only check a refusal. The question named 9 sets, but only 2 of them have no other check. At 10:39, "Agreed, way A"
+  took out 3 more, and decided about the 11 sets that have such a check beside others: they count with their other checks. The branch `converter-macro-refusals` does this.
 
 ### The window test, 2026-12-30
 
@@ -3781,10 +3785,31 @@ It starts from `converter-package-forms`. The user approved the change on 2026-1
 
 **Not done.** A write with another place, such as `list[1:2] = [3, 4]` or `list[0x1] = 3`, has no method in Giulia. No program needed it until now.
 
+### The branch `converter-macro-refusals`
+
+It starts from `converter-read-only-lists`. The user approved it on 2026-12-30 at 10:39 ("Agreed, way A").
+
+- [x] **The converter leaves out a check that a macro refuses wrong code,** and its report names each one. `@test_throws LoadError @eval @document [X] struct DmBadCode … end` can not run in Giulia, because the macros run before the
+  conversion. The rule knows the check by its form: `@test_throws` around `@eval`, `@macroexpand` or `macroexpand(@__MODULE__, code)`, with a macro of the program. The converter runs the macro, and leaves the check out only when the
+  macro throws the exception or the text that the check expects. So a macro that changed keeps its check, and the set stays red. Julia runs each of these checks in its own tests.
+- [ ] The converter tests in Julia, and the part "forms" in Giulia.
+- [ ] The report names the checks of the 11 sets, and each of the other checks of these sets stays.
+- [ ] The texts of the whole editor, before and after.
+- [ ] The complete converter tests with Giulia, before a land.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as
 Julia without it.
+
+The branch `converter-next-giulia` moves the fixed commit to f51725dbb. These parts of the converter changed for it:
+
+- The library counts the processors with `count_processors`, and it has the package `FileWatching`. So the support function for the count goes, and the monitor of a folder is the one of the library.
+- The checks that need a function that Giulia lacks name another one, because the library has `mapfoldl` and `get_family` now.
+- `parse_type` takes `Symbol("if")` for a name that is a word of the language.
+- The library has `intersect` for lists, tuples and sets. A call with a list fitted this method and the one of the converter, and the test `test_forms_names` stopped. The converter keeps only the
+  method for other values, such as a text or a rule.
+- A search over all support functions found no other pair of methods of this kind.
 
 These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
 

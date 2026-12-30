@@ -629,18 +629,8 @@ function setdiff(first::Set{T}, second, third, others...)::Set{T} where {T}
     return kept
 end
 
-# The items of the first list that the second value has too, each one time.
-function intersect(first::Vector{T}, second)::Vector{T} where {T}
-    kept = T[]
-    for item in first
-        if item in second && !(item in kept)
-            push!(kept, item)
-        end
-    end
-    return kept
-end
-
-# In Julia, another first value than a list or a set gives a list too.
+# The items of the first value that the second one has too, each one time. The library has the methods for lists, tuples and sets. In Julia, each other
+# value, such as a rule or a text, gives a list too.
 function intersect(first, second)::Any
     if first isa AbstractSet
         throw(ArgumentError("intersect has no text for this type of set"))
@@ -649,7 +639,14 @@ function intersect(first, second)::Any
     for item in first
         push!(items, item)
     end
-    return intersect(narrow_list(items), second)
+    if second isa Union{AbstractVector,Tuple,AbstractSet}
+        return intersect(narrow_list(items), second)
+    end
+    others = Any[]
+    for other in second
+        push!(others, other)
+    end
+    return intersect(narrow_list(items), narrow_list(others))
 end
 
 # The type of the set is the one that Julia gives to a list of these parts.
