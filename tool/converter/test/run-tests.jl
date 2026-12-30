@@ -232,11 +232,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # A type parameter that is always the type of an argument is `typeof` of it, but not one that also stands inside another type.
         @test occursin("fieldcount(typeof(a))", get_sample(:have_equal_fields).text) && occursin("where {T}\n    return T\nend", get_sample(:get_item_type).text)
         # A method of a function of the language has the name of the function in its slot, without the `Base.` of its text.
-        methods = [converted for converted in SAMPLE.definitions if converted.thing !== nothing && converted.thing[1] === Base && !(converted.thing[2] in (:isempty, :getproperty, :convert, :lastindex, :eltype, :size, :keys))]
+        methods = [converted for converted in SAMPLE.definitions if converted.thing !== nothing && converted.thing[1] === Base && !(converted.thing in SAMPLE.names.own_functions) && !(converted.thing[2] in (:isempty, :getproperty, :convert, :eltype, :invperm))]
         @test all(is_accepted, methods)
         @test [compute_slot(converted) for converted in methods] == ["length(Texts)", "getindex(Texts,Int)", "==(Box,Box)",
             "setproperty!(Tally,Symbol,Any)", "propertynames(Tally)", "==(Wrapped,Wrapped)", "show(IO,Slot)", "print(IO,LampState)", "show(IO,LampState)", "getindex(Slot)",
-            "length(Crowd)", "getindex(Crowd,Any)", "setindex!(Crowd,Any,Any)", "push!(Crowd,Any)", "pop!(Crowd)", "iterate(Crowd,Vararg{Any})", "length(Team)", "iterate(Team,Any)", "getindex(Team,Int)", "hash(PartBag,UInt64)", "getindex(NoteList,Int)", "isless(ReleaseMonth,ReleaseMonth)", "setindex!(Tray,Any,Any)", "wait(CountedWork)", "fetch(CountedWork)"]
+            "length(Crowd)", "getindex(Crowd,Any)", "setindex!(Crowd,Any,Any)", "push!(Crowd,Any)", "pop!(Crowd)", "iterate(Crowd,Vararg{Any})", "length(Team)", "iterate(Team,Any)", "getindex(Team,Int)", "hash(PartBag,UInt64)", "getindex(NoteList,Int)", "isless(ReleaseMonth,ReleaseMonth)", "setindex!(Tray,Any,Any)", "wait(CountedWork)", "fetch(CountedWork)", "copy(CutBox)"]
         @test startswith(methods[3].text, "function Base.:(==)(a::Box, b::Box)\n")
     end
 
