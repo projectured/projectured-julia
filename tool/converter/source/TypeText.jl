@@ -95,11 +95,14 @@ ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing,
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
 
-"Whether a global name of the program means a function that the library of Giulia has: a function that `Base` exports or that `Base.CoreLogging` makes, with the same name."
+"""
+Whether a global name of the program means a function that the library of Giulia has: a function that `Base` has or that `Base.CoreLogging` makes,
+with the same name. `Base` does not export each of them, as `Base.process_signaled`.
+"""
 function is_library_function(names::ProgramNames, meaning::Meaning)
     name = meaning.thing[2]
     return meaning.kind === :function && haskey(names.library.functions, string(name)) &&
-        (Base.isexported(Base, name) && getglobal(Base, name) === meaning.value || is_log_thing(meaning.value, name))
+        (isdefined(Base, name) && getglobal(Base, name) === meaning.value || is_log_thing(meaning.value, name))
 end
 
 "Whether `value` is the function of the log of Julia with this name."
@@ -110,7 +113,7 @@ Whether the function `value` of Julia, with this name, takes methods of a progra
 library of Giulia writes its own methods of such a function as `function Base.eachindex(…)`.
 """
 takes_own_methods(names::ProgramNames, value, name::Symbol) = value in OWN_METHOD_FUNCTIONS ||
-    value isa Function && (Base.isidentifier(name) || Base.isoperator(name)) && Base.isexported(Base, name) && getglobal(Base, name) === value &&
+    value isa Function && (Base.isidentifier(name) || Base.isoperator(name)) && isdefined(Base, name) && getglobal(Base, name) === value &&
     any(startswith(string(name, "(")), names.library.operations)
 
 "The name of a type of Julia that the library of Giulia has too, with as many type parameters, or `nothing`."

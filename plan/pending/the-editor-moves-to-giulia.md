@@ -3602,6 +3602,22 @@ differ: two have `(;)` in place of `()`, and the constants `PROJECTURED_RELEASE_
 
 The four sets of `DeclaredApiTest.jl` are not counted yet. They wait for the next count of the kernel sets.
 
+### The branch `converter-function-variables`
+
+It starts from `converter-value-gaps`. A program that contains the editor needs these two rules.
+
+- [x] **A variable that holds a function is no type in a call with names.** A method can give a variable `make` one of some functions, and the converter took the call `make(…; name = value)` for the call of a
+  type that only the run knows. A variable that gets only functions keeps its call. Each other variable that is no `::Type` gets a test in the run, `if (make isa Type)`, with both forms.
+- [x] **A function that `Base` has and does not export** goes to the function of the library with the same name, such as `Base.process_signaled`. Before, only a table of the converter had such names.
+
+**Facts.** The library of Giulia 687ad5962 has 17 functions whose names `Base` has and does not export. A comparison of the text of each one with `Base` shows that it does the same. So the rule needs no list, and seven
+rows of the table `INNER_FUNCTIONS` go away.
+
+**The checks (2026-12-30).** The converter tests in Julia: 4,986 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 617 checks are equal in both languages. A small
+text with a process that a signal stopped gives the answers of Julia. The complete tests with Giulia and the texts of the whole editor are not compared yet.
+
+- [ ] The complete converter tests with Giulia, and the texts of the whole editor before and after, before a land.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as

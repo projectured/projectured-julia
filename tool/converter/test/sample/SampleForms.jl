@@ -1209,6 +1209,18 @@ make_paper(name::Symbol, values::Vector{Any}, names::Vector{Pair{Symbol, Any}}) 
 make_wide_paper(type::Type{<:Paper}, title, names) = type(title; width = 30, names...)
 make_red_sheet(title, names) = Sheet(title; color = :red, names...)
 make_blue_sheet(title, names...) = Sheet(title; color = :blue, names...)
+
+"A sheet of a width, from the type or the function `make`. Only the run knows which of them it is."
+make_with(make, title; width::Int = 5) = make(title; width, lines = String[title])
+make_green_sheet(title; width = 1, lines = String[]) = Sheet(title; color = :green, width = width + 1, lines)
+list_made_sheets(title) = Any[make_with(Sheet, title), make_with(make_green_sheet, title; width = 6)]
+"The same with a variable that holds only functions. It has the name of the argument that gets a type."
+function make_sheet_of_kind(kind::Symbol, title, names)
+    make = kind === :green ? make_green_sheet : kind === :red ? make_red_card : (title; lines, width = 0) -> string(title, width, length(lines))
+    return make(title; lines = String[title], names...)
+end
+make_red_card(title; lines) = make_red_sheet(title, (; lines))
+
 write_other_sides(table) = write_sides(; middle = 0, table...)
 write_one_side(name::Symbol, side) = write_sides(; left = 1, right = 2, middle = 3, (name => side,)...)
 fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)

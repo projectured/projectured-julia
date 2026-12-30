@@ -25,7 +25,8 @@ A converted program starts with the library of Giulia, which has functions of Ju
 checkout. So when the library gets a new function, the next run uses it, and the converter
 needs no change.
 
-- **A call** of a function that `Base` exports goes to the function of the library with the same name.
+- **A call** of a function of `Base` goes to the function of the library with the same name. `Base` does not
+  export each of them, such as `Base.process_signaled`.
 - **A method** that the program adds to such a function, such as `Base.isempty(texts::Texts)`,
   becomes a method of the function of the library.
 - **An equal name.** The library also has helpers with names of their own. A thing of the program
@@ -1069,6 +1070,13 @@ end
 - `NameConstructor` takes one more function, `has_name`. It gives `false` for a type that a run can not find by a name, and such a type gets
   no method.
 - A new document that a person adds in Giulia by hand needs a row in the table and its own `make_from_names`.
+
+The variable `make` in `make(title; width = 5)` can hold a type and also a function. The converter looks at what the variable holds:
+
+- An argument `make::Type` is always a type, so the call becomes `take_made_value(make_from_names(make, …))`.
+- A variable that gets only functions is never a type, so the call stays as it is. Such a value is the name of a function, a closure, an `if`
+  with such values, or a variable of this kind.
+- Each other variable gets a test in the run: `if (make isa Type)` does the first form, and the other branch calls the function.
 
 ### The type of a document without its cells
 
