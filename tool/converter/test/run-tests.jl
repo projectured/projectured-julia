@@ -1519,8 +1519,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         has_label_method(count) = (list_kinds(:get_stored_type, :get_stored_type => -1, :Label => count); any(contains("Type{Label}"), texts[]))
         @test !has_label_method(TYPE_ONLY) && has_label_method(LISTED_TYPE)
         # The list constructor makes a value of the type of another value.
-        @test :method in list_kinds(:make_from_list, :make_from_list => -1, :Note => LISTED_TYPE) && occursin("no code of the part makes a value for ", only(texts[]))
-        @test :method in list_kinds(:make_from_list, :make_from_list => -1, :Note => -1) && !occursin("no code of the part", only(texts[]))
+        @test :method in list_kinds(:make_from_list, :make_from_list => -1, :Note => LISTED_TYPE) && all(contains("no code of the part makes a value for "), texts[])
+        @test :method in list_kinds(:make_from_list, :make_from_list => -1, :Note => -1) && !any(contains("no code of the part"), texts[])
         # The part names a test that only Julia runs. The converter does not take it, and the report names it.
         @test occursin("so only Julia runs them, and no count here has them: `test_other()`.", sprint(write_report, BOXES, GiuliaAnswer("0000000", make_verdicts(BOXES), String[])))
         wrong = ProgramRules("the sample program", SAMPLE_RULES.root, SAMPLE_RULES.packages, SAMPLE_RULES.entries, SAMPLE_RULES.area_of;
