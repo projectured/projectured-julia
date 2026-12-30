@@ -1133,6 +1133,7 @@ function write_call!(c::Conversion, x::Expr)::String
     end
     if is_own_thing(c.names, thing)
         add_need!(c, thing, count_values(arguments))
+        any(argument -> is_type_name(c, argument), arguments) && add_given_structs!(c, x)
         return string(get_name(c.names, thing), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     return write_library_call!(c, meaning, arguments)
@@ -1385,8 +1386,9 @@ function write_value_call!(c::Conversion, callee, arguments)
     gives_type(x) = get_head(x) === :call && (meaning = find_global(c, x.args[1])) !== nothing && is_own_thing(c.names, meaning.thing) &&
         any(form -> startswith(string(form), string(make_type_call_form(get_name(c.names, meaning.thing)), "(")), c.forms)
     question = find_type_question(c, callee)
-    is_type_call = gives_type(callee) || question !== nothing && make_type_call_form(question) in c.forms || callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
+    is_type_call = gives_type(callee) || find_given_structs(c, callee) !== nothing || question !== nothing && make_type_call_form(question) in c.forms || callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
     if is_type_call && constructor !== nothing && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
+        add_given_structs!(c, callee)
         return write_value!(c, make_list_constructor_call(constructor, callee, arguments))
     end
     named = find_named_type_call(c, callee, arguments)

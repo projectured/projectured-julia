@@ -11,7 +11,11 @@
 #     end
 #
 # The Julia program does not have these methods. A replacement calls the function in the place
-# of `T(values...)`. When Julia has a constructor `Box()` for a struct with fields, an empty list calls it. The same is true for a
+# of `T(values...)`. The converter also writes the call for the type that a function gives, as in
+# `find_type(Memo)(values...)`, when Julia knows each struct that the function can give. A part of the program then has the
+# methods of each of these structs, also when no other code makes a value of it.
+#
+# When Julia has a constructor `Box()` for a struct with fields, an empty list calls it. The same is true for a
 # list with another count of values, when the program has a call `find_type(x)(a, b)` with this count and `find_type` can give the struct,
 # and when the rules give this count for the struct.
 
@@ -33,6 +37,41 @@ function has_constructor(type, count::Int, value_count::Int)
 end
 
 """
+The type that the inference of Julia gives for the call `x` of a function of the program, or `nothing` for another call and for one without a type as its
+result. An argument that names a type, as in `find_type(Memo)`, is this type for the inference, and each other one can have any type.
+"""
+function infer_called_type(c::Conversion, x::Expr)
+    x.head === :call && !any(value -> get_head(value) === :..., x.args) || return nothing
+    meaning = find_global(c, x.args[1])
+    meaning !== nothing && meaning.value isa Function && is_own_thing(c.names, meaning.thing) || return nothing
+    arguments = Type[is_type_name(c, value) ? Type{find_global(c, value).value} : Any for value in x.args[2:end] if !(get_head(value) in (:parameters, :kw))]
+    type = Base.invokelatest(Base.infer_return_type, meaning.value, Tuple{arguments...})
+    return type isa Type && type !== Union{} && type <: Type ? type : nothing
+end
+
+"""
+The structs that the call `x` can give, such as `Note` and `Card` for `find_type(Memo)`, each below the supertype of the constructor function of the rules.
+The result is `nothing` for a call that can give another type too, such as one with the result `Type{<:Memo}`.
+"""
+function find_given_structs(c::Conversion, x)
+    constructor = c.names.rules.list_constructor
+    constructor !== nothing && x isa Expr || return nothing
+    type = infer_called_type(c, x)
+    type === nothing && return nothing
+    types = map(part -> Base.isType(part) ? only(part.parameters) : nothing, Base.uniontypes(type))
+    is_struct(type) = type isa Type && type <: constructor.supertype && isstructtype(Base.unwrap_unionall(type)) && !isabstracttype(type)
+    return all(is_struct, types) ? types : nothing
+end
+
+"The method makes a value of each struct that the call `x` can give, or it gives the type to a method that does."
+function add_given_structs!(c::Conversion, x)
+    for type in something(find_given_structs(c, x), ())
+        add_need!(c, find_global(c, Base.unwrap_unionall(type).name.wrapper).thing)
+    end
+    return nothing
+end
+
+"""
 The types that a function of the program gives to a call such as `find_type(x)(a, b)`, each with the count of the values there. The inference
 of Julia knows these types. A function that can give each type, such as one with the result `Type`, is not in the list.
 """
@@ -42,11 +81,8 @@ function find_called_types(names::ProgramNames, definitions::Vector{Definition})
         x isa Expr || return nothing
         foreach(part -> visit(c, part), x.args)
         x.head === :call && get_head(x.args[1]) === :call && !any(value -> get_head(value) in (:parameters, :kw, :...), x.args) || return nothing
-        meaning = find_global(c, x.args[1].args[1])
-        meaning !== nothing && meaning.value isa Function && is_own_thing(names, meaning.thing) || return nothing
-        given = count(value -> !(get_head(value) in (:parameters, :kw)), x.args[1].args) - 1
-        type = Base.invokelatest(Base.infer_return_type, meaning.value, NTuple{given, Any})
-        type isa Type && type !== Union{} && type <: Type && !(DataType <: type) && push!(called, type => length(x.args) - 1)
+        type = infer_called_type(c, x.args[1])
+        type === nothing || DataType <: type || push!(called, type => length(x.args) - 1)
         return nothing
     end
     foreach(definition -> visit(Conversion(names, definition.owner), definition.form), definitions)

@@ -259,10 +259,10 @@ end
 
 """
 Whether `x` is a type that only the run knows and that can stand before a list: a call that gives the type of the items of a list, as
-`eltype(list)[a, b]` has it, or the type parameter of a local function, as in `T[a, b]`.
+`eltype(list)[a, b]` has it, a call that gives a struct of the program, as `find_type(Memo)[a, b]`, or the type parameter of a local function, as in `T[a, b]`.
 """
 gives_item_type(c::Conversion, x) = has_support(c, "make_list_of_type") &&
-    (get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eltype) || is_type_of_closure(c, x))
+    (get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eltype) || find_given_structs(c, x) !== nothing || is_type_of_closure(c, x))
 
 "Whether the variable `x` is a type parameter of a local function, which gets a type as its argument in Giulia."
 is_type_of_closure(c::Conversion, x) = x isa Symbol && has_part(c.code) do part
