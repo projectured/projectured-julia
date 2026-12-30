@@ -21,6 +21,7 @@ function test_foreign_calls()
 
     @testset "texts" begin
         @test ForeignProgram.count_bytes("aé") == 3 && ForeignProgram.count_signs("abc", 2) == ForeignProgram.count_signs("abc", Int8(2)) == 2
+        @test ForeignProgram.count_letters("aé") == 3 && ForeignProgram.count_copied_letters("four") == 4
         @test ForeignProgram.describe_error(2) == "No such file or directory"
         @test ForeignProgram.read_unknown_setting()
     end

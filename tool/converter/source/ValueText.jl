@@ -1258,21 +1258,32 @@ end
 """
 The code for `Dict(key => value for item in items)` when only the run knows the types of the pairs. `rule` is what the inference of
 Julia finds for them. A dictionary with pairs takes its types from them, as in Julia. An empty one is a `Dict{Any,Any}` when the
-inference finds no type of a pair in any run. When a run can find one, an empty dictionary is an error.
+inference finds no type of a pair in any run. When a run can find one, only a source of the type `Vector{Any}` gives this dictionary, and an
+empty dictionary from another source is an error.
 """
 function write_open_dictionary(c::Conversion, rule::RuleType, generator)
     has_support(c, "make_open_dictionary") || return nothing
     is_open = rule.is_settled && get_head(generator) === :generator && !(rule.element isa DataType) && rule.element !== Union{}
     keys, values = gensym("filled_keys"), gensym("filled_values")   # `keys` and `values` are functions of the language
+    list = Expr(:ref, GlobalRef(Core, :Any))
+    variables = Any[Expr(:(=), keys, list), Expr(:(=), values, list)]
+    maker = Expr(:support, is_open ? "make_open_dictionary" : "make_filled_dictionary", keys, values)
+    if !is_open && rule.is_open_for_any && has_support(c, "make_sourced_dictionary") && has_plain_source(generator)
+        source = gensym("filled_source")
+        pushfirst!(variables, Expr(:(=), source, generator.args[2].args[2]))
+        generator = Expr(:generator, generator.args[1], Expr(:(=), generator.args[2].args[1], source))
+        maker = Expr(:support, "make_sourced_dictionary", keys, values, source)
+    end
     # A pair computes its key first.
     loop = write_generator_loop(generator) do pair
         Expr(:block, Expr(:call, GlobalRef(Base, :push!), keys, pair.args[2]), Expr(:call, GlobalRef(Base, :push!), values, pair.args[3]))
     end
-    loop === nothing && return nothing
-    list = Expr(:ref, GlobalRef(Core, :Any))
-    return Expr(:let, Expr(:block, Expr(:(=), keys, list), Expr(:(=), values, list)),
-        Expr(:block, loop, Expr(:support, is_open ? "make_open_dictionary" : "make_filled_dictionary", keys, values)))
+    return loop === nothing ? nothing : Expr(:let, Expr(:block, variables...), Expr(:block, loop, maker))
 end
+
+"Whether `generator` has one loop without a condition, and reads its list from a variable, a field or a place. A call in the loop can have a form of its own."
+has_plain_source(generator) = get_head(generator) === :generator && length(generator.args) == 2 && get_head(generator.args[2]) === :(=) &&
+    (generator.args[2].args[2] isa Symbol || get_head(generator.args[2].args[2]) in (:., :ref))
 
 """
 The code that computes the key and the value of each pair, and then fills a new dictionary, in the

@@ -470,6 +470,14 @@ function make_filled_dictionary(keys::Vector{Any}, values::Vector{Any})::Any
     return fill_open_dictionary(narrow_list(keys), narrow_list(values))
 end
 
+# The same for a rule that reads `source`, and whose types are open for a list with values of each type. Then an empty dictionary has open types.
+function make_sourced_dictionary(keys::Vector{Any}, values::Vector{Any}, source)::Any
+    if length(keys) == 0 && source isa Vector{Any}
+        return Dict{Any,Any}()
+    end
+    return make_filled_dictionary(keys, values)
+end
+
 function fill_open_dictionary(keys::Vector{K}, values::Vector{V})::Dict{K,V} where {K, V}
     dictionary = Dict{K,V}()
     for place in 1:length(keys)

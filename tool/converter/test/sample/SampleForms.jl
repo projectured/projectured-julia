@@ -1049,8 +1049,11 @@ function write_marks(count::Int)
     return texts, foldl(add_two, [1, 2, count]), add_two(size, count; by = 3), join_all(1, texts...; between = " "), join_all(2)
 end
 
-"Only the run knows the types of the values, so the pairs decide the types of the dictionary."
+"Only the run knows the types of the values, so the pairs decide the types of the dictionary. An empty list with open values gives open types."
 list_open_sizes(parts) = Dict(name => (size === nothing ? "none" : size) for (name, size) in parts)
+
+"The run can know the type of `other`, so the converter does not know the types of an empty dictionary."
+list_filled_sizes(parts, other) = Dict(name => (size === nothing ? other : size) for (name, size) in parts)
 
 "The list holds values of each type, so Julia finds no type for the pairs in any run, and an empty list gives a dictionary with open types."
 list_row_sizes(rows::Vector{Any}) = Dict(first(row) => last(row) for row in rows)
