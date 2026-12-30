@@ -17,7 +17,7 @@ using .ConverterModule: get_head, get_signature_call, can_be_in_program, find_co
     write_day_record, read_day_record, write_day_report, find_test_faults, find_gone_tests, find_replacement_faults, make_added_definitions, make_list_constructors, NameConstructor, make_name_constructors, fill_name_tables, find_called_types, has_constructor, restore_own_texts!,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     ADDED, find_giulia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
-    convert_definition, make_keyword_form, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, stop_method!, restore_stopped_methods!, restore_accepted_methods!, find_waiting_callers, join_refused_names, write_stopping_method, tests_missing_type, find_running_constants, misses_definition, find_lost_names, find_library_type, STOPPING_BODY, stop_idle_methods!, is_inside_module, Need, Conversion, write_type_value!, write_supertype!, make_program_names, TrialProgram, remove_hidden_methods, expand_macros, make_text_form, make_present_form, make_test_returns, has_name_inside, takes_types, describe_giulia_version, read_giulia_version, make_default_form, ProgramNames, has_waiting_method,
+    convert_definition, make_keyword_form, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, stop_method!, restore_stopped_methods!, restore_accepted_methods!, find_waiting_callers, join_refused_names, write_stopping_method, write_partial_method, tests_missing_type, find_running_constants, misses_definition, find_lost_names, find_library_type, STOPPING_BODY, stop_idle_methods!, is_inside_module, Need, Conversion, write_type_value!, write_supertype!, make_program_names, TrialProgram, remove_hidden_methods, expand_macros, make_text_form, make_present_form, make_test_returns, has_name_inside, takes_types, describe_giulia_version, read_giulia_version, make_default_form, ProgramNames, has_waiting_method,
     send_text, TRIAL_BRANCH, LIBRARY_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_type_call_form, make_part_form, make_early_form, make_item_form, calls_own_function, read_operation_slots,
     find_element_type, find_rule_type, RuleType, list_generators, visit_generators!, find_run_methods, find_code_lines, find_last_line, read_method_list, write_method_list, write_list_report, collect_definition_names, write_stored_program, TYPE_ONLY, LISTED_TYPE, find_test_part, ConvertedDefinition, ConvertedProgram
 
@@ -1811,6 +1811,33 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[]); stop_unconverted_methods!(answer, with_table)
         @test occursin("ModuleName(:count_letters, count_letters, false, true, ", table.text) && !is_accepted(own_letters) && is_accepted(with_table.definitions[letters])
         @test startswith(with_table.definitions[letters].text, "function count_letters(value::Never, values...)::Any\n") && occursin("Binding", answer.stopping_methods[letters].message)
+        # A method stops only at the statement without a text, when nobody reads the value of this statement. The error has the name of the method and the reason.
+        find_place(name) = only(findall(converted -> converted.thing !== nothing && converted.thing[2] === name && converted.definition.kind === :method, with_table.definitions))
+        answering = find_place(:compute_answer); own_answer, first_verdict = answer.own_definitions[answering], answer.stopping_methods[answering]
+        @test !is_accepted(own_answer) && answer.partial_methods == Set([answering]) && occursin("    if !(answer isa Expr)\n        return answer\n    end\n", with_table.definitions[answering].text)
+        @test occursin("\n        stop_at_missing_form(\"the program has no text for a statement of ModuleProgram.compute_answer (`eval`: `eval`)\")\n    end\n    return run_answer(", with_table.definitions[answering].text)
+        # The whole body stops when its first statement has no text, and when the method needs the value of the statement.
+        function write_partial_text(form)
+            push!(with_table.definitions, convert_definition(with_table.names, Definition(:method, ModuleProgram, "", 1, form, form, nothing)))
+            @test !is_accepted(last(with_table.definitions))
+            partial = write_partial_method(with_table, lastindex(with_table.definitions)); pop!(with_table.definitions)
+            return partial === nothing ? "" : partial.text
+        end
+        @test write_partial_text(:(function run_answer(code, name::Symbol); Core.eval(ModuleProgram, code); return name; end)) == ""
+        @test write_partial_text(:(function run_answer(code, name::Symbol); value = Core.eval(ModuleProgram, code); return value; end)) == ""
+        # A `catch` of an executable would take the stop, so the whole body stops then too. A `finally` does not take it, and neither does the `catch` before the statement.
+        @test write_partial_text(:(function run_answer(code, names::Vector{Symbol}); push!(names, :one); try; Core.eval(ModuleProgram, code); catch; return nothing; end; return names; end)) == ""
+        @test count("stop_at_missing_form", write_partial_text(:(function run_answer(code, names::Vector{Symbol}); push!(names, :one); try; Core.eval(ModuleProgram, code); finally; push!(names, :two); end; return names; end))) == 1
+        @test count("stop_at_missing_form", write_partial_text(:(function run_answer(code, names::Vector{Symbol}); try; push!(names, :one); catch; Core.eval(ModuleProgram, code); end; Core.eval(ModuleProgram, code); return names; end))) == 2
+        # The lines and the variables of a statement without a text go away with it, and the next statements keep their text.
+        @test write_partial_text(:(function run_answer(code, names::Vector{Symbol}); push!(names, :one); push!(names, Core.eval(ModuleProgram, [name for name in code])); push!(names, :two); return names; end)) ==
+            "function run_answer(code, names::Vector{Symbol})\n    push!(names, :one)\n    stop_at_missing_form(\"the program has no text for a statement of ModuleProgram.run_answer (`eval`: `eval`)\")\n    push!(names, :two)\n    return names\nend"
+        push!(answer.kept, answering)
+        @test occursin("- Refused methods that work here until a run reaches a statement without a text: 1: `ModuleProgram.compute_answer(answer, steps::Vector{Symbol})`.\n", sprint(write_stored_program, with_table, answer))
+        # When Giulia refuses the text of such a method, the whole body stops, and the first verdict stays.
+        @test stop_method!(answer, with_table, answering, GiuliaVerdict(:refused, "a wrong call")) && isempty(answer.partial_methods) && with_table.definitions[answering].forms ⊇ [:stopping_body]
+        @test answer.own_definitions[answering] === own_answer && answer.stopping_methods[answering] === first_verdict
+        @test Base.invokelatest(() -> ModuleProgram.compute_answer(:(1 + 2), Symbol[])) == 3
         restore_own_texts!(answer, with_table); @test with_table.definitions[letters] === own_letters
         @test Base.invokelatest(() -> (ModuleTest.test_modules(); true))
     end

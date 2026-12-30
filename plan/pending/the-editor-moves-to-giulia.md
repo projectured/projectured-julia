@@ -3885,3 +3885,23 @@ Both samples pass in Julia and in Giulia 41a3651f1. The sample `LayoutProgram.jl
 - A call of a type that only the run knows, `Type{<:Record}`, waits for Giulia. Its set in `LayoutTest.jl` does not pass there.
 - The print of a number with the option `:compact`, as in a cell of a data frame, waits for Giulia too: Julia writes `0.333333`, and Giulia writes all digits. The set for it in `LayoutTest.jl` does not
   pass there. The test of the converter expects exactly these two names, so it fails when Giulia gives the text of Julia.
+
+### The branch `converter-one-statement`
+
+This branch starts at `converter-raise-repairs`. It does not land before the user saw the list of the methods that change.
+
+The method `_evaluate_answer` of the reference rules has one statement that runs new code, `Core.eval(…)`. Most answers of a rule are finished values, such as `:hit`, and never reach it. The converter refused the
+whole method because of this statement, so each test set of the rules that asks for an answer stopped.
+
+- [x] **Only the statement stops.** In a part with `stops`, a statement that has no text and whose value nobody reads becomes `stop_at_missing_form(…)` with the name of the method and the reason. The other
+  statements keep their text (`write_statement_or_stop!`, `write_partial_method`). The rule goes through `stop_method!`, as the stop of a whole body and of the default values. When Giulia refuses the text, the
+  whole body stops.
+- [x] A value never comes from a stop. When the method needs the value of the statement, the whole body stops as before, so no type is a guess.
+- [x] A statement in a `try` with a `catch` does not stop alone. In an executable, the `catch` takes the stop as an exception. The method `_watch_console_input!` of the console showed this: its `catch` ends the loop, so
+  the console got no input and wrote no message.
+- [x] The method counts as refused, and the report names each method of this kind.
+- [x] The sample `compute_answer` in the part "modules" has the same form as the method of the editor.
+- [x] The 28 test sets of the reference rules in Giulia 64bb2d2ce: 20 pass. Two more stop at the text of code in a print (`10i`, `=> (owner, rest)`), three reach `Core.eval`, and three have a form that Giulia lacks.
+  One of the three that reach `Core.eval`, `the object is closed`, passed before for a wrong reason: it expects an error, and the stop was one.
+- [ ] The list of the methods of the kernel, the platform, the formats and the application that now work until they reach such a statement.
+- [ ] The complete converter tests.

@@ -21,5 +21,9 @@ function test_modules()
         @test_throws MethodError ModuleProgram.find_value(shapes, :count_letters)(3)
         @test ModuleProgram.find_value(shapes, :measure_box)(ModuleProgram.Shapes.Box(3), 1) == 5
     end
+    @testset "a statement without a text stops alone" begin
+        steps = Symbol[]
+        @test ModuleProgram.compute_answer(:hit, steps) === :hit && ModuleProgram.compute_answer(3, steps) == 3 && steps == [:read, :read]
+    end
 end
 end

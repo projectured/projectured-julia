@@ -13,6 +13,9 @@ const STOPPING_BODY = :stopping_body
 "The form of such a method whose default values only stop too, because Giulia does not take one of them."
 const STOPPING_DEFAULTS = :stopping_defaults
 
+"The form of a method in which only the statements without a text stop. Nothing reads the value of such a statement, so the method needs no other value in its place."
+const STOPPING_STATEMENTS = :stopping_statements
+
 "Why a method only stops: the converter or Giulia refused it, the list of a part does not have it, or no code of the part makes a value for it. The error starts with this text."
 const STOP_CAUSES = (refused = "the program has no text for ", idle = "the list of the methods that run does not have ", unmade = "no code of the part makes a value for ")
 
@@ -41,6 +44,19 @@ function write_stopping_method(program::ConvertedProgram, index::Int, cause::Sym
     return ConvertedDefinition(definition, new.thing, new.counts, new.text, new.reasons, new.needs, new.forms)
 end
 
+"""
+The refused method `index` with a stop in the place of each statement that has no text and whose value nobody reads, or `nothing` when
+the converter still refuses it. A run of the method works until it reaches such a statement. When the first statement is one of them, the
+result is `nothing` too, because a body that only stops says the same.
+"""
+function write_partial_method(program::ConvertedProgram, index::Int)
+    names = program.names; old = program.definitions[index]; definition = old.definition
+    definition.kind === :method && old.thing !== nothing && !is_accepted(old) && !haskey(names.tests, old.thing) && !(old.thing in names.starts) || return nothing
+    new = convert_definition(names, definition, union(old.forms, Set([STOPPING_STATEMENTS])))
+    lines = split(new.text, '\n')
+    return is_accepted(new) && !(length(lines) > 1 && startswith(lines[2], string("    ", MISSING_FORM_STOP, "("))) ? new : nothing
+end
+
 "The signature of a method in which each default value stops with the error `text`."
 function stop_defaults(x, text::String)
     x isa Expr || return x
@@ -50,9 +66,10 @@ function stop_defaults(x, text::String)
 end
 
 """
-Give the definition `index` a body that only stops, and write down the `verdict` about its own body. When the converter or Giulia
-refuses the method with such a body too, the default values of the method stop. A constant gets the value that Julia computed. The
-result is `false` when the definition has no such text.
+Give the definition `index` a body that stops, and write down the `verdict` about its own body. In a method that the converter refuses,
+only the statements without a text stop when this is possible (`write_partial_method`). When Giulia refuses this text, the whole body
+only stops. When the converter or Giulia refuses the method with such a body too, the default values of the method stop. A constant gets
+the value that Julia computed. The result is `false` when the definition has no such text.
 """
 function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::Int, verdict::GiuliaVerdict)
     stored = STORED_VALUE in program.definitions[index].forms ? nothing : write_stored_value(program, index)
@@ -62,12 +79,14 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
         return true
     end
     old = program.definitions[index]
-    is_stopped = STOPPING_BODY in old.forms
-    stopping = is_stopped ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., STOPPING_DEFAULTS]) : write_stopping_method(program, index)
+    is_stopped = STOPPING_BODY in old.forms; is_partial = STOPPING_STATEMENTS in old.forms
+    stopping = is_stopped ? nothing : write_partial_method(program, index)
+    stopping === nothing && (stopping = is_stopped ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., STOPPING_DEFAULTS]) : write_stopping_method(program, index))
     stopping === nothing && !is_stopped && (stopping = write_stopping_method(program, index; forms = [STOPPING_DEFAULTS]))
     stopping === nothing && return false
     program.definitions[index] = stopping
-    is_stopped && return true
+    STOPPING_STATEMENTS in stopping.forms ? push!(answer.partial_methods, index) : delete!(answer.partial_methods, index)
+    (is_stopped || is_partial) && return true
     answer.own_definitions[index] = old
     answer.stopping_methods[index] = verdict
     return true

@@ -876,6 +876,29 @@ the list does not have, the test stops with this name. Then write the list again
 `getproperty(event::SDL_Event, name)`, keeps its body, because the list has only files of the program. The part `json` of
 [JsonWindowRules.jl](../../tool/converter/rule/JsonWindowRules.jl) is an example, and this file has the two commands that write its list.
 
+When the converter has no text for one statement of a method, and nobody reads the value of this statement, a part with `stops` does not lose
+the whole method. Only this statement stops:
+
+```
+function compute_answer(answer, steps::Vector{Symbol})::Any
+    push!(steps, :read)
+    if !(answer isa Expr)
+        return answer
+    end
+    ...
+    stop_at_missing_form("the program has no text for a statement of ModuleProgram.compute_answer (`eval`: `eval`)")
+```
+
+So `compute_answer(:hit, steps)` works, and a call that needs new code stops there. The method counts as refused, and the report of the program names
+each method of this kind, because it can change a value or write a file before it stops. The whole body stops as before in these cases:
+
+- The method needs the value of the statement.
+- The statement is the first one of the method.
+- The statement is in a `try` with a `catch`. In an executable, this `catch` would take the stop, and the program would go on without a message.
+- Giulia refuses the text.
+
+The method is in [ModuleProgram.jl](../../tool/converter/test/sample/ModuleProgram.jl).
+
 Such a part is a program for a run, and not for a count. So a method that Giulia refuses also gets a body that only stops
 with its name, and so does a function that has no method in the part. An error of another method can be the reason of such an
 answer. So after the last question, each refused method gets its own body one more time. When methods call each other, Giulia can refuse all of
