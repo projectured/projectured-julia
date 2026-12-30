@@ -1,7 +1,7 @@
 """
     ProjecturedOllama
 
-The Ollama adapter, a package of its own because it needs HTTP and JSON3.
+The Ollama adapter, a package of its own because it needs HTTP and JSON.
 `using ProjecturedOllama` gives `OllamaLlm`; the slice is `OllamaModule`, in `source/adapter/ollama/`.
 
 The written `using` lines below bind each module of a lower package that a file of

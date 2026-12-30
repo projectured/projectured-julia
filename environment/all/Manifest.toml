@@ -667,7 +667,7 @@ uuid = "a63ad114-7e13-5084-954f-fe012c677804"
 version = "1.11.0"
 
 [[deps.ModelContextProtocol]]
-deps = ["Base64", "DataStructures", "Dates", "HTTP", "JSON3", "JWTs", "Logging", "MacroTools", "OrderedCollections", "PrecompileTools", "Random", "SHA", "Sockets", "StructTypes", "URIs", "UUIDs"]
+deps = ["Base64", "DataStructures", "Dates", "HTTP", "JSON", "JSON3", "JWTs", "Logging", "MacroTools", "OrderedCollections", "PrecompileTools", "Random", "SHA", "Sockets", "StructTypes", "URIs", "UUIDs"]
 path = "../../../ModelContextProtocol.jl"
 uuid = "318f8e74-e016-4659-bb5b-d8af92946dd5"
 version = "0.7.1"
@@ -839,7 +839,7 @@ uuid = "c086a6dc-7bb1-453d-ac62-5c5ddfbfdd44"
 version = "0.1.0"
 
 [[deps.ProjecturedACPTest]]
-deps = ["JSON3", "ProjecturedACP", "ProjecturedKernel", "ProjecturedKernelTest", "ProjecturedPrecompile", "Test"]
+deps = ["JSON", "ProjecturedACP", "ProjecturedKernel", "ProjecturedKernelTest", "ProjecturedPrecompile", "Test"]
 path = "../../package/ProjecturedACPTest"
 uuid = "dfd9a8b0-7188-4a87-beb1-6fdb9ddf5993"
 version = "0.1.0"
@@ -863,13 +863,13 @@ uuid = "3e41c706-0d64-40b0-8e9d-89616f7fa6cc"
 version = "0.1.0"
 
 [[deps.ProjecturedAnthropic]]
-deps = ["Base64", "HTTP", "JSON3", "ProjecturedKernel", "ProjecturedPrecompile"]
+deps = ["Base64", "HTTP", "JSON", "ProjecturedKernel", "ProjecturedPrecompile"]
 path = "../../package/ProjecturedAnthropic"
 uuid = "7a22cfc9-547a-444c-98bf-c26ac0f0a0b0"
 version = "0.1.0"
 
 [[deps.ProjecturedAnthropicTest]]
-deps = ["HTTP", "JSON3", "ProjecturedAnthropic", "ProjecturedKernel", "ProjecturedKernelTest", "ProjecturedPrecompile", "Test"]
+deps = ["HTTP", "JSON", "ProjecturedAnthropic", "ProjecturedKernel", "ProjecturedKernelTest", "ProjecturedPrecompile", "Test"]
 path = "../../package/ProjecturedAnthropicTest"
 uuid = "6d6e7243-47fe-4ef5-bfc4-3f9d59ae8572"
 version = "0.1.0"
@@ -1160,13 +1160,13 @@ uuid = "8053727f-93c2-44b0-a108-4c98e4ff6a44"
 version = "0.1.0"
 
 [[deps.ProjecturedLanguageServer]]
-deps = ["JSON3", "ProjecturedKernel", "ProjecturedPlatform", "ProjecturedPrecompile"]
+deps = ["JSON", "ProjecturedKernel", "ProjecturedPlatform", "ProjecturedPrecompile"]
 path = "../../package/ProjecturedLanguageServer"
 uuid = "1a85e49b-8115-4d59-ab70-0d3513ffc95a"
 version = "0.1.0"
 
 [[deps.ProjecturedLanguageServerTest]]
-deps = ["JSON3", "ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedLanguageServer", "ProjecturedPlatform", "ProjecturedPrecompile", "Test"]
+deps = ["JSON", "ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedLanguageServer", "ProjecturedPlatform", "ProjecturedPrecompile", "Test"]
 path = "../../package/ProjecturedLanguageServerTest"
 uuid = "89a8c5db-d214-43b7-bd23-0f81c1cfe4b0"
 version = "0.1.0"
@@ -1256,25 +1256,25 @@ uuid = "b5c88522-b0a8-403b-b9a3-0ff1b237a7b9"
 version = "0.1.0"
 
 [[deps.ProjecturedOllama]]
-deps = ["Base64", "HTTP", "JSON3", "ProjecturedKernel", "ProjecturedPrecompile"]
+deps = ["Base64", "HTTP", "JSON", "ProjecturedKernel", "ProjecturedPrecompile"]
 path = "../../package/ProjecturedOllama"
 uuid = "1e313069-2975-45bd-ba6e-35a6296eb437"
 version = "0.1.0"
 
 [[deps.ProjecturedOllamaTest]]
-deps = ["HTTP", "JSON3", "ProjecturedKernel", "ProjecturedKernelTest", "ProjecturedOllama", "ProjecturedPrecompile", "Test"]
+deps = ["HTTP", "JSON", "ProjecturedKernel", "ProjecturedKernelTest", "ProjecturedOllama", "ProjecturedPrecompile", "Test"]
 path = "../../package/ProjecturedOllamaTest"
 uuid = "5226cae2-817a-4f8b-bb8c-b345e62d49a4"
 version = "0.1.0"
 
 [[deps.ProjecturedOpenRouter]]
-deps = ["HTTP", "JSON3", "ProjecturedKernel"]
+deps = ["HTTP", "JSON", "ProjecturedKernel"]
 path = "../../package/ProjecturedOpenRouter"
 uuid = "52a43d73-2617-4b68-a734-0e5186e9ad8a"
 version = "0.1.0"
 
 [[deps.ProjecturedOpenRouterTest]]
-deps = ["JSON3", "ProjecturedKernel", "ProjecturedKernelTest", "ProjecturedOpenRouter", "ProjecturedPrecompile", "Test"]
+deps = ["JSON", "ProjecturedKernel", "ProjecturedKernelTest", "ProjecturedOpenRouter", "ProjecturedPrecompile", "Test"]
 path = "../../package/ProjecturedOpenRouterTest"
 uuid = "dc1d00c5-94ff-4244-b58f-31c92e267a9e"
 version = "0.1.0"
@@ -1490,7 +1490,7 @@ uuid = "fbb35dcc-61b4-4d33-836d-9545da8fa976"
 version = "0.1.0"
 
 [[deps.ProjecturedWeb]]
-deps = ["Base64", "HTTP", "JSON3", "ProjecturedKernel", "ProjecturedPlatform", "ProjecturedPrecompile"]
+deps = ["Base64", "HTTP", "JSON", "ProjecturedKernel", "ProjecturedPlatform", "ProjecturedPrecompile"]
 path = "../../package/ProjecturedWeb"
 uuid = "893c803c-8c7c-42c1-85f1-cc97ca81befb"
 version = "0.1.0"

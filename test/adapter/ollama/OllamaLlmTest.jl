@@ -277,8 +277,8 @@ function _ollama_resident_model(base_url::AbstractString = "http://localhost:114
         r = HTTP.get(base_url * "/api/ps"; status_exception = false,
                      readtimeout = 2, retry = false)
         r.status == 200 || return nothing
-        for model in get(JSON3.read(r.body), :models, ())
-            name = String(get(model, :name, ""))
+        for model in get(JSON.parse(r.body), "models", ())
+            name = String(get(model, "name", ""))
             isempty(name) && continue
             _ollama_can_chat(name, base_url) && return name
         end
@@ -290,10 +290,10 @@ end
 
 function _ollama_can_chat(model::AbstractString, base_url::AbstractString)
     r = HTTP.post(base_url * "/api/show", ["content-type" => "application/json"],
-                  JSON3.write(Dict("model" => model));
+                  JSON.json(Dict("model" => model));
                   status_exception = false, readtimeout = 5, retry = false)
     r.status == 200 || return false
-    any(c -> String(c) == "completion", get(JSON3.read(r.body), :capabilities, ()))
+    any(c -> String(c) == "completion", get(JSON.parse(r.body), "capabilities", ()))
 end
 
 function test_ollama_live(; model::Union{Nothing,AbstractString} = nothing)
@@ -334,7 +334,7 @@ end
 function _serve_json_requests(answer::Function)
     requests = Any[]
     server = HTTP.serve!("127.0.0.1", 0; listenany = true) do request
-        body = JSON3.read(request.body)
+        body = JSON.parse(request.body)
         push!(requests, (target = request.target, body = body))
         answer(body)
     end
@@ -364,7 +364,7 @@ prefix = ProjecturedOllama.OllamaModule._get_meaning_prefix
 
 # ── the request: the model, the texts with their prefix, batches of 64 ──
 server, requests = _serve_json_requests(body ->
-    HTTP.Response(200, JSON3.write(Dict("embeddings" => [[1.0, 2.0] for _ in body.input]))))
+    HTTP.Response(200, JSON.json(Dict("embeddings" => [[1.0, 2.0] for _ in body["input"]]))))
 try
     llm = OllamaLlm(; base_url = _get_local_url(server))
     vectors = compute_meaning_vectors(llm, ["text $i" for i in 1:70])
@@ -372,12 +372,12 @@ try
     @test eltype(vectors) == Float32
     @test length(requests) == 2
     @test all(request -> request.target == "/api/embed", requests)
-    @test requests[1].body.model == "nomic-embed-text"
-    @test length(requests[1].body.input) == 64
-    @test length(requests[2].body.input) == 6
-    @test requests[1].body.input[1] == "search_document: text 1"
+    @test requests[1].body["model"] == "nomic-embed-text"
+    @test length(requests[1].body["input"]) == 64
+    @test length(requests[2].body["input"]) == 6
+    @test requests[1].body["input"][1] == "search_document: text 1"
     @test size(compute_meaning_vectors(llm, ["busy"]; purpose = :query)) == (2, 1)
-    @test collect(requests[3].body.input) == ["search_query: busy"]
+    @test collect(requests[3].body["input"]) == ["search_query: busy"]
     @test size(compute_meaning_vectors(llm, String[])) == (0, 0)
     @test length(requests) == 3
     @test_throws ErrorException compute_meaning_vectors(llm, ["x"]; purpose = :answer)
@@ -387,7 +387,7 @@ end
 
 # ── a server that answers too few vectors is refused ──
 short, _ = _serve_json_requests(body ->
-    HTTP.Response(200, JSON3.write(Dict("embeddings" => [[1.0]]))))
+    HTTP.Response(200, JSON.json(Dict("embeddings" => [[1.0]]))))
 try
     llm = OllamaLlm(; base_url = _get_local_url(short))
     @test_throws ErrorException compute_meaning_vectors(llm, ["a", "b"])
@@ -397,8 +397,8 @@ end
 
 # ── a model that is not pulled: the error says how to pull it ──
 refusing, _ = _serve_json_requests(body ->
-    HTTP.Response(404, JSON3.write(Dict(
-        "error" => "model \"$(body.model)\" not found, try pulling it first"))))
+    HTTP.Response(404, JSON.json(Dict(
+        "error" => "model \"$(body["model"])\" not found, try pulling it first"))))
 try
     llm = OllamaLlm(; base_url = _get_local_url(refusing))
     failure = try
@@ -424,7 +424,7 @@ function _ollama_has_model(model::AbstractString, base_url::AbstractString = "ht
         r = HTTP.get(base_url * "/api/tags"; status_exception = false,
                      readtimeout = 2, retry = false)
         r.status == 200 || return false
-        names = [String(get(one, :name, "")) for one in get(JSON3.read(r.body), :models, ())]
+        names = [String(get(one, "name", "")) for one in get(JSON.parse(r.body), "models", ())]
         any(name -> name == model || startswith(name, model * ":"), names)
     catch
         false

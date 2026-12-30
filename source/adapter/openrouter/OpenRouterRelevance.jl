@@ -36,7 +36,7 @@ _is_connection_failure(err) = err isa HTTP.RequestError || err isa Base.IOError 
 # connection breaks, with a wait that doubles.
 function _ask_decisions(send::Function, wait::Function, api_key::AbstractString,
                         model::AbstractString, state, questions, cache, cache_lock)
-    body = JSON3.write(Dict("model" => model, "state" => state, "questions" => questions))
+    body = JSON.json(Dict("model" => model, "state" => state, "questions" => questions))
     key = hash(body)
     cached = lock(() -> get(cache, key, nothing), cache_lock)
     cached === nothing || return cached
@@ -54,7 +54,7 @@ function _ask_decisions(send::Function, wait::Function, api_key::AbstractString,
         attempt < _ATTEMPTS && wait(attempt)
     end
     status == 200 || error("OpenRouter answered HTTP ", status, ": ", first(text, 300))
-    answers = JSON3.read(text).answers
+    answers = JSON.parse(text)["answers"]
     lock(() -> (cache[key] = answers), cache_lock)
     answers
 end
@@ -111,7 +111,7 @@ function make_openrouter_relevance_model(; api_key::AbstractString = get(ENV, "O
                              for index in range)
             answers = ask(state, questions)
             for index in range
-                probabilities[index] = Float64(answers[Symbol("c$index")].noul)
+                probabilities[index] = Float64(answers["c$index"]["noul"])
             end
         end
         probabilities
@@ -121,8 +121,8 @@ function make_openrouter_relevance_model(; api_key::AbstractString = get(ENV, "O
         answers = ask(_make_decision_state(query, context),
                       Dict("which" => Dict("type" => "choice", "instructions" => _CHOICE_INSTRUCTIONS,
                                            "criteria" => criteria)))
-        probabilities = answers.which.probabilities
-        Float64[Float64(get(probabilities, Symbol(first(option)), 0.0)) for option in options]
+        probabilities = answers["which"]["probabilities"]
+        Float64[Float64(get(probabilities, String(first(option)), 0.0)) for option in options]
     end
     RelevanceModel("openrouter/" * model, score, choose)
 end

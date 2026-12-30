@@ -1,7 +1,7 @@
 """
     ProjecturedLanguageServer
 
-The language server adapter, a package of its own because it needs JSON3. It
+The language server adapter, a package of its own because it needs JSON. It
 starts a language server, such as `clangd`, for each editor, and gives the
 names of a source file the colours of their kinds. The slice is
 `LanguageServerModule`, in `source/adapter/languageserver/`.
