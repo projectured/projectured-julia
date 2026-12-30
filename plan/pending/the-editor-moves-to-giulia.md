@@ -3690,6 +3690,9 @@ projectured", with the converter 96915b523, on 2026-12-30.
 - [x] `Base.Cartesian.@nexprs`, `@ntuple` and `@static` become the code that Julia makes from them. `Base.depwarn` becomes a support function that writes no line, as in Julia without `--depwarn`.
 - [x] A call of a function of the language with keywords, such as `copy(table; copycols = true)`, keeps its text when the program has a method of the function. Giulia then says whether a method has the keyword.
 - [x] A method of the type `NamedTuple` gets its reason. Before, it ended the converter with an error of `fieldcount`.
+- [x] The methods for `Base.unsafe_convert` stay with the support function `convert_to_address`. The rule also took this function, so the calls of C did not reach the methods, such as the one for `SdlRenderer` of the
+  editor. The complete run with Giulia showed the fault with two red checks, and no test in Julia showed it. Now a test in Julia compares the text of these methods. It also asks for one function of each kind that Julia
+  calls itself (`unsafe_convert`, `cconvert`, `convert`, `show`, `getproperty`, `setproperty!`, `iterate`, `hash`): none is a function of the program. In the editor, the rule takes only `Base.display` and `Base.unsafe_write`.
 - [ ] A count with the packages for tables, in the program of "Giulia projectured".
 
 **Decisions** (proposals of the assistant):
