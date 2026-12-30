@@ -8,23 +8,23 @@
 function _make_decisions_stand_in(; liked = "busy", failures = Any[])
     sent = Any[]
     function send(url, headers, body)
-        push!(sent, (url = url, headers = headers, body = JSON3.read(body)))
+        push!(sent, (url = url, headers = headers, body = JSON.parse(body)))
         isempty(failures) || (failure = popfirst!(failures); failure isa Exception ? throw(failure) :
                               return (failure, "{\"error\":\"busy\"}"))
-        request = JSON3.read(body)
+        request = JSON.parse(body)
         answers = Dict{String,Any}()
-        for (key, question) in pairs(request.questions)
-            if question.type == "noul"
+        for (key, question) in pairs(request["questions"])
+            if question["type"] == "noul"
                 answers[String(key)] = Dict("type" => "noul",
-                                            "noul" => occursin(liked, question.instructions.api_entry) ? 0.9 : 0.1)
+                                            "noul" => occursin(liked, question["instructions"]["api_entry"]) ? 0.9 : 0.1)
             else
-                options = [String(option) for option in keys(question.criteria)]
+                options = [String(option) for option in keys(question["criteria"])]
                 answers[String(key)] = Dict("type" => "choice", "probabilities" =>
-                    Dict(option => occursin(liked, question.criteria[Symbol(option)]) ? 0.8 : 0.2 / length(options)
+                    Dict(option => occursin(liked, question["criteria"][option]) ? 0.8 : 0.2 / length(options)
                          for option in options))
             end
         end
-        (200, JSON3.write(Dict("answers" => answers, "usage" => Dict("input_tokens" => 1, "cost" => 0.0))))
+        (200, JSON.json(Dict("answers" => answers, "usage" => Dict("input_tokens" => 1, "cost" => 0.0))))
     end
     send, sent
 end
@@ -50,17 +50,17 @@ function test_openrouter_relevance()
             texts = [isodd(index) ? "an entry for busy servers" : "an entry for windows" for index in 1:320]
             probabilities = model.score("how busy is the server", "", texts)
             @test probabilities == [isodd(index) ? 0.9 : 0.1 for index in 1:320]
-            @test [length(request.body.questions) for request in sent] == [150, 150, 20]
+            @test [length(request.body["questions"]) for request in sent] == [150, 150, 20]
             first_request = first(sent)
             @test first_request.url == "https://openrouter.ai/api/alpha/decisions"
             @test ("Authorization" => "Bearer key") in first_request.headers
-            @test first_request.body.model == "~typesafe/jev-latest"
-            @test first_request.body.state.request == "how busy is the server"
-            @test !haskey(first_request.body.state, :context)
-            @test first_request.body.questions.c1.type == "noul"
+            @test first_request.body["model"] == "~typesafe/jev-latest"
+            @test first_request.body["state"]["request"] == "how busy is the server"
+            @test !haskey(first_request.body["state"], "context")
+            @test first_request.body["questions"]["c1"]["type"] == "noul"
             # A context a caller gives goes into the state.
             model.score("how busy is the server", "a link carries traffic", texts[1:2])
-            @test last(sent).body.state.context == "a link carries traffic"
+            @test last(sent).body["state"]["context"] == "a link carries traffic"
         end
 
         @testset "a choice is one question, answered in the order of the options" begin
@@ -70,9 +70,9 @@ function test_openrouter_relevance()
                        ("Panes.open_pane!", "Panes.open_pane!: a new tab")]
             probabilities = model.choose("how busy is the server", "", options)
             @test probabilities == [0.8, 0.1]
-            @test only(sent).body.questions.which.type == "choice"
-            @test Set(keys(only(sent).body.questions.which.criteria)) ==
-                  Set([Symbol("Servers.measure_busy"), Symbol("Panes.open_pane!")])
+            @test only(sent).body["questions"]["which"]["type"] == "choice"
+            @test Set(keys(only(sent).body["questions"]["which"]["criteria"])) ==
+                  Set(["Servers.measure_busy", "Panes.open_pane!"])
         end
 
         @testset "the same request is answered from memory" begin

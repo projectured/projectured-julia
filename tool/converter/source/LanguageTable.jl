@@ -480,6 +480,12 @@ end
 "The functions of Julia whose place the language takes, so that no library can give them a method."
 const LANGUAGE_FUNCTIONS = Set{Any}([keys(GIULIA_OPERATORS)..., keys(GIULIA_FUNCTIONS)..., getindex, setindex!, convert])
 
+"""
+The functions that Julia itself calls for each argument of a call of C. The support function `convert_to_address` has the methods of the
+program for `unsafe_convert`, and nothing in Giulia calls a method for `cconvert`. So neither becomes a function of the program.
+"""
+const FOREIGN_ARGUMENT_FUNCTIONS = Set{Any}([Base.unsafe_convert, Base.cconvert])
+
 "The types of Julia that belong to a feature with a plan of its own."
 const TYPE_REASONS = Dict{Symbol, Symbol}(
     :Dict => :dictionary, :Set => :dictionary, :IdDict => :dictionary,

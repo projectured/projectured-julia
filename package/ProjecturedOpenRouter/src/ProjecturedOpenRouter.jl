@@ -1,7 +1,7 @@
 """
     ProjecturedOpenRouter
 
-The OpenRouter adapter, a package of its own because it needs HTTP and JSON3.
+The OpenRouter adapter, a package of its own because it needs HTTP and JSON.
 `using ProjecturedOpenRouter` gives `make_openrouter_relevance_model`; the slice is `OpenRouterModule`, in `source/adapter/openrouter/`.
 
 The written `using` lines below bind each module of a lower package that a file of

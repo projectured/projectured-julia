@@ -15,7 +15,7 @@ module ProjecturedAnthropicTest
 
 using Test
 using HTTP
-using JSON3
+using JSON
 using ProjecturedKernel
 using ProjecturedKernelTest
 using ProjecturedAnthropic
