@@ -3605,6 +3605,9 @@ projectured", with the converter 96915b523, on 2026-12-30.
 
 - [ ] **Such a function becomes a function of the program,** without `Base.` and with its plain name. The converter guide describes the rule under "The library of Giulia".
 - [ ] The report names each such function with the count of its methods.
+- [ ] `Base.Cartesian.@nexprs`, `@ntuple` and `@static` become the code that Julia makes from them. `Base.depwarn` becomes a support function that writes no line, as in Julia without `--depwarn`.
+- [ ] A call of a function of the language with keywords, such as `copy(table; copycols = true)`, keeps its text when the program has a method of the function. Giulia then says whether a method has the keyword.
+- [ ] A method of the type `NamedTuple` gets its reason. Before, it ended the converter with an error of `fieldcount`.
 - [ ] A count with the packages for tables, in the program of "Giulia projectured".
 
 **Decisions** (proposals of the assistant):

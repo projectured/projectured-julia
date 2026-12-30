@@ -131,3 +131,8 @@ function check_logs(work::Function, patterns::Vector{Any}, is_any::Bool, min_lev
     end
     return value
 end
+
+# `Base.depwarn`: the line about an old name. Julia writes it only with the option `--depwarn`, which a program of Giulia does not have.
+function depwarn(message, name)::Nothing
+    return nothing
+end

@@ -1081,6 +1081,8 @@ function write_call!(c::Conversion, x::Expr)::String
     computed === nothing || return write_type_value!(c, computed)
     listed = compute_named_list(c, meaning, x)
     listed === nothing || return write_value!(c, listed)
+    # No form for a function of Julia fits here, because the call must reach the methods of the program.
+    thing in c.names.own_functions && return write_own_call!(c, meaning, arguments)
     is_options(argument) = get_head(argument) === :parameters
     if meaning.value === Base.invokelatest
         values = filter(!is_options, arguments)
@@ -1141,11 +1143,13 @@ function write_call!(c::Conversion, x::Expr)::String
     if kind !== :function
         return write_value_call!(c, callee, arguments)
     end
-    if is_own_thing(c.names, thing)
-        add_need!(c, thing, count_values(arguments))
-        return string(get_name(c.names, thing), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
-    end
-    return write_library_call!(c, meaning, arguments)
+    return is_own_thing(c.names, thing) ? write_own_call!(c, meaning, arguments) : write_library_call!(c, meaning, arguments)
+end
+
+"The call of a function of the program."
+function write_own_call!(c::Conversion, meaning::Meaning, arguments)
+    add_need!(c, meaning.thing, count_values(arguments))
+    return string(get_name(c.names, meaning.thing), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
 end
 
 """
@@ -1734,7 +1738,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif haskey(GIULIA_FUNCTIONS, value) || takes_own_methods(c.names, value, thing[2])
         # Giulia has no random number of a type, such as `rand(UInt32)`.
         value === rand && !isempty(arguments) && is_type_name(c, arguments[1]) && add_reason!(c, :library_function, "rand of a type")
-        value === repr || !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || add_reason!(c, :library_function, string(thing[2], " with keywords"))
+        value === repr || !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || has_own_method(c.names, value, (Vararg{Any},)) || add_reason!(c, :library_function, string(thing[2], " with keywords"))
         Base.isoperator(thing[2]) && length(arguments) == 2 && !has_splat && return string("(", join(write_values!(c, arguments), string(" ", thing[2], " ")), ")")
         return string(get(GIULIA_FUNCTIONS, value, thing[2]), "(", write_arguments!(c, arguments), ")")
     end

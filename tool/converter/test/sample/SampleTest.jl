@@ -961,6 +961,12 @@ function test_forms()
         @test last(SampleProgram.list_whole_boxes([outer, inner])) == SampleProgram.Box(9)
         @test SampleProgram.name_missing_whole(inner) == string(SampleProgram.Box(9)) && SampleProgram.name_missing_whole(3) == "MethodError"
     end
+    @testset "small forms that packages use" begin
+        cut = SampleProgram.CutBox(SampleProgram.Box(9), [1, 2])
+        @test SampleProgram.sum_first_two([3, 4, 5]) == 7 && SampleProgram.count_line_ending() == (Sys.iswindows() ? 2 : 1)
+        @test SampleProgram.get_old_width(cut.whole) == 9
+        @test SampleProgram.move_cut(cut).places == [2, 3] && copy(cut).places == [1, 2] && copy(cut).places !== cut.places
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end

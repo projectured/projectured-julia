@@ -238,6 +238,9 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `tempname(folder; cleanup = false)` | `tempname(folder)`. Giulia removes no such file at the end of the program. |
 | `@simd for …` and `@boundscheck check` | The loop and the check without the macro, which is only a hint. |
 | `@__DIR__` | The path of the folder as a text. |
+| `Base.Cartesian.@nexprs 2 i -> total += values[i]`, `@ntuple`, and `@static if Sys.iswindows() … end` | The code that Julia makes from the macro. `@static` takes the branch for the computer that converts. |
+| `Base.depwarn(text, name)` | `depwarn(text, name)` of the support files. It writes no line, as in Julia without the option `--depwarn`. |
+| `copy(table; copycols = true)`, a function of the language with a keyword | The same text, when the program has a method of the function. Giulia says whether a method has the keyword. Else the converter refuses the call. |
 | `` `git log $path "two words"` ``, a literal command | The same text in backticks, when the library of Giulia has the type `Cmd`. A word with a letter that has a meaning in a command stands as `$("two words")`. Else the converter refuses the command. |
 | `count(startswith("a"), texts)`, and the same for `endswith`, `contains` and `occursin` | `count((value) -> startswith(value, "a"), texts)` |
 | `fieldnames(Box)`, where `Box` has type parameters | `(:first, :second)`, the names of its fields. |

@@ -2838,6 +2838,9 @@ end
 Base.parent(cut::CutBox) = cut.whole
 Base.parentindices(cut::CutBox; from::Int = 0) = [place + from for place in cut.places]
 
+"The places of a cut under the name of their first letter."
+Base.NamedTuple(cut::CutBox) = (p = cut.places,)
+
 "The first box, and the places of each cut from the inside to the outside."
 function describe_cut(box)
     places = Vector{Int}[]
@@ -2860,3 +2863,25 @@ end
 
 # Julia has a method of `invperm` for a list. It comes before this one, so a function of the program would give another value for a list.
 Base.invperm(cut) = cut.places
+
+# ── small forms that packages use ──
+
+"The sum of the first two values. The macro writes the code one time for each place."
+function sum_first_two(values)
+    total = 0
+    Base.Cartesian.@nexprs 2 place -> (total += values[place])
+    return total
+end
+
+"The count of the characters at the end of a line, for the computer that converts."
+count_line_ending() = @static Sys.iswindows() ? 2 : 1
+
+"A name of an older version, which still works."
+function get_old_width(box::Box)
+    Base.depwarn("`get_old_width(box)` is an old name of `box.width`", :get_old_width)
+    return box.width
+end
+
+# A method of the program for a function of the language, with a keyword that the language does not have.
+Base.copy(cut::CutBox; places::Vector{Int} = copy(cut.places)) = CutBox(cut.whole, places)
+move_cut(cut::CutBox) = copy(cut; places = [place + 1 for place in cut.places])

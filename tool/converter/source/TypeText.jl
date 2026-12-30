@@ -127,7 +127,7 @@ is no own one when a method of Julia comes before a method of the program for so
 function is_missing_function(names::ProgramNames, meaning::Meaning)
     (; value, thing) = meaning
     meaning.kind === :function && !is_own_module(names, thing[1]) && Base.isidentifier(thing[2]) && !isempty(names.library.names) || return false
-    is_known = is_reserved(names, make_plain_name(thing[2])) || value in LANGUAGE_FUNCTIONS || haskey(FUNCTION_REASONS, thing[2]) || takes_own_methods(names, value, thing[2])
+    is_known = is_reserved(names, make_plain_name(thing[2])) || value in LANGUAGE_FUNCTIONS || haskey(INNER_FUNCTIONS, value) || haskey(FUNCTION_REASONS, thing[2]) || takes_own_methods(names, value, thing[2])
     return !is_known && !has_earlier_method(names, value)
 end
 

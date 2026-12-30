@@ -11,6 +11,12 @@ struct UnexpandedMacro
     name::Symbol
 end
 
+"""
+The macros of Julia whose code has only forms that the converter knows, so Julia expands them. `@nexprs` and `@ntuple` write one piece of code some times,
+and `@static` takes the branch for the computer that converts.
+"""
+const EXPANDED_MACROS = Set{Symbol}(Symbol.(("@NamedTuple", "@lock", "@static", "@nexprs", "@ntuple")))
+
 "The module at the root of `owner`."
 function find_root_module(owner::Module)
     while parentmodule(owner) !== owner && parentmodule(owner) !== Main
@@ -85,7 +91,7 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
             return mark_library_macros(rules, owner, Expr(:macrocall, GlobalRef(Base, Symbol("@async")), x.args[2], x.args[end]))
         # The tasks of a program share one thread, so a plain field gives what an atomic field gives.
         name === Symbol("@atomic") && length(arguments) == 1 && is_plain_atomic(arguments[1]) && return arguments[1]
-        name in (Symbol("@NamedTuple"), Symbol("@lock")) && return Base.invokelatest(macroexpand, owner, Expr(:macrocall, x.args[1], x.args[2], arguments...))
+        name in EXPANDED_MACROS && return Base.invokelatest(macroexpand, owner, Expr(:macrocall, x.args[1], x.args[2], arguments...))
         # The place of the call says which folder `@__DIR__` gives.
         name === Symbol("@__DIR__") && return Expr(:call, LibraryMacro(name), x.args[2])
         # A line of the log has the place of its code.
