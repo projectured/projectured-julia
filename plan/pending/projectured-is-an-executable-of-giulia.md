@@ -590,6 +590,13 @@ run in Julia.
 
 **Open question about the editor:** a close of the window does not ask about unsaved edits, and they are lost. The code of the editor in Julia is the same: the close button, "Exit", Ctrl+Q and Escape quit, and none of them looks for unsaved edits. The README of the folder says so.
 
+**The answer of the user (2026-12-30):** the editor asks before it quits. The branch `ask-before-close` has it, in the source of the editor, so both editors get it.
+
+- **The quit.** The close button of the last window, Exit, Ctrl+Q and Escape open a question that names the files, with the buttons Cancel, Discard and Save all.
+- **A tab.** The user chose the way with no question: the tab closes at once. The file stays in "Open files" with its mark "unsaved edits", an open of the file shows the edits again, and the question before the quit names the file. The same holds for a file that a person edits on its page in the Explorer and then leaves.
+- **How a person discards the edits of one file.** "Reload file from disk" in the menu of its row below "Open files", or F5 on the file. The command exists, so the branch adds no new one (decision of the assistant). The file then leaves "Open files", when no tab and no page shows it. A save has the same effect.
+- **Tests:** `test_quit_asking` (the tab, "Close others" with two such files, a refused save of a file with no tab) and one part of `test_explorer` (the page of the Explorer and the command that discards). They run on GitHub.
+
 ### The fourth complete trial
 
 2026-12-27. It is the first trial without a list of methods, with the reader of `.pred` files, and with the rule for the methods that come back. It uses no correction by hand.
