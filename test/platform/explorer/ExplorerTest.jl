@@ -743,6 +743,20 @@ function test_explorer()
         _nav_choose!(editor, opened, _nav_find_item(menu, "Reload file from disk"))
         @test has_unsaved_edits(file) === false && read(joinpath(root, "a.txt"), String) == "alpha\n"
         @test [get_document_title(listed) for listed in list.files] == ["b.txt"]
+        # The reload of the last file of the list takes the last row away, and the selection
+        # that the reload wrote does not name that row.
+        other = find_open_file_document(joinpath(root, "b.txt"); editor)
+        _explorer_edit_file_text!(other, "delta")
+        _nav_press!(editor, backend, _explorer_click(backend, "work"))
+        drain_operations!(editor)
+        run_frame!(editor)
+        @test !is_document_held(editor, other) && has_unsaved_edits(other) === true
+        opened = _explorer_right_click(editor, backend, "b.txt")
+        menu = only(filter(layer -> layer[1] == "b.txt", opened.layers))[2]
+        _nav_choose!(editor, opened, _nav_find_item(menu, "Reload file from disk"))
+        @test has_unsaved_edits(other) === false && isempty(list.files)
+        selection = get_selection(editor.document)
+        @test selection === nothing || is_valid_reference(editor.document, selection)
     end
 
     @testset "Back shows the new text of a file that changed while its page was not shown" begin

@@ -15,6 +15,8 @@ function _qa_editor(names...; keywords...)
     editor = build_editor(PrimitiveString("x"), NaturalToGraphics(; measure); backend,
                           devices = Device[Keyboard(), Mouse(), Display()], shell = (; measure),
                           window = (; width = 800, height = 600), settings = false, undo = true, keywords...)
+    # The operations of the start hold the tabs, as in a program before its first frame.
+    drain_operations!(editor)
     run_frame!(editor)
     for path in paths
         open_file!(path; editor)

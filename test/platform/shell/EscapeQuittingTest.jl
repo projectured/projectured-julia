@@ -82,7 +82,10 @@ function test_escape_quitting()
     end
 
     @testset "with the wrapper, an Escape closes a dialog, and the next one quits" begin
-        editor = _eq_editor(; quit_on_escape = true)
+        # The window that opens later needs a projection that draws a dialog.
+        measure = FixedMeasure(8, 12, 4, 0)
+        editor = _eq_editor(; quit_on_escape = true,
+                            window = (; opened_window_projections = make_opened_window_projections(; measure)))
         dialog = WidgetDialog("Title", WidgetLabel("Text"), Any[WidgetButton("Close")]; popup_id = :question)
         evaluate_operation(editor, OpenWindowOperation(; id = :question, title = "Title", modal = true, style = :dialog,
                                                          width = 300, height = 200, content = dialog))

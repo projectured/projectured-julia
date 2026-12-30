@@ -759,9 +759,11 @@ end
 # declines for a file that a person does not edit.
 _save_file(doc::FileDocument)   =
     (isempty(get_filename(doc)) || !is_editable_file_format(get_file_format(doc))) ? nothing : SaveFileOperation(doc)
+# The selection comes before the reload: a reload that discards edits can take the row of
+# the file out of the open files, and it repairs a selection that names that row.
 _reload_file(doc::FileDocument) =
     isempty(get_filename(doc)) ? nothing :
-        CompoundOperation(Any[ReloadFileOperation(doc), ReplaceSelectionOperation(EmptyReference())])
+        CompoundOperation(Any[ReplaceSelectionOperation(EmptyReference()), ReloadFileOperation(doc)])
 
 @gestures FileDocument begin
     KeyDown(:s; ctrl) => "Save file to disk"     => _save_file(doc)
