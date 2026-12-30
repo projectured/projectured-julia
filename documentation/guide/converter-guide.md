@@ -257,7 +257,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `Ref{Any}()`, which has no value until the first write | `Ref{Any}(nothing)`. One difference: a read before the first write gives `nothing`, and Julia throws an `UndefRefError`. |
 | `get(7, 1, default)`: a number as a collection with one item | A support function. A program can also ask for it with `hasmethod`, so a missing one changes a result with no message. |
 | a variable that gets a value of another type in each branch of an `if` | A variable of its own in each branch, `part` and `part_2`, when only the branches name it. Each of them keeps an exact type. The converter writes it only after Giulia refused the method, and only for the variable that the message names. |
-| each other variable that gets values of two types | Its first value is `open_value(value)`, so the variable has an open type. The converter writes it only after Giulia refused the method, and only for the variable that the message names. When the value is a conditional, each branch gives `open_value(…)`. |
+| each other variable that gets values of two types | Its first value is `open_value(value)`, so the variable has an open type. The converter writes it only after Giulia refused the method, and only for the variable that the message names. When the value is a conditional, each branch gives `open_value(…)`. The converter also gives a variable to `a && b` and `a \|\| b` when `b` has lines of its own, as in `length(items) < 2 && push!(items, item)`. |
 | `return a || b`, where `b` gives no `Bool` | An `if` with a `return` in each branch. The converter writes it only after Giulia refused `||`. |
 | `@inferred f(x)` | `[f(x)][1]`. Giulia refuses a list with one value of an open type, so its checker answers the same question before the run. |
 | `Base.show(io, value) = …` and the other prints | A method with a written result type, because the print of a part can reach the method again. |
@@ -614,6 +614,27 @@ These methods keep the reason `type_assertion`:
 A package can have an `if` around its definitions, such as `if VERSION < v"1.11"` or `if isdefined(Base, :StringVector)`. The program
 gets the definitions of the branch that Julia takes. All names in the condition must belong to Julia itself. A condition with a name of
 the program stays a reason in the report, because it can have another answer in Giulia.
+
+### Days and moments of the package `Dates`
+
+The library of Giulia has the types and the functions of the package `Dates`, with no module in front of a name:
+
+```julia
+start = Dates.Date(2026, 12, 29) + Dates.Month(1)
+text = Dates.format(start, "yyyy-mm-dd")
+```
+
+becomes
+
+```
+start = (Date(2026, 12, 29) + Month(1))
+text = format(start, "yyyy-mm-dd")
+```
+
+A program can have an own function with the name of one of these functions, such as `format`. The converter gives the own function another name, as it
+does for each name of the library. A function of the package that the library does not have stays a reason in the report, such as `Dates.toprev`.
+The text of a value has no module either: `repr(Date("2026-11-24"))` gives `Date("2026-11-24")`, and Julia writes `Dates.Date("2026-11-24")`.
+The packages that the library covers in this way stand in `LIBRARY_PACKAGES` of [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl).
 
 ### Questions for a method
 

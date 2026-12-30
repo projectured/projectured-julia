@@ -3602,6 +3602,17 @@ differ: two have `(;)` in place of `()`, and the constants `PROJECTURED_RELEASE_
 
 The four sets of `DeclaredApiTest.jl` are not counted yet. They wait for the next count of the kernel sets.
 
+### The branch `converter-dates`
+
+- [x] **The types and the functions of the package `Dates` are those of the library of Giulia, when the library has them.** So `Dates.Date(2026, 12, 29)` becomes `Date(2026, 12, 29)`. An own function
+  with such a name, for example `format`, gets another name. A function of the package that the library does not have stays a reason in the report. The table `LIBRARY_PACKAGES` in `LanguageTable.jl`
+  names the packages that the library covers in this way. With a library that has no dates, a program with dates gets the same reasons as before.
+
+**The tests (2026-12-30).** After the merge with `main` 6595ad899, the sets of the converter in Julia give 4,736 passes, no failure and 3 known failures. The new sample `DateProgram.jl` has 4 tests with
+14 checks, and they pass in Julia. They also passed in Giulia before this merge, with a version that has dates. They did not run again in Giulia after it.
+
+The dates are not on `main` of Giulia yet. So the fixed commit 687ad5962 has none, and the whole editor gets its dates only after the raise of this commit.
+
 ### The branch `converter-function-variables`
 
 It starts from `converter-value-gaps`. A program that contains the editor needs these two rules.
@@ -3616,18 +3627,37 @@ It starts from `converter-value-gaps`. A program that contains the editor needs 
 no list, and seven rows of the table `INNER_FUNCTIONS` go away. Two more support functions had such a name and did another thing, `unsafe_convert` and `load_from_array`. Giulia refused `wake_backend!` because of the first one. They
 have the names `convert_to_address` and `load_from_bytes` now, and a test has the list of the support functions with an inner name of `Base`.
 
-**The checks (2026-12-30).** The converter tests in Julia: 4,988 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 618 checks are equal in both languages. A small
+**The checks (2026-12-30).** The converter tests in Julia: 4,992 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 619 checks are equal in both languages. A small
 text with a process that a signal stopped gives the answers of Julia.
 
-**The texts of the whole editor, before and after.** Of 38,700 definitions, 9 differ, and the converter accepts 38,232 in place of 38,230:
+**The texts of the whole editor, before and after.** Of 38,700 definitions, 33 differ, and the converter accepts 38,231 in place of 38,230:
 
 - Both `run_editor!` methods with a closure in `make`, and `run_window_workload` with a function in `open_file`, lose a test of the run that was always false.
 - `_make_filled_gutter` gets a test in the run, because its argument `gutter_type` can also be a function. The first form of this branch wrote `gutter_type(; ((field => mark),)...)` there. Giulia takes only a tuple with names behind
   the `;`, so the call of a function gets its names through `make_named_values` too.
-- The method `Base.process_signaled` for `ImitatedProcess` and `wake_backend!` have a text now.
-- `_start_imitated_process`, `run_with_slow_output` and `_push_sdl_event!` stay refused. The keywords of `link_pipe!` are missing in the library of Giulia, and `memset` in the table of the C functions.
+- The method `Base.process_signaled` for `ImitatedProcess` has a text now. Giulia accepts it, and its test gives the result of Julia. In
+  this check, the text of `wake_backend!` came from `WindowReplacements.gl` and not from the converter, which still refuses this method.
+- `_start_imitated_process` and `run_with_slow_output` stay refused, because the keywords of `link_pipe!` are missing in the library of Giulia.
+- 26 definitions differ only by the names `convert_to_address` and `load_from_bytes`.
 
+Giulia can still refuse a definition for which the converter has a text.
+
+- [x] The complete converter tests with Giulia, before a land. Exit 0 on 5ff5cd10e: 5,019 passed, 0 failed, 3 known broken; the calls of C 77 of 77.
+- [x] The merge with `main` 23fb21814. The converter tests in Julia: 4,999 passed and 3 known broken. The part "forms" in Giulia: 81 of 81 tests with
+  619 checks. In the texts of the whole editor, the same 33 of 38,700 definitions differ from `main`, and the merge loses no change of `main`.
+
+### The branch `converter-open-junctions`
+
+It starts from `converter-function-variables`. The work on the packages for tables found the fault, and the repair can also change a text of the editor, so it has a branch of its own.
+
+- [x] **The variable of `a && b` gets an open type when Giulia asks for it.** `length(items) < 2 && push!(items, item)` gives a list or `false`. `push!` gives no value in Giulia, so `b` has lines of its own, and an `if`
+  gives the value to a variable. Giulia refused this variable, because its two values have two types. The converter knew the message and the form, but the code that writes `&&` did not read the form.
+- [x] The converter tests in Julia: 4,996 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 620 checks are equal in both languages.
+- [x] The texts of the whole editor, before and after: no definition of 38,700 differs.
 - [ ] The complete converter tests with Giulia, before a land.
+
+**Facts.** The first text of a method does not change, because the converter uses the form only after a message of Giulia. In the day record of the whole editor (2026-12-29, 23,634 rows), no method is refused for such a
+variable.
 
 ### The branch `converter-text-address`
 
