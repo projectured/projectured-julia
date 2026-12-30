@@ -28,6 +28,9 @@ function parse_type(text::AbstractString)
     limited = match(r"^(#\d+)?<:(.*)$"s, text)
     limited === nothing || return TypeTree(something(limited[1], "<:"), [parse_type(limited[2])])
     head = findfirst('{', text)
+    # Giulia writes `:if` in a message, and `Symbol("if")` in the text of a method, because the text `:if` is no symbol there.
+    symbol = match(r"^Symbol\(\"([A-Za-z_]\w*!?)\"\)$", text)
+    symbol === nothing || return TypeTree(string(":", symbol[1]))
     head === nothing && return text == "Tuple" ? ANY_TUPLE : TypeTree(text)
     name = text[1:head-1]
     parts = split_types(chop(text, head = head, tail = 1))

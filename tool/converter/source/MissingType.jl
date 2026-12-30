@@ -110,7 +110,7 @@ const CONSTRUCTED_TYPES = (Regex, RegexMatch, Cmd, Base.Process)
 
 """
 Whether `x` is the code of a test such as `value isa Regex`, for a variable and a type that Giulia does not have. The type is one of
-`CONSTRUCTED_TYPES`, or a type of another library, such as `FileWatching.FolderMonitor`.
+`CONSTRUCTED_TYPES`, or a type of another library that is no package of the program.
 """
 function is_missing_test(c::Conversion, x)
     get_head(x) === :call && length(x.args) == 3 && x.args[2] isa Symbol && has_meaning(c, x.args[1], isa) || return false

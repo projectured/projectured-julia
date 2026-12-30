@@ -1744,6 +1744,18 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test any(converted -> any(reason -> reason == Reason(:library_type, "Dates.DateTime"), keys(converted.reasons)), program.definitions)
     end
 
+    @testset "the changes of a folder from the package `FileWatching`" begin
+        rules = include(joinpath(@__DIR__, "sample", "WatchRules.jl"))
+        find_text(program, name) = only(converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === name)
+        library = deepcopy(SMALL_LIBRARY); library.types["FolderMonitor"] = 0; push!(library.names, "FolderMonitor")
+        program = Base.invokelatest(convert_program, rules, library)
+        @test occursin("(watcher isa FolderMonitor)", find_text(program, :stop_watch!)) && startswith(find_text(program, :is_watching), "function is_watching(monitor::FolderMonitor)")
+        # Without the type in the library of Giulia, no value can have it.
+        program = Base.invokelatest(convert_program, rules, SMALL_LIBRARY)
+        @test !occursin("FolderMonitor", find_text(program, :stop_watch!))
+        @test any(converted -> any(reason -> reason == Reason(:library_type, "FileWatching.FolderMonitor"), keys(converted.reasons)), program.definitions)
+    end
+
     @testset "variables with a written type, and names of the program in a replacement" begin
         program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "JumpRules.jl")), LIBRARY)
         find_methods(name) = [converted for converted in program.definitions if converted.definition.kind === :method && converted.thing !== nothing && converted.thing[2] === name]
@@ -2055,6 +2067,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         value = read_json("""{"program": 4, "errors": [{"slot": "f(Union{B, A})", "line": 2, "message": "a \\"b\\"\\n\\u00e9"}], "left": null, "ok": true}""")
         @test value["program"] == 4 && value["left"] === nothing && value["ok"] === true
         @test value["errors"][1]["message"] == "a \"b\"\né"
+        # Giulia writes `:if` in a message, and the text of the method has `Symbol("if")`.
+        @test normalize_slot("f(Val{Symbol(\"if\")}, Expr)") == normalize_slot("f(Val{:if}, Expr)") == "f(Val{:if},Expr)" && normalize_slot("f(Val{Symbol(\"a b\")})") == "f(Val{Symbol(\"a b\")})"
         @test normalize_slot("f(Union{B, Vector{Int}, A}, Int)") == "f(Union{A,B,Vector{Int}},Int)" && normalize_slot("Box") == "Box"
         @test normalize_slot("(::Box)(Vector{Union{Tuple{Int, B}, A}}, @NamedTuple{a::Int, b})") == "(::Box)(Vector{Union{A,Tuple{Int,B}}},@NamedTuple{a::Int,b::Any})"
         @test compute_slot(get_sample(:describe)) == "describe(Union{Nothing,Label})"
@@ -2505,6 +2519,14 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 rules = include(joinpath(@__DIR__, "sample", "DateRules.jl"))
                 run = Base.invokelatest(run_part, rules, "dates", abspath(ARGS[1]), folder)
                 @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+            end
+        end
+
+        haskey(LIBRARY.types, "FolderMonitor") && @testset "the changes of a folder in Giulia" begin
+            mktempdir() do folder
+                rules = include(joinpath(@__DIR__, "sample", "WatchRules.jl"))
+                run = Base.invokelatest(run_part, rules, "watches", abspath(ARGS[1]), folder)
+                @test run.faults == [] && length(run.tests) == 1 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
             end
         end
 

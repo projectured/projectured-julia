@@ -386,7 +386,7 @@ const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedConditi
 The packages of Julia whose types and functions the library of Giulia has, with no module in front of a name. So `Dates.format` is the function
 `format` there. An own function `format` of the program gets another name.
 """
-const LIBRARY_PACKAGES = (Dates,)
+const LIBRARY_PACKAGES = (Dates, FileWatching)
 
 "Whether the module belongs to Julia itself or to one of these packages."
 is_library_module(owner::Module) = find_root_module(owner) in (Base, Core, LIBRARY_PACKAGES...)

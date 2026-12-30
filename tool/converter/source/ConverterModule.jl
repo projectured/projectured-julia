@@ -73,6 +73,7 @@ using Base.Libc: Libdl
 using Base.ScopedValues: ScopedValues, ScopedValue
 using Base64: base64encode
 using Dates: Dates, today
+using FileWatching: FileWatching
 using InteractiveUtils: subtypes
 using SHA: sha256
 
