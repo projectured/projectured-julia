@@ -3602,6 +3602,30 @@ differ: two have `(;)` in place of `()`, and the constants `PROJECTURED_RELEASE_
 
 The four sets of `DeclaredApiTest.jl` are not counted yet. They wait for the next count of the kernel sets.
 
+### The branch `converter-function-variables`
+
+It starts from `converter-value-gaps`. A program that contains the editor needs these two rules.
+
+- [x] **A variable that holds a function is no type in a call with names.** A method can give a variable `make` one of some functions, and the converter took the call `make(…; name = value)` for the call of a
+  type that only the run knows. A variable that gets only functions keeps its call. Each other variable that is no `::Type` gets a test in the run, `if (make isa Type)`, with both forms.
+- [x] **A function that `Base` has and does not export** goes to the function of the library with the same name, such as `Base.process_signaled`. Before, only a table of the converter had such names.
+
+**Facts.** The library of Giulia 687ad5962 has 17 functions whose names `Base` has and does not export. A comparison of the text of each one with `Base` shows that it does the same. So the rule needs no list, and seven
+rows of the table `INNER_FUNCTIONS` go away.
+
+**The checks (2026-12-30).** The converter tests in Julia: 4,988 passed and 3 known broken. The part "forms" of the sample in Giulia 687ad5962: 81 of 81 tests with 618 checks are equal in both languages. A small
+text with a process that a signal stopped gives the answers of Julia.
+
+**The texts of the whole editor, before and after.** Of 38,700 definitions, 9 differ, and the converter accepts 38,232 in place of 38,230:
+
+- Both `run_editor!` methods with a closure in `make`, and `run_window_workload` with a function in `open_file`, lose a test of the run that was always false.
+- `_make_filled_gutter` gets a test in the run, because its argument `gutter_type` can also be a function. The first form of this branch wrote `gutter_type(; ((field => mark),)...)` there. Giulia takes only a tuple with names behind
+  the `;`, so the call of a function gets its names through `make_named_values` too.
+- The method `Base.process_signaled` for `ImitatedProcess` and `wake_backend!` have a text now.
+- `_start_imitated_process`, `run_with_slow_output` and `_push_sdl_event!` stay refused. The keywords of `link_pipe!` are missing in the library of Giulia, and `memset` in the table of the C functions.
+
+- [ ] The complete converter tests with Giulia, before a land.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as

@@ -821,6 +821,10 @@ function test_forms()
         @test list_parts(red) == ("ab", 8, :red, ["x"]) && list_parts(SampleProgram.make_red_sheet("ab", (lines = ["y"], color = :blue))) == ("ab", 3, :blue, ["y"])
         @test_throws UndefKeywordError SampleProgram.make_red_sheet("ab", Dict{Symbol, Any}(:width => 7))
         @test list_parts(SampleProgram.make_blue_sheet("ab", :lines => ["x"], :width => 7)) == ("ab", 7, :blue, ["x"])
+        @test map(list_parts, SampleProgram.list_made_sheets("ab")) == [("ab", 5, :wide, ["ab"]), ("ab", 7, :green, ["ab"])]
+        @test map(make -> list_parts(SampleProgram.make_with_field(make, "ab", :lines, ["x"])), Any[SampleProgram.Sheet, SampleProgram.make_red_card]) == [("ab", 3, :small, ["x"]), ("ab", 3, :red, ["x"])]
+        @test list_parts(SampleProgram.make_sheet_of_kind(:green, "ab", [:width => 8])) == ("ab", 9, :green, ["ab"]) && list_parts(SampleProgram.make_sheet_of_kind(:red, "ab", [])) == ("ab", 3, :red, ["ab"])
+        @test SampleProgram.make_sheet_of_kind(:other, "ab", [:width => 8]) == "ab81"
         @test SampleProgram.write_other_sides(Dict{Symbol, Any}(:left => 1, :right => "b")) == "1 0 b" && SampleProgram.write_other_sides(Any[(:left, 4), (:right, 5), (:middle, 6)]) == "4 6 5"
         @test SampleProgram.write_one_side(:right, "r") == "1 3 r" && SampleProgram.write_one_side(:left, nothing) == "nothing 3 2"
         card = make_paper(:Card, ("abc",), :size => 2)
