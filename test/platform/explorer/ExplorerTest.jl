@@ -725,11 +725,15 @@ function test_explorer()
         @test _explorer_run_frames_until(editor, () -> _nav_has_text(backend, "beta"))
         @test !is_document_held(editor, file)
         @test [get_document_title(listed) for listed in list.files] == ["a.txt", "b.txt"]
-        @test get_document_decoration(list).conditions[1].name === :unsaved
+        @test [count.text for count in get_document_decoration(list).counts] == ["1 unsaved"]
         # An open of the file shows the edits in a tab. The close of the tab keeps them too.
         evaluate_operation(editor, OpenFileOperation(joinpath(root, "a.txt")))
+        drain_operations!(editor)
+        run_frame!(editor)
         @test find_open_file_document(joinpath(root, "a.txt"); editor) === file && is_document_held(editor, file)
         _nav_press!(editor, backend, KeyDown(:w, ModifierKeys(ctrl = true); time = 0.0))
+        drain_operations!(editor)
+        run_frame!(editor)
         @test !is_document_held(editor, file) && has_unsaved_edits(file) === true
         # The menu of its row below Open files reads the file again, which discards the edits.
         _nav_press!(editor, backend, _explorer_open_chevron(backend, "Open files"))

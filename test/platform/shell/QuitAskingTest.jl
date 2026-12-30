@@ -48,6 +48,16 @@ function _qa_ask!(editor, backend)
     only(window for window in _qa_windows(editor) if window.id === :quit_question)
 end
 
+# Give the focus to the tab `name`, as a press on its title does.
+_qa_focus_tab!(editor, name) = focus_pane!(find_pane_reference(name; editor); editor)
+
+# Close the tab that has the focus with Ctrl+W, and run the frame after it.
+function _qa_close_tab!(editor, backend)
+    evaluate_operation(editor, _qa_read!(editor, backend, _qa_key(:w; ctrl = true)))
+    drain_operations!(editor)
+    run_frame!(editor)
+end
+
 # The file documents that the tabs of the first window show, in their order.
 _qa_shown_files(editor) =
     [tab.content.file for group in get_pane_groups(get_window_tree(_qa_windows(editor)[1].content))
@@ -135,11 +145,10 @@ function test_quit_asking()
         editor, backend, paths = _qa_editor("a.txt", "b.txt")
         files = [find_open_file_document(path; editor) for path in paths]
         _explorer_edit_file_text!(files[2], "two")
-        # Ctrl+W closes the tab at once and asks nothing.
+        # Ctrl+W closes the tab at once and asks nothing. The tab before it takes the focus.
+        _qa_focus_tab!(editor, "b.txt")
         for _ in 1:2
-            evaluate_operation(editor, _qa_read!(editor, backend, _qa_key(:w; ctrl = true)))
-            drain_operations!(editor)
-            run_frame!(editor)
+            _qa_close_tab!(editor, backend)
             @test length(_qa_windows(editor)) == 1
         end
         @test isempty(_qa_shown_files(editor))
@@ -149,10 +158,10 @@ function test_quit_asking()
         open_file!(paths[2]; editor)
         run_frame!(editor)
         @test only(_qa_shown_files(editor)) === files[2]
-        @test _nav_has_text(backend, "two") && !_nav_has_text(backend, "one")
-        evaluate_operation(editor, _qa_read!(editor, backend, _qa_key(:w; ctrl = true)))
-        drain_operations!(editor)
+        _qa_focus_tab!(editor, "b.txt")
         run_frame!(editor)
+        @test _nav_has_text(backend, "two") && !_nav_has_text(backend, "one")
+        _qa_close_tab!(editor, backend)
         # The quit asks, and Return saves the file that no tab shows.
         @test _qa_ask!(editor, backend).content.content.content == "b.txt has edits that are not saved."
         save = _qa_read!(editor, backend, KeyPress('\n'; time = 0.0); id = :quit_question)
@@ -165,6 +174,7 @@ function test_quit_asking()
         editor, backend, paths = _qa_editor("a.txt", "b.txt", "c.txt")
         files = [find_open_file_document(path; editor) for path in paths]
         foreach(file -> _explorer_edit_file_text!(file, "two"), files[1:2])
+        _qa_focus_tab!(editor, "c.txt")
         _qa_command!(editor, ClosePaneOtherTabsCommand())
         @test only(_qa_shown_files(editor)) === files[3]
         @test _qa_open_file_rows(editor) == [("a.txt", "unsaved edits"), ("b.txt", "unsaved edits"), ("c.txt", "")]
@@ -184,9 +194,9 @@ function test_quit_asking()
         editor, backend, paths = _qa_editor("a.txt")
         file = find_open_file_document(paths[1]; editor)
         _explorer_edit_file_text!(file, "two")
-        evaluate_operation(editor, _qa_read!(editor, backend, _qa_key(:w; ctrl = true)))
-        drain_operations!(editor)
-        run_frame!(editor)
+        _qa_focus_tab!(editor, "a.txt")
+        _qa_close_tab!(editor, backend)
+        @test isempty(_qa_shown_files(editor))
         write(paths[1], "three\n")
         _qa_ask!(editor, backend)
         evaluate_operation(editor, _qa_read!(editor, backend, KeyPress('\n'; time = 0.0); id = :quit_question))
