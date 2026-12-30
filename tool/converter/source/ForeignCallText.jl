@@ -294,22 +294,37 @@ The tests of the program that can reach one of the `OUTSIDE_CALLS`: a call of C,
 opens, the environment, another program or a task with `errormonitor`. A test in Giulia must say that it has such an effect. A call counts for each method with the count of its values, because the converter does not know the types.
 """
 function find_foreign_tests(names::ProgramNames, converted::Vector{ConvertedDefinition})
-    counts = find_callers(converted, definition -> occursin(OUTSIDE_CALLS, definition.text))
+    starts = filter(definition -> definition.thing !== nothing && is_accepted(definition) && occursin(OUTSIDE_CALLS, definition.text), converted)
+    counts = find_callers(list_users(converted), starts)
     return [thing for thing in keys(names.tests) if haskey(counts, thing)]
 end
 
 """
-The things of the accepted definitions that `is_start` chooses, and of those that can call one of them, with the counts of the
-values that these methods take. A definition of `later_things` counts as accepted, because its text comes after this search.
+The accepted definitions that have each [`Need`](@ref). A definition of `later_things` counts as accepted, because its text comes after
+this search.
 """
-function find_callers(converted::Vector{ConvertedDefinition}, is_start; later_things = ())
-    accepted = filter(definition -> definition.thing !== nothing && (is_accepted(definition) || definition.thing in later_things), converted)
-    reached = filter(is_start, accepted)
-    counts = Dict{Thing, Set{Int}}(); waiting = setdiff(accepted, reached)
-    while !isempty(reached)
-        foreach(definition -> union!(get!(Set{Int}, counts, definition.thing), definition.counts), reached)
-        reached = filter(definition -> any(need -> haskey(counts, need.thing) && (need.count == -1 || need.count in counts[need.thing]), definition.needs), waiting)
-        waiting = setdiff(waiting, reached)
+function list_users(converted::Vector{ConvertedDefinition}; later_things = ())
+    users = Dict{Need, Vector{ConvertedDefinition}}()
+    for definition in converted
+        definition.thing !== nothing && (is_accepted(definition) || definition.thing in later_things) || continue
+        foreach(need -> push!(get!(Vector{ConvertedDefinition}, users, need), definition), definition.needs)
+    end
+    return users
+end
+
+"""
+The things of the definitions `starts`, and of those that can call one of them, with the counts of the values that these methods take.
+`users` is the table of [`list_users`](@ref).
+"""
+function find_callers(users::Dict{Need, Vector{ConvertedDefinition}}, starts)
+    counts = Dict{Thing, Set{Int}}(); waiting = collect(ConvertedDefinition, starts)
+    while !isempty(waiting)
+        definition = pop!(waiting)
+        haskey(counts, definition.thing) || append!(waiting, get(users, Need(definition.thing, -1), ()))
+        found = get!(Set{Int}, counts, definition.thing)
+        added = setdiff(definition.counts, found)
+        union!(found, added)
+        foreach(count -> append!(waiting, get(users, Need(definition.thing, count), ())), added)
     end
     return counts
 end

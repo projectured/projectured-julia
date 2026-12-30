@@ -44,15 +44,18 @@ A constant that the start computes can get its text later, as a value of Julia (
 function find_reached_constants(names::ProgramNames, converted::Vector{ConvertedDefinition})
     reached = Dict{Thing, Vector{Thing}}()
     start_values = list_start_values(names)
+    users = list_users(converted; later_things = names.rules.start_constants)
     for constant in sort!(collect(union(keys(names.first_values), keys(start_values))); by = thing -> get_name(names, thing))
-        counts = find_callers(converted, definition -> Need(constant, -1) in definition.needs; later_things = names.rules.start_constants)
+        counts = find_callers(users, get(users, Need(constant, -1), ()))
         for test in union(keys(names.tests), names.starts)
             haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), constant)
         end
     end
+    users = list_users(converted)
     for (place, maker, is_user) in LIBRARY_PLACES
         maker in names.library.names || continue
-        counts = find_callers(converted, is_user)
+        starts = filter(definition -> definition.thing !== nothing && is_accepted(definition) && is_user(definition), converted)
+        counts = find_callers(users, starts)
         foreach(test -> haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), place), union(keys(names.tests), names.starts))
     end
     return reached
