@@ -184,18 +184,30 @@ function write_foreign_argument!(c::Conversion, type, x)
     end
     # Giulia keeps an array in its place while C has it, so the array itself stands for the address of its values.
     text = write_value!(c, use_whole_array(c, x))
-    has_own_address(c, type) || return text
-    # Only the run knows the method for a value with an open type, and C needs an address with an exact type.
+    has_own_address(c, type, find_argument_type(c, x)) || return text
     address = write_address_type!(c, type)
-    return string("convert_to_address(", address, ", ", text, ")::", address)
+    call = string("convert_to_address(", address, ", ", text, ")")
+    # C takes a text as it is where it needs the address of letters, so the result can be the text itself. Giulia must then know its type.
+    type in (Ptr{Cchar}, Ptr{UInt8}) && return call
+    # Only the run knows the method for a value with an open type, and C needs an address with an exact type.
+    return string(call, "::", address)
+end
+
+"The type that the method writes for its argument `x`, or `Any` for each other code."
+function find_argument_type(c::Conversion, x)
+    signature = x isa Symbol && get_head(c.code) in (:function, :(=)) ? get_signature_call(c.code.args[1]) : nothing
+    get_head(signature) === :call || return Any
+    place = findfirst(argument -> get_head(argument) === :(::) && length(argument.args) == 2 && argument.args[1] === x, signature.args)
+    type = place === nothing ? Any : compute_type(c, signature.args[place].args[2])
+    return type isa Type ? type : Any
 end
 
 "The array itself for the code `pointer(array)`, and each other code as it is."
 use_whole_array(c::Conversion, x) = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], pointer) ? x.args[2] : x
 
-"Whether the program gives a type of its own an address of the type `type`, with a method of `Base.unsafe_convert`."
-has_own_address(c::Conversion, type) = type <: Ptr && has_support(c, "convert_to_address") &&
-    any(method -> is_own_module(c.names.rules, method.module), methods(Base.unsafe_convert, Tuple{Type{type}, Any}))
+"Whether the program gives a value of the type `value` an address of the type `type`, with a method of `Base.unsafe_convert`."
+has_own_address(c::Conversion, type, value::Type) = type <: Ptr && has_support(c, "convert_to_address") &&
+    any(method -> is_own_module(c.names.rules, method.module), methods(Base.unsafe_convert, Tuple{Type{type}, value}))
 
 "A struct as the number that C reads from its place: the first field has the lowest bits."
 function write_struct_number!(c::Conversion, type, x)
