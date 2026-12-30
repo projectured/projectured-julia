@@ -40,7 +40,7 @@ is_known_macro(owner::Module, callee) = !(callee isa Symbol) || Base.invokelates
 
 "The form without the macros of the program, or with a mark when a macro does not expand."
 function expand_macros(rules::ProgramRules, owner::Module, form)
-    marked = mark_library_macros(rules, owner, form)
+    marked = mark_library_macros(rules, owner, mark_refused_checks(rules, owner, form))
     has_macro_call(marked) || return marked
     expanded = try
         Base.invokelatest(macroexpand, owner, marked)

@@ -2,12 +2,6 @@
 # and the text of a type.
 
 """
-A thing of the program or of a library: the module that defines it and its name there.
-Two modules that import one function give the same thing.
-"""
-const Thing = Tuple{Module, Symbol}
-
-"""
 What a definition needs from the program. `count` is the count of the values of a call,
 `TYPE_ONLY` and `LISTED_TYPE` for a type in a place that makes no value of it, and -1 for each other use.
 """
@@ -73,6 +67,7 @@ get a type of the program as their value somewhere.
 `own_functions` has the functions of Julia that are functions of the program in Giulia, because the program has methods of them and Giulia does not have them.
 `listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
 whether the lists and the tables keep them. A whole program keeps each of them.
+`left_out_checks` has the checks that a macro refuses code, which the tests in Giulia do not have.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -94,9 +89,10 @@ struct ProgramNames
     type_value_names::Set{Symbol}
     listed_things::Dict{Thing, Bool}
     own_functions::Set{Thing}
+    left_out_checks::Vector{LeftOutCheck}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Set())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Set(), LeftOutCheck[])
 
 "Whether `thing` belongs to the program: a module of the program has it, or it is one of its `own_functions`."
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1]) || thing in names.own_functions

@@ -2,6 +2,12 @@
 # with the module that evaluates it.
 
 """
+A thing of the program or of a library: the module that defines it and its name there.
+Two modules that import one function give the same thing.
+"""
+const Thing = Tuple{Module, Symbol}
+
+"""
 A part of a program, which its tests choose: the converter takes the tests and each
 definition that they reach.
 
