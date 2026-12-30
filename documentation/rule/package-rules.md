@@ -294,17 +294,17 @@ embeds. [domain-inventory.md](../design/domain-inventory.md) has the table.
 
 | package | depends on | third-party |
 | --- | --- | --- |
-| `ProjecturedAnthropic` | Kernel | HTTP, JSON3 |
-| `ProjecturedOllama` | Kernel | HTTP, JSON3 |
-| `ProjecturedACP` | Kernel | JSON3 |
-| `ProjecturedLanguageServer` | Domain, Editor, FileFormat, Graphics, Projection, Serialization, Style, Text, Undo, Widget | JSON3 |
-| `ProjecturedOpenRouter` | Kernel | HTTP, JSON3 |
+| `ProjecturedAnthropic` | Kernel | HTTP, JSON |
+| `ProjecturedOllama` | Kernel | HTTP, JSON |
+| `ProjecturedACP` | Kernel | JSON |
+| `ProjecturedLanguageServer` | Domain, Editor, FileFormat, Graphics, Projection, Serialization, Style, Text, Undo, Widget | JSON |
+| `ProjecturedOpenRouter` | Kernel | HTTP, JSON |
 | `ProjecturedMCP` | Kernel, McpLog | ModelContextProtocol |
 | `ProjecturedTulip` | Layout | MathOptInterface, Tulip |
 | `ProjecturedVideo` | Graphics, Kernel, Screen, Sdl | FFMPEG |
 | `ProjecturedAdaptagrams` | Graph | Libdl |
 | `ProjecturedSDL` | Collection, Graphics, Kernel, Screen, Style | SDL2_jll, SimpleDirectMediaLayer |
-| `ProjecturedWeb` | Collection, Graphics, Kernel, Screen, Style | Base64, HTTP, JSON3 |
+| `ProjecturedWeb` | Collection, Graphics, Kernel, Screen, Style | Base64, HTTP, JSON |
 | `ProjecturedODBC` | Collection, Database, DbCatalog, Kernel, Projection, Sql, Syntax, Text | DBInterface, ODBC, Tables |
 | `ProjecturedDataFrames` | Collection, Kernel, Layout, Primitive, Projection, Style, Widget | DataFrames |
 
@@ -333,7 +333,7 @@ embeds. [domain-inventory.md](../design/domain-inventory.md) has the table.
 - **DBInterface**, **ODBC**, **Tables** — a database driver.
 - **MathOptInterface**, **Tulip** — a linear-programming solver.
 - **FFMPEG** — encodes a recording.
-- **HTTP**, **JSON3**, **ModelContextProtocol** — wire protocols this project
+- **HTTP**, **JSON**, **ModelContextProtocol** — wire protocols this project
   does not define.
 - **DataFrames** — the native tables that `ProjecturedDataFrames` views and
   edits.

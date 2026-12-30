@@ -1,7 +1,7 @@
 """
     ProjecturedAnthropic
 
-The Anthropic adapter, a package of its own because it needs HTTP and JSON3.
+The Anthropic adapter, a package of its own because it needs HTTP and JSON.
 `using ProjecturedAnthropic` gives `AnthropicLlm`, `get_newest_anthropic_model`, `find_adaptive_model`; the slice is `AnthropicModule`, in `source/adapter/anthropic/`.
 
 The written `using` lines below bind each module of a lower package that a file of

@@ -5,7 +5,7 @@ The language server adapter: a connection to a language server, such as
 `clangd`, that speaks the Language Server Protocol over the pipes of its
 process, and `SourceFile`, a C or C++ file whose names take the colours of
 their kinds from the server. Depends on `ProjecturedKernel`,
-`ProjecturedPlatform` and JSON3.
+`ProjecturedPlatform` and JSON.
 
 **Every piece of the wire format of the protocol lives here and nowhere else.**
 A message is a JSON-RPC 2.0 object with a `Content-Length` header before it. The
@@ -19,7 +19,7 @@ the work that asks the server runs after the print, off the loop.
 """
 module LanguageServerModule
 
-using JSON3
+using JSON
 
 # Imported to extend: this module adds a method to each of these.
 import ..DomainModule: acquire_document!, release_document!

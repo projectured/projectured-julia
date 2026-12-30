@@ -8,7 +8,7 @@ authors = []
 # no Node.js and no sign-in.
 
 [deps]
-JSON3 = "0f8b85d8-7281-11e9-16c2-39a750bddbf1"
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 ProjecturedACP = "c086a6dc-7bb1-453d-ac62-5c5ddfbfdd44"
 ProjecturedKernel = "a3e3499a-684d-4df9-a0d6-de2d1797b1f3"
 ProjecturedKernelTest = "8053727f-93c2-44b0-a108-4c98e4ff6a44"

@@ -19,7 +19,7 @@ mutable struct FakeLanguageServer
     task::Union{Task, Nothing}
 end
 
-_fake_write(io::IO, message) = (body = JSON3.write(message);
+_fake_write(io::IO, message) = (body = JSON.json(message);
                                 write(io, "Content-Length: ", string(sizeof(body)), "\r\n\r\n", body))
 
 function _fake_read(io::IO)
@@ -32,7 +32,7 @@ function _fake_read(io::IO)
         name, value = strip.(split(line, ':'; limit = 2))
         lowercase(name) == "content-length" && (content_length = parse(Int, value))
     end
-    JSON3.read(String(read(io, content_length)), Dict{String, Any})
+    JSON.parse(String(read(io, content_length)); dicttype = Dict{String, Any})
 end
 
 """
