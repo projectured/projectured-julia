@@ -90,6 +90,7 @@ jobs:
           - {package: ProjecturedPDFTest, run: test_pdf}
           - {package: ProjecturedWebTest, run: test_web}
           - {package: ProjecturedMCPTest, run: test_mcp}
+          - {package: ProjecturedACPTest, run: test_acp, project: environment/all}
           - {package: ProjecturedSDLTest, run: test_sdl}
           - {package: ProjecturedTulipTest, run: test_tulip}
           - {package: ProjecturedVideoTest, run: test_video}

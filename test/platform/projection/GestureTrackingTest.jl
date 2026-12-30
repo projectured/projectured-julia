@@ -5,19 +5,24 @@
 # waiting input before the next input, as `run_read_stage!` does. The times of the inputs
 # make every case exact.
 
-using ProjecturedKernel: GestureModule, ProjectionModule
+using ProjecturedKernel: GestureModule, OperationModule, ProjectionModule
 using ProjecturedKernel.EventModule: KeyPress, MouseButtons, MouseDown, MouseMove,
     MouseScroll, MouseUp, TimerExpire, WindowInput, get_event_time
 using ProjecturedKernel.GestureModule: ChordRecognition, ClickRecognition, DwellRecognition,
     Gesture, GestureRecognition, KeyChord, MouseClick, MouseDwell, RecognitionStep
 using ProjecturedKernel.IoMapModule: SimpleIoMap, get_iomap_output
-using ProjecturedKernel.OperationModule: CompoundOperation, SetTimerOperation
+using ProjecturedKernel.OperationModule: CompoundOperation, Operation, SetTimerOperation
 using ProjecturedKernel.ProjectionModule: Projection
 using ProjecturedPlatform.GestureTrackingModule: GestureTrackingProjection,
     GestureTrackingState, make_gesture_tracking_document, make_gesture_tracking_projection
 
-# The content: it logs what it reads, with the state it sees then, and it answers
-# a `MouseUp` with a write, so a test can see whether the click came after it.
+# An operation that fails when it is evaluated, as the action of a button can.
+struct GtFailingOperation <: Operation end
+OperationModule.evaluate_operation(editor, ::GtFailingOperation) = error("the operation fails")
+
+# The content: it logs what it reads, with the state it sees then. It answers a
+# `MouseUp` with a write, so a test can see whether the click came after it, and
+# the key `f` with an operation that fails.
 @document struct GtProbeDocument
     released::Bool = false
 end
@@ -33,6 +38,8 @@ function ProjectionModule.read_intent(p::GtProbeProjection, recursion, change::I
     push!(p.log, (input, iomap.input.released))
     input isa WindowInput && input.event isa MouseUp &&
         return Intent(input, ReplaceReferencedValueOperation(iomap.input, "released", true))
+    input isa WindowInput && input.event isa KeyDown && input.event.key === :f &&
+        return Intent(input, GtFailingOperation())
     Intent(input, nothing)
 end
 
@@ -101,6 +108,10 @@ _gt_read!(driver::GtDriver, input) =
 # before the next input. The dwell timer stays, for a test to fire.
 function _gt_play!(driver::GtDriver, input)
     _gt_read!(driver, input)
+    _gt_read_waiting!(driver)
+end
+
+function _gt_read_waiting!(driver::GtDriver)
     while haskey(driver.timers, :gesture_tracking_waiting)
         time = pop!(driver.timers, :gesture_tracking_waiting)
         _gt_read!(driver, TimerExpire(:gesture_tracking_waiting, time))
@@ -244,6 +255,20 @@ function test_gesture_tracking()
         _gt_play!(driver, _gt_key(:z, 0.2))
         @test [event.key for event in _gt_read_events(driver)] == [:c, :k, :z]
         @test driver.state.states[1] == () && driver.state.waiting == ()
+    end
+
+    @testset "a kept key whose operation fails is read once, and the keys after it still come" begin
+        # The operation of `f` fails as the first of the kept keys, and as one that waits.
+        for keys in ((:f, :k, :z), (:c, :f, :z))
+            driver = GtDriver(; recognitions = _gt_recognitions(; chords = _gt_chord(keys[1], keys[2], :x)))
+            _gt_play!(driver, _gt_key(keys[1], 0.0))
+            _gt_play!(driver, _gt_key(keys[2], 0.1))
+            @test_throws ErrorException _gt_play!(driver, _gt_key(keys[3], 0.2))
+            # The editor goes on with the timer that brings the next input in.
+            _gt_read_waiting!(driver)
+            @test [event.key for event in _gt_read_events(driver)] == [keys...]
+            @test driver.state.states[1] == () && driver.state.waiting == ()
+        end
     end
 
     @testset "a repeated key neither starts nor continues a chord" begin

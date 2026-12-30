@@ -27,7 +27,7 @@ import ..EditorModule: wrap_editor!, get_wrapper_layers, is_wrapper_default
 import ..OperationModule: evaluate_operation
 import ..SerializationModule: get_file_format_extensions, get_file_format_domain,
                               parse_document_string, make_document_string,
-                              get_file_type, get_file_format
+                              get_file_type, get_file_format, is_file_domain_node
 import ..WidgetModule: make_graphics_projection
 
 using ..CellModule
