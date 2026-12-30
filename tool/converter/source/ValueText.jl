@@ -244,7 +244,7 @@ end
 const LIBRARY_VALUES = Set{Thing}((Base, name) for name in (:ENV, :stdin, :stdout, :stderr, :devnull))
 
 "The variables of Julia about its process and its computer, with the function that gives a program of Giulia the value in its run."
-const PROCESS_VARIABLES = Dict{Thing, String}((Sys, :CPU_THREADS) => "count_system_processors", (Sys, :BINDIR) => "find_program_directory")
+const PROCESS_VARIABLES = Dict{Thing, String}((Sys, :CPU_THREADS) => "count_processors", (Sys, :BINDIR) => "find_program_directory")
 
 """
 The text of a value of the library of Julia. A constant with a plain value, such as `Sys.WORD_SIZE`, is written as it is. A variable has the value of the computer that
@@ -252,7 +252,7 @@ converts, such as the folder of its Julia, so a program that runs on another com
 """
 function write_library_value!(c::Conversion, meaning::Meaning)
     question = get(PROCESS_VARIABLES, meaning.thing, "")
-    has_support(c, question) && return string(question, "()")
+    question in c.names.library.names && return string(question, "()")
     is_constant = meaning.kind !== :global
     is_constant && meaning.value isa Union{Bool, Int64, Float64, Float32, String, Nothing} && return write_literal!(c, meaning.value)
     # Julia changes `pi` into a `Float64` in each operation with a `Float64` or an `Int`.

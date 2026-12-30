@@ -35,3 +35,7 @@ function cmp₅₈(a::A, b::B)::Int where {A, B}
     end
     return 0
 end
+
+function count_processors₆₄()::Int
+    return 1
+end

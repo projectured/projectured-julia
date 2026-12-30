@@ -167,7 +167,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test occursin("\n    if !(size > 0)\n        throw(AssertionError(\"the size is \$(size)\"))\n    end\n", find_foreign(:check_size).text)
         # The folder of Julia and the count of the processors belong to the computer that converts, so the run asks for its own.
         @test find_foreign(:get_program_folder).text == "function get_program_folder()\n    return find_program_directory()\nend"
-        @test find_foreign(:count_workers).text == "function count_workers()\n    return max(1, count_system_processors())\nend"
+        @test find_foreign(:count_workers).text == "function count_workers()\n    return max(1, count_processors())\nend"
         # The part for another system stays out.
         @test find_foreign(:name_system).text == """
             function name_system()

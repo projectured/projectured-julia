@@ -593,7 +593,7 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 | `Base.Experimental.task_running_time_ns(task)` | `nothing`, as in Julia without the option `--task-metrics=yes` |
 | `Sys.isapple()`, `Sys.iswindows()`, `Sys.islinux()`, `Sys.isunix()`, `Sys.isbsd()` | The answer of the machine of the converter. The part of an `&&` or an `||` that this system does not run stays out. So the text belongs to one kind of system. |
 | `Sys.BINDIR` | `find_program_directory()` from [SystemFunctions.gl](../../tool/converter/support/SystemFunctions.gl), the folder of the program that runs |
-| `Sys.CPU_THREADS` | `count_system_processors()` from the same file, the processors of the computer that runs the program |
+| `Sys.CPU_THREADS` | `count_processors()` of the library of Giulia, the processors of the computer that runs the program |
 | each other variable of the library of Julia, such as `DEPOT_PATH` | The definition is refused with the reason `a value of the library of Julia`, because the value belongs to the computer of the converter. |
 | `is_available()` of a package with a library of C, such as `Xorg_libX11_jll` | The answer that Julia gives on the machine of the converter |
 | `@assert condition text` | An `if` that throws an `AssertionError` with the text |
