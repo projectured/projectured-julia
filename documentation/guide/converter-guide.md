@@ -32,6 +32,33 @@ needs no change.
   with the name of a thing in the library gets the name of its module behind its own name.
 - **The numbers.** The things of the library keep their numbers in the store.
 
+**A function of Julia that the program gets.** A program can add a method to a function of Julia that Giulia does not have, such as
+`Base.parent(cut::CutBox)`. Then `parent` is a function of the program in Giulia:
+
+```julia
+Base.parent(cut::CutBox) = cut.whole          # Julia
+find_whole(cut) = parent(cut)
+
+function parent(cut::CutBox)                  # Giulia
+    return cut.whole
+end
+
+function find_whole(cut)
+    return parent(cut)
+end
+```
+
+- **The function has only the methods of the program.** A call with a value that only a method of Julia takes, such as `parent([1, 2])`, stops with a `MethodError`, or Giulia
+  refuses the call before the run. It never gives another value than Julia.
+- **Julia comes first in one case.** When a method of Julia is more exact than a method of the program for some values, a call with such a value would select the method of the
+  program in Giulia. Then the converter refuses the methods, with the reason "a method of a function of the library of Julia".
+- **No code of the library calls the function.** In Julia, `eachindex(value)` calls `axes(value)`, so a method of `axes` changes what `eachindex` gives. In Giulia it does not.
+- **The library comes first.** The converter reads the names of the library in each run. As soon as the library has a function that `Base` exports and that takes methods, the methods of the program go to
+  this function, and the program has none of its own. When the library has another thing with the name, the converter does not know whether both are the same. So it refuses
+  the methods, and a person decides. The two never stand side by side without a message.
+
+The part "The functions of Julia that are functions of the program" of the report names them.
+
 The library takes fewer kinds of values than Julia. For example, it has `isempty` for a text and not
 for a list. The part "Values that the library of Giulia does not take" of the report names each such call.
 The converter finds a wrong count of values itself, and it finds a keyword that the library

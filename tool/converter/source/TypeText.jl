@@ -66,6 +66,7 @@ call of C. `first_values` has the arguments that make the first value of each co
 those constants for each test that can reach one. `starts` has the functions that a run of the part starts with and that are no
 tests, such as the start function of a program. `type_value_names` has the arguments, the keywords and the fields that
 get a type of the program as their value somewhere.
+`own_functions` has the functions of Julia that are functions of the program in Giulia, because the program has methods of them and Giulia does not have them.
 `listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
 whether the lists and the tables keep them. A whole program keeps each of them.
 """
@@ -88,11 +89,13 @@ struct ProgramNames
     starts::Set{Thing}
     type_value_names::Set{Symbol}
     listed_things::Dict{Thing, Bool}
+    own_functions::Set{Thing}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Set())
 
-is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
+"Whether `thing` belongs to the program: a module of the program has it, or it is one of its `own_functions`."
+is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1]) || thing in names.own_functions
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
 
 "Whether a global name of the program means a function that the library of Giulia has: a function that `Base` exports or that `Base.CoreLogging` makes, with the same name."
@@ -112,6 +115,28 @@ library of Giulia writes its own methods of such a function as `function Base.ea
 takes_own_methods(names::ProgramNames, value, name::Symbol) = value in OWN_METHOD_FUNCTIONS ||
     value isa Function && (Base.isidentifier(name) || Base.isoperator(name)) && Base.isexported(Base, name) && getglobal(Base, name) === value &&
     any(startswith(string(name, "(")), names.library.operations)
+
+"""
+Whether the program gets a function of Julia as a function of its own, such as `parent` with a method for a type of the program.
+Neither the language nor the library of Giulia has a thing with this name. As soon as the library has one, the methods go to the function of
+the library, or the converter refuses them when it does not know that both functions are the same. So the two never stand side by side.
+
+In Julia, a value of another type goes to a method of Julia. Here the function has no method for it, so its call stops. A function
+is no own one when a method of Julia comes before a method of the program for some values: the call would then select another method.
+"""
+function is_missing_function(names::ProgramNames, meaning::Meaning)
+    (; value, thing) = meaning
+    meaning.kind === :function && !is_own_module(names, thing[1]) && Base.isidentifier(thing[2]) && !isempty(names.library.names) || return false
+    is_known = is_reserved(names, make_plain_name(thing[2])) || value in LANGUAGE_FUNCTIONS || haskey(FUNCTION_REASONS, thing[2]) || takes_own_methods(names, value, thing[2])
+    return !is_known && !has_earlier_method(names, value)
+end
+
+"Whether a method of Julia of the function `value` comes before a method of the program for some values."
+function has_earlier_method(names::ProgramNames, value::Function)
+    all_methods = collect(Base.invokelatest(methods, value))
+    is_own = [is_own_module(names, method.module) for method in all_methods]
+    return any(Base.morespecific(other.sig, own.sig) && typeintersect(other.sig, own.sig) !== Union{} for own in all_methods[is_own], other in all_methods[.!is_own])
+end
 
 "The name of a type of Julia that the library of Giulia has too, with as many type parameters, or `nothing`."
 function find_library_type(names::ProgramNames, value)
@@ -179,9 +204,10 @@ function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definit
     names = ProgramNames(rules, library, tests)
     # Julia does not know the function of a test set, so its name has a meaning before the first question.
     foreach(((thing, origin),) -> thing[2] === origin.name || (names.meanings[thing] = Meaning(:function, thing, nothing)), tests)
+    defined = [find_defined_thing(names, definition) for definition in definitions]
+    union!(names.own_functions, filter(thing -> is_missing_function(names, find_meaning(names, thing...)), unique(filter(!isnothing, defined))))
     things = Thing[]; seen = Set{Thing}()
-    for definition in definitions
-        thing = find_defined_thing(names, definition)
+    for thing in defined
         thing === nothing || thing in seen || !is_own_thing(names, thing) || (push!(seen, thing); push!(things, thing))
     end
     foreach(thing -> names.names[thing] = make_plain_name(thing[2]), things)

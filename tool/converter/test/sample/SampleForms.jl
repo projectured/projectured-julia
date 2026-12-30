@@ -2826,3 +2826,37 @@ make_code_of_code(size) = :(:(left + $right) => $size)
 
 "Whether an operator binds its values stronger than another one."
 is_stronger(one::Symbol, other::Symbol) = Base.isoperator(one) && Base.operator_precedence(one) > Base.operator_precedence(other)
+
+# ── methods of functions of Julia that Giulia does not have ──
+
+"A box that is cut out of another one."
+struct CutBox
+    whole::Union{Box, CutBox}
+    places::Vector{Int}
+end
+
+Base.parent(cut::CutBox) = cut.whole
+Base.parentindices(cut::CutBox; from::Int = 0) = [place + from for place in cut.places]
+
+"The first box, and the places of each cut from the inside to the outside."
+function describe_cut(box)
+    places = Vector{Int}[]
+    while box isa CutBox
+        push!(places, parentindices(box; from = 1))
+        box = parent(box)
+    end
+    return (box, places)
+end
+
+"The boxes that these cuts come from, with the function as a value."
+list_whole_boxes(cuts::Vector{CutBox}) = Any[whole for whole in map(parent, cuts)]
+
+"The kind of the exception for a value that no method of the program takes."
+name_missing_whole(value) = try
+    string(parent(value))
+catch exception
+    string(nameof(typeof(exception)))
+end
+
+# Julia has a method of `invperm` for a list. It comes before this one, so a function of the program would give another value for a list.
+Base.invperm(cut) = cut.places

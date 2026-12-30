@@ -3596,6 +3596,27 @@ It starts from `converter-kernel-sets`. The session "Giulia projectured" found t
 - [ ] **A function whose methods can not have a text** gets one that takes no value, when the function is a value somewhere. Then the table of a module keeps its text, and a call of the function
   throws a `MethodError`. The table of `ToolModule` needs this for four sets of `DeclaredApiTest.jl`.
 
+### The branch `converter-base-functions`
+
+It starts from `converter-value-gaps`. The packages for tables (DataFrames and the packages below it) have 776 methods that the converter refuses. For 283 of them, a reason is a function of `Base` that the
+library of Giulia does not have and to which a package adds methods, such as `parent`, `axes` and `eachcol`. For 208 of them, it is the only reason. These counts come from a list of the session "Giulia
+projectured", with the converter 96915b523, on 2026-12-30.
+
+- [ ] **Such a function becomes a function of the program,** without `Base.` and with its plain name. The converter guide describes the rule under "The library of Giulia".
+- [ ] The report names each such function with the count of its methods.
+- [ ] A count with the packages for tables, in the program of "Giulia projectured".
+
+**Decisions** (proposals of the assistant):
+
+- **The library comes first.** The converter reads the names of the library in each run, so a new function there takes the methods with no change of the converter. When the library has only a
+  thing with the same name, the converter refuses the methods. So the program and the library never have the same function twice without a message.
+- **The rule fits decision 322 of Giulia** (a name belongs to a namespace, and each definition has versions). There, a definition with a plain word belongs to the namespace of the text, and a method for a function of
+  another namespace needs the long form. The converter writes the same two forms: `function parent(…)` for an own function, and `function Base.parent(…)` for a function of the library. One point
+  needs care when decision 322 is built: an own word wins over a word of a link. So a function of the program hides a new function of the library with the same word, and the store gives no message. The
+  converter must stay the one that compares the names, as it does now.
+- **Rejected: a table with a row for each function.** A program with other packages would need new rows, and the methods of the program say it already.
+- **Rejected: also when a method of Julia comes first.** The call would select a method of the program for a value of Julia, and give a wrong value without a message.
+
 ### The next fixed commit of Giulia, after 687ad5962
 
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as

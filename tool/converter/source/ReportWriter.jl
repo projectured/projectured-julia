@@ -91,6 +91,7 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     write_stored_program(io, program, answer)
     write_replacements(io, program, answer)
     write_stored_values(io, program, answer)
+    write_own_functions(io, program)
     write_log_count(io, program)
     write_plans(io, reasons, written)
     write_reasons(io, reasons, written)
@@ -117,6 +118,17 @@ function write_stored_values(io::IO, program::ConvertedProgram, answer::GiuliaAn
         length(missing_parts) > 12 && println(io, "  - and ", length(missing_parts) - 12, " other definitions")
     end
     println(io)
+    return nothing
+end
+
+"The functions of Julia that are functions of the program in Giulia, each with the count of its methods. Without such a function, nothing."
+function write_own_functions(io::IO, program::ConvertedProgram)
+    things = sort!(collect(program.names.own_functions); by = get_label)
+    counts = [count(converted -> converted.thing == thing && converted.definition.kind === :method, program.definitions) for thing in things]
+    all(iszero, counts) && return nothing
+    println(io, "## The functions of Julia that are functions of the program\n")
+    println(io, "The program has methods of these functions, and Giulia does not have the functions. So the program has a function of its own for each one. Its call stops for a value that only a method of Julia takes, and no function of the library calls its methods. When the library gets a function with the same name, the methods go to that one.\n")
+    write_table(io, ["Function", "Name in Giulia", "Methods"], [(string("`", get_label(thing), "`"), string("`", get_name(program.names, thing), "`"), count) for (thing, count) in zip(things, counts) if count > 0]; numbers = 3:3)
     return nothing
 end
 
