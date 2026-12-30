@@ -135,7 +135,9 @@ end
 
 # One input through the recognitions from `from` on, and the content: the input,
 # or the first input that the recognitions give when one holds it; the others
-# wait. A timer of a recognition is its own, so the content never reads it.
+# wait. A timer of a recognition is its own, so the content never reads it. The
+# writes of the state and the timers come before the operation of the content, so
+# when that operation fails, the recognitions still go on from this input.
 function _read_recognized(p::GestureTrackingProjection, recursion, change::Intent,
                           iomap::GestureTrackingIoMap, from::Int, input, window;
                           own_timer::Bool = false)
@@ -155,18 +157,20 @@ function _read_recognized(p::GestureTrackingProjection, recursion, change::Inten
     waiting = isempty(delivered) ? () :
               (_write_state(state, "waiting", (state.waiting..., delivered...)),
                SetTimerOperation(_WAITING_TIMER, get_event_time(input)))
-    _join_operations(content, states_write, waiting..., timers...)
+    _join_operations(states_write, waiting..., timers..., content)
 end
 
-# The next input that waits for the content.
+# The next input that waits for the content. It leaves the state before the
+# operation of the content runs, so an operation that fails runs once, and the
+# inputs after it still come.
 function _read_waiting(p::GestureTrackingProjection, recursion, iomap::GestureTrackingIoMap,
                        timer::TimerExpire)
     state = iomap.input
     isempty(state.waiting) && return nothing
     next, rest = first(state.waiting), Base.tail(state.waiting)
-    _join_operations(_read_content(p, recursion, Intent(next, nothing), iomap),
-                     _write_state(state, "waiting", rest),
-                     isempty(rest) ? nothing : SetTimerOperation(_WAITING_TIMER, timer.time))
+    _join_operations(_write_state(state, "waiting", rest),
+                     isempty(rest) ? nothing : SetTimerOperation(_WAITING_TIMER, timer.time),
+                     _read_content(p, recursion, Intent(next, nothing), iomap))
 end
 
 # ── Reference mapping (transparent, through the `content` field) ───────────

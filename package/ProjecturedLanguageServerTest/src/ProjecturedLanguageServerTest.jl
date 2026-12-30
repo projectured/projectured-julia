@@ -13,7 +13,7 @@ Everything is aggregated by `test_languageserver()`.
 module ProjecturedLanguageServerTest
 
 using Test
-using JSON3
+using JSON
 using ProjecturedKernel
 using ProjecturedKernelTest
 using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output

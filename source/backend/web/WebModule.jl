@@ -9,7 +9,7 @@ no SDL: the text metrics come from the font files.
 module WebModule
 
 using HTTP
-using JSON3
+using JSON
 using Base64: base64encode
 
 # Imported to extend: this module adds a method to each of these. The backend

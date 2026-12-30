@@ -43,7 +43,7 @@ get_received(agent::FakeAcpAgent, method::AbstractString) =
 # ended.
 function send_fake_message(agent::FakeAcpAgent, message::AbstractDict)
     lock(agent.lock) do
-        isopen(agent.to_client) && write(agent.to_client, JSON3.write(message), '\n')
+        isopen(agent.to_client) && write(agent.to_client, JSON.json(message), '\n')
     end
     nothing
 end
@@ -72,7 +72,7 @@ function _read_fake_messages(agent::FakeAcpAgent)
     try
         for line in eachline(agent.from_client)
             isempty(line) && continue
-            message = _make_fake_plain(JSON3.read(line))
+            message = JSON.parse(line; dicttype = Dict{String,Any})
             lock(() -> push!(agent.received, message), agent.lock)
             if haskey(message, "method") && haskey(message, "id")
                 errormonitor(@async _answer_fake_request(agent, message))
@@ -102,12 +102,6 @@ function _answer_fake_request(agent::FakeAcpAgent, message::Dict{String,Any})
     end
     send_fake_message(agent, answer)
 end
-
-_make_fake_plain(value::JSON3.Object) =
-    Dict{String,Any}(String(key) => _make_fake_plain(item) for (key, item) in pairs(value))
-_make_fake_plain(value::JSON3.Array) = Any[_make_fake_plain(item) for item in value]
-_make_fake_plain(value::AbstractString) = String(value)
-_make_fake_plain(value) = value
 
 # An answer of `initialize` in the shape that `claude-agent-acp` 0.87.0 gives,
 # with fewer capabilities and no `_meta`.
