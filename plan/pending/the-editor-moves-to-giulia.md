@@ -3588,7 +3588,8 @@ and the rows for the test modules go there.
 
 It starts from `converter-kernel-sets`. The session "Giulia projectured" found the first four gaps with the whole executable.
 
-- [ ] **A letter in a part of a text.** `'\n' in part` for a `SubString{String}` has a method of its own. Giulia refuses the open method `Base.in(item, items::T)` for a type below `AbstractString`.
+- [ ] **A letter in a part of a text.** The support method for `'\n' in text` takes each `AbstractString`, also a `SubString{String}`. Giulia refuses the open method `Base.in(item, items::T)` for a type below
+  `AbstractString`, and one such call stopped 13,249 definitions of the whole executable. A small program with Giulia 687ad5962 shows the error without the change and none with it.
 - [ ] **An empty tuple behind a `;`.** In `f(; (is_short ? (count = 1,) : ())...)`, the empty tuple becomes `(;)`, because Giulia takes only the parts of a tuple with names there.
 - [ ] **A function that is only a value.** When a part has no method of the function, it takes the methods with a body that only stops, as it does for a call. Before, only a replacement had this rule.
 - [ ] **A constant with a tuple of plain values** gets the value of this load when Julia can not prove that each computation gives the same value. Nothing can change such a tuple. A plain text or
