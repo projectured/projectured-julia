@@ -168,7 +168,7 @@ The number of steps is fixed. Each step works on a branch. Each land needs a wor
   | 122 | the parser of Julia code | `parse_code` of Giulia, when it is on its `main` |
   | 18 | `append!(items, others)` with an own list such as `CellVector` | the library of Giulia, or a function of the converter |
   | 11 | numbers of the type `Float64` in `range` and the keyword `length` with two numbers | the library of Giulia |
-  | 71 | 44 other causes with 1 to 7 sets each | in `/var/tmp/re-format-tests/count-2/causes.txt` |
+  | 71 | 44 other causes with 1 to 7 sets each | |
 
   **The first count of JSON** has 40 test sets. `test_json_layering` is not one of them: it reads the source files as Julia code, so it runs only in Julia. The 14 test sets that do not pass have these causes:
 
@@ -783,7 +783,7 @@ The sixth complete trial (2026-12-28, 01:12 to 02:18) took the rules of the comm
 - **The build for a person took 77 s** (132,658 functions, 80,203,233 bytes), and the build of the program for the window cases then took 24 s, because only 252 functions were new.
 - **76 of the 79 window cases are right,** in a run of 2 minutes. A case takes 0.3 s for the start and 2 to 9 s for its steps. The three others are in `BROKEN_CASES` of the script: two need a matrix, and in the third the boxes of a graph move by 6 pixels at a save in Julia and stay in Giulia.
 - **36 more kinds of a new tab** opened with no end of the program. Two faults come: the matrix again, and `WidgetAccordionStyle has no field tooltip` for the kind of the widget styles. Julia was not asked about the second one.
-- **The window check of the fifth folder** `/var/tmp/projectured-trial-5` had six starts in a display without a screen, and all ended with code 0: a save of reStructuredText, the 11 pages of the Explorer with an empty list of faults, a graph, a book, the menu File, and a save of Markdown. The window comes after 0.32 to 0.55 s.
+- **The window check of the fifth folder** had six starts in a display without a screen, and all ended with code 0: a save of reStructuredText, the 11 pages of the Explorer with an empty list of faults, a graph, a book, the menu File, and a save of Markdown. The window comes after 0.32 to 0.55 s.
 - **A Julia source file stops the start** with "no file format of the session has the extension ".jl"". The editor in Julia has this format.
 - The steps of the click cases stood in constant lists first, and such a constant has no text in the program. They stand in functions now.
 
@@ -803,7 +803,7 @@ The eighth complete conversion (2026-12-28, 10:35 to 10:55) took the converter o
 | First window, four programs at the same time | 0.32 to 0.55 s | 0.27 to 0.45 s |
 
 - **The window has the size of the usable screen, as in Julia.** The application rules give no size any more (86a6e147e). Four cases in a virtual screen give the same size and place in both languages.
-- **An error shows its calls.** `giulia explain-fault` names them from the store that built the file, so the store `/var/tmp/re-trial-8/store` stays as long as the owner has the folder.
+- **An error shows its calls.** `giulia explain-fault` names them from the store that built the file, so the store must stay as long as a person uses the folder.
 - **Two replacements called a constant as a function,** `Fill()` and `SDL_WINDOWPOS_CENTERED()`. The joined converter writes such a constant as a value. The check of the replacements does not see this, but the list of the definitions that stop does (e06949aed).
 - **One definition is corrected by hand in the store: `record_gesture!`.** The script of the trial read two tables of known forms, and the second one replaced the entries of the first. So the definition lost the form for a product of texts, and the program ended at the first letter that a person typed. The script joins the two tables now.
 - **The gap behind it:** `a * b` of two texts with open types compiles in Giulia and ends the run. With known types Giulia refuses it, and only then the converter writes `multiply_or_join`. The coordinator knows it.
@@ -862,7 +862,7 @@ The count of the formats uses the converter that also the kernel and the platfor
 
 ### The eighth folder (2026-12-29)
 
-The conversion of 16:36 to 16:57 took 3fd6f9066 of this branch and 944808ff0 of Giulia. It has 31,400 definitions, 47 of them only stop, and no definition is lost. The question to Giulia needed 15.8 GB at most, the build 111 s, and the program has 83,918,113 bytes. The folder is `/var/tmp/projectured-trial-8`, and its store `/var/tmp/re-trial-11/store` stays as long as the owner has the folder.
+The conversion of 16:36 to 16:57 took 3fd6f9066 of this branch and 944808ff0 of Giulia. It has 31,400 definitions, 47 of them only stop, and no definition is lost. The question to Giulia needed 15.8 GB at most, the build 111 s, and the program has 83,918,113 bytes. This is the eighth folder.
 
 - **The checks:** each of the 14 example files opens, and a letter with a save changes the same 8 files as in the seventh folder. Four window sizes fill the screen. The RST file with directives without options opens now, where the seventh folder ended.
 - **The parser of Giulia is missing in this program.** The script read the library without the rules, so `parse_julia` and `_make_parsed_expression` only stop. The script gives the rules now, and `make.sh` ends when one of the two is in the list of the stops. A person sees no difference in this folder, because a formula has no value in this program anyway.
@@ -896,7 +896,7 @@ The seventh folder has the same numbers within 10 %, and its save of 104 kB ende
 
 ### The ninth folder (2026-12-29)
 
-"Giulia converter" built `/var/tmp/projectured-trial-9` from `assistant-chat-build`, which has this branch with the repair of the slow save and the chat with an agent. The program has 88,368,993 bytes. The same steps as in the eighth folder, on a computer with other work:
+"Giulia converter" built the ninth folder from `assistant-chat-build`, which has this branch with the repair of the slow save and the chat with an agent. The program has 88,368,993 bytes. The same steps as in the eighth folder, on a computer with other work:
 
 | File | Program | Save 1 | Save 2 | Memory after save 2 | Largest memory |
 |---|---|---|---|---|---|
@@ -940,7 +940,7 @@ The branch also has the commit 0406866a4 of `theme-value-type`: a style of a the
 
 **The library of Giulia now has regular expressions and `strftime`.** So the 24 replacements for regular expressions and a part of the 16 for dates can go. This is a step of its own after the fourth trial, because it changes many texts, and the converter must first write `r"…"` for Giulia.
 
-"Giulia converter 2" tried this for the program of the platform tests on 2026-12-28 with Giulia bbde8e26e: 31 of 163 replacements can go, and the same 1,334 sets pass. 21 of the 31 are in `ApplicationReplacements.gl` (17) and `WindowReplacements.gl` (4). `FormatReplacements.gl` was not in that trial. It has 14 replacements for regular expressions, and [LinePatterns.jl](../../tool/converter/rule/LinePatterns.jl) exists only for them. The scripts for a trial of the formats are `replaced-texts.jl`, `replaced-loop.py` and `new-problems.py` in `/var/tmp/conv-scratch`. Before a replacement goes, a person or an agent must read the new text, because Giulia can accept a text that is wrong.
+"Giulia converter 2" tried this for the program of the platform tests on 2026-12-28 with Giulia bbde8e26e: 31 of 163 replacements can go, and the same 1,334 sets pass. 21 of the 31 are in `ApplicationReplacements.gl` (17) and `WindowReplacements.gl` (4). `FormatReplacements.gl` was not in that trial. It has 14 replacements for regular expressions, and [LinePatterns.jl](../../tool/converter/rule/LinePatterns.jl) exists only for them. Before a replacement goes, a person or an agent must read the new text, because Giulia can accept a text that is wrong.
 
 ## 12. The facts of step 4
 
