@@ -3803,3 +3803,23 @@ These gaps close with `wrong-answers`:
 
 - [ ] The pair of a name and a closure keeps its text without `Pair{String,Function}` (fault 299). It is in `ValueText.jl`.
 - [ ] `narrow_list` goes where a loop only fills a list.
+
+### The branch `converter-called-forms`
+
+The converted packages for tables showed small forms that Giulia refuses. "Giulia converter" ran a sample of each one with f51725dbb. This branch starts at `converter-next-giulia` and
+lands after the move of the fixed commit. Each form has a sample in the part "forms".
+
+- [ ] The call of an operator with a list of values, `*(first, list...)`, has the operator in parentheses. Giulia refuses this call too when only the run knows the count of the list. So the answer
+  gives `+` and `*` a loop that starts with `first`. A program with a method of its own for more than two values keeps the call. A method of `*` with one argument stays a gap of Giulia.
+- [ ] `IOBuffer(; sizehint = n)` is `IOBuffer()`, when `n` has no effect.
+- [ ] `sprint(print, value; context = (pair, pair))` gives an `IOContext` with both pairs.
+- [ ] `(value,) = place` of a `Ref` is `value = place[]`. The message of Giulia about a tuple, a pair or an array names the variable and the `Ref`. The converter had an old text of this message, so the
+  form for the parts by their index did not work either.
+- [ ] A constant that names a list type makes the same lists as the type in braces.
+- [ ] `rethrow(exception)` of the caught exception is `rethrow()`, and `rethrow(other)` is `throw(other)`.
+- [ ] The converter no longer works around three faults that f51725dbb repairs: 297 (a default constructor beside `Group(parts...)`), 298 (an empty dictionary in a constructor) and 299 (a pair with a
+  closure). A small program for each one passes in Giulia. A list of pairs with closures still names its type `Pair{String,Function}`, because each closure has a type of its own.
+- `rule, target = choice`, where only a limit such as `<:Pair{<:Function,Symbol}` gives the type of `choice`, gets no form. f51725dbb refuses it or stops its server (fault 345 of Giulia). A build with
+  the branch `ten-repairs` accepts it as it is.
+- `fieldtype(types, i)` with a number is a gap of Giulia: `fieldtype` takes only a name, and `fieldtypes` does not exist.
+- [ ] An argument `(_, place)::Tuple{Nothing, Any}` in the head of a method. It waits for a fixed Giulia with `choose-by-tuple-parts`.

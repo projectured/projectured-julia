@@ -47,6 +47,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :named_tuple_call => ReasonRow("a call of the type of a named tuple", "no plan"),
     :named_tuple => ReasonRow("a named tuple or a keyword whose name is a value", "no plan"),
     :open_parts => ReasonRow("parts of a value with an open type, in an assignment to several names", "the converter"),
+    :held_value => ReasonRow("the value of a `Ref`, in an assignment to one name such as `(value,) = place`", "the converter"),
     :variable_arguments => ReasonRow("a variable number of arguments", "A, step 3"),
     :splat => ReasonRow("`f(items...)`", "A, step 3"),
     :keyword_splat => ReasonRow("`f(; options...)` or `(; options...)`", "A, step 3"),
@@ -143,6 +144,9 @@ const CHARACTER_MESSAGE = r"^there is no write\(\w+, (?:Char|Int32|Vector\{Float
 "The message about a tuple that does not fit into its list, with the type of the list and the name of the value. A call has the name of its function."
 const LIST_ITEM_MESSAGE = r"^(?:this array needs|the element is) ((?:Tuple|Union|@NamedTuple)\{\S*\}), (the value|[^\s(]+)(?:\(.*\)(?: where \{.*\})?)? gives (?:Tuple|@NamedTuple)\{"
 
+"The message about the only part of a variable that has a `Ref`."
+const HELD_VALUE_MESSAGE = r"^only a tuple, a pair or an array gives its parts, (\w+) gives (?:<:)?Ref\b"
+
 "The message about a tuple that does not fit into a field, with the name of the field and with its type."
 const FIELD_TUPLE_MESSAGE = r"^field (\S+) is ((?:Tuple|Union)\{\S*\}), .+ gives Tuple\{"
 
@@ -213,7 +217,8 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`zip` needs a value of an exact type, .* gives AbstractString;" => :open_text_zip,
     r"^`zip` needs a value of an exact type" => :open_zip,
     r"^(`string`|a text) needs a value of an exact type" => :open_text,
-    r"^only a tuple or an array gives its parts, " => :open_parts,
+    r"^only a tuple, a pair or an array gives its parts, .* gives (<:)?Ref\b" => :held_value,
+    r"^only a tuple, a pair or an array gives its parts, " => :open_parts,
     r"^this array needs a value of an exact type" => :open_list,
     r"^`\.\.\.` in a tuple needs a tuple or an array" => :splat_in_tuple,
     r"^`\.\.\.` needs a tuple, a pair, an array, " => :own_list_parts,
@@ -255,7 +260,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
 ]
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
-const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
+const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index, :held_value => :held_value,
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :mixed_list => :mixed_list, :no_value => :stopping_call,
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples, :tuple_in_field => :tuple_in_field, :tuple_at_place => :open_tuple_place,
@@ -321,6 +326,9 @@ make_part_form(name) = Symbol("open the value for its part ", name)
 make_early_form(name) = Symbol("start the variable ", name)
 const EARLY_FORM = r"^start the variable (.+)$"
 
+"The form in which the variable `name` gives its only part as the value of a `Ref`."
+make_held_form(name) = Symbol("read the value of the place ", name)
+
 "The text form that the message `found` asks for."
 function read_text_form(found::RegexMatch)
     place, value = found[1], found[2] == "getindex" ? "the value" : found[2]
@@ -335,6 +343,7 @@ const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
     :type_value => (TYPE_VALUE_MESSAGE, found -> make_present_form("Type", found[1])),
     :empty_function => (EMPTY_FUNCTION_MESSAGE, found -> make_empty_function_form(found[1])),
     :counted_call => (KEYWORD_MESSAGE, found -> make_keyword_form(found[1])),
+    :held_value => (HELD_VALUE_MESSAGE, found -> make_held_form(found[1])),
     :known_result => (RESULT_MESSAGE, found -> make_result_form(found[1])), :tuple_in_field => (FIELD_TUPLE_MESSAGE, found -> make_field_form(found[1], found[2])))
 
 "The form in which a tuple for the field `name` has the type `type` of the field."

@@ -824,28 +824,11 @@ function write_struct!(c::Conversion, form::Expr, thing)
         field isa LineNumberNode || field isa String ? nothing :
         get_head(field) === :function || is_short_method(field) ? (push!(inner, field); nothing) : write_field!(c, field)
     foreach(collect_field, form.args[3].args)
-    default = isempty(inner) ? make_default_constructor(c, thing) : nothing
-    default === nothing || push!(inner, default)
     for method in inner
         write_method!(c, Expr(method.head, name_missing_arguments(c, method.args[1]), method.args[2:end]...), thing)
     end
     c.depth -= 1
     write_line!(c, "end")
-end
-
-"""
-The default constructor of the struct `thing` as a constructor of its own, or `nothing`. For a value of another type than its field, Julia selects
-the default constructor, which converts the value. Giulia selects a constructor of the program such as `Group(parts...)` (fault 297).
-"""
-function make_default_constructor(c::Conversion, thing)
-    type = thing === nothing ? nothing : find_meaning(c.names, thing...).value
-    type isa DataType && fieldcount(type) > 0 && !all(==(Any), fieldtypes(type)) || return nothing
-    takes_all_fields(method) = method.isva && method.nargs - 2 <= fieldcount(type)
-    makes_value(method) = method.sig === Tuple{Type{type}, fill(Any, fieldcount(type))...} && any(line -> has_part(part -> get_head(part) === :new, line), Base.uncompressed_ast(method).code)
-    constructors = collect(Base.invokelatest(methods, type))
-    any(takes_all_fields, constructors) && any(makes_value, constructors) || return nothing
-    names = collect(fieldnames(type))
-    return Expr(:function, Expr(:call, thing[2], names...), Expr(:block, Expr(:return, Expr(:call, :new, names...))))
 end
 
 function write_field!(c::Conversion, field)

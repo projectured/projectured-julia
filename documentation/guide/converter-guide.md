@@ -116,7 +116,6 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | an enumeration, such as `@enum State off on` | A struct `State` with the field `number`, and a function for each value. So a use of `on` is the call `on()`. Two methods, for `print` and `show`, write the name of a value, unless the program has its own ones. |
 | `(::typeof(f))(value) = …` | A method of `f`. |
 | `convert(T, value)`, and a method of the program for `convert` | The same text. Giulia calls the methods of `convert` also at each place with a type, such as a field, an item of a list or a result, as Julia does. |
-| `PlaceNotes(Dict{Int,Int}())`, an empty dictionary or set of another type than the field | `PlaceNotes(Dict{Int,Any}())`. In a method of the same constructor, Giulia does not convert the dictionary. |
 | `:(left + $size)`, a quoted code | `make_quoted_code(:call, Any[:+, :left, size])`. It gives an `Expr`, a type of the support functions with the parts that Julia gives. A place in the source stays as a `LineNumberNode`. |
 | `Shapes`, a module as a value | `Module(:Shapes, list_names_of_Shapes)` when the rules have the field `module_tables`. Without it, the definition is refused with the reason `a module as a value`. |
 | `@__MODULE__` | The module of this code, as a module as a value. |
@@ -149,7 +148,12 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `f(; (is_short ? (count = 1,) : ())...)`, an empty tuple in a branch of the value behind the `;` | `(;)` in place of `()`. Giulia takes only the parts of a tuple with names there. Julia takes both. |
 | a method with `options...` that has a loop over `options`, or gives `options` as one argument to a function | The line `temporary_1 = list_keywords((; options...))` at the start of the method. This support function gives a `KeywordPairs`, whose loop gives a pair for each keyword, as in Julia. A loop over a tuple with names gives only the values. |
 | `foldl(f, items; init = start)`, and `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value | A loop that changes one variable, as Julia computes them. The rule of a closure or of a generator stands in the loop itself. |
-| `repr(value; context = :limit => true)`, and the same for `sprint` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))` |
+| `repr(value; context = :limit => true)`, and the same for `sprint` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))`. A tuple of pairs gives an `IOContext` with each pair. |
+| `+(first, others...)`, the call of an operator with a list of values | `(+)(first, others...)`. Giulia refuses it when only the run knows the count of the list. Then the call of `+` or `*` becomes a loop that starts with `first`. For `*` with a text in the code, it is `string("a", others...)`. |
+| `IOBuffer(; sizehint = 2 * count)` | `IOBuffer()`, because the size has no effect on the text. A size with an effect of its own, such as `pop!(list)`, stays, and Giulia refuses it. |
+| `const Numbers = Vector{Int}` with `Numbers()`, `Numbers(items)` and `Numbers(undef, 3)` | `Int[]`, `collect(Int, items)` and `Vector{Int}(undef, 3)`, the same as for `Vector{Int}` in the code |
+| `(value,) = place`, where `place` is a `Ref` | `value = place[]` |
+| `rethrow(exception)` in a `catch exception` block, and `rethrow(other)` | `rethrow()`, and `throw(other)` for another exception. The other exception has no stack trace of the caught one. |
 | `join((describe(part) for part in parts), " + ")` | `join` of a list with the text `string(describe(part))` of each part, because `join` prints each value in this way. A rule whose values are texts fills the list with them. |
 | `only(part for part in parts if is_good(part))` | `only` of a list that a loop fills |
 | `first(part for part in parts if is_good(part))` | A loop that ends at the first value, as in Julia. Without a value, it throws the same `ArgumentError`. |
@@ -275,8 +279,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `values[[1, 3]]` | `take_places(values, Int[1, 3])`, a support function, because Giulia takes a list of places only for a list. |
 | `Vector{UInt8}(value)` | `list_bytes(value)`, a support function: the bytes of a text or the numbers of a list. |
 | `map(rule, values)` for an argument that can be a `NamedTuple`, and `something(items...)` | `change_parts(rule, values)` and `find_present(Any[items...])`, support functions, because only the run knows the names or the count of the values. |
-| `["near" => () -> 1, "far" => ==(2)]` | `Pair{String,Function}[Pair{String,Function}("near", …), …]`, because each closure has a type of its own, and Giulia converts no pair with a closure (fault 299 of Giulia). |
-| `Group(parts...) = …` beside the struct `Group` with the field `parts::Vector{Any}` | The struct gets its default constructor as a constructor of its own: `function Group(parts) return new(parts) end`. For a list of another type, Giulia selects the method with `parts...`, and Julia selects the default constructor, which converts the list (fault 297 of Giulia). |
+| `["near" => () -> 1, "far" => ==(2)]` | `Pair{String,Function}[("near" => () -> 1), …]`, because each closure has a type of its own |
 | `mark(text; size = size + 1) = …`, a local function whose default value names a variable around it by the name of the argument | A closure in front of the function computes the value: `temporary_1 = () -> size + 1`, and `size = temporary_1()` in the head. |
 | `Tag = PlainTag` in a function, when nothing else writes `Tag` | The name of the type stands in each place of `Tag`. |
 | A variable that a local function writes before the code around it does | The line `name = nothing` stands in front of the local function. A read before the first value gives `nothing` then, and an error in Julia. |

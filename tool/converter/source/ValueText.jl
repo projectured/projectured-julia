@@ -627,12 +627,7 @@ list gets the type of its values when the program runs.
 """
 function write_list!(c::Conversion, items)
     key = find_function_pair_key(c, items)
-    if key !== nothing
-        # Giulia converts no pair with a closure (fault 299). So each pair gets the type of the list.
-        type = Expr(:curly, GlobalRef(Core, :Pair), GlobalRef(Core, nameof(key)), GlobalRef(Core, :Function))
-        return write_value!(c, Expr(:ref, type, [Expr(:call, type, item.args[2:3]...) for item in items]...))
-    end
-    type = something(find_literal_type(c, items), find_function_row_type(c, items), Some(nothing))
+    type = key !== nothing ? Pair{key, Function} : something(find_literal_type(c, items), find_function_row_type(c, items), Some(nothing))
     type === nothing || return string(write_type_value!(c, type), "[", join(write_elements!(c, items), ", "), "]")
     has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
     has_variables = all(item -> item isa Symbol && haskey(c.locals, item), items)
@@ -1192,11 +1187,15 @@ function write_call!(c::Conversion, x::Expr)::String
         return write_value!(c, Expr(:support, "convert_to_bool", arguments[1]))
     end
     if kind === :type || kind === :type_value
+        # The name of a list type, such as `const Numbers = Vector{Int}`, makes the same lists as the type in braces.
+        is_named_list(value) = value isa DataType && value <: Vector
+        is_named_list(meaning.value) && return write_value!(c, Expr(:call, Expr(:curly, Vector, eltype(meaning.value)), arguments...))
+        meaning.value === IOBuffer && (arguments = drop_size_hint(c, arguments))
         refused = find_missing_constructor(c, meaning.value, thing, arguments)
         refused === nothing || return write_value!(c, refused)
         filled = write_dictionary(c, meaning.value, callee, arguments)
         filled === nothing || return write_value!(c, filled)
-        arguments = make_set_items(meaning.value, name_empty_values(c, meaning.value, arguments))
+        arguments = make_set_items(meaning.value, arguments)
         return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     if kind !== :function
@@ -1560,12 +1559,32 @@ function write_fold(c::Conversion, combine, items, start, is_from_right::Bool)
     return Expr(:let, bindings, Expr(:block, Expr(:while, Expr(:call, >, place, 0), step), result))
 end
 
-"The argument `context = :limit => true` of a `repr` or a `sprint` with an `IOContext`, which Giulia needs there. Julia makes the same one from the pair."
+"""
+The argument `context = :limit => true` of a `repr` or a `sprint` with an `IOContext`, which Giulia needs there. Julia makes the same one
+from the pair, and also from a tuple of pairs.
+"""
 function write_output_context(argument)
     get_head(argument) === :parameters && return Expr(:parameters, map(write_output_context, argument.args)...)
-    get_head(argument) === :kw && argument.args[1] === :context && is_pair(argument.args[2]) || return argument
-    return Expr(:kw, :context, Expr(:call, IOContext, Expr(:call, IOBuffer), argument.args[2]))
+    get_head(argument) === :kw && argument.args[1] === :context || return argument
+    context = argument.args[2]
+    pairs = get_head(context) === :tuple ? context.args : Any[context]
+    !isempty(pairs) && all(is_pair, pairs) || return argument
+    return Expr(:kw, :context, Expr(:call, IOContext, Expr(:call, IOBuffer), pairs...))
 end
+
+"""
+The arguments of an `IOBuffer` without the keyword `sizehint`. It only says how much memory Julia takes before the first write, so the
+buffer has the same text without it. A value that can have an effect stays, and Giulia refuses the keyword.
+"""
+function drop_size_hint(c::Conversion, arguments)
+    is_hint(argument) = get_head(argument) === :kw && argument.args[1] === :sizehint && is_size(c, argument.args[2])
+    kept = Any[is_options(argument) ? Expr(:parameters, filter(!is_hint, argument.args)...) : argument for argument in arguments]
+    return filter(argument -> !is_hint(argument) && argument != Expr(:parameters), kept)
+end
+
+"Whether `x` computes a size and has no effect, such as `sizeof(text)` or `2 * count`."
+is_size(c::Conversion, x) = is_simple(x) || get_head(x) === :call && all(part -> is_size(c, part), x.args[2:end]) &&
+    (meaning = find_global(c, x.args[1]); meaning !== nothing && meaning.value in (+, -, *, max, min, length, sizeof))
 
 "The count of the values that select a method, or -1 when a call gives a list with `...`."
 count_values(arguments) = any(argument -> get_head(argument) === :..., arguments) ? -1 : count(argument -> !(get_head(argument) in (:parameters, :kw)), arguments)
@@ -1769,8 +1788,15 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:support, "raise_or_repeat", arguments...))
     elseif value in (getproperty, getfield, hasfield, isdefined, fieldtype, setproperty!) && (value in (getfield, isdefined) ? EXACT_READ_NAME : :exact_field_name) in c.forms && length(arguments) == (value === setproperty! ? 3 : 2) && !has_splat && !(arguments[2] isa Union{QuoteNode, Int}) && get_head(arguments[2]) !== :(::)
         return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), arguments[1], Expr(:(::), arguments[2], GlobalRef(Core, :Symbol)), arguments[3:end]...))
-    elseif value === (*) && length(arguments) >= 2 && !has_splat && any(argument -> gives_text(c, argument), arguments)
+    elseif value === rethrow && length(arguments) == 1 && !has_splat
+        # `rethrow` of Giulia takes no value. The new exception only lacks the stack trace of the caught one.
+        return write_value!(c, Expr(:call, GlobalRef(Core, :throw), arguments...))
+    elseif value === (*) && length(arguments) >= 2 && any(argument -> gives_text(c, argument), arguments)
         return string("string(", write_arguments!(c, arguments), ")")
+    elseif has_splat && Base.isoperator(thing[2])
+        # An operator that does not stand between two values needs parentheses.
+        (haskey(GIULIA_OPERATORS, value) || takes_own_methods(c.names, value, thing[2])) || add_library_reason!(c, thing)
+        return string("(", thing[2], ")(", write_arguments!(c, arguments), ")")
     elseif haskey(GIULIA_OPERATORS, value) && length(arguments) >= 2 && !has_splat
         length(arguments) == 2 || value in (+, *) || add_reason!(c, :library_function, thing[2])
         return foldl((left, right) -> string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")"), write_values!(c, arguments))

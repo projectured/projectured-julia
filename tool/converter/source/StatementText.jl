@@ -496,7 +496,8 @@ function write_try!(c::Conversion, items, goal::Goal)
     if items[3] !== false && items[2] isa Symbol && !is_unused_name(items[2])
         write_in_scope!(c, :block, items[3]; arguments = [items[2]]) do
             write_line!(c, string("catch ", write_value!(c, items[2])))
-            write_block!(c, items[3], goal)
+            is_kept = !(items[2] in find_scope_names(items[3]; is_deep = true).assigned)
+            write_block!(c, is_kept ? repeat_caught(c, items[3], items[2]) : items[3], goal)
         end
     elseif items[3] !== false
         write_line!(c, "catch")
@@ -509,6 +510,16 @@ function write_try!(c::Conversion, items, goal::Goal)
     length(items) >= 5 && (add_reason!(c, :other_form, "the `else` of a `try`"); write_hidden!(c, items[5]))
     write_line!(c, "end")
     return nothing
+end
+
+"""
+The code `x` of a `catch` block with `rethrow()` for `rethrow(name)`, where `name` is the caught exception. Giulia takes no value there.
+A `try` inside has an exception of its own, and a function can run after the block.
+"""
+function repeat_caught(c::Conversion, x, name::Symbol)
+    x isa Expr && !(x.head in (:quote, :inert, :try)) && !is_closure(x) && !is_local_function(x) || return x
+    x.head === :call && length(x.args) == 2 && x.args[2] === name && has_meaning(c, x.args[1], rethrow) && return Expr(:call, x.args[1])
+    return Expr(x.head, map(part -> repeat_caught(c, part, name), x.args)...)
 end
 
 """

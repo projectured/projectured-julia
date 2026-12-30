@@ -1019,6 +1019,21 @@ function test_forms()
         @test SampleProgram.print_for_person("tea") == "\"tea\"" && SampleProgram.print_for_person((1, :two)) == "(1, :two)"
         @test SampleProgram.list_endings() == [".html", ".txt"]
     end
+    @testset "calls that need another form" begin
+        @test SampleProgram.add_each(1) == 1 && SampleProgram.add_each(1, 2, 3) == 6
+        @test SampleProgram.join_each() == "row: " && SampleProgram.join_each("a", "b") == "row: ab"
+        @test SampleProgram.write_with_hint("tea") == "tea"
+        @test SampleProgram.print_for_small_place(1 / 3) == "0.333333"
+        @test SampleProgram.apply_held(Ref{Any}(abs), -3) == 3 && SampleProgram.take_held_value(Ref{Any}("tea")) == "tea"
+        @test SampleProgram.open_tin("tea") == 1
+        @test_throws ArgumentError SampleProgram.open_tin("cup")
+        @test_throws ErrorException SampleProgram.open_tin("sand")
+    end
+    @testset "a list type with a name" begin
+        places = [1, 2]
+        @test isempty(SampleProgram.make_no_places()) && SampleProgram.count_new_places(3) == 3
+        @test SampleProgram.copy_places(places) == [1, 2] && SampleProgram.copy_places(places) !== places
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end

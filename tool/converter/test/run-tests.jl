@@ -327,12 +327,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test ConverterModule.holds_function(c, :make) == is_function
         end
         @test all(text -> occursin(text, get_sample(:describe_types_above).text), ("    body = type\n", "if !is_no_union(body)", "nameof(get_type_without_braces(body))", "while (is_no_union(above) && "))
-        # Giulia converts no pair with a closure, and it selects `RowGroup(rows...)` for a list of another type.
-        @test LIBRARY === SMALL_LIBRARY || occursin("Pair{String,Function}[Pair{String,Function}(\"near\", ", get_sample(:list_named_results).text)
+        # Each closure has a type of its own, so the list names the type of its pairs.
+        @test LIBRARY === SMALL_LIBRARY || occursin("Pair{String,Function}[(\"near\" => ", get_sample(:list_named_results).text)
         # Each count of values of a local function has a function of its own, and two closures can have an inner function with one name.
         @test all(text -> occursin(text, get_sample(:press_keys).text), ("function press(text, key; times = 1)\n", "function press_2(key; options...)\n", "press_2(\"c\"; times = 2)", "press(\"a\", \"b\"; times = 3)"))
         @test count("function change_item(item)\n", get_sample(:change_two_ways).text) == 2 && occursin("length(set_item!(sizes, 1, \"new\"))", get_sample(:count_after_change).text)
-        @test count(place -> occursin("    function RowGroup(rows)\n        return new(rows)\n    end\n", SAMPLE.definitions[place].text), find_indices(:RowGroup)) == 1
         @test occursin("(get_type_without_braces(typeof(one)) === get_type_without_braces(typeof(other)))", get_sample(:have_one_family).text)
         @test occursin(string("basename(", repr(joinpath(@__DIR__, "sample")), ")"), get_sample(:get_sample_folder).text) && occursin("name in (:price, :seat)", get_sample(:has_ticket_field).text)
         @test occursin("StepTable(Tuple{String,Function}[(\"near\", ", get_sample(:STEP_TABLE).text) && occursin("ntuple(function (place::Int)", get_sample(:take_three_bytes).text)
@@ -941,7 +940,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         pop!(program.definitions); delete!(answer.stopping_methods, place); delete!(answer.own_definitions, place)
         # The library of Giulia can have a function with the name `get_family`. The function of the program then has a longer name.
         for name in (:get_family, :get_run_type)
-            @test startswith(write_stopping_method(program, only(find_indices(name, program))).text, "function $(get_name(program.names, (SampleProgram, name)))(value)::Any\n    error(")
+            @test startswith(write_stopping_method(program, only(find_indices(name, program))).text, "function $(get_name(program.names, (SampleProgram, name)))(value)::Any\n    stop_at_missing_form(")
         end
         # A report about such a program has each method and each function with its own text and its own reasons.
         merge!(answer.verdicts, answer.stopping_methods)
@@ -1232,8 +1231,6 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test call(:join_lists, ([1, 2], (3,), "a")) == collect(Iterators.flatten(([1, 2], (3,), "a"))) && all(count -> call(:take_values, [1, 2, 3], count) == collect(Iterators.take([1, 2, 3], count)), 0:4)
         # The place of a value converts it, so a struct has no other constructor. A list of lists has one `vcat`.
         @test LIBRARY === SMALL_LIBRARY || endswith(get_sample(:MarkTable).text, "    marks::Vector{Pair{Symbol,Any}}\nend")
-        # An empty dictionary gets the type of the field.
-        @test LIBRARY === SMALL_LIBRARY || occursin("PlaceNotes(Dict{Int,Any}(), String[])", SAMPLE.definitions[last(find_indices(:PlaceNotes))].text)
         @test occursin("join_all_lists(Any[get_list_parts(lists)...])", get_sample(:join_mark_lists).text)
         # A library function as a value, a list whose type is an argument, and a text of a list.
         @test startswith(get_sample(:measure_stamps).text, "function measure_stamps(count::Int; now::Function = (() -> time()))\n") && occursin("filter(isidentifier, texts)", get_sample(:find_names).text)
@@ -1684,6 +1681,33 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("show_in_format(output, Val(Symbol(\"text/html\")), note)", get_sample(:print_for_page).text)
     end
 
+    @testset "calls that need another form" begin
+        new_names = (:add_each, :join_each, :write_with_hint, :print_for_small_place, :apply_held, :take_held_value, :open_tin, :make_no_places, :copy_places, :count_new_places)
+        @test filter(((name, kinds),) -> !isempty(kinds), [name => get_kinds(get_sample(name)) for name in new_names]) == []
+        @test occursin("return (+)(first, others...)\n", get_sample(:add_each).text) && occursin("return string(\"row: \", others...)\n", get_sample(:join_each).text)
+        # Giulia refuses the call when only the run knows the count of the list.
+        message = "the call of `+` with a list whose count only the run knows is not in the language yet"
+        @test find_message_kind(message) === :splat
+        counted = convert_definition(SAMPLE.names, get_sample(:add_each).definition, Set([:counted_call])).text
+        @test occursin(r"(\w+) = first\n    for (\w+) in others\n        \1 = \(\1 \+ \2\)\n    end\n", counted)
+        @test occursin("buffer = IOBuffer()\n", get_sample(:write_with_hint).text)
+        @test occursin("context = IOContext(IOBuffer(), (:limit => true), (:compact => true))", get_sample(:print_for_small_place).text)
+        @test occursin("return Int[]\n", get_sample(:make_no_places).text) && occursin("return collect(Int, places)\n", get_sample(:copy_places).text)
+        @test occursin("length(Vector{Int}(undef, count))", get_sample(:count_new_places).text)
+        @test occursin("            rethrow()\n", get_sample(:open_tin).text) && occursin("        throw(ErrorException(string(\"no tin with \", name)))\n", get_sample(:open_tin).text)
+        # A size hint with an effect stays, and so does another keyword.
+        read_buffer(code) = get_kinds(convert_definition(SAMPLE.names, Definition(:method, SampleProgram, "", 1, code, code, nothing)))
+        @test read_buffer(:(make_buffer(n::Int) = IOBuffer(; sizehint = max(n, 16)))) == []
+        @test !isempty(read_buffer(:(make_buffer(list) = IOBuffer(; sizehint = pop!(list)))))
+        @test !isempty(read_buffer(:(make_buffer() = IOBuffer(; append = true))))
+        # Giulia names the variable that has a `Ref`.
+        ask(name, value, type) = (program = ConvertedProgram(SAMPLE.names, copy(SAMPLE.definitions), String[], nothing, SAMPLE.replacements); index = only(find_indices(name, program));
+            write_other_form!(program, index, "only a tuple, a pair or an array gives its parts, $value gives $type"); program.definitions[index].text)
+        @test occursin("(temporary_1::Ref{Any}, value::Int)\n    action = temporary_1[]\n", ask(:apply_held, "temporary_1", "Ref{Any}"))
+        @test occursin("    value = place[]\n", ask(:take_held_value, "place", "<:Ref{Any}"))
+        @test find_message_kind("only a tuple, a pair or an array gives its parts, value gives Any; test it with `isa` first") === :open_parts
+    end
+
     @testset "a module with a table of its names" begin
         rules = include(joinpath(@__DIR__, "sample", "ModuleRules.jl"))
         with_table, without = Base.invokelatest(() -> [convert_program(chosen, LIBRARY, "modules") for chosen in (rules, make_module_rules())])
@@ -2110,7 +2134,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test find_message_kind("push! gives no value") === find_message_kind("make(Any) gives no value; a method that can fit has no `return` with a value") === :no_value
         @test find_message_kind("the result of find_shape(Int) is Box, Label gives Label") === :open_result
         @test find_message_kind("a text takes numbers, `Bool`, `Char`, `String`, `Symbol` and `nothing`, typeof gives DataType") === :text_value
-        @test find_message_kind("only a tuple or an array gives its parts, value gives Any; test it with `isa` first") === :open_parts
+        @test find_message_kind("only a tuple, a pair or an array gives its parts, value gives Any; test it with `isa` first") === :open_parts
         @test find_message_kind("a text needs a value of an exact type, value gives Any; test it with `isa` first") === :open_text
         @test find_message_kind("`Bool(x)` of a number is not in the language; write `x != 0`") === :value_operation
         @test find_message_kind("`IOBuffer(text)`: `IOBuffer` takes no value yet; write `IOBuffer()` and then `write(io, text)`") === :library_type
