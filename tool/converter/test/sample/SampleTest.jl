@@ -399,6 +399,7 @@ function test_forms()
         @test SampleProgram.choose_items([5, 6, 7], [3, 1])::Vector{Int} == [7, 5] && SampleProgram.list_same_type(Any[], 1, "a") isa Vector{Any}
         named = SampleProgram.list_named_shapes("a", SampleProgram.Box(1))
         @test named isa Vector{Tuple{String, SampleProgram.Shape}} && named[1] === ("a", SampleProgram.Box(1)) && SampleProgram.make_small_symbol('A') === :a
+        @test SampleProgram.join_symbols(:width, 3, "a title") === (:width, Symbol("3"), Symbol("a title"))
         @test hash(SampleProgram.PartBag(Any[1, "a"]), UInt(3)) === hash("a", hash(1, UInt(3)))
         @test SampleProgram.order_items([1, 2], true) == [2, 1] && SampleProgram.order_items([1, 2], false) == [1, 2]
         @test SampleProgram.measure_values(Dict(:a => 3, :b => 1)) == (1, 3) && SampleProgram.count_lines_with("ab\nb\nac", "a") == 2
@@ -443,6 +444,7 @@ function test_forms()
     @testset "branches that give values of two types, and a tuple without items" begin
         @test SampleProgram.count_chosen([4, 5], true) === 4 && SampleProgram.count_chosen([4, 5], false) === 3
         @test SampleProgram.count_by_branch("bc", true) === 3 && SampleProgram.count_by_branch("bc", false) === 13 && SampleProgram.count_by_branch("abc", false) === 2.0
+        @test SampleProgram.describe_growth([1], 5) == "the list: [1, 5]" && SampleProgram.describe_growth([1, 2], 5) == "the list: false"
         @test SampleProgram.has_no_arguments() && !SampleProgram.has_no_arguments(1) && !SampleProgram.has_no_arguments(; size = 1)
     end
     @testset "a loop from the last value on, a part of a list, and a list of the same type" begin
@@ -818,6 +820,10 @@ function test_forms()
         @test list_parts(red) == ("ab", 8, :red, ["x"]) && list_parts(SampleProgram.make_red_sheet("ab", (lines = ["y"], color = :blue))) == ("ab", 3, :blue, ["y"])
         @test_throws UndefKeywordError SampleProgram.make_red_sheet("ab", Dict{Symbol, Any}(:width => 7))
         @test list_parts(SampleProgram.make_blue_sheet("ab", :lines => ["x"], :width => 7)) == ("ab", 7, :blue, ["x"])
+        @test map(list_parts, SampleProgram.list_made_sheets("ab")) == [("ab", 5, :wide, ["ab"]), ("ab", 7, :green, ["ab"])]
+        @test map(make -> list_parts(SampleProgram.make_with_field(make, "ab", :lines, ["x"])), Any[SampleProgram.Sheet, SampleProgram.make_red_card]) == [("ab", 3, :small, ["x"]), ("ab", 3, :red, ["x"])]
+        @test list_parts(SampleProgram.make_sheet_of_kind(:green, "ab", [:width => 8])) == ("ab", 9, :green, ["ab"]) && list_parts(SampleProgram.make_sheet_of_kind(:red, "ab", [])) == ("ab", 3, :red, ["ab"])
+        @test SampleProgram.make_sheet_of_kind(:other, "ab", [:width => 8]) == "ab81"
         @test SampleProgram.write_other_sides(Dict{Symbol, Any}(:left => 1, :right => "b")) == "1 0 b" && SampleProgram.write_other_sides(Any[(:left, 4), (:right, 5), (:middle, 6)]) == "4 6 5"
         @test SampleProgram.write_one_side(:right, "r") == "1 3 r" && SampleProgram.write_one_side(:left, nothing) == "nothing 3 2"
         card = make_paper(:Card, ("abc",), :size => 2)
