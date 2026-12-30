@@ -96,8 +96,8 @@ const CLICK_CASES = [
 const MISSING_PARTS = Dict("formula" => "This part is not available yet: this program can not compute formulas.",
     "run code" => "This part is not available yet: this program can not run code.")
 
-"The cases whose texts have the names of functions and types as their language prints them. So the converted editor gives another number, and the test only asks for no fault."
-const LANGUAGE_CASES = ["menu Gesture log", "Gesture log"]
+"The cases whose texts name the language, or have the names of functions and types as their language prints them. So the converted editor gives another number, and the test only asks for no fault."
+const LANGUAGE_CASES = ["menu About", "menu Gesture log", "Gesture log"]
 
 "The cases that are wrong in the converted editor, each with its reason. The test is red when one of them is right, so that it leaves this list."
 const BROKEN_CASES = Dict("documents of a new tab" => "Giulia has no matrix, so the kind `Cell matrix` fails",
