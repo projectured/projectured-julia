@@ -141,7 +141,7 @@ The five backends (depend on the kernel and the platform):
   Console (console/) → required, no third-party dependency   the ANSI terminal backend
   Pdf     (pdf/)      → required, no third-party dependency   SDL-free vector-PDF export
   Sdl     (sdl/)       → opt-in, SDL2/SimpleDirectMediaLayer   SdlBackend, write_image
-  Web     (web/)       → opt-in, HTTP/JSON3                    WebBackend; assets in web/assets/
+  Web     (web/)       → opt-in, HTTP/JSON                     WebBackend; assets in web/assets/
   Video   (video/)     → opt-in, FFMPEG; depends on Sdl         record_video method on the kernel seam
 
 The ten adapters (opt-in, loaded only when you `using` them, or with `Projectured` when AutoIntegration loads them):
@@ -149,12 +149,12 @@ The ten adapters (opt-in, loaded only when you `using` them, or with `Projecture
   Odbc       (odbc/)  → Sql, DbCatalog, Database      ODBC/DBInterface/Tables      OdbcDatabaseAdapter, live-query projections
   Adaptagrams          → Graph                        native C++ shim              the graph layout engine
   Mcp        (mcp/)   → Kernel, McpLog                ModelContextProtocol         McpServer, make_agent_server(:mcp)
-  Anthropic            → Kernel                       HTTP/JSON3                   AnthropicLlm; make_llm(:anthropic)
-  Ollama               → Kernel                       HTTP/JSON3                   OllamaLlm; make_llm(:ollama)
-  Acp        (acp/)    → Kernel                       JSON3                        AcpConnection; make_agent_connection(:acp)
-  OpenRouter           → Kernel                       HTTP/JSON3                   the relevance model on the Decisions API
+  Anthropic            → Kernel                       HTTP/JSON                    AnthropicLlm; make_llm(:anthropic)
+  Ollama               → Kernel                       HTTP/JSON                    OllamaLlm; make_llm(:ollama)
+  Acp        (acp/)    → Kernel                       JSON                         AcpConnection; make_agent_connection(:acp)
+  OpenRouter           → Kernel                       HTTP/JSON                    the relevance model on the Decisions API
   DataFrames           → Kernel, Platform; DataFrames.jl                           DataFrameView
-  LanguageServer       → Kernel, Platform               JSON3                    SourceFile, LanguageServerConnection; clangd
+  LanguageServer       → Kernel, Platform               JSON                     SourceFile, LanguageServerConnection; clangd
 ```
 
 The four-level division rule: **package** = one concept, or an

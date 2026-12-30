@@ -319,7 +319,7 @@ function make_file_uri(path::AbstractString)
 end
 
 function _write_language_server_message!(connection::LanguageServerConnection, message)
-    body = JSON3.write(message)
+    body = JSON.json(message)
     input = lock(() -> connection.input, connection.state_lock)
     input === nothing && throw(LanguageServerException("the language server ended"))
     lock(connection.write_lock) do
@@ -365,7 +365,7 @@ function _read_language_server_message(output::IO)
         name, value = strip.(split(line, ':'; limit = 2))
         lowercase(name) == "content-length" && (content_length = parse(Int, value))
     end
-    JSON3.read(String(read(output, content_length)), Dict{String, Any})
+    JSON.parse(String(read(output, content_length)); dicttype = Dict{String, Any})
 end
 
 function _receive_language_server_message!(connection::LanguageServerConnection, message::AbstractDict)

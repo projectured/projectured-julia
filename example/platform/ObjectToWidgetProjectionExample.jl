@@ -5,7 +5,7 @@ using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, Recursive
 using ProjecturedPlatform.StyleModule: FontFileMeasure
 using ProjecturedPlatform.TextModule: TextBlock, TextToGraphics
 using ProjecturedPlatform.WidgetModule: ObjectToWidget, WidgetSpinBox, WidgetSwitch,
-    WidgetToGraphics, WidgetToggle, make_object_field_widget,
+    WidgetToGraphics, WidgetToggle, is_form_record, make_object_field_widget,
     make_object_field_widget_dispatch
 
 # Project an object into an editable widget form: ObjectToWidget makes a labelled

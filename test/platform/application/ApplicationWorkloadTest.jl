@@ -9,6 +9,7 @@ using ProjecturedPlatform.ApplicationModule: DrawnPart, DrawnText, WorkloadClick
     run_application_workload, run_file_workload, run_window_workload
 using ProjecturedPlatform.ConversationModule: ConversationDraft
 using ProjecturedPlatform.DisplayModule: make_workload_file
+using ProjecturedPlatform.GestureTrackingModule: PointerSettings
 using ProjecturedPlatform.SerializationModule: TextFile
 using ProjecturedPlatform.WidgetModule: WidgetToolbarItem
 
@@ -104,11 +105,13 @@ end
     test_window_workload()
 
 The gestures of the window that the package of the platform compiles in its
-workload each find their target, and no barrier of the editor catches a fault.
+workload each find their target, and no barrier of the editor catches a fault. The
+pointer waits 0.1 s for a tooltip and for a second click, so the test is short.
 """
 function test_window_workload()
     @testset "the gestures of the window workload" begin
-        @test run_window_workload() === nothing
+        pointer = PointerSettings(; dwell_delay = 0.1, multi_click_max_interval = 0.1)
+        @test run_window_workload(; settings_groups = [pointer]) === nothing
     end
 end
 

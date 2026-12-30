@@ -2,7 +2,7 @@
     OllamaModule
 
 Opt-in package: the Ollama adapter, for a model that runs on this machine. Depends
-on `ProjecturedKernel` plus HTTP/JSON3, and implements the kernel's `LlmModule`
+on `ProjecturedKernel` plus HTTP/JSON, and implements the kernel's `LlmModule`
 seam — `OllamaLlm`, its `stream_turn`, its `render_tool_schema`, its `make_llm`
 method, and the meaning vectors it asks the server for.
 
@@ -22,7 +22,7 @@ module OllamaModule
 
 using Base64
 using HTTP
-using JSON3
+using JSON
 
 # Imported to extend: this module adds a method to each of these.
 import ..LlmModule: stream_turn, render_tool_schema, make_llm, get_default_llm_model,

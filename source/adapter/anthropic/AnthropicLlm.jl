@@ -50,20 +50,20 @@ first hit is the newest model.
 """
 function find_adaptive_model(body)
     answer = try
-        JSON3.read(body)
+        JSON.parse(body)
     catch
         return ""
     end
-    for model in get(answer, :data, ())
-        capabilities = get(model, :capabilities, nothing)
+    for model in get(answer, "data", ())
+        capabilities = get(model, "capabilities", nothing)
         capabilities === nothing && continue
-        thinking = get(capabilities, :thinking, nothing)
+        thinking = get(capabilities, "thinking", nothing)
         thinking === nothing && continue
-        types = get(thinking, :types, nothing)
+        types = get(thinking, "types", nothing)
         types === nothing && continue
-        adaptive = get(types, :adaptive, nothing)
+        adaptive = get(types, "adaptive", nothing)
         adaptive === nothing && continue
-        get(adaptive, :supported, false) && return String(model.id)
+        get(adaptive, "supported", false) && return String(model["id"])
     end
     ""
 end
@@ -207,51 +207,51 @@ const _STOP_REASONS = ImmutableTable("end_turn"      => :end_turn,
 # until the second, so the turn end carries both.
 function _translate_sse!(emit::Function, type::Symbol, data; input_tokens::Ref{Int} = Ref(0))
     if type === :message_start
-        message = get(data, :message, nothing)
-        usage = message === nothing ? nothing : get(message, :usage, nothing)
-        usage === nothing || (input_tokens[] = Int(get(usage, :input_tokens, 0)))
+        message = get(data, "message", nothing)
+        usage = message === nothing ? nothing : get(message, "usage", nothing)
+        usage === nothing || (input_tokens[] = Int(get(usage, "input_tokens", 0)))
     elseif type === :content_block_start
-        block = get(data, :content_block, nothing)
+        block = get(data, "content_block", nothing)
         block === nothing && return
-        bt = get(block, :type, "")
+        bt = get(block, "type", "")
         if bt == "text"
             emit(LlmTextStart())
         elseif bt == "thinking"
             emit(LlmThinkingStart())
         elseif bt == "redacted_thinking"
-            emit(LlmRedactedThinkingBlock(String(get(block, :data, ""))))
+            emit(LlmRedactedThinkingBlock(String(get(block, "data", ""))))
         elseif bt == "tool_use"
-            emit(LlmToolUseStart(String(get(block, :id, "")),
-                                 String(get(block, :name, ""))))
+            emit(LlmToolUseStart(String(get(block, "id", "")),
+                                 String(get(block, "name", ""))))
         end
     elseif type === :content_block_delta
-        delta = get(data, :delta, nothing)
+        delta = get(data, "delta", nothing)
         delta === nothing && return
-        dt = get(delta, :type, "")
+        dt = get(delta, "type", "")
         if dt == "text_delta"
-            emit(LlmTextDelta(String(get(delta, :text, ""))))
+            emit(LlmTextDelta(String(get(delta, "text", ""))))
         elseif dt == "thinking_delta"
-            emit(LlmThinkingDelta(String(get(delta, :thinking, ""))))
+            emit(LlmThinkingDelta(String(get(delta, "thinking", ""))))
         elseif dt == "signature_delta"
-            emit(LlmThinkingSignature(String(get(delta, :signature, ""))))
+            emit(LlmThinkingSignature(String(get(delta, "signature", ""))))
         elseif dt == "input_json_delta"
-            emit(LlmToolInputDelta(String(get(delta, :partial_json, ""))))
+            emit(LlmToolInputDelta(String(get(delta, "partial_json", ""))))
         end
     elseif type === :content_block_stop
         emit(nothing)
     elseif type === :message_delta
-        delta = get(data, :delta, nothing)
+        delta = get(data, "delta", nothing)
         delta === nothing && return
-        sr = get(delta, :stop_reason, nothing)
+        sr = get(delta, "stop_reason", nothing)
         sr === nothing && return
-        usage = get(data, :usage, nothing)
-        output_tokens = usage === nothing ? 0 : Int(get(usage, :output_tokens, 0))
+        usage = get(data, "usage", nothing)
+        output_tokens = usage === nothing ? 0 : Int(get(usage, "output_tokens", 0))
         reason = get(_STOP_REASONS, String(sr), Symbol(sr))
         emit(LlmTurnEnd(reason, input_tokens[], output_tokens))
     elseif type === :error
-        err = get(data, :error, nothing)
+        err = get(data, "error", nothing)
         msg = err === nothing ? "unknown streaming error" :
-              String(get(err, :message, "unknown streaming error"))
+              String(get(err, "message", "unknown streaming error"))
         emit(LlmFailure(msg))
     end
     nothing
@@ -335,7 +335,7 @@ function stream_turn(llm::AnthropicLlm, request::LlmRequest; on_event::Function)
     HTTP.open("POST", llm.base_url, headers;
               status_exception = false,
               decompress       = false) do io
-        write(io, JSON3.write(body))
+        write(io, JSON.json(body))
         HTTP.closewrite(io)
 
         HTTP.startread(io)
@@ -381,19 +381,14 @@ end
 # has a parser, while the kernel has none. A malformed
 # or empty payload yields no arguments rather than throwing: the model can be asked
 # to try again, but a broken turn cannot be recovered.
-_native(v::JSON3.Object) = Dict{String,Any}(String(k) => _native(x) for (k, x) in pairs(v))
-_native(v::JSON3.Array)  = Any[_native(x) for x in v]
-_native(v)               = v
-
 function _parse_tool_input(raw::AbstractString)
     isempty(strip(raw)) && return Dict{String,Any}()
     parsed = try
-        JSON3.read(raw)
+        JSON.parse(raw; dicttype = Dict{String,Any})
     catch
         return Dict{String,Any}()
     end
-    parsed isa JSON3.Object || return Dict{String,Any}()
-    _native(parsed)
+    parsed isa Dict{String,Any} ? parsed : Dict{String,Any}()
 end
 
 # Pull complete SSE events ("event: …\ndata: …\n\n") out of `buf` and translate each.
@@ -419,12 +414,12 @@ function _drain_sse_events!(buf::IOBuffer, emit::Function; final::Bool = false,
         end
         isempty(data_lines) && continue
         parsed = try
-            JSON3.read(join(data_lines, "\n"))
+            JSON.parse(join(data_lines, "\n"))
         catch
             nothing
         end
         parsed === nothing && continue
-        type = Symbol(isempty(event_name) ? get(parsed, :type, "") : event_name)
+        type = Symbol(isempty(event_name) ? get(parsed, "type", "") : event_name)
         _translate_sse!(emit, type, parsed; input_tokens = input_tokens)
     end
     # Put the incomplete tail back for the next read.

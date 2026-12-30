@@ -572,16 +572,16 @@ end
 # ════════════════════════════════════════════════════════════════════════
 
 function _mods(obj)::ModifierKeys
-    m = get(obj, :mods, nothing)
+    m = get(obj, "mods", nothing)
     m === nothing && return ModifierKeys()
-    ModifierKeys(ctrl = Bool(get(m, :ctrl, false)), shift = Bool(get(m, :shift, false)),
-                 alt = Bool(get(m, :alt, false)), meta = Bool(get(m, :meta, false)))
+    ModifierKeys(ctrl = Bool(get(m, "ctrl", false)), shift = Bool(get(m, "shift", false)),
+                 alt = Bool(get(m, "alt", false)), meta = Bool(get(m, "meta", false)))
 end
 
 # The button of a message, or `nothing` for a name that the event layer does not
 # have: left, middle, right, and back and forward, the side buttons.
 function _button(obj)::Union{Symbol,Nothing}
-    name = get(obj, :button, "left")
+    name = get(obj, "button", "left")
     name in ("left", "middle", "right", "back", "forward") ? Symbol(name) : nothing
 end
 
@@ -590,12 +590,12 @@ end
 _get_held_mouse_buttons(mask::Integer) =
     MouseButtons(left = (mask & 1) != 0, middle = (mask & 4) != 0,
                  right = (mask & 2) != 0, back = (mask & 8) != 0, forward = (mask & 16) != 0)
-_winid(obj)::Symbol = haskey(obj, :window) ? Symbol(String(obj[:window])) : :none
+_winid(obj)::Symbol = haskey(obj, "window") ? Symbol(String(obj["window"])) : :none
 
 # The time of a message on the clock of `time()`. The page sends `t`, the time of
 # the browser event in milliseconds since the Unix epoch. A message with no `t`
 # has the time when it arrives.
-_get_message_time(obj)::Float64 = haskey(obj, :t) ? Float64(obj[:t]) / 1000 : time()
+_get_message_time(obj)::Float64 = haskey(obj, "t") ? Float64(obj["t"]) / 1000 : time()
 
 # Decode one client message and enqueue the resulting WindowInput(s). Only raw
 # device events are emitted; click (`MouseClick`) synthesis from a MouseDown/
@@ -603,42 +603,42 @@ _get_message_time(obj)::Float64 = haskey(obj, :t) ? Float64(obj[:t]) / 1000 : ti
 # (mirrors `SdlBackend`). A click made here too would reach a reader twice, and a
 # toggle, such as the fold of a card, would flip back at once.
 function _decode_and_enqueue!(backend::WebBackend, msg)
-    obj = JSON3.read(msg)
-    typ = String(obj[:type])
+    obj = JSON.parse(msg)
+    typ = String(obj["type"])
     wid = _winid(obj)
     at = _get_message_time(obj)
 
     if typ == "mousedown"
-        b = _button(obj); x = Int(obj[:x]); y = Int(obj[:y])
+        b = _button(obj); x = Int(obj["x"]); y = Int(obj["y"])
         b === nothing && return
         put!(backend.inbound, WindowInput(wid, MouseDown(b, x, y, _mods(obj); time = at)))
 
     elseif typ == "mouseup"
-        b = _button(obj); x = Int(obj[:x]); y = Int(obj[:y]); m = _mods(obj)
+        b = _button(obj); x = Int(obj["x"]); y = Int(obj["y"]); m = _mods(obj)
         b === nothing && return
         put!(backend.inbound, WindowInput(wid, MouseUp(b, x, y, m; time = at)))
 
     elseif typ == "mousemove"
         # Every move: the client sends a move with no button held at most once
         # per animation frame, and a move with a button held at once.
-        mask = Int(get(obj, :buttons, 0))
+        mask = Int(get(obj, "buttons", 0))
         put!(backend.inbound, WindowInput(wid,
-            MouseMove(Int(obj[:x]), Int(obj[:y]), _get_held_mouse_buttons(mask),
+            MouseMove(Int(obj["x"]), Int(obj["y"]), _get_held_mouse_buttons(mask),
                       _mods(obj); time = at)))
 
     elseif typ == "scroll"
         put!(backend.inbound, WindowInput(wid,
-            MouseScroll(Int(obj[:dx]), Int(obj[:dy]), Int(obj[:x]), Int(obj[:y]), _mods(obj);
+            MouseScroll(Int(obj["dx"]), Int(obj["dy"]), Int(obj["x"]), Int(obj["y"]), _mods(obj);
                         time = at)))
 
     elseif typ == "keydown"
         m = _mods(obj)
-        key = String(obj[:key])
+        key = String(obj["key"])
         # Escape is an ordinary key here, as it is in the SDL backend: a backend
         # reports what happened and decides no meaning. The editor loop quits on an
         # Escape that no reader handled.
-        sym = convert_web_key_to_symbol(key, String(get(obj, :code, "")), m)
-        repeat = Bool(get(obj, :repeat, false))
+        sym = convert_web_key_to_symbol(key, String(get(obj, "code", "")), m)
+        repeat = Bool(get(obj, "repeat", false))
         put!(backend.inbound, WindowInput(wid, KeyDown(sym, m; repeat, time = at)))
         # The client prevents Enter and Tab, so the browser sends no `keypress` for
         # them: their `KeyPress` follows the `KeyDown` here, at each down and repeat.
@@ -648,17 +648,17 @@ function _decode_and_enqueue!(backend::WebBackend, msg)
 
     elseif typ == "keyup"
         m = _mods(obj)
-        sym = convert_web_key_to_symbol(String(obj[:key]), String(get(obj, :code, "")), m)
+        sym = convert_web_key_to_symbol(String(obj["key"]), String(get(obj, "code", "")), m)
         put!(backend.inbound, WindowInput(wid, KeyUp(sym, m; time = at)))
 
     elseif typ == "keypress"
-        text = String(obj[:text])
+        text = String(obj["text"])
         isempty(text) && return
         put!(backend.inbound, WindowInput(wid, KeyPress(first(text), text, _mods(obj);
                                                         time = at)))
 
     elseif typ == "resize"
-        put!(backend.inbound, WindowInput(wid, WindowResize(Int(obj[:w]), Int(obj[:h]);
+        put!(backend.inbound, WindowInput(wid, WindowResize(Int(obj["w"]), Int(obj["h"]);
                                                             time = at)))
 
     elseif typ == "close"
@@ -699,7 +699,7 @@ function _fonts_json(fontdir::AbstractString)::String
             (ext == ".ttf" || ext == ".otf") && push!(names, f)
         end
     end
-    JSON3.write(Dict("fonts" => names))
+    JSON.json(Dict("fonts" => names))
 end
 
 function _resolve_asset(backend::WebBackend, path::AbstractString)
@@ -795,7 +795,7 @@ end
 function _handle_ws(backend::WebBackend, ws)
     # One client per editor: reject a second connection.
     if backend.conn !== nothing
-        try; HTTP.WebSockets.send(ws, JSON3.write(Dict("type" => "busy"))); catch; end
+        try; HTTP.WebSockets.send(ws, JSON.json(Dict("type" => "busy"))); catch; end
         return
     end
     conn = WebConnection(ws)
@@ -1021,7 +1021,7 @@ end
 
 function _send_held_message!(backend::WebBackend, message::Dict)
     conn = backend.conn
-    conn === nothing || _enqueue!(backend, conn, JSON3.write(message), false)
+    conn === nothing || _enqueue!(backend, conn, JSON.json(message), false)
     nothing
 end
 
@@ -1105,7 +1105,7 @@ function BackendModule.write_to_devices!(backend::WebBackend, devices, screen::S
 
     pointer = _make_pointer_message(backend, wins)
     if !(isempty(full) && isempty(patches) && isempty(closed))
-        msg = JSON3.write(Dict("type" => "update", "zoom" => zoom, "full" => full,
+        msg = JSON.json(Dict("type" => "update", "zoom" => zoom, "full" => full,
                                "patches" => patches, "close" => closed))
         # `force` ⇒ a complete snapshot (all windows full, no patches), safe to
         # drain the backlog against; otherwise append in order.
@@ -1134,7 +1134,7 @@ function _make_pointer_message(backend::WebBackend, windows::Vector{WindowDocume
     shape = find_pointer_shape(content, backend.pointer_x, backend.pointer_y)
     get(backend.pointer_shapes, id, nothing) === shape && return nothing
     backend.pointer_shapes[id] = shape
-    JSON3.write(Dict("type" => "pointer", "window" => String(id),
+    JSON.json(Dict("type" => "pointer", "window" => String(id),
                      "cursor" => get(_CSS_CURSOR_OF_SHAPE, shape, "default")))
 end
 
