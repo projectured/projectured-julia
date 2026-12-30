@@ -3,7 +3,7 @@
 # the Decisions API of OpenRouter, with the request shape of TypeSafe.
 #
 # Include it in a script that has loaded `ProjecturedOllama`; it takes `HTTP` and
-# `JSON3` from there. The key is an OpenRouter key in `ENV["OPENROUTER_API_KEY"]`,
+# `JSON` from there. The key is an OpenRouter key in `ENV["OPENROUTER_API_KEY"]`,
 # which a run reads from `~/.config/openrouter/api.env`; it is never printed. Every answer is kept in
 # a file by the hash of its request, and every request adds its input tokens to
 # a ledger that the Python probes share, so the limit of cost holds for both.
@@ -13,7 +13,7 @@ using SHA: sha256
 import ProjecturedKernel
 import ProjecturedOllama
 const _TYPESAFE_HTTP = ProjecturedOllama.OllamaModule.HTTP
-const _TYPESAFE_JSON3 = ProjecturedOllama.OllamaModule.JSON3
+const _TYPESAFE_JSON = ProjecturedOllama.OllamaModule.JSON
 
 const TYPESAFE_URL = "https://openrouter.ai/api/alpha/decisions"
 const TYPESAFE_DOLLARS_PER_TOKEN = 0.042 / 1_000_000
@@ -47,9 +47,9 @@ function get_typesafe_spent_dollars(ledger::AbstractString)
     dollars = 0.0
     for line in eachline(ledger)
         isempty(line) && continue
-        record = _TYPESAFE_JSON3.read(line)
-        cost = get(record, :cost, nothing)
-        dollars += cost === nothing ? record.input_tokens * TYPESAFE_DOLLARS_PER_TOKEN : Float64(cost)
+        record = _TYPESAFE_JSON.parse(line)
+        cost = get(record, "cost", nothing)
+        dollars += cost === nothing ? record["input_tokens"] * TYPESAFE_DOLLARS_PER_TOKEN : Float64(cost)
     end
     dollars
 end
@@ -77,14 +77,14 @@ function make_typesafe_client(; ledger::AbstractString, cache_path::AbstractStri
     if isfile(cache_path)
         for line in eachline(cache_path)
             isempty(line) && continue
-            record = _TYPESAFE_JSON3.read(line)
-            cache[String(record.key)] = record.answer
+            record = _TYPESAFE_JSON.parse(line)
+            cache[record["key"]] = record["answer"]
         end
     end
     mkpath(dirname(cache_path))
     function ask(state, questions; label::AbstractString = "")
-        body = _TYPESAFE_JSON3.write(Dict("model" => model, "state" => state,
-                                          "questions" => questions))
+        body = _TYPESAFE_JSON.json(Dict("model" => model, "state" => state,
+                                         "questions" => questions))
         key = bytes2hex(sha256(body))
         haskey(cache, key) && return (cache[key], 0)
         spent = get_typesafe_spent_dollars(ledger)
@@ -108,19 +108,19 @@ function make_typesafe_client(; ledger::AbstractString, cache_path::AbstractStri
         end
         response.status == 200 ||
             error("TypeSafe answered HTTP ", response.status, ": ", first(String(response.body), 500))
-        answer = _TYPESAFE_JSON3.read(response.body)
-        tokens = Int(answer.usage.input_tokens)
+        answer = _TYPESAFE_JSON.parse(response.body)
+        tokens = Int(answer["usage"]["input_tokens"])
         open(ledger, "a") do io
-            println(io, _TYPESAFE_JSON3.write(Dict("time" => time(), "label" => label, "key" => key,
-                                                   "input_tokens" => tokens,
-                                                   "output_tokens" => Int(answer.usage.output_tokens),
-                                                   "cost" => get(answer.usage, :cost, nothing))))
+            println(io, _TYPESAFE_JSON.json(Dict("time" => time(), "label" => label, "key" => key,
+                                                  "input_tokens" => tokens,
+                                                  "output_tokens" => Int(answer["usage"]["output_tokens"]),
+                                                  "cost" => get(answer["usage"], "cost", nothing))))
         end
-        cache[key] = answer.answers
+        cache[key] = answer["answers"]
         open(cache_path, "a") do io
-            println(io, _TYPESAFE_JSON3.write(Dict("key" => key, "answer" => answer.answers)))
+            println(io, _TYPESAFE_JSON.json(Dict("key" => key, "answer" => answer["answers"])))
         end
-        (answer.answers, tokens)
+        (answer["answers"], tokens)
     end
 end
 
@@ -143,7 +143,7 @@ function make_typesafe_noul_score(ask::Function; layout::Symbol = :fanout, batch
                                                             "instructions" => TYPESAFE_NOUL_INSTRUCTIONS,
                                                             "criteria" => TYPESAFE_NOUL_CRITERIA));
                                     label = "noul-single")
-                probabilities[index] = Float64(answers.relevant.noul)
+                probabilities[index] = Float64(answers["relevant"]["noul"])
                 tokens += used
             end
         else
@@ -155,7 +155,7 @@ function make_typesafe_noul_score(ask::Function; layout::Symbol = :fanout, batch
                                  for index in range)
                 answers, used = ask(_make_typesafe_state(question), questions; label = "noul-fanout")
                 for index in range
-                    probabilities[index] = Float64(answers[Symbol("c$index")].noul)
+                    probabilities[index] = Float64(answers["c$index"]["noul"])
                 end
                 tokens += used
             end
@@ -177,8 +177,8 @@ function make_typesafe_choose(ask::Function)
                             Dict("which" => Dict("type" => "choice",
                                                  "instructions" => TYPESAFE_CHOICE_INSTRUCTIONS,
                                                  "criteria" => criteria)); label = "choice")
-        probabilities = answers.which.probabilities
-        ([Float64(get(probabilities, Symbol(first(option)), 0.0)) for option in options], used)
+        probabilities = answers["which"]["probabilities"]
+        ([Float64(get(probabilities, String(first(option)), 0.0)) for option in options], used)
     end
 end
 

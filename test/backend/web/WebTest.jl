@@ -186,11 +186,11 @@ function test_web_backend()
         screen = ScreenDocument([WindowDocument(; id = :main, content = canvas)])
         display = Display(zoom = 1.5)
         devices = Device[display, Keyboard(), Mouse()]
-        take_message() = _WEB.JSON3.read(take!(backend.conn.outbox))
+        take_message() = _WEB.JSON.parse(take!(backend.conn.outbox))
         write_to_devices!(backend, devices, screen)
         first_message = take_message()
-        @test first_message[:zoom] == 1.5
-        @test length(first_message[:full]) == 1
+        @test first_message["zoom"] == 1.5
+        @test length(first_message["full"]) == 1
         # With no change, nothing is sent.
         write_to_devices!(backend, devices, screen)
         @test !isready(backend.conn.outbox)
@@ -198,11 +198,11 @@ function test_web_backend()
         display.zoom = 2.0
         write_to_devices!(backend, devices, screen)
         message = take_message()
-        @test message[:zoom] == 2.0
-        @test length(message[:full]) == 1
+        @test message["zoom"] == 2.0
+        @test length(message["full"]) == 1
         # With no `Display`, the zoom is 1.
         write_to_devices!(backend, Device[Keyboard()], screen)
-        @test take_message()[:zoom] == 1.0
+        @test take_message()["zoom"] == 1.0
     end
 
     @testset "the canvas under the pointer takes the cursor of the shape there" begin
@@ -212,7 +212,7 @@ function test_web_backend()
                                  GraphicsPointerShape(50, 0, 10, 50, :double_arrow_horizontal)];
                                 w = 100, h = 50)
         screen = ScreenDocument([WindowDocument(; id = :main, content = canvas)])
-        take_message() = _WEB.JSON3.read(take!(backend.conn.outbox))
+        take_message() = _WEB.JSON.parse(take!(backend.conn.outbox))
         function move_to!(x)
             _WEB._decode_and_enqueue!(backend,
                 """{"type":"mousemove","window":"main","x":$x,"y":10,"buttons":0}""")
@@ -220,25 +220,25 @@ function test_web_backend()
             write_to_devices!(backend, Device[], screen)
         end
         write_to_devices!(backend, Device[], screen)
-        @test take_message()[:type] == "update"
+        @test take_message()["type"] == "update"
         # No pointer event was read yet, so no cursor goes.
         @test !isready(backend.conn.outbox)
         move_to!(10)
         message = take_message()
-        @test (message[:type], message[:window], message[:cursor]) == ("pointer", "main", "text")
+        @test (message["type"], message["window"], message["cursor"]) == ("pointer", "main", "text")
         # The same shape sends nothing.
         move_to!(20)
         @test !isready(backend.conn.outbox)
         move_to!(55)
-        @test take_message()[:cursor] == "col-resize"
+        @test take_message()["cursor"] == "col-resize"
         move_to!(80)
-        @test take_message()[:cursor] == "default"
+        @test take_message()["cursor"] == "default"
         # A new client gets every window in full, and the cursor again: the receive
         # task asks, and the next frame resets and sends.
         _WEB._ask_for_full_send!(backend)
         write_to_devices!(backend, Device[], screen)
-        @test take_message()[:type] == "update"
-        @test take_message()[:cursor] == "default"
+        @test take_message()["type"] == "update"
+        @test take_message()["cursor"] == "default"
         # Every shape has a CSS cursor.
         @test all(shape -> haskey(_WEB._CSS_CURSOR_OF_SHAPE, shape), POINTER_SHAPES)
     end

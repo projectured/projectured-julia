@@ -14,7 +14,7 @@ Everything is aggregated by `test_openrouter()`.
 module ProjecturedOpenRouterTest
 
 using Test
-using JSON3
+using JSON
 using ProjecturedKernel
 using ProjecturedKernelTest
 using ProjecturedOpenRouter

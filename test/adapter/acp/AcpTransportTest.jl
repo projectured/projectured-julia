@@ -29,13 +29,13 @@ for line in eachline(stdin)
 end
 """
 
-const _CHILD_ANSWER = replace(JSON3.write(Dict(
+const _CHILD_ANSWER = replace(JSON.json(Dict(
     "jsonrpc" => "2.0", "id" => "ANSWER_ID",
     "result" => Dict("protocolVersion" => 1, "agentCapabilities" => Dict(),
                      "agentInfo" => Dict("name" => "child", "title" => "Child Agent"),
                      "authMethods" => []))), "\"ANSWER_ID\"" => "ANSWER_ID")
 
-const _CHILD_SESSION_ANSWER = replace(JSON3.write(Dict(
+const _CHILD_SESSION_ANSWER = replace(JSON.json(Dict(
     "jsonrpc" => "2.0", "id" => "ANSWER_ID", "result" => Dict("sessionId" => "child-session"))),
     "\"ANSWER_ID\"" => "ANSWER_ID")
 
@@ -131,7 +131,10 @@ function test_acp_transport()
             catch exception
                 sprint(showerror, exception)
             end
-            @test occursin("The agent command `projectured-no-such-agent` can not start", message)
+            @test startswith(message, "The agent command `projectured-no-such-agent` can not start: " *
+                                      Libc.strerror(Libc.ENOENT) * ".")
+            # The chat shows this text, so it holds no variable of the environment.
+            @test !occursin("PATH=", message) && !occursin("setenv", message)
             @test connection.transport === nothing
         end
     end

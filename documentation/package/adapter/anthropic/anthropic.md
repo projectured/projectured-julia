@@ -34,7 +34,7 @@ When a request sets `thinking`, the adapter sends `{"type": "adaptive", "display
 
 ## How it fits
 
-The package depends on the kernel, `HTTP`, `JSON3` and `Base64` (a standard library). The third-party dependencies are the reason that it is an opt-in package; see [package-rules.md](../../../rule/package-rules.md). It does not depend on `ProjecturedOllama`, and the assistant slice of `ProjecturedPlatform` does not depend on it.
+The package depends on the kernel, `HTTP`, `JSON` and `Base64` (a standard library). The third-party dependencies are the reason that it is an opt-in package; see [package-rules.md](../../../rule/package-rules.md). It does not depend on `ProjecturedOllama`, and the assistant slice of `ProjecturedPlatform` does not depend on it.
 
 `Assistant.backend` names a backend by its key, and the assistant builds it with `make_llm` and keeps it between its turns; see [assistant.md](../../platform/assistant/assistant.md). The test doubles `FakeLlm` and `ScriptedLlm` are in `ProjecturedKernelExample`, and never in a package of the main stack.
 

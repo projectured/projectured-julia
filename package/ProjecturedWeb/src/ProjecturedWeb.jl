@@ -1,7 +1,7 @@
 """
     ProjecturedWeb
 
-The web backend, a package of its own because it needs HTTP and JSON3.
+The web backend, a package of its own because it needs HTTP and JSON.
 `using ProjecturedWeb` gives `WebBackend`; the slice is `WebModule`, in
 `source/backend/web/`.
 
