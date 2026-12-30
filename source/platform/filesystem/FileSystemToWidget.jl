@@ -38,7 +38,7 @@ struct FileSystemToWidgetTree <: Projection
 end
 # @optional: the position stands first, as the content of the view; the rest is
 # its chrome.
-FileSystemToWidgetTree(position::Point2D = Point2D(0, 0); open_file = path -> OpenFileOperation(path)) =
+FileSystemToWidgetTree(position::Point2D = Point2D(0, 0); open_file = OpenFileOperation) =
     FileSystemToWidgetTree(position, open_file)
 
 # ── Node construction (icon + text per item) ──────────────────────────────────
@@ -426,4 +426,4 @@ Projection mapping a file-system document to a single [`WidgetTree`](@ref) with 
 dedicated icon + text per item. Wrap in `RecursiveProjection` at the call site.
 `open_file` is as in [`FileSystemToWidgetTree`](@ref).
 """
-FileSystemToWidget(; open_file = path -> OpenFileOperation(path)) = FileSystemToWidgetTree(; open_file = open_file)
+FileSystemToWidget(; open_file = OpenFileOperation) = FileSystemToWidgetTree(; open_file = open_file)

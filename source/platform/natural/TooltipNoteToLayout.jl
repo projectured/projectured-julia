@@ -161,14 +161,17 @@ end
 
 # A fact as its two cells: the name in the quiet text, and the value in the text
 # of a value, or as the document that it is. A pair of two values is a fact too.
-_make_fact_cells(p::TooltipNoteToVerticalLayout, fact) =
-    Any[WidgetLabel(string(first(fact)); text_style = unwrap_cell(p.muted_text)),
-        last(fact) isa Document ? last(fact) :
-                                  WidgetLabel(string(last(fact)); text_style = unwrap_cell(p.value_text))]
+_make_fact_cells(p::TooltipNoteToVerticalLayout, fact::Tuple{Any,Any}) = _make_fact_cells(p, fact[1] => fact[2])
+_make_fact_cells(p::TooltipNoteToVerticalLayout, fact::Pair) =
+    Any[WidgetLabel(string(fact.first); text_style = unwrap_cell(p.muted_text)),
+        fact.second isa Document ? fact.second :
+                                   WidgetLabel(string(fact.second); text_style = unwrap_cell(p.value_text))]
 
 # The value of a fact that the note puts into its layout as it is, a document; a
 # condition of a decoration has no such value.
-_find_fact_document(fact) = fact isa Union{Pair,Tuple} && last(fact) isa Document ? last(fact) : nothing
+_find_fact_document(fact::Pair) = fact.second isa Document ? fact.second : nothing
+_find_fact_document(fact::Tuple{Any,Any}) = _find_fact_document(fact[1] => fact[2])
+_find_fact_document(fact) = nothing
 
 # A condition of a decoration as a fact: the glyph of its look in the color of its
 # role, a dot for a look with no glyph, its words, and its count when it has one.
