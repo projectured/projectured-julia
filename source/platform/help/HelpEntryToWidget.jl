@@ -57,11 +57,12 @@ end
 # and the text, whose lines stand with no gap between them.
 function _make_help_entry_parts(p::HelpEntryToWidget, entry::HelpEntry)
     parts = Any[WidgetLabel(entry.name; text_style = p.name)]
+    T = entry.type
     path = _get_help_module_path(entry)
     isempty(path) || push!(parts, WidgetLabel(path; text_style = p.detail))
     isempty(entry.supertypes) ||
         push!(parts, WidgetLabel(entry.name * " <: " * entry.supertypes; text_style = p.detail))
-    _is_document_entry(entry) && push!(parts, WidgetLabel(_format_help_creation(entry); text_style = p.detail))
+    T isa Type && T <: Document && push!(parts, WidgetLabel(_format_help_creation(entry); text_style = p.detail))
     if isempty(entry.text)
         push!(parts, WidgetLabel("No description."; text_style = p.muted))
     else

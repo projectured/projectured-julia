@@ -74,10 +74,6 @@ type in the form a person reads, and the docstring of the field on one line.
     fields::Any
 end
 
-# Whether the type of `entry` is a projection, and whether it is a document type.
-_is_projection_entry(entry::HelpEntry) = entry.type isa Type && entry.type <: Projection
-_is_document_entry(entry::HelpEntry) = entry.type isa Type && entry.type <: Document
-
 # The path of the module that defines the type of `entry`, or "" for an entry with no type.
 _get_help_module_path(entry::HelpEntry) =
     entry.type isa Type ? join(String.(fullname(parentmodule(entry.type))), ".") : ""
@@ -139,7 +135,7 @@ get_document_decoration(group::HelpGroup) =
                        tooltip = () -> TooltipNote(; title = group.name, text = group.description))
 # A projection draws a document, so its entry has the icon of a function.
 get_document_decoration(entry::HelpEntry) =
-    DocumentDecoration(; icon = _is_projection_entry(entry) ? :lambda : :file,
+    DocumentDecoration(; icon = entry.type isa Type && entry.type <: Projection ? :lambda : :file,
                        tooltip = () -> TooltipNote(; title = entry.name, text = entry.description))
 get_document_decoration(::AboutPage) =
     DocumentDecoration(; icon = :circle_help, tooltip = () -> TooltipNote(; title = "About",
