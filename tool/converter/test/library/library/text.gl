@@ -50,3 +50,9 @@ function join₆₉(items::I, separator)::String where {I}
     end
     return String(take!(buffer))
 end
+
+function count₇₀(pattern::P, text::S;
+                 overlap::Bool = false)::Int where {P<:Union{Char,String,SubString{String}},
+        S<:Union{String,SubString{String}}}
+    return length(findall(pattern, text; overlap))
+end

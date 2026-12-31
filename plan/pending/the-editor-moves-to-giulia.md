@@ -3421,7 +3421,7 @@ The first platform count and the first count of the formats showed these causes.
 - [x] A method that gives a type or another value has the result type `Any`, such as `build_cell_struct_field_type`. 1 set of the kernel waits for this.
 - [x] The replacement of `get_stored_value` makes the new list and the new tuple with names, so it does the same as Julia. 1 set of the kernel waits for this.
 - [ ] Tables of names for `ToolModule` in the rules of the kernel tests (4 sets) and for `TaskModule` in those of the platform tests (1 set). Only the tests use them, and they do not land.
-- [ ] The watched folders: when the branch `watched-folders` of Giulia is on `main`, the start of the converted editor is `with(LOG_PLACE => make_log_place(), WATCH_PLACE => make_watch_place()) do … end`.
+- [x] The watched folders: when the branch `watched-folders` of Giulia is on `main`, the start of the converted editor is `with(LOG_PLACE => make_log_place(), WATCH_PLACE => make_watch_place()) do … end`.
   Then all monitors of the program share one open file of `inotify`. The library has `FolderMonitor`, `wait`, `take!`, `isopen`, `close` and `FileEvent` then, with the names of Julia. Until then, the line has only
   the place of the log. The user approved this work on 2026-12-29 at 12:37, and the land in Giulia has its own question.
   The branch `converter-next-giulia` has the converter part: each test and each start that can make a `FolderMonitor` gets the place, and no other one (see "The next fixed commit of Giulia, after 687ad5962").
@@ -3823,9 +3823,17 @@ These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
 - [ ] The default constructor beside `Group(parts...)` goes (fault 297). It is in `DefinitionText.jl`.
 - [ ] The type of an empty dictionary or set in a constructor goes, `name_empty_values` in `TupleText.jl` (fault 298).
 - [ ] `deepcopy`, `atexit`, `invoke` with a `Val` type, `supertype` without parameters, and a method with `items...` beside one with two arguments need no list of stops (branch `six-gaps`).
-- [ ] The start of the converted editor has `WATCH_PLACE => make_watch_place()` beside the place of the log, and the replacements for the watched folders go. The user agreed to this start value on
+- [x] The start of the converted editor has `WATCH_PLACE => make_watch_place()` beside the place of the log, and the replacements for the watched folders go. The user agreed to this start value on
   2026-12-30 at 12:46. The converter writes it for each test and each start that can make a `FolderMonitor`. A test of the sample counts the open files of `inotify` in both languages: a second monitor adds none.
-  `_start_folder_watch!`, `close_file_change_store!` and `_stop_unused_folder_watch!` have the text of the editor now. The box gets its mark when the four sets `test_file_change_store_…` pass in Giulia.
+  `_start_folder_watch!`, `close_file_change_store!` and `_stop_unused_folder_watch!` have the text of the editor now. All 29 sets
+  `test_file_change_store_…` pass in Giulia 1ac92d995, the head of its branch `language-repairs` on 2026-12-30, with the limit of 40 s for a test that the other counts have. One set waits 1.0 s, so it
+  runs out of time with the usual limit of 1 s.
+- [x] The library of Giulia counts the places of a character and of a text in a text (`count(pattern, text)`), so the two support methods for it go. With them, a call with two texts fits two methods
+  and Giulia refuses it. All 90 sets of the part "forms" pass in both languages with Giulia 1ac92d995, 679 checks.
+- [x] The slot of a method has one name for each abstract array type. Julia writes `AbstractArray{<:Any,2}` and Giulia writes `AbstractMatrix` for one type. The converter computed the first name and
+  read the second one in a message of Giulia. So the message about the constructor `CellTable(items::AbstractMatrix)` went to the struct `CellTable`, and the struct left the program. Now
+  `simplify_type` in `SlotName.jl` gives both names one form, as Julia prints them. Only the constructor stops, because Giulia has no matrix. Four slots of such heads are equal to those of
+  Giulia 41a3651f1. The complete Julia tests pass with it: 5,205 checks, 3 with a marker, and 78 checks for the calls of C.
 - [ ] Julia code with more than one statement, with comments and with docstrings goes through `parse_written_code`.
 - [ ] `2x`, a short definition, a chain of comparisons and a symbol with other characters stay as they are in Julia.
 

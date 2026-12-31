@@ -223,8 +223,8 @@ end
 
 """
 Whether a method of the library with the types `old` replaces a support method with the types `new`. A slot for each value does not replace a slot with
-a type: `count(test, items)` of the library also takes a letter and a text, but `count('a', text)` counts the places of the letter. At a call the method
-with the types is the more exact one.
+a type: `filter(test, items)` with a slot for each value also takes a tuple, but the filter of a tuple gives a tuple. At a call the method with the types is
+the more exact one.
 """
 replaces_types(old, new) = takes_types(old, new) && all(((wide, narrow),) -> !("Any" in wide) || "Any" in narrow, zip(old, new))
 
