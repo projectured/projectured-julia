@@ -3908,5 +3908,11 @@ whole method because of this statement, so each test set of the rules that asks 
 - [x] `unsafe_copyto!(pointer(values, place), address, count)` has a text now, `copy_from_address!`. The list showed why it is necessary: `decode_sdl_image` loads a picture, copies its rows and frees the
   memory after that. With a stop at the copy, each picture of a file kept its memory. The sample `read_rows` copies two rows out of the memory of C, and it passes in both languages with Giulia 1ac92d995.
 - [x] Giulia finds no method with a slot `address::Ptr{T}` and `where {T}` for a call. Julia does. So `copy_from_address!` has a type parameter for the whole type of the address.
-- [ ] The list of the methods of the kernel, the platform, the formats and the application that now work until they reach such a statement.
-- [ ] The complete converter tests.
+- [x] The list of the methods that now work until they reach such a statement, with the packages of `main` 0a435ca20: 8 of 88 refused methods of the kernel tests, 8 of 122 of the platform tests, 6 of 80 of the
+  tests of the formats, and 9 of 103 of the executable. These are 14 different methods. None of them writes a file, starts a process or changes a document before its stop:
+  - Four are only in tests and examples: `print_clock_example`, `collect_package_top_level`, `_make_relevance_big_toy` and `_delete_assistant_api_test_methods`.
+  - Three belong to the code tool of the assistant: `_flat_reexport!`, `_make_scratch_module!` and `_bind_standard_library!`.
+  - `_normalize_meaning_columns` and `CellTable(nrows, ncols)` now work for an empty list and for a table without rows.
+  - `_evaluate_answer` writes one entry into its cache. `_print_text_value` and two methods `_getindex` of `StructUtils` do nothing before the stop.
+  - `decode_sdl_image` was the list's one case with a harm, and `copy_from_address!` closes it. The count of the executable is from before that commit.
+- [x] The complete converter tests with 83d48a49b: 5,224 checks pass, 3 with a marker, and 79 checks for the calls of C. The part "modules" passes in Giulia 1ac92d995.
