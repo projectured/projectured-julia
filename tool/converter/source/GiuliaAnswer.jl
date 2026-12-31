@@ -251,7 +251,8 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         answer = send_program!(trial, text)
         haskey(answer, "errors") || error("Giulia refuses the program: ", first(string(answer), 1000))
         is_missing(message) = misses_definition(program, message)
-        messages = find_errors!(is_missing, result.lost, program, sent, places, answer["errors"])
+        lines = Dict{Int, Vector{Int}}()
+        messages = find_errors!(is_missing, result.lost, program, sent, places, answer["errors"]; lines)
         errors = Dict(index => first(found) for (index, found) in messages)
         write_round_line(stderr, round_count, length(sent), length(errors), time() - start)
         for (index, message) in errors
@@ -270,7 +271,7 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         waiting = haskey(answer, "program") ? find_blocked(program, sent, changed; with_library = true) : Set{Int}()
         setdiff!(refused, changed, waiting)
         stops && haskey(answer, "program") && setdiff!(refused, find_waiting_callers(program, sent, refused))
-        lost = filter(index -> lose_table_values!(program, index, messages[index]), refused)
+        lost = filter(index -> lose_table_values!(program, index, lines[index]), refused)
         setdiff!(refused, lost)
         isempty(changed) && isempty(refused) && isempty(lost) && error("Giulia still refuses these definitions, and this round changes nothing: ", join_refused_names(program, errors))
         stops && filter!(index -> !stop_method!(result, program, index, GiuliaVerdict(is_missing(errors[index]) ? :unknown : :refused, errors[index])), refused)
@@ -313,18 +314,24 @@ function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refuse
 end
 
 """
-Convert the table of a module again without the values that the program does not have, or that Giulia does not take as a value yet. Giulia names
-them in `messages`. Each one is a `LostValue` then, and the table keeps the other values. The result is `false` for another definition, and when no message gives a new text.
+Convert the table of a module again without the values that Giulia refuses, such as a type that the program does not have, or one that Giulia does not
+take as a value yet. The lines of the errors give the rows of these values, whatever the message says. Each one is a `LostValue` then, and the table keeps the
+other values. The result is `false` for another definition, and when no line gives a new text.
 """
-function lose_table_values!(program::ConvertedProgram, index::Int, messages::Vector{String})
+function lose_table_values!(program::ConvertedProgram, index::Int, lines::Vector{Int})
     old = program.definitions[index]
     is_table_function(old.thing) && !(STOPPING_BODY in old.forms) || return false
-    forms = [make_lost_form(match(LOST_NAME_MESSAGE, message)[1]) for message in messages if occursin(LOST_NAME_MESSAGE, message)]
+    text = split(old.text, '\n')
+    rows = [findprev(contains(TABLE_ROW), text, min(line, length(text))) for line in lines]
+    forms = [make_lost_form(match(TABLE_ROW, text[row])[1]) for row in rows if row !== nothing]
     new = convert_definition(program.names, old.definition, union(old.forms, forms))
     is_accepted(new) && new.text != old.text || return false
     program.definitions[index] = new
     return true
 end
+
+"The first line of a row in the table of a module, with the text of its name."
+const TABLE_ROW = r"^    if \(name === (.+)\)$"
 
 """
 Whether a method calls the function that it belongs to. The needs name only the functions of the program, so the code says it
@@ -674,28 +681,30 @@ end
 The messages about each definition. The first one says more than that another definition is not there,
 when `is_missing` finds such a message. The reader of Giulia names a line of the text, and its
 checker names the slot of a definition. The errors without a definition become the content of `lost`:
-an error of a round before can go away with another form of a definition.
+an error of a round before can go away with another form of a definition. `lines` gets the lines of the errors in each definition, and its first line is 1.
 """
-function find_errors!(is_missing, lost::Vector{String}, program::ConvertedProgram, indices, places, entries)
+function find_errors!(is_missing, lost::Vector{String}, program::ConvertedProgram, indices, places, entries; lines = Dict{Int, Vector{Int}}())
     errors = Dict{Int, Vector{String}}()
     slots = nothing
     empty!(lost)
     for entry in entries
         if haskey(entry, "slot")
             slots === nothing && (slots = make_slot_table(program, indices))
+            line = get(entry, "line", 1)
             slot = normalize_slot(entry["slot"])
             # A method inside a struct belongs to the definition of the struct.
             index = get(() -> get(slots, first(eachsplit(slot, r"[({]")), nothing), slots, slot)
         else
             position = searchsortedlast(places, (entry["line"], typemax(Int)))
             index = position == 0 ? nothing : places[position][2]
+            line = position == 0 ? 1 : entry["line"] - places[position][1] + 1
         end
         message = entry["message"]
         if index === nothing
             text = string(get(entry, "slot", ""), ": ", message)
             text in lost || push!(lost, text)
         else
-            found = get!(Vector{String}, errors, index)
+            found = get!(Vector{String}, errors, index); push!(get!(Vector{Int}, lines, index), line)
             message in found && continue
             !isempty(found) && is_missing(first(found)) && !is_missing(message) ? pushfirst!(found, message) : push!(found, message)
         end
