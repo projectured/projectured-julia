@@ -95,7 +95,7 @@ struct ProgramNames
     left_out_checks::Vector{LeftOutCheck}
     source_files::Dict{String, SourceFile}                              # the statements of each file with their comments, for the form of the source
     source_results::Dict{Tuple{String, Int, String}, SourceResult}      # for a statement and a converted text, the text with the form of the source
-    refused_sources::Dict{Tuple{String, Int, String}, String}           # for a definition whose text with the form of the source Giulia refused, the message
+    refused_forms::Dict{Tuple{String, Int, String}, String}             # for a definition with a form that Giulia refused, the first message
 end
 
 ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict(), Set(), LeftOutCheck[], Dict(), Dict(), Dict())

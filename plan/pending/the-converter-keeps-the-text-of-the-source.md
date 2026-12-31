@@ -54,10 +54,10 @@ a `do` block, and `test && statement` where nothing uses the value. One table sa
 
 ## The steps
 
-- [ ] **Step 1: comments, docstrings and the proof.** The comparison, the table of the short forms, the comments between the definitions, and the text for the server.
+- [x] **Step 1: comments, docstrings and the proof.** The comparison, the table of the short forms, the comments between the definitions, and the text for the server.
   *Done when* each definition without a changed part is equal to its source, byte by byte, a program counts it for the whole editor, and the user saw five definitions beside their source.
-- [ ] **Step 2: a block, an `if`, a `try`, a `let` and `? :` as a value.** The writer puts them at their place, without the lines in front of the statement.
-- [ ] **Step 3: the small forms by their count.** `"a" * name`, constants without a written type, `==(x)` as a function, `[a, b]` of variables, `sum(items; init)`, and the five forms of the gaps:
+- [x] **Step 2: a block, an `if`, a `try`, a `let` and `? :` as a value.** The writer puts them at their place, without the lines in front of the statement.
+- [x] **Step 3: the small forms by their count.** `"a" * name`, constants without a written type, `==(x)` as a function, `[a, b]` of variables, `sum(items; init)`, and the five forms of the gaps:
   three loops in one list, `first, rest... = items`, a default value that is a block, `vcat` with one list, `zip(lists...)`.
 - [ ] **Step 4: a list from a rule, and a rule as an argument.** Alone and last, because an empty list can get another type without a message (decision 288 of Giulia).
 
@@ -69,8 +69,15 @@ Then all tests of the converter in Julia and with Giulia, and the test sets of t
 - **A value behind `=` or `->` and a block of lines are two things.** `f(x) = value`, `f(x) = (a; b)` and `f(x) = test ? a : b` give their value without a `return`, and the block of a `function` or of a `do`
   needs one (decision 242 of Giulia). The tree of the parser shows the difference: only a block of lines has a line mark before its first statement.
 - **The comparison has a direction.** When the converted text has only a call in the body, the call gives no value. So `f(x) = g(x)` is the same there. A `function` with the line `g(x)` is never the same as `f(x) = g(x)`.
-- **The first run with Giulia on the sample program:** 74 of 1,120 definitions were refused in the form of the source, and all of them were accepted with the text of the converter. The causes were `(a; return b)` in brackets (60), brackets around the head
+- **The first run with Giulia on the sample program:** 74 of 1,120 definitions were refused in the form of the source. The causes were `(a; return b)` in brackets (60), brackets around the head
   of a method (8), a sign such as `\e` in a string (2), and four single ones. All but one have a rule now.
-- **A local function in the short form, `place(row) = row * 3`, is refused** when a variable of a branch before it has its name. Giulia takes the long form. The definition gets the text of the converter.
+- **A local function whose name a variable of a branch before it has is refused,** in the short form and in the long form. The converter gives the function another name. Its rule reads the message about both forms.
+- **A definition that Giulia refuses in the new form gets the older form of the statement first,** with an `if` or a block as lines in front of it. Then it gets the text of the converter, and at last this text without comments. So no definition
+  loses its acceptance. The report has the first message of Giulia about each form that a definition left.
+- **A `? :` as the last statement of a function gets a `return` in front of it,** as in `return test ? a : b`. The converter wrote an `if` with two `return`s before, so its text had another shape than the source, and the function kept no line of it.
+- **The result of steps 2 and 3:** the sample program has the same 1,106 accepted definitions, compared by name. Of the 16,017 functions of the editor that a person wrote, 5,975 are equal to their source, and 3,004 have only a new `return`.
+  After step 1, these counts were 5,748 and 2,308. The reader of Giulia refuses 16 texts of the editor. After step 1, it refused 711.
+- **Of the five forms of the gaps, Giulia takes the three loops in one list.** It refuses `first, rest... = items`, a default value that is a block, `vcat` with one list, and `zip(lists...)`. The converter writes nothing around them, because the
+  language can get these forms.
 - **The lines that the converter adds lose the brackets that no reader needs,** such as those of `if (a < b)`. The same comparison guards this.
 

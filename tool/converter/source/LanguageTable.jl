@@ -172,7 +172,7 @@ const TYPE_VALUE_MESSAGE = r"^`((?!nameof`)\w+)` needs a type, .+ gives Any; tes
 const EMPTY_FUNCTION_MESSAGE = r"^(?|there is no (\S+)\(.+\); \S+ exists as \S+\(Never, Vararg\{Any\}\)|(\S+)\(Never, Vararg\{Any\}\) has no keyword \S+)$"
 
 "The message about a variable that a local function reads too early, or that has a value before a local function with its name, with the name of the variable."
-const EARLY_NAME_MESSAGE = r"^(?|a path reads (\S+) before it has a value|`function .+`: (\S+) has a value before this place, so a local function needs another name)$"
+const EARLY_NAME_MESSAGE = r"^(?|a path reads (\S+) before it has a value|`.+`: (\S+) has a value before this place, so a local function needs another name)$"
 
 "The message about a method of a function such as `hash`, whose values have one type, with this type."
 const RESULT_MESSAGE = r"^a method of `\S+` gives an? (\S+), .+ gives Any$"

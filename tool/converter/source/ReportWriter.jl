@@ -162,20 +162,29 @@ function write_kinds(io::IO, definitions, good, lower, upper)
 end
 
 "The words of the report for each state of `SourceResult`."
-const SOURCE_STATES = [:source => "as in the source", :joined => "as in the source, but for some parts", :converted => "the text of the converter, because the two have no common shape",
+const SOURCE_STATES = [:source => "as in the source", :returning => "as in the source, but with a new `return`", :joined => "as in the source, but for some parts", :converted => "the text of the converter, because the two have no common shape",
     :refused => "the text of the converter, because Giulia refuses the form of the source", :stopped => "a body that only stops", :added => "no source: the converter or a person wrote them for Giulia"]
 
 "How many definitions keep the form of their source, and what the others have in another form."
 function write_source_forms(io::IO, program::ConvertedProgram)
-    results = [write_source_form(program.names, converted) for converted in program.definitions if !isempty(converted.text)]
-    isempty(results) && return nothing
+    definitions = filter(converted -> !isempty(converted.text), program.definitions)
+    isempty(definitions) && return nothing
+    results = [write_source_form(program.names, converted) for converted in definitions]
+    get_state(result) = result.state === :joined && result.changes == [NEW_RETURN] ? :returning : result.state
     println(io, "## The form of the source\n")
     println(io, "The text of a definition keeps the comments, the line breaks and the short forms of its source. These counts have the refused definitions too.\n")
-    write_table(io, ["Text", "Definitions"], [(text, count(result -> result.state === state, results)) for (state, text) in SOURCE_STATES])
+    write_table(io, ["Text", "Definitions", "Methods that a person wrote"], [(text, count(result -> get_state(result) === state, results),
+        count(((result, converted),) -> get_state(result) === state && is_written_method(converted), zip(results, definitions))) for (state, text) in SOURCE_STATES])
     counts = Dict{String, Vector{Int}}()
     for result in results, change in result.changes
         numbers = get!(() -> [0, 0], counts, change)
         numbers[1] += 1; numbers[2] += length(result.changes) == 1
+    end
+    messages = Dict{String, Int}()
+    foreach(message -> (kind = replace(message, r"`[^`]*`" => "`…`"); messages[kind] = get(messages, kind, 0) + 1), values(program.names.refused_forms))
+    if !isempty(messages)
+        println(io, "Giulia refused a form of these definitions, so each one got an older form or the text of the converter. The first message says why.\n")
+        write_table(io, ["Message", "Definitions"], sort!(collect(messages); by = ((kind, number),) -> (-number, kind)))
     end
     isempty(counts) && return nothing
     println(io, "A definition with some other parts has at least one of these. The last column counts the definitions that have only this one.\n")

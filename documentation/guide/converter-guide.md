@@ -142,14 +142,26 @@ Some parts of the source do not come through:
 - a docstring with a value, such as `"The limit is $LIMIT."`, and one above a statement that
   makes several definitions, for each of them but the first.
 
+An `if`, a block, a `let`, a `try` and an assignment stay values where Julia uses them as values. Some of these texts, and
+some calls with a function as an argument, have a second form, the *older form*. A definition gets the older forms only when
+Giulia refuses its text, or when the library of Giulia lacks a function that the text calls:
+
+| In Julia | The older form |
+|---|---|
+| an `if`, a block, a `let` or an assignment inside a value | Lines in front of the statement, and a variable such as `temporary_1` that takes the value. Each value that Julia computes before it gets a variable too, so the order of the steps stays. |
+| a `try` that gives a variable its value | A closure with the `try`, and a call of it. A `return` inside the `try` gives a `ReturnedValue` from the closure, and the line behind the call returns its value. A `break` and a `continue` give a `LoopBreak` and a `LoopContinue` in the same way. |
+| `foldl(f, items; init = start)`, and `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value | A loop that changes one variable, as Julia computes them. The rule of a closure or of a generator stands in the loop itself. |
+| `count(startswith("a"), texts)`, and the same for `endswith`, `contains` and `occursin` | `count((value) -> startswith(value, "a"), texts)` |
+| `[first, second]` with values of two types | `collect_shared((first, second))` or `list_values(first, second)`, two functions of the converter that find the type of the list in the run |
+| `items[find(x)] += 1` | `temporary_1 = find(x)`, and then `items[temporary_1] = items[temporary_1] + 1` |
+| `const START = Box(3)` | `const START::Box = Box(3)` |
+
 These forms of Julia have another form in Giulia:
 
 | In Julia | In the converted text |
 |---|---|
-| an `if`, a block, a `let` or an assignment inside a value | Lines in front of the statement, and a variable such as `temporary_1` that takes the value. Each value that Julia computes before it gets a variable too, so the order of the steps stays. |
 | a variable with the name of a function that the method calls as `Base.reverse(items)` | A name of its own, such as `reverse_2`, because Giulia has no module in front of a name. An argument with a keyword keeps its name. |
-| a variable of a `let` or of a closure with the name of another variable of the method | A name of its own, such as `x_2`. This includes a variable of a block in the head of a `let`. A closure that changes a variable of the method keeps the name. |
-| a `try` that gives a variable its value | A closure with the `try`, and a call of it. A `return` inside the `try` gives a `ReturnedValue` from the closure, and the line behind the call returns its value. A `break` and a `continue` give a `LoopBreak` and a `LoopContinue` in the same way. |
+| a variable of a closure with the name of another variable of the method, and one of a `let` in its older form | A name of its own, such as `x_2`. A closure that changes a variable of the method keeps the name. |
 | an argument `(a, b)` of a method, and a tuple inside a tuple, as in `(a, b), c = value` | A variable for the tuple, and then `a, b = temporary_1`. |
 | `(; width, height) = box` | `width = box.width` and `height = box.height` |
 | a loop whose condition needs lines | `while true` with a `break` |
@@ -188,7 +200,6 @@ These forms of Julia have another form in Giulia:
 | a method with `options...` that uses `options` in a closure, or in `haskey`, `get`, `keys`, `isempty`, `length` or `options[name]` | The line `temporary_1 = (; options...)` at the start of the method, and `temporary_1` in each use. |
 | `f(; (is_short ? (count = 1,) : ())...)`, an empty tuple in a branch of the value behind the `;` | `(;)` in place of `()`. Giulia takes only the parts of a tuple with names there. Julia takes both. |
 | a method with `options...` that has a loop over `options`, or gives `options` as one argument to a function | The line `temporary_1 = list_keywords((; options...))` at the start of the method. This support function gives a `KeywordPairs`, whose loop gives a pair for each keyword, as in Julia. A loop over a tuple with names gives only the values. |
-| `foldl(f, items; init = start)`, and `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value | A loop that changes one variable, as Julia computes them. The rule of a closure or of a generator stands in the loop itself. |
 | `repr(value; context = :limit => true)`, and the same for `sprint` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))`. A tuple of pairs gives an `IOContext` with each pair. |
 | `+(first, others...)`, the call of an operator with a list of values | `(+)(first, others...)`. Giulia refuses it when only the run knows the count of the list. Then the call of `+` or `*` becomes a loop that starts with `first`. For `*` with a text in the code, it is `string("a", others...)`. |
 | `IOBuffer(; sizehint = 2 * count)` | `IOBuffer()`, because the size has no effect on the text. A size with an effect of its own, such as `pop!(list)`, stays, and Giulia refuses it. |
@@ -300,7 +311,6 @@ These forms of Julia have another form in Giulia:
 | `show(io, format, value)`, `sprint(show, format, value)`, `repr(format, value)` | `show_in_format(io, format, value)` of the support files, which also has the methods that the program gives to such a `show`. Without an own method, `"text/plain"` gives the print of `show`. A list, a dictionary, a set, a function, a character, a task, a channel or a lock then throws, because Julia has another print of it for a person. |
 | `copy(table; copycols = true)`, a function of the language with a keyword | The same text, when the program has a method of the function. Giulia says whether a method has the keyword. Else the converter refuses the call. |
 | `` `git log $path "two words"` ``, a literal command | The same text in backticks, when the library of Giulia has the type `Cmd`. A word with a letter that has a meaning in a command stands as `$("two words")`. Else the converter refuses the command. |
-| `count(startswith("a"), texts)`, and the same for `endswith`, `contains` and `occursin` | `count((value) -> startswith(value, "a"), texts)` |
 | `fieldnames(Box)`, where `Box` has type parameters | `(:first, :second)`, the names of its fields. |
 | `only(typeof(kind).parameters)`, where `kind` is a `Val` | `get_value_of_val(kind)`, a support function. |
 | `Base.unwrap_unionall(type)` and `type isa DataType` | `type` and `is_no_union(type)`. In Giulia, a type without its braces is a `UnionAll`, and its fields and its name need no other form. |
@@ -1550,9 +1560,11 @@ make such a name. A definition that needs it would never count as one that can r
 cases.
 
 The part "The form of the source" counts the definitions that have the text of their source, and
-says what the others have in another form. A definition can have several of these forms. The
-column "Only this" counts the definitions that would have the text of their source without this
-one form.
+says what the others have in another form. The last column counts only the methods that a person
+wrote, so the methods that a macro makes do not hide the result. When Giulia refused a form, a
+second table lists its messages. The third table lists the other forms. A definition can have
+several of them. The column "Only this" counts the definitions that would have the text of their
+source without this one form.
 
 The part "The tests" is only in the report of a part. It counts the tests and their
 checks for each test function of Julia.

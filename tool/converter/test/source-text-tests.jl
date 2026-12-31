@@ -6,7 +6,7 @@
 
 using Test
 isdefined(@__MODULE__, :ConverterModule) || (include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl")); using .ConverterModule)
-using .ConverterModule: join_with_source, parse_source, get_parts, read_source_file, read_long_form, has_same_meaning, get_text, drop_brackets, add_comments
+using .ConverterModule: join_with_source, parse_source, get_parts, read_source_file, read_long_form, has_same_meaning, get_text, drop_brackets, add_comments, join_update
 
 "The converted text `written` with the form of `source`, which has one definition."
 function give_form(source::String, written::String)
@@ -111,7 +111,8 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
 
     @testset "the brackets that no reader needs" begin
         for (text, short) in ["if (a < b)\n    f((a + 1), (-1))\nend" => "if a < b\n    f(a + 1, -1)\nend", "x = ((a + b) * c)" => "x = (a + b) * c", "return ((a::Int), (b ? c : d))" => "return (a::Int, b ? c : d)",
-                "f(((x) -> (x + 1)), y; size = (a && b))" => "f((x) -> x + 1, y; size = a && b)", "a == (b && c)" => "a == (b && c)", "x = (a = 1;)" => "x = (a = 1;)", "f((a...), (b,))" => "f(a..., (b,))"]
+                "f(((x) -> (x + 1)), y; size = (a && b))" => "f((x) -> x + 1, y; size = a && b)", "a == (b && c)" => "a == (b && c)", "x = (a = 1;)" => "x = (a = 1;)", "f((a...), (b,))" => "f(a..., (b,))",
+                "f(([(a + 1) for a in b])..., (Int[1])...)" => "f([a + 1 for a in b]..., Int[1]...)", "([1, 2])[1]" => "([1, 2])[1]", "(a + b)..." => "(a + b)..."]
             @test drop_brackets(text) == short
         end
     end
@@ -120,6 +121,9 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
         @test give_form("add(box) = (box.count += 1; box)", "function add(box)\n    box.count = (box.count + 1)\n    return box\nend") == "add(box) = (box.count += 1; box)"
         @test give_form("split(pair) = (((a, b), c) = pair; a + c)", "function split(pair)\n    temporary_1, c = pair\n    a, b = temporary_1\n    return (a + c)\nend") ==
             "split(pair) = ((temporary_1, c) = pair; (a, b) = temporary_1; a + c)"
+        # The block gives the value of its last statement without a `return`.
+        @test give_form("set!(list, item) = (push!(list, item); show(list))", "function set!(list, item)\n    push!(list, item)\n    show(list)\n    return nothing\nend") ==
+            "set!(list, item) = (push!(list, item); show(list); nothing)"
         @test give_form("log(text) = (@info text; text)", "function log(text)\n    return text\nend") == "log(text) = (text)"
     end
 
@@ -130,6 +134,42 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
             "function check(count)\n    if !(count == 1)\n        stop()\n    end\n    return \"one\"\nend"
         @test give_form("grow(items::Vector{<:Any}) = first(push!(items, 1))", "function grow(items::Vector{<:Any})\n    push!(items, 1)\n    return first(items)\nend") ==
             "function grow(items::Vector{<:Any})\n    push!(items, 1)\n    return first(items)\nend"
+    end
+
+    @testset "the head of a struct and of a method gets no brackets" begin
+        @test give_form("struct Holder\n    value\nend", "struct Holder{T<:Real} <: Item\n    value::T\nend") == "struct Holder{T<:Real} <: Item\n    value::T\nend"
+        @test give_form("abstract type Item end", "abstract type Item <: Thing end") == "abstract type Item <: Thing end"
+        @test give_form("make(::Val{K}; options...) where {K} = error(\"no \$K\")", "function make(::Val{K}; options...)::Never where {K}\n    error(\"no \$K\")\nend") ==
+            "function make(::Val{K}; options...)::Never where {K}\n    error(\"no \$K\")\nend"
+        # The name of an option stands for `size = size` in a call of the head too.
+        @test isempty(list_changes("make(size; pen = make_pen(; size)) = pen", "function make(size; pen = make_pen(; size = size))\n    return pen\nend"))
+    end
+
+    @testset "the value of the last statement" begin
+        @test give_form("function choose(count)\n    check(count)\n    count > 1 ? \"many\" : \"one\"\nend", "function choose(count)\n    check(count)\n    return ((count > 1) ? \"many\" : \"one\")\nend") ==
+            "function choose(count)\n    check(count)\n    return count > 1 ? \"many\" : \"one\"\nend"
+        @test give_form("function choose(count)\n    # The count.\n    count > 1 ? \"many\" : \"one\"\nend", "function choose(count)\n    if count > 1\n        return \"many\"\n    else\n        return \"one\"\n    end\nend") ==
+            "function choose(count)\n    # The count.\n    if count > 1\n        return \"many\"\n    else\n        return \"one\"\n    end\nend"
+        # An `&&` in a `try` whose value nothing uses is an `if`.
+        source = "function visit(store)\n    try\n        store.wake()\n    catch failure\n        is_known(failure) || rethrow()\n    end\n    return nothing\nend"
+        @test give_form(source, "function visit(store)\n    try\n        store.wake()\n    catch failure\n        if !is_known(failure)\n            rethrow()\n        end\n    end\n    return nothing\nend") == source
+        # A last `if` with a `return` in each branch leaves the method, so a block in brackets has no place for it.
+        @test startswith(give_form("visit(x) = (log(x); if x; 1 else 2 end)", "function visit(x)\n    log(x)\n    if x\n        return 1\n    else\n        return 3\n    end\nend"), "function visit(x)\n")
+    end
+
+    @testset "a body without a statement" begin
+        written = "function visit(box)\n    return nothing\nend"
+        @test give_form("function visit(box) end", written) == "function visit(box) return nothing end"
+        @test give_form("function visit(box)\nend", written) == written
+        @test give_form("function visit(box)   # The base does nothing.\nend", written) == "function visit(box)   # The base does nothing.\n    return nothing\nend"
+    end
+
+    @testset "an update of a place with a call" begin
+        for (lines, operator, text) in [(["    temporary_1 = f()", "    box.items[temporary_1] = (box.items[temporary_1] + g())"], :+=, "box.items[f()] += g()"),
+                (["temporary_1 = find(x)", "temporary_1.count = (temporary_1.count * (a + b))"], :*=, "find(x).count *= (a + b)"), (["temporary_1 = (a = b;)", "x[temporary_1] = (x[temporary_1] - 1)"], :-=, "x[(a = b;)] -= 1"),
+                (["temporary_1 = f()", "x[temporary_1] = div(x[temporary_1], 2)"], :÷=, nothing), (["g()", "x[temporary_1] = (x[temporary_1] - 1)"], :-=, nothing)]
+            @test join_update(lines, operator) == text
+        end
     end
 
     @testset "two texts without a common shape" begin

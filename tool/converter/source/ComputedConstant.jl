@@ -78,12 +78,13 @@ is_constant_function(names::ProgramNames, thing::Thing) = thing in names.compute
 The lines of the constant whose value the function with the text `lines` computes. The value of a constant is one
 expression, so a computation with more than one line stands in a closure. `compute_value` gets the type of the value
 too: without it, Giulia needs the constant for the type of the closure, and the closure for the type of the constant.
+Without `needs_type`, a value of one expression says its type itself.
 """
-function make_constant_lines(lines::Vector{String})
+function make_constant_lines(lines::Vector{String}; needs_type::Bool = true)
     name, type = match(r"^function (.+)\(\)(.*)$", first(lines))
     body = lines[2:end-1]
     length(body) == 1 && startswith(only(body), "    return ") || return [string("const ", name, type, " = compute_value(", isempty(type) ? "Any" : chopprefix(type, "::"), ") do"); body; "end"]
-    return [string("const ", name, type, " = ", replace(chopprefix(only(body), "    return "), "\n    " => "\n"))]
+    return [string("const ", name, needs_type ? type : "", " = ", replace(chopprefix(only(body), "    return "), "\n    " => "\n"))]
 end
 
 "The code of the value in `const NAME = value`, or `nothing` for another form."

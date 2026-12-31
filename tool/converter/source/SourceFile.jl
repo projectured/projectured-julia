@@ -1,16 +1,19 @@
 # Reads the statements of a source file with their comments. The parser of Julia gives a tree with the place of each part of the text.
 
-get_parts(node::SyntaxNode) = something(JuliaSyntax.children(node), SyntaxNode[])
-is_leaf(node::SyntaxNode) = isempty(get_parts(node))
+"A part of a source text, with its parts."
+const SourceNode = JuliaSyntax.SyntaxNode
 
-parse_source(text::String) = JuliaSyntax.parseall(SyntaxNode, text; ignore_warnings = true)
+get_parts(node::SourceNode) = something(JuliaSyntax.children(node), SourceNode[])
+is_leaf(node::SourceNode) = isempty(get_parts(node))
+
+parse_source(text::String) = JuliaSyntax.parseall(SourceNode, text; ignore_warnings = true)
 
 """
 A statement of a source file outside of a function. `comment` has the comments before it, and `behind` the comment in the line of its
 end. A macro of the program can make many definitions of one statement. `carrier` is the one that gets the comments and the docstring.
 """
 mutable struct SourcePart
-    const node::SyntaxNode
+    const node::SourceNode
     const lines::UnitRange{Int}
     comment::String
     behind::String
@@ -23,11 +26,11 @@ struct SourceFile
     lost_count::Int
 end
 
-is_definition_node(node::SyntaxNode) = kind(node) in KSet"function struct const abstract primitive macrocall = global" ||
+is_definition_node(node::SourceNode) = kind(node) in KSet"function struct const abstract primitive macrocall = global" ||
     kind(node) == K"doc" && is_definition_node(last(get_parts(node)))
 
 "Whether `node` is an `@static if`. Its branches hold definitions."
-is_static_branch(node::SyntaxNode) = kind(node) == K"macrocall" && get_text(get_parts(node)[1]) == "@static" && kind(last(get_parts(node))) == K"if"
+is_static_branch(node::SourceNode) = kind(node) == K"macrocall" && get_text(get_parts(node)[1]) == "@static" && kind(last(get_parts(node))) == K"if"
 
 """
 Read the statements of the file `path` with their comments. A comment that stands directly above a definition belongs to it, and so
@@ -85,17 +88,17 @@ function read_source_file(path::String)
 end
 
 "The first byte of a node. The parser counts the space in front of some nodes to them. The comments at the start of a block belong to the block."
-function get_first(node::SyntaxNode)
+function get_first(node::SourceNode)
     place = first(byte_range(node))
     kind(node) == K"block" && return place
     text = codeunits(node.source.code)
     while place < get_last(node) && text[place] in b" \t\r\n"; place += 1; end
     return place
 end
-get_last(node::SyntaxNode) = last(byte_range(node))
+get_last(node::SourceNode) = last(byte_range(node))
 
 "The text of a node."
-get_text(node::SyntaxNode) = String(codeunits(node.source.code)[get_first(node):get_last(node)])
+get_text(node::SourceNode) = String(codeunits(node.source.code)[get_first(node):get_last(node)])
 
 """
 What the source gave for the text of a definition. `state` is one of these:

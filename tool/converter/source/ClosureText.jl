@@ -145,10 +145,10 @@ function write_closure!(c::Conversion, x::Expr)
     return write_closure_text(c, write_closure_parts!(c, signature, x.args[2])...)
 end
 
-"The text of a closure: `x -> value` for one `return`, and a `function` for more lines."
+"The text of a closure: `x -> value` for one `return`, and a `function` for more lines. Behind a `->`, a block of lines needs a `return` of its own."
 function write_closure_text(c::Conversion, arguments::String, lines::Vector{String})
     start = string("    "^(c.depth + 1), "return ")
-    length(lines) == 1 && startswith(lines[1], start) && return string("(", arguments, " -> ", chopprefix(lines[1], start), ")")
+    length(lines) == 1 && startswith(lines[1], start) && !occursin(r"^\(?(?:let|if|try|begin)\b", chopprefix(lines[1], start)) && return string("(", arguments, " -> ", chopprefix(lines[1], start), ")")
     return string("function ", arguments, "\n", join(lines, "\n"), "\n", "    "^c.depth, "end")
 end
 

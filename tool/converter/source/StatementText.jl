@@ -1,9 +1,8 @@
 # The lines of a statement.
 #
-# In Julia each statement has a value, and in Giulia an `if`, a `try` and a block have
-# none. So each statement gets a goal: `nothing` when nobody uses its value, `:return`
-# when the method gives it back, or the text of the place that gets it. The converter
-# moves the goal into the branches, which keeps the meaning.
+# In Julia each statement has a value. So each statement gets a goal: `nothing` when nobody uses its value, `:return` when the
+# method gives it back, `:value` when it is the last statement of a block that stands in the place of a value, or the text of the
+# place that gets it. The converter moves the goal into the branches, which keeps the meaning.
 
 const Goal = Union{Nothing, Symbol, String}
 
@@ -14,7 +13,7 @@ const COMPOUND_OPERATORS = Dict{Symbol, Symbol}(Symbol(operator, "=") => Symbol(
 function write_goal!(c::Conversion, text::String, goal::Goal)
     result = goal === :return ? findfirst(form -> occursin(RESULT_FORM, form), map(string, collect(c.forms))) : nothing
     result === nothing || (text = string("(", text, "::", match(RESULT_FORM, map(string, collect(c.forms))[result])[1], ")"))
-    goal === nothing || write_line!(c, goal === :return ? string("return ", text) : string(goal, " = ", goal in c.open_goals ? string("open_value(", text, ")") : text))
+    goal === nothing || write_line!(c, goal === :value ? text : goal === :return ? string("return ", text) : string(goal, " = ", goal in c.open_goals ? string("open_value(", text, ")") : text))
     return nothing
 end
 
@@ -78,7 +77,7 @@ function write_block!(c::Conversion, x, goal::Goal)
     return nothing
 end
 
-"Whether the converter writes `x` as lines, because it has no text as a value."
+"Whether `x` is a statement that has a value, such as an `if`, a block or an assignment. The function [`write_block_text!`](@ref) gives its text in the place of a value."
 needs_lines(x) = get_head(x) in (:if, :elseif, :let, :try, :for, :while, :return, :break, :continue, :local, :(=), :global) ||
     haskey(COMPOUND_OPERATORS, get_head(x)) ||
     get_head(x) in (:&&, :||) && needs_lines(x.args[2]) ||
@@ -104,6 +103,20 @@ function is_last_index_change(c::Conversion, x::Expr)
     return body === x
 end
 
+"Whether `x` is a `test ? a : b` of the source. An `if` has a block of lines for each branch."
+is_conditional(x) = get_head(x) === :if && length(x.args) == 3 && all(part -> !(get_head(part) in (:block, :elseif)) || !any(line -> line isa LineNumberNode, part.args), x.args[2:3])
+
+"The text of the conditional `x`, or `nothing` when a value of it needs lines of its own."
+function write_conditional!(c::Conversion, x::Expr)
+    OLDER_FORMS in c.forms && return nothing
+    reasons, count = copy(c.reasons), c.temporary_count
+    text, lines = capture_lines!(() -> write_value!(c, x), c)
+    isempty(lines) && !occursin('\n', text) && return text
+    merge!(empty!(c.reasons), reasons)
+    c.temporary_count = count
+    return nothing
+end
+
 function write_statement!(c::Conversion, x, goal::Goal)
     x isa LineNumberNode && return nothing
     x = choose_system_part(c, x)
@@ -123,9 +136,11 @@ function write_statement!(c::Conversion, x, goal::Goal)
     elseif head === :block
         write_items!(c, items, goal)
     elseif head === :if || head === :elseif
+        text = goal === :return && is_conditional(x) ? write_conditional!(c, x) : nothing
+        text === nothing || return write_line!(c, string("return ", text))
         write_branches!(c, x, goal, "if")
         write_line!(c, "end")
-    elseif (head === :&& || head === :||) && (goal === nothing || needs_lines(items[2]) || is_effect(c, items[2]) || :open_call in c.forms)
+    elseif (head === :&& || head === :||) && (goal === nothing || OLDER_FORMS in c.forms && needs_lines(items[2]) || goal !== :value && is_effect(c, items[2]) || :open_call in c.forms)
         condition = write_value!(c, items[1])
         write_line!(c, string("if ", head === :&& ? condition : string("!", condition)))
         write_block!(c, items[2], goal)
@@ -141,10 +156,20 @@ function write_statement!(c::Conversion, x, goal::Goal)
     elseif head === :(=)
         is_place(target) = !(target isa Symbol) && !is_signature(target)
         targets, value = split_chain(x)
-        length(targets) > 1 && any(is_place, targets) ? write_chain!(c, targets, value, goal) : write_assignment!(c, items[1], items[2], goal)
+        has_chain = length(targets) > 1 && any(is_place, targets) && (OLDER_FORMS in c.forms || goal isa String || goal === :return)
+        # As the last statement of a block, an assignment is the value.
+        goal === :value && !(items[1] isa Symbol && is_unused_name(items[1])) && (goal = nothing)
+        has_chain ? write_chain!(c, targets, value, goal) : write_assignment!(c, items[1], items[2], goal)
     elseif haskey(COMPOUND_OPERATORS, head)
+        goal === :value && (goal = nothing)
+        count, line_count = c.temporary_count, length(c.lines)
         place = make_simple_place!(c, items[1])
         write_assignment!(c, place, Expr(:call, COMPOUND_OPERATORS[head], place, items[2]), goal)
+        update = goal === nothing && place !== items[1] && !(OLDER_FORMS in c.forms) ? join_update(c.lines[line_count+1:end], head) : nothing
+        if update !== nothing
+            c.temporary_count = count
+            resize!(c.lines, line_count); write_line!(c, update)
+        end
     elseif head === :for
         write_loop!(c, items[1], items[2])
         write_goal!(c, "nothing", goal)
@@ -298,7 +323,7 @@ end
 function write_other_branches!(c::Conversion, x::Expr, goal::Goal, own_names::Dict{Symbol, Bool})
     write_branch!(c, x.args[2], goal, own_names)
     length(x.args) == 3 && get_head(x.args[3]) === :elseif && return write_branches!(c, x.args[3], goal, "elseif", own_names)
-    length(x.args) == 3 || goal !== nothing || return nothing
+    length(x.args) == 3 || !(goal in (nothing, :value)) || return nothing
     write_line!(c, "else")
     write_branch!(c, length(x.args) == 3 ? x.args[3] : nothing, goal, own_names)
     return nothing
@@ -376,7 +401,8 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         is_unused_name(target) && return write_statement!(c, value, goal)
         name = write_target_name!(c, target)
         value = make_whole_text(c, value, name)
-        if needs_lines(value) && !is_local_function(value)
+        needs_open_goal = OLDER_FORMS in c.forms || needs_open_type(c, name) || mixes_tuple_and_list(c, value) && has_support(c, "open_value")
+        if needs_open_goal && needs_lines(value) && !is_local_function(value)
             write_first_value!(c, value, name)
         else
             open_name!(c, name) && (value = Expr(:support, "open_value", value))
@@ -440,6 +466,24 @@ function make_simple_place!(c::Conversion, place)
         return name
     end
     return Expr(place.head, values..., place.args[parts+1:end]...)
+end
+
+"""
+The text `place += value` for the lines of an update whose place has a part that is no simple value. Giulia runs each part of the place one time, as
+Julia does. The result is `nothing` when a line has more than the value of a variable, or when Giulia writes and reads the place in two ways.
+"""
+function join_update(lines::Vector{String}, operator::Symbol)
+    any(line -> !occursin(" = ", line), lines) && return nothing
+    place, value = String.(split(strip(lines[end]), " = "; limit = 2))
+    start = string("(", place, " ", COMPOUND_OPERATORS[operator], " ")
+    startswith(value, start) || return nothing
+    for line in reverse(lines[1:end-1])
+        name, text = String.(split(strip(line), " = "; limit = 2))
+        parts = get_parts(parse_source(text))
+        occursin(r"^temporary_\d+$", name) && length(parts) == 1 || return nothing
+        place = replace(place, Regex(string("\\(", name, "\\)|\\b", name, "\\b")) => Returns(needs_brackets(parts[1]) ? string("(", text, ")") : text))
+    end
+    return occursin("temporary_", place) ? nothing : string(place, " ", operator, " ", chop(chopprefix(value, start)))
 end
 
 function write_global_target!(c::Conversion, target::Symbol)
@@ -595,28 +639,47 @@ function mark_jumps(x, is_loop::Bool = false)
     return x.head === :return ? Expr(:return, Expr(:support, JUMP_MARKS[:return], isempty(parts) ? nothing : only(parts))) : Expr(x.head, parts...)
 end
 
-"The variables of a `let` are new ones, and each value can read the variables before it."
+"""
+The variables of a `let` are new ones, and each value can read the variables before it. They hide each other variable with their name, as the arguments of
+a closure do. When a value needs a line of its own, the `let` goes away, and its variables have names that no other variable has.
+"""
 function write_let!(c::Conversion, items, goal::Goal)
-    before = c.locals
-    c.locals = copy(before)
-    for part in get_let_parts(items[1])
-        if part isa Symbol
-            add_variable!(c, part, :let)
-        elseif is_local_function(part)
-            add_variable!(c, get_signature_call(part.args[1]).args[1], :let)
-            write_local_function!(c, part)
-        else
-            target, value = part.args
-            # The value can be a block with variables of its own.
-            add_scope_variables!(c, value, :let)
-            text = write_value!(c, value)
-            foreach(name -> add_variable!(c, name, :let), find_target_names(target))
-            get_head(target) === :(::) && (add_reason!(c, :type_assertion); target = target.args[1])
-            target isa Symbol ? write_line!(c, string(c.locals[target], " = ", text)) : write_parts!(c, target, text)
-        end
+    before, count = c.locals, c.temporary_count
+    function write_heads!(kind)
+        c.locals, c.temporary_count = copy(before), count
+        return [last(capture_lines!(() -> write_let_part!(c, part, kind), c)) for part in get_let_parts(items[1])]
     end
-    write_in_scope!(() -> write_statement!(c, items[2], goal), c, :let, items[2])
+    heads = OLDER_FORMS in c.forms ? Vector{String}[] : write_heads!(:argument)
+    is_kept = !(OLDER_FORMS in c.forms) && all(lines -> length(lines) == 1, heads)
+    is_kept || (heads = write_heads!(:let))
+    if is_kept
+        write_line!(c, strip(string("let ", join((chopprefix(only(lines), "    "^c.depth) for lines in heads), ", "))))
+        c.depth += 1
+    else
+        foreach(lines -> append!(c.lines, lines), heads)
+    end
+    write_in_scope!(() -> write_statement!(c, items[2], goal), c, is_kept ? :block : :let, items[2])
+    is_kept && (c.depth -= 1; write_line!(c, "end"))
     c.locals = before
+    return nothing
+end
+
+"Write the lines of one variable of a `let`, with the kind of [`add_variable!`](@ref)."
+function write_let_part!(c::Conversion, part, kind::Symbol)
+    if part isa Symbol
+        add_variable!(c, part, kind)
+        return nothing
+    elseif is_local_function(part)
+        add_variable!(c, get_signature_call(part.args[1]).args[1], kind)
+        return write_local_function!(c, part)
+    end
+    target, value = part.args
+    # The value can be a block with variables of its own.
+    add_scope_variables!(c, value, kind === :let ? :let : :block)
+    text = write_value!(c, value)
+    foreach(name -> add_variable!(c, name, kind), find_target_names(target))
+    get_head(target) === :(::) && (add_reason!(c, :type_assertion); target = target.args[1])
+    target isa Symbol ? write_line!(c, string(c.locals[target], " = ", text)) : write_parts!(c, target, text)
     return nothing
 end
 

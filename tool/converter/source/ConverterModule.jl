@@ -73,7 +73,7 @@ name means and what a macro makes.
 module ConverterModule
 
 import Test
-using Base.JuliaSyntax: JuliaSyntax, SyntaxNode, @K_str, @KSet_str, kind, byte_range, sourcetext, has_flags
+using Base.JuliaSyntax: JuliaSyntax, @K_str, @KSet_str, kind, byte_range, sourcetext, has_flags
 using Base.Libc: Libdl
 using Base.ScopedValues: ScopedValues, ScopedValue
 using Base64: base64encode

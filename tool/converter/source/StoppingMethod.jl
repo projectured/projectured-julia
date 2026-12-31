@@ -136,7 +136,7 @@ function restore_accepted_method!(answer::GiuliaAnswer, program::ConvertedProgra
         end
         messages = [entry["message"] for entry in entries if normalize_slot(get(entry, "slot", slot)) == slot]
         has_other_form = count(message -> write_other_form!(program, index, message), messages) > 0 && is_accepted(program.definitions[index])
-        has_other_form || leave_source_form!(program, index, first(entries)["message"]) || break
+        has_other_form || leave_new_form!(program, index, first(entries)["message"]) || break
     end
     program.definitions[index] = stopping
     return false

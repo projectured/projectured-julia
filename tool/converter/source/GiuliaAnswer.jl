@@ -307,13 +307,30 @@ function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refuse
         thing = definitions[index].thing
         haskey(circles, thing) && calls_own_function(definitions[index]) && write_other_form!(program, index, circles[thing]) && push!(changed, index)
     end
-    foreach(index -> index in changed || !leave_source_form!(program, index, first(messages[index])) || push!(changed, index), refused)
+    foreach(index -> index in changed || !leave_new_form!(program, index, first(messages[index])) || push!(changed, index), refused)
     return changed
 end
 
 """
+Give a refused definition an older form: an `if`, a block and an assignment as lines in front of the statement with their value, or the text without the form of its
+source. The result is `false` when the definition has the oldest form already.
+"""
+function leave_new_form!(program::ConvertedProgram, index::Int, message::String)
+    old = program.definitions[index]
+    if !any(in(old.forms), (OLDER_FORMS, :replacement, STOPPING_BODY)) && old.definition.kind in (:method, :struct, :constant)
+        new = convert_definition(program.names, old.definition, union(old.forms, [OLDER_FORMS]))
+        new !== nothing && is_accepted(new) && new.text != old.text && (program.definitions[index] = new; keep_refusal!(program, old, message); return true)
+    end
+    return leave_source_form!(program, index, message)
+end
+
+"Keep the first message about a form that the definition left, for the report."
+keep_refusal!(program::ConvertedProgram, old::ConvertedDefinition, message::String) =
+    get!(program.names.refused_forms, (old.definition.file, old.definition.line, get_label(something(old.thing, (Main, :unknown)))), message)
+
+"""
 Give a refused definition the text of the converter with the comments of the source, and when Giulia refuses this too, without them. The result is `false`
-when it has this text already. The first message says why, for the count in the report.
+when it has this text already.
 """
 function leave_source_form!(program::ConvertedProgram, index::Int, message::String)
     old = program.definitions[index]
@@ -324,7 +341,7 @@ function leave_source_form!(program::ConvertedProgram, index::Int, message::Stri
         converted = ConvertedDefinition(old.definition, old.thing, old.counts, old.text, old.reasons, old.needs, union(old.forms, [form]))
         write_source_form(program.names, converted).text == refused_text && continue
         program.definitions[index] = converted
-        get!(program.names.refused_sources, (old.definition.file, old.definition.line, get_label(something(old.thing, (Main, :unknown)))), message)
+        keep_refusal!(program, old, message)
         return true
     end
     return false

@@ -1,9 +1,15 @@
 # The text of a value. A form that Giulia does not have adds its reason, and its text is
 # then a short example of the form, so that Giulia refuses it for the same cause.
 #
-# In Julia, an `if`, a block and an assignment have a value, and in Giulia they are only
-# statements. So a value can need lines of its own. They stand in front of the statement with
-# the value, and a variable takes the value there.
+# An `if`, a block and an assignment can stand in the place of a value. Some values need lines of their own, such as a list from
+# a rule. These lines stand in front of the statement with the value, and a variable takes the value there.
+
+"""
+The form of a definition for which Giulia refuses a form of Julia that it takes in another definition. In this form, an `if`, a block and an assignment are lines in
+front of the statement with their value, `sum(items; init = 0)` is a loop, `==(value)` is a closure, `[first, last]` is a call of a support function, and
+`"a" * name` is a call of `string`.
+"""
+const OLDER_FORMS = :older_forms
 
 "Call `write`, and give its result and the lines that it wrote."
 function capture_lines!(write, c::Conversion)
@@ -360,6 +366,8 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :whole_text && return write_value!(c, make_whole_text(c, items[1], "this array"))
     head === :written_pair && return string("(", join(write_values!(c, items), " => "), ")")
     head === :hidden_list && return write_comprehension!(c, items[1]; is_hidden = true)
+    head === :block && !needs_lines(x) && return write_block_value!(c, items)
+    !(OLDER_FORMS in c.forms) && needs_lines(x) && return write_block_text!(c, x)
     head === :block && return write_block_value!(c, items)
     if head in (:if, :elseif, :let, :try)
         temporary = make_temporary!(c)
@@ -451,11 +459,35 @@ function write_block_value!(c::Conversion, items)
 end
 
 """
+The text of an `if`, a block, a `try`, a `let` or an assignment in the place of a value. The last statement of each path gives the value. The text is
+`(test ? a : b)`, `(a; b)` or a text of more lines, as the length and the code say.
+"""
+function write_block_text!(c::Conversion, x::Expr)
+    is_choice = x.head === :if && length(x.args) == 3 && !any(part -> get_head(part) === :block || is_jump(part), x.args[2:3])
+    _, lines = capture_lines!(() -> x.head === :if ? (write_branches!(c, x, :value, "if"); write_line!(c, "end")) : write_statement!(c, x, :value), c)
+    start = "    "^c.depth
+    texts = [chopprefix(line, start) for line in lines]
+    is_part(text) = startswith(text, " ") || occursin(r"^(?:else|elseif|catch|finally|end)\b", text)
+    if count(!is_part, texts) == 1 && length(texts) > 1
+        is_short = is_choice && length(texts) == 5 && texts[3] == "else"
+        return is_short ? string("(", chopprefix(texts[1], "if "), " ? ", lstrip(texts[2]), " : ", lstrip(texts[4]), ")") : string("(", join([texts[1]; lines[2:end]], "\n"), ")")
+    elseif length(texts) == 1
+        is_assignment = x.head === :(=) || haskey(COMPOUND_OPERATORS, x.head)
+        return is_assignment ? string("(", texts[1], ";)") : is_jump(x) ? string("(", texts[1], ")") : texts[1]
+    end
+    is_flat = !any(is_part, texts) && !any(contains('\n'), texts) && sum(length, texts) < 100
+    return is_flat ? string("(", join(texts, "; "), ")") : string("begin\n", join(indent_lines(lines), "\n"), "\n", start, "end")
+end
+
+is_jump(x) = get_head(x) in (:return, :break, :continue)
+
+"""
 `a && b` and `a || b` as a value. When `b` needs lines, they stand in an `if`, because they
 must not run without `a`. The variable of the `if` gets an open type when `b` gives no `Bool` and Giulia asks for it.
 """
 function write_junction!(c::Conversion, x::Expr)
     left = write_value!(c, x.args[1])
+    !(OLDER_FORMS in c.forms) && needs_lines(x.args[2]) && return string("(", left, " ", x.head, " ", write_value!(c, x.args[2]), ")")
     count = c.temporary_count
     temporary = make_temporary!(c)
     is_open = needs_open_type(c, temporary)
@@ -629,12 +661,12 @@ function write_list!(c::Conversion, items)
     key = find_function_pair_key(c, items)
     type = key !== nothing ? Pair{key, Function} : something(find_literal_type(c, items), find_function_row_type(c, items), Some(nothing))
     type === nothing || return string(write_type_value!(c, type), "[", join(write_elements!(c, items), ", "), "]")
-    has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
+    has_older_form = OLDER_FORMS in c.forms
+    has_older_form && has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
     has_variables = all(item -> item isa Symbol && haskey(c.locals, item), items)
     is_open = (:open_list in c.forms && has_variables || :mixed_list in c.forms && has_mixed_items(items)) && has_support(c, "make_value_list")
-    # Giulia has no list of values with different types that only the run knows, and it says so only in the run.
-    !is_open && (has_variables || can_mix_types(c, items)) && length(items) in 2:4 && has_support(c, "list_values") && return write_value!(c, Expr(:support, "list_values", items...))
-    !is_open && length(items) > 4 && can_mix_types(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
+    has_older_form && !is_open && (has_variables || can_mix_types(c, items)) && length(items) in 2:4 && has_support(c, "list_values") && return write_value!(c, Expr(:support, "list_values", items...))
+    has_older_form && !is_open && length(items) > 4 && can_mix_types(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
     return string(is_open ? "make_value_list(Any[" : "[", join(write_elements!(c, items), ", "), is_open ? "])" : "]")
 end
 
@@ -808,7 +840,7 @@ function write_joined_list!(c::Conversion, type, parts)
 end
 
 """
-A list from a rule: a loop that fills a list. The code can give the type of its values, and else
+A list from a rule, whose older form is a loop that fills a list. The code can give the type of its values, and else
 the inference of Julia knows it. When this type has values of many types, the list gets the type
 of the values that it has, as in Julia. With `is_hidden`, only a function that goes through the
 values sees the list, so its own type has no effect.
@@ -1692,7 +1724,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     value === something && has_splat && has_support(c, "find_present") && return write_value!(c, Expr(:support, "find_present", Expr(:ref, :Any, arguments...)))
     value === map && !has_splat && length(arguments) == 2 && takes_named_tuple(c, arguments[2]) && has_support(c, "change_parts") &&
         return write_value!(c, Expr(:support, "change_parts", arguments...))
-    fold = haskey(FOLD_FUNCTIONS, value) ? find_fold(c, value, arguments) : nothing
+    fold = OLDER_FORMS in c.forms && haskey(FOLD_FUNCTIONS, value) ? find_fold(c, value, arguments) : nothing
     fold === nothing || return write_value!(c, fold)
     list_call = write_list_call!(c, value, arguments)
     list_call === nothing || return list_call
@@ -1799,7 +1831,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value === rethrow && length(arguments) == 1 && !has_splat
         # `rethrow` of Giulia takes no value. The new exception only lacks the stack trace of the caught one.
         return write_value!(c, Expr(:call, GlobalRef(Core, :throw), arguments...))
-    elseif value === (*) && length(arguments) >= 2 && any(argument -> gives_text(c, argument), arguments)
+    elseif OLDER_FORMS in c.forms && value === (*) && length(arguments) >= 2 && any(argument -> gives_text(c, argument), arguments)
         return string("string(", write_arguments!(c, arguments), ")")
     elseif has_splat && Base.isoperator(thing[2])
         # An operator that does not stand between two values needs parentheses.
@@ -1843,7 +1875,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         # Giulia has no random number of a type, such as `rand(UInt32)`.
         value === rand && !isempty(arguments) && is_type_name(c, arguments[1]) && add_reason!(c, :library_function, "rand of a type")
         value === repr || !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || has_own_method(c.names, value, (Vararg{Any},)) || add_reason!(c, :library_function, string(thing[2], " with keywords"))
-        Base.isoperator(thing[2]) && length(arguments) == 2 && !has_splat && return string("(", join(write_values!(c, arguments), string(" ", thing[2], " ")), ")")
+        Base.isoperator(thing[2]) && length(arguments) == 2 && !has_splat && return string("(", join((Base.isoperator(text) ? "($text)" : text for text in write_values!(c, arguments)), string(" ", thing[2], " ")), ")")
         return string(get(GIULIA_FUNCTIONS, value, thing[2]), "(", write_arguments!(c, arguments), ")")
     end
     is_known = is_library_function(c.names, meaning)

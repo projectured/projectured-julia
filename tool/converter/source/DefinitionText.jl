@@ -227,8 +227,18 @@ function change_method_forms(names::ProgramNames, definition::Definition)
     return replace_jumps(names, definition.owner, convert_typed_variables(names, change_local_signatures(names, form)))
 end
 
-"Convert a definition. `forms` has the forms that an answer of Giulia asks for, such as `:by_index`."
+"""
+Convert a definition. `forms` has the forms that an answer of Giulia asks for, such as `:by_index`. When only the older forms give a text without a reason,
+because the library of Giulia lacks a function such as `foldl`, the definition gets them.
+"""
 function convert_definition(names::ProgramNames, definition::Definition, forms = Set{Symbol}())
+    converted = write_definition(names, definition, forms)
+    (is_accepted(converted) || OLDER_FORMS in forms || !(definition.kind in (:method, :constant))) && return converted
+    older = write_definition(names, definition, union(forms, [OLDER_FORMS]))
+    return is_accepted(older) ? older : converted
+end
+
+function write_definition(names::ProgramNames, definition::Definition, forms)
     form = definition.kind === :method ? change_method_forms(names, definition) : definition.form
     c = Conversion(names, definition.owner, forms; code = form)
     thing = find_defined_thing(names, definition)
@@ -868,7 +878,7 @@ function write_constant!(c::Conversion, form::Expr, thing)
         form = Expr(:function, can_name_types(c.names, Tuple{type}) ? Expr(:(::), call, type) : call, value)
         is_constant_function(c.names, thing) && return write_method!(c, form, thing)
         _, lines = capture_lines!(() -> write_method!(c, form, thing), c)
-        append!(c.lines, make_constant_lines(lines))
+        append!(c.lines, make_constant_lines(lines; needs_type = !names_type_of_constant(c, value, type)))
     elseif thing !== nothing && find_meaning(c.names, thing...).value isa ScopedValue
         write_scoped_value!(c, find_meaning(c.names, thing...).value, get_name(c.names, thing))
     elseif thing !== nothing && is_changing_constant(c.names, thing)
@@ -888,6 +898,13 @@ function write_constant!(c::Conversion, form::Expr, thing)
         write_line!(c, string("const ", thing === nothing ? "UNKNOWN" : get_name(c.names, thing), " = ", is_plain_constant(value) ? "0 + 1" : text))
     end
     return nothing
+end
+
+"Whether the code `value` of a constant with the type `type` is a call of this type, so that a reader and Giulia know the type of the constant without its name."
+function names_type_of_constant(c::Conversion, value, type::Type)
+    OLDER_FORMS in c.forms && return false
+    called = get_head(value) === :call ? find_global(c, value.args[1]) : nothing
+    return called !== nothing && called.value === type && isconcretetype(type)
 end
 
 "Whether `value` is a tuple with plain values, with symbols, and with other such tuples. Nothing can change it."
