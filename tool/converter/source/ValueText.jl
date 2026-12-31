@@ -549,13 +549,14 @@ end
 
 """
 The code for `T.name.module` and `T.name.name`, or `nothing` for other code. Only a type has the first one in a program whose structs have no field `module`.
-A struct can have a field `name` whose value has a name too, so the run decides for the second one.
+A struct can have a field `name` whose value has a name too, so the run decides for the second one. `Base.typename(T).name` is the same name.
 """
 function make_type_name_part(c::Conversion, x, part)
-    get_head(x) === :. && length(x.args) == 2 && x.args[2] == QuoteNode(:name) || return nothing
-    part == QuoteNode(:module) && !is_field_name(c.names, :module) && return Expr(:call, GlobalRef(Base, :parentmodule), x.args[1])
+    type = find_typename_argument(c, x)
+    type === nothing && return nothing
+    part == QuoteNode(:module) && !is_field_name(c.names, :module) && return Expr(:call, GlobalRef(Base, :parentmodule), type)
     part == QuoteNode(:name) && has_support(c, "get_inner_name") || return nothing
-    name = Expr(:support, "get_inner_name", x.args[1])
+    name = Expr(:support, "get_inner_name", type)
     return has_longer_types(c.names) ? Expr(:call, GlobalRef(OpenTypeModule, JULIA_NAME), name) : name
 end
 

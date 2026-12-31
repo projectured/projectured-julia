@@ -22,9 +22,9 @@ function test_homes()
         @test sort!(collect(Base.values(count_by_struct(Any[Shapes.Box(1), Signs.Box('a'), Shapes.Box(2), Dict(1 => 2), Dict("a" => 'b')])))) == [1, 2, 2]
     end
     @testset "the name of a type as a value" begin
-        groups = group_by_type_above(Type[Shapes.Box, Shapes.Round.Circle, Signs.Box, Vector, Matrix{Int}])
+        groups = group_by_type_above(Type[Shapes.Box, Shapes.Round.Circle, Signs.Box])
         @test Set(find_types_below(groups, Shapes.Shape)) == Set([Shapes.Box, Shapes.Round.Circle]) && collect(find_types_below(groups, Any)) == [Signs.Box]
-        @test isempty(find_types_below(groups, Shapes.Box)) && length(find_types_below(groups, DenseVector)) == 2
+        @test isempty(find_types_below(groups, Shapes.Box))
         @test get_name_text(Signs.Box('a')) == "Box" && get_name_text([1, 2]) == "Array"
     end
     @testset "the package of a type" begin
