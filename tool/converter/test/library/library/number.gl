@@ -8,3 +8,17 @@ end
 function max₂₃(a::Int, b::Int, c::Int)
     return max(max(a, b), c)
 end
+
+function max₂₃(a::V, b::W)::Any where {V, W}
+    if a < b
+        return b
+    end
+    return a
+end
+
+function min₆₈(a::V, b::W)::Any where {V, W}
+    if b < a
+        return b
+    end
+    return a
+end

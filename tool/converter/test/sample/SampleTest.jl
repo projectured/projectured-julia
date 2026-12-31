@@ -1033,6 +1033,36 @@ function test_forms()
         @test SampleProgram.print_for_person("tea") == "\"tea\"" && SampleProgram.print_for_person((1, :two)) == "(1, :two)"
         @test SampleProgram.list_endings() == [".html", ".txt"]
     end
+    @testset "calls that need another form" begin
+        @test SampleProgram.add_each(1) == 1 && SampleProgram.add_each(1, 2, 3) == 6
+        @test SampleProgram.join_each() == "row: " && SampleProgram.join_each("a", "b") == "row: ab"
+        @test SampleProgram.write_with_hint("tea") == "tea"
+        write_with_options(io, value) = print(io, value, " ", get(io, :limit, false), " ", get(io, :compact, false), " ", get(io, :color, false))
+        @test SampleProgram.print_for_small_place(write_with_options, "tea") == "tea true true false"
+        @test SampleProgram.apply_held(Ref{Any}(abs), -3) == 3 && SampleProgram.take_held_value(Ref{Any}("tea")) == "tea"
+        @test SampleProgram.open_tin("tea") == 1
+        @test_throws ArgumentError SampleProgram.open_tin("cup")
+        @test_throws ErrorException SampleProgram.open_tin("sand")
+    end
+    @testset "a list type with a name" begin
+        places = [1, 2]
+        @test isempty(SampleProgram.make_no_places()) && SampleProgram.count_new_places(3) == 3
+        @test SampleProgram.copy_places(places) == [1, 2] && SampleProgram.copy_places(places) !== places
+    end
+    @testset "copies, common values and the better method" begin
+        boxes = [SampleProgram.Box(1), SampleProgram.Box(2)]
+        copied = deepcopy(boxes)
+        @test copied == boxes && copied !== boxes
+        counter = SampleProgram.Counter(1, [3, 4])
+        other = deepcopy(counter)
+        push!(other.items, 5)
+        @test counter.items == [3, 4] && other.items == [3, 4, 5]
+        @test intersect((:open, :close), (:close, :value)) == [:close] && intersect([1, 2, 3], (3, 1)) == [1, 3]
+        first_box::Any = boxes[1]; last_box::Any = boxes[2]
+        @test SampleProgram.choose_box(first_box, last_box) == "two" && SampleProgram.choose_box(first_box) == "many"
+        @test SampleProgram.get_facet(first_box, Val(:kind)) == "a box and a shape"
+        @test supertype(UnionAll) !== UnionAll && supertype(supertype(UnionAll)) === Any
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end

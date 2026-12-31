@@ -3421,9 +3421,10 @@ The first platform count and the first count of the formats showed these causes.
 - [x] A method that gives a type or another value has the result type `Any`, such as `build_cell_struct_field_type`. 1 set of the kernel waits for this.
 - [x] The replacement of `get_stored_value` makes the new list and the new tuple with names, so it does the same as Julia. 1 set of the kernel waits for this.
 - [ ] Tables of names for `ToolModule` in the rules of the kernel tests (4 sets) and for `TaskModule` in those of the platform tests (1 set). Only the tests use them, and they do not land.
-- [ ] The watched folders: when the branch `watched-folders` of Giulia is on `main`, the start of the converted editor is `with(LOG_PLACE => make_log_place(), WATCH_PLACE => make_watch_place()) do … end`.
+- [x] The watched folders: when the branch `watched-folders` of Giulia is on `main`, the start of the converted editor is `with(LOG_PLACE => make_log_place(), WATCH_PLACE => make_watch_place()) do … end`.
   Then all monitors of the program share one open file of `inotify`. The library has `FolderMonitor`, `wait`, `take!`, `isopen`, `close` and `FileEvent` then, with the names of Julia. Until then, the line has only
   the place of the log. The user approved this work on 2026-12-29 at 12:37, and the land in Giulia has its own question.
+  The branch `converter-next-giulia` has the converter part: each test and each start that can make a `FolderMonitor` gets the place, and no other one (see "The next fixed commit of Giulia, after 687ad5962").
 
 **The first counts were too low because of a script.** My script for the rounds gave no refused method another form after round 45, so each such method then only stopped. The limit is 150
 now. The first count of the platform, 1,325 of 1,485, has 63 sets that stopped at two such methods.
@@ -3513,7 +3514,7 @@ does not count for ProjecturEd in Giulia** ("I agree with option A"). These are 
 
 - A set enters this list only after somebody read its text, and a new set needs a word of the user. A set that is only difficult stays in the goal.
 - The count shows these sets in a row of their own, and not as passed.
-- The names are in the file `UncountedTestSets.jl`. It goes to the rules of the tests, which are not on `main` yet.
+- The names are in the file `UncountedTestSets.jl`, beside the rules of the tests. The branch `converter-test-count` adds it.
 - The user still decides about 56 other sets: 35 about the memory of Julia and 21 about the list of the methods of a function.
 - The last row has two words of the user. On 2026-12-30 at 9:36, "F: yes to all" took out the sets that only check a refusal. The question named 9 sets, but only 2 of them have no other check. At 10:39, "Agreed, way A"
   took out 3 more, and decided about the 11 sets that have such a check beside others: they count with their other checks. The branch `converter-macro-refusals` does this.
@@ -3801,16 +3802,154 @@ It starts from `converter-read-only-lists`. The user approved it on 2026-12-30 a
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as
 Julia without it.
 
+The branch `converter-next-giulia` moved the fixed commit to 41a3651f1. That commit has `choose-by-tuple-parts` and `ten-repairs`, and the repair of fault 345. The group `converter-raise-repairs` moves it
+on to f12d580f8 of the Giulia branch `joined-language-2`. That one also has `language-repairs` with the repairs of the faults 405, 416 and 417, and its library counts the places of a text. These parts of the
+converter changed for both moves:
+
+- The library counts the processors with `count_processors`, and it has the package `FileWatching`. So the support function for the count goes, and the monitor of a folder is the one of the library.
+- The checks that need a function that Giulia lacks name another one, because the library has `mapfoldl` and `get_family` now.
+- `parse_type` takes `Symbol("if")` for a name that is a word of the language.
+- The library has `intersect` for lists, tuples and sets. A call with a list fitted this method and the one of the converter, and the test `test_forms_names` stopped. The converter keeps only the
+  method for other values, such as a text or a rule.
+- A search over all support functions found no other pair of methods of this kind.
+- The library has general folds now: `all`, `any`, `count`, `sum`, `minimum` and `maximum` take each value that a loop takes. Its `count(test, items)` also took the calls `count('a', text)` and
+  `count("an", text)`, where the first value is a pattern and no test. So a method of the library with a slot for each value no longer replaces a support method that names a type there.
+- 16 support methods went away, because the general methods of the library do the same: `max` and `min` with an `Int32`, `join` for symbols, numbers and tuples, `foreach` for a tuple and for a set,
+  and the folds over the values of a dictionary. The small libraries of the tests have these general methods too, so the same samples are accepted.
+- Seven programs of `sample/MissingMethods.gl` give the result of Julia in this Giulia: the copies of own structs with `deepcopy`, the common values of two tuples and of a list and a tuple, a method
+  with a fixed count of arguments beside one with a list of them, a selected call with `Val{:kind}`, and the type above the type of a type. The sample has them now. Three programs stay in the file.
+- The complete run of the converter tests with 41a3651f1 found only two old expectations: the count of the checks of the samples (663, all equal), and these seven programs.
+
 These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
 
 - [ ] The default constructor beside `Group(parts...)` goes (fault 297). It is in `DefinitionText.jl`.
 - [ ] The type of an empty dictionary or set in a constructor goes, `name_empty_values` in `TupleText.jl` (fault 298).
 - [ ] `deepcopy`, `atexit`, `invoke` with a `Val` type, `supertype` without parameters, and a method with `items...` beside one with two arguments need no list of stops (branch `six-gaps`).
-- [ ] The start of the converted editor has `WATCH_PLACE => make_watch_place()` beside the place of the log, and the replacements for the watched folders go.
+- [x] The start of the converted editor has `WATCH_PLACE => make_watch_place()` beside the place of the log, and the replacements for the watched folders go. The user agreed to this start value on
+  2026-12-30 at 12:46. The converter writes it for each test and each start that can make a `FolderMonitor`. A test of the sample counts the open files of `inotify` in both languages: a second monitor adds none.
+  `_start_folder_watch!`, `close_file_change_store!` and `_stop_unused_folder_watch!` have the text of the editor now. All 29 sets
+  `test_file_change_store_…` pass in Giulia 1ac92d995, the head of its branch `language-repairs` on 2026-12-30, with the limit of 40 s for a test that the other counts have. One set waits 1.0 s, so it
+  runs out of time with the usual limit of 1 s.
+- [x] The library of Giulia counts the places of a character and of a text in a text (`count(pattern, text)`), so the two support methods for it go. With them, a call with two texts fits two methods
+  and Giulia refuses it. All 90 sets of the part "forms" pass in both languages with Giulia 1ac92d995, 679 checks.
+- [x] The slot of a method has one name for each abstract array type. Julia writes `AbstractArray{<:Any,2}` and Giulia writes `AbstractMatrix` for one type. The converter computed the first name and
+  read the second one in a message of Giulia. So the message about the constructor `CellTable(items::AbstractMatrix)` went to the struct `CellTable`, and the struct left the program. Now
+  `simplify_type` in `SlotName.jl` gives both names one form, as Julia prints them. Only the constructor stops, because Giulia has no matrix. Four slots of such heads are equal to those of
+  Giulia 41a3651f1. The complete Julia tests pass with it: 5,205 checks, 3 with a marker, and 78 checks for the calls of C.
+- [x] The table of a module accepts a name for a union, such as `const _ResearchProjection = Union{…}` in the research package. A union has no module, so the search for its docstring stopped the
+  conversion of the tests of the formats. The search now asks `has_home`, the question that `is_at_home` asked already.
 - [ ] Julia code with more than one statement, with comments and with docstrings goes through `parse_written_code`.
 - [ ] `2x`, a short definition, a chain of comparisons and a symbol with other characters stay as they are in Julia.
+
+- [ ] A method that the converter can not write stops with `stop_at_missing_form(text)` and not with `error(text)`. This change is a commit of its own directly after the move of the fixed commit. The set
+  `test_reference_rules_the_object_is_closed` then ends, because it passes now for a wrong reason: its code expects an error.
 
 These gaps close with `wrong-answers`:
 
 - [ ] The pair of a name and a closure keeps its text without `Pair{String,Function}` (fault 299). It is in `ValueText.jl`.
 - [ ] `narrow_list` goes where a loop only fills a list.
+
+### The branch `converter-called-forms`
+
+The converted packages for tables showed small forms that Giulia refuses. "Giulia converter" ran a sample of each one with f51725dbb. This branch starts at `converter-next-giulia` and
+lands after the move of the fixed commit. Each form has a sample in the part "forms".
+The complete Julia tests of the converter pass on top of the raise to 41a3651f1: 5,201 checks, 3 with a marker, and 78 checks for the calls of C. All 90 sets of the part "forms" pass in both
+languages with Giulia 41a3651f1. The branch also holds `converter-variable-types`, and both land together with the raise.
+
+- [x] The call of an operator with a list of values, `*(first, list...)`, has the operator in parentheses. Giulia refuses this call too when only the run knows the count of the list. So the answer
+  gives `+` and `*` a loop that starts with `first`. A program with a method of its own for more than two values keeps the call. A method of `*` with one argument stays a gap of Giulia.
+- [x] `IOBuffer(; sizehint = n)` is `IOBuffer()`, when `n` has no effect.
+- [x] `sprint(write_value, value; context = (pair, pair))` gives an `IOContext` with both pairs. The sample reads the two keys with a function of its own: `:compact` changes nothing in the print of
+  Giulia, as its documentation says, so `print(io, 1 / 3)` writes all digits there and six in Julia.
+- [x] `(value,) = place` of a `Ref` is `value = place[]`. The message of Giulia about a tuple, a pair or an array names the variable and the `Ref`. The converter had an old text of this message, so the
+  form for the parts by their index did not work either.
+- [x] A constant that names a list type makes the same lists as the type in braces.
+- [x] `rethrow(exception)` of the caught exception is `rethrow()`, and `rethrow(other)` is `throw(other)`.
+- [x] The converter no longer works around three faults that f51725dbb repairs: 297 (a default constructor beside `Group(parts...)`), 298 (an empty dictionary in a constructor) and 299 (a pair with a
+  closure). A small program for each one passes in Giulia. A list of pairs with closures still names its type `Pair{String,Function}`, because each closure has a type of its own.
+- `rule, target = choice`, where only a limit such as `<:Pair{<:Function,Symbol}` gives the type of `choice`, gets no form. f51725dbb refuses it or stops its server (fault 345 of Giulia). A build with
+  the branch `ten-repairs` accepts it as it is.
+- `fieldtype(types, i)` with a number is a gap of Giulia: `fieldtype` takes only a name, and `fieldtypes` does not exist.
+- [x] An argument `(_, place)::Tuple{Nothing, Any}` in the head of a method. Giulia 41a3651f1 selects the method by the parts of the tuple, also when only the run knows them. The set for it is in
+  `LayoutTest.jl`.
+
+### The branch `converter-variable-types`
+
+"Giulia projectured" wrote four texts by hand for the program with all packages. The branch starts at `whole-executable`, because the rule for the type that a function gives is only there.
+Both samples pass in Julia and in Giulia 41a3651f1. The sample `LayoutProgram.jl` has a test in both languages now, `LayoutTest.jl`, with one set for each form.
+
+- [x] A variable holds the type that a function gives: `type = find_type(layout, Memo); type(text)`, also with an `if`.
+- [x] A call of such a type with names: `find_type(layout, Memo)(; text = value, size = 3)`.
+- [x] `nameof(type)` gives the name that Julia has, also when the type has a longer name in Giulia. `string(type)` and the text of a value without a `show` of its own keep the longer name.
+- [x] A function of C with an open first argument and two methods, such as `SDL_SetWindowTitle(window, title)`, gets a third method, `(window::Ptr{Nothing}, title::String)`. Giulia f51725dbb stops at the
+  open window without it: "C needs Ptr{Nothing}, window gives Any". With it, the call of a small program selects the third method in the run.
+  A function that takes only such an address, such as `fclose(file)`, gets a second method. The first form of the rule left it out, and the sample stopped in Giulia there. The Julia tests did not show it.
+- [x] A variable that holds a type in one branch and a function in the other one, `action = is_card ? Card : find_action(name)`. Giulia names it only with the type. So the text of `action(text)` asks in the
+  run what the variable holds. The first form took it as a type at each place, and the sample stopped in Giulia.
+- A call of a type that only the run knows, `Type{<:Record}`, waits for Giulia. Its set in `LayoutTest.jl` does not pass there.
+- The print of a number with the option `:compact`, as in a cell of a data frame, waits for Giulia too: Julia writes `0.333333`, and Giulia writes all digits. The set for it in `LayoutTest.jl` does not
+  pass there. The test of the converter expects exactly these two names, so it fails when Giulia gives the text of Julia.
+
+### The branch `converter-one-statement`
+
+This branch starts at `converter-raise-repairs` and lands with it. The user approved all lands of the night of 2026-12-31, and the list of the methods that change is in the report of that morning.
+
+The method `_evaluate_answer` of the reference rules has one statement that runs new code, `Core.eval(…)`. Most answers of a rule are finished values, such as `:hit`, and never reach it. The converter refused the
+whole method because of this statement, so each test set of the rules that asks for an answer stopped.
+
+- [x] **Only the statement stops.** In a part with `stops`, a statement that has no text and whose value nobody reads becomes `stop_at_missing_form(…)` with the name of the method and the reason. The other
+  statements keep their text (`write_statement_or_stop!`, `write_partial_method`). The rule goes through `stop_method!`, as the stop of a whole body and of the default values. When Giulia refuses the text, the
+  whole body stops.
+- [x] A value never comes from a stop. When the method needs the value of the statement, the whole body stops as before, so no type is a guess.
+- [x] A statement in a `try` with a `catch` does not stop alone. In an executable, the `catch` takes the stop as an exception. The method `_watch_console_input!` of the console showed this: its `catch` ends the loop, so
+  the console would take no input, and only the error output would say why.
+- [x] The method counts as refused, and the report names each method of this kind.
+- [x] The sample `compute_answer` in the part "modules" has the same form as the method of the editor.
+- [x] The 28 test sets of the reference rules in Giulia 64bb2d2ce: 20 pass. Two more stop at the text of code in a print (`10i`, `=> (owner, rest)`), three reach `Core.eval`, and three have a form that Giulia lacks.
+  One of the three that reach `Core.eval`, `the object is closed`, passed before for a wrong reason: it expects an error, and the stop was one.
+- [x] `unsafe_copyto!(pointer(values, place), address, count)` has a text now, `copy_from_address!`. The list showed why it is necessary: `decode_sdl_image` loads a picture, copies its rows and frees the
+  memory after that. With a stop at the copy, each picture of a file kept its memory. The sample `read_rows` copies two rows out of the memory of C, and it passes in both languages with Giulia 1ac92d995.
+- [x] Giulia finds no method with a slot `address::Ptr{T}` and `where {T}` for a call. Julia does. So `copy_from_address!` has a type parameter for the whole type of the address.
+- [x] The list of the methods that now work until they reach such a statement, with the packages of `main` 0a435ca20: 8 of 88 refused methods of the kernel tests, 8 of 122 of the platform tests, 6 of 80 of the
+  tests of the formats, and 9 of 103 of the executable. These are 14 different methods. None of them writes a file, starts a process or changes a document before its stop:
+  - Four are only in tests and examples: `print_clock_example`, `collect_package_top_level`, `_make_relevance_big_toy` and `_delete_assistant_api_test_methods`.
+  - Three belong to the code tool of the assistant: `_flat_reexport!`, `_make_scratch_module!` and `_bind_standard_library!`.
+  - `_normalize_meaning_columns` and `CellTable(nrows, ncols)` now work for an empty list and for a table without rows.
+  - `_evaluate_answer` writes one entry into its cache. `_print_text_value` and two methods `_getindex` of `StructUtils` do nothing before the stop.
+  - `decode_sdl_image` was the list's one case with a harm, and `copy_from_address!` closes it. The count of the executable is from before that commit.
+- [x] The complete converter tests with 83d48a49b: 5,224 checks pass, 3 with a marker, and 79 checks for the calls of C. The part "modules" passes in Giulia 1ac92d995.
+
+### The branch `converter-test-count`
+
+The rules of the three suites are on `main`. This branch adds what the counts of 2026-12-28 had beside them, so that each count uses only files of the repository. It starts at
+`converter-raise-repairs`.
+
+- [x] The rows of the tests that the rules lacked: the table of the names of `ToolModule`, three plain structs of the platform tests that an edit copies, and the wait of the test backend
+  `BarrierProbeBackend`, which gives the other tasks their turn.
+- [x] `UncountedTestSets.jl` has the 43 sets that do not count. `KernelTestGoal.txt` goes: it is an older list with 107 lines for the kernel. The goal of 2026-12-29 has all sets of the three
+  suites without these 43, so the older list no longer says what counts.
+- [x] `count-tests.jl` runs the tests of one suite in both languages and counts the sets.
+- [x] The workflow of the converter can count the sets of one suite at GitHub, because the user wants the suites of ProjecturEd there and not on this computer. A run with `count=kernel`, `platform` or
+  `formats` makes only this count on one machine. Its build of Giulia gives each test 40 s. The daily run makes no count.
+- [ ] A complete count of the three suites with it, after the move of the fixed commit. The kernel is done: 701 of the 786 sets that count pass (Giulia f12d580f8). Three more had only the
+  old hash of `_print_walkthrough`. The first two counts of the formats at GitHub ended without a result, because the machine had too little memory, so the count has a swap file of 12 GB.
+
+The first complete run of the group at GitHub was red. It found no wrong result of Giulia:
+
+- The replacement of `_print_walkthrough` was older than its definition, because the converter got another text for `MIME"text/plain"`. The function of the editor did not change. The count of
+  the sets now names each old replacement.
+- The sample with calls of C has 56 checks since the copy from the memory of C.
+- `test_fault_session` of the JSON editor ran a method without a text on purpose. Such a method calls `stop_at_missing_form` now, and no `catch` of a test takes this stop. The test leaves
+  these inputs out. The session of the executable keeps them, and it checks the message and that the editor goes on.
+- `test_window_change_session` and `test_empty_document_session` went over the 1 s that Giulia gives a test. The second complete run had the same red tests and `test_fault_session` too.
+  The cause is the wait and not the speed of the machine. These tests declare `outside_effect`, so they use the clock of the computer, and each sleep takes its time from the limit. Giulia
+  687ad5962 set the timer `ITIMER_PROF` again after each sleep, and Linux adds one tick to each new value, so short sleeps nearly did not count: 2,000 ms of sleeps of 1 ms took 106 ms from
+  the limit. The timer of f12d580f8 is exact. The caret shows only in the first half of each second, and the first session waits until it goes and comes back, so it needs more than 1 s on
+  each machine. Now each frame of a session in a test moves the clock of the editor by 0.05 s, and the loop does not wait. The limit, the inputs and the expected numbers stay, and the
+  executable still runs the sessions with the clock of the computer.
+- The third complete run was red in four window tests, only in Giulia: "the list of the methods that run does not have JsonWindowTest.run_session(lines::Vector{String})". The part `json`
+  stops each method that is not in `JsonWindowMethods.txt`, and a helper of the test module counts too. So the four tests call `JsonWindow.run_json_session` with `frame_seconds` themselves.
+  No other part of the rules has a `run_list`, so no other helper of a test can stop for this reason.
+- The editor is not slower: 69.96 G instructions for the 1,000 inputs against 69.77 G on 2026-12-29 with Giulia 687ad5962, and 9.20 G against 9.17 G for the sessions.
+- The executable has one more place that ends the window: the `I()` of `insert_document_operation(::Type{I})`, in the branch for a type that is no document. Nothing takes this branch. The
+  place goes when the converter writes the call of a type that only the run knows as Julia has it.

@@ -75,7 +75,8 @@ has no other reason. So the numbers of the calls with types are lower limits.
 [support](../../tool/converter/support/) of the converter. They have two kinds: functions of Julia that the
 library does not have yet, such as `sum`, and helpers that the text of the converter calls, such as
 `append_part!`. When the library gets a method of the same function that takes the same types, the converter
-leaves its own one out. The
+leaves its own one out. A method of the library for each value, such as `count(test, items)`, does not replace one with
+types, such as `count(letter::Char, text)`, because the letter is a pattern there and no test. The
 tests of the converter run these files in Julia, and compare each function with that of Julia. A support file can also give
 a function of the language a method, such as `Base.in(item, items::Tuple)`. The converter leaves it out when
 the library has a method for the same types.
@@ -118,7 +119,6 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | an enumeration, such as `@enum State off on` | A struct `State` with the field `number`, and a function for each value. So a use of `on` is the call `on()`. Two methods, for `print` and `show`, write the name of a value, unless the program has its own ones. |
 | `(::typeof(f))(value) = …` | A method of `f`. |
 | `convert(T, value)`, and a method of the program for `convert` | The same text. Giulia calls the methods of `convert` also at each place with a type, such as a field, an item of a list or a result, as Julia does. |
-| `PlaceNotes(Dict{Int,Int}())`, an empty dictionary or set of another type than the field | `PlaceNotes(Dict{Int,Any}())`. In a method of the same constructor, Giulia does not convert the dictionary. |
 | `:(left + $size)`, a quoted code | `make_quoted_code(:call, Any[:+, :left, size])`. It gives an `Expr`, a type of the support functions with the parts that Julia gives. A place in the source stays as a `LineNumberNode`. |
 | `Shapes`, a module as a value | `Module(:Shapes, list_names_of_Shapes)` when the rules have the field `module_tables`. Without it, the definition is refused with the reason `a module as a value`. |
 | `@__MODULE__` | The module of this code, as a module as a value. |
@@ -151,12 +151,18 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `f(; (is_short ? (count = 1,) : ())...)`, an empty tuple in a branch of the value behind the `;` | `(;)` in place of `()`. Giulia takes only the parts of a tuple with names there. Julia takes both. |
 | a method with `options...` that has a loop over `options`, or gives `options` as one argument to a function | The line `temporary_1 = list_keywords((; options...))` at the start of the method. This support function gives a `KeywordPairs`, whose loop gives a pair for each keyword, as in Julia. A loop over a tuple with names gives only the values. |
 | `foldl(f, items; init = start)`, and `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value | A loop that changes one variable, as Julia computes them. The rule of a closure or of a generator stands in the loop itself. |
-| `repr(value; context = :limit => true)`, and the same for `sprint` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))` |
+| `repr(value; context = :limit => true)`, and the same for `sprint` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))`. A tuple of pairs gives an `IOContext` with each pair. |
+| `+(first, others...)`, the call of an operator with a list of values | `(+)(first, others...)`. Giulia refuses it when only the run knows the count of the list. Then the call of `+` or `*` becomes a loop that starts with `first`. For `*` with a text in the code, it is `string("a", others...)`. |
+| `IOBuffer(; sizehint = 2 * count)` | `IOBuffer()`, because the size has no effect on the text. A size with an effect of its own, such as `pop!(list)`, stays, and Giulia refuses it. |
+| `const Numbers = Vector{Int}` with `Numbers()`, `Numbers(items)` and `Numbers(undef, 3)` | `Int[]`, `collect(Int, items)` and `Vector{Int}(undef, 3)`, the same as for `Vector{Int}` in the code |
+| `(value,) = place`, where `place` is a `Ref` | `value = place[]` |
+| `rethrow(exception)` in a `catch exception` block, and `rethrow(other)` | `rethrow()`, and `throw(other)` for another exception. The other exception has no stack trace of the caught one. |
 | `join((describe(part) for part in parts), " + ")` | `join` of a list with the text `string(describe(part))` of each part, because `join` prints each value in this way. A rule whose values are texts fills the list with them. |
 | `only(part for part in parts if is_good(part))` | `only` of a list that a loop fills |
 | `first(part for part in parts if is_good(part))` | A loop that ends at the first value, as in Julia. Without a value, it throws the same `ArgumentError`. |
 | `collect_rows(name => size for (name, size) in rows)`, a rule as an argument of another function | A list that a loop fills. The function gets a list in place of the rule, so a function that counts on the lazy values of the rule is a fault of the converted text. The list has the type `Any` or the nearest type above its values when the inference of Julia knows no type. |
 | `nameof(value)`, where only the run knows whether `value` is a function or a type | `get_name_of(value)` of the support functions, with one method for a function and one for a type |
+| `nameof(type)`, in a program with two types of one name in two modules | `get_name_in_julia(get_name_of(type))`. The converter writes this function. It gives `:ListNode` for `:ListNode_CollectionModule`, which is the name in Giulia. |
 | `hasmethod(f, Tuple{Val{kind}})`, where `kind` is a variable | `temporary_1 = Val(kind)`, and then `hasmethod(f, Tuple{typeof(temporary_1)})`. |
 | `hasmethod(f, Tuple{Type{typeof(value)}})` | `has_backend_output(typeof(value))`, an added function that the rules name for `f`. See [Questions for a method](#questions-for-a-method). |
 | `T(values...)`, where only the run knows the type `T` | `make_from_values(T, list)`. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
@@ -172,7 +178,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `value isa Union{Module, Number}` | `value isa Number`. Giulia has no value that is a module. |
 | `shelf = Kernel.ShelfModule`, a local name of a module | The line goes away, and `shelf.find_row(1)` becomes `find_row(1)`. `isdefined(shelf, :name)` and `Base.isexported(shelf, :name)` become the answer of Julia, `true` or `false`. The converter does it only when the code uses the name in no other way. |
 | `f(query::Union{AbstractString,Regex})`, an argument whose union has a type that Giulia does not have | `f(query::AbstractString)`. No code can make a value of such a type in Giulia. The field of a struct, such as `process::Union{Base.Process,Nothing}`, loses the type in the same way. The method stays refused when its body makes a value of the type, or when another method has the shorter signature. |
-| `query isa Regex`, a test for a type whose values only a constructor or a literal makes, when Giulia does not have the type | `false`. The branch that needs the test goes away, because no value in Giulia can have the type. The types are `Regex`, `RegexMatch`, `Cmd`, `Base.Process` and those of a library besides `Base`, such as `FileWatching.FolderMonitor`. |
+| `query isa Regex`, a test for a type whose values only a constructor or a literal makes, when Giulia does not have the type | `false`. The branch that needs the test goes away, because no value in Giulia can have the type. The types are `Regex`, `RegexMatch`, `Cmd`, `Base.Process` and those of a library besides `Base` that Giulia does not have. |
 | `[left, right]`, a list of two, three or four variables | `list_values(left, right)`, a support function. Values of one type give a list of this type, also for the checker. When the types are different and only the run knows them, the run finds the type of the list, and Giulia alone would stop there. |
 | `[PlainTag(value), tag]`, a list of a variable beside a call, or of calls of two functions, that makes a struct with a type in braces | `list_values(PlainTag(value), tag)` as in the row above, because the types in the braces can be different. A list with more than four such values is `collect_shared((…))`. |
 | `vcat(0, count, places)`, a joined list that starts with a number or a text | `join_parts(Any[0, count, places])`, as for `[0; count; places]`, because the `vcat` of Giulia starts with a list. |
@@ -279,8 +285,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `values[[1, 3]]` | `take_places(values, Int[1, 3])`, a support function, because Giulia takes a list of places only for a list. |
 | `Vector{UInt8}(value)` | `list_bytes(value)`, a support function: the bytes of a text or the numbers of a list. |
 | `map(rule, values)` for an argument that can be a `NamedTuple`, and `something(items...)` | `change_parts(rule, values)` and `find_present(Any[items...])`, support functions, because only the run knows the names or the count of the values. |
-| `["near" => () -> 1, "far" => ==(2)]` | `Pair{String,Function}[Pair{String,Function}("near", …), …]`, because each closure has a type of its own, and Giulia converts no pair with a closure (fault 299 of Giulia). |
-| `Group(parts...) = …` beside the struct `Group` with the field `parts::Vector{Any}` | The struct gets its default constructor as a constructor of its own: `function Group(parts) return new(parts) end`. For a list of another type, Giulia selects the method with `parts...`, and Julia selects the default constructor, which converts the list (fault 297 of Giulia). |
+| `["near" => () -> 1, "far" => ==(2)]` | `Pair{String,Function}[("near" => () -> 1), …]`, because each closure has a type of its own |
 | `mark(text; size = size + 1) = …`, a local function whose default value names a variable around it by the name of the argument | A closure in front of the function computes the value: `temporary_1 = () -> size + 1`, and `size = temporary_1()` in the head. |
 | `Tag = PlainTag` in a function, when nothing else writes `Tag` | The name of the type stands in each place of `Tag`. |
 | A variable that a local function writes before the code around it does | The line `name = nothing` stands in front of the local function. A read before the first value gives `nothing` then, and an error in Julia. |
@@ -556,8 +561,9 @@ end
 | a test that can reach a call of C, a file, the environment, another program or `errormonitor` | `declares(outside_effect)` as its first line. Giulia then runs the test each time and keeps no result. |
 
 The converter refuses `@cfunction`, a variable number of arguments, a call without a library whose function is in
-none of the two, and `pointer(values)` outside of a call of C. One such form has a text: `unsafe_load(Ptr{T}(pointer(bytes, place)))` for a
-list of bytes becomes `load_from_bytes`, which copies the bytes of one value. [ForeignCallText.jl](../../tool/converter/source/ForeignCallText.jl) has these rules.
+none of the two, and `pointer(values)` outside of a call of C. Two such forms have a text: `unsafe_load(Ptr{T}(pointer(bytes, place)))` for a
+list of bytes becomes `load_from_bytes`, which copies the bytes of one value.
+And `unsafe_copyto!(pointer(values, place), address, count)`, whose value nothing uses, becomes `copy_from_address!`, which writes the values of the memory of C into the list. [ForeignCallText.jl](../../tool/converter/source/ForeignCallText.jl) has these rules.
 
 ### The declarations of a library of C
 
@@ -570,6 +576,7 @@ converter takes only the declarations that the program names, and those that the
 |---|---|
 | a function `open_file(name) = ccall(…)` | The function with the type of its result, `open_file(name)::Ptr{Nothing}`. So a call with an argument of an open type still gives an exact type. |
 | a function that takes the address of letters | Two methods. The second one has `::String` for this argument, so a text whose type only the run knows selects it. |
+| a function that takes the address of a value without known parts, such as a window or a file | One more method, with `::Ptr{Nothing}` for the address and `::String` for a text, so a call in which only the run knows the types selects it. |
 | an enumeration that `@cenum` makes | Numbers. The type becomes the type of its numbers, and each value becomes a function such as `SDL_QUIT()`. So the text of a value has the number and not the name. |
 | a struct with an array of C, such as `text::NTuple{32, Cchar}` | A struct with a field for each value, `text_1` to `text_32`, because Giulia gives C no struct with a tuple. A constructor still takes the tuple, and `event.text` still gives it. |
 | a union of C, which has only bytes and a `getproperty` for its parts | A struct with numbers of 64 bits. Its `getproperty` computes each part that the program reads from their bits, at the places that Julia gives. |
@@ -603,7 +610,7 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 | `Base.Experimental.task_running_time_ns(task)` | `nothing`, as in Julia without the option `--task-metrics=yes` |
 | `Sys.isapple()`, `Sys.iswindows()`, `Sys.islinux()`, `Sys.isunix()`, `Sys.isbsd()` | The answer of the machine of the converter. The part of an `&&` or an `||` that this system does not run stays out. So the text belongs to one kind of system. |
 | `Sys.BINDIR` | `find_program_directory()` from [SystemFunctions.gl](../../tool/converter/support/SystemFunctions.gl), the folder of the program that runs |
-| `Sys.CPU_THREADS` | `count_system_processors()` from the same file, the processors of the computer that runs the program |
+| `Sys.CPU_THREADS` | `count_processors()` of the library of Giulia, the processors of the computer that runs the program |
 | each other variable of the library of Julia, such as `DEPOT_PATH` | The definition is refused with the reason `a value of the library of Julia`, because the value belongs to the computer of the converter. |
 | `is_available()` of a package with a library of C, such as `Xorg_libX11_jll` | The answer that Julia gives on the machine of the converter |
 | `@assert condition text` | An `if` that throws an `AssertionError` with the text |
@@ -705,7 +712,7 @@ end
 The rule holds when the limit is an abstract type of the package that has the method. A struct for which Julia selects another method gets none.
 The Julia program does not have the added methods.
 
-### Days and moments of the package `Dates`
+### Days, moments and the changes of a folder
 
 The library of Giulia has the types and the functions of the package `Dates`, with no module in front of a name:
 
@@ -724,7 +731,9 @@ text = format(start, "yyyy-mm-dd")
 A program can have an own function with the name of one of these functions, such as `format`. The converter gives the own function another name, as it
 does for each name of the library. A function of the package that the library does not have stays a reason in the report, such as `Dates.toprev`.
 The text of a value has no module either: `repr(Date("2026-11-24"))` gives `Date("2026-11-24")`, and Julia writes `Dates.Date("2026-11-24")`.
-The packages that the library covers in this way stand in `LIBRARY_PACKAGES` of [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl).
+The library has the type `FolderMonitor` of the package `FileWatching` in the same way, with `wait` and `close`. A program or a test that makes one
+gets `declares(outside_effect)`, and its body stands in `with(WATCH_PLACE => make_watch_place()) do … end`. So all monitors of a run share one watch of
+Linux, as in Julia. Without this place, each monitor has a watch of its own, and Linux gives a user 128 of them. The packages that the library covers in this way stand in `LIBRARY_PACKAGES` of [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl).
 
 ### Questions for a method
 
@@ -844,9 +853,12 @@ and gets a body that only stops with the name of the method:
 
 ```
 function save_document!(editor::Editor)
-    error("the list of the methods that run does not have ProjecturedKernel.EditorModule.save_document!(editor::Editor)")
+    stop_at_missing_form("the list of the methods that run does not have ProjecturedKernel.EditorModule.save_document!(editor::Editor)")
 end
 ```
+
+`stop_at_missing_form` is a function of Giulia for converted programs. It ends a test, and no `catch` of the test takes the stop. So a test can not pass because its code
+expected some error. In an executable, it throws a `MissingFormError`, and the program writes the text to its error output.
 
 Giulia selects no method by the types in a tuple when only the run knows them. So one method such as
 `iterate(skipper::Skipper, state::Tuple{Nothing, Any})` stops each open call of `iterate`, also in the library. When the list does not have
@@ -864,6 +876,29 @@ The part needs nothing that only a stopping method uses, so Giulia checks 7,700 
 the list does not have, the test stops with this name. Then write the list again. A method of a library of C, such as
 `getproperty(event::SDL_Event, name)`, keeps its body, because the list has only files of the program. The part `json` of
 [JsonWindowRules.jl](../../tool/converter/rule/JsonWindowRules.jl) is an example, and this file has the two commands that write its list.
+
+When the converter has no text for one statement of a method, and nobody reads the value of this statement, a part with `stops` does not lose
+the whole method. Only this statement stops:
+
+```
+function compute_answer(answer, steps::Vector{Symbol})::Any
+    push!(steps, :read)
+    if !(answer isa Expr)
+        return answer
+    end
+    ...
+    stop_at_missing_form("the program has no text for a statement of ModuleProgram.compute_answer (`eval`: `eval`)")
+```
+
+So `compute_answer(:hit, steps)` works, and a call that needs new code stops there. The method counts as refused, and the report of the program names
+each method of this kind, because it can change a value or write a file before it stops. The whole body stops as before in these cases:
+
+- The method needs the value of the statement.
+- The statement is the first one of the method.
+- The statement is in a `try` with a `catch`. In an executable, this `catch` would take the stop as an exception, and the program would go on in another way than in Julia. Only its error output would say why.
+- Giulia refuses the text.
+
+The method is in [ModuleProgram.jl](../../tool/converter/test/sample/ModuleProgram.jl).
 
 Such a part is a program for a run, and not for a count. So a method that Giulia refuses also gets a body that only stops
 with its name, and so does a function that has no method in the part. An error of another method can be the reason of such an
@@ -1167,6 +1202,19 @@ end
 When the limit of the type parameter is below the type in the rules, the code has only the call of `make_from_values`. When no type of
 the limit is there, as for `where {T <: Number}`, the code has only `T(value)`, and the run ends when only the run knows `T`.
 
+A function of the program can give the type, as in `find_type(layout, Memo)(text)`. When Julia knows each struct that the function can give, the converter
+writes the call of `make_from_values`, and the part gets the methods of these structs. The same is true for a variable:
+
+```julia
+type = is_card ? Card : find_type(layout, Memo)
+return type(text)
+```
+
+Each value of the variable must then be the name of a type, a call of a function of the program, an `if` with such values, or a variable of this kind. A variable that
+only ever has the name of one type needs no such call: the text is `Note(text)`, or it keeps the variable, whose type Giulia knows. A variable
+that can also hold a function, such as `action = is_card ? Card : find_action(name)`, gets a question in the run: the text calls `make_from_values` when `action isa Type`, and `action(text)` when not. A call with names, such as `type(; text = value)`, goes to the constructor function
+[with names](#call-a-type-that-only-the-run-knows-with-names).
+
 The type in the rules can be a union. For the editor it has the documents, the events and the gestures, because a wrapper
 moves an event with a call of its type: `typeof(event)(fields...)`.
 
@@ -1231,7 +1279,8 @@ end
 
 The variable `make` in `make(title; width = 5)` can hold a type and also a function. The converter looks at what the variable holds:
 
-- An argument `make::Type` is always a type, so the call becomes `take_made_value(make_from_names(make, …))`.
+- An argument `make::Type` is always a type, so the call becomes `take_made_value(make_from_names(make, …))`. The same is true for a variable or a call for which Julia
+  knows each struct that it can give.
 - A variable that gets only functions is never a type, so the call stays as it is. Such a value is the name of a function, a closure, an `if`
   with such values, or a variable of this kind.
 - Each other variable gets a test in the run: `if (make isa Type)` does the first form, and the other branch calls the function.
@@ -1292,6 +1341,7 @@ gh run view --web <run>                             # the day report of one run
 gh run download <run> --name converter-day --dir day   # all its files
 gh run download <run> --name converter-newest --dir newest   # the files for the newest Giulia
 gh workflow run converter.yml                       # start a run now
+gh workflow run converter.yml --field count=kernel  # count the test sets of one suite: kernel, platform or formats
 ```
 
 | File | What it has |
@@ -1359,6 +1409,27 @@ needs about 20 minutes, two cores and 11 GB of memory:
 julia --project=environment/all tool/converter/write-day.jl \
   tool/converter/rule/EditorRules.jl ../giulia/giulia day [before]
 ```
+
+### Count the test sets of a suite
+
+The day report has no tests of the suites of the editor. The rules of each suite are in a file of their own:
+`KernelTestRules.jl`, `PlatformTestRules.jl` and `FormatTestRules.jl`. This command runs the tests of one suite in both languages:
+
+```bash
+julia --project=environment/all tool/converter/rule/count-tests.jl \
+  tool/converter/rule/KernelTestRules.jl ../giulia/giulia count
+```
+
+The folder `count` gets the report of the suite, and `tests.tsv` with a line for each test set. The platform needs 16 GB of memory.
+
+- Giulia stops a test after one second. Some sets of the platform need more. So make a build of Giulia with a `TEST_TIME_LIMIT` of
+  40 s in `server/TestRun.gl` for this count.
+- [UncountedTestSets.jl](../../tool/converter/rule/UncountedTestSets.jl) names the 43 sets of the three suites that do not count. They
+  test Julia itself, or a tool of the tests. The count shows them in a line of their own.
+
+GitHub makes the same count on one machine when a run starts with `count=kernel`, `count=platform` or `count=formats`. Such a run
+makes only this count, and no report of the day. Its log ends with the counts, and its files have the name `converter-count-<suite>`.
+The daily run makes no count.
 
 ### Count the methods of one use
 

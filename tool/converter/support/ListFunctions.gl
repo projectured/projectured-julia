@@ -34,11 +34,6 @@ function count(test::F, items::I)::Int where {F, I}
     return found
 end
 
-# How many times a text has the pattern. Two places of the pattern share no character, as in Julia.
-function count(pattern::AbstractString, text::AbstractString)::Int
-    return length(findall(String(pattern), String(text)))
-end
-
 function all(test::F, items::I)::Bool where {F, I}
     for item in items
         if !test(item)

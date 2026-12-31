@@ -37,3 +37,22 @@ end
 function strerror₆₃(number::N)::String where {N<:Union{Int,Int32}}
     return string("error ", number)
 end
+
+function join₆₉(items::I, separator)::String where {I}
+    buffer = IOBuffer()
+    is_first = true
+    for item in items
+        if !is_first
+            print(buffer, separator)
+        end
+        is_first = false
+        print(buffer, item)
+    end
+    return String(take!(buffer))
+end
+
+function count₇₀(pattern::P, text::S;
+                 overlap::Bool = false)::Int where {P<:Union{Char,String,SubString{String}},
+        S<:Union{String,SubString{String}}}
+    return length(findall(pattern, text; overlap))
+end

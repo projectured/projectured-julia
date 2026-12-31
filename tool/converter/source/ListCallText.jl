@@ -173,9 +173,11 @@ end
 """
 The code of the call of a constructor with one list, such as `Point(parts..., 1)`, or `nothing` for another call. It has a
 call for each count of values that a method of Julia takes, because Giulia selects the method before the run, and only the
-run knows the count of the list. Another count stops with an error, as in Julia.
+run knows the count of the list. Another count stops with an error, as in Julia. A call of `+` or `*` is a loop over the list.
 """
 function make_counted_call(c::Conversion, callee, arguments)
+    fold = make_operator_fold(c, callee, arguments)
+    fold === nothing || return fold
     places = findall(argument -> get_head(argument) === :..., arguments)
     is_fixed(argument) = argument isa Union{Symbol, Number, String, Char, QuoteNode}
     length(places) == 1 && all(is_fixed, arguments[1:places[1]-1]) && !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || return nothing
@@ -190,6 +192,20 @@ function make_counted_call(c::Conversion, callee, arguments)
     has_count(count) = Expr(:call, GlobalRef(Base, :(==)), Expr(:call, GlobalRef(Base, :length), list), count - others)
     last_call = Expr(:call, GlobalRef(Base, :error), string("no method of ", type.name.name, " takes this count of values"))
     return Expr(:let, Expr(:(=), list, values), Expr(:block, foldr((count, rest) -> Expr(:if, has_count(count), call_with(count), rest), counts; init = last_call)))
+end
+
+"""
+The loop for `+(first, others...)`, or for the same call of `*`, or `nothing` for another call. Julia computes both from left to right. The
+list is the last argument, and a value stands before it. A method of the program that takes more than two values has a meaning of its own.
+"""
+function make_operator_fold(c::Conversion, callee, arguments)
+    operator = findfirst(value -> has_meaning(c, callee, value), (+, *))
+    is_list(argument) = get_head(argument) === :...
+    operator !== nothing && length(arguments) >= 2 && is_list(arguments[end]) && !any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments[1:end-1]) || return nothing
+    any(method -> (method.isva || method.nargs > 3) && is_own_module(c.names, method.module), Base.invokelatest(methods, (+, *)[operator])) && return nothing
+    combine = GlobalRef(Base, (:+, :*)[operator])
+    start = foldl((left, right) -> Expr(:call, combine, left, right), arguments[1:end-1])
+    return write_fold(c, combine, arguments[end].args[1], start, false)
 end
 
 """

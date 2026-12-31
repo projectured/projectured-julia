@@ -28,6 +28,9 @@ window shows. A session that does not end after `SESSION_FRAME_LIMIT` frames get
 After the first paint at a new size, a graphics driver can give a black picture to `read_window_pixels`. The next paint gives the right one, and the blink
 of the caret is such a paint. So a new size makes the text wait for one blink: `blink_step` is 2 until a frame without a waiting input shows the caret, 1
 until a frame hides it, and 0 then.
+
+With `frame_seconds` above 0, each frame moves the clock of the editor by this time, and the loop does not wait for the next frame. So the caret blinks
+also in a run that is much faster than a person. With 0, the clock of the computer moves the caret, as for a person.
 """
 mutable struct SessionFeed <: Feed
     lines::Vector{String}
@@ -35,6 +38,7 @@ mutable struct SessionFeed <: Feed
     shown_time::Float64
     frame_count::Int
     blink_step::Int
+    frame_seconds::Float64
 end
 
 const SESSION_FRAME_LIMIT = 2000
@@ -45,6 +49,10 @@ is_caret_shown(time::Float64) = time - floor(time) < 0.5
 function FeedModule.drain_changes!(feed::SessionFeed, editor::Editor)
     feed.frame_count += 1
     feed.frame_count == SESSION_FRAME_LIMIT && push_end()
+    if feed.frame_seconds > 0
+        set_clock_time!(editor.clock, feed.frame_count * feed.frame_seconds)
+        editor.backend.last_hover_motion = 0.0   # A move of the mouse comes at once, as in `run_input_frame!`.
+    end
     shown_time = feed.shown_time
     feed.shown_time = get_clock_time(editor.clock)
     (has_waiting_input(editor.backend) || editor.iomap === nothing) && return 0
@@ -64,7 +72,7 @@ function FeedModule.drain_changes!(feed::SessionFeed, editor::Editor)
 end
 
 "The feed needs the next frame also when the window gets no input."
-FeedModule.compute_wake_deadline(::SessionFeed, editor) = 0.05
+FeedModule.compute_wake_deadline(feed::SessionFeed, editor) = feed.frame_seconds > 0 ? 0.0 : 0.05
 
 function push_session_input(editor::Editor, line::String)
     if line == "fault operation"
@@ -130,9 +138,10 @@ end
 """
 Run one session, and give a text for the start, for each input, and for the end. The last input has no text of its own, because the loop ends in its
 frame. The text of the end has the count of the windows in the document: a close takes the window away, and the end of the program does not.
+[`SessionFeed`](@ref) says what `frame_seconds` does. The texts do not depend on it.
 """
-function run_json_session(lines::Vector{String})
-    feed = SessionFeed(lines, String[], 0.0, 0, 0)
+function run_json_session(lines::Vector{String}; frame_seconds::Float64 = 0.0)
+    feed = SessionFeed(lines, String[], 0.0, 0, 0, frame_seconds)
     editor = open_json_window(; feeds = Feed[feed], fault_policy = FaultPolicy())
     run_editor!(editor)
     push!(feed.texts, string(last(lines), " | windows ", length(get_wrapped_document(editor.document).windows), " | ended ", editor.has_loop_ended))

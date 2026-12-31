@@ -57,9 +57,14 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     @testset "the declarations of a package" begin
         # The converter takes only the declarations that the program names. An enumeration is a number.
         declared = [converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && endswith(converted.definition.file, "ForeignDeclarations.jl")]
-        @test sort!(unique(declared)) == [:AddressEnd, :C_LIBRARY, :CardAddress, :ComputerAddress, :FAMILY_VERSION_4, :FAMILY_VERSION_6, :ether_aton_r, :getproperty, :inet_pton, :memcmp]
+        @test sort!(unique(declared)) == [:AddressEnd, :C_LIBRARY, :CardAddress, :ComputerAddress, :FAMILY_VERSION_4, :FAMILY_VERSION_6, :LetterFile, :ether_aton_r, :fclose, :fopen, :fputs, :getproperty, :inet_pton, :memcmp]
         @test find_foreign(:FAMILY_VERSION_6).text == "const FAMILY_VERSION_6::UInt32 = UInt32(10)"
         texts(name) = [converted.text for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && converted.thing[2] === name]
+        # A text and the address of a value without known parts get an exact type in a method of their own.
+        @test [match(r"^function fputs\((.*?)\)(?: where|::|\n)", text)[1] for text in texts(:fputs)] == ["text::T, file::T2", "text::String, file::T", "text::String, file::Ptr{Nothing}"]
+        @test length(texts(:fopen)) == 2 && [match(r"^function fclose\((.*?)\)(?: where|::|\n)", text)[1] for text in texts(:fclose)] == ["file::T", "file::Ptr{Nothing}"]
+        # The address of a struct with fields gets no method: `memcmp` takes two of them.
+        @test length(texts(:memcmp)) == 1
         # An array of C becomes a field for each value, and a union becomes numbers of 64 bits.
         @test texts(:CardAddress)[1] == string("struct CardAddress\n", ["    octets_$place::UInt8\n" for place in 1:6]..., "end")
         @test startswith(texts(:CardAddress)[2], "function CardAddress(octets::Tuple)\n    return CardAddress(octets[1], octets[2]")
@@ -172,7 +177,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test occursin("\n    if !(size > 0)\n        throw(AssertionError(\"the size is \$(size)\"))\n    end\n", find_foreign(:check_size).text)
         # The folder of Julia and the count of the processors belong to the computer that converts, so the run asks for its own.
         @test find_foreign(:get_program_folder).text == "function get_program_folder()\n    return find_program_directory()\nend"
-        @test find_foreign(:count_workers).text == "function count_workers()\n    return max(1, count_system_processors())\nend"
+        @test find_foreign(:count_workers).text == "function count_workers()\n    return max(1, count_processors())\nend"
         # The part for another system stays out.
         @test find_foreign(:name_system).text == """
             function name_system()
@@ -190,6 +195,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         # In a replacement, a word stands for the names of the methods with a `Val`.
         @test fill_value_names(ForeignProgram, "for name in VALUE_NAMES(count_corners)") == "for name in Symbol[:line, :square]"
         @test occursin("load_from_bytes(Int32, bytes, 2, 4)", find_foreign(:read_byte_parts).text)
+        @test occursin("copy_from_address!(bytes, ((row * width) + 1), (memory + (row * (width + 1))), width)", find_foreign(:read_rows).text)
     end
 
     @testset "the file of a library" begin
@@ -211,7 +217,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             @test all(test -> test.julia == "passed", record.tests)
             @test !occursin("## The lines of the log", read(joinpath(folder, "report.md"), String))   # each line has a text
             @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", read(joinpath(folder, "report-calls.md"), String))
-            @test counts.tests == counts.same == 19 && counts.checks == counts.same_checks == 54
+            @test counts.tests == counts.same == 20 && counts.checks == counts.same_checks == 56
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end

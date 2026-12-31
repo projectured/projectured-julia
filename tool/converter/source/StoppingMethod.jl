@@ -13,8 +13,14 @@ const STOPPING_BODY = :stopping_body
 "The form of such a method whose default values only stop too, because Giulia does not take one of them."
 const STOPPING_DEFAULTS = :stopping_defaults
 
+"The form of a method in which only the statements without a text stop. Nothing reads the value of such a statement, so the method needs no other value in its place."
+const STOPPING_STATEMENTS = :stopping_statements
+
 "Why a method only stops: the converter or Giulia refused it, the list of a part does not have it, or no code of the part makes a value for it. The error starts with this text."
 const STOP_CAUSES = (refused = "the program has no text for ", idle = "the list of the methods that run does not have ", unmade = "no code of the part makes a value for ")
+
+"The function of Giulia that stops at a form that is not there. It ends a test, and no `catch` of the test takes the stop. An executable throws a `MissingFormError`."
+const MISSING_FORM_STOP = "stop_at_missing_form"
 
 "The cause in the text of a method that only stops."
 find_stop_cause(converted::ConvertedDefinition) = something(findfirst(cause -> occursin(cause, converted.text), STOP_CAUSES), :refused)
@@ -30,12 +36,25 @@ function write_stopping_method(program::ConvertedProgram, index::Int, cause::Sym
     definition.kind === :method && old.thing !== nothing && !haskey(names.tests, old.thing) && !(old.thing in names.starts) || return nothing
     STOPPING_BODY in old.forms && issubset(forms, old.forms) && return nothing
     text = string(STOP_CAUSES[cause], join([get_definition_name(names, definition, old.thing); get(names.left_out, definition, String[])], ", or "))
-    body = Expr(:block, Expr(:call, GlobalRef(Base, :error), text))
+    body = Expr(:block, Expr(:support, MISSING_FORM_STOP, text))
     signature = STOPPING_DEFAULTS in forms ? stop_defaults(definition.form.args[1], text) : definition.form.args[1]
     form = Expr(definition.form.head, signature, body)
     new = convert_definition(names, Definition(definition.kind, definition.owner, definition.file, definition.line, definition.written, form, definition.macro_name), Set([:result_type, STOPPING_BODY, forms...]))
     is_accepted(new) || return nothing
     return ConvertedDefinition(definition, new.thing, new.counts, new.text, new.reasons, new.needs, new.forms)
+end
+
+"""
+The refused method `index` with a stop in the place of each statement that has no text and whose value nobody reads, or `nothing` when
+the converter still refuses it. A run of the method works until it reaches such a statement. When the first statement is one of them, the
+result is `nothing` too, because a body that only stops says the same.
+"""
+function write_partial_method(program::ConvertedProgram, index::Int)
+    names = program.names; old = program.definitions[index]; definition = old.definition
+    definition.kind === :method && old.thing !== nothing && !is_accepted(old) && !haskey(names.tests, old.thing) && !(old.thing in names.starts) || return nothing
+    new = convert_definition(names, definition, union(old.forms, Set([STOPPING_STATEMENTS])))
+    lines = split(new.text, '\n')
+    return is_accepted(new) && !(length(lines) > 1 && startswith(lines[2], string("    ", MISSING_FORM_STOP, "("))) ? new : nothing
 end
 
 "The signature of a method in which each default value stops with the error `text`."
@@ -47,9 +66,10 @@ function stop_defaults(x, text::String)
 end
 
 """
-Give the definition `index` a body that only stops, and write down the `verdict` about its own body. When the converter or Giulia
-refuses the method with such a body too, the default values of the method stop. A constant gets the value that Julia computed. The
-result is `false` when the definition has no such text.
+Give the definition `index` a body that stops, and write down the `verdict` about its own body. In a method that the converter refuses,
+only the statements without a text stop when this is possible (`write_partial_method`). When Giulia refuses this text, the whole body
+only stops. When the converter or Giulia refuses the method with such a body too, the default values of the method stop. A constant gets
+the value that Julia computed. The result is `false` when the definition has no such text.
 """
 function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::Int, verdict::GiuliaVerdict)
     stored = STORED_VALUE in program.definitions[index].forms ? nothing : write_stored_value(program, index)
@@ -59,12 +79,14 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
         return true
     end
     old = program.definitions[index]
-    is_stopped = STOPPING_BODY in old.forms
-    stopping = is_stopped ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., STOPPING_DEFAULTS]) : write_stopping_method(program, index)
+    is_stopped = STOPPING_BODY in old.forms; is_partial = STOPPING_STATEMENTS in old.forms
+    stopping = is_stopped ? nothing : write_partial_method(program, index)
+    stopping === nothing && (stopping = is_stopped ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., STOPPING_DEFAULTS]) : write_stopping_method(program, index))
     stopping === nothing && !is_stopped && (stopping = write_stopping_method(program, index; forms = [STOPPING_DEFAULTS]))
     stopping === nothing && return false
     program.definitions[index] = stopping
-    is_stopped && return true
+    STOPPING_STATEMENTS in stopping.forms ? push!(answer.partial_methods, index) : delete!(answer.partial_methods, index)
+    (is_stopped || is_partial) && return true
     answer.own_definitions[index] = old
     answer.stopping_methods[index] = verdict
     return true
@@ -229,7 +251,7 @@ function stop_empty_functions!(answer::GiuliaAnswer, program::ConvertedProgram)
         is_lost_value = definition.kind === :method && thing in values && is_own_thing(names, thing) && !haskey(names.tests, thing) && !(thing in names.starts)
         definition.kind === :function_name || is_lost_value || continue
         name = get_name(names, thing)
-        text = string("function ", name, "(value::Never, values...)::Any\n    error(\"no method of ", name, " is in the program\")\nend")
+        text = string("function ", name, "(value::Never, values...)::Any\n    ", MISSING_FORM_STOP, "(\"no method of ", name, " is in the program\")\nend")
         answer.own_definitions[index] = converted
         is_lost_value && (answer.stopping_methods[index] = make_refused_verdict(converted); push!(with_methods, thing))
         program.definitions[index] = ConvertedDefinition(definition, thing, 0:typemax(Int), text, Dict{Reason, Int}(), is_lost_value ? Set{Need}() : converted.needs, union(converted.forms, (STOPPING_BODY,)))

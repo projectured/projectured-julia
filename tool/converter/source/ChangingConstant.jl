@@ -44,18 +44,31 @@ A constant that the start computes can get its text later, as a value of Julia (
 function find_reached_constants(names::ProgramNames, converted::Vector{ConvertedDefinition})
     reached = Dict{Thing, Vector{Thing}}()
     start_values = list_start_values(names)
+    users = list_users(converted; later_things = names.rules.start_constants)
     for constant in sort!(collect(union(keys(names.first_values), keys(start_values))); by = thing -> get_name(names, thing))
-        counts = find_callers(converted, definition -> Need(constant, -1) in definition.needs; later_things = names.rules.start_constants)
+        counts = find_callers(users, get(users, Need(constant, -1), ()))
         for test in union(keys(names.tests), names.starts)
             haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), constant)
         end
     end
-    if has_log(names)
-        counts = find_callers(converted, definition -> LOG_CHANGE in definition.needs)
-        foreach(test -> haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), LOG_PLACE), union(keys(names.tests), names.starts))
+    users = list_users(converted)
+    for (place, maker, is_user) in LIBRARY_PLACES
+        maker in names.library.names || continue
+        starts = filter(definition -> definition.thing !== nothing && is_accepted(definition) && is_user(definition), converted)
+        counts = find_callers(users, starts)
+        foreach(test -> haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), place), union(keys(names.tests), names.starts))
     end
     return reached
 end
+
+"The scoped value of the library that holds the one watch of Linux for all folder monitors of a program. Without it, each monitor has a watch of its own, and Linux gives a user only 128."
+const WATCH_PLACE = (FileWatching, :WATCH_PLACE)
+
+"""
+The scoped values of the library that a test or a start gives, as it gives the first value of a constant that changes. Giulia has no variable of the whole
+program. Each row has the function of the library that makes the value, and the question whether a definition needs it.
+"""
+const LIBRARY_PLACES = [(LOG_PLACE, "make_log_place", definition -> LOG_CHANGE in definition.needs), (WATCH_PLACE, "make_watch_place", definition -> occursin(r"\bFolderMonitor\(", definition.text))]
 
 """
 Write the body of a test or of a start function, with `write`. A body that reaches a constant that changes stands in a
@@ -67,7 +80,8 @@ function write_test_scope!(write, c::Conversion, test::Union{Thing, Nothing})
     _, lines = capture_lines!(write, c)
     start_values = list_start_values(c.names)
     pairs = map(constants) do constant
-        constant == LOG_PLACE && return "LOG_PLACE => make_log_place()"
+        place = findfirst(row -> row[1] == constant, LIBRARY_PLACES)
+        place === nothing || return string(constant[2], " => ", LIBRARY_PLACES[place][2], "()")
         add_need!(c, constant)
         if haskey(start_values, constant)
             add_need!(c, start_values[constant], 0)

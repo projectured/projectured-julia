@@ -20,6 +20,9 @@ Base.:(==)(a::TypeTree, b::TypeTree) = a.name == b.name && a.parts == b.parts
 const ANY_TYPE = TypeTree("Any")
 const ANY_TUPLE = TypeTree("Tuple", [TypeTree("Vararg", [ANY_TYPE])])      # its text is `Tuple`, because `Tuple{}` is the tuple without parts
 
+"The name of an abstract array with one or two dimensions, as Julia prints it. The key is the text of the number of the dimensions."
+const ARRAY_NAMES = Dict("1" => "AbstractVector", "2" => "AbstractMatrix")
+
 is_limit(type::TypeTree) = type.name == "<:"
 is_limited_parameter(type::TypeTree) = startswith(type.name, '#') && !isempty(type.parts)
 
@@ -28,6 +31,9 @@ function parse_type(text::AbstractString)
     limited = match(r"^(#\d+)?<:(.*)$"s, text)
     limited === nothing || return TypeTree(something(limited[1], "<:"), [parse_type(limited[2])])
     head = findfirst('{', text)
+    # Giulia writes `:if` in a message, and `Symbol("if")` in the text of a method, because the text `:if` is no symbol there.
+    symbol = match(r"^Symbol\(\"([A-Za-z_]\w*!?)\"\)$", text)
+    symbol === nothing || return TypeTree(string(":", symbol[1]))
     head === nothing && return text == "Tuple" ? ANY_TUPLE : TypeTree(text)
     name = text[1:head-1]
     parts = split_types(chop(text, head = head, tail = 1))
@@ -39,8 +45,9 @@ function parse_type(text::AbstractString)
 end
 
 """
-The one text of a type: `Slot{Int}` for `Slot{Int,<:Any}`, and the members of a union in the order
-of their names, with `Nothing` before all others. A union with `Any` in it is `Any`.
+The one text of a type: `Slot{Int}` for `Slot{Int,<:Any}`, `AbstractMatrix{Int}` for
+`AbstractArray{Int,2}`, and the members of a union in the order of their names, with `Nothing`
+before all others. A union with `Any` in it is `Any`.
 """
 function simplify_type(type::TypeTree)
     isempty(type.parts) && return type
@@ -52,6 +59,8 @@ function simplify_type(type::TypeTree)
         return length(members) == 1 ? only(members) : TypeTree("Union", sort!(members; by = member -> (member.name != "Nothing", write_type_tree(member))))
     end
     (type.name in ("Tuple", "@NamedTuple") || is_limited_parameter(type)) && return type
+    array_name = type.name == "AbstractArray" && length(type.parts) == 2 ? get(ARRAY_NAMES, type.parts[2].name, nothing) : nothing
+    array_name === nothing || return simplify_type(TypeTree(array_name, type.parts[1:1]))
     count = something(findlast(part -> !(is_limit(part) && only(part.parts) == ANY_TYPE), type.parts), 0)
     return TypeTree(type.name, type.parts[1:count])
 end

@@ -3074,3 +3074,46 @@ print_for_page(note::PrintedNote) = repr(MIME("text/html"), note)
 get_ending(::MIME"text/html") = ".html"
 get_ending(::MIME) = ".txt"
 list_endings() = [get_ending(MIME("text/html")), get_ending(MIME"text/csv"())]
+
+"Calls of an operator with a list of values, where one value alone gives the operator too."
+add_each(first::Int, others::Int...) = +(first, others...)
+join_each(others::String...) = *("row: ", others...)
+
+"A buffer with a hint about its size, which has no effect on the text."
+function write_with_hint(text::String)
+    buffer = IOBuffer(; sizehint = 2 * sizeof(text))
+    print(buffer, text)
+    return String(take!(buffer))
+end
+
+"The text that `write_value` gives a value for a small place. The context has more than one pair."
+print_for_small_place(write_value, value) = sprint(write_value, value; context = (:limit => true, :compact => true))
+
+"The value of a `Ref` as its only part, in the head of a method and in an assignment."
+apply_held((action,)::Ref{Any}, value::Int) = action(value)
+take_held_value(place::Ref{Any}) = ((value,) = place; value)
+
+"An error that a `catch` throws again: the caught one, or another one."
+function open_tin(name::String)
+    try
+        name == "tea" || throw(ArgumentError(name))
+        return 1
+    catch exception
+        name == "cup" && rethrow(exception)
+        rethrow(ErrorException(string("no tin with ", name)))
+    end
+end
+
+"A list type with a name. The name makes a list as the type does."
+const Places = Vector{Int}
+make_no_places() = Places()
+copy_places(places) = Places(places)
+count_new_places(count::Int) = length(Places(undef, count))
+
+"Two methods take a call with two boxes, and the one with a fixed count of arguments is the better one."
+choose_box(shapes::Shape...) = "many"
+choose_box(box::Box, other::Union{Nothing, Box}) = "two"
+
+"A selected call with a symbol in a type."
+get_facet(shape::Shape, ::Val{:kind}) = "a shape"
+get_facet(box::Box, kind::Val{:kind}) = string("a box and ", invoke(get_facet, Tuple{Shape, Val{:kind}}, box, kind))

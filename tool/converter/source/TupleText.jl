@@ -66,9 +66,12 @@ function write_parts!(c::Conversion, target::Expr, text::String)
     # Julia computes the value before the places.
     isempty(lines) || (text = keep_value!(c, text))
     append!(c.lines, lines)
-    if :by_index in c.forms
+    # A `Ref` gives its value as its only part. A message of Giulia names the variable.
+    places = make_held_form(text) in c.forms && length(names) == 1 ? ("[]",) :
+        :by_index in c.forms ? Tuple(string("[", place, "]") for place in eachindex(names)) : nothing
+    if places !== nothing
         list = occursin(r"^\w+$", text) ? text : keep_value!(c, text)
-        foreach(((place, name),) -> name == "_" || write_line!(c, string(name, " = ", list, "[", place, "]")), enumerate(names))
+        foreach((name, place) -> name == "_" || write_line!(c, string(name, " = ", list, place)), names, places)
     else
         write_line!(c, string(length(names) == 1 ? string("(", names[1], ",)") : join(names, ", "), " = ", text))
     end
@@ -227,22 +230,6 @@ can_be_tuple(c::Conversion, x) = has_support(c, "list_tuple_places") && (:tuple_
 
 "Whether a tuple type names the type of each value."
 is_exact_tuple(type) = type isa DataType && type <: Tuple && isconcretetype(type)
-
-"""
-The arguments of the constructor `callee`. An empty dictionary or set of another type than that of the field, such as `Dict{Int,Int}()` for a field
-`Dict{Int,Any}`, gets the type of the field, because the constructor of Julia converts it. In a method of the same constructor, Giulia does not
-convert it (fault 298).
-"""
-function name_empty_values(c::Conversion, callee, arguments)
-    callee isa DataType && isstructtype(callee) && is_own_thing(c.names, (parentmodule(callee), nameof(callee))) || return arguments
-    length(arguments) == fieldcount(callee) && !any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) || return arguments
-    any(method -> Any[Base.unwrap_unionall(method.sig).parameters[2:end]...] == Any[fieldtypes(callee)...], Base.invokelatest(methods, callee)) || return arguments
-    return map(arguments, fieldtypes(callee)) do argument, field
-        get_head(argument) === :call && length(argument.args) == 1 && isconcretetype(field) && field <: Union{Dict, Set} && names_type(c, argument.args[1]) || return argument
-        type = compute_type(c, argument.args[1])
-        return type isa DataType && type !== field && type.name === field.name ? Expr(:call, field) : argument
-    end
-end
 
 "For each place of a call with `count` values, the exact tuple type that each method of `callee` has there, or `nothing`."
 function find_tuple_types(callee, count::Int)

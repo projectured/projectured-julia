@@ -13,7 +13,7 @@ module JsonWindow
 
 using ProjecturedJSON.JsonModule: JsonArray, JsonBool, JsonInsertion, JsonNull, JsonNumber, JsonObject, JsonObjectEntry, JsonString
 using ProjecturedKernel.BackendModule: quit_backend!, wait_for_input
-using ProjecturedKernel.ClockModule: get_clock_time
+using ProjecturedKernel.ClockModule: get_clock_time, set_clock_time!
 using ProjecturedKernel.DocumentModule: get_wrapped_document
 using ProjecturedKernel.EditorModule: Editor, build_editor, post_operation!, run_editor!, run_measured_frame!
 using ProjecturedKernel.EventModule: Event, MouseMove, WindowInput

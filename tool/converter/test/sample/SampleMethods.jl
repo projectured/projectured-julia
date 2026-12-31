@@ -1,5 +1,5 @@
 function get_total(items)
-    return prod(item -> item.size, items)
+    return mapfoldl(item -> item.size, *, items)
 end
 
 get_area(box::Box) = box.width * box.width

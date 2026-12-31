@@ -56,6 +56,21 @@ function memcmp(first, second, count)
     ccall((:memcmp, C_LIBRARY), Cint, (Ptr{CardAddress}, Ptr{CardAddress}, Csize_t), first, second, count)
 end
 
+"A file of C. The declaration does not name its parts."
+mutable struct LetterFile end
+
+function fopen(path, mode)
+    ccall((:fopen, C_LIBRARY), Ptr{LetterFile}, (Ptr{Cchar}, Ptr{Cchar}), path, mode)
+end
+
+function fputs(text, file)
+    ccall((:fputs, C_LIBRARY), Cint, (Ptr{Cchar}, Ptr{LetterFile}), text, file)
+end
+
+function fclose(file)
+    ccall((:fclose, C_LIBRARY), Cint, (Ptr{LetterFile},), file)
+end
+
 # The program names none of these.
 struct UnusedPart
     letters::NTuple{4, UInt8}

@@ -46,6 +46,7 @@ function test_foreign_calls()
     end
     @testset "the memory of a list" begin
         @test ForeignProgram.read_byte_parts(ForeignProgram.fill_places(16)) == (258, 0x8000000000010200, true)
+        @test ForeignProgram.read_rows(3) == [1, 2, 3, 5, 6, 7]
     end
 end
 
@@ -98,6 +99,10 @@ end
 function test_number_types()
     @testset "large numbers" begin
         @test 0xffffffffffffffff == ~UInt64(0) && 0x8000000000000000 == UInt64(1) << 63 && 0x7fffffffffffffff + 0x0000000000000001 == 0x8000000000000000
+    end
+
+    @testset "a file of C with an open type" begin
+        @test ForeignProgram.write_letter_row("/dev/null", "tea") && ForeignProgram.write_letter_row("/dev/null", "")
     end
 
     @testset "texts of characters and bytes" begin

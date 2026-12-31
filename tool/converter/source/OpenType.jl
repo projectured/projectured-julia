@@ -179,10 +179,10 @@ function gives_function(c::Conversion, x, seen::Vector{Symbol} = Symbol[])
 end
 
 """
-Whether the variable `name` holds a function at each place: the method gives it a value only with `name = value`, and each such value is
-always a function. An argument and a variable of a loop can hold each value.
+The code of each value that the variable `name` gets, or `nothing` when it can have another value: an argument, a variable of a loop or
+of a `catch`, or a part of a tuple. So the method gives the variable a value only with `name = value`.
 """
-function holds_function(c::Conversion, name::Symbol, seen::Vector{Symbol} = [name])
+function find_variable_values(c::Conversion, name::Symbol)
     values = Any[]
     names_variable(target) = target === name || get_head(target) === :(::) && target.args[1] === name
     # Whether each place in `x` that gives the variable a value has the form `name = value`.
@@ -194,9 +194,15 @@ function holds_function(c::Conversion, name::Symbol, seen::Vector{Symbol} = [nam
         x.head === :(=) && get_head(x.args[1]) === :tuple && mentions_name(x.args[1], (name,)) && return false
         return all(is_plain, x.args)
     end
-    get_head(c.code) in (:function, :(=)) && length(c.code.args) == 2 && is_signature(c.code.args[1]) || return false
-    name in find_argument_names(c.code.args[1]) && return false
-    return is_plain(c.code.args[2]) && !isempty(values) && all(value -> gives_function(c, value, seen), values)
+    get_head(c.code) in (:function, :(=)) && length(c.code.args) == 2 && is_signature(c.code.args[1]) || return nothing
+    name in find_argument_names(c.code.args[1]) && return nothing
+    return is_plain(c.code.args[2]) && !isempty(values) ? values : nothing
+end
+
+"Whether the variable `name` holds a function at each place. An argument and a variable of a loop can hold each value."
+function holds_function(c::Conversion, name::Symbol, seen::Vector{Symbol} = [name])
+    values = find_variable_values(c, name)
+    return values !== nothing && all(value -> gives_function(c, value, seen), values)
 end
 
 """
@@ -260,14 +266,16 @@ tests this, and a function gets the call as it is.
 function find_named_type_call(c::Conversion, callee, arguments)
     constructor = c.names.rules.name_constructor
     is_named(argument) = get_head(argument) in (:parameters, :kw)
-    constructor !== nothing && callee isa Symbol && any(is_named, arguments) && has_support(c, "take_made_value") || return nothing
-    is_type_argument(c, callee) || can_be_type(c, callee) || return nothing
+    constructor !== nothing && any(is_named, arguments) && has_support(c, "take_made_value") || return nothing
+    is_type = find_given_structs(c, callee, constructor) !== nothing || callee isa Symbol && is_type_argument(c, callee)
+    is_type || callee isa Symbol && can_be_type(c, callee) || return nothing
+    add_given_structs!(c, callee, constructor)
     words = Any[word for argument in filter(is_named, arguments) for word in (argument.head === :kw ? (argument,) : argument.args)]
     parts = Any[get_head(word) === :... ? Expr(:..., convert_named_values(c, word.args[1]; is_needed = true)) : word for word in words]
     names = Expr(:support, "list_named_values", Expr(:tuple, Expr(:parameters, parts...)))
     list = Expr(:ref, GlobalRef(Core, :Any), filter(!is_named, arguments)...)
     made = Expr(:support, "take_made_value", Expr(:call, GlobalRef(constructor.owner, constructor.name), callee, list, names))
-    is_type_argument(c, callee) && return made
+    is_type && return made
     return Expr(:if, Expr(:call, GlobalRef(Core, :isa), callee, GlobalRef(Core, :Type)), made, Expr(:value_call, callee, Expr(:parameters, parts...), filter(!is_named, arguments)...))
 end
 
@@ -300,10 +308,43 @@ Whether `x` is a type that only the run knows and that can stand before a list: 
 `eltype(list)[a, b]` has it, a call that gives a struct of the program, as `find_type(Memo)[a, b]`, or the type parameter of a local function, as in `T[a, b]`.
 """
 gives_item_type(c::Conversion, x) = has_support(c, "make_list_of_type") &&
-    (get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eltype) || find_given_structs(c, x) !== nothing || is_type_of_closure(c, x))
+    (get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eltype) || x isa Expr && find_given_structs(c, x) !== nothing || is_type_of_closure(c, x))
 
 "Whether the variable `x` is a type parameter of a local function, which gets a type as its argument in Giulia."
 is_type_of_closure(c::Conversion, x) = x isa Symbol && has_part(c.code) do part
     (part !== c.code && is_local_function(part) || is_closure(part)) && get_head(part.args[1]) === :where && x in part.args[1].args[2:end] &&
         write_out_type_parameters(c, part.args[1]) !== part.args[1]
 end
+
+"The added function that gives the name of a type in Julia for its name in Giulia, which can be longer."
+const JULIA_NAME = :get_name_in_julia
+
+"""
+The method of the added function that `nameof(type)` goes through, or no definition for a program without a type that has a longer name in Giulia, such as
+
+    function get_name_in_julia(name::Symbol)
+        if (name === :ListNode_CollectionModule)
+            return :ListNode
+        end
+        return name
+    end
+
+Two modules of a program can have a type with one name, and Giulia has no modules. So the text of Giulia has a longer name for each of them.
+"""
+function make_name_answer(names::ProgramNames, definitions::Vector{Definition})
+    function is_named_type(thing)
+        type = Base.invokelatest(isdefined, thing...) ? Base.unwrap_unionall(Base.invokelatest(getglobal, thing...)) : nothing
+        return type isa DataType && (type.name.module, type.name.name) == thing
+    end
+    changed = sort!([name => thing[2] for (thing, name) in names.names if name != make_plain_name(thing[2]) && is_named_type(thing)]; by = first)
+    isempty(changed) && return Definition[]
+    rows = [Expr(:&&, Expr(:call, GlobalRef(Core, :(===)), :name, QuoteNode(Symbol(name))), Expr(:return, QuoteNode(own))) for (name, own) in changed]
+    call = Expr(:call, find_added_function(JULIA_NAME), Expr(:(::), :name, GlobalRef(Core, :Symbol)))
+    form = Expr(:function, call, Expr(:block, rows..., Expr(:return, :name)))
+    get_name(names, (OpenTypeModule, JULIA_NAME))
+    neighbor = first(definitions)
+    return [Definition(:method, neighbor.owner, neighbor.file, neighbor.line, form, form, ADDED)]
+end
+
+"Whether a type of the program has a longer name in Giulia, so the program has the added function for it."
+has_longer_types(names::ProgramNames) = haskey(names.names, (OpenTypeModule, JULIA_NAME))

@@ -115,7 +115,7 @@ function write_statement!(c::Conversion, x, goal::Goal)
         write_statement!(c, changed, nothing)
         return write_line!(c, "return nothing")
     end
-    goal === nothing && (x = write_index_change(c, x))
+    goal === nothing && (x = write_address_copy(c, write_index_change(c, x)))
     head, items = x.head, x.args
     if is_local_function(x)
         write_local_function!(c, x)
@@ -187,11 +187,38 @@ A call as a statement, or a value that the method gives back. A call that throws
 Giulia does not know that a function of the program always throws, so an `error` ends the path.
 """
 function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
+    goal === nothing && STOPPING_STATEMENTS in c.forms && return write_statement_or_stop!(c, x)
+    return write_plain_text!(c, x, goal)
+end
+
+"""
+Write the statement `x`, whose value nobody reads. When the converter has no text for a part of it, the statement becomes a stop with the
+name of the method and the reasons in its error, and the conversion goes back to its state before the statement.
+"""
+function write_statement_or_stop!(c::Conversion, x::Expr)
+    kept = [name => copy(getfield(c, name)) for name in fieldnames(Conversion) if getfield(c, name) isa Union{AbstractDict, AbstractSet, Vector}]
+    old_reasons = copy(c.reasons); depth, temporary_count, field_count = c.depth, c.temporary_count, c.field_count
+    write_plain_text!(c, x, nothing)
+    c.reasons == old_reasons && return nothing
+    reasons = join(sort!([get_reason_text(reason) for (reason, count) in c.reasons if count != get(old_reasons, reason, 0)]), "; ")
+    # The callers hold the lists and the tables, so each one gets its old content back.
+    for (name, old) in kept
+        items = empty!(getfield(c, name))
+        old isa Vector ? append!(items, old) : old isa AbstractSet ? union!(items, old) : merge!(items, old)
+    end
+    c.depth, c.temporary_count, c.field_count = depth, temporary_count, field_count
+    name = string(join(filter(!=(:Main), fullname(c.owner)), "."), ".", print_plain(get_signature_call(c.code.args[1]).args[1]))
+    return write_line!(c, write_value!(c, Expr(:support, MISSING_FORM_STOP, string(STOP_CAUSES.refused, "a statement of ", name, " (", reasons, ")"))))
+end
+
+"The text of `write_plain_statement!`, with all reasons against it."
+function write_plain_text!(c::Conversion, x::Expr, goal::Goal)
     if ends_path(c, x)
         write_line!(c, write_value!(c, x))
         find_global(c, x.args[1]).value in (throw, error, rethrow) || write_line!(c, "error(\"a call that never gives a value gave one\")")
         return nothing
     end
+    x.head === :support && x.args[1] == MISSING_FORM_STOP && return write_line!(c, write_value!(c, x))
     if goal === nothing && x.head === :call && length(x.args) == 3 && is_push(c, x)
         check_changed_place!(c, x.args[2])
         return write_line!(c, string("push!(", write_arguments!(c, name_item_types(c, x.args[2:end])), ")"))
@@ -491,11 +518,16 @@ function write_try!(c::Conversion, items, goal::Goal)
         write_in_scope!(() -> write_block!(c, part, part_goal), c, :block, part; arguments)
     write_line!(c, "try")
     # Giulia refuses an index without a method before the run, and the `catch` can wait for its `MethodError`.
+    # The `catch` of an executable would take the stop of a statement without a text, and the run would go on. So no statement stops alone in front of a `catch`.
+    can_stop = items[3] !== false && STOPPING_STATEMENTS in c.forms
+    can_stop && delete!(c.forms, STOPPING_STATEMENTS)
     write_part_block!(:open_call in c.forms && has_support(c, "open_value") ? open_index_targets(c, items[1]) : items[1], goal)
+    can_stop && push!(c.forms, STOPPING_STATEMENTS)
     if items[3] !== false && items[2] isa Symbol && !is_unused_name(items[2])
         write_in_scope!(c, :block, items[3]; arguments = [items[2]]) do
             write_line!(c, string("catch ", write_value!(c, items[2])))
-            write_block!(c, items[3], goal)
+            is_kept = !(items[2] in find_scope_names(items[3]; is_deep = true).assigned)
+            write_block!(c, is_kept ? repeat_caught(c, items[3], items[2]) : items[3], goal)
         end
     elseif items[3] !== false
         write_line!(c, "catch")
@@ -508,6 +540,16 @@ function write_try!(c::Conversion, items, goal::Goal)
     length(items) >= 5 && (add_reason!(c, :other_form, "the `else` of a `try`"); write_hidden!(c, items[5]))
     write_line!(c, "end")
     return nothing
+end
+
+"""
+The code `x` of a `catch` block with `rethrow()` for `rethrow(name)`, where `name` is the caught exception. Giulia takes no value there.
+A `try` inside has an exception of its own, and a function can run after the block.
+"""
+function repeat_caught(c::Conversion, x, name::Symbol)
+    x isa Expr && !(x.head in (:quote, :inert, :try)) && !is_closure(x) && !is_local_function(x) || return x
+    x.head === :call && length(x.args) == 2 && x.args[2] === name && has_meaning(c, x.args[1], rethrow) && return Expr(:call, x.args[1])
+    return Expr(x.head, map(part -> repeat_caught(c, part, name), x.args)...)
 end
 
 """
