@@ -2194,6 +2194,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             write(joinpath(folder, "numbers"), "10 eeeeeeeeee\n10(Any, Int) ffffffffff\n")
             give_long_numbers!(SAMPLE.names, folder)
             @test readlines(joinpath(folder, "numbers")) == ["10 " * compute_long_number("SampleProgram.describe"), "10(Any, Int) " * compute_long_number("SampleProgram.describe(Any,Int)")]
+            # A comment or an empty line between two fields does not end the fields of a struct.
+            write(joinpath(folder, "SampleProgram.gl"), "struct Label₇\n    # The size.\n    size₈\n\n    # The text.\n    # It has two lines.\n    text₉::String\nend\n")
+            write(joinpath(folder, "numbers"), "7 bbbbbbbbbb\n8 cccccccccc\n9 dddddddddd\n")
+            give_long_numbers!(SAMPLE.names, folder)
+            @test readlines(joinpath(folder, "numbers")) == ["7 " * compute_long_number("SampleProgram.Label"), "8 " * compute_long_number("SampleProgram.Label.size"), "9 " * compute_long_number("SampleProgram.Label.text")]
             # The library keeps its numbers, and a method that the program gives to its function gets one of its own.
             isempty_number = "srfblqphax"
             kept = minimum(setdiff(SAMPLE.names.library.long_numbers, [isempty_number]))

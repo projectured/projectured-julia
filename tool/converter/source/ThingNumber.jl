@@ -70,7 +70,7 @@ function collect_number_keys(names::ProgramNames, folder::String)
                 key = get_thing_key(names, things[definition[2]])
                 keys[read_short_number(definition[3])] = key
                 owner = endswith(definition[1], "struct") ? key : nothing
-            elseif owner !== nothing
+            elseif owner !== nothing && !occursin(r"^\s*(#|$)", line)      # a comment or an empty line can stand between two fields
                 field = match(r"^    ([A-Za-z0-9_!]+)([₀-₉]+)(?:::| = |$)", line)
                 field === nothing ? (owner = nothing) : (keys[read_short_number(field[2])] = string(owner, ".", field[1]))
             end
