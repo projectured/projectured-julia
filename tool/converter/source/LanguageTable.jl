@@ -528,7 +528,13 @@ const MACRO_REASONS = Dict{Symbol, Symbol}(
     Symbol("@threads") => :task, Symbol("@r_str") => :regular_expression, Symbol("@ccall") => :c_call,
     Symbol("@cfunction") => :c_call, Symbol("@eval") => :evaluation, Symbol("@generated") => :evaluation, Symbol("@cmd") => :file_or_process)
 
-"The words that no name of a program can be."
+"The words that name a function of the language and that a variable can have too."
+const FUNCTION_WORDS = Set(["length", "copy", "new", "error", "round", "div", "rem", "xor", "sqrt", "typeof", "throw", "rethrow", "codeunit", "ncodeunits", "objectid", "hasmethod", "reinterpret"])
+
+"The form of a definition where no variable has a name of `FUNCTION_WORDS`."
+const OTHER_NAMES = :other_names
+
+"The words that no name of a program can be. A variable can have those of `FUNCTION_WORDS`."
 const RESERVED_NAMES = Set{String}(split(
     "baremodule begin break catch const continue do else elseif end export false finally for function global if import let " *
     "local macro module quote return struct true try using while new requires provides declares keeps maintains restrictions isa in where nothing Inf NaN " *

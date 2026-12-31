@@ -312,13 +312,15 @@ function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refuse
 end
 
 """
-Give a refused definition an older form: an `if`, a block and an assignment as lines in front of the statement with their value, or the text without the form of its
-source. The result is `false` when the definition has the oldest form already.
+Give a refused definition an older form: first a loop in place of each list from a rule, then also an `if`, a block and an assignment as lines in front of the
+statement with their value, or the text without the form of its source. The result is `false` when the definition has the oldest form already.
 """
 function leave_new_form!(program::ConvertedProgram, index::Int, message::String)
     old = program.definitions[index]
-    if !any(in(old.forms), (OLDER_FORMS, :replacement, STOPPING_BODY)) && old.definition.kind in (:method, :struct, :constant)
-        new = convert_definition(program.names, old.definition, union(old.forms, [OLDER_FORMS]))
+    has_fixed_form = any(in(old.forms), (OLDER_FORMS, :replacement, STOPPING_BODY)) || !(old.definition.kind in (:method, :struct, :constant))
+    for form in (LOOP_LISTS, OLDER_FORMS)
+        (has_fixed_form || form in old.forms) && continue
+        new = convert_definition(program.names, old.definition, union(old.forms, [form]))
         new !== nothing && is_accepted(new) && new.text != old.text && (program.definitions[index] = new; keep_refusal!(program, old, message); return true)
     end
     return leave_source_form!(program, index, message)
@@ -506,7 +508,8 @@ struct that has an error.
 The type above such a type is in the result too when the text does not define it.
 """
 function find_missing_types(program::ConvertedProgram, indices::Vector{Int})
-    defined = Set(program.definitions[index].thing for index in indices if makes_type(program.definitions[index].definition))
+    gives_type(converted) = makes_type(converted.definition) || converted.thing in program.names.type_names
+    defined = Set(program.definitions[index].thing for index in indices if gives_type(program.definitions[index]))
     is_type(thing) = find_meaning(program.names, thing...).kind === :type
     things = Set{Thing}()
     for index in indices

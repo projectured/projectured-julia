@@ -177,12 +177,13 @@ function add_variable!(c::Conversion, name::Symbol, kind::Symbol)
     plain = make_plain_name(name)
     can_share = kind in (:block, :closure)
     function is_free(text)
-        (text in RESERVED_NAMES || text in c.module_names) && return false
+        (text in RESERVED_NAMES && !can_hide(c, text) || text in c.module_names) && return false
         any(((other, taken),) -> taken == text && (other !== name || kind !== :argument), c.locals) && return false
         kind === :argument && return true
         return can_share ? get(c.variable_kinds, text, kind) === kind : !haskey(c.variable_kinds, text)
     end
     text = is_free(plain) ? plain : first(string(plain, "_", number) for number in Iterators.countfrom(2) if is_free(string(plain, "_", number)))
+    text in FUNCTION_WORDS && push!(c.hiding_names, text)
     if kind !== :argument
         c.variable_kinds[text] = kind
         # The variable that this one hides has its value again after the scope, so its name stays taken.
@@ -190,6 +191,12 @@ function add_variable!(c::Conversion, name::Symbol, kind::Symbol)
     end
     return c.locals[name] = text
 end
+
+"Whether a variable can have the name of a function of the language, as `length` in `length = 3`. No call finds the function then."
+can_hide(c::Conversion, text::String) = text in FUNCTION_WORDS && isdisjoint((OLDER_FORMS, OTHER_NAMES), c.forms)
+
+"Whether a call in the text needs a function of the language that a variable of the definition hides."
+has_hidden_call(c::Conversion) = any(name -> any(line -> occursin(Regex(string("(?<![\\w.])", name, "\\(")), line), c.lines), c.hiding_names)
 
 "Whether a name has only the letter `_`. Julia gives such a variable no value."
 is_unused_name(name) = all(==('_'), string(name))

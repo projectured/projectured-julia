@@ -223,10 +223,9 @@ function find_argument(c::Conversion, x::Symbol)
 end
 
 """
-Whether the list `x` in `eachindex(x)` can be a tuple, for which Giulia has no `eachindex`: only the run knows its type, or an answer of Giulia
-says so.
+Whether `eachindex(x)` needs the function that also takes a tuple: an answer of Giulia says so, or the text has an older form and only the run knows the type of `x`.
 """
-can_be_tuple(c::Conversion, x) = has_support(c, "list_tuple_places") && (:tuple_places in c.forms || is_open_list(c, x, true))
+can_be_tuple(c::Conversion, x) = has_support(c, "list_tuple_places") && (:tuple_places in c.forms || OLDER_FORMS in c.forms && is_open_list(c, x, true))
 
 "Whether a tuple type names the type of each value."
 is_exact_tuple(type) = type isa DataType && type <: Tuple && isconcretetype(type)

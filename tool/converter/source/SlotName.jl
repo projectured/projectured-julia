@@ -34,7 +34,7 @@ function parse_type(text::AbstractString)
     # Giulia writes `:if` in a message, and `Symbol("if")` in the text of a method, because the text `:if` is no symbol there.
     symbol = match(r"^Symbol\(\"([A-Za-z_]\w*!?)\"\)$", text)
     symbol === nothing || return TypeTree(string(":", symbol[1]))
-    head === nothing && return text == "Tuple" ? ANY_TUPLE : TypeTree(text)
+    head === nothing && return text == "Tuple" ? ANY_TUPLE : simplify_type(TypeTree(text))
     name = text[1:head-1]
     parts = split_types(chop(text, head = head, tail = 1))
     name == "@NamedTuple" || return simplify_type(TypeTree(name, map(parse_type, parts)))
@@ -50,6 +50,8 @@ The one text of a type: `Slot{Int}` for `Slot{Int,<:Any}`, `AbstractMatrix{Int}`
 before all others. A union with `Any` in it is `Any`.
 """
 function simplify_type(type::TypeTree)
+    type.name == "Cvoid" && return TypeTree("Nothing")
+    Symbol(type.name) in C_TYPE_NAMES && return TypeTree(GIULIA_TYPES[getfield(Base, Symbol(type.name))], type.parts)
     isempty(type.parts) && return type
     if type.name == "Union"
         members = TypeTree[]
@@ -58,6 +60,7 @@ function simplify_type(type::TypeTree)
         members = unique(write_type_tree, members)
         return length(members) == 1 ? only(members) : TypeTree("Union", sort!(members; by = member -> (member.name != "Nothing", write_type_tree(member))))
     end
+    type.name == "NTuple" && return TypeTree("Tuple", fill(type.parts[2], parse(Int, type.parts[1].name)))
     (type.name in ("Tuple", "@NamedTuple") || is_limited_parameter(type)) && return type
     array_name = type.name == "AbstractArray" && length(type.parts) == 2 ? get(ARRAY_NAMES, type.parts[2].name, nothing) : nothing
     array_name === nothing || return simplify_type(TypeTree(array_name, type.parts[1:1]))

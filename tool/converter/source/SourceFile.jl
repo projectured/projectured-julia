@@ -70,6 +70,12 @@ function read_source_file(path::String)
         end
         (is_leaf(node) || kind(node) == K"macro_name") && return nothing      # the name of a module, or a condition
         read_gap!(get_first(node))
+        if kind(node) == K"doc" && kind(last(get_parts(node))) == K"module"    # the program in Giulia has no module that keeps the docstring
+            lost_count += count(==('\n'), get_text(first(get_parts(node)))) + 1
+            is_attached && (lost_count += count(==('\n'), pop!(groups)) + 1)
+            place = get_first(last(get_parts(node)))
+            return visit(last(get_parts(node)))
+        end
         if is_definition_node(node)
             comment = join((string(group, "\n") for group in groups), "\n")
             isempty(groups) || is_attached || (comment = string(comment, "\n"))

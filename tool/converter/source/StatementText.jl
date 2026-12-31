@@ -108,12 +108,23 @@ is_conditional(x) = get_head(x) === :if && length(x.args) == 3 && all(part -> !(
 
 "The text of the conditional `x`, or `nothing` when a value of it needs lines of its own."
 function write_conditional!(c::Conversion, x::Expr)
-    OLDER_FORMS in c.forms && return nothing
+    (OLDER_FORMS in c.forms || x in c.long_choices) && return nothing
     reasons, count = copy(c.reasons), c.temporary_count
     text, lines = capture_lines!(() -> write_value!(c, x), c)
     isempty(lines) && !occursin('\n', text) && return text
     merge!(empty!(c.reasons), reasons)
     c.temporary_count = count
+    push!(c.long_choices, x)
+    return nothing
+end
+
+"Whether a method can give the value of a change of the place `target`, as in `return box.size = 3`. A result with a type of its own has a line of its own."
+can_return_change(c::Conversion, target) = get_head(target) in (:ref, :.) && !(OLDER_FORMS in c.forms) && !any(form -> occursin(RESULT_FORM, string(form)), c.forms)
+
+"Write the assignment `x` to a field or to an element as the value of the method."
+function write_returned_change!(c::Conversion, x::Expr)
+    write_statement!(c, x, nothing)
+    c.lines[end] = replace(c.lines[end], r"^ *" => s"\0return ")
     return nothing
 end
 
@@ -123,7 +134,7 @@ function write_statement!(c::Conversion, x, goal::Goal)
     goal === :return && (x = make_whole_text(c, x, "the result"))
     x isa Expr || return goal === nothing ? (write_value!(c, x); nothing) : write_goal!(c, write_value!(c, x), goal)
     is_test_mark(x) && return write_test_mark!(c, x, goal)
-    x = join_type_tests(c, x)
+    OLDER_FORMS in c.forms && (x = join_type_tests(c, x))
     if goal === :return && is_last_index_change(c, x) && (changed = write_index_change(c, x)) !== x
         write_statement!(c, changed, nothing)
         return write_line!(c, "return nothing")
@@ -136,10 +147,13 @@ function write_statement!(c::Conversion, x, goal::Goal)
     elseif head === :block
         write_items!(c, items, goal)
     elseif head === :if || head === :elseif
-        text = goal === :return && is_conditional(x) ? write_conditional!(c, x) : nothing
-        text === nothing || return write_line!(c, string("return ", text))
+        text = goal in (:return, :value) && is_conditional(x) ? write_conditional!(c, x) : nothing
+        text === nothing || return write_goal!(c, text, goal)
         write_branches!(c, x, goal, "if")
         write_line!(c, "end")
+    elseif (head === :&& || head === :||) && goal === :return && !(OLDER_FORMS in c.forms) && is_throw(c, items[2])
+        write_statement!(c, x, nothing)
+        write_goal!(c, head === :&& ? "false" : "true", goal)
     elseif (head === :&& || head === :||) && (goal === nothing || OLDER_FORMS in c.forms && needs_lines(items[2]) || goal !== :value && is_effect(c, items[2]) || :open_call in c.forms)
         condition = write_value!(c, items[1])
         write_line!(c, string("if ", head === :&& ? condition : string("!", condition)))
@@ -157,10 +171,12 @@ function write_statement!(c::Conversion, x, goal::Goal)
         is_place(target) = !(target isa Symbol) && !is_signature(target)
         targets, value = split_chain(x)
         has_chain = length(targets) > 1 && any(is_place, targets) && (OLDER_FORMS in c.forms || goal isa String || goal === :return)
+        goal === :return && length(targets) == 1 && can_return_change(c, items[1]) && return write_returned_change!(c, x)
         # As the last statement of a block, an assignment is the value.
         goal === :value && !(items[1] isa Symbol && is_unused_name(items[1])) && (goal = nothing)
         has_chain ? write_chain!(c, targets, value, goal) : write_assignment!(c, items[1], items[2], goal)
     elseif haskey(COMPOUND_OPERATORS, head)
+        goal === :return && can_return_change(c, items[1]) && return write_returned_change!(c, x)
         goal === :value && (goal = nothing)
         count, line_count = c.temporary_count, length(c.lines)
         place = make_simple_place!(c, items[1])
@@ -208,8 +224,8 @@ function write_statement!(c::Conversion, x, goal::Goal)
 end
 
 """
-A call as a statement, or a value that the method gives back. A call that throws gives no value.
-Giulia does not know that a function of the program always throws, so an `error` ends the path.
+A call as a statement, or a value that the method gives back. A call that throws gives no value. Giulia does not know that a function of the
+program always throws, so its call as the last statement gets a `return`. In the older form, an `error` behind it ends the path.
 """
 function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
     goal === nothing && STOPPING_STATEMENTS in c.forms && return write_statement_or_stop!(c, x)
@@ -239,8 +255,10 @@ end
 "The text of `write_plain_statement!`, with all reasons against it."
 function write_plain_text!(c::Conversion, x::Expr, goal::Goal)
     if ends_path(c, x)
-        write_line!(c, write_value!(c, x))
-        find_global(c, x.args[1]).value in (throw, error, rethrow) || write_line!(c, "error(\"a call that never gives a value gave one\")")
+        is_known = find_global(c, x.args[1]).value in (throw, error, rethrow)
+        needs_stop = !is_known && (OLDER_FORMS in c.forms || :stopping_call in c.forms || !(goal in (nothing, :return)))
+        write_line!(c, is_known || needs_stop || goal === nothing ? write_value!(c, x) : string("return ", write_value!(c, x)))
+        needs_stop && write_line!(c, "error(\"a call that never gives a value gave one\")")
         return nothing
     end
     x.head === :support && x.args[1] == MISSING_FORM_STOP && return write_line!(c, write_value!(c, x))
@@ -264,27 +282,38 @@ is_throw(c::Conversion, x) = get_head(x) === :call &&
     (meaning = find_global(c, x.args[1]); meaning !== nothing && (meaning.value in (throw, error, rethrow) || meaning.thing in c.names.stopping))
 
 """
-Whether the inference of Julia knows that a call never gives a value. Another method of the function can
-give one. The type of an argument is known when it is a literal or a call of a type, and it is `Any` else.
+The type that the inference of Julia finds for a call, or `nothing` when it does not know the method. It is `Union{}` for a call that never gives a value.
+The type of an argument is known when it is a literal or a call of a type, and it is `Any` else.
 """
-function never_returns(c::Conversion, x)
-    get_head(x) === :call && !any(argument -> get_head(argument) in (:parameters, :kw, :...), x.args) || return false
+function infer_call_type(c::Conversion, x)
+    get_head(x) === :call && !any(argument -> get_head(argument) in (:parameters, :kw, :...), x.args) || return nothing
     meaning = find_global(c, x.args[1])
-    meaning !== nothing && meaning.value isa Union{Function, Type} || return false
+    meaning !== nothing && meaning.value isa Union{Function, Type} || return nothing
     types = map(x.args[2:end]) do argument
         argument isa Union{Number, String, Char, Nothing} && return typeof(argument)
         called = get_head(argument) === :call ? find_global(c, argument.args[1]) : nothing
         return called !== nothing && called.value isa Type ? called.value : Any
     end
     # A function with a replacement can have other arguments in Giulia, and then the call has no method in Julia.
-    return !isempty(Base.invokelatest(methods, meaning.value, Tuple{types...})) &&
-        Base.invokelatest(Base.infer_return_type, meaning.value, Tuple{types...}) === Union{}
+    isempty(Base.invokelatest(methods, meaning.value, Tuple{types...})) && return nothing
+    return Base.invokelatest(Base.infer_return_type, meaning.value, Tuple{types...})
 end
+
+"Whether the inference of Julia knows that a call never gives a value. Another method of the function can give one."
+never_returns(c::Conversion, x) = infer_call_type(c, x) === Union{}
 
 is_push(c::Conversion, x) = (meaning = find_global(c, x.args[1]); meaning !== nothing && meaning.value === push!)
 
-"Whether `x` is a call for its effect, whose value is no `Bool`, also behind conditions."
-is_effect(c::Conversion, x) = get_head(x) in (:&&, :||) ? is_effect(c, x.args[2]) : get_head(x) === :call && (name = x.args[1]; name isa Symbol && endswith(string(name), "!") && name !== :! || is_throw(c, x))
+"Whether `x` is a call for its effect, whose value is no `Bool`, also behind conditions. Giulia takes another value behind `||` when only the run knows its type."
+function is_effect(c::Conversion, x)
+    get_head(x) in (:&&, :||) && return is_effect(c, x.args[2])
+    get_head(x) === :call || return false
+    name = x.args[1]; has_mark = name isa Symbol && endswith(string(name), "!") && name !== :!
+    is_throw(c, x) && return true
+    has_mark && !(OLDER_FORMS in c.forms) || return has_mark
+    type = infer_call_type(c, x)
+    return type === nothing || typeintersect(type, Bool) === Union{}
+end
 
 function write_items!(c::Conversion, items, goal::Goal)
     parts = join_local_methods(c, filter(part -> !(part isa LineNumberNode), items))
@@ -531,7 +560,8 @@ function write_loop_part!(c::Conversion, parts, body; outer = Symbol[], is_ended
     end
     target, values = parts[1].args
     text = write_iterated!(c, values)
-    write_in_scope!(c, :block; arguments = find_target_names(target)) do
+    # The variable of the loop hides another one with its name, as in Julia.
+    write_in_scope!(c, OLDER_FORMS in c.forms ? :block : :argument; arguments = find_target_names(target)) do
         inner = Pair{String, Expr}[]
         is_flat(part) = part isa Symbol
         if get_head(target) === :tuple && all(is_flat, target.args) && !(:by_index in c.forms)
@@ -541,7 +571,8 @@ function write_loop_part!(c::Conversion, parts, body; outer = Symbol[], is_ended
             push!(inner, make_temporary!(c) => target)
             name = first(only(inner))
         else
-            name = target isa Symbol && is_unused_name(target) ? make_temporary!(c) : write_part_target!(c, inner, target)
+            is_unused = target isa Symbol && is_unused_name(target)
+            name = !is_unused ? write_part_target!(c, inner, target) : OLDER_FORMS in c.forms ? make_temporary!(c) : "_"
         end
         write_line!(c, string("for ", name, " in ", text))
         c.depth += 1

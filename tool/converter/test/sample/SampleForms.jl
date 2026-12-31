@@ -3117,3 +3117,74 @@ choose_box(box::Box, other::Union{Nothing, Box}) = "two"
 "A selected call with a symbol in a type."
 get_facet(shape::Shape, ::Val{:kind}) = "a shape"
 get_facet(box::Box, kind::Val{:kind}) = string("a box and ", invoke(get_facet, Tuple{Shape, Val{:kind}}, box, kind))
+
+"Forms that stay: a second name of a struct, a loop that does not use its variable, a short tuple with names, a rule in a tuple and a choice in a choice."
+function describe_crate(crate::SecondName, count::Int)
+    total = 0
+    for _ in 1:count
+        total += crate.size
+    end
+    limits = (; count, crate.size, name = "crate")
+    return (limits, Tuple(size + 1 for size in (total, count)), total > 9 ? "large" : total > 3 ? "middle" : "small")
+end
+
+"Two type tests of one variable, and a second name as a value and as a constructor."
+is_label_or_box(value) = value isa SecondName || value isa Box
+find_crate_type(is_label::Bool) = is_label ? SecondName : Box
+make_crate(size::Int) = SecondName(size, "crate")
+make_crates(sizes::Vector{Int}) = SecondName[SecondName(size, "crate") for size in sizes]
+sum_crates(crates::Vector{SecondName}) = sum(crate.size for crate in crates)
+
+"Names of C for the types of Julia."
+count_bytes(sizes::Vector{Cint}, limit::Csize_t)::Cint = min(sum(sizes), Cint(limit)) + Cint(1)
+
+is_no_address(address::Ptr{Cvoid}, others::Vector{Ptr{Cvoid}}) = address == C_NULL && isempty(others)
+
+"Variables with the name of a function of the language, and a loop whose variable has the name of a later one."
+function measure_boxes(boxes, length::Int)
+    total = 0
+    for box in boxes
+        total += box.width
+    end
+    box = Box(total + length)
+    copy = box.width
+    return copy
+end
+
+"The loop hides the function `length`, and the last line calls it."
+function sum_lengths(items)
+    total = 0
+    for length in items
+        total += length
+    end
+    return total + length(items)
+end
+
+"A condition as the last statement, in front of an error and of a call that can give each value."
+function check_width(box)
+    box.width > 0 || error("no width")
+end
+check_name!(names, name) = name in names || add_name!(names, name)
+add_name!(names, name) = (push!(names, name); length(names) > 1)
+
+"A change of a field and of an element as the last statement, whose value is that of the method."
+function raise_count!(counter, step)
+    counter.count += step
+end
+function mark_place!(marks, place::Int, name)
+    marks[place] = isempty(name) ? "none" : name
+end
+keep_items!(counter, items) = counter.items = items
+function make_setters(counter)
+    set_count = count -> (counter.count = count)
+    return (set_count, () -> counter.count += 1)
+end
+
+"Ranges, tuples and a part of a list as arguments, and the two signs of a division."
+list_steps(count::Int, first, last) = (map(step -> step * 2, 1:count), any(step -> step > count, (first, last)), maximum(view(first:last, 1:2)))
+split_steps(count) = (count % 26, count ÷ 26, string(count; base = 16, pad = 4), vcat(count, [1, 2]))
+find_lonely_mark(mark) = haskey(IdDict{Any, Nothing}(mark => nothing), mark) && isempty(NamedTuple())
+
+"A number with a fixed count of digits, and the places of a list whose type only the run knows."
+describe_share(share) = string(round(share; digits = 2))
+list_places_of(items) = [place + 1 for place in eachindex(items)]

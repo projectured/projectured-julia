@@ -93,12 +93,13 @@ struct ProgramNames
     left_out::Dict{Definition, Vector{String}}
     own_functions::Set{Thing}
     left_out_checks::Vector{LeftOutCheck}
+    type_names::Set{Thing}                                              # the constants that are a name for a type, such as `const Cell = Box{Any}`
     source_files::Dict{String, SourceFile}                              # the statements of each file with their comments, for the form of the source
     source_results::Dict{Tuple{String, Int, String}, SourceResult}      # for a statement and a converted text, the text with the form of the source
     refused_forms::Dict{Tuple{String, Int, String}, String}             # for a definition with a form that Giulia refused, the first message
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict(), Set(), LeftOutCheck[], Dict(), Dict(), Dict())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict(), Set(), LeftOutCheck[], Set(), Dict(), Dict(), Dict())
 
 "Whether `thing` belongs to the program: a module of the program has it, or it is one of its `own_functions`."
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1]) || thing in names.own_functions
@@ -318,16 +319,18 @@ mutable struct Conversion
     shared_names::Set{Symbol}                   # the variables that a closure assigns
     module_names::Set{String}                   # the names that the code reads from a module, as `reverse` in `Base.reverse(items)`
     late_names::IdDict{Expr, Vector{Symbol}}    # for a statement, the variables that a closure in it gives their first value
+    long_choices::Base.IdSet{Expr}              # each `test ? a : b` that needs lines of its own
     local_functions::Set{String}
     opened_names::Set{String}                   # the variables whose first value has an open type, because a later one has another type
     open_goals::Set{String}                     # those of them that get their first value from the lines that the converter writes now
+    hiding_names::Set{String}                   # the variables with the name of a function of the language, such as `length`
     forms::Set{Symbol}                          # the forms that an answer of Giulia asks for
     field_count::Int                            # the count of the fields that a `new` gives values
     can_leave_fields::Bool                      # whether a `new` can leave the last fields without a value
 end
 
 Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}(); code = nothing) =
-    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), find_module_names(owner, code), IdDict(), Set(), Set(), Set(), forms, 0, false)
+    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), find_module_names(owner, code), IdDict(), Base.IdSet{Expr}(), Set(), Set(), Set(), Set(), forms, 0, false)
 
 """
 The names that the code of the module `owner` reads from a module, without those of the keywords of the method, and the names of the module that
@@ -411,10 +414,93 @@ count_name(x, name::Symbol) = x === name ? 1 : x isa Expr ? sum(part -> count_na
 
 "The text of a type that the code names."
 function write_type!(c::Conversion, x)
+    named = write_named_type!(c, x)
+    named === nothing || return named
     value = mentions_name(x, keys(c.locals)) && !(x isa Expr && x.head === :.) ? nothing : compute_type(c, x)
     value === nothing || return write_type_value!(c, value)
     add_reason!(c, :type_as_value)
     return "TypeValue"
+end
+
+"""
+The text of the type `x` with the names that the source has for a type, such as `Vector{Cell}` for `const Cell = Box{Any}`, and with the parts of a union in the
+order of the source. It is `nothing` for each other type, and for one that Giulia has in another way.
+"""
+function write_named_type!(c::Conversion, x)
+    OLDER_FORMS in c.forms && return nothing
+    named = write_type_name!(c, x)
+    named === nothing || return named
+    get_head(x) === :curly && has_kept_name(c, x) || return nothing
+    is_open_address(c, x) && return "Ptr{Cvoid}"
+    head, parts = x.args[1], x.args[2:end]
+    type = compute_type(c, x)
+    is_tuple = has_meaning(c, head, NTuple) && length(parts) == 2 && parts[1] isa Int && type isa DataType
+    is_tuple && return string("NTuple{", parts[1], ",", write_type!(c, parts[2]), "}")
+    type isa Type && all(part -> part isa Symbol || part isa GlobalRef || get_head(part) in (:curly, :., :<:), parts) || return nothing
+    if has_meaning(c, head, Union)
+        type isa Union && !any(part -> has_missing_reason(c, part), Base.uniontypes(type)) || return nothing
+        return string("Union{", join((write_type!(c, part) for part in parts), ","), "}")
+    end
+    name = find_type_name(c, head)
+    is_plain = name === nothing && find_head_name(c, type) !== nothing && (has_meaning(c, head, Vector) || has_meaning(c, head, AbstractVector) ? 1 : count_needed_parameters(type)) == length(parts) && !(type <: AbstractDict && any(part -> compute_type(c, part) in (Tuple, NamedTuple), parts))
+    name === nothing && !is_plain && !(type <: Tuple) && return nothing
+    name === nothing || add_need!(c, name)
+    head_text = name !== nothing ? get_name(c.names, name) : type <: Tuple ? "Tuple" : find_head_name(c, type)
+    texts = [get_head(part) === :<: ? string("<:", write_type!(c, only(part.args))) : write_type!(c, part) for part in parts]
+    return string(head_text, "{", join(texts, ","), "}")
+end
+
+"Whether the code `x` is `Ptr{Cvoid}`. Giulia has the name `Cvoid` only there."
+is_open_address(c::Conversion, x) = get_head(x) === :curly && length(x.args) == 2 && has_meaning(c, x.args[1], Ptr) &&
+    (x.args[2] === :Cvoid || x.args[2] isa GlobalRef && x.args[2].name === :Cvoid) && has_meaning(c, x.args[2], Cvoid)
+
+"Whether the code `x` of a type has a name for a type in it, a union, whose parts have the order of the source, or a tuple such as `NTuple{4,Int}`."
+has_kept_name(c::Conversion, x) = is_open_address(c, x) || find_type_name(c, x) !== nothing || find_second_name(c, x) !== nothing || get_head(x) in (:curly, :<:) && (has_meaning(c, x.args[1], Union) || has_meaning(c, x.args[1], NTuple) || any(part -> has_kept_name(c, part), x.args))
+
+"The constant of the program that the code `x` names, when it is a name for a type, or `nothing`."
+function find_type_name(c::Conversion, x)
+    meaning = OLDER_FORMS in c.forms ? nothing : find_global(c, x)
+    meaning !== nothing && meaning.kind in (:type, :type_value) || return nothing
+    if get_head(x) === :.
+        owner, name = x.args[1] isa Module ? x.args[1] : find_global(c, x.args[1]).value, x.args[2].value
+    else
+        owner, name = x isa Symbol ? (c.owner, x) : x isa GlobalRef ? (x.mod, x.name) : return nothing
+    end
+    thing = (something(Base.invokelatest(Base.binding_module, owner, name), owner), name)
+    return thing in c.names.type_names ? thing : nothing
+end
+
+"The names of C for a type of Julia, which are words of Giulia too."
+const C_TYPE_NAMES = Set([:Cint, :Cuint, :Cshort, :Cushort, :Clong, :Culong, :Clonglong, :Culonglong, :Cchar, :Cuchar, :Csize_t, :Cssize_t, :Cfloat, :Cdouble])
+
+"The second name of Julia for a type, such as `Cint` and `UInt`, when the code `x` has it and Giulia has it too, or `nothing`."
+function find_second_name(c::Conversion, x)
+    name = x isa GlobalRef ? x.name : x
+    name isa Symbol && !(OLDER_FORMS in c.forms) && (name in C_TYPE_NAMES || name === :UInt && "UInt" in c.names.library.names) || return nothing
+    meaning = find_global(c, x)
+    return meaning !== nothing && meaning.value === getfield(Base, name) ? string(name) : nothing
+end
+
+"The text of the code `x` when it is a name for a type in the program or a second name of Julia, or `nothing`."
+function write_type_name!(c::Conversion, x)
+    second = find_second_name(c, x)
+    second === nothing || return second
+    thing = find_type_name(c, x)
+    thing === nothing && return nothing
+    add_need!(c, thing)
+    return get_name(c.names, thing)
+end
+
+"The name in Giulia of the type `type` without its braces, for a type of the program, a list and a type of the library, or `nothing` for another type."
+function find_head_name(c::Conversion, type)
+    plain = Base.unwrap_unionall(type)
+    plain isa DataType && !(plain <: Union{Tuple, NamedTuple, Type, Val, MIME, Function}) && !has_other_dimensions(plain) || return nothing
+    list_name, thing = find_list_name(plain), (plain.name.module, plain.name.name)
+    list_name === nothing || return list_name
+    find_library_type(c.names, type) === nothing || return find_library_type(c.names, type)
+    is_own_thing(c.names, thing) || return nothing
+    add_need!(c, thing)
+    return get_name(c.names, thing)
 end
 
 """
@@ -530,23 +616,15 @@ end
 
 """
 The name of the function that stands for the constructor of the type `value`, or `nothing` when the
-constructor has the name of its type. In Giulia, a method can have neither the name of an abstract
-type nor a limit in its braces. For the second, the program must have a constant with this type.
+constructor has the name of its type. In Giulia, a method can not have a limit in its braces, and the program must have a constant with this type.
 """
 function find_constructor_name(names::ProgramNames, value)
     plain = value isa Type ? Base.unwrap_unionall(value) : nothing
-    plain isa DataType && is_own_module(names, plain.name.module) || return nothing
-    owner, name = plain.name.module, plain.name.name
-    if isabstracttype(plain)
-        plain.name.wrapper === value || return nothing
-    else
-        has_open_braces(value) || return nothing
-        is_constant(found) = Base.invokelatest(isdefined, owner, found) && isconst(owner, found) && Base.invokelatest(getglobal, owner, found) === value
-        found = filter!(is_constant, Base.invokelatest(Base.names, owner; all = true))
-        isempty(found) && return nothing
-        name = first(sort!(found))
-    end
-    return get_name(names, (owner, Symbol("make_", name)))
+    plain isa DataType && is_own_module(names, plain.name.module) && !isabstracttype(plain) && has_open_braces(value) || return nothing
+    owner = plain.name.module
+    is_constant(found) = Base.invokelatest(isdefined, owner, found) && isconst(owner, found) && Base.invokelatest(getglobal, owner, found) === value
+    found = filter!(is_constant, Base.invokelatest(Base.names, owner; all = true))
+    return isempty(found) ? nothing : get_name(names, (owner, Symbol("make_", first(sort!(found)))))
 end
 
 "A type before the arguments of a call or of a method. Giulia takes no limit in its braces there."

@@ -76,6 +76,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     collect_generator_methods!(names, reader.definitions)
     replaced, uses = match_replacements(names, definitions, replacements)
     find_computed_constants!(names, definitions, replaced)
+    collect_type_names!(names, definitions)
     converted = ConvertedDefinition[]
     declared = Set{Thing}()                         # a second line `function name end` declares nothing new
     for (index, definition) in enumerate(definitions)
@@ -84,7 +85,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
             thing in declared && continue
             thing === nothing || push!(declared, thing)
         end
-        (is_second_name(names, definition) || definition.kind === :macro) && continue
+        (is_second_name(names, definition) && !(find_defined_thing(names, definition) in names.type_names) || definition.kind === :macro) && continue
         result = convert_definition(names, definition)
         push!(converted, haskey(replaced, index) ? use_replacement(names, result, replaced[index]) : result)
     end
@@ -220,6 +221,24 @@ function is_second_name(names::ProgramNames, definition::Definition)
     return name !== nothing && find_meaning(names, definition.owner, name).kind in (:type, :type_value, :function, :module)
 end
 
+"""
+Find the constants that are a name for a type of Giulia, such as `const Cell = Box{Any}` and `const Shelf = Box`. The text of the program keeps such a name. Each
+other second name of a type gets the type itself in its place.
+"""
+function collect_type_names!(names::ProgramNames, definitions::Vector{Definition})
+    for definition in definitions
+        is_second_name(names, definition) && get_head(definition.form.args[1]) === :(=) && definition.form.args[1].args[1] isa Symbol || continue
+        thing = find_defined_thing(names, definition)
+        meaning = find_meaning(names, thing...)
+        meaning.kind in (:type, :type_value) && meaning.value !== Union{} || continue
+        trial = Conversion(names, definition.owner)
+        text = write_type_value!(trial, meaning.value)
+        has_text = occursin("{", text) || meaning.kind === :type && is_own_thing(names, meaning.thing) && text != get_name(names, thing)
+        isempty(trial.reasons) && has_text && push!(names.type_names, thing)
+    end
+    return nothing
+end
+
 "The form of a method without the forms that Giulia does not have and that other statements can replace."
 function change_method_forms(names::ProgramNames, definition::Definition)
     form = open_quoted_code(names, name_own_module(definition.owner, definition.form))
@@ -259,6 +278,10 @@ function write_definition(names::ProgramNames, definition::Definition, forms)
     else
         add_reason!(c, :top_level_code)
         write_hidden!(c, form)
+    end
+    if has_hidden_call(c) && !(OTHER_NAMES in forms)
+        other = write_definition(names, definition, union(forms, [OTHER_NAMES]))
+        return ConvertedDefinition(definition, thing, other.counts, other.text, other.reasons, other.needs, forms)
     end
     return ConvertedDefinition(definition, thing, counts, join(c.lines, "\n"), c.reasons, c.needs, forms)
 end
@@ -651,14 +674,14 @@ the type that Julia finds for all values of the arguments, or `Any` when Giulia 
 A constructor whose code ends with `Box{T}(…)` or `new{T}(…)` has the type `Box{T}`. Another constructor of a struct with types in braces gets the struct without them.
 A method of a print has it at once, because the print of a part can reach the method itself.
 A method of an operation of `FIXED_RESULTS` has the type of this table.
-A method that always throws gives no value in Giulia, and no caller can then use the value of
-another method of the function, or of a call of this method. With `Any` it can. A method that only stops and gives a type
+A function whose methods all throw gives no value in Giulia, so a caller that uses its value needs the type `Any`. In the older form,
+each method that always throws has this type. A method that only stops and gives a type
 in Julia has `Any` too, because Giulia has no call of a value with the type `Type`. So has a method that gives a type or another value.
 """
 function write_missing_result!(c::Conversion, thing, signature, body)
     is_print = thing !== nothing && find_meaning(c.names, thing...).value in PRINT_FUNCTIONS
     is_own_function = thing !== nothing && is_own_thing(c.names, thing) && find_meaning(c.names, thing...).kind === :function
-    is_own_function && (!(thing in c.names.stopping) || thing in c.names.used_stopping) && !(STOPPING_BODY in c.forms) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
+    is_own_function && (OLDER_FORMS in c.forms && !(thing in c.names.stopping) || thing in c.names.used_stopping) && !(STOPPING_BODY in c.forms) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
     has_log(c.names) && thing !== nothing && haskey(LOGGER_RESULTS, find_meaning(c.names, thing...).value) && return string("::", LOGGER_RESULTS[find_meaning(c.names, thing...).value])
     WIDE_RESULT in c.forms && return "::Any"
     :result_type in c.forms || is_print || return ""
@@ -741,7 +764,7 @@ function write_method_name!(c::Conversion, callee, thing)
     type = get_head(callee) === :curly ? compute_type(c, callee) : find_named_type(meaning) !== nothing ? meaning.value : find_meaning(c.names, thing...).value
     name = find_constructor_name(c.names, type)
     name === nothing || return name
-    type isa Type && isabstracttype(type) && add_reason!(c, :method_of_abstract_type)
+    type isa Type && isabstracttype(type) && get_head(callee) === :curly && add_reason!(c, :method_of_abstract_type)
     (get_head(callee) === :curly || find_named_type(meaning) !== nothing) && return write_called_type!(c, type)
     return get_name(c.names, thing)
 end
@@ -771,7 +794,7 @@ end
 is_unnamed(argument::Expr) = length(argument.args) == 1 || is_unused_name(argument.args[1])
 
 function write_argument!(c::Conversion, argument)::String
-    argument isa Symbol && return is_unused_name(argument) ? "::Any" : c.locals[argument]
+    argument isa Symbol && return is_unused_name(argument) ? "_" : c.locals[argument]
     head = get_head(argument)
     if head === :kw || head === :(=)
         named, value = argument.args[1], argument.args[2]
@@ -785,7 +808,8 @@ function write_argument!(c::Conversion, argument)::String
         type = name_types_only!(() -> write_type!(c, argument.args[end]), c)
         is_unnamed(argument) && return string("::", type)
         name = argument.args[1]
-        startswith(type, "Tuple{") && name isa Symbol && is_exact_tuple(compute_type(c, argument.args[2])) && push!(c.tuple_arguments, name)
+        is_tuple_text = startswith(type, r"N?Tuple\{") || find_type_name(c, argument.args[2]) !== nothing
+        is_tuple_text && name isa Symbol && is_exact_tuple(compute_type(c, argument.args[2])) && push!(c.tuple_arguments, name)
         return string(write_argument!(c, name), "::", type)
     end
     add_reason!(c, :other_form, "an argument")
@@ -866,6 +890,7 @@ is_plain_constant(value) = value isa Union{Bool, Int64, Float64} || value isa St
 
 function write_constant!(c::Conversion, form::Expr, thing)
     value = find_constant_value(form)
+    thing in c.names.type_names && return write_line!(c, string("const ", get_name(c.names, thing), " = ", name_types_only!(() -> write_type!(c, value), c)))
     if thing in c.names.computed_constants
         value = STORED_VALUE in c.forms ? make_value_code(find_meaning(c.names, thing...).value) : value
         makes_unique_symbol(value, find_meaning(c.names, thing...).value) && (value = QuoteNode(make_unique_symbol(thing)))

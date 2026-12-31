@@ -86,9 +86,20 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
             "function choose(count)\n    # The name.\n    if (count > 1)\n        temporary_1 = \"many\"\n    else\n        temporary_1 = \"one\"\n    end\n    name = find(temporary_1)\n    return name   # as a text\nend"
     end
 
+    @testset "a keyword without a `;` keeps its place around a changed part" begin
+        for (source, written, form) in [
+                ("draw(box) = show_box(box, size = 1)", "function draw(box)\n    return show_box_2(box; size = 1)\nend", "draw(box) = show_box_2(box, size = 1)"),
+                ("draw(box) = Box(\n    size = 1,\n    color = red)", "function draw(box)\n    return Box(; size = 1, color = red_2)\nend", "draw(box) = Box(\n    size = 1,\n    color = red_2)"),
+                ("draw(box) = show_box(size = 1, box; color)", "function draw(box)\n    return show_box(box_2; size = 1, color = color)\nend", "draw(box) = show_box(size = 1, box_2; color)")]
+            @test give_form(source, written) == form
+        end
+    end
+
     @testset "the reasons of another text" begin
         @test isempty(list_changes("area(box) = box.width * 2", "function area(box)\n    return (box.width * 2)\nend"))
         @test list_changes("function area(box)\n    box.width * 2\nend", "function area(box)\n    return (box.width * 2)\nend") == ["a `return` in front of a value"]
+        @test list_changes("function visit(box)\n    is_open(box) && return\n    show_box(box)\nend", "function visit(box)\n    if is_open(box)\n        return nothing\n    end\n    show_box(box)\n    return nothing\nend") ==
+            ["a `return nothing` for a `return`", "a new line with `return` at the end"]
         # The inner part that has no common shape is no reason, because the part around it has another text.
         @test list_changes("function choose(count)\n    log_count(count)\n    name = find(count > 1 ? \"many\" : \"one\")\n    return Shapes.fill(name)\nend",
             "function choose(count)\n    if (count > 1)\n        temporary_1 = \"many\"\n    else\n        temporary_1 = \"one\"\n    end\n    name = find(temporary_1)\n    return fill(name)\nend") ==
@@ -172,6 +183,14 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
         end
     end
 
+    @testset "a block in brackets with a `return` in a branch of its last statement" begin
+        written = "if a isa Dict\n            return g(a)\n        else\n            return false\n        end"
+        @test give_form("function f(x)\n    return h(_ -> (a = g(x);\n        a isa Dict && g(a)))\nend", "function f(x)\n    return h(function (::Any)\n        a = g(x)\n        $written\n    end)\nend") ==
+            "function f(x)\n    return h(function (::Any)\n        a = g(x)\n        $written\n    end)\nend"
+        @test give_form("f(x) = (a = g(x); a isa Dict && g(a))", "function f(x)\n    a = g(x)\n    if a isa Dict\n        return g(a)\n    else\n        return false\n    end\nend") ==
+            "function f(x)\n    a = g(x)\n    if a isa Dict\n        return g(a)\n    else\n        return false\n    end\nend"
+    end
+
     @testset "two texts without a common shape" begin
         @test give_form("@define_reader size", "function read_size(label)\n    return label.size\nend") === nothing
         @test give_form("const LIMIT = 3", "function LIMIT()\n    return 3\nend") === nothing
@@ -193,6 +212,7 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
         @test have_one_form("f(a) = a + 1 + 2", "f(a) = (a + 1) + 2") && !have_one_form("f(a) = a + 1 + 2", "f(a) = a + (1 + 2)") && !have_one_form("f(a) = a - 1 + 2", "f(a) = (a + 1) - 2")
         # `a && b` as a value is no `if`.
         @test !have_one_form("f(a) = a && b(a)", "function f(a)\n    if a\n        return b(a)\n    end\nend")
+        @test have_one_form("f(a) = (; a, a.size, b = 2, c(a)...)", "f(a) = (a = a, size = a.size, b = 2, c(a)...)") && !have_one_form("f(a) = (; a, b = 2)", "f(a) = (b = 2, a = a)")
         @test !have_one_form("f(a) = a + 1", "f(a) = a + 2") && read_long_form("f(a = ") === nothing
     end
 
@@ -221,6 +241,10 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
             box, area = file.parts
             @test box.comment == "# The boxes of the sample.\n\n# group of the sides\n\n# A box.\n" && box.behind == "# no more fields" && box.lines == 9:12
             @test area.comment == "" && area.behind == "# as a square" && area.lines == 14:14
+            # The program in Giulia has no module, so the docstring of a module and the comment above it are lost.
+            write(path, "# A drawing.\n\"\"\"\nThe shapes.\n\"\"\"\nmodule Shapes\n\nusing Test\n\n# The count of the sides.\nconst SIDES = 4\n\nend\n")
+            shapes = read_source_file(path)
+            @test only(shapes.parts).comment == "# The count of the sides.\n" && get_text(only(shapes.parts).node) == "const SIDES = 4" && shapes.lost_count == 4
             # Only one definition of a statement gets the comments. A line with `# group` has a meaning in a text for Giulia.
             @test add_comments(box, "struct Box end", true) == "# The boxes of the sample.\n\n#  group of the sides\n\n# A box.\n\"The size of a box.\"\nstruct Box end   # no more fields"
             @test add_comments(box, "struct Box end", false) == "struct Box end"

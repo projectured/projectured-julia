@@ -59,7 +59,9 @@ a `do` block, and `test && statement` where nothing uses the value. One table sa
 - [x] **Step 2: a block, an `if`, a `try`, a `let` and `? :` as a value.** The writer puts them at their place, without the lines in front of the statement.
 - [x] **Step 3: the small forms by their count.** `"a" * name`, constants without a written type, `==(x)` as a function, `[a, b]` of variables, `sum(items; init)`, and the five forms of the gaps:
   three loops in one list, `first, rest... = items`, a default value that is a block, `vcat` with one list, `zip(lists...)`.
-- [ ] **Step 4: a list from a rule, and a rule as an argument.** Alone and last, because an empty list can get another type without a message (decision 288 of Giulia).
+- [x] **Step 4: a list from a rule, and a rule as an argument.** Alone and last, because an empty list can get another type without a message (decision 288 of Giulia).
+- [x] **Step 5: names for types and the next small forms by their count.** A second name of a type stays (`Cell`, `TaskGroup`), and a union keeps the order of its parts. A choice in a choice, `for _ in`, `Tuple(items)`, `Dict{K,V}(a => 1, b => 2)`,
+  `(; a, b)`, `x isa A || x isa B`, an unused argument `_`, and most symbols of one sign or word stay too.
 
 **The proof after each step:** the count of the definitions that stay as they are, the count with the text of the converter for each reason, and the accepted methods, compared by name with the step before. No count goes down.
 Then all tests of the converter in Julia and with Giulia, and the test sets of the editor at GitHub.
@@ -79,5 +81,25 @@ Then all tests of the converter in Julia and with Giulia, and the test sets of t
   After step 1, these counts were 5,748 and 2,308. The reader of Giulia refuses 16 texts of the editor. After step 1, it refused 711.
 - **Of the five forms of the gaps, Giulia takes the three loops in one list.** It refuses `first, rest... = items`, a default value that is a block, `vcat` with one list, and `zip(lists...)`. The converter writes nothing around them, because the
   language can get these forms.
+- **A list from a rule has its own fallback.** A refused definition gets a loop for each of its lists first, and the other older forms after that. The type of such a list is the one that Julia finds.
+- **A rule as an argument has a result of the type `Any` in Giulia for most functions,** such as `sum` and `any` (decision 307 of Giulia). So such a call can be slower than the loop that the converter wrote before. The text is that of the source, and
+  Giulia can learn the types later.
+- **The result of step 4 in the editor:** 6,399 functions of a person are equal to their source, and 4,210 have only a new `return`, of 16,017. Before it, these counts were 5,975 and 3,004. Five functions have no line of their source, before it 1,130.
+- **A name for a type is a constant of the program.** `const Cell = ReactiveCell{Any}` and `const TaskGroup = MTaskGroup` stay, and each use names the constant: a type, a value and a constructor. Only a method with the name of the constant gets
+  the name of the type, because a constant of Giulia has no methods (decision 274 of Giulia).
+- **A type of C keeps its name in the text, and not in the slot of the method.** `Cint` and `Csize_t` are second names of `Int32` and `UInt`. Giulia writes a slot with the first name, so the converter compares with that one.
+- **A variable can have the name of a function of the language,** such as `length` or `copy`. When the same method also calls this function, the variable gets another name, because the variable hides the function (decision 324 of Giulia).
+- **`test || error("…")` as the last statement** gets a new line `return true`, because `error` gives no value in Giulia. A call that can give a `Bool` stays: `return is_empty(items) || add!(items)`. The inference of Julia says which case it is.
+- **A change as the last statement** becomes `return box.size = value`, and not three lines with a variable. The value of the change is the value of the method in both languages.
+- **An `if` with a `return` in each branch can not be the last statement of `(a; b)`.** Such a block gets the lines of the converter.
+- **A real conversion gives each message of Giulia back to the converter.** So a message such as `a path reads name before it has a value` leads to another form, and the definition is not lost.
+- **The program module of the sample had no source text.** Its docstring and the `module` are one node of the tree, and the reader of the file did not look into it.
 - **The lines that the converter adds lose the brackets that no reader needs,** such as those of `if (a < b)`. The same comparison guards this.
-
+- **A range, a tuple and a part of a list stay as an argument:** `any(test, (first, last))`, `map(change, 1:count)`, `sum(view(items, 1:3))`. The new Giulia takes them in the functions of its library. So do `a % b`, `a ÷ b`, `string(number; base = 16, pad = 2)`
+  and `round(x; digits = 2)`. The older form of the converter has the support functions for them.
+- **A function of the program that always throws stands behind a `return` as each other call,** as in `return refuse(name)`. The converter wrote a second statement `error(…)` behind the call before.
+- **`Ptr{Cvoid}` stays in the text.** The slot of such a method has `Ptr{Nothing}`.
+- **The result of step 5 in the editor:** 6,893 functions of a person are equal to their source, and 5,017 have only a new `return`, of 16,017. The sample program has 1,163 accepted definitions. Before this work it had 1,134, and no name of them is lost.
+- **The reader of Giulia refuses 37 texts of the editor in the first round, and 2 at the end.** A definition gets another form after a message, as in a real conversion. 20 of the 37 have `enumerate(items)` or `zip(a, b)` as a value, 6 have a text in `"""` with a value
+  or with a sign at the end of a line, and 9 read a variable of a closure before its first value. The two at the end are `(==) => :equal`, which has a rule now, and `catch_backtrace()` in a function that a `catch` calls.
+- **What keeps the other 4,107 functions from their source** is mostly no question of the converter: two modules with one name (1,030 functions), a module in front of a name (616), the macros of the editor (504), code as a value (134) and forms that the language gets.

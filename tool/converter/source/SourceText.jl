@@ -43,7 +43,7 @@ end
 const KEPT_MARKS = Set{Symbol}(Symbol.(("@inline", "@noinline", "@inbounds", "@propagate_inbounds", "@simd", "@nospecialize")))
 
 "The signs with a second form."
-const SECOND_SIGNS = Dict{Symbol, Symbol}(:≤ => :<=, :≥ => :>=, :≠ => :!=, :÷ => :div)
+const SECOND_SIGNS = Dict{Symbol, Symbol}(:≤ => :<=, :≥ => :>=, :≠ => :!=, :÷ => :div, :% => :rem)
 
 """
 The code `x` with each short form in its long one, as Giulia reads it. Two texts with one long form have the same meaning in Giulia. `is_used` says
@@ -102,8 +102,16 @@ function make_long_form(x, is_used::Bool = true)
             return make_long_form(foldl((left, right) -> Expr(:call, values[1], left, right), values[2:end]))      # `a + b + c` adds from the left
         end
         return Expr(:call, map(make_long_form, values)..., (Expr(:parameters, map(make_long_form, options)...) for _ in 1:!isempty(options))...)
+    elseif head === :tuple && length(items) == 1 && is_options(items[1])
+        return Expr(:tuple, map(make_named_part, items[1].args)...)
     end
     return Expr(head, map(make_long_form, items)...)
+end
+
+"The long form of a part of `(; count, box.width, height = 2)`, which is `(count = count, width = box.width, height = 2)`."
+function make_named_part(x)
+    name = get_head(x) === :. && x.args[2] isa QuoteNode ? x.args[2].value : x
+    return name isa Symbol ? Expr(:(=), name, make_long_form(x)) : Expr(get_head(x) === :kw ? :(=) : x.head, map(make_long_form, x.args)...)
 end
 
 "The head of a method. A name behind its `;` is an argument without a default value, and in a call it is an argument with a value."
@@ -165,6 +173,8 @@ function has_same_meaning(source, written)
     if head === :value && !(written_head in (:value, :return))
         return written_head in (:call, :(=)) && has_same_meaning(source.args[1], written)
     elseif head in (:value, :return) && written_head in (:value, :return)
+        # An assignment behind a `=` or a `->` gives no value in Giulia, and one behind a `return` does.
+        head !== written_head && get_head(head === :value ? source.args[1] : written.args[1]) === :(=) && return false
         return all(splat(has_same_meaning), zip(source.args, written.args))
     end
     source isa Expr && written isa Expr || return isequal(source, written) && typeof(source) == typeof(written)
@@ -192,6 +202,14 @@ function list_body_statements(node::SourceNode)
     body = get_parts(node)[2]
     is_block = kind(body) == K"block"
     return WrittenStatements(is_block ? get_parts(body) : SourceNode[body], kind(node) == K"->" && (!is_block || has_flags(body, JuliaSyntax.PARENS_FLAG)))
+end
+
+"Whether the value of `node` is an assignment without a `return`, as in `f(box) = (box.size = 3)`. In Giulia, such a function gives no value."
+function gives_change(node::SourceNode)
+    is_short_method_node(node) || kind(node) == K"->" || return false
+    body = get_parts(node)[2]
+    is_block = kind(body) == K"block"
+    return (!is_block || has_flags(body, JuliaSyntax.PARENS_FLAG)) && kind(is_block ? last(get_parts(body)) : body) in KSet"= op="
 end
 
 is_closure_node(node::SourceNode) = kind(node) == K"->" || kind(node) == K"function" && length(get_parts(node)) == 2 && kind(get_parts(node)[1]) == K"tuple"
@@ -227,6 +245,8 @@ function match_parts(source::SourceNode, written::SourceNode)::Union{Vector{Part
     elseif from == K"call" && is_infix(source) && length(parts) > 3 && is_infix(written)
         values = list_operands(written, length(parts) - 1)
         return length(values) == length(parts) - 1 && has_same_form(parts[2], texts[2]) ? PartPair[(parts[1], values[1]), zip(parts[3:end], values[2:end])...] : nothing
+    elseif from == K"call" && to == K"call" && any(part -> kind(part) == K"=", parts) && !isempty(texts) && kind(texts[end]) == K"parameters"
+        return match_keywords(parts, texts)
     elseif from == K"for" && to == K"for" && length(get_parts(parts[1])) > 1
         return match_loops(parts, texts)
     elseif from == K"elseif" && to == K"block" && length(texts) == 1
@@ -240,6 +260,20 @@ function match_parts(source::SourceNode, written::SourceNode)::Union{Vector{Part
     has_same_kind && length(parts) == length(texts) && is_infix(source) == is_infix(written) && is_prefix_operator(source) == is_prefix_operator(written) || return nothing
     from == K"struct" && has_flags(source, JuliaSyntax.MUTABLE_FLAG) != has_flags(written, JuliaSyntax.MUTABLE_FLAG) && return nothing
     return PartPair[(part, kind(part) == K"block" && kind(text) == K"block" ? list_statements(text) : text) for (part, text) in zip(parts, texts)]
+end
+
+"""
+The parts of a call with keywords that stand in front of its `;`, or that have no `;` at all, as in `f(size = 1)`. The converted text has each keyword behind the `;`.
+"""
+function match_keywords(parts, texts)::Union{Vector{PartPair}, Nothing}
+    is_keyword(part) = kind(part) == K"="
+    has_options = kind(parts[end]) == K"parameters"
+    listed = has_options ? parts[1:end-1] : parts
+    options = get_parts(texts[end])
+    keywords = [filter(is_keyword, listed); has_options ? get_parts(parts[end]) : SourceNode[]]
+    values = filter(!is_keyword, listed)
+    length(values) == length(texts) - 1 && length(keywords) == length(options) || return nothing
+    return sort!(PartPair[zip(values, texts[1:end-1])...; zip(keywords, options)...]; by = pair -> get_first(pair[1]))
 end
 
 "The values of `(a + b) + c`, where the source has `a + b + c`. The list has at most `count` values."
@@ -313,10 +347,17 @@ SourceForm() = SourceForm(IdDict{SourceNode, Dict{String, Int}}(), String[])
 
 const NEW_RETURN = "a `return` in front of a value"
 const NEW_LINE = "a line that the converter adds"
+const EMPTY_RETURN = "a new line with `return` at the end"
+const FULL_RETURN = "a `return nothing` for a `return`"
+
+"The changes that only say with a `return` what the function gives."
+const RETURN_CHANGES = [NEW_RETURN, EMPTY_RETURN, FULL_RETURN]
+
 const LOST_STATEMENT = "a statement that goes away"
 const LOST_MARK = "a mark of Julia that goes away"
 const LONG_METHOD = "the long form of a short method"
-get_change(source::SourceNode) = string("another text for a part: `", kind(source), "`")
+get_added_line(statement::SourceNode) = strip(get_text(statement)) in ("return nothing", "return true", "return false") ? EMPTY_RETURN : NEW_LINE
+get_change(source::SourceNode) = kind(source) == K"return" && isempty(get_parts(source)) ? FULL_RETURN : string("another text for a part: `", kind(source), "`")
 
 "The parts of a statement that no other text can take the place of, because the keyword of the statement around them stands in them."
 const BOUND_KINDS = KSet"block elseif else catch finally do parameters"
@@ -336,6 +377,8 @@ function write_joined_form(form::SourceForm, source::SourceNode, written::Source
         return write_joined_form(form, last(get_parts(source)), written, is_used)
     end
     has_same_form(source, written, is_used) && !has_refused_text(source) && return get_text(source)
+    is_closure_node(source) && gives_change(source) && !gives_change(written) && return nothing
+    is_short_keyword(source, written) && return get_text(source)
     pairs = kind(source) == K"doc" || is_mark(source) ? PartPair[(last(get_parts(source)), written)] : match_parts(source, written)
     if is_short_method_node(source) && kind(written) == K"function" && !is_closure_node(written) && (pairs === nothing || has_typed_result(written) || needs_lines(last(pairs)...))
         return write_long_method(form, source, written)
@@ -343,12 +386,15 @@ function write_joined_form(form::SourceForm, source::SourceNode, written::Source
     pairs === nothing && return nothing
     change_count = length(form.changes)
     text = write_joined_parts(form, source, pairs, is_used)
-    text === nothing && (resize!(form.changes, change_count); return nothing)
     # A method in one line, as in `f(x) = (a; b)`, has no place for a statement of more than one line, and its block gives its value without a `return`.
     is_block = is_short_method_node(source) && kind(get_parts(source)[2]) == K"block"
-    is_wide = is_block && (!occursin('\n', get_text(source)) && occursin('\n', text) || has_return(get_returned_node(last(list_body_statements(written).nodes))))
-    return is_wide ? (resize!(form.changes, change_count); write_long_method(form, source, written)) : text
+    is_wide = is_short_method_node(source) && gives_change(source) || is_block && (text === nothing || !occursin('\n', get_text(source)) && occursin('\n', text) || has_return(get_returned_node(last(list_body_statements(written).nodes))))
+    (is_wide || text === nothing) && resize!(form.changes, change_count)
+    return is_wide ? write_long_method(form, source, written) : text
 end
+
+"Whether the source has the short form `color` of the keyword `color = color` of a call."
+is_short_keyword(source::SourceNode, written::SourceNode) = kind(source) == K"Identifier" && kind(written) == K"=" && all(part -> get_text(part) == get_text(source), get_parts(written))
 
 "Whether a statement of `node` leaves the method that `node` belongs to."
 has_return(node::SourceNode) = kind(node) == K"return" || !is_closure_node(node) && any(has_return, get_parts(node))
@@ -508,6 +554,8 @@ function write_joined_statements(form::SourceForm, source::SourceNode, written::
         is_used = is_value || kind(statement) == K"return"
         # The last statement of `(a; b)` gives its value without a `return`, and that of another block with one.
         is_used && is_value_block && part === last(parts) && (statement = get_returned_node(statement))
+        # An `if` with a `return` in each branch gives no value to the block `(a; b)`.
+        is_value_block && part === last(parts) && kind(part) != K"return" && has_return(statement) && return nothing
         is_value && !is_value_block && kind(part) != K"return" && (write(output, "return "); push!(form.changes, NEW_RETURN))
         # An `if` with a `return` in each branch is no value, so a `test ? a : b` can not have the form of it.
         leaves_method = !is_value_block && kind(part) == K"?" && kind(statement) == K"if" && has_return(statement)
@@ -517,7 +565,7 @@ function write_joined_statements(form::SourceForm, source::SourceNode, written::
     end
     rest = String(text[place:end])
     if next <= length(statements)
-        append!(form.changes, fill(NEW_LINE, length(statements) - next + 1))
+        append!(form.changes, map(get_added_line, statements[next:end]))
         close = match(r"^\(|^begin\b", String(text)) === nothing ? "" : match(r"\s*(\)|end)\s*$", rest).match      # the end of the block itself
         write(output, rstrip(chopsuffix(rest, close)))
         added = statements[next:end]
@@ -532,7 +580,7 @@ end
 function write_first_statements(form::SourceForm, source::SourceNode, statements::Vector{SourceNode})
     text = get_text(source)
     startswith(text, r"begin|\(") && return nothing
-    append!(form.changes, fill(NEW_LINE, length(statements)))
+    append!(form.changes, map(get_added_line, statements))
     outside = get_indentation(source); inside = string(outside, "    ")
     occursin('\n', text) || return string(" ", join((write_statement_text(statement, inside, "; ") for statement in statements), "; "), " ")
     return string(rstrip(text), (string("\n", inside, write_statement_text(statement, inside, "\n")) for statement in statements)..., "\n", outside)

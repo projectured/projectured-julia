@@ -170,7 +170,7 @@ function write_source_forms(io::IO, program::ConvertedProgram)
     definitions = filter(converted -> !isempty(converted.text), program.definitions)
     isempty(definitions) && return nothing
     results = [write_source_form(program.names, converted) for converted in definitions]
-    get_state(result) = result.state === :joined && result.changes == [NEW_RETURN] ? :returning : result.state
+    get_state(result) = result.state === :joined && !isempty(result.changes) && issubset(result.changes, RETURN_CHANGES) ? :returning : result.state
     println(io, "## The form of the source\n")
     println(io, "The text of a definition keeps the comments, the line breaks and the short forms of its source. These counts have the refused definitions too.\n")
     write_table(io, ["Text", "Definitions", "Methods that a person wrote"], [(text, count(result -> get_state(result) === state, results),

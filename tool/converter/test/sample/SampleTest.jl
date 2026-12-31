@@ -1062,6 +1062,19 @@ function test_forms()
         @test SampleProgram.choose_box(first_box, last_box) == "two" && SampleProgram.choose_box(first_box) == "many"
         @test SampleProgram.get_facet(first_box, Val(:kind)) == "a box and a shape"
         @test supertype(UnionAll) !== UnionAll && supertype(supertype(UnionAll)) === Any
+        @test SampleProgram.describe_crate(SampleProgram.make_crate(2), 3) == ((count = 3, size = 2, name = "crate"), (7, 4), "middle")
+        @test SampleProgram.measure_boxes([first_box, first_box], 3) == 2 * first_box.width + 3 && SampleProgram.sum_lengths([2, 3]) == 7
+        @test SampleProgram.check_width(first_box) === true && SampleProgram.check_name!(["a"], "b") === true && SampleProgram.check_name!(String[], "b") === false
+        @test SampleProgram.describe_share(0.126) == "0.13" && SampleProgram.list_places_of((4, 5)) == [2, 3] && SampleProgram.list_places_of([4]) == [2]
+        @test SampleProgram.list_steps(2, 3, 5) == ([2, 4], true, 4) && SampleProgram.split_steps(55) == (3, 2, "0037", [55, 1, 2]) && SampleProgram.find_lonely_mark(:a)
+        @test SampleProgram.is_no_address(C_NULL, Ptr{Cvoid}[])
+        raised = SampleProgram.Counter(1, Int[]); marks = ["", ""]
+        @test SampleProgram.raise_count!(raised, 2) == 3 && raised.count == 3 && SampleProgram.keep_items!(raised, [4]) == [4] && raised.items == [4]
+        @test SampleProgram.mark_place!(marks, 2, "") == "none" && SampleProgram.mark_place!(marks, 1, "a") == "a" && marks == ["a", "none"]
+        @test SampleProgram.sum_crates(SampleProgram.make_crates([1, 2])) == 3
+        @test SampleProgram.count_bytes(Int32[1, 2], UInt64(9)) === Int32(4)
+        @test SampleProgram.is_label_or_box(first_box) && SampleProgram.is_label_or_box(SampleProgram.make_crate(1)) && !SampleProgram.is_label_or_box("a")
+        @test SampleProgram.find_crate_type(true) === SampleProgram.Label && SampleProgram.find_crate_type(false) === SampleProgram.Box
     end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
