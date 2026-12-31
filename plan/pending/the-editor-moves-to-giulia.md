@@ -3514,7 +3514,7 @@ does not count for ProjecturEd in Giulia** ("I agree with option A"). These are 
 
 - A set enters this list only after somebody read its text, and a new set needs a word of the user. A set that is only difficult stays in the goal.
 - The count shows these sets in a row of their own, and not as passed.
-- The names are in the file `UncountedTestSets.jl`. It goes to the rules of the tests, which are not on `main` yet.
+- The names are in the file `UncountedTestSets.jl`, beside the rules of the tests. The branch `converter-test-count` adds it.
 - The user still decides about 56 other sets: 35 about the memory of Julia and 21 about the list of the methods of a function.
 - The last row has two words of the user. On 2026-12-30 at 9:36, "F: yes to all" took out the sets that only check a refusal. The question named 9 sets, but only 2 of them have no other check. At 10:39, "Agreed, way A"
   took out 3 more, and decided about the 11 sets that have such a check beside others: they count with their other checks. The branch `converter-macro-refusals` does this.
@@ -3887,3 +3887,15 @@ Both samples pass in Julia and in Giulia 41a3651f1. The sample `LayoutProgram.jl
 - A call of a type that only the run knows, `Type{<:Record}`, waits for Giulia. Its set in `LayoutTest.jl` does not pass there.
 - The print of a number with the option `:compact`, as in a cell of a data frame, waits for Giulia too: Julia writes `0.333333`, and Giulia writes all digits. The set for it in `LayoutTest.jl` does not
   pass there. The test of the converter expects exactly these two names, so it fails when Giulia gives the text of Julia.
+
+### The branch `converter-test-count`
+
+The rules of the three suites are on `main`. This branch adds what the counts of 2026-12-28 had beside them, so that each count uses only files of the repository. It starts at
+`converter-raise-repairs`.
+
+- [x] The rows of the tests that the rules lacked: the table of the names of `ToolModule`, three plain structs of the platform tests that an edit copies, and the wait of the test backend
+  `BarrierProbeBackend`, which gives the other tasks their turn.
+- [x] `UncountedTestSets.jl` has the 43 sets that do not count. `KernelTestGoal.txt` goes: it is an older list with 107 lines for the kernel. The goal of 2026-12-29 has all sets of the three
+  suites without these 43, so the older list no longer says what counts.
+- [x] `count-tests.jl` runs the tests of one suite in both languages and counts the sets.
+- [ ] A complete count of the three suites with it, after the move of the fixed commit.
