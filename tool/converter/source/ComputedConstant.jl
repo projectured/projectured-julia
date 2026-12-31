@@ -16,7 +16,8 @@ function find_computed_constants!(names::ProgramNames, definitions::Vector{Defin
         thing = find_defined_thing(names, definition)
         thing === nothing && continue
         value = find_meaning(names, thing...).value
-        if has_same_value_again(definition, value, names.rules.fixed_types, thing in names.rules.start_constants)
+        # A value of an enumeration needs no proof: its source is the call of `@enum`, and it is a number that nothing changes.
+        if value isa Enum || has_same_value_again(definition, value, names.rules.fixed_types, thing in names.rules.start_constants)
             push!(names.computed_constants, thing)
         elseif value isa SIZED_NUMBERS || is_filled_by_load(definition, value, names.rules.fixed_types)
             push!(names.computed_constants, thing); push!(names.loaded_constants, thing)
