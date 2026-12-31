@@ -245,6 +245,17 @@ Why the 26 sets of the kernel fell:
 
 The report of a count now has a table with each method that only stops and the reason of Giulia.
 
+### A text that loads is not a text that runs (2026-12-31)
+
+Giulia f12d580f8 accepts a call of a type that only the run knows, and it stops the program when the run reaches the call. So the
+load of a program is no proof for a removed text. The two picture tests showed this: the program loaded, and both tests stopped at
+the message "Giulia has no call of a type that only the run knows yet", in `CellVector` and in `_wrap_list_value`.
+
+- The branch `replacements-that-go` has 144 texts less than `converter-raise-repairs`. With f12d580f8, a part of them loads and
+  does not run.
+- The fourth join of Giulia has the call. So the branch lands after this join, with two numbers apart: the texts that load without
+  the replacement, and the texts that also run in a window test or in a small case.
+
 ### Open forms (2026-12-31)
 
 - `ShapeKeep{typeof(shape)}(shape)` with a type outside of the limit of the parameter throws a `TypeError` in Julia. Giulia refuses

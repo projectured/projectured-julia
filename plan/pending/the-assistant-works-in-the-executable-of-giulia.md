@@ -445,7 +445,7 @@ Step 1 brings the first value for a person: they chat with their agent in the wi
 
 ## 6. Not in this plan
 
-- **The agent inside the process of the editor.** The separate process gives the same chat.
+- **The agent inside the process of the editor.** The separate process gives the same chat. A conversion of the package ClaudeCodeACP is a possible later step, after the work on HTTP.
 - **Models without an agent:** Ollama needs the client side of HTTP, and the interfaces of Anthropic and OpenRouter need encryption. They come later, and the work on HTTP in step 2 helps them.
 - **The search by meaning,** because it needs a model of Ollama. `search_api` uses the search by words.
 - **The language server.** It also starts a separate program, so it can use the work of step 1 later.
