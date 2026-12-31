@@ -63,7 +63,7 @@ These parts say something that is true only in Julia, or they use an internal fu
 | --- | ---: | --- |
 | Code that a person types into a form or a formula | 5 | The compiler of Giulia inside the program. The editor does not change, see below |
 | The texts for the assistant | 3 | The tools of the assistant, by the steps 2 to 4 of [its plan](the-assistant-works-in-the-executable-of-giulia.md). Then the texts are true, apart from the name of the language |
-| The reader of Julia code | 5 | The converter takes the package JuliaSyntax |
+| The reader of Julia code | 5 | The converter takes the parser `Base.JuliaSyntax` |
 | `Base.inferencebarrier` | 2 | The converter writes its argument. The function has no other effect in Julia |
 | A preference | 1 | The converter takes the value that Julia has at the conversion |
 | The text of `xrandr` | 1 | The library starts processes now |
@@ -162,6 +162,32 @@ kernel, 5 of the help and of the checks of the tools, `_is_text_value` and `_col
 because `_collect_named_types` of the editor needs `typeintersect` and `get_world_counter` of Giulia.
 
 `T.name` and `Base.typename(T)` give a `TypeName`, and the table of `_collect_named_types` uses it as a key.
+
+### The parser of Julia (2026-12-31, step 3)
+
+The editor calls `Base.JuliaSyntax`, the parser inside of Julia, and not the package JuliaSyntax 1.0.2. So the converter
+takes the parser of the Julia that runs it. These changes of the converter make this possible, and none of them names the
+parser:
+
+- A module of `Base` can be a package of the program.
+- A primitive type of the program keeps its form, and a value of it gets the text `reinterpret(Kind, UInt16(5))`.
+- A table that the load of a program fills, such as the names of the kinds, keeps the value that it has after the load.
+- A tuple argument with a default value, `f((a, b)::Tuple{Int, Int} = (1, 2))`, gets a name, and a line takes its parts.
+- `Iterators.reverse`, `Iterators.filter` and their types have the names of the library: `reverse_iterator`, `Filter` and
+  `ReverseIterator`.
+
+The parser has 695 definitions, and 593 get a text. 35 of the others belong to `syntax.jl` and `hooks.jl`, which the editor
+does not use. The rest waits for Giulia:
+
+| What Giulia lacks | State on 2026-12-31 |
+| --- | --- |
+| `primitive type`, `bitcast` | a branch of Giulia is ready |
+| `VersionNumber` | in work |
+| `Iterators.Reverse`, `Iterators.Filter`, ranges of `UInt32`, `nextind` of a list | in work |
+| `Base.string` with a method for a type of the program | a question for the owner |
+| `@isdefined`, and a variable with a value on some paths only (`build_tree`, `lex_digit`, `parse_call_chain`, `_node_to_expr`) | a question for the owner |
+| `Int128`, `UInt128`, `BigInt` (4 functions) | no work now |
+| `pointer_from_objref`, `utf8proc` with a callback (3 functions) | no work now |
 
 ### Texts that were not necessary any more (2026-12-31)
 
