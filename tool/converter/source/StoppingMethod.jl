@@ -125,7 +125,7 @@ end
 function restore_accepted_method!(answer::GiuliaAnswer, program::ConvertedProgram, trial::TrialProgram, index::Int)
     stopping = program.definitions[index]
     program.definitions[index] = answer.own_definitions[index]
-    slot = compute_slot(stopping)
+    slot = compute_slot(stopping); tried = Set{Set{Symbol}}()
     while true
         entries = try_definition!(trial, write_source_form(program.names, program.definitions[index]).text)
         if isempty(entries)
@@ -134,7 +134,7 @@ function restore_accepted_method!(answer::GiuliaAnswer, program::ConvertedProgra
             return true
         end
         messages = [entry["message"] for entry in entries if normalize_slot(get(entry, "slot", slot)) == slot]
-        has_other_form = count(message -> write_other_form!(program, index, message), messages) > 0 && is_accepted(program.definitions[index])
+        has_other_form = count(message -> write_other_form!(program, index, message, tried), messages) > 0 && is_accepted(program.definitions[index])
         has_other_form || leave_new_form!(program, index, first(entries)["message"]) || break
     end
     program.definitions[index] = stopping

@@ -224,7 +224,7 @@ the base. The base is the branch `converter-raise-repairs` with the same commit 
 
 | Part | Base | Branch | State |
 | --- | ---: | ---: | --- |
-| Kernel | 701 | 678, commit 148bf055d; 693, commit f99eb5cee; 695, commit 9591b1722 | 26 sets fell in the first count, 11 in the second one and 9 in the third one, and 3 new sets pass. The repairs are below, and the next count is open. |
+| Kernel | 701 | **708**, commit d916b542b | No set is lost, and 7 more pass. The counts before were 678, 693 and 695; the repairs between them are below. |
 | Formats | open | open | The count needs the swap file of the workflow. |
 | Platform | open | open | Last. |
 

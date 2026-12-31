@@ -19,12 +19,15 @@ const WINDOW_RULES = include(joinpath(@__DIR__, "WindowPictureRules.jl"))
 # Giulia looks for a library in the folders of the system. These are the folders of the files that Julia uses.
 const LIBRARY_FOLDERS = find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])
 
-"The outcomes of the tests of the window program in Julia and in Giulia. The whole editor is no part of this run."
+"""
+The outcomes of the tests of the window program in Julia and in Giulia. The whole editor is no part of this run. A method that Giulia refuses, such as one
+for the windows of macOS, gets a body that only stops, so a test that calls it does not pass.
+"""
 function run_window_tests(giulia_file::String)
     program = convert_program(WINDOW_RULES, read_giulia_library(giulia_file, WINDOW_RULES), "window")
     return mktempdir() do parent
         files, store = joinpath(parent, "program"), joinpath(parent, "store")
-        answer = ask_giulia(program, giulia_file; folder = files)
+        answer = ask_giulia(program, giulia_file; folder = files, stops = true)
         outcomes = nothing
         run_giulia_server(giulia_file, store) do command
             put_program_into_store(program, files, giulia_file, store)

@@ -47,9 +47,13 @@ end
 # But this type is not below each other type.
 struct Never end
 
-# `parse(Int, value)` for a value with an open type.
+# `parse(Int, value)` and `parse(Float64, value)` for a value with an open type.
 function parse_integer(text::AbstractString)::Int
     return parse(Int, string(text))
+end
+
+function parse_float(text::AbstractString)::Float64
+    return parse(Float64, string(text))
 end
 
 # `tryparse(Int, value)` and `tryparse(Float64, value)` for a value with an open type.

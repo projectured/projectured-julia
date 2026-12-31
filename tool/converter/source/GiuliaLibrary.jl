@@ -99,9 +99,9 @@ function add_support_files!(library::GiuliaLibrary, folder::String)
             head = match(r"^(?:mutable )?(struct|function|const) ([A-Za-z0-9_!]+)(.*)$"m, text)
             (head === nothing || head[2] in library.language_names) && continue
             if head[2] in old_names
-                # A function of Julia has one meaning, also one of `Libc` or of the log. A helper with a name of its own can have another one in the library,
+                # A function of Julia has one meaning, also one of `Libc`, of the threads or of the log. A helper with a name of its own can have another one in the library,
                 # and the names of the support functions (`has_support`) would not have it.
-                head[1] == "function" && !any(owner -> isdefined(owner, Symbol(head[2])), (Base, Libc, Base.CoreLogging)) &&
+                head[1] == "function" && !any(owner -> isdefined(owner, Symbol(head[2])), (Base, Libc, Threads, Base.CoreLogging)) &&
                     error("the library of Giulia has a function ", head[2], " of its own; the support function in ", basename(file), " needs another name")
                 types = head[1] == "function" ? read_argument_types(head[3]) : nothing
                 (types === nothing || any(old -> replaces_types(old, types), get(old_arguments, head[2], ()))) && continue

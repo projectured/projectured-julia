@@ -33,7 +33,7 @@ const COUNTED_SAMPLE = LIBRARY === SMALL_LIBRARY ? SAMPLE : convert_program(SAMP
 const COUNTED_BOXES = LIBRARY === SMALL_LIBRARY ? BOXES : convert_program(SAMPLE_RULES, SMALL_LIBRARY, "boxes")
 const COUNTED_FORMS = LIBRARY === SMALL_LIBRARY ? FORMS : convert_program(SAMPLE_RULES, SMALL_LIBRARY, "forms")
 
-"The call in the text of the sample that gives the name of the type `type`. The support files have a function `join_lists`, so the function `join_lists` of the sample has a longer name beside it."
+"The call in the text of the sample that gives the name of the type `type`. The library has some names of the sample too, so these names of the sample are longer."
 write_name_call(type) = "get_name_in_julia(get_name_of($type))"
 
 find_indices(name::Symbol, program = SAMPLE) = findall(converted -> converted.thing !== nothing && converted.thing[2] === name, program.definitions)
@@ -856,6 +856,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         program = convert_program(SAMPLE_RULES, LIBRARY, "forms")
         index = only(find_indices(:count_odd, program))
         message = "count_odd(Int) calls itself through count_even(Int), and none of them has a written result type"
+        @test !write_other_form!(program, index, message, Set([Set([:result_type])]))          # an earlier message of the same answer tried this form
         @test write_other_form!(program, index, message) && program.definitions[index].forms == Set([:result_type])
         @test !write_other_form!(program, index, message)                  # Giulia refuses the second form too
         # The type that Julia finds for a result can be too exact for Giulia, and then the result is open.
@@ -1477,9 +1478,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # A type with a part that only the run knows, and a type in a variable before the braces.
         @test occursin("return RowKeep{eltype(items)}(others, length(others))\n", get_sample(:keep_items).text) && occursin("return ShapeKeep{type}(shape)\n", get_sample(:keep_shape).text) && occursin("return kind{type}(value)\n", get_sample(:make_filled).text)
         @test occursin("return ItemKind{typeof(item)}\n", get_sample(:find_item_kind).text) && occursin("return make_list_of_type(eltype(items), Any[a, b])\n", get_sample(:list_same_type).text)
-        # A name with the name of its module behind it gets its first name back when a program prints it.
+        # Each library has some names of the sample too. The type and the functions with such a name have an ending, and a program that prints the name gets the name of Julia.
         added = only(converted.text for converted in SAMPLE.definitions if converted.thing !== nothing && converted.thing[1] === ConverterModule.OpenTypeModule)
-        @test startswith(added, "function get_name_in_julia(name::Symbol)\n") && occursin("    if (name === :join_lists_SampleProgram)\n        return :join_lists\n    end\n", added) && endswith(added, "    return name\nend")
+        has_row(name) = occursin(string("    if (name === :", name, "_SampleProgram)\n        return :", name, "\n    end\n"), added)
+        @test startswith(added, "function get_name_in_julia(name::Symbol)\n") && all(has_row, LIBRARY === SMALL_LIBRARY ? ("is_continuation", "join_lists", "join_texts") : ("Event", "add_numbers")) && endswith(added, "    return name\nend")
         in_method(code) = Conversion(SAMPLE.names, SampleProgram; code)
         # Forms of other packages: a value in the braces of a type, a method that makes a tuple, and a function without a method in a block.
         @test !ConverterModule.has_open_braces(RatedParts.Rated{RatedParts.Measure(1)}) && ConverterModule.has_open_braces(RatedParts.Rated{<:Any, Int})
@@ -1629,6 +1631,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         end
         @test fails(:own_sum, identity, Set([])) && Base.invokelatest(getglobal(support, :own_sum), identity, Set([]); init = 0) === 0
         @test call(:open_value, 3) === 3 && call(:parse_integer, "12") === 12 && call(:parse_integer, SubString("a12", 2)) === 12 && fails(:parse_integer, 12)
+        @test call(:parse_float, "144.5") === 144.5 && call(:parse_float, SubString("a96", 2)) === 96.0 && fails(:parse_float, "a") && fails(:parse_float, 1.5)
         for text in ("12", "-3", "1.5", "a", "", SubString("a12", 2))
             @test call(:tryparse_integer, text) === tryparse(Int, text) && call(:tryparse_float, text) === tryparse(Float64, text)
         end
@@ -1675,6 +1678,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test_throws "has a function find_base_digit of its own" add_support_files!(read_library_files(folder), SUPPORT_FOLDER)
             write(joinpath(folder, "list.gl"), "function strerror₁(number::N)::String where {N<:Union{Int,Int32}}\n    return \"\"\nend\n")
             @test !occursin("function strerror(", get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER)))
+            write(joinpath(folder, "thread.gl"), "mutable struct Atomic{T}\n    value::T\nend\n\nfunction atomic_xchg!₁(atomic::Atomic{T}, value)::T where {T}\n    return atomic.value\nend\n")
+            @test !occursin("function atomic_xchg!(", get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER)))      # a function of `Threads`
             # A library with `==(value)` gets a comparison with a literal as it is, and the small library has no such method.
             write(joinpath(folder, "list.gl"), "function Base.:(==)(x::T) where {T}\n    return Fix2(==, x)\nend\n")
             @test has_waiting_method(read_library_files(folder), "==") && !has_waiting_method(SMALL_LIBRARY, "==")
@@ -1714,6 +1719,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test startswith(get_text(:count_holders), "function count_holders(first_holder::Holder, T::Int)\n")
         @test get_text(:RATIO) == "const RATIO = 2.5" && get_text(:LETTER) == "const LETTER = 'q'"
         @test occursin("parse_integer(text)", convert_definition(SAMPLE.names, get_sample(:read_number).definition, Set([:open_call])).text)
+        form = :(read_ratio(text) = parse(Float64, text))
+        @test occursin("return parse_float(text)", convert_definition(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), Set([:open_call])).text)
         @test occursin("tryparse_integer(text), tryparse_float(text)", convert_definition(SAMPLE.names, get_sample(:read_joined_number).definition, Set([:open_call])).text)
         @test Reason(:task, "@spawn") in keys(get_sample(:start_on_thread).reasons)
         # With one thread, the macro starts the same task as `@async`.
@@ -1867,7 +1874,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test all(name -> isempty(get_kinds(get_sample(name))), (:parent, :parentindices, :describe_cut, :list_whole_boxes, :name_missing_whole))
         # A keyword of a method of the program is no keyword of the language.
         @test occursin("return copy(cut; places = ", get_sample(:move_cut).text) && isempty(get_kinds(get_sample(:move_cut))) && is_accepted(only(converted for converted in SAMPLE.definitions if converted.thing == (Base, :copy)))
-        @test get_sample(:add_numbers).text == "function add_numbers(a::Int, b::Int)\n    total = (a + b)\n    return total\nend"
+        @test get_sample(:add_numbers).text == string("function ", get_name(SAMPLE.names, (SampleProgram, :add_numbers))) * "(a::Int, b::Int)\n    total = (a + b)\n    return total\nend"
         @test get_sample(:has_known_names).text == "function has_known_names()\n    return true\nend"
         @test get_sample(:get_version_mark).text == "function get_version_mark(mark::Int)\n    return mark\nend"
         @test occursin("total = (total + values[1])\n    total = (total + values[2])\n", get_sample(:sum_first_two).text) && get_sample(:count_line_ending).text == "function count_line_ending()\n    return $(Sys.iswindows() ? 2 : 1)\nend"
@@ -2817,7 +2824,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (90, 90, 679, 679)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (90, 90, 680, 680)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 15, 14)
                 report = read(joinpath(folder, "day-report.md"), String)
