@@ -170,6 +170,27 @@ because `_collect_named_types` of the editor needs `typeintersect` and `get_worl
 - `_detect_display_density!` and its three helpers. The inventory asked Giulia only one time for each text. A conversion asks
   again with another form, and then `parse(Float64, x)` takes a value without a known type.
 
+### The counts of the test sets (2026-12-31)
+
+A text by hand is gone only when the test sets that use the function pass in Giulia. The branch lands when no set is lower than
+the base. The base is the branch `converter-raise-repairs` with the same commit of Giulia.
+
+| Part | Base | Branch | State |
+| --- | ---: | ---: | --- |
+| Kernel | 701 | 678, commit 148bf055d | 26 sets fell, 3 new sets pass. The repairs are below, and the next count is open. |
+| Formats | open | open | The count needs the swap file of the workflow. |
+| Platform | open | open | Last. |
+
+Why the 26 sets of the kernel fell:
+
+- **13 sets need `rand(UInt32)`**, 1 needs `Iterators.product`, and 1 needs the text of `ImmutableTable`. Giulia does not have
+  these forms yet, so the three texts came back. 163 texts by hand stay.
+- **11 sets read the names of all modules.** The table of the test module has a name whose definition the program does not get.
+  Giulia then refused the whole table. Now such a name has the value `LostValue(:name)`, as a constant without a plain value
+  has, and the other names keep their values.
+
+The report of a count now has a table with each method that only stops and the reason of Giulia.
+
 ## 6. The answers of the owner on 2026-12-30
 
 1. **Code that a person types:** no new part in the editor, because "the Giulia compiler running inside the editor is
