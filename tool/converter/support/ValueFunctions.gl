@@ -271,12 +271,14 @@ end
 
 function get_type_name(type::Type)::TypeName
     plain = get_type_without_braces(type)
-    return TypeName(plain, nameof(plain))
+    # Julia has one struct for the lists and the tables of each size, and its name is `Array`.
+    name = nameof(plain)
+    return TypeName(plain, name === :Vector || name === :Matrix ? :Array : name)
 end
 
 # The name of a type, for the Julia code `T.name.name`, or the name of the value in the field `name` of another value.
 function get_inner_name(value::Type)::Any
-    return nameof(value)
+    return get_type_name(value).name
 end
 
 function get_inner_name(value)::Any

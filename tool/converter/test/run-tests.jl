@@ -1805,9 +1805,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test has_value(":SIDE_COUNT", "4") && has_value(":hide_box", "hide_box") && has_value(":Box", "Box") && !occursin("name === :LEVEL", table.text) && endswith(table.text, "\n    return LostValue(name)\nend")
         @test has_value(":Shapes", "Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"))")
         # The docstring of the name itself has no signature, and the one of a module stands behind the module around it.
-        docstrings = find_method(with_table, :read_docstrings_of_ModuleProgram_Shapes)
-        @test occursin("\\x1emeasure_box\\x1f\\x1d\\x1fMeasure a box.\\n\\x1dTuple{Main.ModuleProgram.Shapes.Box, Int64}\\x1fMeasure a box and add an edge.", docstrings.text)
-        @test occursin("\\x1eMain.ModuleProgram.Shapes\\x1fMain.ModuleProgram\\x1d\\x1fThe shapes of a drawing.", docstrings.text) && !occursin("The shapes of a drawing.", table.text)
+        own_docstrings, other_docstrings = Base.invokelatest(() -> ConverterModule.write_docstring_rows(ModuleProgram.Shapes))
+        @test occursin("\x1emeasure_box\x1f\x1d\x1fMeasure a box.\n\x1dTuple{Main.ModuleProgram.Shapes.Box, Int64}\x1fMeasure a box and add an edge.", own_docstrings)
+        @test occursin("\x1eMain.ModuleProgram.Shapes\x1fMain.ModuleProgram\x1d\x1fThe shapes of a drawing.", other_docstrings) && !occursin("The shapes of a drawing.", table.text)
+        # The program asks for no docstring, so it has no table of them.
+        @test !any(converted -> converted.thing !== nothing && startswith(string(converted.thing[2]), "read_docstrings_of_"), with_table.definitions)
         @test occursin("if has_named_value(find_module_table, mod, name)\n        return get_named_value(find_module_table, mod, name)\n", find_method(with_table, :find_value).text) && occursin("exports_name(find_module_table, mod, name)", find_method(with_table, :find_owner).text)
         @test occursin("return get_named_value(find_table_near_ModuleProgram_Shapes, Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\")), name)", find_method(with_table, :get_shape_value).text)
         @test find_method(with_table, :get_home).text == "function get_home()\n    return Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"))\nend"
