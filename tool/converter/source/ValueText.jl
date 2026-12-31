@@ -399,7 +399,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :... && (add_reason!(c, :splat_in_list); return string(write_value!(c, items[1]), "..."))
     head in (:quote, :inert, :copyast, :$) && return add_form!(c, :code_as_value, ":(a + b)")
     head === :typed_vcat && has_support(c, "append_part!") && !any(item -> get_head(item) in (:row, :...), items) && return write_joined_list!(c, items[1], items[2:end])
-    head === :vcat && has_support(c, "join_list_parts") && !any(item -> get_head(item) in (:row, :...), items) && return write_value!(c, Expr(:support, "join_list_parts", Expr(:ref, :Any, items...)))
+    head === :vcat && has_support(c, "collect_joined_items") && !any(item -> get_head(item) in (:row, :...), items) && return write_value!(c, Expr(:support, "collect_joined_items", Expr(:ref, :Any, items...)))
     head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :matrix, "[1 2]", items...)
     head === :support && return string(items[1], "(", write_arguments!(c, items[2:end]), ")")
     head === :support_name && return items[1]

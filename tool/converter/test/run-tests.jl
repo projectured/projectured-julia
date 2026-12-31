@@ -520,7 +520,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test !any(converted -> any(reason -> reason.kind === :regular_expression, keys(converted.reasons)), written)
         # Values whose types only the run knows, and a joined list that does not start with a list.
         @test occursin("return list_values(PlainTag(value), tag)\n", get_sample(:list_mixed_tags).text)
-        @test occursin("return list_values(left, right)\n", get_sample(:list_views).text) && occursin("return join_list_parts(Any[0, count, places])\n", get_sample(:join_edges).text)
+        @test occursin("return list_values(left, right)\n", get_sample(:list_views).text) && occursin("return collect_joined_items(Any[0, count, places])\n", get_sample(:join_edges).text)
         # A test for such a type is false, and the code that makes a value of the type stays refused.
         @test get_kinds(get_small(:make_expression)) == [:regular_expression]
         @test occursin("return false\n", get_small(:is_expression).text) && isempty(get_kinds(get_small(:is_expression)))
@@ -1163,10 +1163,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test call(:own_getindex, ["a", "b", "c"], [true, false, true]) == ["a", "c"] && call(:own_getindex, Int[], Bool[]) == Int[] && fails(:own_getindex, [1, 2], [true])
         joined = (Any[split("a b"), split("c")[1]], Any[split("a b"), "c"], Any["a", ["b"], split("c")], Any[["a"], "b"])
         for parts in joined
-            list, expected = call(:join_list_parts, parts), vcat(parts...)
+            list, expected = call(:collect_joined_items, parts), vcat(parts...)
             @test list == expected && typeof(list) === typeof(expected)
         end
-        @test fails(:join_list_parts, Any["a", 1])
+        @test fails(:collect_joined_items, Any["a", 1])
         @test call(:own_findall, >(1), SampleProgram.Team([1, 2, 3])) == [2, 3] && call(:broadcast_values, x -> 2x, SampleProgram.Team([1, 2])) == [2, 4]
         @test call(:broadcast_values, +, SampleProgram.Team([1, 2]), 1) == [2, 3] && call(:broadcast_values, +, SampleProgram.Team([1, 2]), [3, 4]) == [4, 6]
         for items in ([1, 2], 1:3, (1, "a"), (), "abc"), place in -1:5
@@ -2290,7 +2290,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 return (temporary_3, temporary_1, kind(nothing, "a"))
             end"""
         @test occursin("(name, ending = start, count::Int = length(ending)) -> string(start, name, ending, count)", get_sample(:make_label_maker).text)
-        @test occursin("join_list_parts(Any[others, last])", get_sample(:join_others).text) && occursin("write_in_base(number, 16, 4)", get_sample(:write_digits).text)
+        @test occursin("collect_joined_items(Any[others, last])", get_sample(:join_others).text) && occursin("write_in_base(number, 16, 4)", get_sample(:write_digits).text)
         @test !says_missing("`==` needs a value of an exact type, label gives Label; test it with `isa` first")
         @test write_stand_in(SAMPLE.names, (SampleProgram, :Box)) == "abstract type Box <: Shape end"
         @test write_stand_in(SAMPLE.names, (SampleProgram, :Holder)) == "abstract type Holder{T} end"
