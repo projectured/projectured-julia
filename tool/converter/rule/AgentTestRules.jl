@@ -12,7 +12,7 @@ Core.eval(ProjecturedACP.AcpModule.ACP, :(list_served_requests(handler::Type) =
 
 let packages = Module[only(package for package in values(Base.loaded_modules) if nameof(package) === name && pathof(package) !== nothing) for name in (:StructUtils, :JSON, :AgentClientProtocol)]
     make_suite_rules(make_kernel_rules, "acp", ProjecturedACPTest.test_acp, ["ProjecturedKernel", "ProjecturedACP"], ["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedACPTest"];
-        replacements = ["EditorReplacements.gl", "KernelReplacements.gl", "AgentReplacements.gl", "AgentTestReplacements.gl", ConverterModule.define_package_replacements!(packages)...],
+        replacements = ["EditorReplacements.gl", "AgentReplacements.gl", "AgentTestReplacements.gl", ConverterModule.define_package_replacements!(packages)...],
         helpers = [package => normpath(pathof(package)) for package in packages],
         # The guard of the layers reads the source files as Julia code.
         julia_tests = [:test_acp_layering],

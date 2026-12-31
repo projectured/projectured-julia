@@ -10,7 +10,7 @@ import SimpleDirectMediaLayer
 
 "Define the functions that the converter adds to the editor. Julia has them without a method."
 function add_editor_functions()
-    for name in (:make_from_values, :make_typed_cell, :make_typed_list, :has_list_conversion, :convert_to_length, :copy_fields_by_kind, :has_own_show)
+    for name in (:make_from_values, :make_typed_cell, :copy_fields_by_kind, :has_own_show)
         Core.eval(ProjecturedKernel.DocumentModule, Expr(:function, name))
     end
     for name in (:has_length, :has_index)

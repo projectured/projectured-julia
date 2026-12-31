@@ -13,15 +13,6 @@ function _collect_session_explorer_entry_types()::Vector{Type}
     return types
 end
 
-# adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value::AbstractVector)
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A list for a collection document becomes a `CellVector`, as the `convert` of the platform does.
-function convert_to_length(declared_type, value::AbstractVector)::Any
-    if declared_type === Union{CellMatrix,CellTable,CellVector,ListNode} || declared_type === Union{Nothing,CellMatrix,CellTable,CellVector,ListNode}
-        return CellVector(value)
-    end
-    return _NOT_CONVERTED
-end
-
 # replaces ProjecturedPlatform.HelpModule._get_language_text() hash d342bbe18505d9bb
 # The program runs in Giulia, so the page About names Giulia and its commit.
 function _get_language_text()::String

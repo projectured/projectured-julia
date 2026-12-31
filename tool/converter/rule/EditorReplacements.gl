@@ -121,41 +121,6 @@ function get_stored_value(value)::Any
     return plain
 end
 
-# adds ProjecturedKernel.DocumentModule.has_list_conversion(declared_type)
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. It says whether `make_typed_list` makes a value of the type from a plain list.
-function has_list_conversion(declared_type)::Bool
-    return false
-end
-
-# adds ProjecturedKernel.DocumentModule.has_list_conversion(::Type{ListDocument})
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A program without the platform has no such type, and no such method.
-function has_list_conversion(::Type{ListDocument})::Bool
-    return true
-end
-
-# adds ProjecturedKernel.DocumentModule.has_list_conversion(::Type{Vector{T}})
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows.
-function has_list_conversion(::Type{Vector{T}})::Bool where {T}
-    return true
-end
-
-# adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{Vector{T}}, items)
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. An item of another type needs a conversion of its own, and this method does not have it.
-function make_typed_list(::Type{Vector{T}}, items) where {T}
-    typed = T[]
-    for item in items
-        item isa T || error("make_typed_list: an item has no conversion in Giulia yet")
-        push!(typed, item)
-    end
-    return typed
-end
-
-# adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value)
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. WindowReplacements.gl has the lengths of a theme.
-function convert_to_length(declared_type, value)::Any
-    return _NOT_CONVERTED
-end
-
 # replaces ProjecturedKernel.DocumentModule._record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, name, declared_type, value) hash ed4d981c35a5cf9a
 # TEMPORARY until Giulia gives the list of the frames of a run. An inventory of the mismatches stops the run.
 function _record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, name, declared_type, value)::Nothing
@@ -458,30 +423,12 @@ function _copy_unlinked_list_node(K::Type{<:AbstractCell}, original::ListNode, p
     return copy_fields_by_kind(K, _make_unlinked_list_node(original), policy, depth)
 end
 
-# adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{CellVector}, items)
-# TEMPORARY until Giulia has a call of a type that only the run knows. The types of a list field are `CellVector`, `CellVector{T}` and `ListDocument`, and each one has a method.
-function make_typed_list(::Type{CellVector}, items)
-    return CellVector(items)
-end
-
-# adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{CellVector{T}}, items)
-# TEMPORARY, for the lists of a document: a list with a type for its items.
-function make_typed_list(::Type{CellVector{T}}, items) where {T}
-    return CellVector{T}(items)
-end
-
 # adds ProjecturedKernel.DocumentModule.make_from_values(::Type{CellVector}, values::Vector{Any})
 # The converter writes the method for `CellVector{T}`, and `CellVector` without a type in its braces is no `CellVector{T}`. A new tab makes one with no values, as `CellVector()` in Julia, and a `.pred` file gives the list of its elements.
 function make_from_values(::Type{CellVector}, values::Vector{Any})
     length(values) == 0 && return CellVector(values)
     length(values) == 1 && values[1] isa AbstractVector || error("make_from_values: a CellVector takes one list")
     return CellVector(values[1])
-end
-
-# adds ProjecturedKernel.DocumentModule.make_typed_list(::Type{ListDocument}, items)
-# TEMPORARY, for the lists of a document: a field that takes each kind of list gets a `CellVector`.
-function make_typed_list(::Type{ListDocument}, items)
-    return CellVector(items)
 end
 
 # replaces ProjecturedKernel.GestureModule._make_limit(::Type{T}, limit::Real) hash 553a3701b32437fa
