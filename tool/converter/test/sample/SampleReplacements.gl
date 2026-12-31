@@ -42,7 +42,13 @@ end
 # replaces SampleProgram.(scale::Scale)(text::String) hash 347ae205a8914bb3
 # Giulia has no `sizeof`.
 function (scale::Scale)(text::String)
-    return scale.factor * ncodeunits(text)
+    return scale.factor * count_code_units(text)
+end
+
+# adds SampleProgram.count_code_units(text::String)
+# Giulia has no `sizeof`, which gives this count for a text.
+function count_code_units(text::String)
+    return ncodeunits(text)
 end
 
 # replaces SampleProgram.print_session(io::IO, layer::Module, texts::Vector{String}) hash d58845b81c47562a

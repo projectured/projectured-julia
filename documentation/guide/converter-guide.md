@@ -869,10 +869,7 @@ Some code names a type and makes no value of it. There are two cases:
 - A type in a list of types, and the type that a method gives for another type, as in `find_frame_type(::Type{Box}) = Frame`. The part then also has the
   methods for this type, such as `get_title(::Type{Frame})`.
 
-So a table with the types of all documents does not bring the code that makes each document into the part. The function of
-[ListConstructor.jl](../../tool/converter/source/ListConstructor.jl) makes a value of the type of another value, so its method for a type needs a value of this type in
-the part.
-
+So a table with the types of all documents does not bring the code that makes each document into the part. 
 The list of a function in `list_functions` can have values of many types, such as `Format[PlainFormat(), TableFormat()]` with each format that is
 loaded. Such a list alone gives no type a value, because the part would then have the code of each format. The list of a part has only the
 values whose types have a value there for another reason, and the list of the whole program has all of them. The rule asks for each type in the
@@ -1176,10 +1173,10 @@ An added method has its arguments behind its name. First define the function wit
 program, as [EditorSettings.jl](../../tool/converter/rule/EditorSettings.jl) does. Then other definitions can name it:
 
 ```
-# adds SampleProgram.make_typed_holder(::Type{Holder}, ::Type{V}, value)
-# Giulia has no type whose name only the run knows.
-function make_typed_holder(::Type{Holder}, ::Type{V}, value) where {V}
-    return Holder{V}(value)
+# adds SampleProgram.count_code_units(text::String)
+# Giulia has no `sizeof`, which gives this count for a text.
+function count_code_units(text::String)
+    return ncodeunits(text)
 end
 ```
 
