@@ -259,6 +259,9 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
 
+"The message about a call whose value the code uses, with the name of its function, which has a method without a `return`."
+const NO_VALUE_MESSAGE = r"^(\w+!?)\(.*\) gives no value; a method that can fit has no `return` with a value"
+
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
 const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index, :held_value => :held_value,
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :mixed_list => :mixed_list, :no_value => :stopping_call,

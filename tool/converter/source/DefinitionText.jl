@@ -75,6 +75,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     union!(names.property_names, part_names)
     collect_generator_methods!(names, reader.definitions)
     replaced, uses = match_replacements(names, definitions, replacements)
+    find_used_functions!(names, definitions, replacements)
     find_computed_constants!(names, definitions, replaced)
     collect_type_names!(names, definitions)
     converted = ConvertedDefinition[]
@@ -520,6 +521,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     c.shared_names = find_shared_names(form)
     empty!(c.variable_kinds); empty!(c.local_functions); empty!(c.opened_names)
     return write_in_scope!(c, :method, body; arguments = names) do
+        c.is_silent = !any(in(c.forms), (OLDER_FORMS, :result_type, WIDE_RESULT)) && result_type === nothing && is_silent_method(c.names, thing, find_method_end(c, signature, body))
         name = takes_format(c, thing, signature) ? "show_in_format" : write_method_name!(c, callee, thing)
         (arguments, counts), start = capture_lines!(() -> write_signature!(c, signature.args[2:end]), c)
         result = name_types_only!(() -> result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type)), c)
@@ -531,7 +533,7 @@ function write_method!(c::Conversion, form::Expr, thing)
         foreach(name -> body = name_keyword_list!(c, body, name), find_keyword_lists(signature))
         write_early_names!(c)
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
-        write_body() = write_test_scope!(() -> write_block!(c, body, :return), c, thing)
+        write_body() = write_test_scope!(() -> write_block!(c, body, c.is_silent ? nothing : :return), c, thing)
         is_test || (gives_type_for_types(c, signature, body) ? name_types_only!(write_body, c, LISTED_TYPE) : write_body())
         is_test && write_test_scope!(c, thing) do
             write_block!(c, make_test_returns(body), nothing)
@@ -593,11 +595,11 @@ find_keyword_lists(signature) = Symbol[argument.args[1] for part in signature.ar
     for argument in part.args if get_head(argument) === :... && argument.args[1] isa Symbol]
 
 """
-A keyword such as `options...` stands only behind a `;` in Giulia, and not in a closure. For each
-other use, the method starts with a tuple with names that has the keywords. A loop over `options`
+A keyword such as `options...` stands only behind a `;` in Giulia. For each other use, and in the older form
+for a use in a closure, the method starts with a tuple with names that has the keywords. A loop over `options`
 in Julia gives pairs, and one over a tuple with names gives values. So a loop, or a call that gets
 `options` as one value, takes a value of the support type `KeywordPairs`, which gives the pairs.
-When the method also gives `options...` to a call, this call takes the tuple with names, under a name of its own.
+When the method also gives `options...` to a call, this call has a name of its own for them. In the older form, it is the name of the tuple with names.
 The result is the body with this name.
 """
 function name_keyword_list!(c::Conversion, body, name::Symbol)
@@ -611,7 +613,7 @@ function name_keyword_list!(c::Conversion, body, name::Symbol)
         is_list = is_direct(x)
         parts = is_list ? filter(!=(Expr(:..., name)), x.args) : reads_one(x) ? filter(part -> part !== name, x.args) : x.args
         uses = Set{Symbol}(find_use(part, is_hidden) for part in parts)
-        is_list && push!(uses, is_hidden ? :tuple : :direct)
+        is_list && push!(uses, is_hidden && OLDER_FORMS in c.forms ? :tuple : :direct)
         length(parts) < length(x.args) && !is_list && push!(uses, :tuple)
         return :other in uses ? :other : :tuple in uses ? :tuple : :direct in uses ? :direct : :none
     end
@@ -620,11 +622,15 @@ function name_keyword_list!(c::Conversion, body, name::Symbol)
     use === :other && !has_pairs && add_reason!(c, :keyword_splat)
     use === :tuple || has_pairs || return body
     text = string("(; ", c.locals[name], "...)")
-    if has_pairs && has_part(is_direct, body)
+    if (has_pairs || !(OLDER_FORMS in c.forms)) && has_part(is_direct, body)
         tuple_name = find_free_name(name, body, (name,))
-        c.locals[tuple_name] = make_temporary!(c)
-        write_line!(c, string("    ", c.locals[tuple_name], " = ", text))
-        text = c.locals[tuple_name]
+        if OLDER_FORMS in c.forms
+            c.locals[tuple_name] = make_temporary!(c)
+            write_line!(c, string("    ", c.locals[tuple_name], " = ", text))
+            text = c.locals[tuple_name]
+        else
+            c.locals[tuple_name] = c.locals[name]
+        end
         body = replace_keyword_list(body, name, tuple_name)
     end
     c.locals[name] = make_temporary!(c)
@@ -672,7 +678,7 @@ const FIXED_RESULTS = Dict{Any, String}((==) => "Bool", isequal => "Bool", hash 
 The result type of a method that needs a written one in Giulia, because it calls itself. It is
 the type that Julia finds for all values of the arguments, or `Any` when Giulia does not have it.
 A constructor whose code ends with `Box{T}(…)` or `new{T}(…)` has the type `Box{T}`. Another constructor of a struct with types in braces gets the struct without them.
-A method of a print has it at once, because the print of a part can reach the method itself.
+In the older form, a method of a print has it at once, because the print of a part can reach the method itself.
 A method of an operation of `FIXED_RESULTS` has the type of this table.
 A function whose methods all throw gives no value in Giulia, so a caller that uses its value needs the type `Any`. In the older form,
 each method that always throws has this type. A method that only stops and gives a type
@@ -684,7 +690,7 @@ function write_missing_result!(c::Conversion, thing, signature, body)
     is_own_function && (OLDER_FORMS in c.forms && !(thing in c.names.stopping) || thing in c.names.used_stopping) && !(STOPPING_BODY in c.forms) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
     has_log(c.names) && thing !== nothing && haskey(LOGGER_RESULTS, find_meaning(c.names, thing...).value) && return string("::", LOGGER_RESULTS[find_meaning(c.names, thing...).value])
     WIDE_RESULT in c.forms && return "::Any"
-    :result_type in c.forms || is_print || return ""
+    :result_type in c.forms || is_print && OLDER_FORMS in c.forms || return ""
     thing !== nothing && haskey(FIXED_RESULTS, find_meaning(c.names, thing...).value) && return string("::", FIXED_RESULTS[find_meaning(c.names, thing...).value])
     arguments = signature.args[2:end]
     has_keywords = any(argument -> get_head(argument) === :parameters, arguments)

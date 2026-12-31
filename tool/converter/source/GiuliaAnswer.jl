@@ -301,7 +301,8 @@ all methods of such a circle that are in `sent` get a written result type at the
 """
 function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refused::Set{Int}, messages)
     definitions = program.definitions
-    changed = filter(index -> count(message -> write_other_form!(program, index, message), messages[index]) > 0, refused)
+    callers = add_missing_values!(program, refused, messages)
+    changed = filter(index -> index in callers || count(message -> write_other_form!(program, index, message), messages[index]) > 0, refused)
     circles = Dict(definitions[index].thing => first(messages[index]) for index in refused if find_message_kind(first(messages[index])) === :result_type)
     for index in sent
         thing = definitions[index].thing

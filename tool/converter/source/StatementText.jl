@@ -164,7 +164,7 @@ function write_statement!(c::Conversion, x, goal::Goal)
         end
         write_line!(c, "end")
     elseif head === :return
-        isempty(items) || items[1] === nothing ? write_line!(c, "return nothing") : write_statement!(c, items[1], :return)
+        isempty(items) || items[1] === nothing ? write_line!(c, c.is_silent ? "return" : "return nothing") : write_statement!(c, items[1], :return)
     elseif head === :break || head === :continue
         write_line!(c, string(head))
     elseif head === :(=)

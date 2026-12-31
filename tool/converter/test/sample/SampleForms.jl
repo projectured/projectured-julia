@@ -3110,6 +3110,14 @@ make_no_places() = Places()
 copy_places(places) = Places(places)
 count_new_places(count::Int) = length(Places(undef, count))
 
+"Names for types inside of braces, in a constructor and in an argument that is a type."
+const LabelOrBox = Union{SecondName, Box}
+count_place_kinds() = length(Dict{Places, Int}())
+make_place_lists(count::Int) = Vector{Places}(undef, count)
+is_crate_type(::Type) = false
+is_crate_type(::Type{<:LabelOrBox}) = true
+find_ticket_kind(::Type{OpenTicket}) = "open"
+
 "Two methods take a call with two boxes, and the one with a fixed count of arguments is the better one."
 choose_box(shapes::Shape...) = "many"
 choose_box(box::Box, other::Union{Nothing, Box}) = "two"
@@ -3188,3 +3196,68 @@ find_lonely_mark(mark) = haskey(IdDict{Any, Nothing}(mark => nothing), mark) && 
 "A number with a fixed count of digits, and the places of a list whose type only the run knows."
 describe_share(share) = string(round(share; digits = 2))
 list_places_of(items) = [place + 1 for place in eachindex(items)]
+
+"Methods whose value no code uses, with a loop, an `if` or a print as the last statement."
+function add_marks!(names, marks)
+    isempty(marks) && return
+    for mark in marks
+        push!(names, mark)
+    end
+end
+function clean_marks!(names, is_full)
+    if is_full
+        push!(names, "full")
+    end
+end
+"The last statement is a call of such a method, so this one gives no value too."
+function tidy_marks!(names, is_full)
+    isempty(names) && return
+    clean_marks!(names, is_full)
+end
+"`foreach` gets this method by its name and does not use its value."
+function fill_marks!(names)
+    for mark in ("y", "z")
+        push!(names, mark)
+    end
+end
+"The code of a short function uses the value of its call, so the first method needs one."
+function end_marks!(names)
+    for mark in ("end",)
+        push!(names, mark)
+    end
+end
+close_marks!(names) = end_marks!(names)
+print_marks(io::IO, names) = print(io, "marks: ", names[1])
+
+"A loop as the last statement of a method whose value the next function uses."
+function repeat_mark!(names, mark)
+    for _ in 1:2
+        push!(names, mark)
+    end
+end
+function collect_marks(marks)
+    names, io = String[], IOBuffer()
+    add_marks!(names, marks)
+    tidy_marks!(names, length(names) > 1)
+    foreach(fill_marks!, [names])
+    close_marks!(names)
+    result = repeat_mark!(names, "c")
+    print_marks(io, names)
+    return (names, result, String(take!(io)))
+end
+
+"The parts of a list whose type only the run knows, in a list, in a tuple and in a call."
+join_marks(marks, last) = (Any[marks..., last], (last, marks...), max(marks...))
+
+"A rule in brackets as the value of a variable, which a loop and two calls read."
+function walk_lengths(names, is_short)
+    lengths = (length(name) for name in names if !isempty(name))
+    for count in lengths
+        is_short && count > 1 && return count
+    end
+    return (sum(lengths), collect(lengths))
+end
+
+"A chain of comparisons with a call in the middle, as the value of a method and as a test."
+is_first_between(low, entry, high) = low <= first(entry) <= high
+make_first_test(low, high) = entry -> low < first(entry) < high && last(entry) == high

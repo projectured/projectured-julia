@@ -167,6 +167,14 @@ Giulia refuses its text, or when the library of Giulia lacks a function that the
 | `[first, second]` with values of two types | `collect_shared((first, second))` or `list_values(first, second)`, two functions of the converter that find the type of the list in the run |
 | `value isa A || value isa B` | `value isa Union{A,B}`. The checker of Giulia then knows the type of `value` behind the test in more places. |
 | `Tuple(items)` | `(items...,)` |
+| `(f(item) for item in items)` as the value of a variable, of a field or of a method | A list that a loop fills |
+| `move_box(box)`, where only the run knows the type of `box` and each method takes a tuple of one type there | `move_box(box::Tuple{Int,Int,Int,Int})`. The run then compares no types in the tuple. A value of another type gives a `TypeError`, and a `MethodError` in Julia. |
+| `low <= first(entry) <= high`, a chain with a call in the middle | `temporary_1 = low`, `temporary_2 = first(entry)`, and then the two comparisons with `&&` |
+| `hasmethod(f, Tuple{Val{name}})` with a variable `name` | `temporary_1 = Val(name)`, and then `hasmethod(f, Tuple{typeof(temporary_1)})` |
+| `isless((a.year, a.month), (b.year, b.month))` | `cmp((a.year, a.month), (b.year, b.month)) < 0` |
+| `Any[first, items...]` and `join_names(items...)`, where only the run knows the type of `items` | `Any[first, get_list_parts(items)...]`. This support function gives the parts of a list, of a tuple and of another value with parts. |
+| a method that ends with a loop, with an `if` without `else`, or with a call that gives no value, when no code uses the value of the method | The same method with the last line `return nothing`. A `return` alone becomes `return nothing`. |
+| `() -> draw(text; options...)`, where `options...` has the keywords of the method around the closure | The line `temporary_1 = (; options...)` at the start of the method, and `draw(text; temporary_1...)` in the closure. |
 | `for _ in 1:3` | `for temporary_1 in 1:3` |
 | `Dict{K,V}(key => value, …)` | The variables for the keys and the values, an empty dictionary, and an assignment such as `dictionary[key] = value` for each pair. A library without a `Dict` of pairs side by side gets this form at once. |
 | `cell::Cell` with `const Cell = Box{Any}`, and `Shelf(3)` with `const Shelf = Box` | `cell::Box{Any}` and `Box(3)` |
@@ -180,7 +188,7 @@ Giulia refuses its text, or when the library of Giulia lacks a function that the
 | `all(isspace, @view text[first:last])`, and the same with `view(text, first:last)` | `text[first:last]`, only as an argument of a function that reads the values. The copy has the same values. |
 | `string(number; base = 16, pad = 2)` | `write_in_base(number, 16, 2)`, a support function for a base from 2 to 36. |
 | `map(rule, 1:count)` and `any(test, (first, last))`, a range or a tuple as an argument of a function that goes through it | `map(rule, make_number_list(1, count))` and `any(test, Any[first, last])` |
-| `vcat(1, items)`, where the first part is a number, a text or a character | `join_list_parts(Any[1, items])`, a support function |
+| `vcat(1, items)`, where the first part is a number, a text or a character | `collect_joined_items(Any[1, items])`, a support function |
 | `count % 26` and `NamedTuple()` | `rem(count, 26)` and `(;)` |
 | `f(shape::Shape) = refuse(shape)`, where each method of `refuse` throws | `function f(shape::Shape)::Any` with the call and the line `error("a call that never gives a value gave one")` |
 | a variable with the name of a function of the language: such as `length`, `copy`, `new` or `error` | A name of its own, such as `length_2`. The variable gets this name at once when the method calls the function too. |
@@ -361,7 +369,6 @@ These forms of Julia have another form in Giulia:
 | `mark(text; size = size + 1) = …`, a local function whose default value names a variable around it by the name of the argument | A closure in front of the function computes the value: `temporary_1 = () -> size + 1`, and `size = temporary_1()` in the head. |
 | `Tag = PlainTag` in a function, when nothing else writes `Tag` | The name of the type stands in each place of `Tag`. |
 | A variable that a local function writes before the code around it does | The line `name = nothing` stands in front of the local function. A read before the first value gives `nothing` then, and an error in Julia. |
-| `f(box)`, when each method of `f` for this count of values has the same tuple type at this place | `f(box::Tuple{Int,Int})`. Giulia selects no method by the types in a tuple that only the run knows. A value of another type gives a `TypeError` in Giulia, and a `MethodError` in Julia. A constructor without an own method has the same rule. Julia converts such a value first, and Giulia does not. |
 | `f.(items)`, `a .- b` and `max.(0, a)` | `broadcast_values(f, items)`, a support function for one value or two values. Each of them is a tuple, a list, a `Ref` or a plain value. Another value ends the run with an `ArgumentError`. |
 | `String.(items)`, `string.(items)`, `repr.(items)` and `length.(items)` | `broadcast_to_type(String, part -> String(part), items)`. The function or the type says the type of each result, so the list for no items has a type too. Julia finds this type before the run, and it gives a `Vector{Any}` when it does not know the types of the items. |
 | `==(value)`, `!=(value)`, `<(value)` and `in(items)` as a function | `item -> item == fixed`, where `fixed` holds the value from the time of the call. A literal such as `==("done")` stays as it is, when the library of Giulia has this function. |
@@ -437,7 +444,7 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `right is ChainEnd, … gives ChainLink`, for the result of a fold | `right = open_value(ChainEnd())` as the start, so the loop can give the variable values of other types. |
 | `<` or `>` needs two numbers, it gets two tuples or two texts | `is_before(a, b)`, whose methods compare the parts of two tuples, two numbers or two texts. `a > b` is `is_before(b, a)`. |
 | `>` needs a value of an exact type, for `(size, name) > other` | The same call of `is_before`, because a tuple stands on one side. |
-| `isless` needs two numbers or two characters, it gets two tuples | `(cmp((a.year, a.month), (b.year, b.month)) < 0)`, because `cmp` of the library of Giulia compares any two values. The converter writes it without the question when both values stand as tuples in the call. TEMPORARY until `isless` of Giulia takes tuples. |
+| `isless` needs two numbers or two characters, it gets two tuples | `(cmp((a.year, a.month), (b.year, b.month)) < 0)`, because `cmp` of the library of Giulia compares any two values. TEMPORARY until `isless` of Giulia takes tuples. |
 | `a path reads visit before it has a value`, for a local function that another closure names before its definition | `visit = open_value(nothing)` at the start of the method. The local function has the name `visit_2`, and `visit = visit_2` follows its definition. |
 | `` `function place(at, depth)`: place has a value before this place, so a local function needs another name `` | The same form: the local function has the name `place_2`, and `place = place_2` follows its definition. In Julia, both are one variable. |
 | `field text is Union{Nothing,String}, first(…) gives SubString{String}` | `note.text = String(first(…))`, as for a field with the type `String`. |
@@ -926,8 +933,8 @@ end
 `stop_at_missing_form` is a function of Giulia for converted programs. It ends a test, and no `catch` of the test takes the stop. So a test can not pass because its code
 expected some error. In an executable, it throws a `MissingFormError`, and the program writes the text to its error output.
 
-Giulia selects no method by the types in a tuple when only the run knows them. So one method such as
-`iterate(skipper::Skipper, state::Tuple{Nothing, Any})` stops each open call of `iterate`, also in the library. When the list does not have
+A call that selects its method by the types in a tuple compares these types at each run. So one method such as
+`iterate(skipper::Skipper, state::Tuple{Nothing, Any})` makes each open call of `iterate` slower, also in the library. When the list does not have
 this method, and another method that only stops takes all its calls, such as `iterate(skipper::Skipper, state::Tuple)`, the program leaves the
 first one out. No call gives another result, because both methods only stop. The error of the other method has both names, and the report of
 the program has the count and the names of the methods that are left out. A method stays when a run calls it, and also when a third method

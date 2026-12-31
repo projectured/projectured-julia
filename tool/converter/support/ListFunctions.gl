@@ -894,7 +894,7 @@ end
 
 # `[a; b; c]`: the items of each part that is a list, and each other part itself. Julia finds a common type for the
 # items. Here the type is that of the first part, and a part of another type is an error.
-function join_list_parts(parts::Vector{Any})::Any
+function collect_joined_items(parts::Vector{Any})::Any
     return join_with_first(parts, parts[1])
 end
 

@@ -1066,6 +1066,12 @@ function test_forms()
         @test SampleProgram.measure_boxes([first_box, first_box], 3) == 2 * first_box.width + 3 && SampleProgram.sum_lengths([2, 3]) == 7
         @test SampleProgram.check_width(first_box) === true && SampleProgram.check_name!(["a"], "b") === true && SampleProgram.check_name!(String[], "b") === false
         @test SampleProgram.describe_share(0.126) == "0.13" && SampleProgram.list_places_of((4, 5)) == [2, 3] && SampleProgram.list_places_of([4]) == [2]
+        @test SampleProgram.collect_marks(["a", "b"]) == (["a", "b", "full", "y", "z", "end", "c", "c"], nothing, "marks: a") && SampleProgram.collect_marks(String[]) == (["y", "z", "end", "c", "c"], nothing, "marks: y")
+        @test SampleProgram.join_marks((1, 2), 3) == (Any[1, 2, 3], (3, 1, 2), 2) && SampleProgram.join_marks([2, 1], 3) == (Any[2, 1, 3], (3, 2, 1), 2)
+        @test SampleProgram.is_first_between(1, (2, 5), 3) && !SampleProgram.is_first_between(1, (4, 5), 3) && SampleProgram.make_first_test(1, 3)((2, 3)) && !SampleProgram.make_first_test(1, 3)((3, 3))
+        @test SampleProgram.count_place_kinds() == 0 && length(SampleProgram.make_place_lists(2)) == 2 && SampleProgram.find_ticket_kind(SampleProgram.OpenTicket) == "open"
+        @test SampleProgram.is_crate_type(SampleProgram.Box) && !SampleProgram.is_crate_type(Int)
+        @test SampleProgram.walk_lengths(["a", "", "bc"], true) == 2 && SampleProgram.walk_lengths(["a", "", "bc"], false) == (3, [1, 2])
         @test SampleProgram.list_steps(2, 3, 5) == ([2, 4], true, 4) && SampleProgram.split_steps(55) == (3, 2, "0037", [55, 1, 2]) && SampleProgram.find_lonely_mark(:a)
         @test SampleProgram.is_no_address(C_NULL, Ptr{Cvoid}[])
         raised = SampleProgram.Counter(1, Int[]); marks = ["", ""]

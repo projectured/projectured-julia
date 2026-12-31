@@ -127,13 +127,14 @@ function write_tuple_type!(c::Conversion, value)
 end
 
 """
-The arguments of a call of `callee`, which is a function or a struct of the program. An argument that must be a tuple with one
-exact type names it, such as `box::Tuple{Int,Int}`, because Giulia selects no method by the types in a tuple that only
-the run knows. The code of a tuple shows its type, and so does the signature. After a message of Giulia, the code of a tuple also names its type.
+The arguments of a call of `callee`, which is a function or a struct of the program. In the older form, an argument that must be a tuple with one
+exact type names it, such as `box::Tuple{Int,Int}`. The call then needs no comparison of the types in the tuple in the run.
+The code of a tuple shows its type, and so does the signature. After a message of Giulia, the code of a tuple also names its type.
 All methods for this count of values have the same type at this place, so each other value is
 a fault in Julia too: a `MethodError`, where Giulia gives a `TypeError`.
 """
 function name_tuple_types(c::Conversion, callee, arguments)
+    OLDER_FORMS in c.forms || :exact_tuples in c.forms || return arguments
     is_value(argument) = !(argument isa LineNumberNode || get_head(argument) in (:parameters, :kw))
     can_be_open(argument) = argument isa Union{Symbol, Expr} && !(get_head(argument) in (:(::), :->)) && !(argument in c.tuple_arguments) && (get_head(argument) !== :tuple || :exact_tuples in c.forms)
     any(argument -> is_value(argument) && can_be_open(argument), arguments) && !any(argument -> get_head(argument) === :..., arguments) || return arguments

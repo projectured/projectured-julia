@@ -62,6 +62,7 @@ a `do` block, and `test && statement` where nothing uses the value. One table sa
 - [x] **Step 4: a list from a rule, and a rule as an argument.** Alone and last, because an empty list can get another type without a message (decision 288 of Giulia).
 - [x] **Step 5: names for types and the next small forms by their count.** A second name of a type stays (`Cell`, `TaskGroup`), and a union keeps the order of its parts. A choice in a choice, `for _ in`, `Tuple(items)`, `Dict{K,V}(a => 1, b => 2)`,
   `(; a, b)`, `x isa A || x isa B`, an unused argument `_`, and most symbols of one sign or word stay too.
+- [x] **Step 6: a method without a value.** A method that ends with a loop, a test or a print gets no line `return nothing` when no code uses its value. The parts of an open list stay behind their dots, and a rule in brackets stays a rule as the value of a variable.
 
 **The proof after each step:** the count of the definitions that stay as they are, the count with the text of the converter for each reason, and the accepted methods, compared by name with the step before. No count goes down.
 Then all tests of the converter in Julia and with Giulia, and the test sets of the editor at GitHub.
@@ -99,7 +100,20 @@ Then all tests of the converter in Julia and with Giulia, and the test sets of t
   and `round(x; digits = 2)`. The older form of the converter has the support functions for them.
 - **A function of the program that always throws stands behind a `return` as each other call,** as in `return refuse(name)`. The converter wrote a second statement `error(…)` behind the call before.
 - **`Ptr{Cvoid}` stays in the text.** The slot of such a method has `Ptr{Nothing}`.
-- **The result of step 5 in the editor:** 6,893 functions of a person are equal to their source, and 5,017 have only a new `return`, of 16,017. The sample program has 1,163 accepted definitions. Before this work it had 1,134, and no name of them is lost.
+- **The result of step 5 in the editor:** 6,893 functions of a person are equal to their source, and 5,017 have only a new `return`, of 16,017. The sample program has 1,135 accepted definitions. Before this work it had 1,106, and no name of them is lost.
 - **The reader of Giulia refuses 37 texts of the editor in the first round, and 2 at the end.** A definition gets another form after a message, as in a real conversion. 20 of the 37 have `enumerate(items)` or `zip(a, b)` as a value, 6 have a text in `"""` with a value
   or with a sign at the end of a line, and 9 read a variable of a closure before its first value. The two at the end are `(==) => :equal`, which has a rule now, and `catch_backtrace()` in a function that a `catch` calls.
 - **What keeps the other 4,107 functions from their source** is mostly no question of the converter: two modules with one name (1,030 functions), a module in front of a name (616), the macros of the editor (504), code as a value (134) and forms that the language gets.
+- **A method without a value needs no `return nothing` when no code uses its value.** Giulia refuses only the call that uses the missing value. So the converter looks at each use of a function in the program: a call as an argument, behind `=` or behind `return`,
+  the call of a short function, the last call of a closure, a name without a call, a symbol with this name, and a word in a replacement. One such use keeps the line. `foreach(change!, items)` is no use. A method whose last statement calls a function without a value
+  has no value either. When Giulia still says that a call gives no value, the methods of the called function get the line again.
+- **A type parameter as a value waits for Giulia.** `f(::Type{T}) where {T} = (T, 1)` works when the call knows the type, and it stops in the run when only the run knows it. So do `Any[T]`, `string(T)`, `hash(T)` and `typeof(T)`. The name of the argument works in both
+  cases, so the converter still writes `f(type::Type{T})` and `type`. 22 functions of the editor wait for this.
+- **A name for a type stays inside of braces,** as in `Dict{SpanPath,Int}()` and `::Type{<:AnyPage}`. Only `Vector{SpanPath}(undef, 1)` gets the type itself, because Giulia refuses the name there.
+- **Keywords such as `options...` stay in a closure.** When the method also uses `options` as one value, only this use gets the support function.
+- **The methods of `Base.show`, `Base.showerror` and `Base.print` stay as they are.** They call each other through `print(io, part)`. A Giulia without the rule for a circle without a value refuses such a method, and then it gets the result `::Nothing` and
+  `return nothing`.
+
+- **A function without a value can not stand behind `return`, and it can not be the body of a short function.** Giulia refuses both, so such a use keeps the line in the called function.
+- **The result of step 6 in the editor:** 7,066 functions of a person are equal to their source, and 5,081 have only a new `return`, of 16,017. Before it, these counts were 6,893 and 5,017. Only 23 methods of 16 functions need the line
+  `return nothing` because code uses their value, and 32 need it because another path gives a value. The sample program has 1,154 accepted definitions, and no name of the step before is lost.

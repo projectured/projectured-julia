@@ -115,6 +115,8 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
     end
 
     @testset "a text that Giulia writes in another way" begin
+        # A text and a character with a backslash are the same in both languages.
+        @test isempty(list_changes("is_path(sign, name) = sign == '\\\\' || name == \"a\\\\b\"", "function is_path(sign, name)\n    return ((sign == '\\\\') || (name == \"a\\\\b\"))\nend"))
         @test give_form("clear(name) = \"\\e[2K\" * name", "function clear(name)\n    return (\"\\x1b[2K\" * name)\nend") == "clear(name) = \"\\x1b[2K\" * name"
         @test give_form("break_line(name) = \"\\n\\\"\\\\\" * name", "function break_line(name)\n    return (\"\\n\\\"\\\\\" * name)\nend") == "break_line(name) = \"\\n\\\"\\\\\" * name"
         @test give_form("add_all(first, others...) = +(first, others...) # all", "function add_all(first, others...)\n    return (+)(first, others...)\nend") == "add_all(first, others...) = (+)(first, others...)"

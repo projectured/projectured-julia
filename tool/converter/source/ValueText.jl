@@ -149,6 +149,9 @@ function write_character!(c::Conversion, letter::Char)
     return letter == '$' ? "'\$'" : string("'", get(TEXT_SIGNS, letter, letter), "'")
 end
 
+"The comparisons that can stand in a chain such as `a < b < c`."
+const CHAIN_SIGNS = (:<, :<=, :>, :>=, :(==), :(!=), :(===), :(!==))
+
 "The signs that Giulia has as a symbol between brackets, such as `:(==)`."
 const QUOTED_SIGNS = Set([:(==), :(!=), :(===), :(!==), :<, :<=, :>, :>=, :+, :-, :*, :/, :^, :%, :÷, :&, :|, :!, :<<, :(=>), :<:, :&&, :||])
 
@@ -370,7 +373,7 @@ function write_expression!(c::Conversion, x::Expr)::String
         write_local_function!(c, x)
         return write_value!(c, get_signature_call(items[1]).args[1])
     end
-    is_comprehension(x) && return write_comprehension!(c, x)
+    is_comprehension(x) && return keeps_rule(c, x) ? write_kept_rule!(c, x) : write_comprehension!(c, x)
     head === :whole_text && return write_value!(c, make_whole_text(c, items[1], "this array"))
     head === :written_pair && return string("(", join(map(add_operator_brackets, write_values!(c, items)), " => "), ")")
     head === :kept_rule && return write_kept_rule!(c, items[1])
@@ -397,7 +400,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :... && (add_reason!(c, :splat_in_list); return string(write_value!(c, items[1]), "..."))
     head in (:quote, :inert, :copyast, :$) && return add_form!(c, :code_as_value, ":(a + b)")
     head === :typed_vcat && has_support(c, "append_part!") && !any(item -> get_head(item) in (:row, :...), items) && return write_joined_list!(c, items[1], items[2:end])
-    head === :vcat && has_support(c, "join_list_parts") && !any(item -> get_head(item) in (:row, :...), items) && return write_value!(c, Expr(:support, "join_list_parts", Expr(:ref, :Any, items...)))
+    head === :vcat && has_support(c, "collect_joined_items") && !any(item -> get_head(item) in (:row, :...), items) && return write_value!(c, Expr(:support, "collect_joined_items", Expr(:ref, :Any, items...)))
     head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :matrix, "[1 2]", items...)
     head === :support && return string(items[1], "(", write_arguments!(c, items[2:end]), ")")
     # A test with `<:` makes no value of a type that it names, so a part of the program does not get the methods for a value of the type.
@@ -638,12 +641,25 @@ end
 "The text of a lone `:`, as in `table[1, :]`. It is the one value of the type `Colon`."
 write_colon!(c::Conversion) = find_library_type(c.names, Colon) === nothing ? add_form!(c, :range, ":") : "Colon()"
 
-"A chain such as `a < b < c`. A value in the middle runs one time, so it gets a variable when it is no simple value."
+"The text of the chain `items`, or `nothing` when a value of it needs lines of its own, or when an operator is no comparison of Julia."
+function write_whole_chain!(c::Conversion, items)
+    all(sign -> sign in CHAIN_SIGNS && has_meaning(c, sign, getfield(Base, sign)), items[2:2:end]) || return nothing
+    reasons, count = copy(c.reasons), c.temporary_count
+    texts, lines = capture_lines!(() -> [isodd(place) ? write_value!(c, item) : string(item) for (place, item) in enumerate(items)], c)
+    isempty(lines) && return string("(", join(texts, " "), ")")
+    merge!(empty!(c.reasons), reasons)
+    c.temporary_count = count
+    return nothing
+end
+
+"A chain such as `a < b < c`. A value in the middle runs one time. So in the older form it gets a variable when it is no simple value."
 function write_comparison!(c::Conversion, items)
     if all(is_simple, items[3:2:end-2])
         pairs = [Expr(:call, items[index+1], items[index], items[index+2]) for index in 1:2:length(items)-2]
         return write_value!(c, foldr((left, right) -> Expr(:&&, left, right), pairs))
     end
+    chain = OLDER_FORMS in c.forms ? nothing : write_whole_chain!(c, items)
+    chain === nothing || return chain
     first_value, middle = make_variable!(c), make_variable!(c)
     write_statement!(c, Expr(:(=), first_value, items[1]), nothing)
     write_statement!(c, Expr(:(=), middle, items[3]), nothing)
@@ -809,7 +825,7 @@ each value, as `Any[items...]` does.
 function write_elements!(c::Conversion, items; is_tuple::Bool = false, takes_each::Bool = false)
     is_list(item) = get_head(item) === :...
     lists = Any[is_list(item) ? make_part_list(c, item.args[1], is_tuple) : item for item in items]
-    is_open = [is_list(item) && !is_tuple && has_support(c, "get_list_parts") && is_open_list(c, list, takes_each) for (item, list) in zip(items, lists)]
+    is_open = [is_list(item) && !is_tuple && OLDER_FORMS in c.forms && has_support(c, "get_list_parts") && is_open_list(c, list, takes_each) for (item, list) in zip(items, lists)]
     texts = write_values!(c, Any[open ? Expr(:support, "get_list_parts", list) : list for (open, list) in zip(is_open, lists)])
     # Giulia takes the parts of its own lists, and not those of another `AbstractVector`. In a tuple, it also takes no range such as `1:3`.
     has_own_lists = :own_list_parts in c.forms && has_support(c, "narrow_list")
@@ -861,7 +877,7 @@ function write_rule_list!(c::Conversion, x::Expr, fit_value::Function)
 end
 
 """
-Whether the rule `x` stays a rule as an argument, as in `sum(a.size for a in items)`. Giulia computes its values one after the other, as Julia does, when the
+Whether the rule `x` stays a rule, as in `sum(a.size for a in items)` and `return (a.size for a in items)`. Giulia computes its values one after the other, as Julia does, when the
 library has such a rule.
 """
 keeps_rule(c::Conversion, x) = get_head(x) in (:generator, :flatten) && "Generator(Any,Any)" in c.names.library.operations &&
@@ -1205,7 +1221,9 @@ function write_call!(c::Conversion, x::Expr)::String
         filled = mentions_name(callee, keys(c.locals)) ? nothing : write_dictionary(c, compute_type(c, callee), callee, arguments)
         filled === nothing || return write_value!(c, filled)
         mentions_name(callee, keys(c.locals)) || (arguments = make_set_items(compute_type(c, callee), arguments))
-        type = mentions_name(callee, keys(c.locals)) ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments)
+        # Giulia takes no name of the program inside of the braces of `Vector{Place}(undef, 1)`.
+        named_type = length(arguments) == 2 && arguments[1] === :undef ? nothing : callee
+        type = mentions_name(callee, keys(c.locals)) ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments, named_type)
         startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_count!(c, arguments[2]), ")")
         startswith(type, "Vector{") && isempty(arguments) && return string(chop(type, head = 7, tail = 1), "[]")
         if startswith(type, "Vector{") && length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw))
@@ -1499,7 +1517,7 @@ function write_constructor!(c::Conversion, value, arguments, callee = nothing)
     name = find_constructor_name(c.names, value)
     name === nothing || return name
     if plain isa DataType && !(value <: Tuple)
-        named = write_type_name!(c, callee)
+        named = get_head(callee) === :curly ? (thing !== nothing && is_own_thing(c.names, thing) ? nothing : write_named_type!(c, callee)) : write_type_name!(c, callee)
         named === nothing || return named
     end
     value isa Type && value <: Tuple && add_reason!(c, :library_type, "Tuple(items)")      # Giulia writes each tuple with its parts
@@ -1918,8 +1936,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         # `a > b` is `b < a`, and `a` has its value first.
         left = gensym("left")
         return write_value!(c, Expr(:let, Expr(:(=), left, arguments[1]), Expr(:block, Expr(:support, "is_value_before", arguments[2], left))))
-    elseif value === isless && length(arguments) == 2 && all(argument -> get_head(argument) === :tuple, arguments) && takes_values(c, (:Base, :cmp), 2)
-        # `isless` of Giulia compares numbers and characters, and its `cmp` compares any two values in the same order.
+    elseif value === isless && OLDER_FORMS in c.forms && length(arguments) == 2 && all(argument -> get_head(argument) === :tuple, arguments) && takes_values(c, (:Base, :cmp), 2)
+        # An older `isless` of Giulia compares numbers and characters, and its `cmp` compares any two values in the same order.
         return string("(", write_value!(c, Expr(:call, GlobalRef(Base, :cmp), arguments...)), " < 0)")
     elseif value === (^) && length(arguments) == 2 && !has_splat && (arguments[1] isa Char || gives_text(c, arguments[1]))
         return write_value!(c, Expr(:call, GlobalRef(Base, :repeat), arguments...))
@@ -2053,7 +2071,8 @@ function write_method_question!(c::Conversion, callee, types)
     question === nothing || return write_value!(c, Expr(:call, GlobalRef(question.owner, question.name), [type.args[2] for type in types]...))
     name = write_asked_function!(c, callee)
     is_open_selector(type) = get_head(type) === :curly && length(type.args) == 2 && has_meaning(c, type.args[1], Val) && type.args[2] isa Symbol && haskey(c.locals, type.args[2])
-    texts = [is_open_selector(type) ? string("typeof(", keep_value!(c, write_value!(c, Expr(:call, type.args...))), ")") :
+    write_selector!(type) = OLDER_FORMS in c.forms ? string("typeof(", keep_value!(c, write_value!(c, Expr(:call, type.args...))), ")") : string("Val{", write_value!(c, type.args[2]), "}")
+    texts = [is_open_selector(type) ? write_selector!(type) :
         get_head(type) === :call ? write_value!(c, type) : write_type!(c, type) for type in types]
     return string("hasmethod(", name, ", Tuple{", join(texts, ", "), "})")
 end

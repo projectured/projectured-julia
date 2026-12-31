@@ -72,9 +72,9 @@ end
 function write_closure_parts!(c::Conversion, signature, body)
     positional, keywords = split_closure_arguments(signature)
     keyword_names = reduce(vcat, map(find_names_of_argument, keywords); init = Symbol[])
-    functions = c.local_functions
-    # A function inside of the closure is its own, so another closure can have one with the same name.
-    c.local_functions = copy(functions)
+    functions, is_silent = c.local_functions, c.is_silent
+    # A function inside of the closure is its own, so another closure can have one with the same name. A closure always has a value.
+    c.local_functions, c.is_silent = copy(functions), false
     parts = write_in_scope!(c, :closure, body; arguments = find_argument_names(signature), keywords = keyword_names) do
         c.depth += 1
         texts, start = write_argument_parts!(c, positional; is_closure = true)
@@ -85,7 +85,7 @@ function write_closure_parts!(c::Conversion, signature, body)
         is_one_tuple = isempty(named) && length(texts) == 1 && startswith(texts[1], '(') && endswith(texts[1], ')')
         return string("(", join(texts, ", "), isempty(named) ? "" : "; ", join(named, ", "), is_one_tuple ? ",)" : ")"), [start; lines]
     end
-    c.local_functions = functions
+    c.local_functions, c.is_silent = functions, is_silent
     return parts
 end
 

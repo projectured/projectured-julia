@@ -453,7 +453,7 @@ of a string such as `\\e`, and `+(first, others...)`, which is `(+)(first, other
 """
 function has_refused_text(node::SourceNode)
     is_text = kind(node) in KSet"String Char" && is_leaf(node) && !has_flags(node, JuliaSyntax.RAW_STRING_FLAG)
-    is_refused = is_text && match(r"^(?:[^\\]|\\[ntr\\\"'$xu\n])*$", get_text(node)) === nothing || is_mark(node) && !(get_mark_name(node) in KEPT_MARKS) ||
+    is_refused = is_text && match(r"^(?:[^\\]|\\[\\ntr\"'$xu\n])*$", get_text(node)) === nothing || is_mark(node) && !(get_mark_name(node) in KEPT_MARKS) ||
         is_open_operator_call(node)
     return is_refused || any(has_refused_text, get_parts(node))
 end

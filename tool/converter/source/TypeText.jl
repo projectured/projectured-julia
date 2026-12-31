@@ -80,6 +80,8 @@ struct ProgramNames
     library::GiuliaLibrary
     stopping::Set{Thing}
     used_stopping::Set{Thing}
+    used_functions::Set{Thing}                                          # the functions of the program whose value some code uses
+    silent_functions::Set{Thing}                                        # those with a method that gives no value
     property_names::Set{Symbol}
     generator_methods::IdDict{Expr, Definition}
     rule_types::IdDict{Expr, RuleType}
@@ -99,7 +101,7 @@ struct ProgramNames
     refused_forms::Dict{Tuple{String, Int, String}, String}             # for a definition with a form that Giulia refused, the first message
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict(), Set(), LeftOutCheck[], Set(), Dict(), Dict(), Dict())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict(), Set(), LeftOutCheck[], Set(), Dict(), Dict(), Dict())
 
 "Whether `thing` belongs to the program: a module of the program has it, or it is one of its `own_functions`."
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1]) || thing in names.own_functions
@@ -327,10 +329,11 @@ mutable struct Conversion
     forms::Set{Symbol}                          # the forms that an answer of Giulia asks for
     field_count::Int                            # the count of the fields that a `new` gives values
     can_leave_fields::Bool                      # whether a `new` can leave the last fields without a value
+    is_silent::Bool                             # whether the method has no value, because no code uses it
 end
 
 Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}(); code = nothing) =
-    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), find_module_names(owner, code), IdDict(), Base.IdSet{Expr}(), Set(), Set(), Set(), Set(), forms, 0, false)
+    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), find_module_names(owner, code), IdDict(), Base.IdSet{Expr}(), Set(), Set(), Set(), Set(), forms, 0, false, false)
 
 """
 The names that the code of the module `owner` reads from a module, without those of the keywords of the method, and the names of the module that
@@ -441,6 +444,7 @@ function write_named_type!(c::Conversion, x)
         type isa Union && !any(part -> has_missing_reason(c, part), Base.uniontypes(type)) || return nothing
         return string("Union{", join((write_type!(c, part) for part in parts), ","), "}")
     end
+    has_meaning(c, head, Type) && return length(parts) == 1 ? string("Type{", get_head(parts[1]) === :<: ? "<:" : "", write_type!(c, get_head(parts[1]) === :<: ? only(parts[1].args) : parts[1]), "}") : nothing
     name = find_type_name(c, head)
     is_plain = name === nothing && find_head_name(c, type) !== nothing && (has_meaning(c, head, Vector) || has_meaning(c, head, AbstractVector) ? 1 : count_needed_parameters(type)) == length(parts) && !(type <: AbstractDict && any(part -> compute_type(c, part) in (Tuple, NamedTuple), parts))
     name === nothing && !is_plain && !(type <: Tuple) && return nothing
