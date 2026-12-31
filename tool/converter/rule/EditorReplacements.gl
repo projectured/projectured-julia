@@ -382,7 +382,7 @@ function copy_document(K::Type{<:AbstractCell}, cv::CellVector{T}, policy, depth
     return CellVector{T}(make_typed_cell(K, Vector, items), make_typed_cell(K, Union{Nothing,Reference}, nothing))
 end
 
-# replaces ProjecturedKernelExample._print_walkthrough(io::IO, layer::Module, lines::AbstractVector{<:AbstractString}) hash b0571514b36bc1d0
+# replaces ProjecturedKernelExample._print_walkthrough(io::IO, layer::Module, lines::AbstractVector{<:AbstractString}) hash 117c7604e20a1452
 # Giulia has no `eval`. The converter writes each line of a walkthrough as code, and this function prints the line with the number `number` and its value. A list has the form that Julia gives it in a REPL.
 function _print_walkthrough(io::IO, layer::String, number::Int, line::String, value)::Nothing
     if number == 1
