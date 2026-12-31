@@ -7,11 +7,12 @@
 #   sets of the platform need more, so the count needs a build with a `TEST_TIME_LIMIT` of 40 s in `server/TestRun.gl`.
 # - <folder>: the folder that gets the report of the suite, and `tests.tsv` with a line for each test set
 #
-# The sets of `UncountedTestSets.jl` have a line of their own. The exit code is 0 when the run ends, also when a set does not pass.
+# The sets of `UncountedTestSets.jl` have a line of their own, and so does each replacement that is older than its definition. The exit
+# code is 0 when the run ends, also when a set does not pass.
 
 include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
-using .ConverterModule: run_part
+using .ConverterModule: find_replacement_faults, run_part
 include(joinpath(@__DIR__, "UncountedTestSets.jl"))
 
 length(ARGS) == 3 || error("count-tests.jl takes three arguments: <rules> <giulia> <folder>")
@@ -34,4 +35,6 @@ let (giulia_file, folder) = abspath.(ARGS[2:3]), part = only(keys(SUITE_RULES.pa
     open(io -> foreach(row -> write_test_line(io, row), run.tests), joinpath(folder, "tests.tsv"), "w")
     println(part, " with Giulia ", run.giulia_version)
     print_test_counts(run.tests)
+    # A replacement without a definition is no fault here: another suite can have the definition.
+    foreach(println, find_replacement_faults(filter(use -> use.state === :old, run.uses)))
 end
