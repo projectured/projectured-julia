@@ -263,7 +263,7 @@ end
 
 """
     make_application_wrappers(; measure::TextMeasure, root = pwd(), assistant = nothing,
-                              status_bar = true,
+                              status_bar = true, thread_notice = true,
                               appearance::Appearance = Appearance(),
                               document = nothing) -> NamedTuple
 
@@ -281,7 +281,8 @@ The toolbar has the assistant when `assistant` is not `nothing`, a fresh one
 with its backend, its model and its greeting, and its Files tool lists `root`.
 `status_bar = false` leaves out the status bar, which a video that shows what
 the window paints again uses, because the status bar changes with every move of
-the caret. The clipboard offers all of its gestures: a person who edits a file
+the caret. `thread_notice = false` leaves the notice about the threads of Julia out
+of the status bar. The clipboard offers all of its gestures: a person who edits a file
 expects `Ctrl+X` to cut. A copy of an object writes its text to the system
 clipboard, so another program and a paste at a caret get what was copied last.
 `document` is the pane tree of the window: the gesture
@@ -289,12 +290,12 @@ log records into the first gesture log that its tabs show, which a file or a
 take gave before the editor existed.
 """
 make_application_wrappers(; measure::TextMeasure, root::AbstractString = pwd(),
-                          assistant = nothing, status_bar::Bool = true,
+                          assistant = nothing, status_bar::Bool = true, thread_notice::Bool = true,
                           appearance::Appearance = Appearance(), document = nothing) =
     (; undo = true,
        shell = (; assistant = _make_assistant_factory(assistant),
                   files = _ -> _make_application_workspace(root),
-                  status_bar, measure, appearance),
+                  status_bar, thread_notice, measure, appearance),
        clipboard = (; to_text = _make_clipboard_text),
        gesture_help = (; measure),
        command_palette = true,
@@ -651,10 +652,11 @@ end
 # The editor of the application window with the files at `paths` and the
 # settings `settings`, built and started as `run_application` runs it. `llm`
 # is the model of the assistant in place of the one that the settings name.
+# `thread_notice = false` leaves out the notice about the threads of Julia.
 function _make_application_editor(paths::Vector{String}, settings; backend,
                                   root::AbstractString, width = nothing, height = nothing,
                                   measure::TextMeasure, appearance::Appearance,
-                                  llm = nothing)
+                                  llm = nothing, thread_notice::Bool = true)
     start = get_settings_group!(settings, StartSettings)
     index = get_settings_group!(settings, AssistantIndexSettings)
     chat = make_application_assistant(start.assistant; model = start.model,
@@ -680,8 +682,9 @@ function _make_application_editor(paths::Vector{String}, settings; backend,
                                         Pair{Type,Any}[make_natural_tooltip_row(; measure, appearance)],
                                         make_application_content_projections(; measure, appearance, settings))),
                           make_application_wrappers(; root, assistant = chat, measure, appearance,
-                                                      document)...)
-    start_application!(editor; mcp = start.mcp, assistant = start.assistant, model = start.model)
+                                                      document, thread_notice)...)
+    start_application!(editor; mcp = start.mcp, assistant = start.assistant, model = start.model,
+                       thread_notice)
     editor
 end
 
@@ -901,7 +904,7 @@ function register_editor_tools!(set)
 end
 
 """
-    start_application!(editor; mcp = false, assistant = :none, model = "")
+    start_application!(editor; mcp = false, assistant = :none, model = "", thread_notice = true)
 
 What the application does once the editor exists: it declares the API of
 [`make_editor_api`](@ref) on the tools of the editor, adds the tools of
@@ -909,14 +912,15 @@ What the application does once the editor exists: it declares the API of
 (`AcquireDocumentOperation`), such as a sheet that computes its formulas. With `mcp`, the tools also get the meaning model of the
 backend `assistant` names, with `model` (empty for its default), because an MCP
 client runs no turn of the assistant and its searches by description rank by
-meaning too.
+meaning too. With `thread_notice`, a warning says how to start Julia when a tool call
+of the window has no thread of its own.
 
 [`run_application`](@ref) calls it between `build_editor` and `run_editor!`. A
 host that opens the same window another way calls it too, so its assistant is
 the one of the application.
 """
 function start_application!(editor; mcp::Bool = false, assistant::Symbol = :none,
-                            model::AbstractString = "")
+                            model::AbstractString = "", thread_notice::Bool = true)
     if hasproperty(editor, :tools)
         # What the assistant may write, and the whole of it. The verbs are
         # functions a model finds with `search_api` and calls through
@@ -933,7 +937,7 @@ function start_application!(editor; mcp::Bool = false, assistant::Symbol = :none
     editor isa Editor && post_operation!(editor, AcquireDocumentOperation(get_window_tree(editor.document)))
     # How to start Julia, when a tool call of this window has no thread of its own.
     # A build runs the window for its workload, and no person starts Julia there.
-    if editor isa Editor && !Base.generating_output()
+    if thread_notice && editor isa Editor && !Base.generating_output()
         notice = find_code_unit_thread_notice(editor.backend)
         notice === nothing || @warn notice
     end
