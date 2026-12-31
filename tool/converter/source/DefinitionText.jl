@@ -241,7 +241,7 @@ function convert_definition(names::ProgramNames, definition::Definition, forms =
     elseif kind === :abstract_type
         write_abstract_type!(c, form, thing)
     elseif kind === :primitive_type
-        add_reason!(c, :other_form, "a primitive type")
+        write_primitive_type!(c, form, thing)
     elseif kind === :constant
         write_constant!(c, form, thing)
     elseif kind === :function_name
@@ -819,6 +819,14 @@ end
 
 function write_abstract_type!(c::Conversion, form::Expr, thing)
     write_line!(c, string("abstract type ", name_types_only!(() -> write_type_head!(c, form.args[1], thing), c), " end"))
+end
+
+"The sizes of a primitive type in Giulia, in bits. A number of the language has the same size, and `reinterpret` changes one into the other."
+const PRIMITIVE_SIZES = (8, 16, 32, 64)
+
+function write_primitive_type!(c::Conversion, form::Expr, thing)
+    form.args[2] in PRIMITIVE_SIZES || add_reason!(c, :other_form, string("a primitive type with ", form.args[2], " bits"))
+    write_line!(c, string("primitive type ", name_types_only!(() -> write_type_head!(c, form.args[1], thing), c), " ", form.args[2], " end"))
 end
 
 function write_struct!(c::Conversion, form::Expr, thing)

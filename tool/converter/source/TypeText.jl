@@ -246,10 +246,10 @@ function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definit
     return names
 end
 
-"Add the names of the type parameters in the code `x`: those of a `where`, of a struct and of an abstract type."
+"Add the names of the type parameters in the code `x`: those of a `where`, of a struct, of an abstract type and of a primitive type."
 function collect_parameter_names!(found::Set{String}, x)
     x isa Expr && !(x.head in (:quote, :inert)) || return nothing
-    head = x.head === :struct ? x.args[2] : x.head === :abstract ? x.args[1] : nothing
+    head = x.head === :struct ? x.args[2] : x.head in (:abstract, :primitive) ? x.args[1] : nothing
     get_head(head) === :<: && (head = head.args[1])
     bounds = x.head === :where || get_head(head) === :curly ? (x.head === :where ? x : head).args[2:end] : ()
     for bound in bounds

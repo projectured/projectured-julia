@@ -81,10 +81,22 @@ function write_literal!(c::Conversion, x)
     x isa NamedTuple && return write_value!(c, Expr(:tuple, Expr(:parameters, (Expr(:kw, name, wrap_literal(value)) for (name, value) in pairs(x))...)))
     x isa Tuple && return write_value!(c, Expr(:tuple, map(wrap_literal, x)...))
     x isa Vector && return write_value!(c, Expr(:ref, eltype(x), map(wrap_literal, x)...))
-    fields = is_own_thing(c.names, (parentmodule(typeof(x)), nameof(typeof(x)))) && !ismutable(x) ? find_constructor_values(x) : nothing
+    is_own = is_own_thing(c.names, (parentmodule(typeof(x)), nameof(typeof(x))))
+    is_own && isprimitivetype(typeof(x)) && !(x isa Enum) && !is_foreign_enumeration(typeof(x)) && return write_primitive_value!(c, x)
+    fields = is_own && !ismutable(x) ? find_constructor_values(x) : nothing
     fields === nothing || return write_value!(c, Expr(:call, typeof(x), map(wrap_literal, fields)...))
     add_reason!(c, :other_form, string("a literal of the type ", nameof(typeof(x))))
     return "0"
+end
+
+"A value of a primitive type of the program is its bits: `reinterpret(Kind, UInt16(5))`."
+function write_primitive_value!(c::Conversion, x)
+    place = findfirst(==(8 * sizeof(x)), PRIMITIVE_SIZES)
+    if place === nothing
+        add_reason!(c, :other_form, string("a literal of the type ", nameof(typeof(x))))
+        return "0"
+    end
+    return write_value!(c, Expr(:call, GlobalRef(Base, :reinterpret), typeof(x), reinterpret((UInt8, UInt16, UInt32, UInt64)[place], x)))
 end
 
 "The values of the fields of the struct `x` when the constructor makes `x` again from them, or `nothing`."
@@ -1858,6 +1870,9 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif haskey(GIULIA_OPERATORS, value) && length(arguments) >= 2 && !has_splat
         length(arguments) == 2 || value in (+, *) || add_reason!(c, :library_function, thing[2])
         return foldl((left, right) -> string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")"), write_values!(c, arguments))
+    elseif value === Base.bitcast && length(arguments) == 2 && !has_splat && is_type_name(c, arguments[1])
+        # `reinterpret` of Julia calls `bitcast` for two types of one size. Giulia has only the first name.
+        return write_value!(c, Expr(:call, GlobalRef(Base, :reinterpret), arguments...))
     elseif value in (round, reinterpret) && length(arguments) == 2 && !has_splat && is_type_name(c, arguments[1])
         return string(thing[2], "(", write_type!(c, arguments[1]), ", ", write_value!(c, arguments[2]), ")")
     elseif value === Base.inferencebarrier && length(arguments) == 1 && !has_splat && has_support(c, "open_value")
