@@ -3011,6 +3011,19 @@ function sum_first_two(values)
     return total
 end
 
+"The sum of two numbers. Julia has a function that also says whether the sum is too large, and this function has other code for a Julia without it."
+function add_numbers(a::Int, b::Int)
+    if isdefined(Base.Checked, :add_with_overflow) && a > 0
+        total = first(Base.Checked.add_with_overflow(a, b))
+    else
+        total = a + b
+    end
+    return isdefined(Base, :no_such_name) ? Base.no_such_name(total) : total
+end
+
+"Whether this language has the function `maximum`, and has no function `no_such_name`."
+has_known_names() = isdefined(Base, :maximum) && !isdefined(Base, :no_such_name)
+
 "The count of the characters at the end of a line, for the computer that converts."
 count_line_ending() = @static if VERSION < v"1.0"
     count_old_ending()

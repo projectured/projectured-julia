@@ -221,7 +221,7 @@ end
 
 "The form of a method without the forms that Giulia does not have and that other statements can replace."
 function change_method_forms(names::ProgramNames, definition::Definition)
-    form = open_quoted_code(names, name_own_module(definition.owner, definition.form))
+    form = open_quoted_code(names, answer_julia_questions(names, definition.owner, name_own_module(definition.owner, definition.form)))
     form = open_log_lines(names, definition.owner, open_local_modules(names, definition.owner, form))
     return replace_jumps(names, definition.owner, convert_typed_variables(names, change_local_signatures(names, form)))
 end

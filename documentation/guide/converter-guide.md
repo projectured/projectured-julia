@@ -670,6 +670,17 @@ A package can have an `if` around its definitions, such as `if VERSION < v"1.11"
 gets the definitions of the branch that Julia takes. All names in the condition must belong to Julia itself. A condition with a name of
 the program stays a reason in the report, because it can have another answer in Giulia.
 
+Inside a method, a question such as `isdefined(Base, :name)` gets the answer of Giulia: `true` when the library of Giulia has the name, and `false`
+for each other name. Only the branch for this answer stays in the program. So a package that has other code for a Julia without a function needs no
+replacement:
+
+| In Julia | In the converted text |
+|---|---|
+| `isdefined(Base, :read_kinds) ? Base.read_kinds(path) : readdir(path)` | `readdir(path)` |
+
+The module must be `Base`, `Core` or a module inside of them, and the name must be a written one.
+[KnownQuestion.jl](../../tool/converter/source/KnownQuestion.jl) has this rule.
+
 ### A union in a type argument
 
 A method can take a union apart. Julia finds the part `T` at the call:
