@@ -2189,6 +2189,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test numbers["8"] == compute_long_number("SampleProgram.Label.size")
             @test numbers["10(Any, Union{Nothing,7})"] == compute_long_number("SampleProgram.describe(Any,Union{Nothing,SampleProgram.Label})")
             @test strip(read(joinpath(folder, "hash"), String)) == compute_files_hash(folder)
+            # A definition can have no word `function`, and its arguments can go on in the next line.
+            write(joinpath(folder, "SampleProgram.gl"), "describe₁₀(a,\n    label::Int) = 1\n")
+            write(joinpath(folder, "numbers"), "10 eeeeeeeeee\n10(Any, Int) ffffffffff\n")
+            give_long_numbers!(SAMPLE.names, folder)
+            @test readlines(joinpath(folder, "numbers")) == ["10 " * compute_long_number("SampleProgram.describe"), "10(Any, Int) " * compute_long_number("SampleProgram.describe(Any,Int)")]
             # The library keeps its numbers, and a method that the program gives to its function gets one of its own.
             isempty_number = "srfblqphax"
             kept = minimum(setdiff(SAMPLE.names.library.long_numbers, [isempty_number]))

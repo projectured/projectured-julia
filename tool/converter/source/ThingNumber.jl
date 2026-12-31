@@ -37,6 +37,9 @@ count_open_braces(line::AbstractString) = count('{', line) - count('}', line)
 
 read_short_number(digits::AbstractString) = foldl((sum, digit) -> 10 * sum + (digit - '₀'), digits; init = 0)
 
+"The start of a definition without the word `function`, such as `get_size₇(box) = 1` or `Box₇{Int}(text) = 1`. Its first part is empty, because it has no word in front."
+const SHORT_DEFINITION_HEAD = r"^()([A-Za-z_][A-Za-z0-9_!]*)([₀-₉]+)(?=[({])"
+
 """
 The key of each short number in the texts of the groups. A definition starts at the first
 column, and each field of a struct has a line of its own. The things of the library of Giulia
@@ -54,7 +57,7 @@ function collect_number_keys(names::ProgramNames, folder::String)
                 depth += count_open_braces(line)
                 continue
             end
-            definition = match(DEFINITION_HEAD, line)
+            definition = @something(match(DEFINITION_HEAD, line), match(SHORT_DEFINITION_HEAD, line), Some(nothing))
             definition !== nothing && endswith(definition[1], "struct") && (depth = count_open_braces(line))
             if definition !== nothing && definition[2] in names.library.support_names
                 key = string("the converter.", definition[2])
