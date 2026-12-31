@@ -23,6 +23,25 @@ function run_without_cell_tracking(f)
     return with(f, _COMPUTING_STACK => (current_task(), ReactiveCell[]))
 end
 
+# replaces ProjecturedKernel.CellModule._bring_up_to_date!(c::ReactiveCell, in_check::Bool = false) hash 22b4c99f6661de86
+# A scoped value changes only inside a `with`, so the first cell that computes in a task opens the scope. Each cell that computes inside it uses the same list.
+function _bring_up_to_date!(c::ReactiveCell, in_check::Bool = false)::Nothing
+    current = _COMPUTING_STACK[]
+    if current === nothing || current[1] !== current_task()
+        return with(_COMPUTING_STACK => (current_task(), ReactiveCell[])) do
+            return _bring_up_to_date!(c, in_check)
+        end
+    end
+    if c.state === _MAYBE_INVALID() && _check_dependencies!(c, in_check)
+        return nothing
+    end
+    if c.state === _CHECKING()
+        throw(CellCycleException(c))
+    end
+    _recompute!(c)
+    return nothing
+end
+
 # replaces ProjecturedKernel.CellModule.find_cell_fault_scope() hash 3a93503f0a5a1a83
 # It takes the list of the cells from the scoped value, and makes no entry in a store.
 function find_cell_fault_scope()
@@ -187,6 +206,48 @@ end
 # TEMPORARY until Giulia has a question for the method that a call selects. The converter writes the answer of Julia as methods of `has_own_show`.
 function _has_own_show(value)
     return has_own_show(value)
+end
+
+# replaces ProjecturedKernel.DocumentModule.copy_document_fields(policy::CopyPolicy, document::Document; replacements...) hash 4a6f23cce8df81f4
+# TEMPORARY until Giulia has a call of a type that only the run knows. The converter writes a method of `make_from_values` for each document, which keeps the type parameters of the schema.
+function copy_document_fields(policy::CopyPolicy, document::Document; replacements...)::Any
+    changes = (; replacements...)
+    T = typeof(document)
+    field_names = fieldnames(T)
+    for name in keys(changes)
+        if !(name in field_names)
+            throw(ArgumentError("copy_document_fields: $(T) has no field `$(name)`"))
+        end
+    end
+    memo = get_copy_memo(policy)
+    if memo !== nothing
+        earlier = get(memo, document, nothing)
+        if earlier isa _CopyInProgress
+            throw(DocumentCopyException(document, "it holds itself through a back-link"))
+        end
+        if earlier !== nothing
+            return earlier
+        end
+        memo[document] = _CopyInProgress()
+    end
+    arguments = Any[]
+    for name in field_names
+        raw = getfield(document, name)
+        if haskey(changes, name)
+            push!(arguments, _make_replacement_field(raw, _wrap_replacement_list(T, name, raw, changes[name])))
+        elseif name === :selection && raw isa AbstractCell
+            push!(arguments, copy_selection_cell(policy, raw))
+        elseif name === :mouse_target && raw isa AbstractCell
+            push!(arguments, make_similar_cell(raw, nothing))
+        else
+            push!(arguments, copy_document(policy, raw))
+        end
+    end
+    result = make_from_values(T, arguments)
+    if memo !== nothing
+        memo[document] = result
+    end
+    return result
 end
 
 # replaces ProjecturedKernel.DocumentModule.copy_document(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int) hash 1fe2010c9153a3ca
@@ -505,6 +566,12 @@ function make_typed_list(::Type{ListDocument}, items)
     return CellVector(items)
 end
 
+# replaces ProjecturedKernel.GestureModule._make_limit(::Type{T}, limit::Real) hash 553a3701b32437fa
+# TEMPORARY until Giulia has a call of a type that only the run knows. For a number, `convert` gives the same value as the call of the type.
+function _make_limit(::Type{T}, limit::Real)::T where {T}
+    return T[limit][1]
+end
+
 # replaces ProjecturedKernel.EditorModule._make_pinned_task(f, thread::Int) hash e7df78f894d8e3f5
 # A program of Giulia has one thread, so each task stays on it.
 function _make_pinned_task(f, thread::Int)
@@ -761,6 +828,30 @@ function find_arranged_entry(context)
     relative = _find_source_reference(place, picks)
     entries = found[1].arrangement.entries
     return something(_find_entry_at(entries, relative, Reference), _find_pattern_entry(entries, relative), Some(nothing))
+end
+
+# replaces Base.iterate(table::ImmutableTable) hash 26a58dbfa380e89f
+# The state of a loop over a dictionary has two numbers in Giulia, and one in Julia. With the types of the entries, a loop has exact types.
+function Base.iterate(table::ImmutableTable{K,V})::Union{Nothing,Tuple{Pair{K,V},Tuple{Int,Int}}} where {K, V}
+    return iterate(table.entries)
+end
+
+# replaces Base.iterate(table::ImmutableTable, state) hash 2866591dc4bb7c73
+# As for the first loop over an `ImmutableTable`.
+function Base.iterate(table::ImmutableTable{K,V}, state)::Union{Nothing,Tuple{Pair{K,V},Tuple{Int,Int}}} where {K, V}
+    return iterate(table.entries, state)
+end
+
+# replaces Base.iterate(set::ImmutableSet) hash aa88d4c45db3814b
+# As for the first loop over an `ImmutableTable`.
+function Base.iterate(set::ImmutableSet{T})::Union{Nothing,Tuple{T,Tuple{Int,Int}}} where {T}
+    return iterate(set.items)
+end
+
+# replaces Base.iterate(set::ImmutableSet, state) hash ba796e85d6da5030
+# As for the first loop over an `ImmutableTable`.
+function Base.iterate(set::ImmutableSet{T}, state)::Union{Nothing,Tuple{T,Tuple{Int,Int}}} where {T}
+    return iterate(set.items, state)
 end
 
 # adds ProjecturedPlatform.ArrangementModule.get_nonmissing_type(type)
