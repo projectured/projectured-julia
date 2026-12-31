@@ -233,6 +233,12 @@ function is_type_at_home(owner::Module, name::Symbol)
     return type isa DataType && (type.name.module, type.name.name) == (owner, name)
 end
 
+"Whether `name` is the name of a function in the module that has the function, and not a second name of it."
+function is_function_at_home(owner::Module, name::Symbol)
+    value = Base.invokelatest(isdefined, owner, name) ? Base.invokelatest(getglobal, owner, name) : nothing
+    return value isa Function && (parentmodule(value), nameof(value)) == (owner, name)
+end
+
 "The module that `parentmodule(x)` or `Base.moduleroot(x)` gives when the text of `x` names a type or a module, or `nothing`."
 function find_known_home(c::Conversion, value, x)
     if get_head(x) === :call && length(x.args) == 2

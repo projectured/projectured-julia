@@ -1798,6 +1798,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("if has_named_value(find_module_table, mod, name)\n        return get_named_value(find_module_table, mod, name)\n", find_method(with_table, :find_value).text) && occursin("exports_name(find_module_table, mod, name)", find_method(with_table, :find_owner).text)
         @test occursin("return get_named_value(find_table_near_ModuleProgram_Shapes, Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\")), name)", find_method(with_table, :get_shape_value).text)
         @test find_method(with_table, :get_home).text == "function get_home()\n    return Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"))\nend"
+        # Two modules have a function with this name, and `nameof` gives the name of Julia for it.
+        @test has_value(":get_label", "get_label_Shapes") && find_method(with_table, :find_value_name).text ==
+            "function find_value_name(mod::Module, name::Symbol)\n    return get_name_in_julia(get_name_of(get_named_value(find_module_table, mod, name)))\nend"
+        @test find_method(with_table, :get_name_in_julia).text == "function get_name_in_julia(name::Symbol)\n    if (name === :get_label_Colors)\n        return :get_label\n    end\n" *
+            "    if (name === :get_label_Shapes)\n        return :get_label\n    end\n    return name\nend"
         # Without a table, the program has no module as a value, and no test of a type can find one.
         @test all(name -> get_kinds(find_method(without, name)) == [:module_as_value], (:find_shape_module, :find_color_module, :get_home))
         @test occursin("(value isa Module)", find_method(with_table, :is_module).text) && !occursin("Module", find_method(without, :is_module).text)

@@ -553,7 +553,7 @@ function make_type_name_part(c::Conversion, x, part)
     part == QuoteNode(:module) && !is_field_name(c.names, :module) && return Expr(:call, GlobalRef(Base, :parentmodule), type)
     part == QuoteNode(:name) && has_support(c, "get_inner_name") || return nothing
     name = Expr(:support, "get_inner_name", type)
-    return has_longer_types(c.names) ? Expr(:call, GlobalRef(OpenTypeModule, JULIA_NAME), name) : name
+    return has_longer_names(c.names) ? Expr(:call, GlobalRef(OpenTypeModule, JULIA_NAME), name) : name
 end
 
 "The functions of Julia that give a type for each argument."
@@ -1781,7 +1781,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), Expr(:(::), arguments[1], type), arguments[2:end]...))
     elseif value in (wait, fetch, sleep) && length(arguments) == 1 && !has_splat && get_head(arguments[1]) !== :(::) && :open_wait in c.forms && has_support(c, WAIT_FUNCTIONS[value])
         return write_open_wait!(c, value, arguments[1])
-    elseif value === nameof && has_longer_types(c.names) && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
+    elseif value === nameof && has_longer_names(c.names) && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
         return write_value!(c, Expr(:call, GlobalRef(OpenTypeModule, JULIA_NAME), Expr(:support, "get_name_of", arguments[1])))
     elseif value === nameof && (:open_name in c.forms || has_module_values(c.names)) && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
         return write_value!(c, Expr(:support, "get_name_of", arguments[1]))
