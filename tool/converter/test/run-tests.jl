@@ -1786,6 +1786,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test all(name -> occursin(string("    if (name === :", name, ")\n        return LostValue(:", name, ")\n    end\n"), lost_table), ("Box", "hide_box")) && occursin("return 4\n", lost_table)
         @test !lose_table_values!(with_table, place, ["there is no type Box"]) && count("LostValue(:", lost_table) > count("LostValue(:", table.text)
         with_table.definitions[place] = table
+        @test lose_table_values!(with_table, place, ["the type Box as a value is not in the language yet: a later step gives it"]) && occursin("return LostValue(:Box)\n", with_table.definitions[place].text)
+        with_table.definitions[place] = table
+        @test match(ConverterModule.LOST_NAME_MESSAGE, "the type Box{<:Real,Int} as a value is not in the language yet: a later step gives it")[1] == "Box{<:Real,Int}"
         # The docstring of the name itself has no signature, and the one of a module stands behind the module around it.
         own_docstrings, other_docstrings = Base.invokelatest(() -> ConverterModule.write_docstring_rows(ModuleProgram.Shapes))
         @test occursin("\x1emeasure_box\x1f\x1d\x1fMeasure a box.\n\x1dTuple{Main.ModuleProgram.Shapes.Box, Int64}\x1fMeasure a box and add an edge.", own_docstrings)
@@ -1825,7 +1828,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test write_partial_text(:(function run_answer(code, names::Vector{Symbol}); push!(names, :one); push!(names, Core.eval(ModuleProgram, [name for name in code])); push!(names, :two); return names; end)) ==
             "function run_answer(code, names::Vector{Symbol})\n    push!(names, :one)\n    stop_at_missing_form(\"the program has no text for a statement of ModuleProgram.run_answer (`eval`: `eval`)\")\n    push!(names, :two)\n    return names\nend"
         push!(answer.kept, answering)
-        @test occursin(r"\| Method that only stops \| Reason \|\n\|---\|---\|\n(\| .+ \|\n)*\| `ModuleProgram\.count_letters\(.*\)` \| `.*Method.*` \|\n", sprint(write_stored_program, with_table, answer))
+        @test occursin("\n| Method that only stops | Reason |\n|---|---|\n| `ModuleProgram.Shapes.count_letters(method::Method)` | `a question about the methods or the modules of the program: 'Method'` |\n", sprint(write_stored_program, with_table, answer))
         @test occursin("- Refused methods that work here until a run reaches a statement without a text: 1: `ModuleProgram.compute_answer(answer, steps::Vector{Symbol})`.\n", sprint(write_stored_program, with_table, answer))
         # When Giulia refuses the text of such a method, the whole body stops, and the first verdict stays.
         @test stop_method!(answer, with_table, answering, GiuliaVerdict(:refused, "a wrong call")) && isempty(answer.partial_methods) && with_table.definitions[answering].forms ⊇ [:stopping_body]
