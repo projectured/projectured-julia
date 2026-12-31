@@ -859,15 +859,6 @@ function compute_value_counts(column::AbstractVector; limit::Int = _VALUE_LIST_L
     return counted
 end
 
-# replaces ProjecturedKernelExample.make_scripted_run(code::AbstractString; tool_id::AbstractString = "tu_" * string(rand(UInt32); base = 16), tool_name::AbstractString = execute_julia_code, delay::Real = 0.0) hash 4c10d80c3d58bb11
-# Giulia has no random numbers. The clock gives the number of a call that has none.
-function make_scripted_run(code::AbstractString; tool_id::AbstractString = string("tu_", string(time_ns(); base = 16)),
-                           tool_name::AbstractString = "execute_julia_code", delay::Real = 0.0)
-    return NamedTuple[_ev(LlmToolUseStart(String(tool_id), String(tool_name))),
-        _ev(LlmToolInputDelta(string("{\"code\":", _json_string(code), "}")), delay),
-        _ev(LlmToolUseStop(LlmToolUse(String(tool_id), String(tool_name), Dict{String,Any}("code" => String(code)))))]
-end
-
 # adds ProjecturedPlatform.WidgetModule.make_tree_item(node)
 # A call in Giulia selects no method by the types of the parts of a tuple. So this function has the two methods of `_convert_to_tree_node`.
 function make_tree_item(node)::Any
@@ -895,64 +886,4 @@ function Base.push!(x::ReferencedDocument, values...)::ReferencedDocument
         push!(document, get_document(value))
     end
     return x
-end
-
-# replaces ProjecturedKernel.ReferenceModule._sample_pattern_values(pattern::Vector{PatStep}, names, numbers) hash 37b003e19c33698e
-# TEMPORARY until Giulia has `Iterators.product`. It makes all the dictionaries at once, in the order of Julia.
-function _sample_pattern_values(pattern::Vector{PatStep}, names, numbers)
-    domains = Dict{Symbol,Vector{Any}}()
-    elements = Any[]
-    for number in collect(Any, numbers)
-        if number >= 1
-            push!(elements, number)
-        end
-    end
-    for step in pattern
-        if step isa PatStepField
-            _add_binder_domain!(domains, step.namepat, names)
-        elseif step isa PatStepIndex
-            _add_binder_domain!(domains, step.idxpat, elements)
-        elseif step isa PatStepPosition
-            _add_binder_domain!(domains, step.idxpat, numbers)
-        elseif step isa PatStepRange
-            if step.numbering === :element
-                _add_binder_domain!(domains, step.startpat, elements)
-            else
-                _add_binder_domain!(domains, step.startpat, numbers)
-            end
-            _add_binder_domain!(domains, step.stoppat, numbers)
-        end
-    end
-    samples = Dict{Symbol,Any}[Dict{Symbol,Any}()]
-    for (binder, values) in domains
-        longer = Dict{Symbol,Any}[]
-        for value in values
-            for sample in samples
-                made = copy(sample)
-                made[binder] = value
-                push!(longer, made)
-            end
-        end
-        samples = longer
-    end
-    return samples
-end
-
-# replaces ProjecturedPlatform.NaturalModule.find_fence_file_format(language::AbstractString) hash a37e63721dade3f6
-# Giulia gives no module of a type. So the text of the error names the types of the formats without their modules.
-function find_fence_file_format(language::AbstractString)::Union{Nothing,FileFormat}
-    word = lowercase(language)
-    found = FileFormat[]
-    for format in collect_file_formats()
-        if _is_fence_format(format, word)
-            push!(found, format)
-        end
-    end
-    if isempty(found)
-        return nothing
-    end
-    if length(found) > 1
-        error(string("the fence language ", repr(word), " is claimed by more than one natural file format: ", join(map(format -> string(nameof(typeof(format))), found), " and "), ", so a fence can not say which one it means"))
-    end
-    return found[1]
 end

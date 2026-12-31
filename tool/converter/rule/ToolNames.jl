@@ -38,9 +38,10 @@ struct ToolName
     stop::Int
 end
 
-"What the tools say about a module in place of the module: its name, the name that its package gives it, whether it is a package, and the places of its names and of its docstrings."
+"What the tools say about a module in place of the module: its name, its name with the modules around it, the name that its package gives it, whether it is a package, and the places of its names and of its docstrings."
 struct ToolModuleName
     name::Symbol
+    path::Symbol
     bound_name::Symbol
     kind::String
     names_start::Int
@@ -135,7 +136,7 @@ function write_tool_names()
             name_place[] += ncodeunits(row)
         end
         place = write_place!(ToolModule._collect_binding_docs(parentmodule(owner), nameof(owner)))
-        push!(module_rows, join((nameof(owner), bound_name, kind, start, name_place[] - 1, place...), PART_END))
+        push!(module_rows, join((nameof(owner), join(fullname(owner), '.'), bound_name, kind, start, name_place[] - 1, place...), PART_END))
     end
     return (join(string(RECORD_END, row) for row in module_rows), join(name_rows), join(docstring_rows, RECORD_END))
 end
@@ -160,8 +161,8 @@ end
 
 function make_tool_module(record)
     parts = split(record, PART_END)
-    return ToolModuleName(Symbol(parts[1]), Symbol(parts[2]), String(parts[3]), parse(Int, parts[4]), parse(Int, parts[5]), parse(Int, parts[6]),
-        parse(Int, parts[7]))
+    return ToolModuleName(Symbol(parts[1]), Symbol(parts[2]), Symbol(parts[3]), String(parts[4]), parse(Int, parts[5]), parse(Int, parts[6]), parse(Int, parts[7]),
+        parse(Int, parts[8]))
 end
 
 "The first record of `text` from the byte `start` on whose first part is `name`, or `nothing`."

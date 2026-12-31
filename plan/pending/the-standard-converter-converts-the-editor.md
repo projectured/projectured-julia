@@ -1,10 +1,14 @@
 # The standard converter converts the editor
 
-> **Status (2026-12-30): step 1 starts after the trial of the executables.** The owner asked for this plan on 2026-12-30:
-> ProjecturEd stays a correct Julia program, and the standard converter of Giulia converts it with no part that is made
-> only for ProjecturEd. On the same day the owner answered the four design questions of section 6 and said yes to the
-> start of step 1. The steps 2 to 5 need their own words. The order and the counts for each way are proposals of the
-> assistant.
+> **Status (2026-12-31):** step 1 has its table, and 92 of the 198 texts of the editor are gone on the branch
+> `replacements-that-go`. The test sets must prove it. Step 2 has two changes on the branch `editor-names-its-host`, and the
+> owner looks at them before the land. Step 3 started with the module of a type. The gaps of step 4 are sorted by count, and
+> sessions of Giulia have them.
+>
+> The owner asked for this plan on 2026-12-30: ProjecturEd stays a correct Julia program, and the standard converter of
+> Giulia converts it with no part that is made only for ProjecturEd. On the same day the owner answered the four design
+> questions of section 6 and said yes to the start of step 1. On 2026-12-31 the owner put this plan first for the night, and
+> approved all lands and repairs of the night. The order and the counts for each way are proposals of the assistant.
 
 ## 1. The problem
 
@@ -84,19 +88,59 @@ is a general rule of the converter and not a replacement of one function.
 Step 1 comes first. Steps 2, 3 and 4 do not depend on each other. Each step works on branches, and each land needs a
 word of the owner.
 
-- [ ] **Step 1: the inventory.** With the newest Giulia, take away each replacement whose missing function exists now,
+- [ ] **Step 1: the inventory.** *(The table is done, and the count of the test sets runs.)* With the newest Giulia, take away each replacement whose missing function exists now,
       convert the editor and run its tests in Giulia. *Done when* a table has a row for each of the 256 replacements
       with its way, A to D, and the replacements that nobody needs are gone.
-- [ ] **Step 2: the changes of the editor.** The 10 changes of section 4, and the two rules of the converter for
+- [ ] **Step 2: the changes of the editor.** *(Two changes wait for the look of the owner.)* The 10 changes of section 4, and the two rules of the converter for
       `Base.inferencebarrier` and for a preference. *Done when* these 13 replacements are gone.
-- [ ] **Step 3: the tables.** The general converter asks Julia for types, methods, names and help texts, and it writes
+- [ ] **Step 3: the tables.** *(Started: the module of a type.)* The general converter asks Julia for types, methods, names and help texts, and it writes
       them as tables that any program can use. It has a part of this now. *Done when* the replacements of way C are gone.
-- [ ] **Step 4: the gaps of Giulia.** Ways A and B, the largest group first: the type that only the run knows. Each gap
+- [ ] **Step 4: the gaps of Giulia.** *(The gaps are sorted and given out.)* Ways A and B, the largest group first: the type that only the run knows. Each gap
       goes into the plan of Giulia that has its subject, with its count from step 1. *Done when* the replacements of the
       ways A and B are gone. The replacements for typed code, for the texts of the assistant and for the reader of Julia
       code go away with the work that section 4 names.
 - [ ] **Step 5: the end.** The check refuses a replacement. The rules of the old JSON editor window go away, about 7,700
       lines on `main`. *Done when* the four points of section 2 are true.
+
+### What step 1 found (2026-12-31)
+
+The inventory converted the whole editor with Giulia 86658b561. For each text by hand, it asked the converter and Giulia about
+the Julia text of the same function.
+
+| Way | Gone | Stays | Not tried | All |
+| --- | ---: | ---: | ---: | ---: |
+| A. The library of Giulia | 56 | 14 | 3 | 73 |
+| B. The language of Giulia | 28 | 26 | 1 | 55 |
+| C. A table of the converter | 1 | 35 | 9 | 45 |
+| D. True only in Julia | 7 | 18 | 0 | 25 |
+| JSON, StructUtils and the protocol of the agent | 0 | 44 | 0 | 44 |
+| Helpers that the other texts call | - | 39 | 0 | 39 |
+
+- "Not tried" are texts for functions that only the tests reach.
+- "Gone" means that Giulia accepts the Julia text of the function. The count of the test sets says if the result is right.
+- Three files of helpers went away too: the patterns of a line, the texts of a date and the ranges of numbers.
+- Giulia accepts 7 texts of the tools of the assistant, but they stay. They read the names of a module, and the program has no
+  table of these names.
+- 9 texts stay although Giulia accepts the Julia text, because its result is right only in Julia. An example is the first text
+  for the assistant, which says that the program is a Julia process.
+
+### What step 2 changes (2026-12-31)
+
+The converter takes more than the plan assumed, so the 10 changes are 2 changes now:
+
+1. The notice about the threads of Julia is a choice of the program (`thread_notice`).
+2. The language of the page About is a constant.
+
+The list of a folder needs no change. The converter has a new rule: a condition that asks only whether Julia has a name gets
+the answer of Giulia, and only this branch stays. The rules for `Base.inferencebarrier` and for a preference existed already.
+The agent inside of the process is an open question for the owner: a package of its own that only the Julia program loads, or
+the converter takes the package of the agent too. The assistant recommends the second way.
+
+### The module of a type (2026-12-31, step 3)
+
+The converter adds one function to the program. It has the name of each type and its module, so `parentmodule`,
+`Base.moduleroot` and `fullname` give the answer of Julia. The table holds names and no types, because a type in a table would
+keep its methods in the executable. This is a decision of the assistant.
 
 ## 6. The answers of the owner on 2026-12-30
 

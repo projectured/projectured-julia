@@ -156,9 +156,6 @@ function find_help_record(name::String)
     error(string("the texts of the help have no type ", name))
 end
 
-"The path of the module that defines the type with the name `name`."
-find_type_module(name::String) = find_help_record(name)[3]
-
 "The docstrings of the type with the name `name`."
 find_type_docstrings(name::String) = split_help_text(find_help_record(name)[8], ITEM_END)
 

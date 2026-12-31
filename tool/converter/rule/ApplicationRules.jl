@@ -19,10 +19,6 @@ include(joinpath(@__DIR__, "ProgramOptions.jl"))
 include(joinpath(@__DIR__, "ApplicationWindow.jl"))
 include(joinpath(@__DIR__, "ApplicationWindowTest.jl"))
 
-# The types of the themes that stand under the tools, which the replacement of `get_theme_place` lists with `TYPE_NAMES`.
-Core.eval(ProjecturedPlatform.StyleModule, :(collect_tool_theme_types(type::Type) =
-    filter(T -> first(get_theme_place(T)) === :tools, $(ProjecturedPlatform.DomainModule.compute_document_types)(type))))
-
 # The functions of `CodeReplacements.gl` that Julia does not have. They make the `Expr` of Julia from the code that the parser of Giulia gives.
 foreach(name -> Core.eval(ProjecturedJulia.JuliaModule, Expr(:function, name)), (:_make_parsed_expression, :_ends_with_semicolon))
 

@@ -1607,9 +1607,9 @@ function join_type_tests(c::Conversion, x::Expr)
     return Expr(:call, left.args[1:2]..., Expr(:curly, GlobalRef(Core, :Union), left.args[3], right.args[3]))
 end
 
-"The type of a type test without `Module`. Giulia has no modules, so no value is one in a program without a table of a module."
+"The type of a type test without `Module`. Giulia has no modules, so no value is one in a program that has no use for a module as a value."
 function drop_module_type(c::Conversion, x)
-    isempty(c.names.rules.module_tables) || return x
+    has_module_values(c.names) && return x
     is_module(part) = has_meaning(c, part, Module)
     is_module(x) && return Union{}
     get_head(x) === :curly && has_meaning(c, x.args[1], Union) && any(is_module, x.args[2:end]) || return x
@@ -1667,8 +1667,10 @@ end
 function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     meaning.value in READING_FUNCTIONS && (arguments = map(argument -> copy_view(c, argument), arguments))
     value, thing = meaning.value, meaning.thing
-    from_module = make_module_call(c, value, arguments)
+    from_module = something(make_module_call(c, value, arguments), make_home_call(c, value, arguments), Some(nothing))
     from_module === nothing || return write_value!(c, from_module)
+    # The name that all types of one struct share, as the key of a group. The type without its braces is as good a key.
+    value === Base.typename && length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw)) && return write_plain_type!(c, arguments[1])
     arguments = write_out_called_type(c, value, arguments)
     has_splat = any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
     value === join && !has_splat && !isempty(arguments) && (arguments = Any[write_joined_texts(c, arguments[1]); arguments[2:end]])
@@ -1740,7 +1742,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_open_wait!(c, value, arguments[1])
     elseif value === nameof && has_longer_types(c.names) && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
         return write_value!(c, Expr(:call, GlobalRef(OpenTypeModule, JULIA_NAME), Expr(:support, "get_name_of", arguments[1])))
-    elseif value === nameof && (:open_name in c.forms || !isempty(c.names.rules.module_tables)) && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
+    elseif value === nameof && (:open_name in c.forms || has_module_values(c.names)) && length(arguments) == 1 && !has_splat && has_support(c, "get_name_of")
         return write_value!(c, Expr(:support, "get_name_of", arguments[1]))
     elseif value === string && has_splat && :counted_call in c.forms && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
         return write_value!(c, Expr(:call, GlobalRef(Base, :join), Expr(:ref, :Any, arguments...)))

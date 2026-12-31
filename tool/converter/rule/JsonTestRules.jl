@@ -6,10 +6,6 @@ import ProjecturedKernelExample, ProjecturedKernelTest, ProjecturedPlatformExamp
 include(joinpath(@__DIR__, "SuiteRules.jl"))
 foreach(file -> include(joinpath(@__DIR__, file)), ("HelpTable.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl"))
 
-# The types of the themes that stand under the tools, which the replacement of `get_theme_place` lists with `TYPE_NAMES`.
-Core.eval(ProjecturedPlatform.StyleModule, :(collect_tool_theme_types(type::Type) =
-    filter(T -> first(get_theme_place(T)) === :tools, $(ProjecturedPlatform.DomainModule.compute_document_types)(type))))
-
 make_suite_rules(make_editor_rules, "json", ProjecturedJSONTest.test_json,
     ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedJSON", "ProjecturedPDF"],
     ["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest", "ProjecturedJSONExample", "ProjecturedJSONTest"];

@@ -69,6 +69,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     names = make_program_names(rules, library, definitions, tests)
     append!(names.left_out_checks, left_out)
     append!(definitions, make_name_answer(names, definitions))
+    append!(definitions, make_home_answer(names, definitions))
     find_stopping_functions!(names, definitions)
     collect_property_names!(names)
     rules.list_constructor === nothing || collect_type_value_names!(names, definitions)

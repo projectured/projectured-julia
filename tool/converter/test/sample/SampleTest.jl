@@ -993,7 +993,7 @@ function test_forms()
     @testset "small forms that packages use" begin
         cut = SampleProgram.CutBox(SampleProgram.Box(9), [1, 2])
         @test SampleProgram.sum_first_two([3, 4, 5]) == 7 && SampleProgram.count_line_ending() == (Sys.iswindows() ? 2 : 1)
-        @test SampleProgram.add_numbers(2, 3) == 5 && SampleProgram.has_known_names()
+        @test SampleProgram.add_numbers(2, 3) == 5 && SampleProgram.has_known_names() && SampleProgram.get_version_mark(4) == 4
         @test SampleProgram.get_old_width(cut.whole) == 9
         @test SampleProgram.move_cut(cut).places == [2, 3] && copy(cut).places == [1, 2] && copy(cut).places !== cut.places
     end

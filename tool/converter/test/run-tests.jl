@@ -1721,6 +1721,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("return copy(cut; places = ", get_sample(:move_cut).text) && isempty(get_kinds(get_sample(:move_cut))) && is_accepted(only(converted for converted in SAMPLE.definitions if converted.thing == (Base, :copy)))
         @test get_sample(:add_numbers).text == "function add_numbers(a::Int, b::Int)\n    total = (a + b)\n    return total\nend"
         @test get_sample(:has_known_names).text == "function has_known_names()\n    return true\nend"
+        @test get_sample(:get_version_mark).text == "function get_version_mark(mark::Int)\n    return mark\nend"
         @test occursin("total = (total + values[1])\n    total = (total + values[2])\n", get_sample(:sum_first_two).text) && get_sample(:count_line_ending).text == "function count_line_ending()\n    return $(Sys.iswindows() ? 2 : 1)\nend"
         @test occursin("    depwarn(\"", get_sample(:get_old_width).text) && isempty(get_kinds(get_sample(:get_old_width)))
         # Julia has an earlier method of `invperm` for a list. A function of the language is no own one, and a name of the library neither. The small library has no `invperm`.
@@ -1793,20 +1794,20 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         rules = include(joinpath(@__DIR__, "sample", "ModuleRules.jl"))
         with_table, without = Base.invokelatest(() -> [convert_program(chosen, LIBRARY, "modules") for chosen in (rules, make_module_rules())])
         find_method(program, name) = only(converted for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === name)
-        @test find_method(with_table, :find_shape_module).text == "function find_shape_module()\n    return Module(:Shapes, list_names_of_ModuleProgram_Shapes)\nend"
+        @test find_method(with_table, :find_shape_module).text == "function find_shape_module()\n    return Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"), list_names_of_ModuleProgram_Shapes)\nend"
         # The rules do not name this module, so a question for its names stops.
-        @test occursin("return Module(:Colors)\n", find_method(with_table, :find_color_module).text)
+        @test occursin("return Module(:Colors, Symbol(\"Main.ModuleProgram.Colors\"))\n", find_method(with_table, :find_color_module).text)
         table = find_method(with_table, :list_names_of_ModuleProgram_Shapes)
         @test is_accepted(table) && all(row -> occursin(row, table.text), ["ModuleName(:SIDE_COUNT, SIDE_COUNT, true, true, Pair{String,String}[])", "ModuleName(:hide_box, hide_box, false, true, Pair{String,String}[])",
-            "ModuleName(:Shapes, Module(:Shapes, list_names_of_ModuleProgram_Shapes), true, true, Pair{String,String}[\"Union{}\" => \"The shapes of a drawing.\"])",
+            "ModuleName(:Shapes, Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"), list_names_of_ModuleProgram_Shapes), true, true, Pair{String,String}[\"Union{}\" => \"The shapes of a drawing.\"])",
             "ModuleName(:LEVEL, LostValue(), false, true, Pair{String,String}[])",
             "[\"Union{}\" => \"Measure a box.\\n\", \"Tuple{Main.ModuleProgram.Shapes.Box, Int64}\" => \"Measure a box and add an edge.\"])", "ModuleName(Symbol(\"@draw\"), LostValue(), false, true, Pair{String,String}[])",
             "ModuleName(:eval, LostValue(), false, "])
         # A name for a union has no docstring of its own, and no module that could give one.
         @test occursin(r"ModuleName\(:BoxOrWidth, .*?, false, true, Pair\{String,String\}\[\]\)", table.text)
         @test occursin("if has_named_value(mod, name)\n        return get_named_value(mod, name)\n", find_method(with_table, :find_value).text) && occursin("exports_name(mod, name)", find_method(with_table, :find_owner).text)
-        @test occursin("return get_named_value(Module(:Shapes, list_names_of_ModuleProgram_Shapes), name)", find_method(with_table, :get_shape_value).text)
-        @test find_method(with_table, :get_home).text == "function get_home()\n    return Module(:Shapes, list_names_of_ModuleProgram_Shapes)\nend"
+        @test occursin("return get_named_value(Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"), list_names_of_ModuleProgram_Shapes), name)", find_method(with_table, :get_shape_value).text)
+        @test find_method(with_table, :get_home).text == "function get_home()\n    return Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"), list_names_of_ModuleProgram_Shapes)\nend"
         # Without a table, the program has no module as a value, and no test of a type can find one.
         @test all(name -> get_kinds(find_method(without, name)) == [:module_as_value], (:find_shape_module, :find_color_module, :get_home))
         @test occursin("(value isa Module)", find_method(with_table, :is_module).text) && !occursin("Module", find_method(without, :is_module).text)
@@ -1844,6 +1845,25 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test Base.invokelatest(() -> ModuleProgram.compute_answer(:(1 + 2), Symbol[])) == 3
         restore_own_texts!(answer, with_table); @test with_table.definitions[letters] === own_letters
         @test Base.invokelatest(() -> (ModuleTest.test_modules(); true))
+    end
+
+    @testset "the module of a type" begin
+        program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "HomeRules.jl")), LIBRARY, "homes")
+        get_text(name) = only(converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === name)
+        @test get_text(:find_home) == "function find_home(type::Type)\n    return get_module_in_julia(get_home_line(type))\nend"
+        @test occursin("(get_module_in_julia(get_root_line(get_module_in_julia(get_home_line(typeof(value))))) === Module(:Main))", get_text(:is_own_value))
+        @test occursin("get_full_name(get_module_in_julia(get_home_line(type)))", get_text(:get_module_path)) && occursin("length(get_full_name(mod))", get_text(:count_outer_modules))
+        @test occursin("key = get_type_without_braces(typeof(value))", get_text(:count_by_struct))
+        # The converter knows these answers.
+        shapes = "    return Module(:Shapes, Symbol(\"Main.HomeProgram.Shapes\"))\n"
+        @test occursin(shapes, get_text(:get_box_home)) && occursin(shapes, get_text(:get_circle_home))
+        # The lines have the names of Giulia, where the two types `Box` have different names, and no value of a type.
+        table = get_text(:get_module_in_julia)
+        @test occursin("(line, \"\\nmodule Main.HomeProgram.Shapes.Round\\n", table) && occursin("(line, \"\\nCircle\\n\")", table) && occursin("\\nInt64\\n", table)
+        @test occursin("\\nroot Main\\n", table) && endswith(table, "    error(string(\"the program does not know the module of\", line))\nend")
+        # A program that asks no type for its module has no such function.
+        @test !any(converted -> converted.thing !== nothing && converted.thing[2] === :get_module_in_julia, SAMPLE.definitions)
+        @test Base.invokelatest(() -> (HomeTest.test_homes(); true))
     end
 
     @testset "jumps, and definitions that depend on Julia" begin
@@ -2346,7 +2366,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 883 | 735 | 83.2 % |", report)
+        @test occursin("| methods that a person wrote | 884 | 736 | 83.3 % |", report)
         @test occursin("| another form of Julia | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `mapfoldl` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
@@ -2472,13 +2492,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 883 && count_day(first_day, "").accepted == 735
+        @test count_day(first_day, "").methods == 884 && count_day(first_day, "").accepted == 736
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 883 | 883 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 884 | 884 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -2496,7 +2516,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 733 (83.0 %) | 735 (83.2 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 734 (83.0 %) | 736 (83.3 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -2511,8 +2531,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         only_whole = first(row.name for row in limited.definitions if row.part == "" && row.kind == "method" && !any(part -> part.name == row.name, parts))
         report(record, before) = sprint(io -> write_day_report(io, "the sample program", record, before, String[]; lists = ["two" => [in_part, only_whole]], whole_program_limit = "needs more memory than there is"))
         text = report(limited, asked)
-        @test occursin("| the whole program | methods | 883 | 883 | 0 |\n|  | methods that the converter has a text for | ", text)
-        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 735 (83.2 %) | - |\n| the part `boxes` | methods | ", text)
+        @test occursin("| the whole program | methods | 884 | 884 | 0 |\n|  | methods that the converter has a text for | ", text)
+        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 736 (83.3 %) | - |\n| the part `boxes` | methods | ", text)
         @test occursin("Giulia got the whole program in only one of the two runs, so nothing compares its definitions.", text)
         @test occursin("| Definitions of the part `boxes` | Count |", text) && occursin("| Definitions of the whole program, only by the converter | Count |", report(limited, limited))
         # A method of a list has what a part found about it. A method that no part has is not measured.
@@ -2701,6 +2721,14 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 rules = include(joinpath(@__DIR__, "sample", "ModuleRules.jl"))
                 run = Base.invokelatest(run_part, rules, "modules", abspath(ARGS[1]), folder)
                 @test run.faults == [] && !isempty(run.tests) && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+            end
+        end
+
+        @testset "the module of a type in Giulia" begin
+            mktempdir() do folder
+                rules = include(joinpath(@__DIR__, "sample", "HomeRules.jl"))
+                run = Base.invokelatest(run_part, rules, "homes", abspath(ARGS[1]), folder)
+                @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
             end
         end
 

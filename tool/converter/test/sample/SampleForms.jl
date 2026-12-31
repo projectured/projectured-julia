@@ -3024,6 +3024,14 @@ end
 "Whether this language has the function `maximum`, and has no function `no_such_name`."
 has_known_names() = isdefined(Base, :maximum) && !isdefined(Base, :no_such_name)
 
+"The converter knows the version of Julia, so only one branch stays."
+function get_version_mark(mark::Int)
+    if VERSION < v"1.6"
+        return -mark
+    end
+    return VERSION >= v"1.11.0-DEV" ? mark : 0
+end
+
 "The count of the characters at the end of a line, for the computer that converts."
 count_line_ending() = @static if VERSION < v"1.0"
     count_old_ending()

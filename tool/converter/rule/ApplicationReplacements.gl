@@ -52,16 +52,6 @@ function acquire_document!(editor, list::Union{DocumentTypeList,ProjectionList})
     return nothing
 end
 
-# replaces ProjecturedPlatform.HelpModule._get_help_module_path(entry::HelpEntry) hash 8692fa058d1eab28
-# Giulia has no `parentmodule`. `HelpTable.jl` has the path of the module of each type.
-function _get_help_module_path(entry::HelpEntry)::String
-    type = entry.type
-    if type isa Type
-        return find_type_module(string(nameof(type)))
-    end
-    return ""
-end
-
 # replaces ProjecturedKernel.ToolModule._find_docstring_texts(T::Type) hash 61685247eac760c3
 # Giulia has no docstrings. `HelpTable.jl` has those of each type.
 function _find_docstring_texts(T::Type)::Vector{String}
@@ -72,40 +62,6 @@ end
 # Giulia has no docstrings. `HelpTable.jl` has those of the fields of each type.
 function collect_field_docstrings(T::Type)::Dict{Symbol,String}
     return find_field_docstrings(string(nameof(T)))
-end
-
-# replaces ProjecturedPlatform.SerializationModule._find_extension_format(extension::AbstractString) hash 24f381a5fe074d51
-# Giulia has no `parentmodule`, so the message of the error names the formats without their modules.
-function _find_extension_format(extension::AbstractString)
-    found = FileFormat[]
-    for format in collect_file_formats()
-        for known in get_file_format_extensions(format)
-            if lowercase(known) == extension
-                push!(found, format)
-                break
-            end
-        end
-    end
-    if isempty(found)
-        return nothing
-    end
-    if length(found) > 1
-        names = String[]
-        for format in found
-            push!(names, string(nameof(typeof(format))))
-        end
-        error(string("the extension ", repr(extension), " is declared by more than one file format: ", join(names, " and "), ", so a file can not say which one it means"))
-    end
-    return found[1]
-end
-
-# replaces ProjecturedPlatform.StyleModule.get_theme_place(T::Type) hash 2bc2a7fa28b6ed45
-# Giulia has no `parentmodule`. Julia gives the list of the themes of the platform.
-function get_theme_place(T::Type)::Tuple{Symbol,Int}
-    if T in TYPE_NAMES(collect_tool_theme_types, ProjecturedPlatform.StyleModule.Theme)
-        return (:tools, 0)
-    end
-    return (:documents, 0)
 end
 
 # replaces ProjecturedPlatform.SyntaxModule.ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_color = nothing, field_name_font = nothing, field_name_color = nothing, nothing_color = nothing, bool_color = nothing, number_color = nothing, string_color = nothing, symbol_color = nothing, char_color = nothing, include_selection = false, open_delimiter = , close_delimiter = , newlines::Bool = true, filter = nothing) hash 3f2092239c2926a5

@@ -7,7 +7,7 @@ function _collect_surface_packages()::Vector{Module}
     packages = Module[]
     for row in list_tool_modules()
         if row.kind == "package"
-            push!(packages, Module(row.name))
+            push!(packages, Module(row.name, row.path))
         end
     end
     return packages
@@ -19,7 +19,7 @@ function _collect_surface_modules()::Vector{Pair{Symbol,Module}}
     modules = Pair{Symbol,Module}[]
     for row in list_tool_modules()
         if row.kind == "surface"
-            push!(modules, Pair{Symbol,Module}(row.bound_name, Module(row.name)))
+            push!(modules, Pair{Symbol,Module}(row.bound_name, Module(row.name, row.path)))
         end
     end
     return modules
@@ -324,19 +324,19 @@ end
 function collect_marked_api(; exclude = type -> false)::Vector{ApiEntry}
     has_placeholders = !exclude(DocumentInsertion)
     entries = ApiEntry[]
-    owners = Symbol[]
+    owners = Pair{Symbol,Symbol}[]
     for row in list_tool_modules()
-        push!(owners, row.name)
+        push!(owners, Pair{Symbol,Symbol}(row.name, row.path))
     end
-    for owner in sort(owners; by = name -> string(name))
+    for owner in sort(owners; by = pair -> string(pair.first))
         bindings = Pair{Symbol,Symbol}[]
-        for row in list_tool_names(owner)
+        for row in list_tool_names(owner.first)
             if has_tool_mark(row.second, 'a') || (has_placeholders && has_tool_mark(row.second, 'p'))
                 push!(bindings, Pair{Symbol,Symbol}(row.first, row.first))
             end
         end
         if !isempty(bindings)
-            push!(entries, ApiEntry(Module(owner), bindings))
+            push!(entries, ApiEntry(Module(owner.first, owner.second), bindings))
         end
     end
     return entries

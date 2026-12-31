@@ -332,11 +332,7 @@ The method of the added function that `nameof(type)` goes through, or no definit
 Two modules of a program can have a type with one name, and Giulia has no modules. So the text of Giulia has a longer name for each of them.
 """
 function make_name_answer(names::ProgramNames, definitions::Vector{Definition})
-    function is_named_type(thing)
-        type = Base.invokelatest(isdefined, thing...) ? Base.unwrap_unionall(Base.invokelatest(getglobal, thing...)) : nothing
-        return type isa DataType && (type.name.module, type.name.name) == thing
-    end
-    changed = sort!([name => thing[2] for (thing, name) in names.names if name != make_plain_name(thing[2]) && is_named_type(thing)]; by = first)
+    changed = sort!([name => thing[2] for (thing, name) in names.names if name != make_plain_name(thing[2]) && is_type_at_home(thing...)]; by = first)
     isempty(changed) && return Definition[]
     rows = [Expr(:&&, Expr(:call, GlobalRef(Core, :(===)), :name, QuoteNode(Symbol(name))), Expr(:return, QuoteNode(own))) for (name, own) in changed]
     call = Expr(:call, find_added_function(JULIA_NAME), Expr(:(::), :name, GlobalRef(Core, :Symbol)))

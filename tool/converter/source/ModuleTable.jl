@@ -9,6 +9,16 @@
 #     function list_names_of_Shapes_Boxes()::Vector{ModuleName}
 #         return ModuleName[ModuleName(:make_box, make_box, true, true, Pair{String,String}["Tuple{Int64}" => "Make a box."])]
 #     end
+#
+# Code can also ask a type for its module, as `parentmodule(typeof(shape))`. When only the run knows the type, the answer comes from one added function with
+# the types of the program. A table has no value of a type, so it keeps no type in an executable. The text of a line has the name of the type in Giulia:
+#
+#     function get_module_in_julia(line::String)
+#         if occursin(line, "\nBox\nCircle\n")
+#             return Module(:Boxes, Symbol("Shapes.Boxes"))
+#         end
+#         error(string("the program does not know the module of", line))
+#     end
 
 "Stands for the table of a module in the body of the function that gives it."
 struct ModuleTable
@@ -39,14 +49,102 @@ function make_module_tables(rules::ProgramRules, definitions::Vector{Definition}
     return push!(tables, make_table(first(rules.module_tables), find_added_function(LIST_TABLE_MODULES), whole_list))
 end
 
-"The text of a module as a value: its name, and the function with its table. Without a table in the rules, a module as a value has a reason."
+"""
+The text of a module as a value: its name, its name with the modules around it, and the function with its table. A program that has no table of a module and
+asks no type for its module has no use for the value, so it gets a reason.
+"""
 function write_module!(c::Conversion, owner::Module)
-    if isempty(c.names.rules.module_tables)
+    if !has_module_values(c.names)
         add_reason!(c, :module_as_value)
         return make_plain_name(nameof(owner))
     end
-    name = write_quoted!(c, nameof(owner))
-    return owner in c.names.rules.module_tables ? string("Module(", name, ", ", write_value!(c, find_table_function(owner)), ")") : string("Module(", name, ")")
+    parts = [write_quoted!(c, nameof(owner))]
+    length(fullname(owner)) == 1 || push!(parts, write_quoted!(c, Symbol(join(fullname(owner), '.'))))
+    owner in c.names.rules.module_tables && push!(parts, write_value!(c, find_table_function(owner)))
+    return string("Module(", join(parts, ", "), ")")
+end
+
+"Whether a module can be a value of the program: the rules name a module with a table, or the program asks a type for its module."
+has_module_values(names::ProgramNames) = !isempty(names.rules.module_tables) || has_home_answer(names)
+
+"The added function that gives the module of a type of the program, or of a module, for its line in the table."
+const MODULE_IN_JULIA = :get_module_in_julia
+
+has_home_answer(names::ProgramNames) = haskey(names.names, (OpenTypeModule, MODULE_IN_JULIA))
+
+"The functions of Julia that give the module of a value, each with the support function that makes the line of the value."
+const HOME_FUNCTIONS = Dict{Any, String}(parentmodule => "get_home_line", Base.moduleroot => "get_root_line")
+
+"""
+The added function `get_module_in_julia`, or no definition for a program that asks no value for its module. It has the types of the program, and the types
+of Julia that Giulia has too. A value of another type stops the run, because a wrong module would look like an answer.
+"""
+function make_home_answer(names::ProgramNames, definitions::Vector{Definition})
+    any(definition -> asks_for_module(definition.form), definitions) || return Definition[]
+    lines = Dict{Module, Set{String}}()
+    add_line!(owner, line) = push!(get!(Set{String}, lines, owner), line)
+    for ((owner, name), text) in names.names
+        is_type_at_home(owner, name) && add_line!(owner, text)
+    end
+    # The language has these types, and the library has the others. A number has the name of Julia in a line, as `Int64`.
+    for (type, text) in GIULIA_TYPES
+        type isa Type && Base.unwrap_unionall(type) isa DataType || continue
+        foreach(name -> add_line!(parentmodule(type), name), (text, string(nameof(type))))
+    end
+    for owner in (Core, Base, LIBRARY_PACKAGES...), name in Base.names(owner)
+        type = Base.invokelatest(isdefined, owner, name) ? Base.invokelatest(getglobal, owner, name) : nothing
+        type isa Type && Base.unwrap_unionall(type) isa DataType || continue
+        text = find_library_type(names, type)
+        text === nothing || add_line!(parentmodule(type), text)
+    end
+    owners = collect(keys(lines))
+    while !isempty(owners)
+        owner = pop!(owners); home = parentmodule(owner)
+        haskey(lines, home) || push!(owners, home)
+        add_line!(home, string("module ", join(fullname(owner), '.')))
+        Base.moduleroot(owner) === owner && add_line!(owner, string("root ", nameof(owner)))
+    end
+    make_row(owner) = Expr(:if, Expr(:call, GlobalRef(Base, :occursin), :line, string('\n', join(sort!(collect(lines[owner])), '\n'), '\n')), Expr(:block, Expr(:return, owner)))
+    rows = map(make_row, sort!(collect(keys(lines)); by = owner -> join(fullname(owner), '.')))
+    stop = Expr(:call, GlobalRef(Base, :error), Expr(:call, GlobalRef(Base, :string), "the program does not know the module of", :line))
+    form = Expr(:function, Expr(:call, find_added_function(MODULE_IN_JULIA), Expr(:(::), :line, GlobalRef(Core, :String))), Expr(:block, rows..., stop))
+    get_name(names, (OpenTypeModule, MODULE_IN_JULIA))
+    neighbor = first(definitions)
+    return [Definition(:method, neighbor.owner, neighbor.file, neighbor.line, form, form, ADDED)]
+end
+
+"Whether the code names one of the functions that give the module of a value."
+asks_for_module(x) = x isa Expr ? any(asks_for_module, x.args) :
+    (x isa Symbol ? x : x isa QuoteNode ? x.value : x isa GlobalRef ? x.name : nothing) in (:parentmodule, :moduleroot)
+
+"Whether `name` is the name of a type in the module that has the type, and not a second name of it."
+function is_type_at_home(owner::Module, name::Symbol)
+    type = Base.invokelatest(isdefined, owner, name) ? Base.unwrap_unionall(Base.invokelatest(getglobal, owner, name)) : nothing
+    return type isa DataType && (type.name.module, type.name.name) == (owner, name)
+end
+
+"The module that `parentmodule(x)` or `Base.moduleroot(x)` gives when the text of `x` names a type or a module, or `nothing`."
+function find_known_home(c::Conversion, value, x)
+    if get_head(x) === :call && length(x.args) == 2
+        callee = find_global(c, x.args[1])
+        known = callee !== nothing && haskey(HOME_FUNCTIONS, callee.value) ? find_known_home(c, callee.value, x.args[2]) : nothing
+    else
+        meaning = find_global(c, x)
+        known = meaning === nothing ? nothing : meaning.value
+    end
+    return known isa Module || value === parentmodule && has_home(known) ? value(known) : nothing
+end
+
+"""
+The code for a call that asks a value for its module, or `nothing` for another call. The converter writes the module itself when it knows the value.
+"""
+function make_home_call(c::Conversion, value, arguments)
+    haskey(HOME_FUNCTIONS, value) || value === fullname || return nothing
+    has_home_answer(c.names) && length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw)) || return nothing
+    value === fullname && return Expr(:support, "get_full_name", arguments[1])
+    known = find_known_home(c, value, arguments[1])
+    known === nothing || return known
+    return Expr(:call, GlobalRef(OpenTypeModule, MODULE_IN_JULIA), Expr(:support, HOME_FUNCTIONS[value], arguments[1]))
 end
 
 """

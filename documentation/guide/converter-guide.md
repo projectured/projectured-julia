@@ -120,7 +120,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `(::typeof(f))(value) = …` | A method of `f`. |
 | `convert(T, value)`, and a method of the program for `convert` | The same text. Giulia calls the methods of `convert` also at each place with a type, such as a field, an item of a list or a result, as Julia does. |
 | `:(left + $size)`, a quoted code | `make_quoted_code(:call, Any[:+, :left, size])`. It gives an `Expr`, a type of the support functions with the parts that Julia gives. A place in the source stays as a `LineNumberNode`. |
-| `Shapes`, a module as a value | `Module(:Shapes, list_names_of_Shapes)` when the rules have the field `module_tables`. Without it, the definition is refused with the reason `a module as a value`. |
+| `Shapes`, a module as a value | `Module(:Shapes, list_names_of_Shapes)` when the rules have the field `module_tables`, and `Module(:Shapes)` when the program asks a type for its module. In another program, the definition is refused with the reason `a module as a value`. |
+| `parentmodule(typeof(shape))` | `get_module_in_julia(get_home_line(typeof(shape)))`. The converter adds this function, and it has the module of each type. |
 | `@__MODULE__` | The module of this code, as a module as a value. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
 | `NamedTuple{(:x, :y)}((a, b))`, which a macro writes | `(x = a, y = b)`, when the names and the values stand in the code. `NamedTuple()` is `(;)`. |
@@ -531,6 +532,23 @@ A value without a known type also goes to these functions, and they look in the 
 Giulia has no docstrings, so code that reads `Base.Docs` needs a replacement. It finds the docstrings of a name in the field `docstrings` of its
 row, each behind its signature: `find_module_name(mod, name).docstrings`. The function `list_table_modules()` gives all modules with a table.
 
+**The module of a type.** A program can ask a value for the module of its type, as `parentmodule(typeof(shape))` does. When the
+text names the type, the converter writes the module. When only the run knows the type, the answer comes from a function that the
+converter adds. It has a line for each type of the program and for each type of Julia that the library of Giulia has:
+
+```julia
+function get_module_in_julia(line::String)
+    if occursin(line, "\nBox\nCircle\n")
+        return Module(:Boxes, Symbol("Shapes.Boxes"))
+    end
+    error(string("the program does not know the module of", line))
+end
+```
+
+The lines hold names and no types, so they keep no type in an executable. `Base.moduleroot` uses the same function, and
+`fullname` reads the names from the module itself. The rules need no field for this. A question for the module of a function
+stops the run.
+
 [ModuleTable.jl](../../tool/converter/source/ModuleTable.jl) has these rules.
 
 ### Calls of C
@@ -678,6 +696,7 @@ replacement:
 | In Julia | In the converted text |
 |---|---|
 | `isdefined(Base, :read_kinds) ? Base.read_kinds(path) : readdir(path)` | `readdir(path)` |
+| `VERSION >= v"1.11" ? count_fast(list) : count(list)` | `count_fast(list)`, when the Julia that runs the converter is 1.11 or newer |
 
 The module must be `Base`, `Core` or a module inside of them, and the name must be a written one.
 [KnownQuestion.jl](../../tool/converter/source/KnownQuestion.jl) has this rule.

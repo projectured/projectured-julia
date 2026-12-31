@@ -3,14 +3,25 @@
 # Giulia has no modules, and no definition belongs to one. A module of the rules of the program has a table of its names, which the converter fills from
 # Julia, as `ModuleTable.jl` says. A struct of a program without such a table can have a field with the type `Module` beside `nothing`.
 
-# The name of a module, and the function that gives its table. Two uses of one module are equal, because both parts are.
+# The name of a module, its name with the names of the modules around it, and the function that gives its table. Two uses of one module are equal, because
+# all three parts are.
 struct Module
     name::Symbol
+    path::Symbol
     list_names::Function
 end
 
+# A module with no module around it.
 function Module(name::Symbol)::Module
-    return Module(name, list_no_names)
+    return Module(name, name, list_no_names)
+end
+
+function Module(name::Symbol, list_names::Function)::Module
+    return Module(name, name, list_names)
+end
+
+function Module(name::Symbol, path::Symbol)::Module
+    return Module(name, path, list_no_names)
 end
 
 # A row of the table of a module: a name, its value, whether the module exports the name, whether the value is at home in the module, and the docstrings. Each
@@ -33,12 +44,40 @@ function list_no_names()::Vector{ModuleName}
 end
 
 function Base.show(io::IO, mod::Module)::Nothing
-    print(io, String(mod.name))
+    print(io, String(mod.path))
     return nothing
 end
 
 function Base.hash(mod::Module, seed::UInt64)::UInt64
-    return hash(mod.name, seed)
+    return hash(mod.path, seed)
+end
+
+# The names of the modules around a module and its own name, as `fullname` gives them.
+function get_full_name(mod::Module)::Tuple
+    parts = Symbol[]
+    for part in split(String(mod.path), '.')
+        push!(parts, Symbol(part))
+    end
+    return (parts...,)
+end
+
+# The line of a type or of a module in the table of the homes, which the converter writes as `get_module_in_julia`.
+function get_home_line(type::Type)::String
+    return string("\n", nameof(type), "\n")
+end
+
+function get_home_line(mod::Module)::String
+    return string("\nmodule ", mod.path, "\n")
+end
+
+# The table has the types of the program, and no function.
+function get_home_line(value)::String
+    error("the program does not know the module of a function")
+end
+
+# The line of the module at the root of a module. A package is a root.
+function get_root_line(mod::Module)::String
+    return string("\nroot ", first(split(String(mod.path), '.')), "\n")
 end
 
 function list_module_names(mod::Module)::Vector{ModuleName}

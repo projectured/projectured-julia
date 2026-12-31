@@ -1,16 +1,37 @@
 # The questions whether Julia has a name. A package asks `isdefined(Base, :name)` when its code must run with many versions of Julia, and it has other code for a
 # version without this name. Giulia answers such a question at the conversion, and only the code for this answer stays in the program.
+#
+# A comparison of `VERSION` with a written version, such as `VERSION >= v"1.11"`, gets the answer of the Julia that runs the converter. A condition outside of a
+# method has this answer too, so the program has the same version in each place.
 
 """
 The answer of Giulia when `x` is `isdefined(Base, :name)`, or the same for a module inside of `Base` or `Core`, and `nothing` for other code. Giulia has the name
 when its library has it. A name that only the converter knows counts as a missing one, because the program has code for a Julia without the name.
 """
 function answer_julia_question(c::Conversion, x)::Union{Nothing, Bool}
-    get_head(x) === :call && length(x.args) == 3 && x.args[3] isa QuoteNode && x.args[3].value isa Symbol || return nothing
-    question, owner = find_global(c, x.args[1]), find_global(c, x.args[2])
+    get_head(x) === :call && length(x.args) == 3 || return nothing
+    question = find_global(c, x.args[1])
+    question !== nothing && question.value in (<, >, <=, >=, ==, !=) && return compare_julia_version(c, question.value, x.args[2], x.args[3])
+    x.args[3] isa QuoteNode && x.args[3].value isa Symbol || return nothing
+    owner = find_global(c, x.args[2])
     question !== nothing && question.value === isdefined && owner !== nothing && owner.value isa Module || return nothing
     find_root_module(owner.value) in (Base, Core) || return nothing
     return string(x.args[3].value) in c.names.library.names
+end
+
+"The answer of a comparison of `VERSION` with a written version, or `nothing` for other code."
+function compare_julia_version(c::Conversion, compare, left, right)::Union{Nothing, Bool}
+    versions = (find_version(c, left), find_version(c, right))
+    any(isnothing, versions) && return nothing
+    return is_julia_version(c, left) || is_julia_version(c, right) ? compare(versions...) : nothing
+end
+
+is_julia_version(c::Conversion, x) = (meaning = x isa Union{Symbol, GlobalRef, Expr} ? find_global(c, x) : nothing; meaning !== nothing && meaning.value === VERSION)
+
+"The version that `VERSION` or a text such as `v\"1.11\"` stands for, or `nothing`."
+function find_version(c::Conversion, x)
+    is_julia_version(c, x) && return VERSION
+    return get_head(x) === :call && x.args[1] === LibraryMacro(Symbol("@v_str")) && x.args[2] isa String ? VersionNumber(x.args[2]) : nothing
 end
 
 "The form of a method with the answer in the place of each question whether Julia has a name, and with only the branch that the answer takes."
