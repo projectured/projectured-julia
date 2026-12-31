@@ -1,9 +1,5 @@
 # The replacements of the projectured editor. documentation/guide/converter-guide.md says how to write one.
 
-# replaces ProjecturedKernel.CellModule._CELL_WRITER_CHECK_ENABLED hash 467c85e1d22899e3
-# A program of Giulia has no preferences, so the check of the writer has its default, which is on.
-const _CELL_WRITER_CHECK_ENABLED = true
-
 # adds ProjecturedKernel.CellModule._COMPUTING_STACK
 # Giulia has no store of a task. So a scoped value has the list of the cells that compute now, together with the task that computes them.
 const _COMPUTING_STACK = ScopedValue{Union{Nothing,Tuple{Task,Vector{ReactiveCell}}}}(nothing)
@@ -25,25 +21,6 @@ function run_without_cell_tracking(f)
         return f()
     end
     return with(f, _COMPUTING_STACK => (current_task(), ReactiveCell[]))
-end
-
-# replaces ProjecturedKernel.CellModule._bring_up_to_date!(c::ReactiveCell, in_check::Bool = false) hash 22b4c99f6661de86
-# A scoped value changes only inside a `with`, so the first cell that computes in a task opens the scope. Each cell that computes inside it uses the same list.
-function _bring_up_to_date!(c::ReactiveCell, in_check::Bool = false)::Nothing
-    current = _COMPUTING_STACK[]
-    if current === nothing || current[1] !== current_task()
-        return with(_COMPUTING_STACK => (current_task(), ReactiveCell[])) do
-            return _bring_up_to_date!(c, in_check)
-        end
-    end
-    if c.state === _MAYBE_INVALID() && _check_dependencies!(c, in_check)
-        return nothing
-    end
-    if c.state === _CHECKING()
-        throw(CellCycleException(c))
-    end
-    _recompute!(c)
-    return nothing
 end
 
 # replaces ProjecturedKernel.CellModule.find_cell_fault_scope() hash 3a93503f0a5a1a83
@@ -154,65 +131,6 @@ function make_typed_list(::Type{Vector{T}}, items) where {T}
     return typed
 end
 
-# replaces ProjecturedKernel.DocumentModule._convert_losslessly(declared_type, value) hash eee701279e8f267b
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A number, a length of a theme, a text for a `String` and a list for a list have the result of Julia, also in a union with `Nothing`. A symbol, a function and `nothing` have no conversion, and neither has a text for a `SubString`, which Julia converts. Each other value stops the run.
-function _convert_losslessly(declared_type, value)::Any
-    value isa declared_type && return value
-    if value isa AbstractString
-        if declared_type === String || declared_type === Union{Nothing,String}
-            return String(value)
-        end
-        return _NOT_CONVERTED
-    end
-    if value isa Union{Nothing,Symbol,Function} || declared_type <: Union{Nothing,Symbol,AbstractString}
-        return _NOT_CONVERTED
-    end
-    # Julia has no conversion from one kind of document into another one. Only a `ReferencedDocument` has one, into its document.
-    if value isa Document && declared_type <: Union{Nothing,Document} && !(value isa ReferencedDocument)
-        return _NOT_CONVERTED
-    end
-    if value isa AbstractVector && has_list_conversion(declared_type)
-        return make_typed_list(declared_type, value)
-    end
-    converted = convert_to_length(declared_type, value)
-    if converted !== _NOT_CONVERTED
-        return converted
-    end
-    if !(value isa Number)
-        error(string("_convert_losslessly: a value of the type ", typeof(value), " has no conversion to ", declared_type, " in Giulia yet"))
-    end
-    try
-        converted = convert_to_number(declared_type, value)
-    catch
-        return _NOT_CONVERTED
-    end
-    if converted === _NOT_CONVERTED
-        error(string("_convert_losslessly: a number has no conversion to ", declared_type, " in Giulia yet"))
-    end
-    if isequal(converted, value)
-        return converted
-    end
-    return _NOT_CONVERTED
-end
-
-# adds ProjecturedKernel.DocumentModule.convert_to_number(declared_type, value::Number)
-# TEMPORARY until Giulia has a `convert` to a type that only the run knows. The types are those of the number fields of the editor. It throws as Julia does for a number that the type does not have.
-function convert_to_number(declared_type, value::Number)::Any
-    (declared_type === Int || declared_type === Union{Nothing,Int}) && return Int(value)
-    (declared_type === Float64 || declared_type === Union{Nothing,Float64}) && return Float64(value)
-    (declared_type === Int32 || declared_type === Union{Nothing,Int32}) && return Int32(value)
-    (declared_type === Int16 || declared_type === Union{Nothing,Int16}) && return Int16(value)
-    (declared_type === UInt64 || declared_type === Union{Nothing,UInt64}) && return UInt64(value)
-    (declared_type === UInt8 || declared_type === Union{Nothing,UInt8}) && return UInt8(value)
-    if declared_type === Bool || declared_type === Union{Nothing,Bool}
-        if !(value == 0 || value == 1)
-            throw(ArgumentError(string("a Bool is 0 or 1, not ", value)))
-        end
-        return value == 1
-    end
-    return _NOT_CONVERTED
-end
-
 # adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value)
 # TEMPORARY until Giulia has a `convert` to a type that only the run knows. WindowReplacements.gl has the lengths of a theme.
 function convert_to_length(declared_type, value)::Any
@@ -269,62 +187,6 @@ end
 # TEMPORARY until Giulia has a question for the method that a call selects. The converter writes the answer of Julia as methods of `has_own_show`.
 function _has_own_show(value)
     return has_own_show(value)
-end
-
-# replaces ProjecturedKernel.ProjectionModule._with_path_cells(node, cells::NamedTuple) hash c8e30dcf2dfa67ec
-# TEMPORARY until Giulia has a call of a type that only the run knows. `make_from_values` makes the node.
-function _with_path_cells(node, cells::NamedTuple)
-    arguments = Any[]
-    for name in fieldnames(typeof(node))
-        if haskey(cells, name)
-            push!(arguments, cells[name])
-        else
-            push!(arguments, getfield(node, name))
-        end
-    end
-    return make_from_values(typeof(node), arguments)
-end
-
-# replaces ProjecturedKernel.DocumentModule.copy_document_fields(policy::CopyPolicy, document::Document; replacements...) hash 4a6f23cce8df81f4
-# TEMPORARY until Giulia has a call of a type that only the run knows. The converter writes a method of `make_from_values` for each document, which keeps the type parameters of the schema.
-function copy_document_fields(policy::CopyPolicy, document::Document; replacements...)::Any
-    changes = (; replacements...)
-    T = typeof(document)
-    field_names = fieldnames(T)
-    for name in keys(changes)
-        if !(name in field_names)
-            throw(ArgumentError("copy_document_fields: $(T) has no field `$(name)`"))
-        end
-    end
-    memo = get_copy_memo(policy)
-    if memo !== nothing
-        earlier = get(memo, document, nothing)
-        if earlier isa _CopyInProgress
-            throw(DocumentCopyException(document, "it holds itself through a back-link"))
-        end
-        if earlier !== nothing
-            return earlier
-        end
-        memo[document] = _CopyInProgress()
-    end
-    arguments = Any[]
-    for name in field_names
-        raw = getfield(document, name)
-        if haskey(changes, name)
-            push!(arguments, _make_replacement_field(raw, _wrap_replacement_list(T, name, raw, changes[name])))
-        elseif name === :selection && raw isa AbstractCell
-            push!(arguments, copy_selection_cell(policy, raw))
-        elseif name === :mouse_target && raw isa AbstractCell
-            push!(arguments, make_similar_cell(raw, nothing))
-        else
-            push!(arguments, copy_document(policy, raw))
-        end
-    end
-    result = make_from_values(T, arguments)
-    if memo !== nothing
-        memo[document] = result
-    end
-    return result
 end
 
 # replaces ProjecturedKernel.DocumentModule.copy_document(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int) hash 1fe2010c9153a3ca
@@ -611,12 +473,6 @@ function _detect_display_density!()::Bool
     return false
 end
 
-# replaces ProjecturedSDL.SdlModule._read_system_colors(limit::Real) hash e4fc9c9892e09ee3
-# TEMPORARY until a program of Giulia can start a process. The first window does not ask the system for its colors. The editor then keeps its own appearance.
-function _read_system_colors(limit::Real)::Nothing
-    return nothing
-end
-
 # replaces ProjecturedPlatform.CollectionModule._copy_unlinked_list_node(K::Type{<:AbstractCell}, original::ListNode, policy, depth::Int) hash 9716ed433ee149e3
 # Giulia has no `invoke` of a method with `Type{<:AbstractCell}`. The walk over the fields has a name of its own.
 function _copy_unlinked_list_node(K::Type{<:AbstractCell}, original::ListNode, policy, depth::Int)
@@ -647,39 +503,6 @@ end
 # TEMPORARY, for the lists of a document: a field that takes each kind of list gets a `CellVector`.
 function make_typed_list(::Type{ListDocument}, items)
     return CellVector(items)
-end
-
-# replaces ProjecturedKernel.DocumentModule._wrap_list_value(list_type, value) hash f690b1f7668cd924
-# TEMPORARY until Giulia has a call of a type that only the run knows. The list comes from `make_typed_list`.
-function _wrap_list_value(list_type, value)
-    if value isa AbstractVector
-        return make_typed_list(list_type, value)
-    end
-    return value
-end
-
-# replaces ProjecturedKernel.DocumentModule._wrap_list_value_of(declared_type, value) hash 31dabdd84aac28f7
-# TEMPORARY until Giulia has a call of a type that only the run knows. The list comes from `make_typed_list`.
-function _wrap_list_value_of(declared_type, value)
-    if value isa AbstractVector && _is_list_type(declared_type)
-        return make_typed_list(declared_type, value)
-    end
-    return value
-end
-
-# replaces ProjecturedKernel.DocumentModule._wrap_list_value_of_kind(K, list_type, value) hash d62f01b864c5ecb9
-# TEMPORARY until Giulia has a call of a type that only the run knows. The list comes from `make_typed_list`.
-function _wrap_list_value_of_kind(K, list_type, value)
-    if value isa AbstractVector
-        return copy_document(K, make_typed_list(list_type, value))
-    end
-    return value
-end
-
-# replaces ProjecturedKernel.GestureModule._make_limit(::Type{T}, limit::Real) hash 553a3701b32437fa
-# TEMPORARY until Giulia has a call of a type that only the run knows. For a number, `convert` gives the same value as the call of the type.
-function _make_limit(::Type{T}, limit::Real)::T where {T}
-    return T[limit][1]
 end
 
 # replaces ProjecturedKernel.EditorModule._make_pinned_task(f, thread::Int) hash e7df78f894d8e3f5
@@ -798,15 +621,6 @@ function make_pred_document(T::Type, positional, keywords)
         push!(places, values[name])
     end
     return make_from_values(T, places)
-end
-
-# replaces ProjecturedPlatform.SerializationModule.is_pred_constructible(::Function) hash 4d65387c888afbc0
-# TEMPORARY until Giulia has the type of one function in a signature. In Julia each function that a file can name has a method of its own.
-function is_pred_constructible(value::Function)::Bool
-    for row in NAME_TABLE(collect_pred_functions)
-        row.second === value && return true
-    end
-    return false
 end
 
 # adds ProjecturedPlatform.SerializationModule.find_pred_fields(T::Type)
@@ -949,80 +763,6 @@ function find_arranged_entry(context)
     return something(_find_entry_at(entries, relative, Reference), _find_pattern_entry(entries, relative), Some(nothing))
 end
 
-# replaces ProjecturedKernel.CellModule.ImmutableCell hash c1c67d0712b972bc
-# TEMPORARY until Giulia selects between the default constructor of a struct and a method such as `ImmutableCell{T}(::Computation)` when only the run knows `T`. A struct with constructors inside has no default constructor.
-struct ImmutableCell{T} <: AbstractCell{T}
-    value::T
-
-    function ImmutableCell{T}(value)::ImmutableCell{T} where {T}
-        return new{T}(value)
-    end
-
-    function ImmutableCell(value::T)::ImmutableCell{T} where {T}
-        return new{T}(value)
-    end
-end
-
-# replaces ProjecturedKernel.CellModule.MutableCell hash b9bbee4a30118021
-# TEMPORARY, for the reason of `ImmutableCell`.
-mutable struct MutableCell{T} <: AbstractCell{T}
-    value::T
-
-    function MutableCell{T}(value)::MutableCell{T} where {T}
-        return new{T}(value)
-    end
-
-    function MutableCell(value::T)::MutableCell{T} where {T}
-        return new{T}(value)
-    end
-end
-
-# replaces ProjecturedKernel.ImmutableModule.ImmutableTable hash bbb63f41c68f6063
-# TEMPORARY. For one `Pair`, Julia takes the method with `pairs::Pair...` and not the one with `pairs`, and Giulia takes none of them. So one `Pair` has methods of its own.
-struct ImmutableTable{K, V} <: AbstractDict{K,V}
-    entries::Dict{K,V}
-
-    function ImmutableTable{K,V}(entries::AbstractDict)::ImmutableTable{K,V} where {K, V}
-        return new{K,V}(Dict{K,V}(entries))
-    end
-
-    function ImmutableTable{K,V}(pair::Pair)::ImmutableTable{K,V} where {K, V}
-        entries = Dict{K,V}()
-        entries[first(pair)] = last(pair)
-        return new{K,V}(entries)
-    end
-
-    function ImmutableTable(pair::Pair{K,V})::ImmutableTable{K,V} where {K, V}
-        entries = Dict{K,V}()
-        entries[first(pair)] = last(pair)
-        return new{K,V}(entries)
-    end
-end
-
-# replaces Base.iterate(table::ImmutableTable) hash 26a58dbfa380e89f
-# The state of a loop over a dictionary has two numbers in Giulia, and one in Julia. With the types of the entries, a loop has exact types.
-function Base.iterate(table::ImmutableTable{K,V})::Union{Nothing,Tuple{Pair{K,V},Tuple{Int,Int}}} where {K, V}
-    return iterate(table.entries)
-end
-
-# replaces Base.iterate(table::ImmutableTable, state) hash 2866591dc4bb7c73
-# As for the first loop over an `ImmutableTable`.
-function Base.iterate(table::ImmutableTable{K,V}, state)::Union{Nothing,Tuple{Pair{K,V},Tuple{Int,Int}}} where {K, V}
-    return iterate(table.entries, state)
-end
-
-# replaces Base.iterate(set::ImmutableSet) hash aa88d4c45db3814b
-# As for the first loop over an `ImmutableTable`.
-function Base.iterate(set::ImmutableSet{T})::Union{Nothing,Tuple{T,Tuple{Int,Int}}} where {T}
-    return iterate(set.items)
-end
-
-# replaces Base.iterate(set::ImmutableSet, state) hash ba796e85d6da5030
-# As for the first loop over an `ImmutableTable`.
-function Base.iterate(set::ImmutableSet{T}, state)::Union{Nothing,Tuple{T,Tuple{Int,Int}}} where {T}
-    return iterate(set.items, state)
-end
-
 # adds ProjecturedPlatform.ArrangementModule.get_nonmissing_type(type)
 # TEMPORARY until Giulia has `nonmissingtype`. A type with `Missing` that has no row here stops the run.
 function get_nonmissing_type(type)
@@ -1145,21 +885,6 @@ end
 # A call in Giulia selects no method by the types of the parts of a tuple. `make_tree_item` tests the types.
 function _convert_to_tree_node(node::Tuple{Any,AbstractVector})::Any
     return make_tree_item(node)
-end
-
-# replaces ProjecturedPlatform.WidgetModule.WidgetTree(roots::Vector; position::Point2D = Point2D(0, 0), visible::Bool = true, margin = nothing, border = nothing, padding = nothing, style = nothing, expanded = Set{Vector{Int}}(), gestures = GestureBinding[], scroll_position::Point2D = Point2D(0, 0), vertical_scroll_bar = :auto, horizontal_scroll_bar = :auto, tooltip = nothing) hash 257d7c40155db55c
-# The Julia text calls `_convert_to_tree_node` in the place of `make_tree_item`.
-function WidgetTree(roots::Vector; position::Point2D = Point2D(0, 0), visible::Bool = true, margin = nothing, border = nothing, padding = nothing, style = nothing,
-                    expanded = Set{Vector{Int}}(), gestures = GestureBinding[], scroll_position::Point2D = Point2D(0, 0), vertical_scroll_bar = :auto,
-                    horizontal_scroll_bar = :auto, tooltip = nothing)
-    items = ReactiveCell{Any}[]
-    for node in roots
-        push!(items, ReactiveCell{Any}(make_tree_item(node)))
-    end
-    return WidgetTree(ReactiveCell{Any}(position), CellVector(items), ReactiveCell{Any}(visible), ReactiveCell{Any}(margin), ReactiveCell{Any}(border),
-                      ReactiveCell{Any}(padding), ReactiveCell{Any}(style), ReactiveCell{Any}(Set{Vector{Int}}(expanded)), ReactiveCell{Any}(gestures),
-                      ReactiveCell{Any}(scroll_position), ReactiveCell{Any}(vertical_scroll_bar), ReactiveCell{Any}(horizontal_scroll_bar),
-                      ReactiveCell{Any}(tooltip), ReactiveCell{Any}(nothing), ReactiveCell{Any}(Set{Vector{Int}}()))
 end
 
 # replaces Base.push!(x::ReferencedDocument, values...) hash da42d10cdcf13f42
