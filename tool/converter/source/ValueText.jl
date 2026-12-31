@@ -275,8 +275,8 @@ function write_library_value!(c::Conversion, meaning::Meaning)
     # Julia changes `pi` into a `Float64` in each operation with a `Float64` or an `Int`.
     meaning.value isa AbstractIrrational && return write_literal!(c, Float64(meaning.value))
     meaning.value === C_NULL && return "C_NULL"
-    meaning.value === missing && has_support(c, "Missing") && return "Missing()"
-    meaning.value === Colon() && return write_colon!(c)
+    meaning.value === missing && return "missing"
+    meaning.value === Colon() && return ":"
     meaning.thing in LIBRARY_VALUES && string(meaning.thing[2]) in c.names.library.names && return string(meaning.thing[2])
     meaning.value === ENV && has_support(c, "EnvDict") && return "EnvDict()"
     meaning.value isa Base.CoreLogging.LogLevel && has_log(c.names) && string(meaning.thing[2]) in c.names.library.names && return string(meaning.thing[2])
@@ -629,7 +629,7 @@ end
 
 "The text of an index, where `end` is the last index of the value in front of it."
 function write_one_index!(c::Conversion, index)
-    is_colon(c, index) && return write_colon!(c)
+    is_colon(c, index) && return ":"
     mentions_name(index, (:end, :begin)) || return write_value!(c, index)
     before = c.locals
     c.locals = merge(before, Dict(:end => "end", :begin => "begin"))
@@ -637,9 +637,6 @@ function write_one_index!(c::Conversion, index)
     c.locals = before
     return text
 end
-
-"The text of a lone `:`, as in `table[1, :]`. It is the one value of the type `Colon`."
-write_colon!(c::Conversion) = find_library_type(c.names, Colon) === nothing ? add_form!(c, :range, ":") : "Colon()"
 
 "The text of the chain `items`, or `nothing` when a value of it needs lines of its own, or when an operator is no comparison of Julia."
 function write_whole_chain!(c::Conversion, items)

@@ -376,7 +376,7 @@ const GIULIA_TYPES = Dict{Any, String}(
     Int64 => "Int", Int32 => "Int32", Int16 => "Int16", Int8 => "Int8",
     UInt64 => "UInt64", UInt32 => "UInt32", UInt16 => "UInt16", UInt8 => "UInt8",
     Float64 => "Float64", Float32 => "Float32", Char => "Char", Symbol => "Symbol",
-    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType", Type => "Type", UnionAll => "UnionAll", Union => "Union", Val => "Val",
+    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType", Missing => "Missing", Colon => "Colon", Type => "Type", UnionAll => "UnionAll", Union => "Union", Val => "Val",
     Number => "Number", Real => "Real", Integer => "Integer", Signed => "Signed", Unsigned => "Unsigned",
     AbstractFloat => "AbstractFloat", AbstractString => "AbstractString", AbstractChar => "AbstractChar",
     Function => "Function", WeakRef => "WeakRef", IO => "IO", IOBuffer => "IOBuffer", IOContext => "IOContext",

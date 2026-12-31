@@ -385,22 +385,6 @@ function Base.showerror(io::IO, fault::CanonicalIndexError)::Nothing
     return nothing
 end
 
-# The type of `missing`, which a program can use as a mark. Giulia compares it only with `===`: `missing == 1` gives `false`, and `missing` in Julia.
-struct Missing
-end
-
-function ismissing(value)::Bool
-    return value isa Missing
-end
-
-# The type of a lone `:`, as in `table[1, :]`, which selects each place.
-struct Colon <: Function end
-
-function Base.show(io::IO, all::Colon)::Nothing
-    print(io, "Colon()")
-    return nothing
-end
-
 # The `show` of Julia with a format. A program gives it methods for its own types. Julia has a print for a person for a list, a dictionary, a set,
 # a function, a character, a task, a channel and a lock, and this function has no such print.
 function show_in_format(io::IO, format::Val{Symbol("text/plain")}, value)::Nothing

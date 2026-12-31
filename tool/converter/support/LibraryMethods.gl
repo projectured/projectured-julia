@@ -453,11 +453,7 @@ function Base.getindex(items::Vector{T}, is_chosen::Vector{Bool})::Vector{T} whe
     return chosen
 end
 
-# A lone `:` as the place of a list selects each item.
-function Base.getindex(items::Vector{T}, all::Colon)::Vector{T} where {T}
-    return copy(items)
-end
-
+# `items[:] = values` gives each item of a list a new value.
 function Base.setindex!(items::Vector{T}, values::AbstractVector, all::Colon) where {T}
     if length(items) != length(values)
         throw(DimensionMismatch(string("tried to assign ", length(values), " elements to ", length(items), " destinations")))
@@ -466,10 +462,6 @@ function Base.setindex!(items::Vector{T}, values::AbstractVector, all::Colon) wh
         items[place] = value
     end
     return items
-end
-
-function view(items::Vector{T}, all::Colon) where {T}
-    return view(items, 1:length(items))
 end
 
 # In Julia, `map` ends with the shortest list.
