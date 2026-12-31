@@ -3941,8 +3941,12 @@ The first complete run of the group at GitHub was red. It found no wrong result 
 - The sample with calls of C has 56 checks since the copy from the memory of C.
 - `test_fault_session` of the JSON editor ran a method without a text on purpose. Such a method calls `stop_at_missing_form` now, and no `catch` of a test takes this stop. The test leaves
   these inputs out. The session of the executable keeps them, and it checks the message and that the editor goes on.
-- `test_window_change_session` and `test_empty_document_session` needed more than the 1 s of processor time that Giulia gives a test. The machine was slower: the same frames in Julia took 1.33
-  to 1.36 times longer than in the run before. The editor is not slower: 69.96 G instructions for the 1,000 inputs against 69.77 G on 2026-12-29 with Giulia 687ad5962, and 9.20 G against
-  9.17 G for the sessions. So the limit and the tests stay.
+- `test_window_change_session` and `test_empty_document_session` went over the 1 s that Giulia gives a test. The second complete run had the same red tests and `test_fault_session` too.
+  The cause is the wait and not the speed of the machine. These tests declare `outside_effect`, so they use the clock of the computer, and each sleep takes its time from the limit. Giulia
+  687ad5962 set the timer `ITIMER_PROF` again after each sleep, and Linux adds one tick to each new value, so short sleeps nearly did not count: 2,000 ms of sleeps of 1 ms took 106 ms from
+  the limit. The timer of f12d580f8 is exact. The caret shows only in the first half of each second, and the first session waits until it goes and comes back, so it needs more than 1 s on
+  each machine. Now each frame of a session in a test moves the clock of the editor by 0.05 s, and the loop does not wait. The limit, the inputs and the expected numbers stay, and the
+  executable still runs the sessions with the clock of the computer.
+- The editor is not slower: 69.96 G instructions for the 1,000 inputs against 69.77 G on 2026-12-29 with Giulia 687ad5962, and 9.20 G against 9.17 G for the sessions.
 - The executable has one more place that ends the window: the `I()` of `insert_document_operation(::Type{I})`, in the branch for a type that is no document. Nothing takes this branch. The
   place goes when the converter writes the call of a type that only the run knows as Julia has it.
