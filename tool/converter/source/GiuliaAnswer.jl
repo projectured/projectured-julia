@@ -304,7 +304,11 @@ all methods of such a circle that are in `sent` get a written result type at the
 """
 function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refused::Set{Int}, messages)
     definitions = program.definitions
-    changed = filter(index -> count(message -> write_other_form!(program, index, message), messages[index]) > 0, refused)
+    changed = Set{Int}()
+    for index in refused
+        tried = Set{Set{Symbol}}()
+        foreach(message -> write_other_form!(program, index, message, tried) && push!(changed, index), messages[index])
+    end
     circles = Dict(definitions[index].thing => first(messages[index]) for index in refused if find_message_kind(first(messages[index])) === :result_type)
     for index in sent
         thing = definitions[index].thing
@@ -355,8 +359,11 @@ have the name of a variable, a part, an argument or a function too. A result tha
 gets the type `Any`, and so does a tuple that Giulia must convert for a list or for a result. The name of a field gets the type `Symbol`
 at `getfield` and `isdefined` only when the message comes again: in a newer Giulia, both also take the number of a part. A constant has only the form with
 an exact value and those of `CONSTANT_KINDS`. A method that only stops has no other body, so only its signature gets the form.
+
+`tried` gets each set of forms that the definition had here. The table of a module can have a thousand messages that all ask for the same form, and one
+conversion of it can take some seconds. So no set of forms is converted two times for the messages of one answer.
 """
-function write_other_form!(program::ConvertedProgram, index::Int, message::String)
+function write_other_form!(program::ConvertedProgram, index::Int, message::String, tried = Set{Set{Symbol}}())
     old = program.definitions[index]
     is_constant = old.definition.kind === :constant
     kind = find_message_kind(message)
@@ -372,9 +379,11 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
         variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
         named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])), (OPEN_RULE_LIST,), (:open_call,), (:mixed_list,)) : ((form,),)
     for forms in choices
-        issubset(forms, old.forms) && continue
+        all_forms = union(old.forms, forms)
+        (issubset(forms, old.forms) || all_forms in tried) && continue
+        push!(tried, all_forms)
         new = STOPPING_BODY in old.forms ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., forms...]) :
-            convert_definition(program.names, old.definition, union(old.forms, forms))
+            convert_definition(program.names, old.definition, all_forms)
         new !== nothing && is_accepted(new) && new.text != old.text || continue
         program.definitions[index] = new
         return true

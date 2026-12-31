@@ -34,7 +34,7 @@ const COUNTED_BOXES = LIBRARY === SMALL_LIBRARY ? BOXES : convert_program(SAMPLE
 const COUNTED_FORMS = LIBRARY === SMALL_LIBRARY ? FORMS : convert_program(SAMPLE_RULES, SMALL_LIBRARY, "forms")
 
 "The call in the text of the sample that gives the name of the type `type`. The library of Giulia has a type `Event`, so the type `Event` of the sample has a longer name beside it."
-write_name_call(type) = LIBRARY === SMALL_LIBRARY ? "nameof($type)" : "get_name_in_julia(get_name_of($type))"
+write_name_call(type) = "get_name_in_julia(get_name_of($type))"
 
 find_indices(name::Symbol, program = SAMPLE) = findall(converted -> converted.thing !== nothing && converted.thing[2] === name, program.definitions)
 get_sample(name::Symbol, program = SAMPLE) = program.definitions[only(find_indices(name, program))]
@@ -847,6 +847,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         program = convert_program(SAMPLE_RULES, LIBRARY, "forms")
         index = only(find_indices(:count_odd, program))
         message = "count_odd(Int) calls itself through count_even(Int), and none of them has a written result type"
+        @test !write_other_form!(program, index, message, Set([Set([:result_type])]))          # an earlier message of the same answer tried this form
         @test write_other_form!(program, index, message) && program.definitions[index].forms == Set([:result_type])
         @test !write_other_form!(program, index, message)                  # Giulia refuses the second form too
         # The type that Julia finds for a result can be too exact for Giulia, and then the result is open.
@@ -1322,10 +1323,14 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("return make_RowKeep_value(eltype(items), others, length(others))\n", get_sample(:keep_items).text) && occursin("return make_ShapeKeep_value(type, shape)\n", get_sample(:keep_shape).text)
         @test occursin("return get_ItemKind_type(typeof(item))\n", get_sample(:find_item_kind).text) && occursin("return make_list_of_type(eltype(items), Any[a, b])\n", get_sample(:list_same_type).text)
         added = [converted.text for converted in SAMPLE.definitions if converted.thing !== nothing && converted.thing[1] === ConverterModule.OpenTypeModule]
+        # Each library has some names of the sample too. The type and the functions with such a name have an ending, and `nameof` gives the name of Julia.
+        naming = filter(startswith("function get_name_in_julia("), added); setdiff!(added, naming)
+        has_row(text, name) = occursin(string("    if (name === :", name, "_SampleProgram)\n        return :", name, "\n    end\n"), text)
+        shared = LIBRARY === SMALL_LIBRARY ? ("is_continuation", "join_lists", "join_texts") : ("Event", "add_numbers")
+        @test length(naming) == 1 && all(text -> all(name -> has_row(text, name), shared) && endswith(text, "    return name\nend"), naming)
         @test added == ["function make_RowKeep_value(::Type{T1}, value_1, value_2) where {T1}\n    return RowKeep{T1}(value_1, value_2)\nend", "function make_ShapeKeep_value(::Type{T1}, value_1) where {T1<:Shape}\n    return ShapeKeep{T1}(value_1)\nend",
             "function make_ShapeKeep_value(::Type{T1}, value_1)::ShapeKeep where {T1}\n    error(string(throw_type_error()))\nend",
-            "function get_ItemKind_type(::Type{T1}) where {T1}\n    return ItemKind{T1}\nend", "function make_ItemKind_value(::Type{T1}) where {T1}\n    return ItemKind{T1}()\nend",
-            (LIBRARY === SMALL_LIBRARY ? () : ("function get_name_in_julia(name::Symbol)\n    if (name === :Event_SampleProgram)\n        return :Event\n    end\n    return name\nend",))...]
+            "function get_ItemKind_type(::Type{T1}) where {T1}\n    return ItemKind{T1}\nend", "function make_ItemKind_value(::Type{T1}) where {T1}\n    return ItemKind{T1}()\nend"]
         # A type parameter of the method, a list with `...` and a type of the language need no added method.
         find_added(form) = length(ConverterModule.make_open_type_methods(SAMPLE.names, [Definition(:method, SampleProgram, "", 1, form, form, nothing)]))
         @test [find_added(form) for form in (:(f(a::T) where {T} = RowKeep{T}(a, 1)), :(f(a::T, b) where {T <: Shape} = ShapeKeep{T}(a)), :(f(a) = Tuple{typeof(a)}), :(f(a) = Val{a}()), :(f(a) = RowKeep{Int}(a, 1)), :(f(a) = (RowKeep{typeof(a)}(a, 1), RowKeep{eltype(a)}(a, 2))))] == [0, 0, 0, 0, 0, 1]
@@ -1478,6 +1483,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         end
         @test fails(:own_sum, identity, Set([])) && Base.invokelatest(getglobal(support, :own_sum), identity, Set([]); init = 0) === 0
         @test call(:open_value, 3) === 3 && call(:parse_integer, "12") === 12 && call(:parse_integer, SubString("a12", 2)) === 12 && fails(:parse_integer, 12)
+        @test call(:parse_float, "144.5") === 144.5 && call(:parse_float, SubString("a96", 2)) === 96.0 && fails(:parse_float, "a") && fails(:parse_float, 1.5)
         for text in ("12", "-3", "1.5", "a", "", SubString("a12", 2))
             @test call(:tryparse_integer, text) === tryparse(Int, text) && call(:tryparse_float, text) === tryparse(Float64, text)
         end
@@ -1563,6 +1569,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test startswith(get_text(:count_holders), "function count_holders(first_holder::Holder, T::Int)\n")
         @test get_text(:RATIO) == "const RATIO = 2.5" && get_text(:LETTER) == "const LETTER = 'q'"
         @test occursin("parse_integer(text)", convert_definition(SAMPLE.names, get_sample(:read_number).definition, Set([:open_call])).text)
+        form = :(read_ratio(text) = parse(Float64, text))
+        @test occursin("return parse_float(text)", convert_definition(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), Set([:open_call])).text)
         @test occursin("tryparse_integer(text), tryparse_float(text)", convert_definition(SAMPLE.names, get_sample(:read_joined_number).definition, Set([:open_call])).text)
         @test Reason(:task, "@spawn") in keys(get_sample(:start_on_thread).reasons)
         # With one thread, the macro starts the same task as `@async`.
@@ -1719,7 +1727,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test all(name -> isempty(get_kinds(get_sample(name))), (:parent, :parentindices, :describe_cut, :list_whole_boxes, :name_missing_whole))
         # A keyword of a method of the program is no keyword of the language.
         @test occursin("return copy(cut; places = ", get_sample(:move_cut).text) && isempty(get_kinds(get_sample(:move_cut))) && is_accepted(only(converted for converted in SAMPLE.definitions if converted.thing == (Base, :copy)))
-        @test get_sample(:add_numbers).text == "function add_numbers(a::Int, b::Int)\n    total = (a + b)\n    return total\nend"
+        @test get_sample(:add_numbers).text == string("function ", get_name(SAMPLE.names, (SampleProgram, :add_numbers))) * "(a::Int, b::Int)\n    total = (a + b)\n    return total\nend"
         @test get_sample(:has_known_names).text == "function has_known_names()\n    return true\nend"
         @test get_sample(:get_version_mark).text == "function get_version_mark(mark::Int)\n    return mark\nend"
         @test occursin("total = (total + values[1])\n    total = (total + values[2])\n", get_sample(:sum_first_two).text) && get_sample(:count_line_ending).text == "function count_line_ending()\n    return $(Sys.iswindows() ? 2 : 1)\nend"
@@ -2752,7 +2760,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (90, 90, 679, 679)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (90, 90, 680, 680)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 15, 14)
                 report = read(joinpath(folder, "day-report.md"), String)
