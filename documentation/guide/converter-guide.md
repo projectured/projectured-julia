@@ -561,8 +561,9 @@ end
 | a test that can reach a call of C, a file, the environment, another program or `errormonitor` | `declares(outside_effect)` as its first line. Giulia then runs the test each time and keeps no result. |
 
 The converter refuses `@cfunction`, a variable number of arguments, a call without a library whose function is in
-none of the two, and `pointer(values)` outside of a call of C. One such form has a text: `unsafe_load(Ptr{T}(pointer(bytes, place)))` for a
-list of bytes becomes `load_from_bytes`, which copies the bytes of one value. [ForeignCallText.jl](../../tool/converter/source/ForeignCallText.jl) has these rules.
+none of the two, and `pointer(values)` outside of a call of C. Two such forms have a text: `unsafe_load(Ptr{T}(pointer(bytes, place)))` for a
+list of bytes becomes `load_from_bytes`, which copies the bytes of one value.
+And `unsafe_copyto!(pointer(values, place), address, count)`, whose value nothing uses, becomes `copy_from_address!`, which writes the values of the memory of C into the list. [ForeignCallText.jl](../../tool/converter/source/ForeignCallText.jl) has these rules.
 
 ### The declarations of a library of C
 
@@ -879,6 +880,29 @@ The part needs nothing that only a stopping method uses, so Giulia checks 7,700 
 the list does not have, the test stops with this name. Then write the list again. A method of a library of C, such as
 `getproperty(event::SDL_Event, name)`, keeps its body, because the list has only files of the program. The part `json` of
 [JsonWindowRules.jl](../../tool/converter/rule/JsonWindowRules.jl) is an example, and this file has the two commands that write its list.
+
+When the converter has no text for one statement of a method, and nobody reads the value of this statement, a part with `stops` does not lose
+the whole method. Only this statement stops:
+
+```
+function compute_answer(answer, steps::Vector{Symbol})::Any
+    push!(steps, :read)
+    if !(answer isa Expr)
+        return answer
+    end
+    ...
+    stop_at_missing_form("the program has no text for a statement of ModuleProgram.compute_answer (`eval`: `eval`)")
+```
+
+So `compute_answer(:hit, steps)` works, and a call that needs new code stops there. The method counts as refused, and the report of the program names
+each method of this kind, because it can change a value or write a file before it stops. The whole body stops as before in these cases:
+
+- The method needs the value of the statement.
+- The statement is the first one of the method.
+- The statement is in a `try` with a `catch`. In an executable, this `catch` would take the stop as an exception, and the program would go on in another way than in Julia. Only its error output would say why.
+- Giulia refuses the text.
+
+The method is in [ModuleProgram.jl](../../tool/converter/test/sample/ModuleProgram.jl).
 
 Such a part is a program for a run, and not for a count. So a method that Giulia refuses also gets a body that only stops
 with its name, and so does a function that has no method in the part. An error of another method can be the reason of such an
@@ -1321,6 +1345,7 @@ gh run view --web <run>                             # the day report of one run
 gh run download <run> --name converter-day --dir day   # all its files
 gh run download <run> --name converter-newest --dir newest   # the files for the newest Giulia
 gh workflow run converter.yml                       # start a run now
+gh workflow run converter.yml --field count=kernel  # count the test sets of one suite: kernel, platform or formats
 ```
 
 | File | What it has |
@@ -1388,6 +1413,27 @@ needs about 20 minutes, two cores and 11 GB of memory:
 julia --project=environment/all tool/converter/write-day.jl \
   tool/converter/rule/EditorRules.jl ../giulia/giulia day [before]
 ```
+
+### Count the test sets of a suite
+
+The day report has no tests of the suites of the editor. The rules of each suite are in a file of their own:
+`KernelTestRules.jl`, `PlatformTestRules.jl` and `FormatTestRules.jl`. This command runs the tests of one suite in both languages:
+
+```bash
+julia --project=environment/all tool/converter/rule/count-tests.jl \
+  tool/converter/rule/KernelTestRules.jl ../giulia/giulia count
+```
+
+The folder `count` gets the report of the suite, and `tests.tsv` with a line for each test set. The platform needs 16 GB of memory.
+
+- Giulia stops a test after one second. Some sets of the platform need more. So make a build of Giulia with a `TEST_TIME_LIMIT` of
+  40 s in `server/TestRun.gl` for this count.
+- [UncountedTestSets.jl](../../tool/converter/rule/UncountedTestSets.jl) names the 43 sets of the three suites that do not count. They
+  test Julia itself, or a tool of the tests. The count shows them in a line of their own.
+
+GitHub makes the same count on one machine when a run starts with `count=kernel`, `count=platform` or `count=formats`. Such a run
+makes only this count, and no report of the day. Its log ends with the counts, and its files have the name `converter-count-<suite>`.
+The daily run makes no count.
 
 ### Count the methods of one use
 

@@ -46,6 +46,7 @@ function test_foreign_calls()
     end
     @testset "the memory of a list" begin
         @test ForeignProgram.read_byte_parts(ForeignProgram.fill_places(16)) == (258, 0x8000000000010200, true)
+        @test ForeignProgram.read_rows(3) == [1, 2, 3, 5, 6, 7]
     end
 end
 

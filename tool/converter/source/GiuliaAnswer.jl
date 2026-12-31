@@ -36,7 +36,8 @@ What Giulia says about a program.
 - `missing_functions`: the functions of Julia that the table refuses and that Giulia does not have.
 - `stored_values`: the constants with the value that Julia computed, by their indices, each with the
   definitions that Giulia does not take and that the computation needs.
-- `stopping_methods`: the methods whose body only stops, by their indices, each with the verdict about its own body.
+- `stopping_methods`: the methods whose body stops, by their indices, each with the verdict about its own body.
+- `partial_methods`: those of them that work until a run reaches a statement without a text.
 - `own_definitions`: the same methods with their own body, and the functions without a method, by their indices.
 """
 struct GiuliaAnswer
@@ -48,11 +49,12 @@ struct GiuliaAnswer
     missing_functions::Set{String}
     stored_values::Dict{Int, Vector{String}}
     stopping_methods::Dict{Int, GiuliaVerdict}
+    partial_methods::Set{Int}
     own_definitions::Dict{Int, ConvertedDefinition}
 end
 
 GiuliaAnswer(version, verdicts, lost, kept = Int[], stand_ins = Thing[], missing_functions = Set()) =
-    GiuliaAnswer(version, verdicts, lost, kept, stand_ins, missing_functions, Dict(), Dict(), Dict())
+    GiuliaAnswer(version, verdicts, lost, kept, stand_ins, missing_functions, Dict(), Dict(), Set(), Dict())
 
 "Whether Giulia got the program. Without a verdict, only the converter says something about it."
 has_verdicts(answer::GiuliaAnswer) = !isempty(answer.verdicts)

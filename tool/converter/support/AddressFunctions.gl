@@ -18,3 +18,13 @@ function load_from_bytes(type::Type{T}, bytes::Vector{UInt8}, place::Int, size::
     ccall((:memcpy, LIBRARY_OF_SUPPORT), Ptr{Nothing}, (Ptr{T}, Ptr{UInt8}, UInt64), value, part, UInt64(size))
     return value[]
 end
+
+# `unsafe_copyto!(pointer(values, place), address, count)`: write the `count` values that stand at `address` into the array `values`, from `place` on. Julia
+# writes behind the end of the array too, and here such a place throws a `BoundsError`. The type parameter stands for the whole type of the address, because
+# a call finds no method with `Ptr{T}`.
+function copy_from_address!(values::Vector{T}, place::Int, address::P, count::Int)::Nothing where {T, P}
+    for index in 1:count
+        values[place+index-1] = unsafe_load(address, index)
+    end
+    return nothing
+end

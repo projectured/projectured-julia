@@ -195,6 +195,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         # In a replacement, a word stands for the names of the methods with a `Val`.
         @test fill_value_names(ForeignProgram, "for name in VALUE_NAMES(count_corners)") == "for name in Symbol[:line, :square]"
         @test occursin("load_from_bytes(Int32, bytes, 2, 4)", find_foreign(:read_byte_parts).text)
+        @test occursin("copy_from_address!(bytes, ((row * width) + 1), (memory + (row * (width + 1))), width)", find_foreign(:read_rows).text)
     end
 
     @testset "the file of a library" begin
