@@ -1187,17 +1187,12 @@ A replacement that stands for something that Giulia or the program can get later
 must come first. Remove such a replacement when this part is there. To list them, search for the word `TEMPORARY`.
 
 A replacement can do less than its definition. Then it must stop the run where the difference starts, and
-its reason must say what is missing. In the editor, these are three definitions of the kernel:
+its reason must say what is missing. An example is `_record_declared_type_mismatch!`, which writes down a wrong type for
+`collect_declared_type_mismatches`: Giulia does not give the calls that wait outside of a `catch`, so the run stops with an error that names the
+function. Nothing in the editor calls `collect_declared_type_mismatches`.
 
-| Replacement | What is missing |
-|---|---|
-| `_admit_constructed_value!`, the last step of the check that the constructor of each document does | The conversion of Julia. A value of another type than the declared one throws a `DeclaredTypeMismatchException`, also when Julia converts it, such as 1 for a `Float64`. The exception names the struct, the field, the declared type and the type of the value. In a key press of the JSON editor, no value needs this conversion. |
-| `_convert_losslessly`, which converts a value that does not have the type of its field | Each conversion but one: a number for an `Int` or a `Float64`, also in a union with `Nothing`. The run stops there with an error that names the function. A text for a field of the type `SubString` gets the error of a wrong type, and Julia converts it. No document of the editor has such a field. |
-| `_record_declared_type_mismatch!`, which writes down a wrong type for `collect_declared_type_mismatches` | The whole function, because Giulia does not give the calls that wait outside of a `catch`. The run stops with an error that names the function. Nothing in the editor calls `collect_declared_type_mismatches`. |
-
-Three more replacements belong to the window. The first window in Giulia reads no `ENV` and starts no process, so each of them gives the
-answer that Julia gives when the system says nothing: `_read_x11_monitors`, `_detect_display_density!` and `_read_system_colors`. So
-the window has no density from `xrdb` and no colors of the system.
+One replacement belongs to the window of the JSON editor alone. This window starts no process, so `_read_x11_monitors` gives the answer that Julia
+gives when the system says nothing.
 
 ### Call a type that only the run knows
 
