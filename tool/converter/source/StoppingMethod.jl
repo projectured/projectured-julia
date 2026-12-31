@@ -128,14 +128,15 @@ function restore_accepted_method!(answer::GiuliaAnswer, program::ConvertedProgra
     program.definitions[index] = answer.own_definitions[index]
     slot = compute_slot(stopping)
     while true
-        entries = try_definition!(trial, program.definitions[index].text)
+        entries = try_definition!(trial, write_source_form(program.names, program.definitions[index]).text)
         if isempty(entries)
             delete!(answer.stopping_methods, index); delete!(answer.own_definitions, index)
             answer.verdicts[index] = GiuliaVerdict(:accepted, "")
             return true
         end
         messages = [entry["message"] for entry in entries if normalize_slot(get(entry, "slot", slot)) == slot]
-        count(message -> write_other_form!(program, index, message), messages) > 0 && is_accepted(program.definitions[index]) || break
+        has_other_form = count(message -> write_other_form!(program, index, message), messages) > 0 && is_accepted(program.definitions[index])
+        has_other_form || leave_source_form!(program, index, first(entries)["message"]) || break
     end
     program.definitions[index] = stopping
     return false

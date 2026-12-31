@@ -579,6 +579,7 @@ function write_source_form(names::ProgramNames, converted::ConvertedDefinition)
     definition = converted.definition
     part = find_source_part(names, definition)
     part === nothing && return SourceResult(converted.text, :added, [])
+    STOPPING_BODY in converted.forms && return SourceResult(add_comments(part, converted.text, part.carrier === definition), :stopped, [])
     PLAIN_TEXT in converted.forms && return SourceResult(converted.text, :refused, [])
     CONVERTED_TEXT in converted.forms && return SourceResult(add_comments(part, converted.text, part.carrier === definition), :refused, [])
     return get!(names.source_results, (definition.file, definition.line, converted.text)) do

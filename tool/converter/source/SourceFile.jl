@@ -104,6 +104,7 @@ What the source gave for the text of a definition. `state` is one of these:
 - `:joined`: the text is that of the source around the parts that the converter changed.
 - `:converted`: the text is that of the converter, because the two have no common shape.
 - `:refused`: the same, because Giulia refused the text with the form of the source.
+- `:stopped`: the method has a body that only stops, because Giulia has no form for its code yet.
 - `:added`: the converter made the definition, or a person wrote it for Giulia.
 
 `changes` says what a joined text has in another form than the source.

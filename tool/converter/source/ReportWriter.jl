@@ -163,7 +163,7 @@ end
 
 "The words of the report for each state of `SourceResult`."
 const SOURCE_STATES = [:source => "as in the source", :joined => "as in the source, but for some parts", :converted => "the text of the converter, because the two have no common shape",
-    :refused => "the text of the converter, because Giulia refuses the form of the source", :added => "no source: the converter or a person wrote them for Giulia"]
+    :refused => "the text of the converter, because Giulia refuses the form of the source", :stopped => "a body that only stops", :added => "no source: the converter or a person wrote them for Giulia"]
 
 "How many definitions keep the form of their source, and what the others have in another form."
 function write_source_forms(io::IO, program::ConvertedProgram)
