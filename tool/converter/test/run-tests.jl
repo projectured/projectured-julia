@@ -1084,6 +1084,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 definition = Definition(:method, SampleProgram, "", 1, form, form, nothing)
                 @test occursin(short, convert_definition(new, definition).text) && occursin(long, convert_definition(old, definition, Set([ConverterModule.OLDER_FORMS])).text)
             end
+            # A method that a program adds to a function that the language calls itself has the name of the methods of the library, and a call has the plain name.
+            form = :(Base.vcat(first::Box, second::Box) = vcat(first.width, second.width))
+            @test occursin(r"^function Base\.vcat\(first::Box, second::Box\).*\n    return vcat\(first\.width, second\.width\)\nend"m, convert_definition(new, Definition(:method, SampleProgram, "", 1, form, form, nothing)).text)
         end
         # A name of C for a type stays, and the slot has the type that it means.
         @test has_text(:count_bytes, "function count_bytes(sizes::Vector{Cint}, limit::Csize_t)::Cint\n") === true && compute_slot(get_sample(:count_bytes)) == "count_bytes(Vector{Int32},UInt64)"

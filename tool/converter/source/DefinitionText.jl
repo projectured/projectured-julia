@@ -755,7 +755,8 @@ function write_method_name!(c::Conversion, callee, thing)
     end
     if !is_own_thing(c.names, thing)
         meaning = find_meaning(c.names, thing...)
-        is_library_function(c.names, meaning) && return get_name(c.names, thing)
+        # A method of a function that the language calls itself, such as `vcat`, has the name `Base.vcat`, as in the library.
+        is_library_function(c.names, meaning) && return string(string(thing[2]) in c.names.library.language_names ? "Base." : "", get_name(c.names, thing))
         value = meaning.value
         value === Base.unsafe_convert && has_support(c, "convert_to_address") && return "convert_to_address"
         value isa Type && value in OWN_METHOD_FUNCTIONS && return string("Base.", write_type_value!(c, value))
