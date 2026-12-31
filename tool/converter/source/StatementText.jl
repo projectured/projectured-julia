@@ -115,7 +115,7 @@ function write_statement!(c::Conversion, x, goal::Goal)
         write_statement!(c, changed, nothing)
         return write_line!(c, "return nothing")
     end
-    goal === nothing && (x = write_index_change(c, x))
+    goal === nothing && (x = write_address_copy(c, write_index_change(c, x)))
     head, items = x.head, x.args
     if is_local_function(x)
         write_local_function!(c, x)

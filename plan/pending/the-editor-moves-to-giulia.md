@@ -3905,5 +3905,8 @@ whole method because of this statement, so each test set of the rules that asks 
 - [x] The sample `compute_answer` in the part "modules" has the same form as the method of the editor.
 - [x] The 28 test sets of the reference rules in Giulia 64bb2d2ce: 20 pass. Two more stop at the text of code in a print (`10i`, `=> (owner, rest)`), three reach `Core.eval`, and three have a form that Giulia lacks.
   One of the three that reach `Core.eval`, `the object is closed`, passed before for a wrong reason: it expects an error, and the stop was one.
+- [x] `unsafe_copyto!(pointer(values, place), address, count)` has a text now, `copy_from_address!`. The list showed why it is necessary: `decode_sdl_image` loads a picture, copies its rows and frees the
+  memory after that. With a stop at the copy, each picture of a file kept its memory. The sample `read_rows` copies two rows out of the memory of C, and it passes in both languages with Giulia 1ac92d995.
+- [x] Giulia finds no method with a slot `address::Ptr{T}` and `where {T}` for a call. Julia does. So `copy_from_address!` has a type parameter for the whole type of the address.
 - [ ] The list of the methods of the kernel, the platform, the formats and the application that now work until they reach such a statement.
 - [ ] The complete converter tests.
