@@ -30,8 +30,4 @@ make_suite_rules(make_editor_rules, "platform", ProjecturedPlatformTest.test_pla
     ["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest"];
     replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "PlatformTestReplacements.gl"],
     helpers = [HelpTable => "HelpTable.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
-    test_constants = TEST_CONSTANTS,
-    # A test makes the steps of a text, a segment and a projection with a type in a variable, and an edit makes a changed copy of a plain struct.
-    called_types = Type[ProjecturedKernel.ReferenceModule.ReferenceStep, ProjecturedPlatform.TextModule.SegmentCoordinate,
-        ProjecturedPlatformTest._RoundTripProbe.FaultyStringToSyntaxLeaf, ProjecturedPlatformTest.OfPlainWindow, ProjecturedPlatformTest.OfPlainServer,
-        ProjecturedPlatformTest.OfPlainCounter, ProjecturedPlatformTest.ConvWindow, ProjecturedPlatformTest.ConvServer, ProjecturedPlatformTest.ConvHost])
+    test_constants = TEST_CONSTANTS)

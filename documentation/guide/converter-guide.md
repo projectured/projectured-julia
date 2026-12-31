@@ -166,8 +166,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `nameof(type)`, in a program with two types of one name in two modules | `get_name_in_julia(get_name_of(type))`. The converter writes this function. It gives `:ListNode` for `:ListNode_CollectionModule`, which is the name in Giulia. |
 | `hasmethod(f, Tuple{Val{kind}})`, where `kind` is a variable | `temporary_1 = Val(kind)`, and then `hasmethod(f, Tuple{typeof(temporary_1)})`. |
 | `hasmethod(f, Tuple{Type{typeof(value)}})` | `has_backend_output(typeof(value))`, an added function that the rules name for `f`. See [Questions for a method](#questions-for-a-method). |
-| `T(values...)`, where only the run knows the type `T` | `make_from_values(T, list)`. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
-| `F()`, where `F` is a type parameter | A test in the run: `make_from_values(F, Any[])` for a type of the rules, and `F()` for another type. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
+| `T(values...)` and `T(value; names...)`, where only the run knows the type `T` | The same. The run finds the constructor by the type and the values. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
 | the place of a macro call, which a macro gives to a check | `LineNumberNode(12, Symbol("source/File.jl"))`, a struct of the support functions. The path starts at the root folder of the program. |
 | `all(place -> is_good(place), 1:count)` | The closure gets the type of the numbers, as in `(place::Int) -> is_good(place)`. |
 | `fieldcount(T)` in a method `f(a::T, b::T) where {T}` | `fieldcount(typeof(a))`, when each use of `T` in the signature is the plain type of an argument. Then both are the same type in Julia. |
@@ -204,9 +203,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `vcat(lists...)` | `join_all_lists(Any[lists...])`, a support function that joins two lists at a time. When one list has pairs with the value type `Any`, the result has this type too, as in Julia. |
 | `string(first, others...)`, after Giulia refused a list whose count only the run knows | `join(Any[first, others...])`, which prints the same text. |
 | `f(items, T::Type)` with a list `T[]` in the method | `f(items, T::Type{T_value}) where {T_value}` and `T_value[]`. Both signatures take the same types. |
-| `CellVector{eltype(input)}(rule)`, a struct with a part in its braces that only the run knows | `make_CellVector_value(eltype(input), rule)`. The converter adds the method `make_CellVector_value(::Type{T1}, value_1) where {T1}`, which returns `CellVector{T1}(value_1)`. The type itself, such as `File{typeof(format)}`, has the method `get_File_type(::Type{T1})`. [OpenType.jl](../../tool/converter/source/OpenType.jl) has the rules. |
-| `shelf.make(text)`, where `make` gets a type of the program somewhere, such as `NoteShelf(notes; make = Note)` | A test in the run: `make_from_list(shelf.make, Any[text])` for a type, with the constructor function of the rules, and `shelf.make(text)` for each other value. The converter collects the names of these arguments, keywords and fields. |
-| `find_type(layout, Memo)(text)`, a call of the type that a function of the program gives, when the inference of Julia knows each struct that it can give, such as `Note` and `Draft` | `make_from_list(find_type(layout, Memo), Any[text])`, with the constructor function of the rules. A part of the program has the methods for `Note` and `Draft` then, also when no other code makes a value of them. The same is true when the type goes to another method, as in `make_memo(find_type(layout, Memo), text)`. For a function that can give each type below another one, the call stays as it is. |
+| `CellVector{eltype(input)}(rule)` and `K{typeof(value)}(value)`, a type with a part that only the run knows, or with a type in the variable `K` | The same. |
 | `find_type(layout, Memo)[a, b]` | `make_list_of_type(find_type(layout, Memo), Any[a, b])`, as for `eltype(list)[a, b]`. |
 | `Any[shelf.notes..., note]` or `Any[items..., note]`, where only the run knows the type of the list: a field, an argument without an exact type, or a variable in a list for each value | `Any[get_list_parts(shelf.notes)..., note]`. A list with an own type of the program, a set or a dictionary becomes a list of Giulia, and each other value stays. |
 | `eltype(list)[a, b]`, and `eltype(list)[f(item) for item in items]` | `make_list_of_type(eltype(list), Any[a, b])`, a support function. Each value gets the type, as in Julia. |
@@ -270,7 +267,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `Steps(["near" => find_near, …])`, a constant list whose tuples have functions | `Tuple{String,Function}[("near", …), …]`. The list gets its type from the field or from the rule. |
 | `draw(; names...)`, where `names` is a list of pairs or a dictionary | `draw(; make_named_values(names)...)`, a support function that makes a tuple with names. The converter writes it for an argument without a type, for the pairs of an argument `names...`, for the pairs of a rule such as `(name => value for (name, value) in options)...`, and for another value after the message of Giulia. |
 | `f(; options...)` that uses `options` in a loop and gives `options...` to a call | The tuple `(; options...)` has a variable for the call, and `list_keywords` gives the pairs for the loop. |
-| `type(title; width = 30, names...)`, where only the run knows `type` | `take_made_value(make_from_names(type, Any[title], list_named_values((; width = 30, names...))))`. The constructor function with names makes the value. When no constructor takes the values, it is an error. |
+| `type(title; width = 30, names...)`, where only the run knows `type` | `type(title; width = 30, make_named_values(names)...)`. The call stays as it is, and only the list of names gets a support function. |
 | `Box(size = string(T(1)))` for a `struct Box{T}`, a default value that reads a type parameter without a value | `read_unknown_name(:T)`, a support function that throws the `UndefVarError` of Julia. The method with all its values given works. |
 | `write(printer.output, text, '\n')`, with more than one value | `output = take_output(printer.output)`, and one call of `write` for each value. The support function takes only an output. A path in this place is an error, because each call would write the file again. |
 | `foreach(wait, tasks)`, and the same for `fetch` | `foreach((value) -> wait(value), tasks)` |
@@ -384,7 +381,6 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `` `...` needs a tuple, a pair, an array, a text, a character or a number, (1:count) gives UnitRange{Int}``, in a tuple | `(collect(1:count)...,)` |
 | ``a method of `Base.hash` gives a UInt64, hash_open gives Any`` | `return (hash_open(bag.parts, start)::UInt64)`: a test of the type stands around each result of the method. |
 | `a part with the type @NamedTuple{left::Int} in the type of a tuple with names is not in the language yet` | `(sides = open_value(sides), title = "box")`: each part that is no literal gets an open type. A tuple with names in the code of another one, such as `(sides = (left = 1,),)`, gets it without the question. |
-| `a call needs a function, type gives DataType` | `make_from_values(type, list)` for the calls of the variable `type`. See [Call a type that only the run knows](#call-a-type-that-only-the-run-knows). |
 | `a value of Union{Nothing,@NamedTuple{start::Int,stop::Int}} can be no struct with a field start` | `open_value(ends).start`, so the run finds the part. |
 | `the name of a field needs a value of an exact type` | `getproperty(value, name::Symbol)`, and the same for `hasfield`, `fieldtype` and `setproperty!`. When the message comes again, also for `getfield` and `isdefined`, which take the number of a part too in a newer Giulia. |
 | `the count of a new array needs a value of an exact type` | `Vector{Any}(undef, Int[count][1])`. |
@@ -1171,7 +1167,7 @@ Giulia lists no types of a program. So `TYPE_NAMES(find_shape_types, SampleProgr
 the types, so a part gets no code that makes their values.
 
 `NAME_TABLE(list_named_values)` stands for a list of names, each with its type, its function or its text. See
-[Call a type that only the run knows with names](#call-a-type-that-only-the-run-knows-with-names).
+[Find a type by its name](#find-a-type-by-its-name).
 
 The run stops with an error when the Julia program has a constant with this name. In Giulia, a `do` block gives a
 value only with `return`, also in the text of a replacement.
@@ -1205,83 +1201,21 @@ the window has no density from `xrdb` and no colors of the system.
 
 ### Call a type that only the run knows
 
-The editor copies a document with a call of its type, `base(arguments...)`, and only the run knows this type. Giulia
-does not have such a call. So the converter writes one method for each struct below a type that the rules name:
+The editor copies a document with a call of its type, `base(arguments...)`, and only the run knows this type. A wrapper moves an event in the same
+way, with `typeof(event)(fields...)`, and a cell gets its type from a variable, as in `K{typeof(value)}(value)`. In Giulia, a type is a function, so the
+converter writes such a call as the source has it. The run finds the constructor by the type and the values, as it finds a method.
 
-```
-function make_from_values(::Type{<:JsonString}, values::Vector{Any})
-    if !(length(values) == 3)
-        error("make_from_values: a JsonString takes 3 values")
-    end
-    return JsonString(values[1], values[2], values[3])
-end
-```
+- **A new document needs no work.** The run finds its constructor too.
+- **A list of values has at most 12 values.** Giulia ends the run for `type(values...)` with a longer list.
+- **A part of a program** has the constructors of each type that its code names as a value. A type in a list, such as the list of all file formats, does not
+  count. See [Take a part of the program](#take-a-part-of-the-program).
 
-The rules name the function, the type and the count of the type parameters that a copy keeps:
-`list_constructor = ListConstructor(module, :make_from_values, Document, count_schema_parameters)`. A replacement
-calls the function in the place of `base(arguments...)`. The converter writes the call itself for `T(values...)`, when Giulia says that
-only the run knows `T`. The report counts these methods in a row of their own, because the Julia program does not have them. When the
-last function gives `nothing` for a struct, the struct gets no method.
-
-A type parameter is a case of its own. Giulia takes `F()` for `where {F}` when it knows `F` before the run. In a method that the run selects,
-`F()` ends the run, and no message comes before. So the converter tests the type in the code:
-
-```
-function get_file_format(::File{F}) where {F}
-    if (F <: Union{Document,Event,Gesture,FileFormat})
-        temporary_1 = make_from_values(F, Any[])
-    else
-        temporary_1 = F()
-    end
-    return temporary_1
-end
-```
-
-When the limit of the type parameter is below the type in the rules, the code has only the call of `make_from_values`. When no type of
-the limit is there, as for `where {T <: Number}`, the code has only `T(value)`, and the run ends when only the run knows `T`.
-
-A function of the program can give the type, as in `find_type(layout, Memo)(text)`. When Julia knows each struct that the function can give, the converter
-writes the call of `make_from_values`, and the part gets the methods of these structs. The same is true for a variable:
-
-```julia
-type = is_card ? Card : find_type(layout, Memo)
-return type(text)
-```
-
-Each value of the variable must then be the name of a type, a call of a function of the program, an `if` with such values, or a variable of this kind. A variable that
-only ever has the name of one type needs no such call: the text is `Note(text)`, or it keeps the variable, whose type Giulia knows. A variable
-that can also hold a function, such as `action = is_card ? Card : find_action(name)`, gets a question in the run: the text calls `make_from_values` when `action isa Type`, and `action(text)` when not. A call with names, such as `type(; text = value)`, goes to the constructor function
-[with names](#call-a-type-that-only-the-run-knows-with-names).
-
-The type in the rules can be a union. For the editor it has the documents, the events and the gestures, because a wrapper
-moves an event with a call of its type: `typeof(event)(fields...)`.
-
-A cell with another type has the same problem, as in `K{V}(value)`. The function `make_typed_cell(K, V, value)` has
-one method for each of the three types of a cell. These are added methods in the file with the replacements.
-
-Three points are different from Julia:
-
-- **A new document needs a method.** The converter writes it for each document of the editor. When a person adds a
-  document in Giulia by hand, this person must also write its `make_from_values`. Without it, a copy of the document
-  stops, because no method fits.
-- **Another count of values.** A struct can have a constructor with fewer values than fields, as `File{F}(filename, content)` with default values
-  for the other fields. The method takes such a count only when the program has a call `find_type(x)(a, b)` with this count, and `find_type` is a
-  function of the program that can give the struct, or when the last function of the rules, `find_other_counts`, gives this count. A constructor
-  without values is always there.
-- **Another error.** When no constructor takes the values, Julia throws a `MethodError`. With a wrong count of values,
-  `make_from_values` stops with an error that names the document.
-- **The same constructor.** The method calls the constructor with the values, and the run selects it by the values, as in Julia.
-
-These methods and their replacements become unnecessary when Giulia finds the constructor of a type in the run. That is
-step 4.5 of its plan for types, together with a call with a list of values, `f(items...)`. Then remove
-`list_constructor` from the rules, the methods of `make_typed_cell` and the five replacements that call them.
-
-### Call a type that only the run knows with names
+### Find a type by its name
 
 A `.pred` file writes a document as its call, such as `Chart(title = "Load")`. So the reader finds a type by its name, and calls it with the
-names of the values, `T(values...; names...)`. Giulia has neither of the two in a run. A replacement does the work with two forms.
+names of the values, `T(values...; names...)`. Giulia finds no type by its name in a run.
 
-The first form is a table of the names. `NAME_TABLE(collect_pred_names)` in the text of a replacement stands for a list of pairs:
+`NAME_TABLE(collect_pred_names)` in the text of a replacement stands for a list of pairs:
 
 ```
 Pair{Symbol,Any}[Pair{Symbol,Any}(:Chart, Chart), Pair{Symbol,Any}(:Document, Document), …]
@@ -1291,37 +1225,6 @@ The function `collect_pred_names` of the same module gets the packages of the pr
 a function or a text. [EditorSettings.jl](../../tool/converter/rule/EditorSettings.jl) defines it. The table has only the types and the
 functions of the program. The run can make a value of each type in the table. So [a part](#take-a-part-of-the-program) has only the rows
 whose types and functions it has for another reason, or all rows with `whole_lists`.
-
-The second form is a function of the rules: `name_constructor = NameConstructor(module, :make_from_names, type)`. The converter writes one
-method for each struct below `type` that has a constructor with keywords:
-
-```
-function make_from_names(::Type{<:Sheet}, values::Vector{Any}, names::Dict{Symbol,Any})
-    if length(values) == 1 && all(name -> name in (:width, :lines), collect(keys(names)))
-        title = values[1]
-        width = haskey(names, :width) ? names[:width] : length(title)
-        lines = haskey(names, :lines) ? names[:lines] : throw(UndefKeywordError(:lines))
-        return Sheet(title; width = width, lines = lines)
-    end
-    return nothing
-end
-```
-
-- Each constructor with keywords gives one `if`. The constructor with the more exact types comes first, as Julia selects it.
-- The default values are the code of the constructor. As in Julia, such a code sees only the arguments before its own one.
-- The function gives `nothing` when no constructor takes the values and the names. The replacement then does what the Julia code does.
-- A constructor with `items...` or `options...` gets no `if`, because it takes each count of values or each name.
-- `NameConstructor` takes one more function, `has_name`. It gives `false` for a type that a run can not find by a name, and such a type gets
-  no method.
-- A new document that a person adds in Giulia by hand needs a row in the table and its own `make_from_names`.
-
-The variable `make` in `make(title; width = 5)` can hold a type and also a function. The converter looks at what the variable holds:
-
-- An argument `make::Type` is always a type, so the call becomes `take_made_value(make_from_names(make, …))`. The same is true for a variable or a call for which Julia
-  knows each struct that it can give.
-- A variable that gets only functions is never a type, so the call stays as it is. Such a value is the name of a function, a closure, an `if`
-  with such values, or a variable of this kind.
-- Each other variable gets a test in the run: `if (make isa Type)` does the first form, and the other branch calls the function.
 
 ### The type of a document without its cells
 

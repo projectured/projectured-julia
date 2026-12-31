@@ -13,6 +13,4 @@ make_suite_rules(make_editor_rules, "json", ProjecturedJSONTest.test_json,
     helpers = [HelpTable => "HelpTable.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
     # The guard of the layers reads the source files as Julia code.
     julia_tests = [:test_json_layering],
-    test_constants = [ProjecturedPlatform.StyleModule => (:_IMAGE_SIZE_SOURCE,), ProjecturedPlatformTest => (:POSITION_NAVIGATION_KEYS, :TREE_NAVIGATION_KEYS)],
-    # A test makes the steps of a text with a type in a variable.
-    called_types = Type[ProjecturedKernel.ReferenceModule.ReferenceStep])
+    test_constants = [ProjecturedPlatform.StyleModule => (:_IMAGE_SIZE_SOURCE,), ProjecturedPlatformTest => (:POSITION_NAVIGATION_KEYS, :TREE_NAVIGATION_KEYS)])
