@@ -511,7 +511,7 @@ function use_lamp()
     is_on = first_state === lamp_on && first_state isa LampState
     second_state = press_switch!(lamp)
     lamp.state = LampState(5)
-    return (is_on, second_state === lamp_off, press_switch!(lamp) === lamp_broken)
+    return (is_on, second_state === lamp_off, press_switch!(lamp) === lamp_broken, Int(lamp.state) + Int(lamp_on))
 end
 
 "Defines a function that reads a hidden constant."

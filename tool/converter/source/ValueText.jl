@@ -1272,6 +1272,7 @@ end
 "The call of a function of the program."
 function write_own_call!(c::Conversion, meaning::Meaning, arguments, x)
     add_need!(c, meaning.thing, count_values(arguments))
+    any(argument -> is_type_name(c, argument), arguments) && add_given_structs!(c, x)
     return string(get_name(c.names, meaning.thing), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
 end
 

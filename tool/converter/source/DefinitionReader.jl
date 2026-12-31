@@ -482,8 +482,9 @@ replace_hidden_name(x, old::Symbol, new::Symbol) = x === old ? new : x isa Expr 
 
 """
 Read an enumeration as the definitions that it has in Giulia: a struct with the number of the
-value, a function without an argument for each value, and the methods of `print` and `show` that
-write the name of a value. Julia gives the numbers, because the code does not need to write them.
+value, a function without an argument for each value, the methods of `print` and `show` that
+write the name of a value, and the method of `Int` that gives its number. Julia gives the numbers,
+because the code does not need to write them.
 A method of the program itself for `print` or `show` stays, and the enumeration gets no other one.
 """
 function read_enumeration!(reader::DefinitionReader, owner::Module, path::String, form::Expr, line::Int)
@@ -505,6 +506,7 @@ function read_enumeration!(reader::DefinitionReader, owner::Module, path::String
         end
         make!(:method, Expr(:(=), Expr(:call, Expr(:., :Base, QuoteNode(nameof(action))), :(io::IO), :(value::$name)), Expr(:block, choice, :(return nothing))))
     end
+    make!(:method, Expr(:(=), Expr(:call, Expr(:., :Base, QuoteNode(:Int)), :(value::$name)), Expr(:block, :(return $Int(value.number)))))
     return nothing
 end
 

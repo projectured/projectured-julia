@@ -28,16 +28,32 @@ function write_open_type!(c::Conversion, x)
 end
 
 """
-Whether the code `x` is a call of a function of the program that gives a type in each run, such as `find_type(Memo)`. The inference of Julia knows this. An
-argument that names a type is this type for the inference, and each other one can have any type.
+The type that the inference of Julia gives for the call `x` of a function of the program that gives a type in each run, such as `find_type(Memo)`, or
+`nothing` for other code. An argument that names a type is this type for the inference, and each other one can have any type.
 """
-function gives_type_in_julia(c::Conversion, x)
-    get_head(x) === :call && !any(value -> get_head(value) === :..., x.args) || return false
+function infer_given_type(c::Conversion, x)
+    get_head(x) === :call && !any(value -> get_head(value) === :..., x.args) || return nothing
     meaning = find_global(c, x.args[1])
-    meaning !== nothing && meaning.value isa Function && is_own_thing(c.names, meaning.thing) || return false
+    meaning !== nothing && meaning.value isa Function && is_own_thing(c.names, meaning.thing) || return nothing
     arguments = Type[is_type_name(c, value) ? Type{find_global(c, value).value} : Any for value in x.args[2:end] if !(get_head(value) in (:parameters, :kw))]
     type = Base.invokelatest(Base.infer_return_type, meaning.value, Tuple{arguments...})
-    return type isa Type && type !== Union{} && type <: Type
+    return type isa Type && type !== Union{} && type <: Type ? type : nothing
+end
+
+"""
+The method needs each struct that the call `x` can give, such as `Note` and `Card` for `find_type(Memo)`. A function such as `find_note_type(::Type{Memo}) = Note`
+only names the struct, so a part of the program gets the methods that make a value of it from the call.
+"""
+function add_given_structs!(c::Conversion, x)
+    type = infer_given_type(c, x)
+    type === nothing && return nothing
+    for part in Base.uniontypes(type)
+        plain = Base.isType(part) ? Base.unwrap_unionall(only(part.parameters)) : nothing
+        plain isa DataType && isstructtype(plain) && !isabstracttype(plain) || continue
+        thing = (plain.name.module, plain.name.name)
+        is_own_thing(c.names, thing) && add_need!(c, thing)
+    end
+    return nothing
 end
 
 """
@@ -93,7 +109,7 @@ Whether `x` is a type that only the run knows and that can stand before a list: 
 `eltype(list)[a, b]` has it, a call that gives a struct of the program, as `find_type(Memo)[a, b]`, or the type parameter of a local function, as in `T[a, b]`.
 """
 gives_item_type(c::Conversion, x) = has_support(c, "make_list_of_type") &&
-    (get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eltype) || gives_type_in_julia(c, x) || is_type_of_closure(c, x))
+    (get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eltype) || infer_given_type(c, x) !== nothing || is_type_of_closure(c, x))
 
 "Whether the variable `x` is a type parameter of a local function, which gets a type as its argument in Giulia."
 is_type_of_closure(c::Conversion, x) = x isa Symbol && has_part(c.code) do part

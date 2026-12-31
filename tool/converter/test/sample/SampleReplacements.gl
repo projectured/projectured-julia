@@ -61,6 +61,16 @@ function print_session(io::IO, layer::String, number::Int, text::String, value):
     return nothing
 end
 
+# replaces SampleProgram.copy_record(record::Record) hash 743e04eabbf94308
+# A type that only the run knows does not have the field `parameters` in Giulia. The type of a value has its parts already.
+function copy_record(record::Record)
+    values = Any[]
+    for name in fieldnames(typeof(record))
+        push!(values, getfield(record, name))
+    end
+    return typeof(record)(values...)
+end
+
 # replaces SampleProgram.move_event(event::Union{Event, Note}, step::Int) hash e09d62e28226f69b
 # Giulia has no type whose name only the run knows. The library of Giulia has a type `Event` too, so the converter gives this one another name.
 function move_event(event::Union{Event, Note}, step::Int)::Union{Event, Note}

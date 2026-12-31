@@ -238,7 +238,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         methods = [converted for converted in COUNTED_SAMPLE.definitions if converted.thing !== nothing && converted.thing[1] === Base && !(converted.thing in COUNTED_SAMPLE.names.own_functions) && !(converted.thing[2] in (:isempty, :getproperty, :convert, :eltype, :invperm))]
         @test all(is_accepted, methods)
         @test [compute_slot(converted) for converted in methods] == ["length(Texts)", "getindex(Texts,Int)", "==(Box,Box)",
-            "setproperty!(Tally,Symbol,Any)", "propertynames(Tally)", "==(Wrapped,Wrapped)", "show(IO,Slot)", "print(IO,LampState)", "show(IO,LampState)", "getindex(Slot)",
+            "setproperty!(Tally,Symbol,Any)", "propertynames(Tally)", "==(Wrapped,Wrapped)", "show(IO,Slot)", "print(IO,LampState)", "show(IO,LampState)", "Int(LampState)", "getindex(Slot)",
             "length(Crowd)", "getindex(Crowd,Any)", "setindex!(Crowd,Any,Any)", "push!(Crowd,Any)", "pop!(Crowd)", "iterate(Crowd,Vararg{Any})", "length(Team)", "iterate(Team,Any)", "getindex(Team,Int)", "hash(PartBag,UInt64)", "getindex(NoteList,Int)", "getindex(CountedList,Int)", "setindex!(CountedList,Any,Int)", "isless(ReleaseMonth,ReleaseMonth)", "setindex!(Tray,Any,Any)", "wait(CountedWork)", "fetch(CountedWork)", "copy(CutBox)", "getindex(NumberTable,Int,Int)", "getindex(NumberTable,Int,Colon)",
             "getindex(NumberTable,Colon,Int)", "setindex!(NumberTable,Vector{Int},Colon,Int)", "show(IO,PrintedNote)", "show_in_format(IO,Val{Symbol(\"text/plain\")},PrintedNote)",
             "show_in_format(IO,Val{Symbol(\"text/html\")},PrintedNote)", "setindex!(NoteList,Any,Int)"]
@@ -770,7 +770,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("if (lamp.state === lamp_broken())\n        return lamp_broken()\n", get_sample(:press_switch!).text)
         @test [converted.text for converted in SAMPLE.definitions if occursin("value::LampState)", converted.text)] ==
             [string("function Base.", name, "(io::IO, value::LampState)::Nothing\n    if (value.number == UInt8(0))\n        print(io, \"lamp_off\")\n    elseif (value.number == UInt8(4))\n        print(io, \"lamp_on\")\n",
-                "    elseif (value.number == UInt8(5))\n        print(io, \"lamp_broken\")\n    end\n    return nothing\nend") for name in ("print", "show")]
+                "    elseif (value.number == UInt8(5))\n        print(io, \"lamp_broken\")\n    end\n    return nothing\nend") for name in ("print", "show")] ∪
+            ["function Base.Int(value::LampState)\n    return Int(value.number)\nend"]
         # A keyword with a reserved name has the same other name in the method and in each call.
         @test startswith(get_sample(:repeat_letter).text, "function repeat_letter(letter::String; length_2::Int = 2)\n")
         @test occursin("repeat_letter(\"b\"; length_2 = 3)", get_sample(:repeat_twice).text)

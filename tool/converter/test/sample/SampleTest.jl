@@ -1070,7 +1070,7 @@ function test_forms()
     end
 
     @testset "definitions of a macro" begin
-        @test SampleProgram.use_lamp() == (true, true, true)
+        @test SampleProgram.use_lamp() == (true, true, true, 9)
         @test SampleProgram.describe_lamp(SampleProgram.Lamp(SampleProgram.lamp_on)) == "the state is lamp_on, and not lamp_broken"
         @test SampleProgram.double_square(3) == 18
         @test SampleProgram.list_plans(4) == ["double 4 and 1", "versions of 6", "no versions"]

@@ -425,8 +425,12 @@ const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc, print, println, show, sh
 "The functions of Julia that print a value, and that take methods of a program for the print of its own types."
 const PRINT_FUNCTIONS = Set{Any}([print, show, showerror])
 
-"The functions of Julia that Giulia has, and that take methods of a program for its own types."
+"""
+The functions and the types of Julia that Giulia has, and that take methods of a program for its own types. A method of a type, such as
+`Base.Int(value::Level)`, makes a value of this type.
+"""
 const OWN_METHOD_FUNCTIONS = Set{Any}([
+    Int8, Int16, Int32, Int64, UInt8, UInt16, UInt32, UInt64, Float32, Float64, Bool, Char, String, Symbol,
     setdiff(keys(GIULIA_OPERATORS), (===, !==))..., !, getindex, setindex!, length, push!, pop!, popfirst!, copy,
     isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify, print, show, showerror, write,
     isequal, hash, iterate, convert, getproperty, setproperty!, hasproperty, propertynames])
