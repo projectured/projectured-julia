@@ -1434,7 +1434,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("return Any[temporary_3..., temporary_2]\n", get_older_sample(:add_note).text)
         @test get_sample(:make_new_record).text == "function make_new_record(type::Type)\n    return type()\nend"
         @test occursin("    return T()\n", get_older_sample(:make_file_record).text)
-        @test occursin("    return type(text, size)\n", get_sample(:make_sized_record).text) && occursin("    return T(value)\n", get_sample(:make_number).text)
+        @test occursin("    return T(text, size)\n", get_sample(:make_sized_record).text) && occursin("    return T(value)\n", get_sample(:make_number).text)
         # A list from a rule takes each value when Giulia knows a wider type for an item than Julia.
         moved = get_sample(:add_moved_boxes!)
         @test occursin(" = Tuple{Int,Int,Int,Int}[]\n", get_older_sample(:add_moved_boxes!).text) && occursin(" = Any[]\n", convert_definition(SAMPLE.names, moved.definition, Set([ConverterModule.OPEN_RULE_LIST])).text)
@@ -1800,9 +1800,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The limit of the variable leaves out `Union{Missing,String}`, and a variable in two arguments changes nothing.
         @test count(contains("{Union{Missing,Int}}"), find_heads(:name_part)) == 1 && !any(contains("{Union{Missing,String}}"), find_heads(:name_part))
         @test length(find_texts(:fill_missing)) == 1
-        # A method that calls its type parameter gets one method for each struct below the limit, and none for the abstract type and for the struct with a method of its own.
-        @test all(name -> count(==("function read_as(::Type{$name}, value::AbstractDict)"), find_heads(:read_as)) == 1, ("Greeting", "Farewell", "Silence"))
-        @test any(contains(r"Greeting\(Dict\{(String,)?Any\}\(value\)\)"), find_texts(:read_as)) && any(startswith("function read_as(type::Type{T}, value::AbstractDict) where {T<:Message}"), find_heads(:read_as))
+        # A method that calls its type parameter stays one method, and only the struct with a method of its own has another one.
+        @test [count(==("function read_as(::Type{$name}, value::AbstractDict)"), find_heads(:read_as)) for name in ("Greeting", "Farewell", "Silence")] == [0, 0, 1]
+        @test any(contains(r" T\(Dict\{(String,)?Any\}\(value\)\)"), find_texts(:read_as)) && count(startswith("function read_as(type::Type{T}, value::AbstractDict) where {T<:Message}"), find_heads(:read_as)) == 1
         @test !any(startswith("function read_as(::Type{Message}"), find_heads(:read_as))
     end
 
@@ -2180,7 +2180,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The call of a value has no name of its own.
         scale = get_use(SAMPLE, "SampleProgram.(scale::Scale)(text::String)")
         get_call(program) = only(converted for converted in program.definitions if startswith(converted.text, "function (scale::Scale)("))
-        @test scale.state === :used && get_call(SAMPLE).text == "function (scale::Scale)(text::String)\n    return scale.factor * ncodeunits(text)\nend" && is_accepted(get_call(SAMPLE))
+        @test scale.state === :used && get_call(SAMPLE).text == "function (scale::Scale)(text::String)\n    return scale.factor * count_code_units(text)\nend" && is_accepted(get_call(SAMPLE))
         @test Need((SampleProgram, :Scale), -1) in get_call(SAMPLE).needs
         other_text = replace(scale.replacement.text, "text::String" => "text")
         other_use = ReplacementUse(Replacement(scale.replacement.definition, scale.hash, "a reason", other_text, "Wrong.gl", 1), :used, scale.hash, nothing)
