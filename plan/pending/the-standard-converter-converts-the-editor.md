@@ -93,9 +93,9 @@ word of the owner.
       with its way, A to D, and the replacements that nobody needs are gone.
 - [ ] **Step 2: the changes of the editor.** *(Two changes wait for the look of the owner.)* The 10 changes of section 4, and the two rules of the converter for
       `Base.inferencebarrier` and for a preference. *Done when* these 13 replacements are gone.
-- [ ] **Step 3: the tables.** *(Started: the module of a type.)* The general converter asks Julia for types, methods, names and help texts, and it writes
+- [ ] **Step 3: the tables.** *(The tables of the modules, the names and the docstrings are done. The parser of Julia waits for Giulia.)* The general converter asks Julia for types, methods, names and help texts, and it writes
       them as tables that any program can use. It has a part of this now. *Done when* the replacements of way C are gone.
-- [ ] **Step 4: the gaps of Giulia.** *(The gaps are sorted and given out.)* Ways A and B, the largest group first: the type that only the run knows. Each gap
+- [ ] **Step 4: the gaps of Giulia.** *(The gaps are sorted and given out. The type that only the run knows is done in the converter.)* Ways A and B, the largest group first: the type that only the run knows. Each gap
       goes into the plan of Giulia that has its subject, with its count from step 1. *Done when* the replacements of the
       ways A and B are gone. The replacements for typed code, for the texts of the assistant and for the reader of Julia
       code go away with the work that section 4 names.
@@ -182,12 +182,33 @@ does not use. The rest waits for Giulia:
 | What Giulia lacks | State on 2026-12-31 |
 | --- | --- |
 | `primitive type`, `bitcast` | a branch of Giulia is ready |
+| `category_code`, `is_id_char`, `is_id_start_char` | a branch of Giulia is ready |
+| `read(io, Char)` | in work |
+| a method of the program for `IteratorSize`, `IteratorEltype` and `parentmodule` | in work |
 | `VersionNumber` | in work |
 | `Iterators.Reverse`, `Iterators.Filter`, ranges of `UInt32`, `nextind` of a list | in work |
 | `Base.string` with a method for a type of the program | a question for the owner |
 | `@isdefined`, and a variable with a value on some paths only (`build_tree`, `lex_digit`, `parse_call_chain`, `_node_to_expr`) | a question for the owner |
 | `Int128`, `UInt128`, `BigInt` (4 functions) | no work now |
 | `pointer_from_objref`, `utf8proc` with a callback (3 functions) | no work now |
+
+### The type that only the run knows (2026-12-31, step 4)
+
+Giulia calls a type that only the run knows, as Julia does: `type(values...)`, `find_type(x)(; text)`, `kind{typeof(value)}(value)`.
+So the converter writes such a call as it stands, and the parts of it that made a detour are gone:
+
+- the two constructor functions `make_from_list` and `make_from_names`, their rules and the methods that the converter made for each struct
+- the added methods for a call such as `T(value)` with a type in an argument
+- 16 texts by hand, for example `make_typed_cell`, `copy_document` and `make_from_values`
+
+The converter has about 1,500 lines less. What stays:
+
+- A part of a program needs the structs that a computed type can be. The inference of Julia gives them for a call such as
+  `find_type(Memo)`. A whole program has all of them without this rule.
+- `type.parameters` of a type in a variable, and `Type{<:Record}` as the type of a result, wait for Giulia.
+
+A method of a type of numbers or texts, such as `Base.Int(value::Level)`, goes to Giulia as it stands. An enumeration gets this
+method from the converter, because Julia has one for each `@enum`.
 
 ### Texts that were not necessary any more (2026-12-31)
 
