@@ -3514,7 +3514,7 @@ does not count for ProjecturEd in Giulia** ("I agree with option A"). These are 
 
 - A set enters this list only after somebody read its text, and a new set needs a word of the user. A set that is only difficult stays in the goal.
 - The count shows these sets in a row of their own, and not as passed.
-- The names are in the file `UncountedTestSets.jl`. It goes to the rules of the tests, which are not on `main` yet.
+- The names are in the file `UncountedTestSets.jl`, beside the rules of the tests. The branch `converter-test-count` adds it.
 - The user still decides about 56 other sets: 35 about the memory of Julia and 21 about the list of the methods of a function.
 - The last row has two words of the user. On 2026-12-30 at 9:36, "F: yes to all" took out the sets that only check a refusal. The question named 9 sets, but only 2 of them have no other check. At 10:39, "Agreed, way A"
   took out 3 more, and decided about the 11 sets that have such a check beside others: they count with their other checks. The branch `converter-macro-refusals` does this.
@@ -3802,7 +3802,9 @@ It starts from `converter-read-only-lists`. The user approved it on 2026-12-30 a
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as
 Julia without it.
 
-The branch `converter-next-giulia` moves the fixed commit to 41a3651f1. That commit has `choose-by-tuple-parts` and `ten-repairs`, and the repair of fault 345. These parts of the converter changed for it:
+The branch `converter-next-giulia` moved the fixed commit to 41a3651f1. That commit has `choose-by-tuple-parts` and `ten-repairs`, and the repair of fault 345. The group `converter-raise-repairs` moves it
+on to f12d580f8 of the Giulia branch `joined-language-2`. That one also has `language-repairs` with the repairs of the faults 405, 416 and 417, and its library counts the places of a text. These parts of the
+converter changed for both moves:
 
 - The library counts the processors with `count_processors`, and it has the package `FileWatching`. So the support function for the count goes, and the monitor of a folder is the one of the library.
 - The checks that need a function that Giulia lacks name another one, because the library has `mapfoldl` and `get_family` now.
@@ -3890,7 +3892,7 @@ Both samples pass in Julia and in Giulia 41a3651f1. The sample `LayoutProgram.jl
 
 ### The branch `converter-one-statement`
 
-This branch starts at `converter-raise-repairs`. It does not land before the user saw the list of the methods that change.
+This branch starts at `converter-raise-repairs` and lands with it. The user approved all lands of the night of 2026-12-31, and the list of the methods that change is in the report of that morning.
 
 The method `_evaluate_answer` of the reference rules has one statement that runs new code, `Core.eval(…)`. Most answers of a rule are finished values, such as `:hit`, and never reach it. The converter refused the
 whole method because of this statement, so each test set of the rules that asks for an answer stopped.
@@ -3908,5 +3910,25 @@ whole method because of this statement, so each test set of the rules that asks 
 - [x] `unsafe_copyto!(pointer(values, place), address, count)` has a text now, `copy_from_address!`. The list showed why it is necessary: `decode_sdl_image` loads a picture, copies its rows and frees the
   memory after that. With a stop at the copy, each picture of a file kept its memory. The sample `read_rows` copies two rows out of the memory of C, and it passes in both languages with Giulia 1ac92d995.
 - [x] Giulia finds no method with a slot `address::Ptr{T}` and `where {T}` for a call. Julia does. So `copy_from_address!` has a type parameter for the whole type of the address.
-- [ ] The list of the methods of the kernel, the platform, the formats and the application that now work until they reach such a statement.
-- [ ] The complete converter tests.
+- [x] The list of the methods that now work until they reach such a statement, with the packages of `main` 0a435ca20: 8 of 88 refused methods of the kernel tests, 8 of 122 of the platform tests, 6 of 80 of the
+  tests of the formats, and 9 of 103 of the executable. These are 14 different methods. None of them writes a file, starts a process or changes a document before its stop:
+  - Four are only in tests and examples: `print_clock_example`, `collect_package_top_level`, `_make_relevance_big_toy` and `_delete_assistant_api_test_methods`.
+  - Three belong to the code tool of the assistant: `_flat_reexport!`, `_make_scratch_module!` and `_bind_standard_library!`.
+  - `_normalize_meaning_columns` and `CellTable(nrows, ncols)` now work for an empty list and for a table without rows.
+  - `_evaluate_answer` writes one entry into its cache. `_print_text_value` and two methods `_getindex` of `StructUtils` do nothing before the stop.
+  - `decode_sdl_image` was the list's one case with a harm, and `copy_from_address!` closes it. The count of the executable is from before that commit.
+- [x] The complete converter tests with 83d48a49b: 5,224 checks pass, 3 with a marker, and 79 checks for the calls of C. The part "modules" passes in Giulia 1ac92d995.
+
+### The branch `converter-test-count`
+
+The rules of the three suites are on `main`. This branch adds what the counts of 2026-12-28 had beside them, so that each count uses only files of the repository. It starts at
+`converter-raise-repairs`.
+
+- [x] The rows of the tests that the rules lacked: the table of the names of `ToolModule`, three plain structs of the platform tests that an edit copies, and the wait of the test backend
+  `BarrierProbeBackend`, which gives the other tasks their turn.
+- [x] `UncountedTestSets.jl` has the 43 sets that do not count. `KernelTestGoal.txt` goes: it is an older list with 107 lines for the kernel. The goal of 2026-12-29 has all sets of the three
+  suites without these 43, so the older list no longer says what counts.
+- [x] `count-tests.jl` runs the tests of one suite in both languages and counts the sets.
+- [x] The workflow of the converter can count the sets of one suite at GitHub, because the user wants the suites of ProjecturEd there and not on this computer. A run with `count=kernel`, `platform` or
+  `formats` makes only this count on one machine. Its build of Giulia gives each test 40 s. The daily run makes no count.
+- [ ] A complete count of the three suites with it, after the move of the fixed commit.

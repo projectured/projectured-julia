@@ -99,6 +99,7 @@ function test_forms()
         @test SampleProgram.make_counters() == (12, 21)
         @test SampleProgram.call_local(4) == 12
         @test SampleProgram.take_apart([(3, 4)]) == 17
+        @test SampleProgram.weigh_pair(3) == 3 && SampleProgram.weigh_pair(3, (7, 2)) == 15
         @test SampleProgram.ignore_value("a") == 7
         @test SampleProgram.default_action(3) == 4
     end
@@ -916,7 +917,6 @@ function test_forms()
         @test SampleProgram.list_named_kinds(Any[2, "a"]) == [(size = 2, kind = :whole), (size = "a", kind = :other)] && isempty(SampleProgram.list_named_kinds(Any[]))
         @test SampleProgram.describe_fault(() -> 3, "work") == 3 && SampleProgram.describe_fault(() -> error("no size"), "work") == "work: no size somewhere"
         @test SampleProgram.list_parts_of(Any[1, "a", 2], Int, false) == [1, 2] && SampleProgram.list_parts_of(3, Int, false) == [3] && SampleProgram.list_parts_of("a", String, true) == ["a", "a"]
-        @test_throws TypeError SampleProgram.keep_shape(3)
         @test SampleProgram.choose_kind(:box) === Box && SampleProgram.choose_kind(:near) == "near"
         @test SampleProgram.read_lost_name(1) == 1 && SampleProgram.call_lost_name(2) == 2
         @test_throws UndefVarError SampleProgram.read_lost_name(3)
@@ -933,6 +933,9 @@ function test_forms()
         calls = Int[]
         @test SampleProgram.read_both_ends(() -> (push!(calls, 1); [3, 4, 5])) == [3, 5] && calls == [1]
         @test SampleProgram.count_word("ab", "abcab") == 2 && SampleProgram.count_word("c", "ab") == 0
+    end
+    @testset "a type parameter outside of its limit" begin
+        @test_throws TypeError SampleProgram.keep_shape(3)
     end
     @testset "a closure takes any number of arguments, a local function takes a type, and a call with a point takes keywords" begin
         @test SampleProgram.count_given_values(call -> call(1, "a", :b)) === (3, :b) && SampleProgram.count_given_values(call -> call(7)) === (1, 7)
@@ -993,6 +996,7 @@ function test_forms()
     @testset "small forms that packages use" begin
         cut = SampleProgram.CutBox(SampleProgram.Box(9), [1, 2])
         @test SampleProgram.sum_first_two([3, 4, 5]) == 7 && SampleProgram.count_line_ending() == (Sys.iswindows() ? 2 : 1)
+        @test SampleProgram.add_numbers(2, 3) == 5 && SampleProgram.has_known_names() && SampleProgram.get_version_mark(4) == 4
         @test SampleProgram.get_old_width(cut.whole) == 9
         @test SampleProgram.move_cut(cut).places == [2, 3] && copy(cut).places == [1, 2] && copy(cut).places !== cut.places
     end
@@ -1087,7 +1091,7 @@ function test_forms()
     end
 
     @testset "definitions of a macro" begin
-        @test SampleProgram.use_lamp() == (true, true, true)
+        @test SampleProgram.use_lamp() == (true, true, true, 9)
         @test SampleProgram.describe_lamp(SampleProgram.Lamp(SampleProgram.lamp_on)) == "the state is lamp_on, and not lamp_broken"
         @test SampleProgram.double_square(3) == 18
         @test SampleProgram.list_plans(4) == ["double 4 and 1", "versions of 6", "no versions"]

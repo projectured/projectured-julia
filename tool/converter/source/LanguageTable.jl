@@ -86,7 +86,6 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :character_output => ReasonRow("a character that `write` gets", "A, step 5"),
     :tuple_order => ReasonRow("a comparison of two tuples or of two texts with `<` or `>`", "operations"),
     :open_name => ReasonRow("`nameof` of a value with an open type", "operations"),
-    :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
     :open_part => ReasonRow("a part of a value that is a tuple with names or `nothing`", "another form"),
     :text_places => ReasonRow("`eachindex` of a text", "the converter"),
     :named_values => ReasonRow("a list of pairs or a dictionary behind a `;`", "another form"),
@@ -152,9 +151,6 @@ const FIELD_TUPLE_MESSAGE = r"^field (\S+) is ((?:Tuple|Union)\{\S*\}), .+ gives
 
 "The message about a call that lacks a keyword without a default value, with the name of the keyword."
 const KEYWORD_MESSAGE = r"^\S+\(\) needs the keyword (\w+)$"
-
-"The message about a call of a type that only the run knows, with the name of the variable that has the type."
-const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType|UnionAll)\b"
 
 "The message about the part of a tuple with names, when the value can also be `nothing`, with the name of the part."
 const OPEN_PART_MESSAGE = r"^a value of Union\{.*NamedTuple.* can be no struct with a field (\S+); "
@@ -250,7 +246,6 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`\^` needs .*, it gets (String|SubString|Char)" => :text_operation,
     r"^`[<>]` needs two numbers, it gets (Tuple|String|SubString)" => :tuple_order,
     r"^`nameof` needs a type, " => :open_name,
-    TYPE_CALL_MESSAGE => :type_call,
     OPEN_PART_MESSAGE => :open_part,
     LIST_ITEM_MESSAGE => :tuple_in_list,
     FIELD_TUPLE_MESSAGE => :tuple_in_field,
@@ -267,7 +262,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :mixed_list => :mixed_list, :no_value => :stopping_call,
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples, :tuple_in_field => :tuple_in_field, :tuple_at_place => :open_tuple_place,
-    :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
+    :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :open_part => :open_part,
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :default_value => :default_value,
     :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :empty_function => :empty_function, :known_result => :known_result,
     :own_list_parts => :own_list_parts, :splat_in_tuple => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
@@ -310,7 +305,7 @@ const OPEN_RULE_LIST = :open_rule_list
 const EXACT_VALUE = :exact_value
 
 "The kinds of messages that give a constant with a computed value the same form as a method."
-const CONSTANT_KINDS = (:own_list_parts, :joined_pairs, :type_call)
+const CONSTANT_KINDS = (:own_list_parts, :joined_pairs)
 
 "The form in which each branch of a conditional has a variable of its own for the variable `name`."
 make_branch_form(name) = Symbol("a variable in each branch for ", name)
@@ -318,16 +313,20 @@ make_branch_form(name) = Symbol("a variable in each branch for ", name)
 "The form in which the first value of the variable `name` has an open type."
 make_open_form(name) = Symbol("open the variable ", name)
 
-"The form in which a call of the variable `name` makes a value of a type that only the run knows."
-make_type_call_form(name) = Symbol("make a value of the type in ", name)
-const TEMPORARY_CALL = r"^make a value of the type in temporary_\d+$"
-
 "The form in which a value whose part has the name `name` has an open type at the read of this part."
 make_part_form(name) = Symbol("open the value for its part ", name)
 
 "The form in which the variable `name` has an open value from the start of the method, because a closure names it before its first value."
 make_early_form(name) = Symbol("start the variable ", name)
 const EARLY_FORM = r"^start the variable (.+)$"
+
+"""
+The form of the table of a module in which each value with the name `name` is a `LostValue`, because the program does not have this name. A type
+that Giulia does not take as a value, such as `Box{<:Real,Int}`, is lost too, and then `name` is its whole text.
+"""
+make_lost_form(name) = Symbol("the program has no ", name)
+const LOST_FORM = r"^the program has no (.+)$"
+const LOST_NAME_MESSAGE = r"^(?|there is no (?:variable or constant|type|function or struct) (\S+)$|the type (.+) as a value is not in the language yet)"
 
 "The form in which the variable `name` gives its only part as the value of a `Ref`."
 make_held_form(name) = Symbol("read the value of the place ", name)
@@ -340,7 +339,7 @@ end
 
 "The forms that have the name of a variable, of a part, of an argument or of a function. Each one has the message with this name, and the function that makes the form from the match."
 const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
-    :early_name => (EARLY_NAME_MESSAGE, found -> make_early_form(found[1])), :type_call => (TYPE_CALL_MESSAGE, found -> make_type_call_form(found[1])),
+    :early_name => (EARLY_NAME_MESSAGE, found -> make_early_form(found[1])),
     :open_part => (OPEN_PART_MESSAGE, found -> make_part_form(found[1])), :default_value => (DEFAULT_MESSAGE, found -> make_default_form(found[1])),
     :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])),
     :type_value => (TYPE_VALUE_MESSAGE, found -> make_present_form("Type", found[1])),
@@ -392,7 +391,7 @@ const GIULIA_TYPES = Dict{Any, String}(
 "The types of Julia that the library of Giulia has with another name, because a definition there has no module."
 const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref",
     OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError", Base.CanonicalIndexError => "CanonicalIndexError",
-    Threads.Atomic => "Atomic", Base.BufferStream => "BufferStream")
+    Threads.Atomic => "Atomic", Base.BufferStream => "BufferStream", Iterators.Reverse => "ReverseIterator")
 
 """
 The packages of Julia whose types and functions the library of Giulia has, with no module in front of a name. So `Dates.format` is the function
@@ -437,8 +436,12 @@ const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc, print, println, show, sh
 "The functions of Julia that print a value, and that take methods of a program for the print of its own types."
 const PRINT_FUNCTIONS = Set{Any}([print, show, showerror])
 
-"The functions of Julia that Giulia has, and that take methods of a program for its own types."
+"""
+The functions and the types of Julia that Giulia has, and that take methods of a program for its own types. A method of a type, such as
+`Base.Int(value::Level)`, makes a value of this type.
+"""
 const OWN_METHOD_FUNCTIONS = Set{Any}([
+    Int8, Int16, Int32, Int64, UInt8, UInt16, UInt32, UInt64, Float32, Float64, Bool, Char, String, Symbol,
     setdiff(keys(GIULIA_OPERATORS), (===, !==))..., !, getindex, setindex!, length, push!, pop!, popfirst!, copy,
     isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify, print, show, showerror, write,
     isequal, hash, iterate, convert, getproperty, setproperty!, hasproperty, propertynames])

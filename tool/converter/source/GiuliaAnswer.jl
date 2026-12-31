@@ -270,7 +270,9 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         waiting = haskey(answer, "program") ? find_blocked(program, sent, changed; with_library = true) : Set{Int}()
         setdiff!(refused, changed, waiting)
         stops && haskey(answer, "program") && setdiff!(refused, find_waiting_callers(program, sent, refused))
-        isempty(changed) && isempty(refused) && error("Giulia still refuses these definitions, and this round changes nothing: ", join_refused_names(program, errors))
+        lost = filter(index -> lose_table_values!(program, index, messages[index]), refused)
+        setdiff!(refused, lost)
+        isempty(changed) && isempty(refused) && isempty(lost) && error("Giulia still refuses these definitions, and this round changes nothing: ", join_refused_names(program, errors))
         stops && filter!(index -> !stop_method!(result, program, index, GiuliaVerdict(is_missing(errors[index]) ? :unknown : :refused, errors[index])), refused)
         indices = filter(index -> !(index in refused), indices)
     end
@@ -348,6 +350,20 @@ function leave_source_form!(program::ConvertedProgram, index::Int, message::Stri
         return true
     end
     return false
+end
+
+"""
+Convert the table of a module again without the values that the program does not have, or that Giulia does not take as a value yet. Giulia names
+them in `messages`. Each one is a `LostValue` then, and the table keeps the other values. The result is `false` for another definition, and when no message gives a new text.
+"""
+function lose_table_values!(program::ConvertedProgram, index::Int, messages::Vector{String})
+    old = program.definitions[index]
+    is_table_function(old.thing) && !(STOPPING_BODY in old.forms) || return false
+    forms = [make_lost_form(match(LOST_NAME_MESSAGE, message)[1]) for message in messages if occursin(LOST_NAME_MESSAGE, message)]
+    new = convert_definition(program.names, old.definition, union(old.forms, forms))
+    is_accepted(new) && new.text != old.text || return false
+    program.definitions[index] = new
+    return true
 end
 
 """
@@ -745,7 +761,7 @@ function compute_slot(converted::ConvertedDefinition)
     # A constant of `start_constants` is a function too.
     (converted.definition.kind === :method || startswith(converted.text, "function ")) && return compute_method_slot(find_method_head(converted.text))
     head = first(eachsplit(converted.text, '\n'))
-    return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const) " => ""), r"[ {:]")))
+    return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|primitive type|const) " => ""), r"[ {:]")))
 end
 
 "The positional arguments at the start of `text`, which begins behind the `(` of a signature."

@@ -26,44 +26,6 @@ function compute_document_types(root::Type)::Vector{Type}
     error(string("compute_document_types: the program has no list for ", root))
 end
 
-# replaces ProjecturedPlatformTest._choose_document_stages(iomaps, limit) hash 27db13245acf6b98
-# Giulia has no `typename`. The name of the type puts the IO maps of one projection type into one group.
-function _choose_document_stages(iomaps, limit)
-    groups = Dict{Symbol,Vector{Any}}()
-    for iomap in iomaps
-        if _is_document_stage(iomap)
-            name = nameof(typeof(get_iomap_projection(iomap)))
-            if !haskey(groups, name)
-                groups[name] = Any[]
-            end
-            push!(groups[name], iomap)
-        end
-    end
-    chosen = Any[]
-    for iomap in iomaps
-        for group in values(groups)
-            for stage in _spread_evenly(group, limit)
-                if stage === iomap
-                    push!(chosen, iomap)
-                end
-            end
-        end
-    end
-    return chosen
-end
-
-# replaces ProjecturedPlatformTest._spread_evenly(items, limit) hash aaae7998da3660ad
-# Giulia has no `range` with a length. The places are the same.
-function _spread_evenly(items, limit)
-    count = length(items)
-    count <= limit && return items
-    chosen = Any[]
-    for place in 1:limit
-        push!(chosen, items[round(Int, 1 + (place - 1) * (count - 1) / (limit - 1))])
-    end
-    return chosen
-end
-
 # replaces ProjecturedPlatformTest._rules_leaf_types(root) hash 0f0851d46a766f30
 # Giulia has no list of its types and no module of a type. The rules list the types of the platform below each of the two roots.
 function _rules_leaf_types(root)
@@ -102,25 +64,6 @@ function test_about_page_to_syntax()::Bool
     other == ["Other", "", "Version 2.0", LANGUAGE_TEXT] || error("this check failed: the page of a host")
     get_document_title(AboutPage()) == "About" || error("this check failed: the title")
     return true
-end
-
-# replaces ProjecturedPlatformTest._mp_pick!(choices::_MpChoices, items) hash 619b120a760bb9d9
-# `mod1` of Giulia takes two values of the type `Int`.
-function _mp_pick!(choices::_MpChoices, items)
-    choices.count = choices.count + 1
-    place = Int(hash(choices.count) % UInt64(length(items)))
-    if place == 0
-        return items[length(items)]
-    end
-    return items[place]
-end
-
-# replaces ProjecturedPlatformTest._ih_bmp(width, height) hash 3531ba72f21b5120
-# `%` of Giulia takes no type, so the text takes the low 32 bits of the height with `&`.
-function _ih_bmp(width, height)
-    head = vcat(collect(codeunits("BM")), vcat(_ih_little32(54), vcat(_ih_little32(0), _ih_little32(54))))
-    sizes = vcat(_ih_little32(40), vcat(_ih_little32(width), _ih_little32(UInt32(height & 4294967295))))
-    return vcat(head, vcat(sizes, vcat(_ih_little16(1), vcat(_ih_little16(24), zeros(UInt8, 24)))))
 end
 
 # replaces ProjecturedPlatformTest.walk_part_clicks(document, projection; width = 1200, height = 800, limit = 200, label = , counts = Dict{Symbol, Int}(), remake = nothing) hash f2c00198f23778a6
@@ -201,41 +144,6 @@ function walk_part_clicks(document, projection; width = 1200, height = 800, limi
         session, shown = again
     end
     return failures
-end
-
-# replaces ProjecturedKernel.LlmModule.stream_turn(b::ScriptedLlm, _request::LlmRequest; on_event::Function) hash db66ca069a5198e5
-# TEMPORARY until `sleep` of Giulia takes a number whose type only the run knows. An entry of a script is a tuple with names, so its delay has an open type.
-function stream_turn(b::ScriptedLlm, _request::LlmRequest; on_event::Function)::Any
-    b.cursor = b.cursor + 1
-    if b.cursor > length(b.scripts)
-        error("ScriptedLlm: exhausted at round $(b.cursor) (have $(length(b.scripts)))")
-    end
-    for e in b.scripts[b.cursor]
-        on_event(e.event)
-        delay = b.delay
-        if e.delay > 0
-            delay = (e.delay::Float64)
-        end
-        if b.jitter > 0
-            delay = delay * (1 + b.jitter * (2 * rand() - 1))
-        end
-        if delay > 0
-            sleep(delay)
-        end
-    end
-    return nothing
-end
-
-# replaces ProjecturedPlatformTest._collect_stream_line_starts(path) hash 1e11dee12da4be6d
-# TEMPORARY until the library of Giulia has `cumsum`. The loop adds the sizes of the lines before each line.
-function _collect_stream_line_starts(path)
-    starts = Int[]
-    start = 0
-    for line in readlines(path)
-        push!(starts, start)
-        start = start + sizeof(line) + 1
-    end
-    return starts
 end
 
 # replaces ProjecturedPlatformTest.UndoTests._has_iomap(iomap, ::Type{T}; depth = 12) hash b500853d0c0360b4

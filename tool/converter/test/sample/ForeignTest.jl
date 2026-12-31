@@ -114,7 +114,7 @@ function test_number_types()
         @test ForeignProgram.get_corner_count(:square) == 4 && ForeignProgram.get_corner_count(:line) == 0 && ForeignProgram.count_all_corners() == 7
         @test ForeignProgram.get_known_count(:triangle) == 3 && length(ForeignProgram.CORNER_COUNTS) == 2 && ForeignProgram.CORNER_COUNTS isa AbstractDict
         @test_throws KeyError ForeignProgram.get_known_count(:line)
-        @test ForeignProgram.add_side_places() == 26
+        @test ForeignProgram.add_side_places() == 26 && ForeignProgram.get_side_size(2) == 40
         @test [ForeignProgram.describe_size(size) for size in (1, 5)] == ["small", "more than 2"]
     end
 

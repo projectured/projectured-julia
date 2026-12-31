@@ -19,9 +19,9 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
 
 @testset "calls of C" begin
     @testset "the text" begin
-        # The small library of the tests has no `AbstractDict`, no `haskey`, no `size` and no `unsafe_convert`.
+        # The small library of the tests has no `AbstractDict`, no `haskey`, no `size`, no `unsafe_convert` and no list of packages.
         refused = unique(converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && !is_accepted(converted))
-        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey, :size, :unsafe_convert)), refused) == [:print_number, :read_own_memory, :LAST_BYTES, :CORNER_KEYS, :read_levels]
+        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey, :size, :unsafe_convert, :get_loaded_modules)), refused) == [:print_number, :read_own_memory, :LAST_BYTES, :CORNER_KEYS, :read_levels]
         @test find_foreign(:compute_power).text == """
             function compute_power(base::T, exponent::T2) where {T, T2}
                 return ccall((:pow, LIBRARY_libm_so_6), Float64, (Float64, Float64), Float64(base), Float64(exponent))
@@ -97,6 +97,8 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     @testset "constants with a table that never changes" begin
         @test startswith(find_foreign(:CORNER_COUNTS).text, "const CORNER_COUNTS::") && occursin("get(CORNER_COUNTS, name, 0)", find_foreign(:get_corner_count).text)
         @test occursin("for (index, side) in enumerate(SIDE_LENGTHS)\n", find_foreign(:add_side_places).text)
+        # The load of the program fills this list, so a new computation gives an empty one.
+        @test endswith(find_foreign(:SIDE_SIZES).text, " = UInt16[UInt16(30), UInt16(40), UInt16(50)]")
         same(value, other) = has_same_content(value, other)
         @test same(Dict(:a => [1, "b"]), Dict(:a => [1, "b"])) && !same(Dict(:a => [1]), Dict(:a => [2])) && !same([1], [1.0]) && same((1, [2]), (1, [2])) && !same(Ref(1), Ref(1))
         # Two closures are the same when they have the same code and the same captured values.
@@ -140,7 +142,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test make_value_code(Dict{Symbol, Any}(:low => (1, "a"))).args[2].args[3] == :((1, "a"))
         # Only a constant of a fixed type gets this text, and only when each part of its value has a code. The small library has no dictionary.
         texts = write_stored_values(FOREIGN_CALLS)
-        @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(vcat([:SIDE_LENGTHS, :LEVEL_MARKS, :CORNER_NAMES, :CORNER_LABELS, :CORNER_KEYS, :GRID_MARKS], isempty(ARGS) ? Symbol[] : [:CORNER_COUNTS]))
+        @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(vcat([:SIDE_LENGTHS, :SIDE_SIZES, :LEVEL_MARKS, :CORNER_NAMES, :CORNER_LABELS, :CORNER_KEYS, :GRID_MARKS], isempty(ARGS) ? Symbol[] : [:CORNER_COUNTS]))
         text = only(stored.text for stored in values(texts) if stored.thing[2] === :LEVEL_MARKS)
         @test occursin("LevelMark(0.14285714285714285, \"low\", (1, :level), nothing)", text) && !occursin("read_levels", text) && startswith(text, "const LEVEL_MARKS::")
         # The report names the constant with the definitions that Giulia does not take.
@@ -217,7 +219,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             @test all(test -> test.julia == "passed", record.tests)
             @test !occursin("## The lines of the log", read(joinpath(folder, "report.md"), String))   # each line has a text
             @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", read(joinpath(folder, "report-calls.md"), String))
-            @test counts.tests == counts.same == 20 && counts.checks == counts.same_checks == 55
+            @test counts.tests == counts.same == 20 && counts.checks == counts.same_checks == 56
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end

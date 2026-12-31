@@ -9,7 +9,16 @@ function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = fals
     texts = String[]
     _, lines = capture_lines!(c) do
         for argument in arguments
-            typed = get_head(argument) === :(::) && length(argument.args) == 2 && get_head(argument.args[1]) === :tuple
+            is_tuple(part) = get_head(part) === :tuple || get_head(part) === :(::) && length(part.args) == 2 && get_head(part.args[1]) === :tuple
+            if get_head(argument) in (:kw, :(=)) && is_tuple(argument.args[1])
+                # The tuple gets a name, because its default value is a value for the whole tuple.
+                named = argument.args[1]; pattern = named.head === :tuple ? named : named.args[1]
+                whole = gensym("argument"); c.locals[whole] = make_temporary!(c)
+                push!(texts, write_argument!(c, Expr(:kw, named.head === :tuple ? whole : Expr(:(::), whole, named.args[2]), argument.args[2])))
+                write_parts!(c, pattern, c.locals[whole])
+                continue
+            end
+            typed = get_head(argument) === :(::) && is_tuple(argument)
             is_closure && !is_keyword && get_head(argument) === :... && add_reason!(c, :variable_arguments)
             is_closure && get_head(argument) in (:kw, :(=)) && !isempty(last(capture_lines!(() -> write_value!(c, argument.args[2]), c))) &&
                 add_reason!(c, :closure_form, "a default value with lines of its own")

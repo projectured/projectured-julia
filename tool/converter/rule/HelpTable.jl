@@ -1,8 +1,7 @@
 """
-The texts of the help of ProjecturEd as a table, for a language that has no list of its types and no
-docstrings. Julia reads its loaded modules one time, when it expands [`@julia_text`](@ref) and
-[`@julia_types`](@ref), and the functions here build the trees of the help and answer a question for a
-docstring from the text.
+The trees of the help of ProjecturEd as a table, for a language that has no list of the types below a
+type. Julia reads its loaded modules one time, when it expands [`@julia_text`](@ref) and
+[`@julia_types`](@ref), and the functions here build the trees from the text.
 """
 module HelpTable
 
@@ -52,10 +51,9 @@ end
 function write_help_records!(records, entry::HelpEntry, mark, types)
     type = entry.type
     join_pieces(items) = join((join(item, PIECE_END) for item in items), ITEM_END)
-    docstrings = sort!(collect(ToolModule.collect_field_docstrings(type)); by = first)
     push!(records, join(("E", entry.name, HelpModule._get_help_module_path(entry), findfirst(==(type), types),
         entry.creatable ? "yes" : "no", entry.typed, entry.supertypes, join(ToolModule._find_docstring_texts(type), ITEM_END),
-        join_pieces((field.name, field.type, field.description) for field in entry.fields), join_pieces(docstrings)), PART_END))
+        join_pieces((field.name, field.type, field.description) for field in entry.fields)), PART_END))
     return nothing
 end
 
@@ -76,7 +74,7 @@ list_document_types()::Vector{Type} = @julia_types collect_listed_types(Document
 "The types in the tree of the projections. A record of `PROJECTION_TEXT` has the place of its type in this list."
 list_projection_types()::Vector{Type} = @julia_types collect_listed_types(ProjectionList())
 
-# ── the tree and the docstrings from the text ──
+# ── the tree from the text ──
 
 "The parts of `text` between the marks `separator`. An empty text has no part."
 function split_help_text(text::String, separator::Char)
@@ -140,36 +138,6 @@ function make_help_entry(parts::Vector{String}, types::Vector{Type})
         push!(fields, (name = pieces[1], type = pieces[2], description = pieces[3]))
     end
     return HelpEntry(parts[2], types[parse(Int, parts[4])], parts[5] == "yes", parts[6], description, text, parts[7], fields)
-end
-
-"The parts of the record of the type with the name `name`."
-function find_help_record(name::String)
-    for text in (DOCUMENT_TEXT, PROJECTION_TEXT)
-        head = string(RECORD_END, "E", PART_END, name, PART_END)
-        found = findfirst(head, text)
-        if found !== nothing
-            start = first(found) + 1
-            stop = findnext(RECORD_END, text, start)
-            return split_help_text(stop === nothing ? text[start:end] : text[start:prevind(text, stop)], PART_END)
-        end
-    end
-    error(string("the texts of the help have no type ", name))
-end
-
-"The path of the module that defines the type with the name `name`."
-find_type_module(name::String) = find_help_record(name)[3]
-
-"The docstrings of the type with the name `name`."
-find_type_docstrings(name::String) = split_help_text(find_help_record(name)[8], ITEM_END)
-
-"The docstrings of the fields of the type with the name `name`, by the names of the fields."
-function find_field_docstrings(name::String)
-    found = Dict{Symbol, String}()
-    for item in split_help_text(find_help_record(name)[10], ITEM_END)
-        pieces = split_help_text(item, PIECE_END)
-        found[Symbol(pieces[1])] = pieces[2]
-    end
-    return found
 end
 
 end # module

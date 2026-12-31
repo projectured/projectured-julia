@@ -47,11 +47,8 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol}; whole_
     # themselves. `without_value` has the structs of the part that have no value, so nothing calls the constructors inside them.
     part = Set(roots); reached = Set{Thing}(); given = Set{Thing}(); named = Set{Thing}(); without_value = Set{Int}(); signatures = Dict{Int, Any}()
     get_signature(index) = get!(() -> compute_signature_type(definitions[index].definition), signatures, index)
-    # The two constructor functions make a value of the type of another value, so their method for a type needs a value of the type and not only its name.
-    rules = program.names.rules
-    constructors = Thing[(constructor.owner, constructor.name) for constructor in (rules.list_constructor, rules.name_constructor) if constructor !== nothing]
     can_run(index) = definitions[index].definition.kind !== :method ||
-        can_have_value(program.names, get_signature(index), reached; given = definitions[index].thing in constructors ? reached : given)
+        can_have_value(program.names, get_signature(index), reached; given)
     waiting = copy(roots); own_methods = Dict{Int, ConvertedDefinition}()       # the own text of each method that only stops
     lists = findall(converted -> VALUE_LIST in converted.forms, definitions); listed_things = program.names.listed_things
     function write_lists!(is_kept)

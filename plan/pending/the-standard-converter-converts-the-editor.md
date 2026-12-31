@@ -1,10 +1,14 @@
 # The standard converter converts the editor
 
-> **Status (2026-12-30): step 1 starts after the trial of the executables.** The owner asked for this plan on 2026-12-30:
-> ProjecturEd stays a correct Julia program, and the standard converter of Giulia converts it with no part that is made
-> only for ProjecturEd. On the same day the owner answered the four design questions of section 6 and said yes to the
-> start of step 1. The steps 2 to 5 need their own words. The order and the counts for each way are proposals of the
-> assistant.
+> **Status (2026-12-31):** step 1 has its table, and 92 of the 198 texts of the editor are gone on the branch
+> `replacements-that-go`. The test sets must prove it. Step 2 has two changes on the branch `editor-names-its-host`, and the
+> owner looks at them before the land. Step 3 started with the module of a type. The gaps of step 4 are sorted by count, and
+> sessions of Giulia have them.
+>
+> The owner asked for this plan on 2026-12-30: ProjecturEd stays a correct Julia program, and the standard converter of
+> Giulia converts it with no part that is made only for ProjecturEd. On the same day the owner answered the four design
+> questions of section 6 and said yes to the start of step 1. On 2026-12-31 the owner put this plan first for the night, and
+> approved all lands and repairs of the night. The order and the counts for each way are proposals of the assistant.
 
 ## 1. The problem
 
@@ -59,7 +63,7 @@ These parts say something that is true only in Julia, or they use an internal fu
 | --- | ---: | --- |
 | Code that a person types into a form or a formula | 5 | The compiler of Giulia inside the program. The editor does not change, see below |
 | The texts for the assistant | 3 | The tools of the assistant, by the steps 2 to 4 of [its plan](the-assistant-works-in-the-executable-of-giulia.md). Then the texts are true, apart from the name of the language |
-| The reader of Julia code | 5 | The converter takes the package JuliaSyntax |
+| The reader of Julia code | 5 | The converter takes the parser `Base.JuliaSyntax` |
 | `Base.inferencebarrier` | 2 | The converter writes its argument. The function has no other effect in Julia |
 | A preference | 1 | The converter takes the value that Julia has at the conversion |
 | The text of `xrandr` | 1 | The library starts processes now |
@@ -84,19 +88,166 @@ is a general rule of the converter and not a replacement of one function.
 Step 1 comes first. Steps 2, 3 and 4 do not depend on each other. Each step works on branches, and each land needs a
 word of the owner.
 
-- [ ] **Step 1: the inventory.** With the newest Giulia, take away each replacement whose missing function exists now,
+- [ ] **Step 1: the inventory.** *(The table is done, and the count of the test sets runs.)* With the newest Giulia, take away each replacement whose missing function exists now,
       convert the editor and run its tests in Giulia. *Done when* a table has a row for each of the 256 replacements
       with its way, A to D, and the replacements that nobody needs are gone.
-- [ ] **Step 2: the changes of the editor.** The 10 changes of section 4, and the two rules of the converter for
+- [ ] **Step 2: the changes of the editor.** *(Two changes wait for the look of the owner.)* The 10 changes of section 4, and the two rules of the converter for
       `Base.inferencebarrier` and for a preference. *Done when* these 13 replacements are gone.
-- [ ] **Step 3: the tables.** The general converter asks Julia for types, methods, names and help texts, and it writes
+- [ ] **Step 3: the tables.** *(The tables of the modules, the names and the docstrings are done. The parser of Julia waits for Giulia.)* The general converter asks Julia for types, methods, names and help texts, and it writes
       them as tables that any program can use. It has a part of this now. *Done when* the replacements of way C are gone.
-- [ ] **Step 4: the gaps of Giulia.** Ways A and B, the largest group first: the type that only the run knows. Each gap
+- [ ] **Step 4: the gaps of Giulia.** *(The gaps are sorted and given out. The type that only the run knows is done in the converter.)* Ways A and B, the largest group first: the type that only the run knows. Each gap
       goes into the plan of Giulia that has its subject, with its count from step 1. *Done when* the replacements of the
       ways A and B are gone. The replacements for typed code, for the texts of the assistant and for the reader of Julia
       code go away with the work that section 4 names.
 - [ ] **Step 5: the end.** The check refuses a replacement. The rules of the old JSON editor window go away, about 7,700
       lines on `main`. *Done when* the four points of section 2 are true.
+
+### What step 1 found (2026-12-31)
+
+The inventory converted the whole editor with Giulia 86658b561. For each text by hand, it asked the converter and Giulia about
+the Julia text of the same function.
+
+| Way | Gone | Stays | Not tried | All |
+| --- | ---: | ---: | ---: | ---: |
+| A. The library of Giulia | 56 | 14 | 3 | 73 |
+| B. The language of Giulia | 28 | 26 | 1 | 55 |
+| C. A table of the converter | 1 | 35 | 9 | 45 |
+| D. True only in Julia | 7 | 18 | 0 | 25 |
+| JSON, StructUtils and the protocol of the agent | 0 | 44 | 0 | 44 |
+| Helpers that the other texts call | - | 39 | 0 | 39 |
+
+- "Not tried" are texts for functions that only the tests reach.
+- "Gone" means that Giulia accepts the Julia text of the function. The count of the test sets says if the result is right.
+- Three files of helpers went away too: the patterns of a line, the texts of a date and the ranges of numbers.
+- Giulia accepts 7 texts of the tools of the assistant, but they stay. They read the names of a module, and the program has no
+  table of these names.
+- 9 texts stay although Giulia accepts the Julia text, because its result is right only in Julia. An example is the first text
+  for the assistant, which says that the program is a Julia process.
+
+### What step 2 changes (2026-12-31)
+
+The converter takes more than the plan assumed, so the 10 changes are 2 changes now:
+
+1. The notice about the threads of Julia is a choice of the program (`thread_notice`).
+2. The language of the page About is a constant.
+
+The list of a folder needs no change. The converter has a new rule: a condition that asks only whether Julia has a name gets
+the answer of Giulia, and only this branch stays. The rules for `Base.inferencebarrier` and for a preference existed already.
+The agent inside of the process is an open question for the owner: a package of its own that only the Julia program loads, or
+the converter takes the package of the agent too. The assistant recommends the second way.
+
+### The module of a type (2026-12-31, step 3)
+
+The converter adds one function to the program. It has the name of each type and its module, so `parentmodule`,
+`Base.moduleroot` and `fullname` give the answer of Julia. The table holds names and no types, because a type in a table would
+keep its methods in the executable. This is a decision of the assistant.
+
+### The names and the docstrings of the modules (2026-12-31, step 3)
+
+A program that asks Julia for all its modules gets a table for each of them: the names, the values and the docstrings. So
+`names`, `getfield`, `which`, `Base.loaded_modules` and `Base.Docs` need no text by hand. Decisions of the assistant:
+
+- The names and the docstrings of a module are texts with a fixed order, and a search in them needs no list in the memory.
+- A module as a value has only its two names. The converter passes the function that finds a table to each question. So only a
+  question brings the tables into a program, and only a question for a docstring brings the docstrings. The first form had the
+  table in the value, and then one module in the code brought the tables of all modules.
+- A function has only its name in the table. Its value would keep all 34,000 definitions of the editor in the executable.
+- The value of a type is in the table. The tests of a part get such a type without its methods.
+- A name from a line such as `using .Round: Circle` is in the table with a mark, because `names` of Julia hides it and
+  `isdefined` finds it. For a line `using .Round`, the table names the module, and a search goes on there.
+- The field `module_tables` of the rules stays for the small modules of the tests, whose functions the tests call.
+
+This replaces 26 texts by hand: the 14 of the tools of the assistant with their table `ToolNames.jl`, 5 of the tests of the
+kernel, 5 of the help and of the checks of the tools, `_is_text_value` and `_collect_surface_packages`. The trees of the help stay in `HelpTable.jl`,
+because `_collect_named_types` of the editor needs `typeintersect` and `get_world_counter` of Giulia.
+
+`T.name` and `Base.typename(T)` give a `TypeName`, and the table of `_collect_named_types` uses it as a key.
+
+### The parser of Julia (2026-12-31, step 3)
+
+The editor calls `Base.JuliaSyntax`, the parser inside of Julia, and not the package JuliaSyntax 1.0.2. So the converter
+takes the parser of the Julia that runs it. These changes of the converter make this possible, and none of them names the
+parser:
+
+- A module of `Base` can be a package of the program.
+- A primitive type of the program keeps its form, and a value of it gets the text `reinterpret(Kind, UInt16(5))`.
+- A table that the load of a program fills, such as the names of the kinds, keeps the value that it has after the load.
+- A tuple argument with a default value, `f((a, b)::Tuple{Int, Int} = (1, 2))`, gets a name, and a line takes its parts.
+- `Iterators.reverse`, `Iterators.filter` and their types have the names of the library: `reverse_iterator`, `Filter` and
+  `ReverseIterator`.
+
+The parser has 695 definitions, and 593 get a text. 35 of the others belong to `syntax.jl` and `hooks.jl`, which the editor
+does not use. The rest waits for Giulia:
+
+| What Giulia lacks | State on 2026-12-31 |
+| --- | --- |
+| `primitive type`, `bitcast` | a branch of Giulia is ready |
+| `category_code`, `is_id_char`, `is_id_start_char` | a branch of Giulia is ready |
+| `read(io, Char)` | in work |
+| a method of the program for `IteratorSize`, `IteratorEltype` and `parentmodule` | in work |
+| `VersionNumber` | in work |
+| `Iterators.Reverse`, `Iterators.Filter`, ranges of `UInt32`, `nextind` of a list | in work |
+| `Base.string` with a method for a type of the program | a question for the owner |
+| `@isdefined`, and a variable with a value on some paths only (`build_tree`, `lex_digit`, `parse_call_chain`, `_node_to_expr`) | a question for the owner |
+| `Int128`, `UInt128`, `BigInt` (4 functions) | no work now |
+| `pointer_from_objref`, `utf8proc` with a callback (3 functions) | no work now |
+
+### The type that only the run knows (2026-12-31, step 4)
+
+Giulia calls a type that only the run knows, as Julia does: `type(values...)`, `find_type(x)(; text)`, `kind{typeof(value)}(value)`.
+So the converter writes such a call as it stands, and the parts of it that made a detour are gone:
+
+- the two constructor functions `make_from_list` and `make_from_names`, their rules and the methods that the converter made for each struct
+- the added methods for a call such as `T(value)` with a type in an argument
+- 16 texts by hand, for example `make_typed_cell`, `copy_document` and `make_from_values`
+
+The converter has about 1,500 lines less. What stays:
+
+- A part of a program needs the structs that a computed type can be. The inference of Julia gives them for a call such as
+  `find_type(Memo)`. A whole program has all of them without this rule.
+- `type.parameters` of a type in a variable, and `Type{<:Record}` as the type of a result, wait for Giulia.
+
+A method of a type of numbers or texts, such as `Base.Int(value::Level)`, goes to Giulia as it stands. An enumeration gets this
+method from the converter, because Julia has one for each `@enum`.
+
+### Texts that were not necessary any more (2026-12-31)
+
+- `_collect_wrapper_keywords`, `_collect_val_kinds` and `get_llm_backend_names` read the methods of a function. The rules field
+  `list_functions` gives their lists, so three texts go. No general table for `methods(f)` is necessary for them.
+- `_detect_display_density!` and its three helpers. The inventory asked Giulia only one time for each text. A conversion asks
+  again with another form, and then `parse(Float64, x)` takes a value without a known type.
+
+### The counts of the test sets (2026-12-31)
+
+A text by hand is gone only when the test sets that use the function pass in Giulia. The branch lands when no set is lower than
+the base. The base is the branch `converter-raise-repairs` with the same commit of Giulia.
+
+| Part | Base | Branch | State |
+| --- | ---: | ---: | --- |
+| Kernel | 701 | 678, commit 148bf055d; 693, commit f99eb5cee | 26 sets fell in the first count and 11 in the second one, and 3 new sets pass. The repairs are below, and the next count is open. |
+| Formats | open | open | The count needs the swap file of the workflow. |
+| Platform | open | open | Last. |
+
+Why the 26 sets of the kernel fell:
+
+- **13 sets need `rand(UInt32)`**, 1 needs `Iterators.product`, and 1 needs the text of `ImmutableTable`. Giulia does not have
+  these forms yet, so the three texts came back. 163 texts by hand stay.
+- **11 sets read the names of all modules.** The table of the test module has types such as `DmBounded{<:Real,…}`, and Giulia
+  f12d580f8 does not take a type with an open parameter as a value. It then refused the whole table. Now such a name has the
+  value `LostValue(:name)`, as a constant without a plain value has, and the other names keep their values. A name whose
+  definition the program does not get has this value too.
+
+- **2 of these 11 sets** read the docstring of `toy_verb`, a function that two modules of the tests define. Each one has a longer
+  name in Giulia, and `nameof` gave this longer name, so the search for the docstring found nothing. Now the added function
+  `get_name_in_julia` has a row for such a function, as it has for such a type.
+
+The report of a count now has a table with each method that only stops and the reason of Giulia.
+
+### Open forms (2026-12-31)
+
+- `ShapeKeep{typeof(shape)}(shape)` with a type outside of the limit of the parameter throws a `TypeError` in Julia. Giulia refuses
+  the text with a message, so nothing is wrong in silence. No set of the editor needs it, and it comes after the forms that the
+  editor needs.
 
 ## 6. The answers of the owner on 2026-12-30
 

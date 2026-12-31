@@ -8,17 +8,24 @@ on:
   schedule:
     - cron: '47 2 * * *'
   workflow_dispatch:
+    inputs:
+      count:
+        description: Count the test sets of one suite that pass in Giulia, in place of the daily run
+        type: choice
+        options: [none, kernel, platform, formats]
+        default: none
 
 permissions:
   actions: read            # the reports of the run before
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.count || 'none' }}
 
 jobs:
   report:
     name: ${{ matrix.name }}
+    if: (inputs.count || 'none') == 'none'
     # Giulia needs LLVM 20 to 23, and this image has the package of LLVM 22.
     runs-on: ubuntu-26.04
     timeout-minutes: 180
@@ -29,32 +36,39 @@ jobs:
         include:
           - {part: reports, name: The report of the day}
           - {part: tests, name: The tests of the converter}
-    env:
+    env: &environment
       SDL_VIDEODRIVER: offscreen   # SDL draws into memory; the runner has no display
     steps:
-      - uses: actions/checkout@v7
+      - &checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       # environment/all names these four packages by the folders beside this repository.
-      - name: The packages beside the repository
+      - &packages
+        name: The packages beside the repository
         run: |
           for name in AutoIntegration AgentClientProtocol ClaudeCodeACP ModelContextProtocol; do
             git clone -q --depth 1 "https://github.com/projectured/$name.jl" "../$name.jl"
           done
-      - name: Giulia, the commit of the table
+      - &giulia
+        name: Giulia, the commit of the table
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libsqlite3-0 libllvm22
           git init -q ../giulia
           git -C ../giulia fetch -q --depth 1 https://github.com/projectured/giulia "$(cat tool/converter/giulia-commit)"
           git -C ../giulia checkout -q FETCH_HEAD
-          cd ../giulia
-          sh runtime/compile.sh giulia
-      - uses: julia-actions/setup-julia@v3
+      - &build
+        name: The build of Giulia
+        run: cd ../giulia && sh runtime/compile.sh giulia
+      - &julia
+        uses: julia-actions/setup-julia@v3
         with:
           version: '1'
-      - uses: julia-actions/cache@v3
-      - name: Instantiate
+      - &cache
+        uses: julia-actions/cache@v3
+      - &instantiate
+        name: Instantiate
         id: instantiate
         run: julia --project=environment/all -e 'using Pkg; Pkg.instantiate(; allow_autoprecomp = false)'
       - name: The run before
@@ -151,3 +165,43 @@ jobs:
           days=$(( ($(date +%s) - $(git -C ../giulia log -1 --format=%ct)) / 86400 ))
           echo "The commit of the table is $days days old, and the newest Giulia is $newest."
           [ "$newest" = "$(cat tool/converter/giulia-commit)" ] || [ "$days" -lt 7 ]
+
+  # Each test set of a suite runs in Julia and in Giulia. A set that does not pass makes no run red: the count is a measure of the work that is left.
+  count:
+    name: The count of the test sets, ${{ inputs.count }}
+    if: (inputs.count || 'none') != 'none'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    env: *environment
+    steps:
+      - *checkout
+      - *packages
+      - *giulia
+      - name: A test has 40 seconds
+        run: |
+          sed -i 's/^const TEST_TIME_LIMIT = 1000000 /const TEST_TIME_LIMIT = 40000000 /' ../giulia/server/TestRun.gl
+          grep '^const TEST_TIME_LIMIT = 40000000 ' ../giulia/server/TestRun.gl
+      - *build
+      - *julia
+      - *cache
+      - *instantiate
+      # The program with all the packages needs more than the 16 GB of the runner.
+      - name: A swap file
+        run: |
+          sudo fallocate -l 12G /count-swap
+          sudo chmod 600 /count-swap
+          sudo mkswap /count-swap
+          sudo swapon /count-swap
+          free -g
+      - name: The count
+        env:
+          JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
+        run: |
+          case ${{ inputs.count }} in kernel) rules=KernelTestRules.jl;; platform) rules=PlatformTestRules.jl;; formats) rules=FormatTestRules.jl;; esac
+          julia --startup-file=no --heap-size-hint=4G --project=environment/all tool/converter/rule/count-tests.jl "tool/converter/rule/$rules" ../giulia/giulia count
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: converter-count-${{ inputs.count }}
+          path: count
+          retention-days: 90

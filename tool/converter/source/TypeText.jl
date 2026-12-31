@@ -62,14 +62,12 @@ never give a value, and `used_stopping` those of them with a call whose value th
 values of those lists that the converter asked for. `foreign_tests` has the tests that can reach a
 call of C. `first_values` has the arguments that make the first value of each constant that changes, and `reached_constants`
 those constants for each test that can reach one. `starts` has the functions that a run of the part starts with and that are no
-tests, such as the start function of a program. `type_value_names` has the arguments, the keywords and the fields that
-get a type of the program as their value somewhere.
+tests, such as the start function of a program.
 `own_functions` has the functions of Julia that are functions of the program in Giulia, because the program has methods of them and Giulia does not have them.
 `listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
 whether the lists and the tables keep them. A whole program keeps each of them.
-`left_out` has the names of the methods that `leave_out_tuple_methods!` took out of the program, for the method
-that stops for the calls of each one.
-`left_out_checks` has the checks that a macro refuses code, which the tests in Giulia do not have.
+`left_out_checks` has the checks that a macro refuses code, which the tests in Giulia do not have. `loaded_constants` has the constants of
+`computed_constants` whose tables the load of the program fills.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -90,18 +88,17 @@ struct ProgramNames
     first_values::Dict{Thing, Tuple}
     reached_constants::Dict{Thing, Vector{Thing}}
     starts::Set{Thing}
-    type_value_names::Set{Symbol}
     listed_things::Dict{Thing, Bool}
-    left_out::Dict{Definition, Vector{String}}
     own_functions::Set{Thing}
     left_out_checks::Vector{LeftOutCheck}
     type_names::Set{Thing}                                              # the constants that are a name for a type, such as `const Cell = Box{Any}`
     source_files::Dict{String, SourceFile}                              # the statements of each file with their comments, for the form of the source
     source_results::Dict{Tuple{String, Int, String}, SourceResult}      # for a statement and a converted text, the text with the form of the source
     refused_forms::Dict{Tuple{String, Int, String}, String}             # for a definition with a form that Giulia refused, the first message
+    loaded_constants::Set{Thing}                                        # the constants of `computed_constants` whose tables the load of the program fills
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict(), Set(), LeftOutCheck[], Set(), Dict(), Dict(), Dict())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Dict(), Set(), LeftOutCheck[], Set(), Dict(), Dict(), Dict(), Set())
 
 "Whether `thing` belongs to the program: a module of the program has it, or it is one of its `own_functions`."
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1]) || thing in names.own_functions
@@ -114,7 +111,7 @@ Whether a global name of the program means a function that the library of Giulia
 function is_library_function(names::ProgramNames, meaning::Meaning)
     name = meaning.thing[2]
     return meaning.kind === :function && haskey(names.library.functions, string(name)) &&
-        (any(owner -> isdefined(owner, name) && getglobal(owner, name) === meaning.value, (Base, LIBRARY_PACKAGES...)) || is_log_thing(meaning.value, name))
+        (any(owner -> isdefined(owner, name) && getglobal(owner, name) === meaning.value, (Base, Base.Docs, LIBRARY_PACKAGES...)) || is_log_thing(meaning.value, name))
 end
 
 "Whether `value` is the function of the log of Julia with this name."
@@ -161,7 +158,7 @@ function find_library_type(names::ProgramNames, value)
     plain isa DataType || return nothing
     is_waiting_call = is_waiting_call_type(plain)
     name = is_waiting_call ? string("Fix", plain.parameters[1]) : get(LIBRARY_TYPE_NAMES, plain.name.wrapper) do
-        is_library_module(parentmodule(plain)) || is_test_logger(plain) ? string(nameof(plain)) : ""
+        is_library_module(parentmodule(plain)) && !is_own_module(names, parentmodule(plain)) || is_test_logger(plain) ? string(nameof(plain)) : ""
     end
     return get(names.library.types, name, -1) == length(plain.parameters) - is_waiting_call ? name : nothing
 end
@@ -255,10 +252,10 @@ function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definit
     return names
 end
 
-"Add the names of the type parameters in the code `x`: those of a `where`, of a struct and of an abstract type."
+"Add the names of the type parameters in the code `x`: those of a `where`, of a struct, of an abstract type and of a primitive type."
 function collect_parameter_names!(found::Set{String}, x)
     x isa Expr && !(x.head in (:quote, :inert)) || return nothing
-    head = x.head === :struct ? x.args[2] : x.head === :abstract ? x.args[1] : nothing
+    head = x.head === :struct ? x.args[2] : x.head in (:abstract, :primitive) ? x.args[1] : nothing
     get_head(head) === :<: && (head = head.args[1])
     bounds = x.head === :where || get_head(head) === :curly ? (x.head === :where ? x : head).args[2:end] : ()
     for bound in bounds
@@ -421,6 +418,8 @@ function write_type!(c::Conversion, x)
     named === nothing || return named
     value = mentions_name(x, keys(c.locals)) && !(x isa Expr && x.head === :.) ? nothing : compute_type(c, x)
     value === nothing || return write_type_value!(c, value)
+    open_type = write_open_type!(c, x)
+    open_type === nothing || return open_type
     add_reason!(c, :type_as_value)
     return "TypeValue"
 end

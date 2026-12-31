@@ -52,14 +52,10 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     reader = write_sessions!(read_program_definitions(rules))
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
-    rules.list_constructor === nothing || append!(reader.definitions, make_list_constructors(rules.list_constructor, reader.definitions, find_called_types(ProgramNames(rules, library), reader.definitions)))
-    rules.name_constructor === nothing || append!(reader.definitions, make_name_constructors(rules.name_constructor, ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_start_definitions(rules, reader.definitions))
     append!(reader.definitions, make_module_tables(rules, reader.definitions))
-    append!(reader.definitions, make_type_call_methods(ProgramNames(rules, library), reader.definitions))
     add_union_methods!(ProgramNames(rules, library), reader.definitions)
     append!(reader.definitions, make_method_answers(ProgramNames(rules, library), reader.definitions))
-    append!(reader.definitions, make_open_type_methods(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_item_type_methods(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_read_only_list_methods(reader.definitions))
     definitions, tests, left_out = split_tests(rules, reader.definitions)
@@ -69,9 +65,9 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     names = make_program_names(rules, library, definitions, tests)
     append!(names.left_out_checks, left_out)
     append!(definitions, make_name_answer(names, definitions))
+    append!(definitions, make_home_answer(names, definitions))
     find_stopping_functions!(names, definitions)
     collect_property_names!(names)
-    rules.list_constructor === nothing || collect_type_value_names!(names, definitions)
     union!(names.property_names, part_names)
     collect_generator_methods!(names, reader.definitions)
     replaced, uses = match_replacements(names, definitions, replacements)
@@ -242,7 +238,7 @@ end
 
 "The form of a method without the forms that Giulia does not have and that other statements can replace."
 function change_method_forms(names::ProgramNames, definition::Definition)
-    form = open_quoted_code(names, name_own_module(definition.owner, definition.form))
+    form = open_quoted_code(names, answer_julia_questions(names, definition.owner, name_own_module(definition.owner, definition.form)))
     form = open_log_lines(names, definition.owner, open_local_modules(names, definition.owner, form))
     return replace_jumps(names, definition.owner, convert_typed_variables(names, change_local_signatures(names, form)))
 end
@@ -271,7 +267,7 @@ function write_definition(names::ProgramNames, definition::Definition, forms)
     elseif kind === :abstract_type
         write_abstract_type!(c, form, thing)
     elseif kind === :primitive_type
-        add_reason!(c, :other_form, "a primitive type")
+        write_primitive_type!(c, form, thing)
     elseif kind === :constant
         write_constant!(c, form, thing)
     elseif kind === :function_name
@@ -761,6 +757,7 @@ function write_method_name!(c::Conversion, callee, thing)
         is_library_function(c.names, meaning) && return get_name(c.names, thing)
         value = meaning.value
         value === Base.unsafe_convert && has_support(c, "convert_to_address") && return "convert_to_address"
+        value isa Type && value in OWN_METHOD_FUNCTIONS && return string("Base.", write_type_value!(c, value))
         takes_own_methods(c.names, value, thing[2]) && return string("Base.", Base.isoperator(thing[2]) ? string(":(", thing[2], ")") : thing[2])
         kind = value in LANGUAGE_FUNCTIONS ? :method_of_language : get(FUNCTION_REASONS, thing[2], :nothing) === :field_by_name ? :field_by_name : :method_of_library
         add_reason!(c, kind, get_label(thing))
@@ -861,6 +858,14 @@ function write_abstract_type!(c::Conversion, form::Expr, thing)
     write_line!(c, string("abstract type ", name_types_only!(() -> write_type_head!(c, form.args[1], thing), c), " end"))
 end
 
+"The sizes of a primitive type in Giulia, in bits. A number of the language has the same size, and `reinterpret` changes one into the other."
+const PRIMITIVE_SIZES = (8, 16, 32, 64)
+
+function write_primitive_type!(c::Conversion, form::Expr, thing)
+    form.args[2] in PRIMITIVE_SIZES || add_reason!(c, :other_form, string("a primitive type with ", form.args[2], " bits"))
+    write_line!(c, string("primitive type ", name_types_only!(() -> write_type_head!(c, form.args[1], thing), c), " ", form.args[2], " end"))
+end
+
 function write_struct!(c::Conversion, form::Expr, thing)
     write_line!(c, string(form.args[1] ? "mutable struct " : "struct ", name_types_only!(() -> write_type_head!(c, form.args[2], thing), c)))
     c.depth += 1
@@ -898,7 +903,7 @@ function write_constant!(c::Conversion, form::Expr, thing)
     value = find_constant_value(form)
     thing in c.names.type_names && return write_line!(c, string("const ", get_name(c.names, thing), " = ", name_types_only!(() -> write_type!(c, value), c)))
     if thing in c.names.computed_constants
-        value = STORED_VALUE in c.forms ? make_value_code(find_meaning(c.names, thing...).value) : value
+        value = STORED_VALUE in c.forms || thing in c.names.loaded_constants ? make_value_code(find_meaning(c.names, thing...).value) : value
         makes_unique_symbol(value, find_meaning(c.names, thing...).value) && (value = QuoteNode(make_unique_symbol(thing)))
         value === nothing && add_reason!(c, :computed_constant)
         value = add_start_read(c.names, thing, value)

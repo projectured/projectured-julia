@@ -48,15 +48,10 @@ The work has these steps, one fragment or more for each:
 - [`GiuliaAnswer.jl`](GiuliaAnswer.jl), [`RunnableCount.jl`](RunnableCount.jl) and
   [`ReportWriter.jl`](ReportWriter.jl) — give the text to a new store of Giulia, count
   the methods that can run, compare the answer with the table, and write the report.
-- [`ListConstructor.jl`](ListConstructor.jl) — the methods that make a value of a struct from a
-  list, which the Julia program does not have.
-- [`NameConstructor.jl`](NameConstructor.jl) — the same methods for a list and a dictionary with names, for a
-  struct that has a constructor with keywords.
-- [`OpenType.jl`](OpenType.jl) — the methods for a type with a part that only the run knows, such as
-  `CellVector{eltype(input)}`.
+- [`OpenType.jl`](OpenType.jl) — the types that only the run knows, such as `CellVector{eltype(input)}`, and the names of the types in Julia.
+- [`ReadOnlyList.jl`](ReadOnlyList.jl) — the added method of each list of the program that no code changes.
 - [`UnionMethod.jl`](UnionMethod.jl) — the methods for a type argument such as `Union{Nothing,T}`, one for each union that the package names.
-- [`TypeCallMethod.jl`](TypeCallMethod.jl) — the methods for a call of a type parameter such as `T(value)`, one for each type of the package below its limit.
-- [`ModuleTable.jl`](ModuleTable.jl) — a module as a value of the program, with a table of its names.
+- [`ModuleTable.jl`](ModuleTable.jl) — a module as a value of the program, with a table of its names, and the module of a type.
 - [`MethodQuestion.jl`](MethodQuestion.jl) — the methods that answer whether a function of Julia has a
   method for some values.
 - [`ThingNumber.jl`](ThingNumber.jl) and [`StoreProgram.jl`](StoreProgram.jl) — give each
@@ -82,7 +77,7 @@ using FileWatching: FileWatching
 using InteractiveUtils: subtypes
 using SHA: sha256
 
-export ProgramRules, ProgramPart, ListConstructor, NameConstructor, MethodQuestion, make_start_constant, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports,
+export ProgramRules, ProgramPart, MethodQuestion, make_start_constant, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports,
     find_run_methods, write_method_list, includes_file_of
 
 include("LanguageTable.jl")
@@ -100,18 +95,17 @@ include("ClosureText.jl")
 include("LocalSignature.jl")
 include("LocalModule.jl")
 include("LogLine.jl")
+include("KnownQuestion.jl")
 include("CodeValue.jl")
 include("StatementText.jl")
 include("SessionCode.jl")
 include("TestCheck.jl")
 include("Replacement.jl")
 include("ComputedConstant.jl")
-include("ListConstructor.jl")
-include("NameConstructor.jl")
+include("ReadOnlyList.jl")
 include("MethodQuestion.jl")
 include("OpenType.jl")
 include("UnionMethod.jl")
-include("TypeCallMethod.jl")
 include("ModuleTable.jl")
 include("MissingType.jl")
 include("JumpText.jl")

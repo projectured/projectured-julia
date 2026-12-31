@@ -13,6 +13,7 @@ function make_value_code(value)
     value isa Union{Symbol, Number, Char, String} && return wrap_literal(value)
     value isa Union{Type, Module} && return value
     value isa Enum && return GlobalRef(parentmodule(typeof(value)), Symbol(value))
+    isprimitivetype(typeof(value)) && return wrap_literal(value)
     value isa Function && return is_global_function(value) ? value : nothing
     value isa Tuple && return make_parts_code(parts -> Expr(:tuple, parts...), value)
     value isa NamedTuple && return make_parts_code(parts -> Expr(:tuple, Expr(:parameters, map((name, part) -> Expr(:kw, name, part), keys(value), parts)...)), values(value))

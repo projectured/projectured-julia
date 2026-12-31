@@ -63,6 +63,7 @@ end
 call_at_once(x::Int) = (y -> (z = y + 1; z * x))(3)::Int
 
 take_apart(pairs::Vector{Tuple{Int, Int}}) = apply_two(((a, b)::Tuple{Int, Int}, c) -> a * b + c, pairs[1], 5)
+weigh_pair(factor::Int, (a, b)::Tuple{Int, Int} = (factor, 2)) = factor * (a - b)
 ignore_value(value) = apply(_ -> 7, value)
 default_action(value::Int; action = x -> (y = x; y + 1)) = action(value)::Int
 
@@ -510,7 +511,7 @@ function use_lamp()
     is_on = first_state === lamp_on && first_state isa LampState
     second_state = press_switch!(lamp)
     lamp.state = LampState(5)
-    return (is_on, second_state === lamp_off, press_switch!(lamp) === lamp_broken)
+    return (is_on, second_state === lamp_off, press_switch!(lamp) === lamp_broken, Int(lamp.state) + Int(lamp_on))
 end
 
 "Defines a function that reads a hidden constant."
@@ -3009,6 +3010,27 @@ function sum_first_two(values)
     total = 0
     Base.Cartesian.@nexprs 2 place -> (total += values[place])
     return total
+end
+
+"The sum of two numbers. Julia has a function that also says whether the sum is too large, and this function has other code for a Julia without it."
+function add_numbers(a::Int, b::Int)
+    if isdefined(Base.Checked, :add_with_overflow) && a > 0
+        total = first(Base.Checked.add_with_overflow(a, b))
+    else
+        total = a + b
+    end
+    return isdefined(Base, :no_such_name) ? Base.no_such_name(total) : total
+end
+
+"Whether this language has the function `maximum`, and has no function `no_such_name`."
+has_known_names() = isdefined(Base, :maximum) && !isdefined(Base, :no_such_name)
+
+"The converter knows the version of Julia, so only one branch stays."
+function get_version_mark(mark::Int)
+    if VERSION < v"1.6"
+        return -mark
+    end
+    return VERSION >= v"1.11.0-DEV" ? mark : 0
 end
 
 "The count of the characters at the end of a line, for the computer that converts."

@@ -30,11 +30,13 @@ get_level() = LEVEL[]
 
 hide_box(box::Box) = Box(0)
 
-# Giulia has no type for a name with docstrings, so this function has no method there. It keeps its row, and a call of it throws an error.
-count_letters(binding::Base.Docs.Binding) = length(string(binding.var))
+# Giulia has no type for a method, so this function has no method there. It keeps its row, and a call of it throws an error.
+count_letters(method::Method) = length(string(method.name))
 
 "The module of this code."
 get_home() = @__MODULE__
+
+get_label() = "shapes"
 
 macro draw(box)
     return esc(box)
@@ -45,6 +47,7 @@ end
 module Colors
 export mix_colors
 mix_colors(one::Int, other::Int) = one + other
+get_label() = "colors"
 end
 
 list_known_modules() = Module[Shapes]
@@ -53,6 +56,9 @@ list_exported_names(mod::Module) = [name for name in names(mod) if name !== name
 
 "The value of a name of a module, or `nothing`."
 find_value(mod::Module, name::Symbol) = isdefined(mod, name) ? getfield(mod, name) : nothing
+
+"The name of the value that a module has for a name."
+find_value_name(mod::Module, name::Symbol) = nameof(getfield(mod, name))
 
 "The value of a name of `Shapes`."
 get_shape_value(name::Symbol) = getproperty(Shapes, name)

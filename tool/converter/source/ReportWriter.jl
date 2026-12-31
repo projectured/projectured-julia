@@ -233,15 +233,15 @@ function write_stored_program(io::IO, program::ConvertedProgram, answer::GiuliaA
     println(io, "- Definitions in the branch `", program.names.rules.branch, "`: ", length(kept), ".")
     println(io, "- Types that Giulia does not accept yet, with an abstract type in their place: ", length(answer.stand_ins),
         ". So Giulia can check the methods that name them. No value has such a type.")
-    whole = length(answer.stopping_methods) - length(answer.partial_methods)
-    whole == 0 || println(io, "- Refused methods that have a body here that only stops, so that the tests can run: ", whole, ".")
-    partial = sort!([get_definition_name(program.names, program.definitions[index].definition, program.definitions[index].thing) for index in answer.partial_methods])
+    get_method_name(index) = get_definition_name(program.names, program.definitions[index].definition, program.definitions[index].thing)
+    whole = sort!([(get_method_name(index), verdict.message) for (index, verdict) in answer.stopping_methods if !(index in answer.partial_methods)])
+    isempty(whole) || println(io, "- Refused methods that have a body here that only stops, so that the tests can run: ", length(whole), ". The table below has their reasons.")
+    partial = sort!(map(get_method_name, collect(answer.partial_methods)))
     isempty(partial) || println(io, "- Refused methods that work here until a run reaches a statement without a text: ", length(partial), ": ", join((string("`", name, "`") for name in partial), ", "), ".")
-    unused = sort!(reduce(vcat, values(program.names.left_out); init = String[]))
-    isempty(unused) || println(io, "- Methods that the program does not have, because no run calls them and another method stops for their calls: ", length(unused),
-        ". Each of them has a tuple type in its signature that stops the open calls of its function: ", join((string("`", name, "`") for name in unused), ", "), ".")
     println(io, "- Accepted definitions that stay out: ", length(left_out),
         ". A later definition has the same name and types, a method has the name of a type that Giulia does not accept, or the code asks a value for a type that is not there.\n")
+    make_cell(text) = string("`", replace(first(text, 300), "|" => "\\|", "`" => "'", "\n" => " "), "`")
+    isempty(whole) || write_table(io, ["Method that only stops", "Reason"], [(make_cell(name), make_cell(message)) for (name, message) in whole]; numbers = 1:0)
     return nothing
 end
 
