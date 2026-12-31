@@ -307,7 +307,20 @@ function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refuse
         thing = definitions[index].thing
         haskey(circles, thing) && calls_own_function(definitions[index]) && write_other_form!(program, index, circles[thing]) && push!(changed, index)
     end
+    foreach(index -> index in changed || !leave_source_form!(program, index, first(messages[index])) || push!(changed, index), refused)
     return changed
+end
+
+"""
+Give a refused definition the text of the converter, without the form of its source. The result is `false` when it has this text already. The
+message says why, for the count in the report.
+"""
+function leave_source_form!(program::ConvertedProgram, index::Int, message::String)
+    old = program.definitions[index]
+    write_source_form(program.names, old).text == old.text && return false
+    program.definitions[index] = ConvertedDefinition(old.definition, old.thing, old.counts, old.text, old.reasons, old.needs, union(old.forms, [CONVERTED_TEXT]))
+    program.names.refused_sources[(old.definition.file, old.definition.line, get_label(something(old.thing, (Main, :unknown))))] = message
+    return true
 end
 
 """
@@ -560,7 +573,7 @@ function join_texts(program::ConvertedProgram, indices::Vector{Int}, stand_ins =
     for file in files
         print(io, "# group ", get_group_name(program, file), "\n\n"); line += 2
         for index in by_file[file]
-            text = program.definitions[index].text
+            text = write_source_form(program.names, program.definitions[index]).text
             push!(places, (line, index))
             print(io, text, "\n\n"); line += count(==('\n'), text) + 2
         end

@@ -36,6 +36,8 @@ The work has these steps, one fragment or more for each:
   `eval`, as the code of a method.
 - [`TestCheck.jl`](TestCheck.jl) — writes the checks of a test, and gives a test set a
   function of its own.
+- [`SourceFile.jl`](SourceFile.jl) — reads the statements of a source file with their comments.
+- [`SourceText.jl`](SourceText.jl) — gives the text of a definition the form of its source: its comments, its line breaks and its short forms.
 - [`Replacement.jl`](Replacement.jl) — the definitions that Giulia has in a form of its own.
 - [`ComputedConstant.jl`](ComputedConstant.jl) — finds the constants that become a function without
   arguments.
@@ -71,6 +73,7 @@ name means and what a macro makes.
 module ConverterModule
 
 import Test
+using Base.JuliaSyntax: JuliaSyntax, SyntaxNode, @K_str, @KSet_str, kind, byte_range, sourcetext, has_flags
 using Base.Libc: Libdl
 using Base.ScopedValues: ScopedValues, ScopedValue
 using Base64: base64encode
@@ -87,6 +90,7 @@ include("DefinitionReader.jl")
 include("MacroExpansion.jl")
 include("RefusedCheck.jl")
 include("GiuliaLibrary.jl")
+include("SourceFile.jl")
 include("TypeText.jl")
 include("VariableScope.jl")
 include("ValueText.jl")
@@ -113,6 +117,7 @@ include("MissingType.jl")
 include("JumpText.jl")
 include("LocalType.jl")
 include("DefinitionText.jl")
+include("SourceText.jl")
 include("ForeignCallText.jl")
 include("ChangingConstant.jl")
 include("StartConstant.jl")
