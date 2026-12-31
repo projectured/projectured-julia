@@ -1341,6 +1341,7 @@ gh run view --web <run>                             # the day report of one run
 gh run download <run> --name converter-day --dir day   # all its files
 gh run download <run> --name converter-newest --dir newest   # the files for the newest Giulia
 gh workflow run converter.yml                       # start a run now
+gh workflow run converter.yml --field count=kernel  # count the test sets of one suite: kernel, platform or formats
 ```
 
 | File | What it has |
@@ -1425,6 +1426,10 @@ The folder `count` gets the report of the suite, and `tests.tsv` with a line for
   40 s in `server/TestRun.gl` for this count.
 - [UncountedTestSets.jl](../../tool/converter/rule/UncountedTestSets.jl) names the 43 sets of the three suites that do not count. They
   test Julia itself, or a tool of the tests. The count shows them in a line of their own.
+
+GitHub makes the same count on one machine when a run starts with `count=kernel`, `count=platform` or `count=formats`. Such a run
+makes only this count, and no report of the day. Its log ends with the counts, and its files have the name `converter-count-<suite>`.
+The daily run makes no count.
 
 ### Count the methods of one use
 

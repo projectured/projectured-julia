@@ -3927,4 +3927,6 @@ The rules of the three suites are on `main`. This branch adds what the counts of
 - [x] `UncountedTestSets.jl` has the 43 sets that do not count. `KernelTestGoal.txt` goes: it is an older list with 107 lines for the kernel. The goal of 2026-12-29 has all sets of the three
   suites without these 43, so the older list no longer says what counts.
 - [x] `count-tests.jl` runs the tests of one suite in both languages and counts the sets.
+- [x] The workflow of the converter can count the sets of one suite at GitHub, because the user wants the suites of ProjecturEd there and not on this computer. A run with `count=kernel`, `platform` or
+  `formats` makes only this count on one machine. Its build of Giulia gives each test 40 s. The daily run makes no count.
 - [ ] A complete count of the three suites with it, after the move of the fixed commit.
