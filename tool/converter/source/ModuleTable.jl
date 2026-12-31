@@ -351,10 +351,10 @@ function write_table_value!(c::Conversion, table::TableValue)
     return text
 end
 
-"Whether the text of a value in a table has a name that the program does not have, as an answer of Giulia said."
+"Whether the text of a value in a table has a name that the program does not have, or is a type that is no value, as an answer of Giulia said."
 function has_lost_name(c::Conversion, text::String)
     lost = [match(LOST_FORM, string(form))[1] for form in c.forms if occursin(LOST_FORM, string(form))]
-    return any(found -> found.match in lost, eachmatch(r"[\w.!]+", text))
+    return text in lost || any(found -> found.match in lost, eachmatch(r"[\w.!]+", text))
 end
 
 "Whether a value knows its module: a function, or a type that is no union."

@@ -185,9 +185,10 @@ Why the 26 sets of the kernel fell:
 
 - **13 sets need `rand(UInt32)`**, 1 needs `Iterators.product`, and 1 needs the text of `ImmutableTable`. Giulia does not have
   these forms yet, so the three texts came back. 163 texts by hand stay.
-- **11 sets read the names of all modules.** The table of the test module has a name whose definition the program does not get.
-  Giulia then refused the whole table. Now such a name has the value `LostValue(:name)`, as a constant without a plain value
-  has, and the other names keep their values.
+- **11 sets read the names of all modules.** The table of the test module has types such as `DmBounded{<:Real,…}`, and Giulia
+  f12d580f8 does not take a type with an open parameter as a value. It then refused the whole table. Now such a name has the
+  value `LostValue(:name)`, as a constant without a plain value has, and the other names keep their values. A name whose
+  definition the program does not get has this value too.
 
 The report of a count now has a table with each method that only stops and the reason of Giulia.
 

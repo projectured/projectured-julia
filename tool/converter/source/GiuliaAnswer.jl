@@ -313,8 +313,8 @@ function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refuse
 end
 
 """
-Convert the table of a module again without the values that the program does not have. Giulia names them in `messages`. Each one is a
-`LostValue` then, and the table keeps the other values. The result is `false` for another definition, and when no message gives a new text.
+Convert the table of a module again without the values that the program does not have, or that Giulia does not take as a value yet. Giulia names
+them in `messages`. Each one is a `LostValue` then, and the table keeps the other values. The result is `false` for another definition, and when no message gives a new text.
 """
 function lose_table_values!(program::ConvertedProgram, index::Int, messages::Vector{String})
     old = program.definitions[index]
