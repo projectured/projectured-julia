@@ -177,7 +177,7 @@ the base. The base is the branch `converter-raise-repairs` with the same commit 
 
 | Part | Base | Branch | State |
 | --- | ---: | ---: | --- |
-| Kernel | 701 | 678, commit 148bf055d | 26 sets fell, 3 new sets pass. The repairs are below, and the next count is open. |
+| Kernel | 701 | 678, commit 148bf055d; 693, commit f99eb5cee | 26 sets fell in the first count and 11 in the second one, and 3 new sets pass. The repairs are below, and the next count is open. |
 | Formats | open | open | The count needs the swap file of the workflow. |
 | Platform | open | open | Last. |
 
@@ -190,7 +190,17 @@ Why the 26 sets of the kernel fell:
   value `LostValue(:name)`, as a constant without a plain value has, and the other names keep their values. A name whose
   definition the program does not get has this value too.
 
+- **2 of these 11 sets** read the docstring of `toy_verb`, a function that two modules of the tests define. Each one has a longer
+  name in Giulia, and `nameof` gave this longer name, so the search for the docstring found nothing. Now the added function
+  `get_name_in_julia` has a row for such a function, as it has for such a type.
+
 The report of a count now has a table with each method that only stops and the reason of Giulia.
+
+### Open forms (2026-12-31)
+
+- `ShapeKeep{typeof(shape)}(shape)` with a type outside of the limit of the parameter throws a `TypeError` in Julia. Giulia refuses
+  the text with a message, so nothing is wrong in silence. No set of the editor needs it, and it comes after the forms that the
+  editor needs.
 
 ## 6. The answers of the owner on 2026-12-30
 

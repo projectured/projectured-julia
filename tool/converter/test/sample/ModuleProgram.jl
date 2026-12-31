@@ -36,6 +36,8 @@ count_letters(method::Method) = length(string(method.name))
 "The module of this code."
 get_home() = @__MODULE__
 
+get_label() = "shapes"
+
 macro draw(box)
     return esc(box)
 end
@@ -45,6 +47,7 @@ end
 module Colors
 export mix_colors
 mix_colors(one::Int, other::Int) = one + other
+get_label() = "colors"
 end
 
 list_known_modules() = Module[Shapes]
@@ -53,6 +56,9 @@ list_exported_names(mod::Module) = [name for name in names(mod) if name !== name
 
 "The value of a name of a module, or `nothing`."
 find_value(mod::Module, name::Symbol) = isdefined(mod, name) ? getfield(mod, name) : nothing
+
+"The name of the value that a module has for a name."
+find_value_name(mod::Module, name::Symbol) = nameof(getfield(mod, name))
 
 "The value of a name of `Shapes`."
 get_shape_value(name::Symbol) = getproperty(Shapes, name)

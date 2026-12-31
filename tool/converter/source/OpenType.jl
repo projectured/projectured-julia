@@ -316,11 +316,12 @@ is_type_of_closure(c::Conversion, x) = x isa Symbol && has_part(c.code) do part
         write_out_type_parameters(c, part.args[1]) !== part.args[1]
 end
 
-"The added function that gives the name of a type in Julia for its name in Giulia, which can be longer."
+"The added function that gives the name of a type or a function in Julia for its name in Giulia, which can be longer."
 const JULIA_NAME = :get_name_in_julia
 
 """
-The method of the added function that `nameof(type)` goes through, or no definition for a program without a type that has a longer name in Giulia, such as
+The method of the added function that `nameof(value)` goes through, or no definition for a program without a type or a function that has a longer name in
+Giulia, such as
 
     function get_name_in_julia(name::Symbol)
         if (name === :ListNode_CollectionModule)
@@ -329,10 +330,13 @@ The method of the added function that `nameof(type)` goes through, or no definit
         return name
     end
 
-Two modules of a program can have a type with one name, and Giulia has no modules. So the text of Giulia has a longer name for each of them.
+Two modules of a program can have a type or a function with one name, and Giulia has no modules. So the text of Giulia has a longer name for each of them.
+The functions have a row only in a program that asks a value for its name.
 """
 function make_name_answer(names::ProgramNames, definitions::Vector{Definition})
-    changed = sort!([name => thing[2] for (thing, name) in names.names if name != make_plain_name(thing[2]) && is_type_at_home(thing...)]; by = first)
+    has_question = any(definition -> asks_for_name(definition.form), definitions)
+    changed = sort!([name => thing[2] for (thing, name) in names.names if name != make_plain_name(thing[2]) &&
+        (is_type_at_home(thing...) || has_question && is_function_at_home(thing...))]; by = first)
     isempty(changed) && return Definition[]
     rows = [Expr(:&&, Expr(:call, GlobalRef(Core, :(===)), :name, QuoteNode(Symbol(name))), Expr(:return, QuoteNode(own))) for (name, own) in changed]
     call = Expr(:call, find_added_function(JULIA_NAME), Expr(:(::), :name, GlobalRef(Core, :Symbol)))
@@ -342,5 +346,8 @@ function make_name_answer(names::ProgramNames, definitions::Vector{Definition})
     return [Definition(:method, neighbor.owner, neighbor.file, neighbor.line, form, form, ADDED)]
 end
 
-"Whether a type of the program has a longer name in Giulia, so the program has the added function for it."
-has_longer_types(names::ProgramNames) = haskey(names.names, (OpenTypeModule, JULIA_NAME))
+"Whether the code names the function `nameof`."
+asks_for_name(x) = x isa Expr ? any(asks_for_name, x.args) : (x isa Symbol ? x : x isa QuoteNode ? x.value : x isa GlobalRef ? x.name : nothing) === :nameof
+
+"Whether a type or a function of the program has a longer name in Giulia, so the program has the added function for it."
+has_longer_names(names::ProgramNames) = haskey(names.names, (OpenTypeModule, JULIA_NAME))
