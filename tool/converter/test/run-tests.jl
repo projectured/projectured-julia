@@ -155,7 +155,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # Julia makes the list of a constant again to find the type of its values. A computation with more than one line stands in a closure.
         @test startswith(get_older_sample(:SQUARE_MOVE).text, "const SQUARE_MOVE::BoxMove = compute_value(BoxMove) do\n    temporary_1 = Int[]\n") && endswith(get_older_sample(:SQUARE_MOVE).text, "\nend")
         # `missing` is a mark that only `===` and the program take.
-        @test occursin("get_part_or(parts, place, Missing()) !== Missing()", get_sample(:has_part).text) && get_kinds(get_sample(:is_equal_to_missing)) == [:other_form]
+        @test occursin("get_part_or(parts, place, missing) !== missing", get_sample(:has_part).text) && get_kinds(get_sample(:is_equal_to_missing)) == [:other_form]
         # Giulia decides about each `...` but the one on the left side.
         @test [get_kinds(get_sample(name)) for name in (:get_largest_part, :add_last, :get_rest)] == [Symbol[], Symbol[], [:splat_in_target]]
         @test occursin("return [items..., last]\n", get_sample(:add_last).text) && occursin("first, rest... = items\n", get_sample(:get_rest).text)
@@ -441,7 +441,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test ConverterModule.open_local_modules(SAMPLE.names, SampleProgram, form) === form
         end
         @test occursin("invoke(name_scaled, Tuple{Shape}, box; factor = factor)", SAMPLE.definitions[last(find_indices(:name_scaled))].text)
-        @test get_sample(:has_mark).text == "function has_mark(value)\n    return ismissing(something(value, Missing()))\nend"
+        @test get_sample(:has_mark).text == "function has_mark(value)\n    return ismissing(something(value, missing))\nend"
         @test get_sample(:CLEAR_LINE).text == raw"""const CLEAR_LINE = "\x1b[2K\"""" && startswith(get_sample(:TEXT_END).text, "const TEXT_END::String = ")
         @test occursin(raw"""(CLEAR_LINE, "\x7f\u0085a", "\x1b1$(name)\x07", string("a", Char(0), "b", Char(0)), TEXT_END)""", get_sample(:list_signs).text)
         @test startswith(get_sample(:count_corners).text, "function count_corners(::Box, unused::Int = 0, unused2 = \"none\")\n")
@@ -1438,6 +1438,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test all(type -> find_message_kind("Symbol needs String, name gives $type") === :text_part, ("Int", "Union{Nothing,Symbol}", "Union{Nothing,SubString{String}}")) && find_message_kind("Symbol needs String, letters gives Vector{UInt8}") !== :text_part
         own_hash = only(converted for converted in SAMPLE.definitions if startswith(converted.text, "function Base.hash(bag::PartBag"))
         message = "a method of `Base.hash` gives a UInt64, hash_open gives Any"
+        @test find_message_kind(string(message, "; write `::UInt64` behind its arguments")) === :known_result
         @test find_message_kind(message) === :known_result && occursin("return (hash_open(bag.parts, start)::UInt64)\n", convert_definition(SAMPLE.names, own_hash.definition, Set([ConverterModule.make_result_form("UInt64")])).text)
         # A call of a value that gets a type of the program somewhere tests this in the run. An argument `type::Type` is always a type.
         @test occursin("    if (builder isa Type)\n        temporary_1 = make_from_list(builder, Any[text, 1])\n    else\n        temporary_1 = builder(text, 1)\n    end\n", get_older_sample(:make_twice).text)
@@ -1874,12 +1875,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
     @testset "forms of the packages for tables" begin
         new_names = (:NumberTable, :get_first_row, :get_last_column, :replace_first_column!, :name_rows, :sum_rows, :select_smaller, :select_with_steps, :takes_missing, :get_unit, :get_next_number, :print_for_person, :print_for_page, :list_endings)
         @test all(name -> isempty(get_kinds(get_sample(name))), new_names)
-        @test occursin("table[1, Colon()]", get_sample(:get_first_row).text) && occursin("table[Colon(), 1] = values", get_sample(:replace_first_column!).text)
-        @test startswith(get_sample(:name_rows).text, "function name_rows(rows::Union{Int,Vector{Int},Colon} = Colon())")
-        # Without the type in the library, the form keeps its reason.
-        library = GiuliaLibrary(SMALL_LIBRARY.folder, SMALL_LIBRARY.names, SMALL_LIBRARY.functions, filter(row -> first(row) != "Colon", SMALL_LIBRARY.types), SMALL_LIBRARY.operations, SMALL_LIBRARY.long_numbers, SMALL_LIBRARY.support, SMALL_LIBRARY.support_names)
-        names = make_program_names(SAMPLE_RULES, library, [get_sample(:get_first_row).definition], Dict{Tuple{Module, Symbol}, TestOrigin}())
-        @test get_kinds(convert_definition(names, get_sample(:get_first_row).definition)) == [:range]
+        @test occursin("table[1, :]", get_sample(:get_first_row).text) && occursin("table[:, 1] = values", get_sample(:replace_first_column!).text)
+        @test startswith(get_sample(:name_rows).text, "function name_rows(rows::Union{Int,Vector{Int},Colon} = :)")
         # Each value of an `ifelse` and the left side of `>:` run first, in the order of Julia. The name of a type needs no variable.
         @test occursin("temporary_1 = is_first\n    push!(steps, 2)\n    temporary_2 = length(steps)\n    push!(steps, 3)\n", get_older_sample(:select_with_steps).text)
         questions = [SAMPLE.definitions[index].text for index in find_indices(:has_whole_numbers)]

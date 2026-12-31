@@ -336,7 +336,7 @@ These forms of Julia have another form in Giulia:
 | `@__DIR__` | The path of the folder as a text. |
 | `Base.Cartesian.@nexprs 2 i -> total += values[i]`, `@ntuple`, and `@static if Sys.iswindows() … end` | The code that Julia makes from the macro. `@static` takes the branch for the computer that converts. |
 | `Base.depwarn(text, name)` | `depwarn(text, name)` of the support files. It writes no line, as in Julia without the option `--depwarn`. |
-| `table[1, :]`, and `:` as an argument or as a default value | `table[1, Colon()]`. The support files have the type `Colon` until the library has it, and an own type gets methods with `::Colon`. For an array with one place, `items[:]` gives a copy, and `view(items, :)` gives a view. |
+| `table[1, :]`, and `:` as an argument or as a default value | It stays. An own type gets methods with `::Colon`. For an array with one place, `items[:]` gives a copy, and `view(items, :)` gives a view. |
 | `T >: Missing` | `Missing <: T`. The left side gets a variable when the order of the two sides can have an effect. A type parameter with a limit from below, as in `where {T >: Missing}`, has no form. |
 | `ifelse(test, left, right)` | An `if` with the two values. Each one that is no plain name or literal gets its variable first, because Julia computes both. |
 | `MIME"text/plain"`, `MIME("text/plain")` | `Val{Symbol("text/plain")}`, `Val(Symbol("text/plain"))`. Giulia has no other type with a value in its braces. The print of such a value is not that of Julia. |
@@ -393,7 +393,7 @@ These forms of Julia have another form in Giulia:
 | `Base.BufferStream()` | The type of [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl), which stands on a pipe of the system. A write of more than 64 KB waits until another task reads. |
 | `for value in channel` | The same loop. Giulia has no `iterate` for a channel, so [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl) has one, with the end and the errors of Julia. |
 | `Threads.Atomic{T}(value)`, `atomic_add!`, `atomic_xchg!`, `atomic_cas!`, `Base.n_avail(channel)` and `WeakKeyDict{K,V}()` | The types and the functions of [TaskFunctions.gl](../../tool/converter/support/TaskFunctions.gl). All tasks of a program run on one thread, so a plain field is enough. |
-| `missing` and `ismissing(value)` | `Missing()`, a struct of the support code. A program can use it as a mark. `missing == 1` gives `missing` in Julia, so the converter refuses `missing` as an argument of each function of Julia but `===`, `!==`, `ismissing`, `something` and `get`. |
+| `missing` and `ismissing(value)` | They stay. A program can use `missing` as a mark. `missing == 1` gives `missing` in Julia, so the converter refuses `missing` as an argument of each function of Julia but `===`, `!==`, `ismissing`, `something` and `get`. |
 | `pi`, as in `2pi * radius` | `3.141592653589793`, the `Float64` that Julia uses in each operation with a `Float64` or an `Int`. |
 | `const SIDES = FixedList([f(item) for item in items])` | A constant whose computation has a loop that fills a list. The inference does not read the code of a constant, so the converter makes the list one time in Julia and takes the type of its values. |
 | `write(io, "<", text, ">")` | A call of `write` for each value. `add_counts` of the support functions adds their results. |

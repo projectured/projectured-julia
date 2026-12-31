@@ -175,7 +175,7 @@ const EMPTY_FUNCTION_MESSAGE = r"^(?|there is no (\S+)\(.+\); \S+ exists as \S+\
 const EARLY_NAME_MESSAGE = r"^(?|a path reads (\S+) before it has a value|`.+`: (\S+) has a value before this place, so a local function needs another name)$"
 
 "The message about a method of a function such as `hash`, whose values have one type, with this type."
-const RESULT_MESSAGE = r"^a method of `\S+` gives an? (\S+), .+ gives Any$"
+const RESULT_MESSAGE = r"^a method of `\S+` gives an? (\S+), .+ gives Any(?:; write .+)?$"
 
 """
 The message about a part of a text at a place that takes only a `String`, with the place and with the value. The value is the
