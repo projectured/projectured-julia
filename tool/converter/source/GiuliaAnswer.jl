@@ -270,7 +270,9 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         waiting = haskey(answer, "program") ? find_blocked(program, sent, changed; with_library = true) : Set{Int}()
         setdiff!(refused, changed, waiting)
         stops && haskey(answer, "program") && setdiff!(refused, find_waiting_callers(program, sent, refused))
-        isempty(changed) && isempty(refused) && error("Giulia still refuses these definitions, and this round changes nothing: ", join_refused_names(program, errors))
+        lost = filter(index -> lose_table_values!(program, index, messages[index]), refused)
+        setdiff!(refused, lost)
+        isempty(changed) && isempty(refused) && isempty(lost) && error("Giulia still refuses these definitions, and this round changes nothing: ", join_refused_names(program, errors))
         stops && filter!(index -> !stop_method!(result, program, index, GiuliaVerdict(is_missing(errors[index]) ? :unknown : :refused, errors[index])), refused)
         indices = filter(index -> !(index in refused), indices)
     end
@@ -308,6 +310,20 @@ function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refuse
         haskey(circles, thing) && calls_own_function(definitions[index]) && write_other_form!(program, index, circles[thing]) && push!(changed, index)
     end
     return changed
+end
+
+"""
+Convert the table of a module again without the values that the program does not have. Giulia names them in `messages`. Each one is a
+`LostValue` then, and the table keeps the other values. The result is `false` for another definition, and when no message gives a new text.
+"""
+function lose_table_values!(program::ConvertedProgram, index::Int, messages::Vector{String})
+    old = program.definitions[index]
+    is_table_function(old.thing) && !(STOPPING_BODY in old.forms) || return false
+    forms = [make_lost_form(match(LOST_NAME_MESSAGE, message)[1]) for message in messages if occursin(LOST_NAME_MESSAGE, message)]
+    new = convert_definition(program.names, old.definition, union(old.forms, forms))
+    is_accepted(new) && new.text != old.text || return false
+    program.definitions[index] = new
+    return true
 end
 
 """

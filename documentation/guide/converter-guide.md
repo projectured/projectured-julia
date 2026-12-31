@@ -529,12 +529,13 @@ them, so a module as a value brings no table into the program, and the docstring
 module, as `names(Shapes)`, gets the function `find_table_near_Shapes` with the tables of `Shapes` and of the modules that `Shapes` uses.
 
 A value without a known type also goes to the functions for a name, and they look in the run whether it is a module. `get_docstrings(…)` gives a
-dictionary with a `MultiDoc` for each `Binding`, and a `DocStr` in it has the text and the docstrings of the fields, as in Julia. Six limits:
+dictionary with a `MultiDoc` for each `Binding`, and a `DocStr` in it has the text and the docstrings of the fields, as in Julia. Seven limits:
 
 - **The table is the state after the load.** A name that the program adds to a module in a run is not in it.
 - **A function has only its name in the table.** The value of the name knows its name and its module, and a call of it stops with a message. If the table
   had the function itself, each executable would have each function of the program.
 - **A constant has its value only when it is a number, a symbol, a `Bool` or `nothing`.** The value of another one, and that of a macro, is a `LostValue`.
+- **A type or a constant that the program does not get is a `LostValue` too.** Giulia names it in its answer, and the other values of the table stay.
 - **The signature of a docstring is a text**, as `"Tuple{Int64}"`. The docstring of the name itself has `Union{}`, as in Julia.
 - **A module of Julia itself has no table.** A question for its names stops with a message.
 - **A name that a module gets from Julia itself is not in its table**, so `isdefined(Shapes, :sin)` gives `false`. The names that a module gets from another
@@ -945,6 +946,7 @@ them again because of one error. So the converter then sends each refused method
 of a function without a method throws a `MethodError` in Julia, and Giulia refuses the caller before the run. So the function gets the method
 `f(value::Never, values...)`, which takes no value of a run, because no value has the type `Never`. Then `applicable` and `hasmethod` give `false`, as in Julia. When Giulia refuses the text of the stop too,
 each default value of the method stops with the same error. After the last answer, the methods and all definitions that stayed out get their own text one more time.
+The report of the part has a table with each method that only stops and its reason.
 
 A test function of Julia becomes one test of Giulia or more:
 

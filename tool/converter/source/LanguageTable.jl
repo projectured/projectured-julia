@@ -326,6 +326,11 @@ make_part_form(name) = Symbol("open the value for its part ", name)
 make_early_form(name) = Symbol("start the variable ", name)
 const EARLY_FORM = r"^start the variable (.+)$"
 
+"The form of the table of a module in which each value with the name `name` is a `LostValue`, because the program does not have this name."
+make_lost_form(name) = Symbol("the program has no ", name)
+const LOST_FORM = r"^the program has no (\S+)$"
+const LOST_NAME_MESSAGE = r"^there is no (?:variable or constant|type|function or struct) (\S+)$"
+
 "The form in which the variable `name` gives its only part as the value of a `Ref`."
 make_held_form(name) = Symbol("read the value of the place ", name)
 
