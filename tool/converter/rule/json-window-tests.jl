@@ -170,8 +170,9 @@ Logging.disable_logging(Logging.Info)
             foreach(row -> println(row.name, ": Julia ", row.julia, ", Giulia ", row.giulia, " ", first(row.fault, 2000)), rows)
             @test length(rows) == 7 && all(row -> row.julia == "passed" && row.giulia == "passed", rows)
         end
-        # The method of a new text needs a replacement, because a key can perhaps reach it. No key is known that reaches this one.
-        @test find_window_ends(joinpath(parent, "json-editor", "bin", "json-editor")) == ["the type T"]
+        # The type I is in `insert_document_operation`, in the branch for a type that is no document, and the Insert key always gives a document. The type T
+        # is in the method of a new text, which needs a replacement, because a key can perhaps reach it. No key is known that reaches this one.
+        @test find_window_ends(joinpath(parent, "json-editor", "bin", "json-editor")) == ["the type I", "the type T"]
         run(`tar --extract --file $(write_program_archive(joinpath(parent, "json-editor"))) --directory $place`)
         if haskey(ENV, "GITHUB_ACTIONS")
             @test HAS_BARE_SYSTEM   # The daily run must not leave this out in silence.
