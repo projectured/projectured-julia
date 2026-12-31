@@ -21,6 +21,9 @@ measure_box(box::Box, edge::Int) = box.width + 2 * edge
 
 const SIDE_COUNT = 4
 
+# A union has a name here, and no module of its own.
+const BoxOrWidth = Union{Box, Int}
+
 # Giulia reads this value only in the place of its value. The other names of the module keep their row in the table.
 const LEVEL = ScopedValue(2)
 get_level() = LEVEL[]
