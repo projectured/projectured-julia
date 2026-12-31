@@ -6,12 +6,6 @@ function get_file_format_extensions(::JuliaFileFormat)
     return ()
 end
 
-# replaces ProjecturedKernel.EditorModule.find_code_unit_thread_notice(backend, loop_thread::Integer = Threads.threadid()) hash f41d46ec36e036cc
-# The notice says how a person starts Julia, and this program is no Julia. It has no server, so no tool call waits for a thread.
-function find_code_unit_thread_notice(backend, loop_thread::Integer = 1)::Union{String,Nothing}
-    return nothing
-end
-
 # replaces ProjecturedPlatform.AssistantModule.DEFAULT_AGENT_INSTRUCTIONS hash bea6725f09bcb087
 # The text of Julia names the tools of the editor, which the server of the program offers. This program has no server yet, so the agent must not look for them.
 const DEFAULT_AGENT_INSTRUCTIONS = string("You run inside an editor for documents that the person uses now, as the agent of its assistant pane.\n\n",

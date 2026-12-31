@@ -252,6 +252,13 @@ end
           ["Explorer", "Files", "Evaluator", "Gesture log", "Selection", "Appearance", "Settings"]
 end
 
+@testset "shell: the notice about the threads stands in the status bar, and thread_notice = false leaves it out" begin
+    count_segments(shell) = length(_ww_editor(PrimitiveString("x"); shell)[1].document.status_bar.elements)
+    notice = ProjecturedKernel.EditorModule.find_code_unit_thread_notice(HeadlessBackend())
+    @test count_segments((; thread_notice = false)) == 2
+    @test count_segments(true) == (notice === nothing ? 2 : 3)
+end
+
 @testset "assistant_list: the Assistants button opens the list of the assistants of the tabs, and a stop unlinks it" begin
     labels(bar) = [String(string(item.action.label)) for item in bar.elements]
     one, two = Assistant(), Assistant()

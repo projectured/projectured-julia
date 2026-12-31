@@ -120,7 +120,7 @@ The start of the program for a person. It opens the application window on the fo
 and runs the loop of the editor until the person closes the window. After a fault, the window shows a mark in the place of the part and goes on.
 
 The window has the size of the usable part of the screen. The options are those of the program of Julia that this program can serve, as `check_program_options`
-says. The assistant is a separate agent, which the first message starts: the command of the command line or of the settings, or `claude-code-acp`, which the
+says. The window has no notice about threads, because this program has one thread. The assistant is a separate agent, which the first message starts: the command of the command line or of the settings, or `claude-code-acp`, which the
 folder of the program can hold. The server is off.
 """
 function run_projectured(arguments::Vector{String})
@@ -139,7 +139,7 @@ function run_projectured(arguments::Vector{String})
         fault_policy = command.strict_fault_policy ? make_strict_fault_policy() : nothing))
     command.assistant === nothing || (get_settings_group!(settings, StartSettings).assistant = command.assistant)
     editor = _make_application_editor(command.paths, settings; backend = SdlBackend(), root = root,
-        measure = FontFileMeasure(), appearance = load_appearance!(Appearance()), llm = nothing)
+        measure = FontFileMeasure(), appearance = load_appearance!(Appearance()), llm = nothing, thread_notice = false)
     content_file = get_explorer_content_file(root)
     post_operation!(editor, RestoreExplorerContentOperation(content_file; folder = root))
     run_editor!(editor)

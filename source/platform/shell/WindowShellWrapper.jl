@@ -2,7 +2,8 @@
 # `build_editor`.
 
 """
-    shell = true | (; assistant, explorer, files, about, status_bar, measure, appearance, tools, menus)
+    shell = true | (; assistant, explorer, files, about, status_bar, thread_notice, measure, appearance,
+                      tools, menus)
 
 The wrapper of `build_editor` that puts the root document in the chrome of a
 window: a `WidgetShell` whose bands are the menu bar of
@@ -32,6 +33,9 @@ offers the gesture help and the command palette only when `gesture_help` and
 - `about` makes the About page of the Help menu; the default is the page of
   ProjecturEd.
 - `status_bar = false` leaves out the status bar.
+- `thread_notice = false` leaves the notice about the threads of Julia out of the
+  status bar ([`find_code_unit_thread_notice`](@ref)), for a program whose person
+  can not choose the threads.
 - `measure` measures the text of the bands, `FontFileMeasure()` by default.
 - `appearance` gives the widget theme of the bands; the default is the
   `Appearance` of the `appearance` wrapper of the same editor.
@@ -83,7 +87,8 @@ function wrap_window_content(::Val{:shell}, argument, content; arguments, backen
                                         assistant_list = haskey(arguments, :assistant_list),
                                         extra = Any[copy_document(tool) for tool in get(options, :tools, ())]),
         status_bar = get(options, :status_bar, true) ?
-            make_window_status_bar(content; extra = _make_thread_notice(backend)) : nothing)
+            make_window_status_bar(content; extra = get(options, :thread_notice, true) ?
+                                                    _make_thread_notice(backend) : String[]) : nothing)
 end
 
 # The notice that a code unit of the window has no thread of its own, as a

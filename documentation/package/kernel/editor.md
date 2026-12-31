@@ -269,7 +269,8 @@ parts)` runs it on a task of its own, on the first of these that the process has
 `julia --threads=auto,2` gives case 1 to a window that the main task runs; a
 loop that a REPL started on a second interactive thread needs `auto,3`. In cases
 2 and 3, `find_code_unit_thread_notice(backend)` gives the sentence that the
-application logs and the window shell shows on its status bar. Until it ends, the
+application logs and the window shell shows on its status bar; `thread_notice = false`
+of the application leaves it out of both. Until it ends, the
 unit owns the cells of the editor, its fault store and the text state of its
 backend, and a post of the unit goes to a queue with no bound (`owner_posts`),
 which the next drain applies.

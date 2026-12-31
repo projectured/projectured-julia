@@ -105,7 +105,7 @@ The page is read only.
 
 ### The page about the program
 
-`AboutPageToSyntax` prints the name of the page, its summary when it is not empty, a blank line, "Version " and the version when it is not empty, "Julia " and the Julia version that runs, and the home page when it is not empty. The Julia version comes from `VERSION` and not from a field, so it shows even when every field of the page is empty.
+`AboutPageToSyntax` prints the name of the page, its summary when it is not empty, a blank line, "Version " and the version when it is not empty, "Julia " and the Julia version that runs, and the home page when it is not empty. The Julia version is the constant `_LANGUAGE_TEXT` and not a field, so it shows even when every field of the page is empty.
 
 ### The theme
 
