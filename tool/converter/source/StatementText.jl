@@ -227,7 +227,9 @@ function write_plain_text!(c::Conversion, x::Expr, goal::Goal)
     goal === nothing || return write_goal!(c, text, goal)
     # The value of a `push!` with a line of its own is its list, which nothing uses here.
     (occursin(r"^\w+$", text) || x.head === :call && is_push(c, x) && !startswith(text, r"push(_pair)?!\(")) && return nothing
-    is_call = x.head === :do || x.head === :call && !endswith(text, ']')
+    # A line with only `(kind == other)` is no statement in Giulia, because nothing uses its value.
+    is_operation = x.head === :call && (x.args[1] isa Union{Symbol, GlobalRef}) && Base.isoperator(x.args[1] isa GlobalRef ? x.args[1].name : x.args[1])
+    is_call = x.head === :do || x.head === :call && !endswith(text, ']') && !is_operation
     write_line!(c, is_call ? text : string(make_temporary!(c), " = ", text))
     return nothing
 end

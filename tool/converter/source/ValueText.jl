@@ -80,11 +80,30 @@ function write_literal!(c::Conversion, x)
     x isa Pair && return write_value!(c, Expr(:call, GlobalRef(Base, :(=>)), wrap_literal(x[1]), wrap_literal(x[2])))
     x isa NamedTuple && return write_value!(c, Expr(:tuple, Expr(:parameters, (Expr(:kw, name, wrap_literal(value)) for (name, value) in pairs(x))...)))
     x isa Tuple && return write_value!(c, Expr(:tuple, map(wrap_literal, x)...))
+    x isa VersionNumber && find_library_type(c.names, VersionNumber) !== nothing && return write_version!(c, x)
     x isa Vector && return write_value!(c, Expr(:ref, eltype(x), map(wrap_literal, x)...))
-    fields = is_own_thing(c.names, (parentmodule(typeof(x)), nameof(typeof(x)))) && !ismutable(x) ? find_constructor_values(x) : nothing
+    is_own = is_own_thing(c.names, (parentmodule(typeof(x)), nameof(typeof(x))))
+    is_own && isprimitivetype(typeof(x)) && !(x isa Enum) && !is_foreign_enumeration(typeof(x)) && return write_primitive_value!(c, x)
+    fields = is_own && !ismutable(x) ? find_constructor_values(x) : nothing
     fields === nothing || return write_value!(c, Expr(:call, typeof(x), map(wrap_literal, fields)...))
     add_reason!(c, :other_form, string("a literal of the type ", nameof(typeof(x))))
     return "0"
+end
+
+"The version `x`, without its last two parts when they are empty: `VersionNumber(1, 7, 0)`."
+function write_version!(c::Conversion, x::VersionNumber)
+    others = isempty(x.prerelease) && isempty(x.build) ? () : (x.prerelease, x.build)
+    return write_value!(c, Expr(:call, VersionNumber, Int(x.major), Int(x.minor), Int(x.patch), map(wrap_literal, others)...))
+end
+
+"A value of a primitive type of the program is its bits: `reinterpret(Kind, UInt16(5))`."
+function write_primitive_value!(c::Conversion, x)
+    place = findfirst(==(8 * sizeof(x)), PRIMITIVE_SIZES)
+    if place === nothing
+        add_reason!(c, :other_form, string("a literal of the type ", nameof(typeof(x))))
+        return "0"
+    end
+    return write_value!(c, Expr(:call, GlobalRef(Base, :reinterpret), typeof(x), reinterpret((UInt8, UInt16, UInt32, UInt64)[place], x)))
 end
 
 "The values of the fields of the struct `x` when the constructor makes `x` again from them, or `nothing`."
@@ -133,7 +152,8 @@ function write_character!(c::Conversion, letter::Char)
     # A character can hold one byte that is no character, such as `'\x80'`. Giulia has no sign for more such bytes.
     isvalid(letter) || ncodeunits(letter) == 1 || add_reason!(c, :other_form, "a character that Giulia can not write")
     isvalid(letter) || return string("'", write_numbered_letter(letter), "'")
-    has_sign(letter) || return string("Char(", UInt32(letter), ")")
+    # Giulia takes no letter between the signs that nobody can see, such as a mark for the direction of a text.
+    has_sign(letter) && (isprint(letter) || haskey(TEXT_SIGNS, letter)) || return string("Char(", UInt32(letter), ")")
     return letter == '$' ? "'\$'" : string("'", get(TEXT_SIGNS, letter, letter), "'")
 end
 
@@ -264,6 +284,8 @@ function write_library_value!(c::Conversion, meaning::Meaning)
     meaning.thing in LIBRARY_VALUES && string(meaning.thing[2]) in c.names.library.names && return string(meaning.thing[2])
     meaning.value === ENV && has_support(c, "EnvDict") && return "EnvDict()"
     meaning.value isa Base.CoreLogging.LogLevel && has_log(c.names) && string(meaning.thing[2]) in c.names.library.names && return string(meaning.thing[2])
+    # The program has the version of the Julia that converted it, as in the answer to `VERSION >= v"1.11"`.
+    meaning.value === VERSION && find_library_type(c.names, VersionNumber) !== nothing && return write_version!(c, VERSION)
     add_reason!(c, :library_value, get_label(meaning.thing))
     return make_plain_name(meaning.thing[2])
 end
@@ -967,6 +989,7 @@ end
 
 "The same for the value that a call changes: a function whose name ends with `!` changes its first value, or the one behind a rule."
 function check_changed_value!(c::Conversion, callee, arguments)
+    has_meaning(c, callee, !) && return nothing             # `!TABLE[1]` only reads
     values = filter(x -> !(get_head(x) in (:parameters, :kw)), arguments)
     place = any(value -> has_meaning(c, callee, value), (filter!, map!)) ? 2 : 1
     endswith(string(callee), '!') && length(values) >= place && check_changed_place!(c, values[place])
@@ -1009,8 +1032,8 @@ function write_iterated!(c::Conversion, x)
     is_range = get_head(x) === :call && is_colon(c, x.args[1]) && length(x.args) in (3, 4)
     is_places = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eachindex)
     is_places && return string(can_be_tuple(c, x.args[2]) ? "list_tuple_places(" : gives_text_places(c) ? "list_places(" : "eachindex(", write_value!(c, x.args[2]), ")")
-    # The loop reads a copy, so a loop that changes its list would see the old values. Giulia has no other form.
-    is_backwards = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], Iterators.reverse)
+    # Without the iterator of the library, the loop reads a copy, so a loop that changes its list would see the old values.
+    is_backwards = !("reverse_iterator" in c.names.library.names) && get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], Iterators.reverse)
     is_backwards && return write_value!(c, Expr(:call, GlobalRef(Base, :reverse), x.args[2]))
     joined = write_joined_lists!(c, x)
     joined === nothing || return joined
@@ -1099,6 +1122,7 @@ function write_call!(c::Conversion, x::Expr)::String
         if callee.name === Symbol("@assert") && length(arguments) in 1:2 && has_support(c, "AssertionError")
             return write_assertion!(c, arguments[1], length(arguments) == 2 ? arguments[2] : nothing)
         end
+        callee.name === Symbol("@v_str") && length(arguments) == 1 && find_library_type(c.names, VersionNumber) !== nothing && return write_version!(c, VersionNumber(arguments[1]))
         callee.name === Symbol("@something") && !isempty(arguments) && return write_value!(c, make_first_something(c, arguments))
         callee.name === Symbol("@elapsed") && length(arguments) == 1 && return write_value!(c, make_timed_code(c, arguments[1]))
         callee.name in LOG_MACROS && return "nothing"
@@ -1826,7 +1850,10 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif haskey(GIULIA_OPERATORS, value) && length(arguments) >= 2 && !has_splat
         length(arguments) == 2 || value in (+, *) || add_reason!(c, :library_function, thing[2])
         return foldl((left, right) -> string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")"), write_values!(c, arguments))
-    elseif value in (round, reinterpret) && length(arguments) == 2 && !has_splat && is_type_name(c, arguments[1])
+    elseif value === Base._deletebeg! && length(arguments) == 2 && !has_splat
+        # The inner function of Julia behind `deleteat!` for the first items of a list.
+        return write_value!(c, Expr(:call, GlobalRef(Base, :deleteat!), arguments[1], Expr(:call, GlobalRef(Base, :(:)), 1, arguments[2])))
+    elseif value in (round, reinterpret, Base.bitcast) && length(arguments) == 2 && !has_splat && is_type_name(c, arguments[1])
         return string(thing[2], "(", write_type!(c, arguments[1]), ", ", write_value!(c, arguments[2]), ")")
     elseif value === Base.inferencebarrier && length(arguments) == 1 && !has_splat && has_support(c, "open_value")
         # It gives its value. In Julia, the compiler does not know the type of the value.

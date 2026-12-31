@@ -413,6 +413,9 @@ with more lines stands in `compute_value(Type) do … end`. The converter writes
 - A second computation in Julia gives a value with the same content. Two closures have the same content when they have the
   same code and captured the same values.
 
+A `primitive type` of the program is one in Giulia too, with 8, 16, 32 or 64 bits. A value of it that the converter writes, such as
+one that a macro gives, is its bits: `reinterpret(Kind, UInt16(5))`.
+
 A constant such as `const NO_PART = gensym(:no_part)` has a symbol that no other code has. In Giulia it has the symbol
 `Symbol("##NO_PART##ScreenModule")`, because the number in the name of `gensym` changes with each load of the packages.
 
@@ -424,9 +427,13 @@ A tuple with plain values and symbols has the same rule, because nothing can cha
 `const NAMES = Tuple(sort!(collect(keys(TABLE))))`, which becomes `const NAMES = ("left", "right")`.
 
 A table that never changes is also a value that Julia can not prove to be the same. So the rules of a program name such
-types in the field `fixed_types`: no code of the program changes a value of these types after its constructor. For a
+types in the field `fixed_types`: no code of the program changes a value of these types after the load. For a
 constant of such a type, the converter computes the value a second time, and both must have the same content. A function
 in the table has the same content when it has the same code.
+
+The load of a package can fill such a table, as in `const NUMBERS = Dict{String,Int}()` with the call `add_names!(NUMBERS, …)`
+below it. A second computation then gives an empty table. So the constant gets the value of the load as written data. The call
+itself has no text in Giulia, and it needs none.
 
 A run of Giulia ends when it changes the value of a constant. So the converter refuses a definition
 that changes one, for example with `push!(TABLE, item)`, `filter!(test, TABLE)`, `TABLE[1] = item` or `TABLE[1].name = "a"`. The reason
@@ -1157,7 +1164,7 @@ another name in Giulia, such as `Event_EventModule`. The converter writes this n
 by their first capital letter, and the functions by the bracket behind them. For a constant with a small first letter, write the name
 that it has in Giulia.
 
-Some definitions can only come from a replacement: a `primitive type`, and a method with `@generated`.
+A method with `@generated` can only come from a replacement.
 
 Giulia lists no types of a program. So `TYPE_NAMES(find_shape_types, SampleProgram.Shape)` stands for the list of the types that the function
 `find_shape_types` of the same module gives in Julia for the type `Shape`. The path of the type starts with its package. Such a list needs only

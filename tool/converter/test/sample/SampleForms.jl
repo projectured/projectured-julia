@@ -63,6 +63,7 @@ end
 call_at_once(x::Int) = (y -> (z = y + 1; z * x))(3)::Int
 
 take_apart(pairs::Vector{Tuple{Int, Int}}) = apply_two(((a, b)::Tuple{Int, Int}, c) -> a * b + c, pairs[1], 5)
+weigh_pair(factor::Int, (a, b)::Tuple{Int, Int} = (factor, 2)) = factor * (a - b)
 ignore_value(value) = apply(_ -> 7, value)
 default_action(value::Int; action = x -> (y = x; y + 1)) = action(value)::Int
 

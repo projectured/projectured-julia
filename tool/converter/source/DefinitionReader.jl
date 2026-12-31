@@ -86,7 +86,7 @@ What the converter must know about one program.
 - `foreign_packages`: the packages with the declarations of a library of C, each with its first file. The
   converter takes only the declarations that the program names.
 - `method_questions`: the questions whether a function of Julia has a method for some values.
-- `fixed_types`: the types whose values never change, and whose constructors change nothing else. A constant
+- `fixed_types`: the types whose values never change after the load, and whose constructors change nothing else. A constant
   with such a value stays a constant, as in [`ComputedConstant.jl`](ComputedConstant.jl).
 - `start_constants`: the constants whose list or table the program changes, or that hold a cell, each made by
   `make_start_constant`. Each test and each start of a program has a new value, as in [`StartConstant.jl`](StartConstant.jl).

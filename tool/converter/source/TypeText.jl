@@ -66,7 +66,8 @@ tests, such as the start function of a program.
 `own_functions` has the functions of Julia that are functions of the program in Giulia, because the program has methods of them and Giulia does not have them.
 `listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
 whether the lists and the tables keep them. A whole program keeps each of them.
-`left_out_checks` has the checks that a macro refuses code, which the tests in Giulia do not have.
+`left_out_checks` has the checks that a macro refuses code, which the tests in Giulia do not have. `loaded_constants` has the constants of
+`computed_constants` whose tables the load of the program fills.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -88,9 +89,10 @@ struct ProgramNames
     listed_things::Dict{Thing, Bool}
     own_functions::Set{Thing}
     left_out_checks::Vector{LeftOutCheck}
+    loaded_constants::Set{Thing}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Dict(), Set(), LeftOutCheck[])
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Dict(), Set(), LeftOutCheck[], Set())
 
 "Whether `thing` belongs to the program: a module of the program has it, or it is one of its `own_functions`."
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1]) || thing in names.own_functions
@@ -150,7 +152,7 @@ function find_library_type(names::ProgramNames, value)
     plain isa DataType || return nothing
     is_waiting_call = is_waiting_call_type(plain)
     name = is_waiting_call ? string("Fix", plain.parameters[1]) : get(LIBRARY_TYPE_NAMES, plain.name.wrapper) do
-        is_library_module(parentmodule(plain)) || is_test_logger(plain) ? string(nameof(plain)) : ""
+        is_library_module(parentmodule(plain)) && !is_own_module(names, parentmodule(plain)) || is_test_logger(plain) ? string(nameof(plain)) : ""
     end
     return get(names.library.types, name, -1) == length(plain.parameters) - is_waiting_call ? name : nothing
 end
@@ -244,10 +246,10 @@ function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definit
     return names
 end
 
-"Add the names of the type parameters in the code `x`: those of a `where`, of a struct and of an abstract type."
+"Add the names of the type parameters in the code `x`: those of a `where`, of a struct, of an abstract type and of a primitive type."
 function collect_parameter_names!(found::Set{String}, x)
     x isa Expr && !(x.head in (:quote, :inert)) || return nothing
-    head = x.head === :struct ? x.args[2] : x.head === :abstract ? x.args[1] : nothing
+    head = x.head === :struct ? x.args[2] : x.head in (:abstract, :primitive) ? x.args[1] : nothing
     get_head(head) === :<: && (head = head.args[1])
     bounds = x.head === :where || get_head(head) === :curly ? (x.head === :where ? x : head).args[2:end] : ()
     for bound in bounds

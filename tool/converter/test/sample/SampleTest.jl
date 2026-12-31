@@ -99,6 +99,7 @@ function test_forms()
         @test SampleProgram.make_counters() == (12, 21)
         @test SampleProgram.call_local(4) == 12
         @test SampleProgram.take_apart([(3, 4)]) == 17
+        @test SampleProgram.weigh_pair(3) == 3 && SampleProgram.weigh_pair(3, (7, 2)) == 15
         @test SampleProgram.ignore_value("a") == 7
         @test SampleProgram.default_action(3) == 4
     end

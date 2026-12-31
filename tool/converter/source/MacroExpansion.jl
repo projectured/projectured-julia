@@ -24,7 +24,16 @@ function find_root_module(owner::Module)
     return owner
 end
 
-is_own_module(rules::ProgramRules, owner::Module) = find_root_module(owner) in rules.packages || is_foreign_module(rules, owner) || owner === OpenTypeModule
+"The package of the program that has the module `owner`, or `nothing`. A package can be a module inside of another one, such as `Base.JuliaSyntax`."
+function find_own_package(rules::ProgramRules, owner::Module)
+    while !(owner in rules.packages)
+        parentmodule(owner) === owner && return nothing
+        owner = parentmodule(owner)
+    end
+    return owner
+end
+
+is_own_module(rules::ProgramRules, owner::Module) = find_own_package(rules, owner) !== nothing || is_foreign_module(rules, owner) || owner === OpenTypeModule
 
 function is_own_macro(rules::ProgramRules, owner::Module, callee)
     value = try

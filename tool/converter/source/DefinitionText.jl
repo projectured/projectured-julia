@@ -236,7 +236,7 @@ function convert_definition(names::ProgramNames, definition::Definition, forms =
     elseif kind === :abstract_type
         write_abstract_type!(c, form, thing)
     elseif kind === :primitive_type
-        add_reason!(c, :other_form, "a primitive type")
+        write_primitive_type!(c, form, thing)
     elseif kind === :constant
         write_constant!(c, form, thing)
     elseif kind === :function_name
@@ -816,6 +816,14 @@ function write_abstract_type!(c::Conversion, form::Expr, thing)
     write_line!(c, string("abstract type ", name_types_only!(() -> write_type_head!(c, form.args[1], thing), c), " end"))
 end
 
+"The sizes of a primitive type in Giulia, in bits. A number of the language has the same size, and `reinterpret` changes one into the other."
+const PRIMITIVE_SIZES = (8, 16, 32, 64)
+
+function write_primitive_type!(c::Conversion, form::Expr, thing)
+    form.args[2] in PRIMITIVE_SIZES || add_reason!(c, :other_form, string("a primitive type with ", form.args[2], " bits"))
+    write_line!(c, string("primitive type ", name_types_only!(() -> write_type_head!(c, form.args[1], thing), c), " ", form.args[2], " end"))
+end
+
 function write_struct!(c::Conversion, form::Expr, thing)
     write_line!(c, string(form.args[1] ? "mutable struct " : "struct ", name_types_only!(() -> write_type_head!(c, form.args[2], thing), c)))
     c.depth += 1
@@ -852,7 +860,7 @@ is_plain_constant(value) = value isa Union{Bool, Int64, Float64} || value isa St
 function write_constant!(c::Conversion, form::Expr, thing)
     value = find_constant_value(form)
     if thing in c.names.computed_constants
-        value = STORED_VALUE in c.forms ? make_value_code(find_meaning(c.names, thing...).value) : value
+        value = STORED_VALUE in c.forms || thing in c.names.loaded_constants ? make_value_code(find_meaning(c.names, thing...).value) : value
         makes_unique_symbol(value, find_meaning(c.names, thing...).value) && (value = QuoteNode(make_unique_symbol(thing)))
         value === nothing && add_reason!(c, :computed_constant)
         value = add_start_read(c.names, thing, value)
