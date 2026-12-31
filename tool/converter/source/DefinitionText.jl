@@ -865,7 +865,7 @@ is_plain_constant(value) = value isa Union{Bool, Int64, Float64} || value isa St
 function write_constant!(c::Conversion, form::Expr, thing)
     value = find_constant_value(form)
     if thing in c.names.computed_constants
-        value = STORED_VALUE in c.forms ? make_value_code(find_meaning(c.names, thing...).value) : value
+        value = STORED_VALUE in c.forms || thing in c.names.loaded_constants ? make_value_code(find_meaning(c.names, thing...).value) : value
         makes_unique_symbol(value, find_meaning(c.names, thing...).value) && (value = QuoteNode(make_unique_symbol(thing)))
         value === nothing && add_reason!(c, :computed_constant)
         value = add_start_read(c.names, thing, value)

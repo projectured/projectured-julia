@@ -11,7 +11,13 @@ function find_computed_constants!(names::ProgramNames, definitions::Vector{Defin
     for (index, definition) in enumerate(definitions)
         definition.kind === :constant && !haskey(replaced, index) || continue
         thing = find_defined_thing(names, definition)
-        thing !== nothing && has_same_value_again(definition, find_meaning(names, thing...).value, names.rules.fixed_types, thing in names.rules.start_constants) && push!(names.computed_constants, thing)
+        thing === nothing && continue
+        value = find_meaning(names, thing...).value
+        if has_same_value_again(definition, value, names.rules.fixed_types, thing in names.rules.start_constants)
+            push!(names.computed_constants, thing)
+        elseif is_filled_by_load(definition, value, names.rules.fixed_types)
+            push!(names.computed_constants, thing); push!(names.loaded_constants, thing)
+        end
     end
     lost = setdiff(names.rules.start_constants, names.computed_constants)
     isempty(lost) || error("the start can not compute ", join((thing[2] for thing in lost), ", "), ": no such constant has a code that computes a value of the same type once more")
@@ -41,6 +47,14 @@ function has_same_value_again(definition::Definition, value, fixed_types::Vector
         false
     end
 end
+
+"""
+Whether the constant is a table or a list of `fixed_types` that is not empty and has no such value at a new computation. The code
+that runs at the load of the program fills it, as in `const NUMBERS = Dict{String,Int}()` with a call of `add_names!(NUMBERS, …)` below it.
+Nothing changes it after the load, so the program has the value of this load as written data ([`make_value_code`](@ref)).
+"""
+is_filled_by_load(definition::Definition, value, fixed_types::Vector{Type}) = value isa Union{Dict, Vector} && has_fixed_type(fixed_types, value) &&
+    !isempty(value) && find_constant_value(definition.written) !== nothing && make_value_code(value) !== nothing
 
 "Whether `code` is a call of `gensym`, whose value is a symbol that no other code has."
 makes_unique_symbol(code, value) = value isa Symbol && get_head(code) === :call && code.args[1] in (:gensym, GlobalRef(Base, :gensym))

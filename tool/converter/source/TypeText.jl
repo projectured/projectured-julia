@@ -67,7 +67,8 @@ get a type of the program as their value somewhere.
 `own_functions` has the functions of Julia that are functions of the program in Giulia, because the program has methods of them and Giulia does not have them.
 `listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
 whether the lists and the tables keep them. A whole program keeps each of them.
-`left_out_checks` has the checks that a macro refuses code, which the tests in Giulia do not have.
+`left_out_checks` has the checks that a macro refuses code, which the tests in Giulia do not have. `loaded_constants` has the constants of
+`computed_constants` whose tables the load of the program fills.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -90,9 +91,10 @@ struct ProgramNames
     listed_things::Dict{Thing, Bool}
     own_functions::Set{Thing}
     left_out_checks::Vector{LeftOutCheck}
+    loaded_constants::Set{Thing}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Set(), LeftOutCheck[])
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Set(), LeftOutCheck[], Set())
 
 "Whether `thing` belongs to the program: a module of the program has it, or it is one of its `own_functions`."
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1]) || thing in names.own_functions
