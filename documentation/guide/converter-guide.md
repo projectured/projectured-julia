@@ -1409,6 +1409,23 @@ julia --project=environment/all tool/converter/write-day.jl \
   tool/converter/rule/EditorRules.jl ../giulia/giulia day [before]
 ```
 
+### Count the test sets of a suite
+
+The day report has no tests of the suites of the editor. The rules of each suite are in a file of their own:
+`KernelTestRules.jl`, `PlatformTestRules.jl` and `FormatTestRules.jl`. This command runs the tests of one suite in both languages:
+
+```bash
+julia --project=environment/all tool/converter/rule/count-tests.jl \
+  tool/converter/rule/KernelTestRules.jl ../giulia/giulia count
+```
+
+The folder `count` gets the report of the suite, and `tests.tsv` with a line for each test set. The platform needs 16 GB of memory.
+
+- Giulia stops a test after one second. Some sets of the platform need more. So make a build of Giulia with a `TEST_TIME_LIMIT` of
+  40 s in `server/TestRun.gl` for this count.
+- [UncountedTestSets.jl](../../tool/converter/rule/UncountedTestSets.jl) names the 43 sets of the three suites that do not count. They
+  test Julia itself, or a tool of the tests. The count shows them in a line of their own.
+
 ### Count the methods of one use
 
 The counts of the whole program do not say how far one use of it is, such as one key press. A list has the

@@ -42,4 +42,4 @@ make_suite_rules(make_editor_rules, "platform", ProjecturedPlatformTest.test_pla
     # A test makes the steps of a text, a segment and a projection with a type in a variable, and an edit makes a changed copy of a plain struct.
     called_types = Type[ProjecturedKernel.ReferenceModule.ReferenceStep, ProjecturedPlatform.TextModule.SegmentCoordinate,
         ProjecturedPlatformTest._RoundTripProbe.FaultyStringToSyntaxLeaf, ProjecturedPlatformTest.OfPlainWindow, ProjecturedPlatformTest.OfPlainServer,
-        ProjecturedPlatformTest.OfPlainCounter])
+        ProjecturedPlatformTest.OfPlainCounter, ProjecturedPlatformTest.ConvWindow, ProjecturedPlatformTest.ConvServer, ProjecturedPlatformTest.ConvHost])

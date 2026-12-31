@@ -3514,7 +3514,7 @@ does not count for ProjecturEd in Giulia** ("I agree with option A"). These are 
 
 - A set enters this list only after somebody read its text, and a new set needs a word of the user. A set that is only difficult stays in the goal.
 - The count shows these sets in a row of their own, and not as passed.
-- The names are in the file `UncountedTestSets.jl`. It goes to the rules of the tests, which are not on `main` yet.
+- The names are in the file `UncountedTestSets.jl`, beside the rules of the tests. The branch `converter-test-count` adds it.
 - The user still decides about 56 other sets: 35 about the memory of Julia and 21 about the list of the methods of a function.
 - The last row has two words of the user. On 2026-12-30 at 9:36, "F: yes to all" took out the sets that only check a refusal. The question named 9 sets, but only 2 of them have no other check. At 10:39, "Agreed, way A"
   took out 3 more, and decided about the 11 sets that have such a check beside others: they count with their other checks. The branch `converter-macro-refusals` does this.
@@ -3890,7 +3890,7 @@ Both samples pass in Julia and in Giulia 41a3651f1. The sample `LayoutProgram.jl
 
 ### The branch `converter-one-statement`
 
-This branch starts at `converter-raise-repairs`. It does not land before the user saw the list of the methods that change.
+This branch starts at `converter-raise-repairs` and lands with it. The user approved all lands of the night of 2026-12-31, and the list of the methods that change is in the report of that morning.
 
 The method `_evaluate_answer` of the reference rules has one statement that runs new code, `Core.eval(…)`. Most answers of a rule are finished values, such as `:hit`, and never reach it. The converter refused the
 whole method because of this statement, so each test set of the rules that asks for an answer stopped.
@@ -3916,3 +3916,15 @@ whole method because of this statement, so each test set of the rules that asks 
   - `_evaluate_answer` writes one entry into its cache. `_print_text_value` and two methods `_getindex` of `StructUtils` do nothing before the stop.
   - `decode_sdl_image` was the list's one case with a harm, and `copy_from_address!` closes it. The count of the executable is from before that commit.
 - [x] The complete converter tests with 83d48a49b: 5,224 checks pass, 3 with a marker, and 79 checks for the calls of C. The part "modules" passes in Giulia 1ac92d995.
+
+### The branch `converter-test-count`
+
+The rules of the three suites are on `main`. This branch adds what the counts of 2026-12-28 had beside them, so that each count uses only files of the repository. It starts at
+`converter-raise-repairs`.
+
+- [x] The rows of the tests that the rules lacked: the table of the names of `ToolModule`, three plain structs of the platform tests that an edit copies, and the wait of the test backend
+  `BarrierProbeBackend`, which gives the other tasks their turn.
+- [x] `UncountedTestSets.jl` has the 43 sets that do not count. `KernelTestGoal.txt` goes: it is an older list with 107 lines for the kernel. The goal of 2026-12-29 has all sets of the three
+  suites without these 43, so the older list no longer says what counts.
+- [x] `count-tests.jl` runs the tests of one suite in both languages and counts the sets.
+- [ ] A complete count of the three suites with it, after the move of the fixed commit.
