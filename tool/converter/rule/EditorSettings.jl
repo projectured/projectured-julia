@@ -20,6 +20,16 @@ function add_editor_functions()
     return nothing
 end
 
+"""
+Give the page About the language that runs the program: Giulia and its commit. The page shows a constant, and the converter writes the value that the constant has in this
+process. The variable `GIULIA_COMMIT` names the commit, because a build can take another one than the file `giulia-commit` of the converter.
+"""
+function set_language_text!()
+    commit = get(() -> strip(read(joinpath(@__DIR__, "..", "giulia-commit"), String)), ENV, "GIULIA_COMMIT")
+    Core.eval(ProjecturedPlatform.HelpModule, :(const _LANGUAGE_TEXT = $(string("Giulia ", first(commit, 9)))))
+    return nothing
+end
+
 "The questions of the editor whether a function of Julia has a method for some values."
 make_method_questions() = [
     MethodQuestion(ProjecturedKernel.DocumentModule, :has_own_show, show, [IO, nothing], Tuple{IO, Any}),
@@ -178,6 +188,7 @@ end
 "The rules of a program with the kernel and the platform of the editor, with the arguments of `make_kernel_rules`."
 function make_editor_rules(name::String, modules, entries, find_area; called_types = Type[], fixed_types = Type[], options...)
     add_platform_functions()
+    set_language_text!()
     styles, naturals, settings, files = ProjecturedPlatform.StyleModule, ProjecturedPlatform.NaturalModule, ProjecturedPlatform.SettingsModule, ProjecturedPlatform.SerializationModule
     return make_kernel_rules(name, modules, entries, find_area;
         foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],

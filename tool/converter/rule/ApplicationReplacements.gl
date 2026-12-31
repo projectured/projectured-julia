@@ -45,12 +45,6 @@ function _get_package_version()::String
     return PACKAGE_VERSION
 end
 
-# replaces ProjecturedPlatform.HelpModule._get_language_text() hash d342bbe18505d9bb
-# The program runs in Giulia, so the page About names Giulia and its commit.
-function _get_language_text()::String
-    return LANGUAGE_TEXT
-end
-
 # replaces ProjecturedPlatform.HelpModule.update_help_groups!(list::_HelpList) hash f2a950b53a79d619
 # Giulia has no list of its types. `HelpTable.jl` has the tree of the types that Julia gives, and the types of a program do not change.
 # So a list that has its groups keeps them, as a second build in Julia keeps the objects of the first one.
