@@ -333,7 +333,6 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :. && return write_dot!(c, x)
     head === :value_call && return write_arguments!(c, items[2:end]; callee = items[1])
     # Giulia calls a type parameter, and not a value that is a type.
-    head === :parameter_call && return string(make_plain_name(items[1]), "(", write_arguments!(c, items[2:end]), ")")
     head === :ref && return write_index!(c, x)
     (head === :&& || head === :||) && return write_junction!(c, x)
     head === :comparison && return write_comparison!(c, items)
@@ -343,10 +342,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :parameters && return write_tuple!(c, Any[x])
     head === :(::) && return length(items) == 2 ? string("(", write_value!(c, items[1]), "::", write_type!(c, items[2]), ")") : add_form!(c, :other_form, "0", detail = "`::Type` as a value")
     head === :curly && length(items) == 1 && has_meaning(c, items[1], Union) && has_support(c, "Never") && return "Never"
-    if head === :curly
-        open_type = make_open_type_call(c, x, nothing)
-        return open_type === nothing ? write_type!(c, x) : write_value!(c, open_type)
-    end
+    head === :curly && return write_type!(c, x)
     if head === :do
         # The closure is the first value of the call.
         call = items[1]
@@ -562,7 +558,7 @@ function is_known_type(c::Conversion, x)
 end
 
 "Whether `x` is the code `typeof(value).name`, which is the same in Julia for two types with other parts in the braces."
-names_type_of_value(c::Conversion, x) = get_head(x) === :. && x.args[2:end] == [QuoteNode(:name)] && find_type_question(c, x.args[1]) == "typeof"
+names_type_of_value(c::Conversion, x) = get_head(x) === :. && x.args[2:end] == [QuoteNode(:name)] && get_head(x.args[1]) === :call && length(x.args[1].args) == 2 && has_meaning(c, x.args[1].args[1], typeof)
 
 is_typename_call(c::Conversion, x) = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], Base.typename)
 
@@ -1137,12 +1133,12 @@ function write_call!(c::Conversion, x::Expr)::String
     lacking = make_lacking_call(c, callee, arguments)
     lacking === nothing || return write_value!(c, lacking)
     if get_head(callee) === :curly
-        open_value = make_open_type_call(c, callee, arguments)
-        open_value === nothing || return write_value!(c, open_value)
-        filled = mentions_name(callee, keys(c.locals)) ? nothing : write_dictionary(c, compute_type(c, callee), callee, arguments)
+        # Only the run knows some types, such as `K{typeof(value)}`.
+        is_open = mentions_name(callee, keys(c.locals)) || any(part -> is_open_part(c, part), callee.args[2:end])
+        filled = is_open ? nothing : write_dictionary(c, compute_type(c, callee), callee, arguments)
         filled === nothing || return write_value!(c, filled)
-        mentions_name(callee, keys(c.locals)) || (arguments = make_set_items(compute_type(c, callee), arguments))
-        type = mentions_name(callee, keys(c.locals)) ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments)
+        is_open || (arguments = make_set_items(compute_type(c, callee), arguments))
+        type = is_open ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments)
         startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_count!(c, arguments[2]), ")")
         startswith(type, "Vector{") && isempty(arguments) && return string(chop(type, head = 7, tail = 1), "[]")
         if startswith(type, "Vector{") && length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw))
@@ -1156,7 +1152,7 @@ function write_call!(c::Conversion, x::Expr)::String
         return string(type, "(", write_arguments!(c, arguments), ")")
     end
     if callee isa Symbol && !haskey(c.locals, callee) && haskey(c.type_variables, callee)
-        return write_type_parameter_call!(c, callee, arguments)
+        return string(make_plain_name(callee), "(", write_arguments!(c, arguments), ")")
     end
     # Julia reads the function first, so the arguments have no effect.
     is_unknown_name(c, callee) && return write_value!(c, callee)
@@ -1252,7 +1248,6 @@ end
 "The call of a function of the program."
 function write_own_call!(c::Conversion, meaning::Meaning, arguments, x)
     add_need!(c, meaning.thing, count_values(arguments))
-    any(argument -> is_type_name(c, argument), arguments) && add_given_structs!(c, x)
     return string(get_name(c.names, meaning.thing), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
 end
 
@@ -1502,36 +1497,8 @@ function write_new_type!(c::Conversion, x)
     return meaning !== nothing && meaning.value === typeof ? write_value!(c, x) : write_type!(c, x)
 end
 
-"""
-The text of a call of a value, such as a function in a variable or a type. A type that only the run knows makes its
-value with the constructor function of the rules ([`ListConstructor.jl`](ListConstructor.jl)). The method can call other
-values too, so the message of Giulia names the variable with the type. A type without a variable has a temporary one there, and
-the type of `typeof(value)` or of `Base.typename(T).wrapper` has the name of this function.
-"""
-function write_value_call!(c::Conversion, callee, arguments)
-    constructor = c.names.rules.list_constructor
-    has_temporary = !(callee isa Symbol) || any(argument -> get_head(argument) === :..., arguments)
-    gives_type(x) = get_head(x) === :call && (meaning = find_global(c, x.args[1])) !== nothing && is_own_thing(c.names, meaning.thing) &&
-        any(form -> startswith(string(form), string(make_type_call_form(get_name(c.names, meaning.thing)), "(")), c.forms)
-    question = find_type_question(c, callee)
-    is_type_call = gives_type(callee) || find_given_structs(c, callee) !== nothing || question !== nothing && make_type_call_form(question) in c.forms || callee isa Symbol && make_type_call_form(get(c.locals, callee, string(callee))) in c.forms || has_temporary && any(form -> occursin(TEMPORARY_CALL, string(form)), c.forms)
-    if is_type_call && constructor !== nothing && !any(argument -> get_head(argument) in (:parameters, :kw), arguments)
-        is_mixed = callee isa Symbol && can_hold_other_value(c, callee) && !any(argument -> get_head(argument) === :..., arguments)
-        is_mixed && return write_call_of_type_or_function!(c, callee, arguments)
-        add_given_structs!(c, callee)
-        return write_value!(c, make_list_constructor_call(constructor, callee, arguments))
-    end
-    named = find_named_type_call(c, callee, arguments)
-    named === nothing || return write_value!(c, named)
-    constructor !== nothing && can_be_type(c, callee) && !any(argument -> get_head(argument) in (:parameters, :kw, :...), arguments) && return write_call_of_type_or_function!(c, callee, arguments)
-    return write_arguments!(c, arguments; callee)
-end
-
-"The function of Giulia that gives the type for `typeof(value)` or for `Base.typename(T).wrapper`, or `nothing` for other code."
-function find_type_question(c::Conversion, x)
-    get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], typeof) && return "typeof"
-    return get_head(x) === :. && length(x.args) == 2 && x.args[2] == QuoteNode(:wrapper) && find_typename_argument(c, x.args[1]) !== nothing ? "get_type_without_braces" : nothing
-end
+"The text of a call of a value, such as a function in a variable or a type that only the run knows."
+write_value_call!(c::Conversion, callee, arguments) = write_arguments!(c, arguments; callee)
 
 "The types and the values of the arguments of `@invoke f(a::Int, b)`. An argument without a type gives `typeof(b)`."
 function split_typed_arguments(arguments)

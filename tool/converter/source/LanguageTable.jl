@@ -86,7 +86,6 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :character_output => ReasonRow("a character that `write` gets", "A, step 5"),
     :tuple_order => ReasonRow("a comparison of two tuples or of two texts with `<` or `>`", "operations"),
     :open_name => ReasonRow("`nameof` of a value with an open type", "operations"),
-    :type_call => ReasonRow("a call of a type that only the run knows", "another form"),
     :open_part => ReasonRow("a part of a value that is a tuple with names or `nothing`", "another form"),
     :text_places => ReasonRow("`eachindex` of a text", "the converter"),
     :named_values => ReasonRow("a list of pairs or a dictionary behind a `;`", "another form"),
@@ -152,9 +151,6 @@ const FIELD_TUPLE_MESSAGE = r"^field (\S+) is ((?:Tuple|Union)\{\S*\}), .+ gives
 
 "The message about a call that lacks a keyword without a default value, with the name of the keyword."
 const KEYWORD_MESSAGE = r"^\S+\(\) needs the keyword (\w+)$"
-
-"The message about a call of a type that only the run knows, with the name of the variable that has the type."
-const TYPE_CALL_MESSAGE = r"^a call needs a function, (\S+) gives (?:Type|DataType|UnionAll)\b"
 
 "The message about the part of a tuple with names, when the value can also be `nothing`, with the name of the part."
 const OPEN_PART_MESSAGE = r"^a value of Union\{.*NamedTuple.* can be no struct with a field (\S+); "
@@ -250,7 +246,6 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`\^` needs .*, it gets (String|SubString|Char)" => :text_operation,
     r"^`[<>]` needs two numbers, it gets (Tuple|String|SubString)" => :tuple_order,
     r"^`nameof` needs a type, " => :open_name,
-    TYPE_CALL_MESSAGE => :type_call,
     OPEN_PART_MESSAGE => :open_part,
     LIST_ITEM_MESSAGE => :tuple_in_list,
     FIELD_TUPLE_MESSAGE => :tuple_in_field,
@@ -264,7 +259,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :mixed_list => :mixed_list, :no_value => :stopping_call,
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples, :tuple_in_field => :tuple_in_field, :tuple_at_place => :open_tuple_place,
-    :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :type_call => :type_call, :open_part => :open_part,
+    :closure_before_value => :early_name, :open_field_name => :exact_field_name, :open_name => :open_name, :open_part => :open_part,
     :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call, :default_value => :default_value,
     :text_part => :whole_text, :present_value => :present_value, :open_type_value => :type_value, :empty_function => :empty_function, :known_result => :known_result,
     :own_list_parts => :own_list_parts, :splat_in_tuple => :own_list_parts, :joined_pairs => :joined_pairs, :open_wait => :open_wait, :emptied_list => :emptied_list, :tuple_places => :tuple_places, :named_tuple_part => :open_named_parts,
@@ -307,17 +302,13 @@ const OPEN_RULE_LIST = :open_rule_list
 const EXACT_VALUE = :exact_value
 
 "The kinds of messages that give a constant with a computed value the same form as a method."
-const CONSTANT_KINDS = (:own_list_parts, :joined_pairs, :type_call)
+const CONSTANT_KINDS = (:own_list_parts, :joined_pairs)
 
 "The form in which each branch of a conditional has a variable of its own for the variable `name`."
 make_branch_form(name) = Symbol("a variable in each branch for ", name)
 
 "The form in which the first value of the variable `name` has an open type."
 make_open_form(name) = Symbol("open the variable ", name)
-
-"The form in which a call of the variable `name` makes a value of a type that only the run knows."
-make_type_call_form(name) = Symbol("make a value of the type in ", name)
-const TEMPORARY_CALL = r"^make a value of the type in temporary_\d+$"
 
 "The form in which a value whose part has the name `name` has an open type at the read of this part."
 make_part_form(name) = Symbol("open the value for its part ", name)
@@ -337,7 +328,7 @@ end
 
 "The forms that have the name of a variable, of a part, of an argument or of a function. Each one has the message with this name, and the function that makes the form from the match."
 const NAMED_FORMS = Dict{Symbol, Tuple{Regex, Function}}(
-    :early_name => (EARLY_NAME_MESSAGE, found -> make_early_form(found[1])), :type_call => (TYPE_CALL_MESSAGE, found -> make_type_call_form(found[1])),
+    :early_name => (EARLY_NAME_MESSAGE, found -> make_early_form(found[1])),
     :open_part => (OPEN_PART_MESSAGE, found -> make_part_form(found[1])), :default_value => (DEFAULT_MESSAGE, found -> make_default_form(found[1])),
     :whole_text => (TEXT_PART_MESSAGE, read_text_form), :present_value => (PRESENT_MESSAGE, found -> make_present_form(found[2], found[1])),
     :type_value => (TYPE_VALUE_MESSAGE, found -> make_present_form("Type", found[1])),

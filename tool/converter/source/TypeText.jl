@@ -62,8 +62,7 @@ never give a value, and `used_stopping` those of them with a call whose value th
 values of those lists that the converter asked for. `foreign_tests` has the tests that can reach a
 call of C. `first_values` has the arguments that make the first value of each constant that changes, and `reached_constants`
 those constants for each test that can reach one. `starts` has the functions that a run of the part starts with and that are no
-tests, such as the start function of a program. `type_value_names` has the arguments, the keywords and the fields that
-get a type of the program as their value somewhere.
+tests, such as the start function of a program.
 `own_functions` has the functions of Julia that are functions of the program in Giulia, because the program has methods of them and Giulia does not have them.
 `listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
 whether the lists and the tables keep them. A whole program keeps each of them.
@@ -86,13 +85,12 @@ struct ProgramNames
     first_values::Dict{Thing, Tuple}
     reached_constants::Dict{Thing, Vector{Thing}}
     starts::Set{Thing}
-    type_value_names::Set{Symbol}
     listed_things::Dict{Thing, Bool}
     own_functions::Set{Thing}
     left_out_checks::Vector{LeftOutCheck}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Set(), LeftOutCheck[])
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Dict(), Set(), LeftOutCheck[])
 
 "Whether `thing` belongs to the program: a module of the program has it, or it is one of its `own_functions`."
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1]) || thing in names.own_functions
@@ -407,6 +405,8 @@ count_name(x, name::Symbol) = x === name ? 1 : x isa Expr ? sum(part -> count_na
 function write_type!(c::Conversion, x)
     value = mentions_name(x, keys(c.locals)) && !(x isa Expr && x.head === :.) ? nothing : compute_type(c, x)
     value === nothing || return write_type_value!(c, value)
+    open_type = write_open_type!(c, x)
+    open_type === nothing || return open_type
     add_reason!(c, :type_as_value)
     return "TypeValue"
 end

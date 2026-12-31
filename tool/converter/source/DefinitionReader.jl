@@ -44,45 +44,6 @@ ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing
     ProgramPart(tests, packages, entries, julia_tests, run_list, whole_modules, stops, must_run, whole_lists)
 
 """
-The function of a program that makes a value of a struct from a list, for
-[`ListConstructor.jl`](ListConstructor.jl).
-
-- `owner`, `name`: the function. The rules define it without a method, because the program does not have it.
-- `supertype`: each struct of the program below this type gets a method. A union stands for more than one type.
-- `count_parameters`: gives the number of the type parameters that the constructors of a struct
-  take in braces. They are the first ones in the head of the struct. For `nothing`, the struct gets no method.
-- `find_other_counts`: gives the counts of values, besides the count of the fields, with which the program calls a struct. The method
-  takes such a count when Julia has a constructor for it.
-"""
-struct ListConstructor
-    owner::Module
-    name::Symbol
-    supertype::Type
-    count_parameters::Function
-    find_other_counts::Function
-end
-
-ListConstructor(owner, name, supertype, count_parameters) = ListConstructor(owner, name, supertype, count_parameters, type -> Int[])
-
-"""
-The function of a program that makes a value of a struct from a list and a dictionary with names, for
-[`NameConstructor.jl`](NameConstructor.jl).
-
-- `owner`, `name`: the function. The rules define it without a method, because the program does not have it.
-- `supertype`: each struct of the program below this type gets a method, when it has a constructor with keywords.
-- `has_name`: tells whether a run can find a type by a name. It gets each struct below `supertype`, and also a struct with fixed type
-  parameters that has a name and constructors of its own, such as `const RedBox = Box{Red}`. By default, only the first ones have a name.
-"""
-struct NameConstructor
-    owner::Module
-    name::Symbol
-    supertype::Type
-    has_name::Function
-end
-
-NameConstructor(owner, name, supertype) = NameConstructor(owner, name, supertype, type -> Base.unwrap_unionall(type).name.wrapper === type)
-
-"""
 A question of a program whether a function of Julia has a method for some values, for
 [`MethodQuestion.jl`](MethodQuestion.jl).
 
@@ -124,8 +85,6 @@ What the converter must know about one program.
   or types that the code names becomes the list that Julia gives, because a program of Giulia can not ask for methods.
 - `foreign_packages`: the packages with the declarations of a library of C, each with its first file. The
   converter takes only the declarations that the program names.
-- `list_constructor`: the function that makes a value of a struct from a list, or `nothing`.
-- `name_constructor`: the function that makes a value of a struct from a list and a dictionary with names, or `nothing`.
 - `method_questions`: the questions whether a function of Julia has a method for some values.
 - `fixed_types`: the types whose values never change, and whose constructors change nothing else. A constant
   with such a value stays a constant, as in [`ComputedConstant.jl`](ComputedConstant.jl).
@@ -157,8 +116,6 @@ struct ProgramRules
     type_functions::Vector{Function}
     list_functions::Vector{Function}
     foreign_packages::Vector{Pair{Module, String}}
-    list_constructor::Union{ListConstructor, Nothing}
-    name_constructor::Union{NameConstructor, Nothing}
     method_questions::Vector{MethodQuestion}
     fixed_types::Vector{Type}
     macro_questions::Vector{Function}
@@ -169,12 +126,12 @@ struct ProgramRules
     module_tables::Vector{Module}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], list_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, name_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], build_macros = Symbol[], whole_program_limit = nothing, branch_functions = Pair{String, Vector{String}}[], module_tables = Module[]) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, list_functions, foreign_packages, list_constructor, name_constructor, method_questions, fixed_types, macro_questions, start_constants, build_macros, whole_program_limit, branch_functions, module_tables)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], list_functions = Function[], foreign_packages = Pair{Module, String}[], method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], build_macros = Symbol[], whole_program_limit = nothing, branch_functions = Pair{String, Vector{String}}[], module_tables = Module[]) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, list_functions, foreign_packages, method_questions, fixed_types, macro_questions, start_constants, build_macros, whole_program_limit, branch_functions, module_tables)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.list_functions, rules.foreign_packages, rules.list_constructor, rules.name_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.build_macros, rules.whole_program_limit, rules.branch_functions, rules.module_tables)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.list_functions, rules.foreign_packages, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.build_macros, rules.whole_program_limit, rules.branch_functions, rules.module_tables)
 
 "The first file of the package outside of the folder of the program that has the file `file`, or `nothing`. The rules name such a package in `packages`."
 function find_outer_entry(rules::ProgramRules, file::String)
@@ -194,7 +151,7 @@ function get_source_path(rules::ProgramRules, file::String)
     return joinpath("package", first(splitext(basename(entry))), relpath(file, dirname(dirname(entry))))
 end
 
-"The origin of a method that the converter adds: that of an added replacement, or one of the constructor function."
+"The origin of a method that the converter adds: that of an added replacement, or of no file."
 const ADDED = Symbol("the converter")
 
 """
