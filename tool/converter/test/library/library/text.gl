@@ -56,3 +56,8 @@ function count₇₀(pattern::P, text::S;
         S<:Union{String,SubString{String}}}
     return length(findall(pattern, text; overlap))
 end
+
+# The lines of a stream, from its place to its end.
+function eachline₆₈₄₀(stream::IOBuffer; keep::Bool = false)::Vector{String}
+    return readlines(stream; keep)
+end

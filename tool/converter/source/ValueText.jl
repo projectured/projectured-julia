@@ -296,6 +296,7 @@ function write_library_value!(c::Conversion, meaning::Meaning)
     # Julia changes `pi` into a `Float64` in each operation with a `Float64` or an `Int`.
     meaning.value isa AbstractIrrational && return write_literal!(c, Float64(meaning.value))
     meaning.value === C_NULL && return "C_NULL"
+    meaning.value === MergeSort && return "MergeSort"
     meaning.value === missing && return "missing"
     meaning.value === Colon() && return ":"
     meaning.thing in LIBRARY_VALUES && string(meaning.thing[2]) in c.names.library.names && return string(meaning.thing[2])
@@ -375,12 +376,11 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :ref && return write_index!(c, x)
     (head === :&& || head === :||) && return write_junction!(c, x)
     head === :comparison && return write_comparison!(c, items)
-    head === :vect && return isempty(items) ? "Any[]" : write_list!(c, items)
+    head === :vect && return !isempty(items) ? write_list!(c, items) : OLDER_FORMS in c.forms ? "Any[]" : "[]"
     head === :string && return write_interpolation!(c, items)
     head === :tuple && return write_tuple!(c, items)
     head === :parameters && return write_tuple!(c, Any[x])
     head === :(::) && return length(items) == 2 ? string("(", write_value!(c, items[1]), "::", write_type!(c, items[2]), ")") : add_form!(c, :other_form, "0", detail = "`::Type` as a value")
-    head === :curly && length(items) == 1 && has_meaning(c, items[1], Union) && has_support(c, "Never") && return "Never"
     head === :curly && return write_type!(c, x)
     if head === :do
         # The closure is the first value of the call.
@@ -505,10 +505,18 @@ function write_block_text!(c::Conversion, x::Expr)
         return is_short ? string("(", chopprefix(texts[1], "if "), " ? ", lstrip(texts[2]), " : ", lstrip(texts[4]), ")") : string("(", join([texts[1]; lines[2:end]], "\n"), ")")
     elseif length(texts) == 1
         is_assignment = x.head === :(=) || haskey(COMPOUND_OPERATORS, x.head)
-        return is_assignment ? string("(", texts[1], ";)") : is_jump(x) ? string("(", texts[1], ")") : texts[1]
+        return is_assignment ? string("(", write_names_in_brackets(texts[1]), ";)") : is_jump(x) ? string("(", texts[1], ")") : texts[1]
     end
     is_flat = !any(is_part, texts) && !any(contains('\n'), texts) && sum(length, texts) < 100
-    return is_flat ? string("(", join(texts, "; "), ")") : string("begin\n", join(indent_lines(lines), "\n"), "\n", start, "end")
+    return is_flat ? string("(", join(map(write_names_in_brackets, texts), "; "), ")") : string("begin\n", join(indent_lines(lines), "\n"), "\n", start, "end")
+end
+
+"The line `a, b = pair` as it stands between brackets, `(a, b) = pair`. Each other line stays."
+function write_names_in_brackets(line::AbstractString)
+    x = Meta.parse(line; raise = false)
+    is_open = get_head(x) === :(=) && get_head(x.args[1]) === :tuple && !startswith(line, "(")
+    place = is_open ? findfirst(" = ", line) : nothing
+    return place === nothing ? line : string("(", line[1:first(place)-1], ")", line[first(place):end])
 end
 
 is_jump(x) = get_head(x) in (:return, :break, :continue)
@@ -965,13 +973,10 @@ function write_rule!(c::Conversion, generator::Expr, fit_value::Function)
     has_test && (parts = parts[1].args[2:end])
     is_flat == (get_head(value) in (:generator, :flatten)) && length(parts) == 1 || return nothing
     target, items = parts[1].args
-    names = get_head(target) === :tuple ? target.args : Any[target]
-    all(name -> name isa Symbol, names) || return nothing
+    is_name_tree(target) || return nothing
     list = write_iterated!(c, items)
-    return write_in_scope!(c, :closure; arguments = Symbol[names...]) do
-        texts = [is_unused_name(name) ? "_" : c.locals[name] for name in names]
-        place = target isa Symbol ? only(texts) : string("(", join(texts, ", "), length(texts) == 1 ? ",)" : ")")
-        loop = string(" for ", place, " in ", list, has_test ? string(" if ", write_value!(c, test)) : "")
+    return write_in_scope!(c, :closure; arguments = find_target_names(target)) do
+        loop = string(" for ", write_names!(c, target), " in ", list, has_test ? string(" if ", write_value!(c, test)) : "")
         is_flat || return (write_value!(c, fit_value(value)), loop)
         inner = write_rule!(c, value, fit_value)
         return inner === nothing ? nothing : (inner[1], string(loop, inner[2]))
@@ -1039,7 +1044,7 @@ The arguments of a call of the library function `value`. A type in the place of 
 `item -> Float64(item)`, because Giulia calls no type that only the run knows.
 """
 function write_out_called_type(c::Conversion, value, arguments)
-    place = haskey(CALLING_FUNCTIONS, value) ? findfirst(argument -> !(get_head(argument) in (:parameters, :kw)), arguments) : nothing
+    place = OLDER_FORMS in c.forms && haskey(CALLING_FUNCTIONS, value) ? findfirst(argument -> !(get_head(argument) in (:parameters, :kw)), arguments) : nothing
     place !== nothing && is_type_name(c, arguments[place]) && !any(argument -> get_head(argument) === :..., arguments) || return arguments
     given = count(argument -> !(get_head(argument) in (:parameters, :kw)), arguments) - 1
     names = [gensym("item") for _ in 1:(CALLING_FUNCTIONS[value] == -1 ? given : CALLING_FUNCTIONS[value])]
@@ -1166,7 +1171,7 @@ end
 Whether `x` is `fieldnames(typeof(value))` with a value that can be a tuple. The names of its parts are numbers. A loop directly over the
 names takes only symbols, and a loop over a variable takes both.
 """
-gives_open_names(c::Conversion, x) = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], fieldnames) && get_head(x.args[2]) === :call &&
+gives_open_names(c::Conversion, x) = OLDER_FORMS in c.forms && get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], fieldnames) && get_head(x.args[2]) === :call &&
     length(x.args[2].args) == 2 && has_meaning(c, x.args[2].args[1], typeof) && is_open_list(c, x.args[2].args[2], true)
 
 "Whether `x` is the `:` of a range. Inside a macro, it has the name of a module, as each other global name."
@@ -1343,7 +1348,7 @@ function write_call!(c::Conversion, x::Expr)::String
         OLDER_FORMS in c.forms && return write_value!(c, make_tuple_code(arguments[1]))
         return string("Tuple(", write_arguments!(c, arguments), ")")
     end
-    if meaning.value === Symbol && !takes_many_values(c.names.library, "Symbol") && (length(arguments) != 1 || arguments[1] isa Char || get_head(arguments[1]) === :call && has_meaning(c, arguments[1].args[1], Char))
+    if meaning.value === Symbol && OLDER_FORMS in c.forms && (length(arguments) != 1 || arguments[1] isa Char || get_head(arguments[1]) === :call && has_meaning(c, arguments[1].args[1], Char))
         return string("Symbol(string(", write_arguments!(c, arguments), "))")
     end
     # Julia takes the bytes out of the list. Giulia asks for a copy, which is the same for a list that has no name.
@@ -1857,7 +1862,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     arguments = write_out_called_type(c, value, arguments)
     has_splat = any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
     value === join && !has_splat && !isempty(arguments) && (arguments = Any[write_joined_texts(c, arguments[1]); arguments[2:end]])
-    value in (sort, sort!, sortperm) && (arguments = drop_sort_method(c, arguments))
+    OLDER_FORMS in c.forms && value in (sort, sort!, sortperm) && (arguments = drop_sort_method(c, arguments))
     if value in ITERATING_FUNCTIONS && !has_splat && !isempty(arguments)
         has_generator = get_head(arguments[end]) === :generator
         if value in (any, all) && length(arguments) == 1 && is_simple_generator(arguments[1])
@@ -1895,7 +1900,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     end
     # Giulia has no call of `setindex!`. A statement of this kind is an assignment already, and this call gives a value.
     value === setindex! && !has_splat && length(arguments) == 3 && has_support(c, "set_item!") && return write_value!(c, Expr(:support, "set_item!", arguments...))
-    value in (repr, sprint) && (arguments = map(write_output_context, arguments))
+    (value === repr || value === sprint && OLDER_FORMS in c.forms) && (arguments = map(write_output_context, arguments))
     if value in (===, !==, ==, !=) && length(arguments) == 2 && all(part -> is_typename_call(c, part) || names_type_of_value(c, part), arguments)
         left, right = map(part -> write_plain_type!(c, find_typename_argument(c, part)), arguments)
         return string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")")
@@ -1910,9 +1915,9 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return answer
     elseif is_library_question(value, thing) && isempty(arguments)
         return string(Base.invokelatest(value))
-    elseif value === round && length(arguments) == 2 && !(OLDER_FORMS in c.forms) && any(name -> find_only_option(arguments, name) isa Int, (:digits, :sigdigits))
+    elseif value === round && length(arguments) == 2 && !(OLDER_FORMS in c.forms) && any(name -> find_only_option(arguments, name) !== nothing, (:digits, :sigdigits))
         name = find_only_option(arguments, :digits) === nothing ? :sigdigits : :digits
-        return string("round(", write_value!(c, arguments[2]), "; ", name, " = ", find_only_option(arguments, name), ")")
+        return string("round(", write_value!(c, arguments[2]), "; ", name, " = ", write_value!(c, find_only_option(arguments, name)), ")")
     elseif value === round && length(arguments) == 2 && has_support(c, "round_to_digits") && find_only_option(arguments, :digits) !== nothing
         return write_value!(c, Expr(:support, "round_to_digits", arguments[2], find_only_option(arguments, :digits)))
     elseif value === round && length(arguments) == 2 && has_support(c, "round_to_significant_digits") && find_only_option(arguments, :sigdigits) !== nothing
@@ -1979,7 +1984,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value === isless && OLDER_FORMS in c.forms && length(arguments) == 2 && all(argument -> get_head(argument) === :tuple, arguments) && takes_values(c, (:Base, :cmp), 2)
         # An older `isless` of Giulia compares numbers and characters, and its `cmp` compares any two values in the same order.
         return string("(", write_value!(c, Expr(:call, GlobalRef(Base, :cmp), arguments...)), " < 0)")
-    elseif value === (^) && length(arguments) == 2 && !has_splat && (arguments[1] isa Char || gives_text(c, arguments[1]))
+    elseif value === (^) && OLDER_FORMS in c.forms && length(arguments) == 2 && !has_splat && (arguments[1] isa Char || gives_text(c, arguments[1]))
         return write_value!(c, Expr(:call, GlobalRef(Base, :repeat), arguments...))
     elseif value === (^) && :open_product in c.forms && length(arguments) == 2 && !has_splat
         return write_value!(c, Expr(:support, "raise_or_repeat", arguments...))
@@ -2011,7 +2016,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), arguments[1], make_whole_text(c, arguments[2], thing[2])))
     elseif value in (parse, tryparse) && :open_call in c.forms && length(arguments) == 2 && !has_splat && find_open_parse(c, value, arguments[1]) !== nothing
         return string(find_open_parse(c, value, arguments[1]), "(", write_value!(c, arguments[2]), ")")
-    elseif value === error && length(arguments) != 1 && !takes_many_values(c.names.library, "error")
+    elseif value === error && length(arguments) != 1 && OLDER_FORMS in c.forms
         return string("error(string(", write_arguments!(c, arguments), "))")
     elseif value === applicable && !has_splat && !isempty(arguments)
         return write_value_question!(c, arguments[1], arguments[2:end])
@@ -2061,7 +2066,7 @@ function simplify_iterated(c::Conversion, x, is_function::Bool)
     is_older && head === :tuple && !isempty(x.args) && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args) &&
         return any(part -> part isa Union{Symbol, GlobalRef, Expr}, x.args) ? Expr(:ref, GlobalRef(Core, :Any), x.args...) : Expr(:vect, x.args...)
     head === :generator && return Expr(:hidden_list, Expr(:comprehension, x))
-    return something(make_joined_list(c, x), x)
+    return is_older ? something(make_joined_list(c, x), x) : x
 end
 
 "The arguments of a sort without `alg = MergeSort`. The sort of Giulia always keeps the places of two equal items, as `MergeSort` does."

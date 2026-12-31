@@ -84,7 +84,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     @testset "constants that change" begin
         @test find_foreign(:CALL_COUNT).text == "const CALL_COUNT = ScopedValue{Union{Nothing,Ref{Int}}}(nothing)"
         @test find_foreign(:get_last_name).text == "function get_last_name()\n    return (LAST_NAME[]::Ref{Union{Nothing,String}})[]\nend"
-        @test occursin("\n    (CALL_COUNT[]::Ref{Int})[] = ((CALL_COUNT[]::Ref{Int})[] + 1)\n", find_foreign(:count_call).text)
+        @test occursin("\n    (CALL_COUNT[]::Ref{Int})[] += 1\n", find_foreign(:count_call).text)
         # Each test that reaches the constants gives them their first values, and each other test stays as it is.
         test = find_foreign(:test_process_state_constants_that_change, FOREIGN_PART).text
         @test occursin("()\n    return with(CALL_COUNT => Ref{Int}(0), CALL_LOCK => ReentrantLock(), LAST_NAME => Ref{Union{Nothing,String}}(nothing)) do\n        if !", test) && endswith(test, "\n        return true\n    end\nend")
@@ -106,7 +106,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         make_copy(limit) = size -> size < limit
         make_other(limit) = size -> size > limit
         @test same(make_test(3), make_copy(3)) && !same(make_test(3), make_copy(4)) && !same(make_test(3), make_other(3)) && !same(length, size)
-        @test startswith(find_foreign(:GRID_MARKS).text, "const GRID_MARKS::Vector{GridMark} = compute_value(Vector{GridMark}) do\n    temporary_1 = GridMark[]\n    for name in (:left, :right)\n        for place in (1, 2)\n")
+        @test find_foreign(:GRID_MARKS).text == "const GRID_MARKS::Vector{GridMark} = [GridMark(name, place) for name in (:left, :right) for place in (1, 2)]"
         @test startswith(find_foreign(:SIZE_RULES).text, "const SIZE_RULES::") && occursin("for rule in SIZE_RULES\n", find_foreign(:describe_size).text)
     end
 
@@ -163,7 +163,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
 
     @testset "numbers and texts" begin
         @test occursin("reinterpret(UInt64, (-1))", find_foreign(:test_number_types_large_numbers, FOREIGN_PART).text)
-        @test occursin("return Symbol(string(Char(code)))", find_foreign(:name_key).text) && occursin("return String(copy(", find_foreign(:make_text).text)
+        @test occursin("Symbol(Char(code))", find_foreign(:name_key).text) && occursin("return String(copy(", find_foreign(:make_text).text)
     end
 
     @testset "calls that talk to Julia" begin
@@ -184,15 +184,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test find_foreign(:name_system).text == """
             function name_system()
                 is_apple = false
-                if (is_apple || false)
-                    return "another"
-                else
-                    if true
-                        return "Linux"
-                    else
-                        return "none"
-                    end
-                end
+                return ((is_apple || false) ? "another" : (true ? "Linux" : "none"))
             end"""
         # In a replacement, a word stands for the names of the methods with a `Val`.
         @test fill_value_names(ForeignProgram, "for name in VALUE_NAMES(count_corners)") == "for name in Symbol[:line, :square]"

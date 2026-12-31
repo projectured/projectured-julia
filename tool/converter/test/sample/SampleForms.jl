@@ -3283,3 +3283,70 @@ end
 "A chain of comparisons with a call in the middle, as the value of a method and as a test."
 is_first_between(low, entry, high) = low <= first(entry) <= high
 make_first_test(low, high) = entry -> low < first(entry) < high && last(entry) == high
+
+"Lists of pairs from two lists and from the places of a list, and names in brackets in brackets."
+pair_marks(names, counts) = collect(zip(names, counts))
+name_first_places(names) = map(first, enumerate(names))
+function find_same_mark(marks)
+    for (place, (name, count)) in enumerate(marks)
+        length(name) == count && return place
+    end
+    return 0
+end
+list_mark_counts(marks) = [count for (place, (name, count)) in enumerate(marks)]
+function add_corners(first_corner, last_corner)
+    (left, top), (right, bottom) = first_corner, last_corner
+    return (left + right, top + bottom)
+end
+
+"Two variables that get their value in the brackets of a condition."
+split_corner(corner) = (first(corner), last(corner))
+function measure_corner(corner)
+    if ((left, top) = split_corner(corner); left > 0 && top > 0)
+        return left * top
+    end
+    return 0
+end
+
+"Texts with a power and with a control character, a pattern without a case and a symbol of three parts."
+const MARK_PATTERN = r"^mark"i
+indent_mark(count) = " " ^ count * "\e[7m"
+is_mark_text(text::AbstractString) = occursin(MARK_PATTERN, text)
+name_mark(name, count) = Symbol(name, "_", count)
+function check_mark(count, limit)
+    count > limit && error("the count ", count, " is above ", limit)
+    return count
+end
+
+"Dictionaries with their pairs, as a constant and as a value."
+const MARK_COUNTS = Dict{Symbol, Int}(:open => 1, :close => 2)
+count_known_mark(name) = get(MARK_COUNTS, name, 0)
+make_mark_words(value) = Dict{String, Any}("value" => value, "size" => 2)
+
+"The fields of a value whose type only the run knows, in a list and in a loop."
+list_field_names(value) = [name for name in fieldnames(typeof(value))]
+function find_wide_field(value)
+    for name in fieldnames(typeof(value))
+        name === :width && return getfield(value, name)
+    end
+    return nothing
+end
+
+"The tests for `nothing`, for `missing` and for the empty union, and an empty list."
+describe_absent(value) = isnothing(value) ? "nothing" : value === missing ? "missing" : value === Union{} ? "no type" : "a value"
+keep_known(items) = filter(!isnothing, items)
+is_whole_range(index) = index === (:)
+make_empty_list() = []
+
+"A number without a sign, an order that keeps equal items, a rounded number and a variable with the name `where`."
+add_unsigned(count, step::UInt) = UInt(count) + step
+sort_marks(marks) = sort(marks; by = last, alg = MergeSort)
+round_share(share, digits::Int) = round(share; digits)
+find_place(; where = 1) = where
+print_short(value) = sprint(show, value; context = :limit => true)
+list_line_lengths(text) = [length(line) for line in eachline(IOBuffer(text))]
+is_place_in_text(place, text) = 1 <= place[1] <= length(text)
+
+"A change as the value of a short function and of a closure."
+set_mark_count!(counts, name, count) = counts[name] = count
+raise_items!(counter, steps) = map(step -> counter.count += step, steps)

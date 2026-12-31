@@ -1086,6 +1086,28 @@ function test_forms()
         @test SampleProgram.is_label_or_box(first_box) && SampleProgram.is_label_or_box(SampleProgram.make_crate(1)) && !SampleProgram.is_label_or_box("a")
         @test SampleProgram.find_crate_type(true) === SampleProgram.Label && SampleProgram.find_crate_type(false) === SampleProgram.Box
     end
+    @testset "forms that stay as they are" begin
+        marks = [("a", 2), ("bc", 2), ("d", 1)]
+        @test SampleProgram.pair_marks(["a", "b"], [3, 4, 5]) == [("a", 3), ("b", 4)] && SampleProgram.name_first_places(["a", "b"]) == [1, 2]
+        @test SampleProgram.find_same_mark(marks) == 2 && SampleProgram.find_same_mark(marks[1:1]) == 0 && SampleProgram.list_mark_counts(marks) == [2, 2, 1]
+        @test SampleProgram.add_corners((1, 2), (3, 5)) == (4, 7) && SampleProgram.measure_corner((2, 3)) == 6 && SampleProgram.measure_corner((0, 3)) == 0
+        @test SampleProgram.indent_mark(2) == "  \x1b[7m" && SampleProgram.is_mark_text("Marks") && !SampleProgram.is_mark_text("a mark")
+        @test SampleProgram.name_mark("a", 2) === :a_2 && SampleProgram.check_mark(1, 2) == 1
+        @test_throws ErrorException SampleProgram.check_mark(3, 2)
+        @test SampleProgram.count_known_mark(:close) == 2 && SampleProgram.count_known_mark(:other) == 0
+        @test SampleProgram.make_mark_words("a") == Dict{String, Any}("value" => "a", "size" => 2)
+        box = SampleProgram.Box(4)
+        @test :width in SampleProgram.list_field_names(box) && SampleProgram.find_wide_field(box) == 4 && SampleProgram.find_wide_field(1 => 2) === nothing
+        @test map(SampleProgram.describe_absent, Any[nothing, missing, Union{}, 1]) == ["nothing", "missing", "no type", "a value"]
+        @test SampleProgram.keep_known([1, nothing, 2]) == [1, 2] && SampleProgram.is_whole_range(:) && !SampleProgram.is_whole_range(1) && isempty(SampleProgram.make_empty_list())
+        @test SampleProgram.add_unsigned(1, UInt(2)) === UInt(3) && SampleProgram.sort_marks(marks) == [("d", 1), ("a", 2), ("bc", 2)]
+        @test SampleProgram.round_share(0.126, 2) == 0.13 && SampleProgram.find_place() == 1 && SampleProgram.find_place(; where = 2) == 2
+        @test SampleProgram.print_short([1, 2]) == "[1, 2]" && SampleProgram.list_line_lengths("ab\n\nc") == [2, 0, 1]
+        @test SampleProgram.is_place_in_text((2, 1), "ab") && !SampleProgram.is_place_in_text((3, 1), "ab")
+        counts = Dict{String, Int}(); counter = SampleProgram.Counter(1, Int[])
+        @test SampleProgram.set_mark_count!(counts, "a", 3) == 3 && counts == Dict("a" => 3)
+        @test SampleProgram.raise_items!(counter, [1, 2]) == [2, 4] && counter.count == 4
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end

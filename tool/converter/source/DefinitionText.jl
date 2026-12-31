@@ -939,6 +939,7 @@ end
 "Whether the code `value` of a constant with the type `type` is a call of this type, so that a reader and Giulia know the type of the constant without its name."
 function names_type_of_constant(c::Conversion, value, type::Type)
     OLDER_FORMS in c.forms && return false
+    get_head(value) === :call && value.args[1] isa LibraryMacro && return type === Regex                      # `r"…"`
     called = get_head(value) === :call ? find_global(c, value.args[1]) : nothing
     return called !== nothing && called.value === type && isconcretetype(type)
 end

@@ -565,8 +565,7 @@ function write_loop_part!(c::Conversion, parts, body; outer = Symbol[], is_ended
     # The variable of the loop hides another one with its name, as in Julia.
     write_in_scope!(c, OLDER_FORMS in c.forms ? :block : :argument; arguments = find_target_names(target)) do
         inner = Pair{String, Expr}[]
-        is_flat(part) = part isa Symbol
-        if get_head(target) === :tuple && all(is_flat, target.args) && !(:by_index in c.forms)
+        if get_head(target) === :tuple && !(:by_index in c.forms) && (all(part -> part isa Symbol, target.args) || keeps_names(c, target))
             names = [write_part_target!(c, inner, part) for part in target.args]
             name = string("(", join(names, ", "), length(names) == 1 ? ",)" : ")")
         elseif get_head(target) === :tuple

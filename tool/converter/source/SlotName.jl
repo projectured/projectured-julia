@@ -51,7 +51,7 @@ before all others. A union with `Any` in it is `Any`.
 """
 function simplify_type(type::TypeTree)
     type.name == "Cvoid" && return TypeTree("Nothing")
-    Symbol(type.name) in C_TYPE_NAMES && return TypeTree(GIULIA_TYPES[getfield(Base, Symbol(type.name))], type.parts)
+    Symbol(type.name) in SECOND_TYPE_NAMES && return TypeTree(GIULIA_TYPES[getfield(Base, Symbol(type.name))], type.parts)
     isempty(type.parts) && return type
     if type.name == "Union"
         members = TypeTree[]

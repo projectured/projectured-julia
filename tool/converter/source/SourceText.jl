@@ -59,6 +59,8 @@ function make_long_form(x, is_used::Bool = true)
     head in (:quote, :inert) && return Expr(head, map(remove_lines, items)...)
     if head === :macrocall
         get_macro_name(items[1]) in HINT_MACROS && return make_long_form(items[end], is_used)
+        get_macro_name(items[1]) === Symbol("@r_str") && return Expr(:call, :Regex, items[2:end]...)
+        get_macro_name(items[1]) === Symbol("@cmd") && return Expr(head, items[1], replace(items[2], r"\$([A-Za-z_]\w*)" => s"$(\1)"))      # `$name` and `$(name)` are one form
         return Expr(head, items[1], map(make_long_form, items[2:end])...)
     elseif head === :comparison && length(items) > 3
         pairs = [Expr(:call, items[place], items[place-1], items[place+1]) for place in 2:2:length(items)]
@@ -173,8 +175,6 @@ function has_same_meaning(source, written)
     if head === :value && !(written_head in (:value, :return))
         return written_head in (:call, :(=)) && has_same_meaning(source.args[1], written)
     elseif head in (:value, :return) && written_head in (:value, :return)
-        # An assignment behind a `=` or a `->` gives no value in Giulia, and one behind a `return` does.
-        head !== written_head && get_head(head === :value ? source.args[1] : written.args[1]) === :(=) && return false
         return all(splat(has_same_meaning), zip(source.args, written.args))
     end
     source isa Expr && written isa Expr || return isequal(source, written) && typeof(source) == typeof(written)
@@ -202,14 +202,6 @@ function list_body_statements(node::SourceNode)
     body = get_parts(node)[2]
     is_block = kind(body) == K"block"
     return WrittenStatements(is_block ? get_parts(body) : SourceNode[body], kind(node) == K"->" && (!is_block || has_flags(body, JuliaSyntax.PARENS_FLAG)))
-end
-
-"Whether the value of `node` is an assignment without a `return`, as in `f(box) = (box.size = 3)`. In Giulia, such a function gives no value."
-function gives_change(node::SourceNode)
-    is_short_method_node(node) || kind(node) == K"->" || return false
-    body = get_parts(node)[2]
-    is_block = kind(body) == K"block"
-    return (!is_block || has_flags(body, JuliaSyntax.PARENS_FLAG)) && kind(is_block ? last(get_parts(body)) : body) in KSet"= op="
 end
 
 is_closure_node(node::SourceNode) = kind(node) == K"->" || kind(node) == K"function" && length(get_parts(node)) == 2 && kind(get_parts(node)[1]) == K"tuple"
@@ -377,7 +369,6 @@ function write_joined_form(form::SourceForm, source::SourceNode, written::Source
         return write_joined_form(form, last(get_parts(source)), written, is_used)
     end
     has_same_form(source, written, is_used) && !has_refused_text(source) && return get_text(source)
-    is_closure_node(source) && gives_change(source) && !gives_change(written) && return nothing
     is_short_keyword(source, written) && return get_text(source)
     pairs = kind(source) == K"doc" || is_mark(source) ? PartPair[(last(get_parts(source)), written)] : match_parts(source, written)
     if is_short_method_node(source) && kind(written) == K"function" && !is_closure_node(written) && (pairs === nothing || has_typed_result(written) || needs_lines(last(pairs)...))
@@ -388,7 +379,7 @@ function write_joined_form(form::SourceForm, source::SourceNode, written::Source
     text = write_joined_parts(form, source, pairs, is_used)
     # A method in one line, as in `f(x) = (a; b)`, has no place for a statement of more than one line, and its block gives its value without a `return`.
     is_block = is_short_method_node(source) && kind(get_parts(source)[2]) == K"block"
-    is_wide = is_short_method_node(source) && gives_change(source) || is_block && (text === nothing || !occursin('\n', get_text(source)) && occursin('\n', text) || has_return(get_returned_node(last(list_body_statements(written).nodes))))
+    is_wide = is_block && (text === nothing || !occursin('\n', get_text(source)) && occursin('\n', text) || has_return(get_returned_node(last(list_body_statements(written).nodes))))
     (is_wide || text === nothing) && resize!(form.changes, change_count)
     return is_wide ? write_long_method(form, source, written) : text
 end
@@ -453,7 +444,7 @@ of a string such as `\\e`, and `+(first, others...)`, which is `(+)(first, other
 """
 function has_refused_text(node::SourceNode)
     is_text = kind(node) in KSet"String Char" && is_leaf(node) && !has_flags(node, JuliaSyntax.RAW_STRING_FLAG)
-    is_refused = is_text && match(r"^(?:[^\\]|\\[\\ntr\"'$xu\n])*$", get_text(node)) === nothing || is_mark(node) && !(get_mark_name(node) in KEPT_MARKS) ||
+    is_refused = is_text && match(r"^(?:[^\\]|\\[\\ntreabfv\"'$xu\n])*$", get_text(node)) === nothing || is_mark(node) && !(get_mark_name(node) in KEPT_MARKS) ||
         is_open_operator_call(node)
     return is_refused || any(has_refused_text, get_parts(node))
 end

@@ -543,7 +543,7 @@ const OTHER_NAMES = :other_names
 "The words that no name of a program can be. A variable can have those of `FUNCTION_WORDS`."
 const RESERVED_NAMES = Set{String}(split(
     "baremodule begin break catch const continue do else elseif end export false finally for function global if import let " *
-    "local macro module quote return struct true try using while new requires provides declares keeps maintains restrictions isa in where nothing Inf NaN " *
+    "local macro module quote return struct true try using while new requires provides declares keeps maintains restrictions isa in nothing Inf NaN " *
     "Inf32 NaN32 length push! pop! copy codeunit ncodeunits div rem xor typeof error fix_address! free_address! objectid " *
     "hasmethod undef reinterpret sqrt round ccall cglobal throw rethrow Int Any Vector Tuple NamedTuple Ptr Union Cvoid " *
     "C_NULL unsafe_load unsafe_store! unsafe_string"))

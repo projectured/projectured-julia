@@ -83,6 +83,7 @@ end
 function write_part_target!(c::Conversion, inner, part)
     part isa Symbol && return is_unused_name(part) ? "_" : write_target_name!(c, part)
     if get_head(part) === :tuple
+        keeps_names(c, part) && return write_names!(c, part)
         push!(inner, make_temporary!(c) => part)
         return first(last(inner))
     elseif get_head(part) === :...
@@ -95,6 +96,14 @@ function write_part_target!(c::Conversion, inner, part)
     end
     return write_value!(c, part)
 end
+
+"Whether each part of the tuple `target` is a name, or another such tuple, as in `(index, (name, value))`. The older form has a line for each inner tuple."
+keeps_names(c::Conversion, target) = !(OLDER_FORMS in c.forms || :by_index in c.forms) && is_name_tree(target)
+is_name_tree(target) = target isa Symbol || get_head(target) === :tuple && !isempty(target.args) && all(is_name_tree, target.args)
+
+"The text of a target with only names and tuples of names."
+write_names!(c::Conversion, target) = !(target isa Symbol) ? string("(", join((write_names!(c, part) for part in target.args), ", "), length(target.args) == 1 ? ",)" : ")") :
+    is_unused_name(target) ? "_" : write_target_name!(c, target)
 
 "`(; a, b) = value` reads the fields with these names."
 function write_named_parts!(c::Conversion, parts, text::String)

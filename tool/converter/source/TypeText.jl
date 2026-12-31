@@ -473,13 +473,13 @@ function find_type_name(c::Conversion, x)
     return thing in c.names.type_names ? thing : nothing
 end
 
-"The names of C for a type of Julia, which are words of Giulia too."
-const C_TYPE_NAMES = Set([:Cint, :Cuint, :Cshort, :Cushort, :Clong, :Culong, :Clonglong, :Culonglong, :Cchar, :Cuchar, :Csize_t, :Cssize_t, :Cfloat, :Cdouble])
+"The second names of Julia for a type, most of them from C, which are words of Giulia too."
+const SECOND_TYPE_NAMES = Set([:UInt, :Cint, :Cuint, :Cshort, :Cushort, :Clong, :Culong, :Clonglong, :Culonglong, :Cchar, :Cuchar, :Csize_t, :Cssize_t, :Cfloat, :Cdouble])
 
-"The second name of Julia for a type, such as `Cint` and `UInt`, when the code `x` has it and Giulia has it too, or `nothing`."
+"The second name of Julia for a type, such as `Cint` and `UInt`, when the code `x` has it, or `nothing`."
 function find_second_name(c::Conversion, x)
     name = x isa GlobalRef ? x.name : x
-    name isa Symbol && !(OLDER_FORMS in c.forms) && (name in C_TYPE_NAMES || name === :UInt && "UInt" in c.names.library.names) || return nothing
+    name isa Symbol && !(OLDER_FORMS in c.forms) && name in SECOND_TYPE_NAMES || return nothing
     meaning = find_global(c, x)
     return meaning !== nothing && meaning.value === getfield(Base, name) ? string(name) : nothing
 end
@@ -533,7 +533,7 @@ function write_type_value!(c::Conversion, value)
     is_open_channel(c.names, value) && return "Channel"
     library_name = find_library_type(c.names, value)
     library_name === nothing || !isempty(Base.unwrap_unionall(value).parameters) || return library_name
-    value === Union{} && (add_reason!(c, :library_type, "Union{}"); return "Never")      # it lies below each type, so it stands before the other tests
+    value === Union{} && return "Union{}"                          # it lies below each type, so it stands before the other tests
     if value isa Union
         kept = any(part -> has_missing_reason(c, part), Base.uniontypes(value)) ? value : leave_out_missing_types(c, value)
         kept isa Union || return write_type_value!(c, kept)
@@ -546,7 +546,6 @@ function write_type_value!(c::Conversion, value)
     plain = Base.unwrap_unionall(value)
     inside = find_type_inside(plain)
     if inside !== nothing
-        inside === Union{} && has_support(c, "Never") && return "Type{Never}"
         return string("Type{", write_type_part!(c, inside, find_own_variables(value)), "}")
     end
     (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)

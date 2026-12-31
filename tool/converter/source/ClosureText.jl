@@ -27,6 +27,10 @@ function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = fals
                 continue
             end
             parts = typed ? argument.args[1].args : argument.args
+            if is_closure && !typed && !all(part -> part isa Symbol, parts) && keeps_names(c, argument)
+                push!(texts, write_names!(c, argument))
+                continue
+            end
             if is_closure && !(:by_index in c.forms) && all(part -> part isa Symbol, parts)
                 names = join((is_unused_name(part) ? "_" : c.locals[part] for part in parts), ", ")
                 push!(texts, string("(", names, length(parts) == 1 ? ",)" : ")", typed ? string("::", write_type!(c, argument.args[2])) : ""))

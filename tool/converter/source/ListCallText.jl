@@ -107,7 +107,7 @@ function write_list_call!(c::Conversion, value, arguments)
     value === vcat && (length(arguments) > 4 || :joined_pairs in c.forms && length(arguments) > 1) && has_support(c, "join_two_lists") &&
         return write_value!(c, foldl((joined, part) -> Expr(:support, "join_two_lists", joined, part), arguments))
     # Giulia reads no text from an `IOBuffer`. The only use of such a buffer that the converter has a form for is a loop over its lines.
-    value in (eachline, readlines) && length(arguments) == 1 && get_head(arguments[1]) === :call && length(arguments[1].args) == 2 && has_meaning(c, arguments[1].args[1], IOBuffer) &&
+    (OLDER_FORMS in c.forms || value === readlines) && value in (eachline, readlines) && length(arguments) == 1 && get_head(arguments[1]) === :call && length(arguments[1].args) == 2 && has_meaning(c, arguments[1].args[1], IOBuffer) &&
         !(get_head(arguments[1].args[2]) in (:..., :parameters, :kw)) && has_support(c, "list_lines") && return write_value!(c, Expr(:support, "list_lines", arguments[1].args[2]))
     value === first && length(arguments) == 1 && is_simple_loop(arguments[1]) && return write_first_of_rule!(c, arguments[1])
     value in COMPARING_FUNCTIONS && length(arguments) == 1 && return write_comparison!(c, value, arguments[1])
