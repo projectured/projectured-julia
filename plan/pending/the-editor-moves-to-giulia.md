@@ -3802,7 +3802,9 @@ It starts from `converter-read-only-lists`. The user approved it on 2026-12-30 a
 The work starts when `wrong-answers` is on `main` of Giulia, because that land repairs wrong results. It gets a new branch. Before each form goes, a small program shows that Giulia does the same as
 Julia without it.
 
-The branch `converter-next-giulia` moves the fixed commit to 41a3651f1. That commit has `choose-by-tuple-parts` and `ten-repairs`, and the repair of fault 345. These parts of the converter changed for it:
+The branch `converter-next-giulia` moved the fixed commit to 41a3651f1. That commit has `choose-by-tuple-parts` and `ten-repairs`, and the repair of fault 345. The group `converter-raise-repairs` moves it
+on to f12d580f8 of the Giulia branch `joined-language-2`. That one also has `language-repairs` with the repairs of the faults 405, 416 and 417, and its library counts the places of a text. These parts of the
+converter changed for both moves:
 
 - The library counts the processors with `count_processors`, and it has the package `FileWatching`. So the support function for the count goes, and the monitor of a folder is the one of the library.
 - The checks that need a function that Giulia lacks name another one, because the library has `mapfoldl` and `get_family` now.
