@@ -66,3 +66,11 @@ Then all tests of the converter in Julia and with Giulia, and the test sets of t
 
 ## What the work found
 
+- **A value behind `=` or `->` and a block of lines are two things.** `f(x) = value`, `f(x) = (a; b)` and `f(x) = test ? a : b` give their value without a `return`, and the block of a `function` or of a `do`
+  needs one (decision 242 of Giulia). The tree of the parser shows the difference: only a block of lines has a line mark before its first statement.
+- **The comparison has a direction.** When the converted text has only a call in the body, the call gives no value. So `f(x) = g(x)` is the same there. A `function` with the line `g(x)` is never the same as `f(x) = g(x)`.
+- **The first run with Giulia on the sample program:** 74 of 1,120 definitions were refused in the form of the source, and all of them were accepted with the text of the converter. The causes were `(a; return b)` in brackets (60), brackets around the head
+  of a method (8), a sign such as `\e` in a string (2), and four single ones. All but one have a rule now.
+- **A local function in the short form, `place(row) = row * 3`, is refused** when a variable of a branch before it has its name. Giulia takes the long form. The definition gets the text of the converter.
+- **The lines that the converter adds lose the brackets that no reader needs,** such as those of `if (a < b)`. The same comparison guards this.
+

@@ -104,7 +104,45 @@ the cells and their tests. The first lines name the commit of both repositories.
 
 ## Read the converted text
 
-Most forms of Julia stay as they are. These have another form in Giulia:
+The converted text of a definition has the form of its source: the comments, the docstring,
+the line breaks, the brackets and the short forms. Only a part that Giulia does not take has
+another text. For example, this method calls a function by the name of its module, and its last
+line has no `return`:
+
+```julia
+"The area of a box in square meters."
+function get_area(box)
+    box.is_closed && return 0
+    size = Shapes.get_size(box)   # the outer size
+    size.width * size.height
+end
+```
+
+Giulia has no module in front of a name, and a block of lines gives its value with a `return`:
+
+```julia
+"The area of a box in square meters."
+function get_area(box)
+    box.is_closed && return 0
+    size = get_size(box)   # the outer size
+    return size.width * size.height
+end
+```
+
+The converter first writes each definition in its own way, from the tree of the code. Then it
+compares this text with the source, part by part, and takes the text of the source for each part
+that says the same. The result must have the meaning of the first text, or the definition keeps
+the first text. A definition also gets the first text when Giulia refuses the form of the source.
+[Read the report](#read-the-report) says how to count both.
+
+Some parts of the source do not come through:
+
+- a comment inside a definition that a macro makes, when the macro writes other code;
+- a comment directly above a statement that makes no definition, such as an `export`;
+- a docstring with a value, such as `"The limit is $LIMIT."`, and one above a statement that
+  makes several definitions, for each of them but the first.
+
+These forms of Julia have another form in Giulia:
 
 | In Julia | In the converted text |
 |---|---|
@@ -1509,6 +1547,11 @@ The part "What the converter could not read" must be empty. It names each form t
 can not read, and each name of the program that no definition gives. A macro of a library can
 make such a name. A definition that needs it would never count as one that can run. The daily run is red in both
 cases.
+
+The part "The form of the source" counts the definitions that have the text of their source, and
+says what the others have in another form. A definition can have several of these forms. The
+column "Only this" counts the definitions that would have the text of their source without this
+one form.
 
 The part "The tests" is only in the report of a part. It counts the tests and their
 checks for each test function of Julia.

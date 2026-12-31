@@ -87,6 +87,7 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     println(io, "- **Can run**: the definition is accepted, and so is all that it needs. The converter does not find which method a call selects, so this number has a lower and an upper limit.\n")
     program.part === nothing || println(io, "The part has its tests and each definition that they reach by the names in the code. All numbers are about these definitions.\n")
     write_kinds(io, definitions, good, lower, upper)
+    write_source_forms(io, program)
     write_tests(io, program, good, lower, upper)
     write_stored_program(io, program, answer)
     write_replacements(io, program, answer)
@@ -158,6 +159,28 @@ function write_kinds(io::IO, definitions, good, lower, upper)
         accepted = count(in(good), indices)
         (name, length(indices), accepted, format_share(accepted, length(indices)), count(in(lower), indices), count(in(upper), indices))
     end)
+end
+
+"The words of the report for each state of `SourceResult`."
+const SOURCE_STATES = [:source => "as in the source", :joined => "as in the source, but for some parts", :converted => "the text of the converter, because the two have no common shape",
+    :refused => "the text of the converter, because Giulia refuses the form of the source", :added => "no source: the converter or a person wrote them for Giulia"]
+
+"How many definitions keep the form of their source, and what the others have in another form."
+function write_source_forms(io::IO, program::ConvertedProgram)
+    results = [write_source_form(program.names, converted) for converted in program.definitions if !isempty(converted.text)]
+    isempty(results) && return nothing
+    println(io, "## The form of the source\n")
+    println(io, "The text of a definition keeps the comments, the line breaks and the short forms of its source. These counts have the refused definitions too.\n")
+    write_table(io, ["Text", "Definitions"], [(text, count(result -> result.state === state, results)) for (state, text) in SOURCE_STATES])
+    counts = Dict{String, Vector{Int}}()
+    for result in results, change in result.changes
+        numbers = get!(() -> [0, 0], counts, change)
+        numbers[1] += 1; numbers[2] += length(result.changes) == 1
+    end
+    isempty(counts) && return nothing
+    println(io, "A definition with some other parts has at least one of these. The last column counts the definitions that have only this one.\n")
+    write_table(io, ["Another form", "Definitions", "Only this"], [(change, numbers...) for (change, numbers) in sort!(collect(counts); by = ((change, numbers),) -> (-numbers[1], change))])
+    return nothing
 end
 
 "The tests, by the function of the program in Julia that they come from. Without tests, nothing."

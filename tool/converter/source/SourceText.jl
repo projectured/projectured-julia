@@ -189,7 +189,7 @@ forms: each branch says how the parts of a short form belong to those of its lon
 function match_parts(source::SyntaxNode, written::SyntaxNode)::Union{Vector{PartPair}, Nothing}
     from, to = kind(source), kind(written)
     parts, texts = get_parts(source), get_parts(written)
-    is_leaf(source) && return nothing
+    (is_leaf(source) || is_open_operator_call(source)) && return nothing
     if from == K"function" && length(parts) == 2 && to == K"function" && length(texts) == 2 || is_closure_node(source) && is_closure_node(written)
         body = match_body(parts[2], list_body_statements(written))
         return body === nothing ? nothing : PartPair[(parts[1], texts[1]), body]
@@ -274,13 +274,21 @@ end
 # The text of the parts.
 
 """
-One definition on its way to the form of its source. `names` has the words of each statement that the search for equal statements compared.
+One definition on its way to the form of its source. `words` has the words of each statement that the search for equal statements compared.
+`changes` says what the text has in another form than the source.
 """
 struct SourceForm
     words::IdDict{SyntaxNode, Dict{String, Int}}
+    changes::Vector{String}
 end
 
-SourceForm() = SourceForm(IdDict{SyntaxNode, Dict{String, Int}}())
+SourceForm() = SourceForm(IdDict{SyntaxNode, Dict{String, Int}}(), String[])
+
+const NEW_RETURN = "a `return` in front of a value"
+const NEW_LINE = "a line that the converter adds"
+const LOST_STATEMENT = "a statement that goes away"
+const LONG_METHOD = "the long form of a short method"
+get_change(source::SyntaxNode) = string("another text for a part: `", kind(source), "`")
 
 "The parts of a statement that no other text can take the place of, because the keyword of the statement around them stands in them."
 const BOUND_KINDS = KSet"block elseif else catch finally do parameters"
@@ -292,23 +300,37 @@ whether something uses the value.
 function write_joined_form(form::SourceForm, source::SyntaxNode, written::SyntaxNode, is_used::Bool = true)::Union{String, Nothing}
     if kind(written) == K"return" && kind(source) != K"return" && !isempty(get_parts(written)) && kind(source) != K"doc" && !is_mark(source)
         value = write_joined_form(form, source, get_parts(written)[1])
+        value === nothing || push!(form.changes, NEW_RETURN)
         return value === nothing ? nothing : string("return ", value)
     end
     if is_mark(source) && !(get_mark_name(source) in KEPT_MARKS)
         return write_joined_form(form, last(get_parts(source)), written, is_used)
     end
-    has_same_form(source, written, is_used) && !has_dropped_mark(source) && return get_text(source)
+    has_same_form(source, written, is_used) && !has_refused_text(source) && return get_text(source)
     pairs = kind(source) == K"doc" || is_mark(source) ? PartPair[(last(get_parts(source)), written)] : match_parts(source, written)
     if is_short_method_node(source) && kind(written) == K"function" && !is_closure_node(written) && (pairs === nothing || has_typed_result(written))
         return write_long_method(form, source, written)
     end
     pairs === nothing && return nothing
+    change_count = length(form.changes)
+    text = write_joined_parts(form, source, pairs, is_used)
+    text === nothing && (resize!(form.changes, change_count); return nothing)
+    # A method in one line, as in `f(x) = (a; b)`, has no place for a statement of more than one line.
+    is_wide = is_short_method_node(source) && kind(get_parts(source)[2]) == K"block" && !occursin('\n', get_text(source)) && occursin('\n', text)
+    return is_wide ? (resize!(form.changes, change_count); write_long_method(form, source, written)) : text
+end
+
+"The text of `source` with the text of each pair of `pairs` in its place, or `nothing` when a part of a statement has no common shape."
+function write_joined_parts(form::SourceForm, source::SyntaxNode, pairs::Vector{PartPair}, is_used::Bool)::Union{String, Nothing}
     text = codeunits(get_text(source)); start = get_first(source)
     output = IOBuffer(); place = 1
     for (part, value) in pairs
         write(output, text[place:get_first(part)-start])
         piece = value isa WrittenStatements ? write_joined_statements(form, part, value) : write_joined_form(form, part, value, has_used_value(source, is_used))
-        piece === nothing && (kind(part) in BOUND_KINDS || kind(value) in BOUND_KINDS) && return nothing
+        if piece === nothing
+            (value isa WrittenStatements || kind(part) in BOUND_KINDS || kind(value) in BOUND_KINDS) && return nothing
+            push!(form.changes, get_change(part))
+        end
         write(output, piece === nothing ? write_value_text(source, part, value) : piece)
         place = get_last(part) - start + 2
     end
@@ -326,6 +348,7 @@ The long form of a short method whose converted text has more than one statement
 """
 function write_long_method(form::SourceForm, source::SyntaxNode, written::SyntaxNode)
     signature = write_joined_form(form, get_parts(source)[1], get_parts(written)[1])
+    push!(form.changes, LONG_METHOD)
     head = signature === nothing ? get_text(get_parts(written)[1]) : signature
     return string("function ", head, chopprefix(get_text(written), string("function ", get_text(get_parts(written)[1]))))
 end
@@ -336,7 +359,21 @@ has_used_value(node::SyntaxNode, is_used::Bool) = is_used || !(kind(node) in KSe
 get_mark_name(node::SyntaxNode) = Symbol("@", get_text(last(get_parts(get_parts(node)[1]))))
 is_mark(node::SyntaxNode) = kind(node) == K"macrocall" && length(get_parts(node)) > 1 && kind(get_parts(node)[1]) in KSet"macro_name ." &&
     (name = Symbol(replace(get_text(get_parts(node)[1]), r"^.*[.@]" => "@")); name in HINT_MACROS && name !== Symbol("@doc"))
-has_dropped_mark(node::SyntaxNode) = is_mark(node) && !(get_mark_name(node) in KEPT_MARKS) || any(has_dropped_mark, get_parts(node))
+
+"Whether `node` is a call such as `+(first, others...)`, with a list behind an operator without brackets."
+is_open_operator_call(node::SyntaxNode) = kind(node) == K"call" && !is_infix(node) && any(part -> kind(part) == K"...", get_parts(node)) &&
+    is_leaf(get_parts(node)[1]) && !Base.isidentifier(get_text(get_parts(node)[1])) && startswith(get_text(node), get_text(get_parts(node)[1]))
+
+"""
+Whether Giulia refuses the text of `node` or of a part of it, where the converted text has another one with the same tree: a mark that Giulia does not have, a sign
+of a string such as `\\e`, and `+(first, others...)`, which is `(+)(first, others...)`.
+"""
+function has_refused_text(node::SyntaxNode)
+    is_text = kind(node) in KSet"String Char" && is_leaf(node) && !has_flags(node, JuliaSyntax.RAW_STRING_FLAG)
+    is_refused = is_text && match(r"^(?:[^\\]|\\[ntr\\\"'$xu\n])*$", get_text(node)) === nothing || is_mark(node) && !(get_mark_name(node) in KEPT_MARKS) ||
+        is_open_operator_call(node)
+    return is_refused || any(has_refused_text, get_parts(node))
+end
 
 "The text of a value of the converted text in the place of the part `part` of the source `around`."
 function write_value_text(around::SyntaxNode, part::SyntaxNode, value::SyntaxNode)
@@ -349,6 +386,27 @@ end
 
 "Whether a value changes its meaning beside an operator without brackets around it."
 needs_brackets(node::SyntaxNode) = is_infix(node) || is_prefix_operator(node) || kind(node) in KSet"&& || ? -> :: <: >: comparison = function macrocall if where ..."
+
+"""
+The converted text without the brackets that no reader needs. The converter writes them around each operator, as in `if (a < b)`. They go away when nothing stands
+beside them that could take a part of the value.
+"""
+function drop_brackets(text::String)
+    dropped = Int[]
+    function visit(node)
+        before, after = get_first(node) - 1, get_last(node) + 1
+        if checkbounds(Bool, codeunits(text), before:after) && codeunit(text, before) == UInt8('(') && codeunit(text, after) == UInt8(')') &&
+                (needs_brackets(node) && kind(node) != K"=" || kind(node) in KSet"Integer Float")
+            is_start = match(r"(?:^|[(,\[{;\n]|[^=<>!]=|->|\b(?:return|if|elseif|while))[ \t]*$", SubString(text, 1, prevind(text, before))) !== nothing
+            is_start && match(r"^[ \t]*(?:$|[),\]};\n#])", SubString(text, after + 1)) !== nothing && push!(dropped, before, after)
+        end
+        foreach(visit, get_parts(node))
+    end
+    visit(parse_source(text))
+    short = String([byte for (place, byte) in enumerate(codeunits(text)) if !(place in dropped)])
+    form = read_long_form(short)
+    return form !== nothing && has_same_meaning(form, read_long_form(text)) ? short : text
+end
 
 "The next letter of the source before (`step` is -1) or behind the part `node` that is no space, or a new line."
 function get_neighbor(node::SyntaxNode, step::Int)
@@ -375,7 +433,7 @@ move_lines(node::SyntaxNode, indentation::String) = replace(get_text(node), stri
 
 """
 The text of a block of the source with the statements `statements` of the converted text. A line that the converter adds stands before the statement that needs
-it. A statement of the source that has no counterpart goes away, and the comments around it stay.
+it. A statement of the source that has no counterpart goes away with the line break before it, and the comments around it stay.
 """
 function write_joined_statements(form::SourceForm, source::SyntaxNode, written::WrittenStatements)::Union{String, Nothing}
     statements = written.nodes
@@ -387,13 +445,18 @@ function write_joined_statements(form::SourceForm, source::SyntaxNode, written::
     separator = occursin('\n', get_text(source)) ? string("\n", indentation) : "; "
     counterparts = find_counterparts(form, parts, statements)
     is_value_block = has_flags(source, JuliaSyntax.PARENS_FLAG) && last(counterparts) == length(statements)
-    output = IOBuffer(); place = 1; next = 1; is_removed = false
+    output = IOBuffer(); place = 1; next = 1
     for (part, counterpart) in zip(parts, counterparts)
         gap = String(text[place:get_first(part)-start])
-        write(output, is_removed ? replace(gap, r"^\s*;[ \t]*" => "") : gap)
+        next == 1 && place > 1 && (gap = replace(gap, r"^\s*;[ \t]*" => ""))            # no statement stands before the `;`
         place = get_last(part) - start + 2
-        is_removed = counterpart === nothing
-        is_removed && continue
+        if counterpart === nothing
+            write(output, replace(gap, r"[;\s]*$" => ""))
+            push!(form.changes, LOST_STATEMENT)
+            continue
+        end
+        write(output, gap)
+        append!(form.changes, fill(NEW_LINE, counterpart - next))
         for statement in statements[next:counterpart-1]
             write(output, write_statement_text(statement, indentation, separator), separator)
         end
@@ -403,11 +466,14 @@ function write_joined_statements(form::SourceForm, source::SyntaxNode, written::
         is_used = is_value || kind(statement) == K"return"
         # The last statement of `(a; b)` gives its value without a `return`, and that of another block with one.
         is_used && is_value_block && part === last(parts) && (statement = get_returned_node(statement))
-        is_value && !is_value_block && kind(part) != K"return" && write(output, "return ")
-        write(output, something(write_joined_form(form, part, statement, is_used), write_statement_text(statement, indentation, separator)))
+        is_value && !is_value_block && kind(part) != K"return" && (write(output, "return "); push!(form.changes, NEW_RETURN))
+        piece = write_joined_form(form, part, statement, is_used)
+        piece === nothing && push!(form.changes, get_change(part))
+        write(output, something(piece, write_statement_text(statement, indentation, separator)))
     end
     rest = String(text[place:end])
     if next <= length(statements)
+        append!(form.changes, fill(NEW_LINE, length(statements) - next + 1))
         close = match(r"^\(|^begin\b", String(text)) === nothing ? "" : match(r"\s*(\)|end)\s*$", rest).match      # the end of the block itself
         write(output, rstrip(chopsuffix(rest, close)))
         foreach(statement -> write(output, separator, write_statement_text(statement, indentation, separator)), statements[next:end])
@@ -460,7 +526,8 @@ get_returned_node(node::SyntaxNode) = kind(node) == K"return" && !isempty(get_pa
 
 """
 How much two statements have in common, from 0 to 2: the share of the words in both of them, and 1 more for the same shape. Two statements with
-other words and the same shape have nearly nothing in common, so they belong together only when nothing else does.
+other words and the same shape have nearly nothing in common, so they belong together only when nothing else does. Two statements with another shape
+belong together only when they share many words.
 """
 function compute_likeness(form::SourceForm, source::SyntaxNode, written::SyntaxNode)
     left, right = count_words(form, source), count_words(form, written)
@@ -468,7 +535,7 @@ function compute_likeness(form::SourceForm, source::SyntaxNode, written::SyntaxN
     share = 2 * common / max(sum(values(left); init = 0) + sum(values(right); init = 0), 1)
     plain = get_returned_node(written)
     is_alike = kind(get_returned_node(source)) == kind(plain) || match_parts(source, plain) !== nothing
-    return share < 0.2 ? 0.05 * is_alike : share + is_alike
+    return is_alike ? (share < 0.2 ? 0.05 : share + 1) : share < 0.4 ? 0.0 : share
 end
 
 "The names and the literals of a statement, each with its count."
@@ -486,38 +553,48 @@ end
 
 # The text of a definition.
 
-"The form of a definition whose text has nothing of the form of the source."
+"The form of a definition whose code has nothing of the form of the source."
 const CONVERTED_TEXT = :converted_text
+
+"The form of a definition that has the text of the converter, also without the comments and the docstring above it."
+const PLAIN_TEXT = :plain_text
 
 "The text of a definition for Giulia, with the form of the source."
 function write_source_form(names::ProgramNames, converted::ConvertedDefinition)
     definition = converted.definition
     part = find_source_part(names, definition)
-    part === nothing && return SourceResult(converted.text, :added)
-    CONVERTED_TEXT in converted.forms && return SourceResult(converted.text, :refused)
+    part === nothing && return SourceResult(converted.text, :added, [])
+    PLAIN_TEXT in converted.forms && return SourceResult(converted.text, :refused, [])
+    CONVERTED_TEXT in converted.forms && return SourceResult(add_comments(part, converted.text, part.carrier === definition), :refused, [])
     return get!(names.source_results, (definition.file, definition.line, converted.text)) do
         is_carrier = part.carrier === definition
-        :replacement in converted.forms && return SourceResult(add_comments(part, converted.text, is_carrier), :added)
-        joined = join_with_source(part.node, converted.text)
-        joined === nothing && return SourceResult(add_comments(part, converted.text, is_carrier), :converted)
-        state = joined == get_text(get_documented_node(part.node)) ? :source : :joined
-        return SourceResult(add_comments(part, joined, is_carrier), state)
+        :replacement in converted.forms && return SourceResult(add_comments(part, converted.text, is_carrier), :added, [])
+        written = read_long_form(converted.text) === nothing ? converted.text : drop_brackets(converted.text)
+        joined = join_with_source(part.node, written)
+        joined === nothing && return SourceResult(add_comments(part, written, is_carrier), :converted, [])
+        text, changes = joined
+        state = text == get_text(get_documented_node(part.node)) ? :source : :joined
+        return SourceResult(add_comments(part, text, is_carrier), state, unique(changes))
     end
 end
 
-"The converted text with the form of the source, without the docstring, or `nothing` when the two have no common shape or when the result has another tree."
+"""
+The converted text with the form of the source and without the docstring, and the changes against the source. It is `nothing` when the two have no common shape, or
+when the result has another meaning.
+"""
 function join_with_source(source::SyntaxNode, text::String)
     source = get_documented_node(source)
-    form = read_long_form(text)
-    form === nothing && return nothing
+    meaning = read_long_form(text)
+    meaning === nothing && return nothing
     definitions = get_parts(parse_source(text))
     # A macro of the program stands before the definition that it changes.
     kind(source) == K"macrocall" && !is_mark(source) && length(get_parts(source)) > 1 && (source = last(get_parts(source)))
     for (place, written) in enumerate(definitions)
-        joined = write_joined_form(SourceForm(), source, written, false)
+        form = SourceForm()
+        joined = write_joined_form(form, source, written, false)
         joined === nothing && continue
         result = join([map(get_text, definitions[1:place-1]); joined; map(get_text, definitions[place+1:end])], "\n\n")
-        return has_same_meaning(read_long_form(result), form) ? result : nothing
+        return has_same_meaning(read_long_form(result), meaning) ? (result, form.changes) : nothing
     end
     return nothing
 end

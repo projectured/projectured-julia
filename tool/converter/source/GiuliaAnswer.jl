@@ -312,15 +312,22 @@ function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refuse
 end
 
 """
-Give a refused definition the text of the converter, without the form of its source. The result is `false` when it has this text already. The
-message says why, for the count in the report.
+Give a refused definition the text of the converter with the comments of the source, and when Giulia refuses this too, without them. The result is `false`
+when it has this text already. The first message says why, for the count in the report.
 """
 function leave_source_form!(program::ConvertedProgram, index::Int, message::String)
     old = program.definitions[index]
-    write_source_form(program.names, old).text == old.text && return false
-    program.definitions[index] = ConvertedDefinition(old.definition, old.thing, old.counts, old.text, old.reasons, old.needs, union(old.forms, [CONVERTED_TEXT]))
-    program.names.refused_sources[(old.definition.file, old.definition.line, get_label(something(old.thing, (Main, :unknown))))] = message
-    return true
+    refused_text = write_source_form(program.names, old).text
+    for form in (CONVERTED_TEXT, PLAIN_TEXT)
+        refused_text == old.text && return false
+        form in old.forms && continue
+        converted = ConvertedDefinition(old.definition, old.thing, old.counts, old.text, old.reasons, old.needs, union(old.forms, [form]))
+        write_source_form(program.names, converted).text == refused_text && continue
+        program.definitions[index] = converted
+        get!(program.names.refused_sources, (old.definition.file, old.definition.line, get_label(something(old.thing, (Main, :unknown)))), message)
+        return true
+    end
+    return false
 end
 
 """

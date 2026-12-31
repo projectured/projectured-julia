@@ -6,10 +6,16 @@
 
 using Test
 isdefined(@__MODULE__, :ConverterModule) || (include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl")); using .ConverterModule)
-using .ConverterModule: join_with_source, parse_source, get_parts, read_source_file, read_long_form, has_same_meaning, get_text, add_comments
+using .ConverterModule: join_with_source, parse_source, get_parts, read_source_file, read_long_form, has_same_meaning, get_text, drop_brackets, add_comments
 
 "The converted text `written` with the form of `source`, which has one definition."
-give_form(source::String, written::String) = join_with_source(only(get_parts(parse_source(source))), written)
+function give_form(source::String, written::String)
+    joined = join_with_source(only(get_parts(parse_source(source))), written)
+    return joined === nothing ? nothing : joined[1]
+end
+
+"What the converted text `written` with the form of `source` has in another form than the source."
+list_changes(source::String, written::String) = join_with_source(only(get_parts(parse_source(source))), written)[2]
 
 "Whether the two texts have the same meaning in Giulia, because one is the short form of the other."
 have_one_form(left::String, right::String) = has_same_meaning(read_long_form(left), read_long_form(right))
@@ -77,6 +83,35 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
             "function choose(count)\n    # The name.\n    if (count > 1)\n        temporary_1 = \"many\"\n    else\n        temporary_1 = \"one\"\n    end\n    name = find(temporary_1)\n    return name   # as a text\nend"
     end
 
+    @testset "the reasons of another text" begin
+        @test isempty(list_changes("area(box) = box.width * 2", "function area(box)\n    return (box.width * 2)\nend"))
+        @test list_changes("function area(box)\n    box.width * 2\nend", "function area(box)\n    return (box.width * 2)\nend") == ["a `return` in front of a value"]
+        # The inner part that has no common shape is no reason, because the part around it has another text.
+        @test list_changes("function choose(count)\n    log_count(count)\n    name = find(count > 1 ? \"many\" : \"one\")\n    return Shapes.fill(name)\nend",
+            "function choose(count)\n    if (count > 1)\n        temporary_1 = \"many\"\n    else\n        temporary_1 = \"one\"\n    end\n    name = find(temporary_1)\n    return fill(name)\nend") ==
+            ["a statement that goes away", "a line that the converter adds", "another text for a part: `?`", "another text for a part: `.`"]
+        @test list_changes("grow(items) = first(push!(items, 1))", "function grow(items)\n    push!(items, 1)\n    return first(items)\nend") == ["the long form of a short method"]
+    end
+
+    @testset "a statement that goes away" begin
+        @test give_form("function visit(box)\n    log(box)\n\n    # The size.\n    size = box.size\n    log(size)\n    return size\nend", "function visit(box)\n    size = box.size\n    return size\nend") ==
+            "function visit(box)\n\n    # The size.\n    size = box.size\n    return size\nend"
+        @test give_form("visit(box) = (log(box); size = box.size; log(size); size)", "function visit(box)\n    size = box.size\n    return size\nend") == "visit(box) = (size = box.size; size)"
+    end
+
+    @testset "a text that Giulia writes in another way" begin
+        @test give_form("clear(name) = \"\\e[2K\" * name", "function clear(name)\n    return (\"\\x1b[2K\" * name)\nend") == "clear(name) = \"\\x1b[2K\" * name"
+        @test give_form("break_line(name) = \"\\n\\\"\\\\\" * name", "function break_line(name)\n    return (\"\\n\\\"\\\\\" * name)\nend") == "break_line(name) = \"\\n\\\"\\\\\" * name"
+        @test give_form("add_all(first, others...) = +(first, others...) # all", "function add_all(first, others...)\n    return (+)(first, others...)\nend") == "add_all(first, others...) = (+)(first, others...)"
+    end
+
+    @testset "the brackets that no reader needs" begin
+        for (text, short) in ["if (a < b)\n    f((a + 1), (-1))\nend" => "if a < b\n    f(a + 1, -1)\nend", "x = ((a + b) * c)" => "x = (a + b) * c", "return ((a::Int), (b ? c : d))" => "return (a::Int, b ? c : d)",
+                "f(((x) -> (x + 1)), y; size = (a && b))" => "f((x) -> x + 1, y; size = a && b)", "a == (b && c)" => "a == (b && c)", "x = (a = 1;)" => "x = (a = 1;)", "f((a...), (b,))" => "f(a..., (b,))"]
+            @test drop_brackets(text) == short
+        end
+    end
+
     @testset "a block in one line" begin
         @test give_form("add(box) = (box.count += 1; box)", "function add(box)\n    box.count = (box.count + 1)\n    return box\nend") == "add(box) = (box.count += 1; box)"
         @test give_form("split(pair) = (((a, b), c) = pair; a + c)", "function split(pair)\n    temporary_1, c = pair\n    a, b = temporary_1\n    return (a + c)\nend") ==
@@ -87,6 +122,8 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
     @testset "a short method whose head or body needs the long form" begin
         @test give_form("get_held(holder) = holder.value", "function get_held(holder::Holder{T})::T where {T}\n    return holder.value\nend") ==
             "function get_held(holder::Holder{T})::T where {T}\n    return holder.value\nend"
+        @test give_form("check(count) = (@assert count == 1; \"one\")", "function check(count)\n    if !(count == 1)\n        stop()\n    end\n    return \"one\"\nend") ==
+            "function check(count)\n    if !(count == 1)\n        stop()\n    end\n    return \"one\"\nend"
         @test give_form("grow(items::Vector{<:Any}) = first(push!(items, 1))", "function grow(items::Vector{<:Any})\n    push!(items, 1)\n    return first(items)\nend") ==
             "function grow(items::Vector{<:Any})\n    push!(items, 1)\n    return first(items)\nend"
     end
