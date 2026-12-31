@@ -772,6 +772,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         wide = convert_definition(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing))
         @test wide.text == "function measure()\n    return Union{Nothing,Label}\nend" && isempty(wide.reasons)
         @test occursin("(((a, b)::Tuple{Int,Int}, c) -> ((a * b) + c))", get_sample(:take_apart).text)
+        @test occursin(r"function weigh_pair\(factor::Int, (\w+)::Tuple\{Int,Int\} = \(factor, 2\)\).*\n    a, b = \1\n", get_sample(:weigh_pair).text)
         @test occursin("corner::@NamedTuple{x::Int,y::Int}", get_sample(:get_corner).text)
         # Giulia does not know that `stop_first` always throws.
         @test occursin("stop_first(\"small\")\n        error(", get_sample(:stop_or_give).text)

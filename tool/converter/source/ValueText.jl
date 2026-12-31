@@ -1035,8 +1035,8 @@ function write_iterated!(c::Conversion, x)
     is_range = get_head(x) === :call && is_colon(c, x.args[1]) && length(x.args) in (3, 4)
     is_places = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eachindex)
     is_places && return string(can_be_tuple(c, x.args[2]) ? "list_tuple_places(" : gives_text_places(c) ? "list_places(" : "eachindex(", write_value!(c, x.args[2]), ")")
-    # The loop reads a copy, so a loop that changes its list would see the old values. Giulia has no other form.
-    is_backwards = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], Iterators.reverse)
+    # Without the iterator of the library, the loop reads a copy, so a loop that changes its list would see the old values.
+    is_backwards = !("reverse_iterator" in c.names.library.names) && get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], Iterators.reverse)
     is_backwards && return write_value!(c, Expr(:call, GlobalRef(Base, :reverse), x.args[2]))
     joined = write_joined_lists!(c, x)
     joined === nothing || return joined
@@ -1882,10 +1882,10 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif haskey(GIULIA_OPERATORS, value) && length(arguments) >= 2 && !has_splat
         length(arguments) == 2 || value in (+, *) || add_reason!(c, :library_function, thing[2])
         return foldl((left, right) -> string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")"), write_values!(c, arguments))
-    elseif value === Base.bitcast && length(arguments) == 2 && !has_splat && is_type_name(c, arguments[1])
-        # `reinterpret` of Julia calls `bitcast` for two types of one size. Giulia has only the first name.
-        return write_value!(c, Expr(:call, GlobalRef(Base, :reinterpret), arguments...))
-    elseif value in (round, reinterpret) && length(arguments) == 2 && !has_splat && is_type_name(c, arguments[1])
+    elseif value === Base._deletebeg! && length(arguments) == 2 && !has_splat
+        # The inner function of Julia behind `deleteat!` for the first items of a list.
+        return write_value!(c, Expr(:call, GlobalRef(Base, :deleteat!), arguments[1], Expr(:call, GlobalRef(Base, :(:)), 1, arguments[2])))
+    elseif value in (round, reinterpret, Base.bitcast) && length(arguments) == 2 && !has_splat && is_type_name(c, arguments[1])
         return string(thing[2], "(", write_type!(c, arguments[1]), ", ", write_value!(c, arguments[2]), ")")
     elseif value === Base.inferencebarrier && length(arguments) == 1 && !has_splat && has_support(c, "open_value")
         # It gives its value. In Julia, the compiler does not know the type of the value.
