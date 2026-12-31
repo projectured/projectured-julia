@@ -62,6 +62,9 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
         # An operation in the place of a value gets brackets when an operator stands beside it.
         @test give_form("twice(box) = 2 * box.size", "function twice(box)\n    return (2 * (a + b))\nend") == "twice(box) = 2 * (a + b)"
         @test give_form("twice(box) = double(box.size)", "function twice(box)\n    return double((a + b))\nend") == "twice(box) = double(a + b)"
+        # The converted text has brackets around each sum of two values.
+        @test give_form("total(a, b) = a.size + b.size * 2 + Shapes.area(a)   +\n    b.size", "function total(a, b)\n    return (((a.size + (b.size * 2)) + area(a)) + b.size)\nend") ==
+            "total(a, b) = a.size + b.size * 2 + area(a)   +\n    b.size"
         # The last value gets a `return`.
         @test give_form("function area(box)\n    # in meters\n    box.width * 2   # both sides\nend", "function area(box)\n    return (box.width * 2)\nend") ==
             "function area(box)\n    # in meters\n    return box.width * 2   # both sides\nend"
@@ -90,6 +93,7 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
         @test list_changes("function choose(count)\n    log_count(count)\n    name = find(count > 1 ? \"many\" : \"one\")\n    return Shapes.fill(name)\nend",
             "function choose(count)\n    if (count > 1)\n        temporary_1 = \"many\"\n    else\n        temporary_1 = \"one\"\n    end\n    name = find(temporary_1)\n    return fill(name)\nend") ==
             ["a statement that goes away", "a line that the converter adds", "another text for a part: `?`", "another text for a part: `.`"]
+        @test list_changes("get_size(items) = @boundscheck items.size", "function get_size(items)\n    return items.size\nend") == ["a mark of Julia that goes away"]
         @test list_changes("grow(items) = first(push!(items, 1))", "function grow(items)\n    push!(items, 1)\n    return first(items)\nend") == ["the long form of a short method"]
     end
 
@@ -146,6 +150,7 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
         # A converted text with only a call in the body has a call that gives no value.
         @test have_one_form("f(a) = g(a)", "function f(a)\n    g(a)\nend") && !have_one_form("function f(a)\n    g(a)\nend", "f(a) = g(a)")
         @test have_one_form("f(a) = a ? 1 : b(a) ? 2 : 3", "function f(a)\n    if a\n        return 1\n    elseif b(a)\n        return 2\n    else\n        return 3\n    end\nend")
+        @test have_one_form("f(a) = a + 1 + 2", "f(a) = (a + 1) + 2") && !have_one_form("f(a) = a + 1 + 2", "f(a) = a + (1 + 2)") && !have_one_form("f(a) = a - 1 + 2", "f(a) = (a + 1) - 2")
         # `a && b` as a value is no `if`.
         @test !have_one_form("f(a) = a && b(a)", "function f(a)\n    if a\n        return b(a)\n    end\nend")
         @test !have_one_form("f(a) = a + 1", "f(a) = a + 2") && read_long_form("f(a = ") === nothing

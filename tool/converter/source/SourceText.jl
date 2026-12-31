@@ -94,6 +94,9 @@ function make_long_form(x, is_used::Bool = true)
         options = [keywords; reduce(vcat, (item.args for item in items if is_options(item)); init = Any[])]
         options = [option isa Symbol ? Expr(:kw, option, option) : option for option in options]
         values = filter(item -> !(get_head(item) in (:kw, :parameters)), items)
+        if length(values) > 3 && isempty(options) && values[1] in (:+, :*) && !any(value -> get_head(value) === :..., values)
+            return make_long_form(foldl((left, right) -> Expr(:call, values[1], left, right), values[2:end]))      # `a + b + c` adds from the left
+        end
         return Expr(:call, map(make_long_form, values)..., (Expr(:parameters, map(make_long_form, options)...) for _ in 1:!isempty(options))...)
     end
     return Expr(head, map(make_long_form, items)...)
@@ -208,6 +211,9 @@ function match_parts(source::SyntaxNode, written::SyntaxNode)::Union{Vector{Part
     elseif from == K"comparison" && length(parts) == 5 && to == K"&&" && all(is_infix, texts)
         (first_value, _, middle), (same, _, last_value) = map(get_parts, texts)
         return has_same_form(middle, same) ? PartPair[(parts[1], first_value), (parts[3], middle), (parts[5], last_value)] : nothing
+    elseif from == K"call" && is_infix(source) && length(parts) > 3 && is_infix(written)
+        values = list_operands(written, length(parts) - 1)
+        return length(values) == length(parts) - 1 && has_same_form(parts[2], texts[2]) ? PartPair[(parts[1], values[1]), zip(parts[3:end], values[2:end])...] : nothing
     elseif from == K"for" && to == K"for" && length(get_parts(parts[1])) > 1
         return match_loops(parts, texts)
     elseif from == K"elseif" && to == K"block" && length(texts) == 1
@@ -221,6 +227,13 @@ function match_parts(source::SyntaxNode, written::SyntaxNode)::Union{Vector{Part
     has_same_kind && length(parts) == length(texts) && is_infix(source) == is_infix(written) && is_prefix_operator(source) == is_prefix_operator(written) || return nothing
     from == K"struct" && has_flags(source, JuliaSyntax.MUTABLE_FLAG) != has_flags(written, JuliaSyntax.MUTABLE_FLAG) && return nothing
     return PartPair[(part, kind(part) == K"block" && kind(text) == K"block" ? list_statements(text) : text) for (part, text) in zip(parts, texts)]
+end
+
+"The values of `(a + b) + c`, where the source has `a + b + c`. The list has at most `count` values."
+function list_operands(node::SyntaxNode, count::Int)
+    values = get_parts(node)
+    count > 2 && is_infix(values[1]) && get_text(get_parts(values[1])[2]) == get_text(values[2]) || return [values[1]; values[3:end]]
+    return [list_operands(values[1], count - length(values) + 2); values[3:end]]
 end
 
 "The parts of `test ? a : b` as the value of a function, where each branch of the converted text has a `return`."
@@ -287,6 +300,7 @@ SourceForm() = SourceForm(IdDict{SyntaxNode, Dict{String, Int}}(), String[])
 const NEW_RETURN = "a `return` in front of a value"
 const NEW_LINE = "a line that the converter adds"
 const LOST_STATEMENT = "a statement that goes away"
+const LOST_MARK = "a mark of Julia that goes away"
 const LONG_METHOD = "the long form of a short method"
 get_change(source::SyntaxNode) = string("another text for a part: `", kind(source), "`")
 
@@ -304,6 +318,7 @@ function write_joined_form(form::SourceForm, source::SyntaxNode, written::Syntax
         return value === nothing ? nothing : string("return ", value)
     end
     if is_mark(source) && !(get_mark_name(source) in KEPT_MARKS)
+        push!(form.changes, LOST_MARK)
         return write_joined_form(form, last(get_parts(source)), written, is_used)
     end
     has_same_form(source, written, is_used) && !has_refused_text(source) && return get_text(source)
