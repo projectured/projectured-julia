@@ -3,6 +3,9 @@
 # constant when each computation gives the same value. A constant of `start_constants` becomes a function without
 # arguments, as `StartConstant.jl` says.
 
+"The numbers whose text in Giulia has the name of their type. A constant with such a number has the value of the load when Julia can not prove that each computation gives it."
+const SIZED_NUMBERS = Union{Int8, Int16, Int32, UInt8, UInt16, UInt32, UInt64, Float32}
+
 """
 Write down the constants whose value the program computes. The places of the definitions
 in `replaced` have a text that a person wrote, and stay as they are.
@@ -15,7 +18,7 @@ function find_computed_constants!(names::ProgramNames, definitions::Vector{Defin
         value = find_meaning(names, thing...).value
         if has_same_value_again(definition, value, names.rules.fixed_types, thing in names.rules.start_constants)
             push!(names.computed_constants, thing)
-        elseif is_filled_by_load(definition, value, names.rules.fixed_types)
+        elseif value isa SIZED_NUMBERS || is_filled_by_load(definition, value, names.rules.fixed_types)
             push!(names.computed_constants, thing); push!(names.loaded_constants, thing)
         end
     end

@@ -154,7 +154,7 @@ function find_library_type(names::ProgramNames, value)
     plain isa DataType || return nothing
     is_waiting_call = is_waiting_call_type(plain)
     name = is_waiting_call ? string("Fix", plain.parameters[1]) : get(LIBRARY_TYPE_NAMES, plain.name.wrapper) do
-        is_library_module(parentmodule(plain)) || is_test_logger(plain) ? string(nameof(plain)) : ""
+        is_library_module(parentmodule(plain)) && !is_own_module(names, parentmodule(plain)) || is_test_logger(plain) ? string(nameof(plain)) : ""
     end
     return get(names.library.types, name, -1) == length(plain.parameters) - is_waiting_call ? name : nothing
 end

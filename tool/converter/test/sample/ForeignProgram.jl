@@ -280,6 +280,11 @@ const CORNER_VISITS = String[]
 visit_corner!(place::Int) = (push!(CORNER_VISITS, get_corner_label(place)); length(CORNER_VISITS))
 rename_visit!(place::Int, name::String) = (CORNER_VISITS[place] = name; nothing)
 
+"The code of the load fills this list, and nothing changes it after the load."
+const SIDE_SIZES = UInt16[]
+foreach(size -> push!(SIDE_SIZES, size), (30, 40, 50))
+get_side_size(place::Int) = Int(SIDE_SIZES[place])
+
 "A function that a run of the program starts with, and that is no test."
 function start_labels(place::Int)
     is_same_label_list() || return "two lists"
