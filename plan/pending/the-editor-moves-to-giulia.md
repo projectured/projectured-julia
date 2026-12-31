@@ -3931,4 +3931,18 @@ The rules of the three suites are on `main`. This branch adds what the counts of
 - [x] `count-tests.jl` runs the tests of one suite in both languages and counts the sets.
 - [x] The workflow of the converter can count the sets of one suite at GitHub, because the user wants the suites of ProjecturEd there and not on this computer. A run with `count=kernel`, `platform` or
   `formats` makes only this count on one machine. Its build of Giulia gives each test 40 s. The daily run makes no count.
-- [ ] A complete count of the three suites with it, after the move of the fixed commit.
+- [ ] A complete count of the three suites with it, after the move of the fixed commit. The kernel is done: 701 of the 786 sets that count pass (Giulia f12d580f8). Three more had only the
+  old hash of `_print_walkthrough`. The first two counts of the formats at GitHub ended without a result, because the machine had too little memory, so the count has a swap file of 12 GB.
+
+The first complete run of the group at GitHub was red. It found no wrong result of Giulia:
+
+- The replacement of `_print_walkthrough` was older than its definition, because the converter got another text for `MIME"text/plain"`. The function of the editor did not change. The count of
+  the sets now names each old replacement.
+- The sample with calls of C has 56 checks since the copy from the memory of C.
+- `test_fault_session` of the JSON editor ran a method without a text on purpose. Such a method calls `stop_at_missing_form` now, and no `catch` of a test takes this stop. The test leaves
+  these inputs out. The session of the executable keeps them, and it checks the message and that the editor goes on.
+- `test_window_change_session` and `test_empty_document_session` needed more than the 1 s of processor time that Giulia gives a test. The machine was slower: the same frames in Julia took 1.33
+  to 1.36 times longer than in the run before. The editor is not slower: 69.96 G instructions for the 1,000 inputs against 69.77 G on 2026-12-29 with Giulia 687ad5962, and 9.20 G against
+  9.17 G for the sessions. So the limit and the tests stay.
+- The executable has one more place that ends the window: the `I()` of `insert_document_operation(::Type{I})`, in the branch for a type that is no document. Nothing takes this branch. The
+  place goes when the converter writes the call of a type that only the run knows as Julia has it.
