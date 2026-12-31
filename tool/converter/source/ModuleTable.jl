@@ -87,9 +87,10 @@ function make_home_answer(names::ProgramNames, definitions::Vector{Definition})
         is_type_at_home(owner, name) && add_line!(owner, text)
     end
     # The language has these types, and the library has the others. A number has the name of Julia in a line, as `Int64`.
-    for (type, text) in GIULIA_TYPES
+    for type in Any[collect(keys(GIULIA_TYPES)); Array; Tuple; NamedTuple]
         type isa Type && Base.unwrap_unionall(type) isa DataType || continue
-        foreach(name -> add_line!(parentmodule(type), name), (text, string(nameof(type))))
+        name = string(nameof(type))
+        foreach(line -> add_line!(parentmodule(type), line), (get(GIULIA_TYPES, type, name), name))
     end
     for owner in (Core, Base, LIBRARY_PACKAGES...), name in Base.names(owner)
         type = Base.invokelatest(isdefined, owner, name) ? Base.invokelatest(getglobal, owner, name) : nothing

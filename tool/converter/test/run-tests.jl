@@ -1859,7 +1859,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin(shapes, get_text(:get_box_home)) && occursin(shapes, get_text(:get_circle_home))
         # The lines have the names of Giulia, where the two types `Box` have different names, and no value of a type.
         table = get_text(:get_module_in_julia)
-        @test occursin("(line, \"\\nmodule Main.HomeProgram.Shapes.Round\\n", table) && occursin("(line, \"\\nCircle\\n\")", table) && occursin("\\nInt64\\n", table)
+        @test occursin("\\nmodule Main.HomeProgram.Shapes.Round\\n", table) && occursin("(line, \"\\nCircle\\n\")", table) && all(name -> occursin("\\n$name\\n", table), (:Int64, :Array))
         @test occursin("\\nroot Main\\n", table) && endswith(table, "    error(string(\"the program does not know the module of\", line))\nend")
         # A program that asks no type for its module has no such function.
         @test !any(converted -> converted.thing !== nothing && converted.thing[2] === :get_module_in_julia, SAMPLE.definitions)
