@@ -185,6 +185,14 @@ jobs:
       - *julia
       - *cache
       - *instantiate
+      # The program with all the packages needs more than the 16 GB of the runner.
+      - name: A swap file
+        run: |
+          sudo fallocate -l 12G /count-swap
+          sudo chmod 600 /count-swap
+          sudo mkswap /count-swap
+          sudo swapon /count-swap
+          free -g
       - name: The count
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
