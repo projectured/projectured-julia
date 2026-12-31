@@ -224,7 +224,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             end"""
         @test get_sample(:SecondName).text == "const SecondName = Label"
         # The newest method is the only one in Giulia, and `invoke` gets the types of all arguments.
-        @test get_sample(:call_newest).text == "function call_newest(box::Box)\n    return (get_area(box) + get_area(box))\nend"
+        # A Giulia without `invokelatest` gets the call itself, and so does the older form.
+        @test get_sample(:call_newest, COUNTED_SAMPLE).text == "function call_newest(box::Box)\n    return (invokelatest(get_area, box) + get_area(box))\nend"
+        @test get_older_sample(:call_newest, COUNTED_SAMPLE).text == "function call_newest(box::Box)\n    return (get_area(box) + get_area(box))\nend"
         @test occursin("invoke(measure, Tuple{Box}, box)", get_sample(:call_default).text)
     end
 
@@ -1135,7 +1137,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test describe_giulia_version("1633555c4", "1633555c47ab") == "Giulia 1633555c4, the fixed commit"
         @test startswith(describe_giulia_version(readchomp(IOBuffer("1633555c4\n"))), "Giulia 1633555c4, ")
         @test describe_giulia_version("db4a1665d", "1633555c47ab") == "Giulia db4a1665d, which is not the fixed commit 1633555c4"
-        @test setdiff(SMALL_LIBRARY.names, SMALL_LIBRARY.support_names) == Set(["LARGEST_INT", "contains", "count_processors", "expanduser", "isvalid", "strerror", "isempty", "is_continuation", "count", "max", "ReentrantLock", "islocked", "lock", "unlock", "istaskdone", "identity", "any", "foreach", "minimum", "maximum", "sum", "min", "join", "IdSet", "Channel", "put!", "take!", "get", "Ref", "sprint", "eltype", "cmp", "Generator", "missing", "ismissing", "Enumerate", "Zip", "eachline", "view"])
+        @test setdiff(SMALL_LIBRARY.names, SMALL_LIBRARY.support_names) == Set(["LARGEST_INT", "contains", "count_processors", "expanduser", "isvalid", "strerror", "isempty", "is_continuation", "count", "max", "ReentrantLock", "islocked", "lock", "unlock", "istaskdone", "identity", "any", "foreach", "minimum", "maximum", "sum", "min", "join", "IdSet", "Channel", "put!", "take!", "get", "Ref", "sprint", "eltype", "cmp", "Generator", "missing", "ismissing", "Enumerate", "Zip", "eachline", "view", "invokelatest"])
         @test SMALL_LIBRARY.functions["max"].counts == Set([2, 3, 4, 5]) && "aaaaaaaaaa" in SMALL_LIBRARY.long_numbers
         @test split_signature("a::Vector{Tuple{A,B}}, b = f(1, 2); c = 3, d::Int)::Int") == (["a::Vector{Tuple{A,B}}", "b = f(1, 2)"], ["c = 3", "d::Int"])
         # The program calls a function of the library, and gives it a method of its own.
@@ -1986,7 +1988,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         find_place(name) = only(findall(converted -> converted.thing !== nothing && converted.thing[2] === name && converted.definition.kind === :method, with_table.definitions))
         answering = find_place(:compute_answer); own_answer, first_verdict = answer.own_definitions[answering], answer.stopping_methods[answering]
         @test !is_accepted(own_answer) && answer.partial_methods == Set([answering]) && occursin("    if !(answer isa Expr)\n        return answer\n    end\n", with_table.definitions[answering].text)
-        @test occursin("\n        stop_at_missing_form(\"the program has no text for a statement of ModuleProgram.compute_answer (`eval`: `eval`)\")\n    end\n    return run_answer(", with_table.definitions[answering].text)
+        last_call = "invokelatest" in LIBRARY.names ? "invokelatest(run_answer, " : "run_answer("
+        @test occursin("\n        stop_at_missing_form(\"the program has no text for a statement of ModuleProgram.compute_answer (`eval`: `eval`)\")\n    end\n    return $last_call", with_table.definitions[answering].text)
         # The whole body stops when its first statement has no text, and when the method needs the value of the statement.
         function write_partial_text(form)
             push!(with_table.definitions, convert_definition(with_table.names, Definition(:method, ModuleProgram, "", 1, form, form, nothing)))

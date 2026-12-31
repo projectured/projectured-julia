@@ -135,5 +135,21 @@ Then all tests of the converter in Julia and with Giulia, and the test sets of t
 - With the newer join ed9f1b502 of Giulia, 7,206 functions of a person are equal to the source, and 5,332 have only a new `return`. This is 12,538 of 16,017.
 - All tests in Julia on 719220e54: 5,384 passed in the main file, 3 known broken. In the tests for calls of C, 2 failed. Both had the expected text of the older form, and they are correct now: 80 of 80.
 - The sample in ed9f1b502: 1,203 of 1,230 definitions accepted, before 1,200.
-- New after 719220e54: the values of an enumeration are constants, and a read such as `box[]` stays as a statement. Not tested yet: all tests in Julia, the editor and Giulia itself with these two changes. The counts of the
-  sample in `run-tests.jl` still have the numbers without the two new definitions.
+- New after 719220e54: the values of an enumeration are constants, and a read such as `box[]` stays as a statement.
+- **A value of an enumeration needs no proof that it is always the same.** The proof reads the source of a constant, and here the source is the call of `@enum`. Without this rule the converter kept the constants
+  back as `computed_constant`, and Giulia refused `press_switch!`, `describe_lamp` and `use_lamp` of the sample. The list of the refused definitions in the tests and the sample in Giulia both found this.
+- **`invokelatest(f, x)` stays** when the library of Giulia has the function (the owner, 2026-12-31). The converter looks into the library, so an older Giulia still gets `f(x)`, and so does a definition whose text Giulia refuses.
+- **The editor with these changes** (d18313322 with Giulia ed9f1b502): 7,219 functions of a person are equal to the source, and 5,360 have only a new `return`. This is 12,579 of 16,017, before 12,538. No function lost its text.
+- **The sample in ed9f1b502:** 1,205 of 1,232 definitions accepted, before 1,203 of 1,230. No name is lost.
+
+**What the namespaces of Giulia bring,** measured on 2026-12-31 with the branch `converter-namespaces` (ded112479, on ca5ac1676) and Giulia c6809e179. The numbers are about the text: no build of Giulia has the links and the newest join together.
+
+| The converted text | Functions of 16,017 that keep their source |
+|---|---:|
+| without namespaces | 12,520 |
+| with namespaces, and the long form for a method of another module (decision L of the plan of the namespaces) | 10,997 |
+| with namespaces, and the plain word after an explicit import, as in Julia | 13,581 |
+
+- The difference between the last two rows is a definition such as `get_modifier_keys(::Gesture) = ModifierKeys()` below `import ..EventModule: get_modifier_keys`. The editor has 3,063 such methods. The owner has the question.
+- `export`, `using` and `import` for all 125 modules are 252 commands, which take 14 to 20 s together. The longest one takes 0.22 s.
+- With the last row, 2,436 functions are left. 687 of them have a macro of the editor (`@computation` in at least 143), 528 another name, 460 another call, 414 a module in front of a name, and 160 quoted code. A function can have more than one cause.

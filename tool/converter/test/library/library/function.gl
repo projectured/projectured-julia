@@ -4,6 +4,10 @@ function identity₄₅(value)
     return value
 end
 
+function invokelatest₇₉₉(f, values...; options...)
+    return f(values...; options...)
+end
+
 function any₄₆(test::F, items::Vector{T})::Bool where {F, T}
     for item in items
         if test(item)

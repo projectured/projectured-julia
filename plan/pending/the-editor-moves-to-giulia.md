@@ -544,7 +544,7 @@ approved that plan on 2026-12-22, and it is one of the plans of step 2. The tabl
 | the name of a type, the type above it, and its kind | as in Julia | Giulia |
 | `methods(f)` | one function gives the types for which a function has a method | Giulia and the editor |
 | `invoke` | as in Julia | Giulia |
-| `invokelatest(f, x)` | the converter writes `f(x)` | the converter |
+| `invokelatest(f, x)` | a function of the library that calls `f(x)`; until it is there, the converter writes `f(x)` | the library and the converter |
 
 After that plan, Giulia can accept about 98 % of the methods. This is a sum from the report of section 12, and not a measure.
 
@@ -573,7 +573,8 @@ editor calls. The report of part 1 does not count these missing methods, because
 
 The counts are from the text of `source/` on 2026-12-22.
 
-- **`invokelatest(f, x)` becomes `f(x)`,** also in its macro form, at about 104 places. Each call of Giulia goes through the program table, so
+- **`invokelatest(f, x)` stays** since a decision of the owner of 2026-12-31: the library of Giulia gets `invokelatest(f, values...)`, which calls `f(values...)`.
+  For a Giulia without it, the call becomes `f(x)`. The macro form `@invokelatest f(x)` always becomes `f(x)`. The older decision was: it becomes `f(x)`, at about 104 places. Each call of Giulia goes through the program table, so
   it runs the newest code. This rule belongs to the general program, because it is right for each Julia program.
 - **`@invoke f(a::T, b)` becomes `invoke(f, Tuple{T, typeof(b)}, a, b)`,** at 20 places.
 

@@ -1322,7 +1322,8 @@ function write_call!(c::Conversion, x::Expr)::String
     listed === nothing || return write_value!(c, listed)
     # No form for a function of Julia fits here, because the call must reach the methods of the program.
     thing in c.names.own_functions && return write_own_call!(c, meaning, arguments, x)
-    if meaning.value === Base.invokelatest
+    if meaning.value === Base.invokelatest && (OLDER_FORMS in c.forms || !("invokelatest" in c.names.library.names))
+        # Each call of Giulia runs the newest code, so a library without `invokelatest` needs only the call itself.
         values = filter(!is_options, arguments)
         return write_value!(c, Expr(:call, values[1], filter(is_options, arguments)..., values[2:end]...))
     elseif meaning.value === invoke

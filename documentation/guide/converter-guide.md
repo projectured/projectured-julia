@@ -231,6 +231,7 @@ These forms of Julia have another form in Giulia:
 | `for a in items, b in others`, with a `break` | Two loops. A variable gets `true` before the `break`, and the outer loop asks it after the inner loop and ends too. |
 | an enumeration, such as `@enum State off on` | A struct `State` with the field `number`, and a constant for each value, so each use of `on` stays. Two methods, for `print` and `show`, write the name of a value, unless the program has its own ones. |
 | `(::typeof(f))(value) = …` | A method of `f`. |
+| `invokelatest(area, box)` | It stays when the library of Giulia has `invokelatest`. For an older Giulia, and in the older form, it is `area(box)`. Each call of Giulia runs the newest code, so both give the same value. |
 | `convert(T, value)`, and a method of the program for `convert` | The same text. Giulia calls the methods of `convert` also at each place with a type, such as a field, an item of a list or a result, as Julia does. |
 | `:(left + $size)`, a quoted code | `make_quoted_code(:call, Any[:+, :left, size])`. It gives an `Expr`, a type of the support functions with the parts that Julia gives. A place in the source stays as a `LineNumberNode`. |
 | `Shapes`, a module as a value | `Module(:Shapes, read_table_of_Shapes)` when the program has tables of its modules, and `Module(:Shapes)` when it only asks a type for its module. In another program, the definition is refused with the reason `a module as a value`. |
