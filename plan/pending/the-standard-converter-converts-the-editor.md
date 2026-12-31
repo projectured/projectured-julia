@@ -224,7 +224,7 @@ the base. The base is the branch `converter-raise-repairs` with the same commit 
 
 | Part | Base | Branch | State |
 | --- | ---: | ---: | --- |
-| Kernel | 701 | 678, commit 148bf055d; 693, commit f99eb5cee | 26 sets fell in the first count and 11 in the second one, and 3 new sets pass. The repairs are below, and the next count is open. |
+| Kernel | 701 | 678, commit 148bf055d; 693, commit f99eb5cee; 695, commit 9591b1722 | 26 sets fell in the first count, 11 in the second one and 9 in the third one, and 3 new sets pass. The repairs are below, and the next count is open. |
 | Formats | open | open | The count needs the swap file of the workflow. |
 | Platform | open | open | Last. |
 
@@ -237,6 +237,8 @@ Why the 26 sets of the kernel fell:
   value `LostValue(:name)`, as a constant without a plain value has, and the other names keep their values. A name whose
   definition the program does not get has this value too.
 
+  The first two repairs read the name from the message of Giulia. The third count found another message, for a union of types such as
+  `Val{:one}`. So the line of the error gives the row of the table now, whatever the message says.
 - **2 of these 11 sets** read the docstring of `toy_verb`, a function that two modules of the tests define. Each one has a longer
   name in Giulia, and `nameof` gave this longer name, so the search for the docstring found nothing. Now the added function
   `get_name_in_julia` has a row for such a function, as it has for such a type.

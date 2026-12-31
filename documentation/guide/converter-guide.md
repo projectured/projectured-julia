@@ -622,8 +622,8 @@ dictionary with a `MultiDoc` for each `Binding`, and a `DocStr` in it has the te
 - **A function has only its name in the table.** The value of the name knows its name and its module, and a call of it stops with a message. If the table
   had the function itself, each executable would have each function of the program.
 - **A constant has its value only when it is a number, a symbol, a `Bool` or `nothing`.** The value of another one, and that of a macro, is a `LostValue`.
-- **A type or a constant that the program does not get is a `LostValue` too**, and so is a type that Giulia does not take as a value yet, such as
-  `Box{<:Real}`. Giulia names it in its answer, and the other values of the table stay.
+- **A value that Giulia refuses is a `LostValue` too**, such as a type that the program does not get, or a type that Giulia does not take as a value yet, as
+  `Box{<:Real}`. The line of the error gives the row of the table, and the other values stay.
 - **The signature of a docstring is a text**, as `"Tuple{Int64}"`. The docstring of the name itself has `Union{}`, as in Julia.
 - **A module of Julia itself has no table.** A question for its names stops with a message.
 - **A name that a module gets from Julia itself is not in its table**, so `isdefined(Shapes, :sin)` gives `false`. The names that a module gets from another

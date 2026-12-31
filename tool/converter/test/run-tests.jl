@@ -1935,14 +1935,16 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test has_value(":Shapes", "Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"))")
         # A value that the program does not get is lost in the table, and the other values stay. Another message changes nothing.
         place = only(findall(converted -> converted === table, with_table.definitions))
-        @test !lose_table_values!(with_table, place, ["return needs a Bool"]) && lose_table_values!(with_table, place, ["there is no type Box", "there is no variable or constant hide_box"])
+        find_line(text) = findfirst(==(text), split(table.text, '\n'))
+        @test !lose_table_values!(with_table, place, [1, find_line("    if (part === :names)")]) && lose_table_values!(with_table, place, [find_line("        return Box"), find_line("        return hide_box")])
         lost_table = with_table.definitions[place].text
         @test all(name -> occursin(string("    if (name === :", name, ")\n        return LostValue(:", name, ")\n    end\n"), lost_table), ("Box", "hide_box")) && occursin("return 4\n", lost_table)
-        @test !lose_table_values!(with_table, place, ["there is no type Box"]) && count("LostValue(:", lost_table) > count("LostValue(:", table.text)
+        @test !lose_table_values!(with_table, place, [find_line("        return Box")]) && count("LostValue(:", lost_table) == count("LostValue(:", table.text) + 2
         with_table.definitions[place] = table
-        @test lose_table_values!(with_table, place, ["the type Box as a value is not in the language yet: a later step gives it"]) && occursin("return LostValue(:Box)\n", with_table.definitions[place].text)
-        with_table.definitions[place] = table
-        @test match(ConverterModule.LOST_NAME_MESSAGE, "the type Box{<:Real,Int} as a value is not in the language yet: a later step gives it")[1] == "Box{<:Real,Int}"
+        # An error with a slot counts its line from the start of the definition, and an error of the reader from the start of the whole text.
+        lines = Dict{Int, Vector{Int}}(); entries = [Dict("slot" => "read_table_of_ModuleProgram_Shapes(Symbol, Symbol)", "line" => 6, "message" => "one"), Dict("line" => 28, "message" => "two")]
+        ConverterModule.find_errors!(Returns(false), String[], with_table, [place], [(21, place)], entries; lines)
+        @test lines == Dict(place => [6, 8])
         # The docstring of the name itself has no signature, and the one of a module stands behind the module around it.
         own_docstrings, other_docstrings = Base.invokelatest(() -> ConverterModule.write_docstring_rows(ModuleProgram.Shapes))
         @test occursin("\x1emeasure_box\x1f\x1d\x1fMeasure a box.\n\x1dTuple{Main.ModuleProgram.Shapes.Box, Int64}\x1fMeasure a box and add an edge.", own_docstrings)

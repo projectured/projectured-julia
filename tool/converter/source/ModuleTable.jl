@@ -342,25 +342,20 @@ function write_docstring_rows(owner::Module)
 end
 
 """
-The text of the value of a name in a table, which is a `LostValue` when the program can not have the value. The value has a conversion of its own, so its
-reasons do not refuse the table. A test part has the type of a table only when the tests make a value of it.
+The text of the value of a name in a table, which is a `LostValue` when the program can not have the value, or when Giulia refused it. The value has a
+conversion of its own, so its reasons do not refuse the table. A test part has the type of a table only when the tests make a value of it.
 """
 function write_table_value!(c::Conversion, table::TableValue)
-    lost = string("LostValue(", write_quoted!(c, table.name), ")")
+    name = write_quoted!(c, table.name); lost = string("LostValue(", name, ")")
+    make_lost_form(name) in c.forms && return lost
     value = Base.invokelatest(getglobal, table.owner, table.name)
     value isa Module && return write_module!(c, value)
     own = Conversion(c.names, table.owner)
     write_text() = write_value!(own, value isa Union{Bool, Int64, Float64, Symbol, Nothing} ? wrap_literal(value) : GlobalRef(table.owner, table.name))
     text = table.owner in c.names.rules.module_tables ? write_text() : name_types_only!(write_text, own, LISTED_TYPE)
-    isempty(own.reasons) && isempty(own.lines) && !has_lost_name(c, text) || return lost
+    isempty(own.reasons) && isempty(own.lines) || return lost
     union!(c.needs, own.needs)
     return text
-end
-
-"Whether the text of a value in a table has a name that the program does not have, or is a type that is no value, as an answer of Giulia said."
-function has_lost_name(c::Conversion, text::String)
-    lost = [match(LOST_FORM, string(form))[1] for form in c.forms if occursin(LOST_FORM, string(form))]
-    return text in lost || any(found -> found.match in lost, eachmatch(r"[\w.!]+", text))
 end
 
 "Whether a value knows its module: a function, or a type that is no union."
