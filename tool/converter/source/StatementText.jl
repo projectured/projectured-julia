@@ -276,7 +276,9 @@ function write_plain_text!(c::Conversion, x::Expr, goal::Goal)
     # A line with only `(kind == other)` is no statement in Giulia, because nothing uses its value.
     is_operation = x.head === :call && (x.args[1] isa Union{Symbol, GlobalRef}) && Base.isoperator(x.args[1] isa GlobalRef ? x.args[1].name : x.args[1])
     is_call = x.head === :do || x.head === :call && !endswith(text, ']') && !is_operation
-    write_line!(c, is_call ? text : string(make_temporary!(c), " = ", text))
+    # A read such as `box[]` can run a method of the program, so Giulia takes it as a statement. A read of a place, such as `list[1]`, is none.
+    is_read = x.head === :ref && length(x.args) == 1 && endswith(text, "[]") && !(OLDER_FORMS in c.forms)
+    write_line!(c, is_call || is_read ? text : string(make_temporary!(c), " = ", text))
     return nothing
 end
 

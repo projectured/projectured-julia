@@ -129,3 +129,11 @@ Then all tests of the converter in Julia and with Giulia, and the test sets of t
 - **`(a, b) = pair` between brackets needs the brackets of its names.** The converter wrote `(a, b = pair; a > b)`, which is a tuple with another meaning. The comparison with the source found no fault, because it reads the text of the converter with its own rules.
 - **A change of a variable is a value, as a change of a field is.** So `foreach(share -> total += share, shares)` stays. The value of `count = first` for a variable `count::Int` is `first` before the conversion, in both languages.
 - **The sample program after the first part of step 7:** 1,190 of 1,219 definitions are accepted, and 675 of them have the text of the source. Before it, these counts were 1,154 of 1,182, and 576. No definition of the program lost its acceptance.
+
+**State of step 7 on 2026-12-31, not finished.**
+
+- With the newer join ed9f1b502 of Giulia, 7,206 functions of a person are equal to the source, and 5,332 have only a new `return`. This is 12,538 of 16,017.
+- All tests in Julia on 719220e54: 5,384 passed in the main file, 3 known broken. In the tests for calls of C, 2 failed. Both had the expected text of the older form, and they are correct now: 80 of 80.
+- The sample in ed9f1b502: 1,203 of 1,230 definitions accepted, before 1,200.
+- New after 719220e54: the values of an enumeration are constants, and a read such as `box[]` stays as a statement. Not tested yet: all tests in Julia, the editor and Giulia itself with these two changes. The counts of the
+  sample in `run-tests.jl` still have the numbers without the two new definitions.

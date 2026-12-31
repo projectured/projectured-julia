@@ -32,10 +32,10 @@ function _bring_up_to_date!(c::ReactiveCell, in_check::Bool = false)::Nothing
             return _bring_up_to_date!(c, in_check)
         end
     end
-    if c.state === _MAYBE_INVALID() && _check_dependencies!(c, in_check)
+    if c.state === _MAYBE_INVALID && _check_dependencies!(c, in_check)
         return nothing
     end
-    if c.state === _CHECKING()
+    if c.state === _CHECKING
         throw(CellCycleException(c))
     end
     _recompute!(c)

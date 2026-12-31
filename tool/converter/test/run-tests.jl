@@ -782,10 +782,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # A call that always throws stands behind `return`. In the older form, a line behind it stops too.
         @test occursin("        return stop_first(\"small\")\n", get_sample(:stop_or_give).text) && occursin("stop_first(\"small\")\n        error(", get_older_sample(:stop_or_give).text)
         @test compute_slot(only(converted for converted in SAMPLE.definitions if startswith(converted.text, "function (box::Box)("))) == "(::Box)(Int)"
-        # An enumeration is a struct with its number, and each value is a function. Julia counts the numbers.
+        # An enumeration is a struct with its number, and each value is a constant. Julia counts the numbers.
         @test get_sample(:LampState).text == "struct LampState\n    number::UInt8\nend"
-        @test [get_sample(name).text for name in (:lamp_on, :lamp_broken)] == [string("function ", name, "()\n    return LampState(UInt8(", number, "))\nend") for (name, number) in ("lamp_on" => 4, "lamp_broken" => 5)]
-        @test occursin("if (lamp.state === lamp_broken())\n        return lamp_broken()\n", get_sample(:press_switch!).text)
+        @test [get_sample(name).text for name in (:lamp_on, :lamp_broken)] == [string("const ", name, " = LampState(UInt8(", number, "))") for (name, number) in ("lamp_on" => 4, "lamp_broken" => 5)]
+        @test occursin("if (lamp.state === lamp_broken)\n        return lamp_broken\n", get_sample(:press_switch!).text) && ConverterModule.write_source_form(SAMPLE.names, get_sample(:press_switch!)).state === :source
         @test [converted.text for converted in SAMPLE.definitions if occursin("value::LampState)", converted.text)] ==
             [string("function Base.", name, "(io::IO, value::LampState)\n    if (value.number == UInt8(0))\n        print(io, \"lamp_off\")\n    elseif (value.number == UInt8(4))\n        print(io, \"lamp_on\")\n",
                 "    elseif (value.number == UInt8(5))\n        print(io, \"lamp_broken\")\n    end\n    return nothing\nend") for name in ("print", "show")] ∪
@@ -1022,7 +1022,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         has_older(name, text) = occursin(text, get_older_sample(name).text) || get_older_sample(name).text
         @test filter(!has_source, [:pair_marks, :name_first_places, :find_same_mark, :list_mark_counts, :add_corners, :measure_corner, :indent_mark, :name_mark, :check_mark, :list_field_names, :find_wide_field,
             :is_whole_range, :make_empty_list, :add_unsigned, :round_share, :find_place, :list_line_lengths, :is_place_in_text, :set_mark_count!, :raise_items!, :write_mark_line, :make_small_letters, :list_all_parts,
-            :count_marks_together, :give_one_always, :count_all_marks, :find_mark_place, :count_grid_marks, :sum_shares, :find_last_count]) == []
+            :count_marks_together, :give_one_always, :count_all_marks, :find_mark_place, :count_grid_marks, :sum_shares, :find_last_count, :read_mark]) == []
         # Two names on the left side of an assignment between brackets need brackets of their own.
         @test occursin("    if ((left, top) = split_corner(corner); ((left > 0) && (top > 0)))\n", get_sample(:measure_corner).text)
         # A Giulia that refuses one of these texts gets the older form.

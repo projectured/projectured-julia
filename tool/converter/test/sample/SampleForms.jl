@@ -3390,3 +3390,14 @@ function find_last_count(counts)
         return (last_count, next_count)
     end
 end
+
+"A read of a box as a statement, alone and behind a test."
+struct SideMark
+    seen::Any
+    count::Int
+end
+function read_mark(mark::SideMark)
+    mark.seen[]
+    mark.count > 1 && getfield(mark, :seen)[]
+    return mark.count
+end

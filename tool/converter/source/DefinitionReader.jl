@@ -482,7 +482,7 @@ replace_hidden_name(x, old::Symbol, new::Symbol) = x === old ? new : x isa Expr 
 
 """
 Read an enumeration as the definitions that it has in Giulia: a struct with the number of the
-value, a function without an argument for each value, the methods of `print` and `show` that
+value, a constant for each value, the methods of `print` and `show` that
 write the name of a value, and the method of `Int` that gives its number. Julia gives the numbers,
 because the code does not need to write them.
 A method of the program itself for `print` or `show` stays, and the enumeration gets no other one.
@@ -494,7 +494,7 @@ function read_enumeration!(reader::DefinitionReader, owner::Module, path::String
     make!(kind, made) = push!(reader.definitions, Definition(kind, owner, path, line, form, made, Symbol("@enum")))
     make!(:struct, Expr(:struct, false, name, Expr(:block, Expr(:(::), :number, GlobalRef(Core, nameof(Base.Enums.basetype(type)))))))
     for value in Base.invokelatest(instances, type)
-        make!(:method, Expr(:(=), Expr(:call, Symbol(value)), Expr(:block, Expr(:call, name, Integer(value)))))
+        make!(:constant, Expr(:const, Expr(:(=), Symbol(value), Expr(:call, name, Integer(value)))))
     end
     for action in (print, show)
         Base.invokelatest(which, action, Tuple{IO, type}).module === Base.Enums || continue

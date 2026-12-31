@@ -96,7 +96,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
 
     @testset "constants with a table that never changes" begin
         @test startswith(find_foreign(:CORNER_COUNTS).text, "const CORNER_COUNTS::") && occursin("get(CORNER_COUNTS, name, 0)", find_foreign(:get_corner_count).text)
-        @test occursin("for (index, side) in enumerate(SIDE_LENGTHS)\n", find_foreign(:add_side_places).text)
+        @test occursin("for (index, side) in pairs(SIDE_LENGTHS)\n", find_foreign(:add_side_places).text)
         # The load of the program fills this list, so a new computation gives an empty one.
         @test endswith(find_foreign(:SIDE_SIZES).text, " = UInt16[UInt16(30), UInt16(40), UInt16(50)]")
         same(value, other) = has_same_content(value, other)
@@ -163,7 +163,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
 
     @testset "numbers and texts" begin
         @test occursin("reinterpret(UInt64, (-1))", find_foreign(:test_number_types_large_numbers, FOREIGN_PART).text)
-        @test occursin("Symbol(Char(code))", find_foreign(:name_key).text) && occursin("return String(copy(", find_foreign(:make_text).text)
+        @test occursin("Symbol(Char(code))", find_foreign(:name_key).text) && occursin("return String(UInt8[UInt8((96 + place)) for place in 1:count])", find_foreign(:make_text).text)
     end
 
     @testset "calls that talk to Julia" begin

@@ -224,8 +224,8 @@ function write_global!(c::Conversion, meaning::Meaning)
     end
     is_own || return write_library_value!(c, meaning)
     kind === :global && add_reason!(c, :global_state)
-    # A value of an enumeration is a function in Giulia, and so is a constant of `start_constants`.
-    if is_constant_function(c.names, thing) || meaning.value isa Enum && Symbol(meaning.value) === thing[2]
+    # A constant of `start_constants` is a function in Giulia.
+    if is_constant_function(c.names, thing)
         add_need!(c, thing, 0)
         return string(get_name(c.names, thing), "()")
     end
