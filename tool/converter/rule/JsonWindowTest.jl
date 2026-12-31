@@ -19,8 +19,8 @@ end
 # The loop of the real editor, as for a person. The five sessions need more than 1 s, so four tests share them. This one has a new place, a new size and a close.
 test_window_change_session() = @test JsonWindow.compute_text_number(JsonWindow.run_json_session(JsonWindow.list_sessions()[1])) == 34079304
 
-# The editor goes on after a fault.
-test_fault_session() = @test JsonWindow.compute_text_number(JsonWindow.run_json_session(JsonWindow.list_sessions()[2])) == 938815534
+# The editor goes on after a fault. A method that only stops in Giulia ends a test there, so only the session of the executable has the inputs "fault stop".
+test_fault_session() = @test JsonWindow.compute_text_number(JsonWindow.run_json_session(filter(line -> line != "fault stop", JsonWindow.list_sessions()[2]))) == 903085960
 
 # A close together with the end of the program, and the end alone.
 function test_ends_of_sessions()
