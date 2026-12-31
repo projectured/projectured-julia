@@ -53,6 +53,9 @@ end
 "The function of `OpenTypeModule` whose name is `start` with the name of `owner`, such as `read_table_of_Shapes`."
 find_table_function(owner::Module, start = "read_table_of_") = find_added_function(Symbol(start, join(filter(!=(:Main), fullname(owner)), '_')))
 
+"Whether `thing` is the function with the table of a module."
+is_table_function(thing) = thing !== nothing && thing[1] === OpenTypeModule && startswith(string(thing[2]), "read_table_of_")
+
 "The function `name` of `OpenTypeModule`. Julia gets it without a method, so that the name has a meaning."
 function find_added_function(name::Symbol)
     Base.invokelatest(isdefined, OpenTypeModule, name) || Core.eval(OpenTypeModule, Expr(:function, name))
@@ -343,9 +346,15 @@ function write_table_value!(c::Conversion, table::TableValue)
     own = Conversion(c.names, table.owner)
     write_text() = write_value!(own, value isa Union{Bool, Int64, Float64, Symbol, Nothing} ? wrap_literal(value) : GlobalRef(table.owner, table.name))
     text = table.owner in c.names.rules.module_tables ? write_text() : name_types_only!(write_text, own, LISTED_TYPE)
-    isempty(own.reasons) && isempty(own.lines) || return lost
+    isempty(own.reasons) && isempty(own.lines) && !has_lost_name(c, text) || return lost
     union!(c.needs, own.needs)
     return text
+end
+
+"Whether the text of a value in a table has a name that the program does not have, as an answer of Giulia said."
+function has_lost_name(c::Conversion, text::String)
+    lost = [match(LOST_FORM, string(form))[1] for form in c.forms if occursin(LOST_FORM, string(form))]
+    return any(found -> found.match in lost, eachmatch(r"[\w.!]+", text))
 end
 
 "Whether a value knows its module: a function, or a type that is no union."
