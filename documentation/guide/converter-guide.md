@@ -120,7 +120,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `(::typeof(f))(value) = …` | A method of `f`. |
 | `convert(T, value)`, and a method of the program for `convert` | The same text. Giulia calls the methods of `convert` also at each place with a type, such as a field, an item of a list or a result, as Julia does. |
 | `:(left + $size)`, a quoted code | `make_quoted_code(:call, Any[:+, :left, size])`. It gives an `Expr`, a type of the support functions with the parts that Julia gives. A place in the source stays as a `LineNumberNode`. |
-| `Shapes`, a module as a value | `Module(:Shapes, list_names_of_Shapes)` when the rules have the field `module_tables`, and `Module(:Shapes)` when the program asks a type for its module. In another program, the definition is refused with the reason `a module as a value`. |
+| `Shapes`, a module as a value | `Module(:Shapes, read_table_of_Shapes)` when the program has tables of its modules, and `Module(:Shapes)` when it only asks a type for its module. In another program, the definition is refused with the reason `a module as a value`. |
 | `parentmodule(typeof(shape))` | `get_module_in_julia(get_home_line(typeof(shape)))`. The converter adds this function, and it has the module of each type. |
 | `@__MODULE__` | The module of this code, as a module as a value. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
@@ -510,27 +510,35 @@ that the code computes a value of the same type once more. Two limits:
 
 ### Modules that the program reads as values
 
-A program can ask a module for its names, their values and their docstrings, as a search for a function does. Giulia has no modules, so the rules
-name each module that gets a table:
+A program can ask a module for its names, their values and their docstrings, as a search for a function does. Giulia has no modules, so the converter
+writes the names and the docstrings that Julia has after the load into a table for each module. The rules need no field for this: a program gets the tables
+when its code asks Julia for all modules, with `Base.loaded_modules`, `Base.loaded_modules_array()` or `Base.Docs.modules`.
+
+| In Julia | In the converted text |
+|---|---|
+| `Shapes` as a value | `Module(:Shapes, Symbol("Main.Shapes"), read_table_of_Shapes)`, and the converter writes the function with the table |
+| `Base.loaded_modules`, `Base.loaded_modules_array()` | `get_loaded_modules()`, `list_loaded_modules()`: the packages of the program |
+| `names(mod)`, `Base.unsorted_names(mod)`, `nameof(mod)`, `Base.isdeprecated(mod, name)` | the same calls, which read the table |
+| `isdefined(mod, name)`, `getfield(mod, name)`, `getglobal(mod, name)` | `has_named_value(mod, name)`, `get_named_value(mod, name)` |
+| `Base.isexported(mod, name)`, `which(mod, name)` | `exports_name(mod, name)`, `find_name_owner(mod, name)` |
+| `Base.Docs.modules`, `Base.Docs.meta(mod)`, `Base.Docs.Binding(mod, name)` | `list_documented_modules()`, `meta(mod)`, `Binding(mod, name)` |
+
+A value without a known type also goes to the functions for a name, and they look in the run whether it is a module. `meta(mod)` gives a
+dictionary with a `MultiDoc` for each `Binding`, and a `DocStr` in it has the text and the docstrings of the fields, as in Julia. Five limits:
+
+- **The table is the state after the load.** A name that the program adds to a module in a run is not in it.
+- **A function has only its name in the table.** The value of the name knows its name and its module, and a call of it stops with a message. If the table
+  had the function itself, each executable would have each function of the program.
+- **A constant has its value only when it is a number, a symbol, a `Bool` or `nothing`.** The value of another one, and that of a macro, is a `LostValue`.
+- **The signature of a docstring is a text**, as `"Tuple{Int64}"`. The docstring of the name itself has `Union{}`, as in Julia.
+- **A module of Julia itself has no table.** A question for its names stops with a message.
+
+Tests often call the functions of a small module that they made for this. The field `module_tables` of the rules names such modules. Their tables have the
+functions and the constants too:
 
 ```julia
 module_tables = [ShapeModule]
 ```
-
-| In Julia | In the converted text |
-|---|---|
-| `ShapeModule` as a value | `Module(:ShapeModule, list_names_of_ShapeModule)`, and the converter writes the function with the table |
-| `names(mod)`, `nameof(mod)` | the same calls, which read the table |
-| `isdefined(mod, name)`, `getfield(mod, name)`, `Base.isexported(mod, name)` | `has_named_value(mod, name)`, `get_named_value(mod, name)`, `exports_name(mod, name)` |
-
-A value without a known type also goes to these functions, and they look in the run whether it is a module. Three limits:
-
-- **The table is the state after the load.** A name that the program adds to a module in a run is not in it.
-- **A value that Giulia can not have stays out.** Its name is in the table, and a read of the value stops with a message. Macros and scoped values are such values.
-- **A module without a table has only its name.** A question for its names stops with a message.
-
-Giulia has no docstrings, so code that reads `Base.Docs` needs a replacement. It finds the docstrings of a name in the field `docstrings` of its
-row, each behind its signature: `find_module_name(mod, name).docstrings`. The function `list_table_modules()` gives all modules with a table.
 
 **The module of a type.** A program can ask a value for the module of its type, as `parentmodule(typeof(shape))` does. When the
 text names the type, the converter writes the module. When only the run knows the type, the answer comes from a function that the
@@ -546,8 +554,8 @@ end
 ```
 
 The lines hold names and no types, so they keep no type in an executable. `Base.moduleroot` uses the same function, and
-`fullname` reads the names from the module itself. The rules need no field for this. A question for the module of a function
-stops the run.
+`fullname` reads the names from the module itself. The rules need no field for this. `T.name.module` and `T.name.name` of a type
+give the same answers. The program knows the module of a function only for a function from a table; the question stops for each other one.
 
 [ModuleTable.jl](../../tool/converter/source/ModuleTable.jl) has these rules.
 

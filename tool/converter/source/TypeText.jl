@@ -105,7 +105,7 @@ Whether a global name of the program means a function that the library of Giulia
 function is_library_function(names::ProgramNames, meaning::Meaning)
     name = meaning.thing[2]
     return meaning.kind === :function && haskey(names.library.functions, string(name)) &&
-        (any(owner -> isdefined(owner, name) && getglobal(owner, name) === meaning.value, (Base, LIBRARY_PACKAGES...)) || is_log_thing(meaning.value, name))
+        (any(owner -> isdefined(owner, name) && getglobal(owner, name) === meaning.value, (Base, Base.Docs, LIBRARY_PACKAGES...)) || is_log_thing(meaning.value, name))
 end
 
 "Whether `value` is the function of the log of Julia with this name."

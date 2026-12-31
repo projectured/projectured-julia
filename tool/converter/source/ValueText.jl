@@ -61,7 +61,7 @@ function write_value!(c::Conversion, x)::String
     x isa Symbol && return write_name!(c, x)
     x isa QuoteNode && return write_quoted!(c, x.value)
     x isa GlobalRef && return write_global!(c, find_global(c, x))
-    x isa ModuleTable && return write_module_table!(c, x)
+    x isa TableValue && return write_table_value!(c, x)
     x isa Union{Function, Type, Module} && return write_global!(c, something(find_global(c, x), Meaning(:module, (Main, :Main), x)))
     return write_literal!(c, x)
 end
@@ -251,6 +251,7 @@ The text of a value of the library of Julia. A constant with a plain value, such
 converts, such as the folder of its Julia, so a program that runs on another computer needs a function in its place.
 """
 function write_library_value!(c::Conversion, meaning::Meaning)
+    has_module_tables(c.names) && haskey(MODULE_LISTS, meaning.value) && return write_value!(c, Expr(:call, GlobalRef(OpenTypeModule, MODULE_LISTS[meaning.value])))
     question = get(PROCESS_VARIABLES, meaning.thing, "")
     question in c.names.library.names && return string(question, "()")
     is_constant = meaning.kind !== :global
@@ -505,6 +506,8 @@ function write_dot!(c::Conversion, x::Expr)
     field = items[2]
     named = field == QuoteNode(:wrapper) ? find_typename_argument(c, items[1]) : nothing
     named === nothing || return write_plain_type!(c, named)
+    from_type = make_type_name_part(c, items[1], field)
+    from_type === nothing || return write_value!(c, from_type)
     if field isa QuoteNode && field.value isa Symbol
         field.value in c.names.property_names && add_need!(c, (Base, :getproperty), 2)
         text = write_value!(c, items[1])
@@ -518,6 +521,18 @@ end
 function find_typename_argument(c::Conversion, x)
     is_typename_call(c, x) && return x.args[2]
     return get_head(x) === :. && length(x.args) == 2 && x.args[2] == QuoteNode(:name) ? x.args[1] : nothing
+end
+
+"""
+The code for `T.name.module` and `T.name.name`, or `nothing` for other code. Only a type has the first one in a program whose structs have no field `module`.
+A struct can have a field `name` whose value has a name too, so the run decides for the second one.
+"""
+function make_type_name_part(c::Conversion, x, part)
+    get_head(x) === :. && length(x.args) == 2 && x.args[2] == QuoteNode(:name) || return nothing
+    part == QuoteNode(:module) && !is_field_name(c.names, :module) && return Expr(:call, GlobalRef(Base, :parentmodule), x.args[1])
+    part == QuoteNode(:name) && has_support(c, "get_inner_name") || return nothing
+    name = Expr(:support, "get_inner_name", x.args[1])
+    return has_longer_types(c.names) ? Expr(:call, GlobalRef(OpenTypeModule, JULIA_NAME), name) : name
 end
 
 "Whether `x` is the code `typeof(value).name`, which is the same in Julia for two types with other parts in the braces."

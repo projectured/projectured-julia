@@ -259,6 +259,19 @@ function get_name_of(value::Module)::Symbol
     return value.name
 end
 
+function get_name_of(value::NamedFunction)::Symbol
+    return value.name
+end
+
+# The name of a type, for the Julia code `T.name.name`, or the name of the value in the field `name` of another value.
+function get_inner_name(value::Type)::Any
+    return nameof(value)
+end
+
+function get_inner_name(value)::Any
+    return value.name.name
+end
+
 # The keywords `options...` of a method as one value, in the order of the call. A loop gives a pair of the name and the value for each one, as `Base.Pairs` does.
 # The type of the pair has `Any` for the value, because Giulia makes no type in the run from a tuple in the place of an open type.
 struct KeywordPairs <: AbstractDict{Symbol, Any}

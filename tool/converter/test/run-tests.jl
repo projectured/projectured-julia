@@ -1794,28 +1794,30 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         rules = include(joinpath(@__DIR__, "sample", "ModuleRules.jl"))
         with_table, without = Base.invokelatest(() -> [convert_program(chosen, LIBRARY, "modules") for chosen in (rules, make_module_rules())])
         find_method(program, name) = only(converted for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === name)
-        @test find_method(with_table, :find_shape_module).text == "function find_shape_module()\n    return Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"), list_names_of_ModuleProgram_Shapes)\nend"
+        @test find_method(with_table, :find_shape_module).text == "function find_shape_module()\n    return Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"), read_table_of_ModuleProgram_Shapes)\nend"
         # The rules do not name this module, so a question for its names stops.
         @test occursin("return Module(:Colors, Symbol(\"Main.ModuleProgram.Colors\"))\n", find_method(with_table, :find_color_module).text)
-        table = find_method(with_table, :list_names_of_ModuleProgram_Shapes)
-        @test is_accepted(table) && all(row -> occursin(row, table.text), ["ModuleName(:SIDE_COUNT, SIDE_COUNT, true, true, Pair{String,String}[])", "ModuleName(:hide_box, hide_box, false, true, Pair{String,String}[])",
-            "ModuleName(:Shapes, Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"), list_names_of_ModuleProgram_Shapes), true, true, Pair{String,String}[\"Union{}\" => \"The shapes of a drawing.\"])",
-            "ModuleName(:LEVEL, LostValue(), false, true, Pair{String,String}[])",
-            "[\"Union{}\" => \"Measure a box.\\n\", \"Tuple{Main.ModuleProgram.Shapes.Box, Int64}\" => \"Measure a box and add an edge.\"])", "ModuleName(Symbol(\"@draw\"), LostValue(), false, true, Pair{String,String}[])",
-            "ModuleName(:eval, LostValue(), false, "])
-        # A name for a union has no docstring of its own, and no module that could give one.
-        @test occursin(r"ModuleName\(:BoxOrWidth, .*?, false, true, Pair\{String,String\}\[\]\)", table.text)
+        table = find_method(with_table, :read_table_of_ModuleProgram_Shapes)
+        # A row has the name, its marks, the place of a function that has only its name in the table, and the module that the name comes from.
+        has_row(name, marks, home = "") = occursin(string("\\x1e", name, "\\x1f", marks, "\\x1f", home, "\\x1f"), table.text)
+        has_value(name, text) = occursin(string("    if (name === ", name, ")\n        return ", text, "\n    end\n"), table.text)
+        @test is_accepted(table) && has_row("SIDE_COUNT", "e") && has_row("hide_box", "") && has_row("LEVEL", "") && has_row("@draw", "f") && has_row("eval", "f", "Core") && has_row("BoxOrWidth", "")
+        @test has_value(":SIDE_COUNT", "SIDE_COUNT") && has_value(":hide_box", "hide_box") && has_value(":Box", "Box") && !occursin("name === :LEVEL", table.text) && endswith(table.text, "\n    return LostValue(name)\nend")
+        @test has_value(":Shapes", "Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"), read_table_of_ModuleProgram_Shapes)")
+        # The docstring of the name itself has no signature, and the one of a module stands behind the module around it.
+        @test occursin("\\x1emeasure_box\\x1f\\x1d\\x1fMeasure a box.\\n\\x1dTuple{Main.ModuleProgram.Shapes.Box, Int64}\\x1fMeasure a box and add an edge.", table.text)
+        @test occursin("\\x1eMain.ModuleProgram.Shapes\\x1fMain.ModuleProgram\\x1d\\x1fThe shapes of a drawing.", table.text)
         @test occursin("if has_named_value(mod, name)\n        return get_named_value(mod, name)\n", find_method(with_table, :find_value).text) && occursin("exports_name(mod, name)", find_method(with_table, :find_owner).text)
-        @test occursin("return get_named_value(Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"), list_names_of_ModuleProgram_Shapes), name)", find_method(with_table, :get_shape_value).text)
-        @test find_method(with_table, :get_home).text == "function get_home()\n    return Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"), list_names_of_ModuleProgram_Shapes)\nend"
+        @test occursin("return get_named_value(Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"), read_table_of_ModuleProgram_Shapes), name)", find_method(with_table, :get_shape_value).text)
+        @test find_method(with_table, :get_home).text == "function get_home()\n    return Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"), read_table_of_ModuleProgram_Shapes)\nend"
         # Without a table, the program has no module as a value, and no test of a type can find one.
         @test all(name -> get_kinds(find_method(without, name)) == [:module_as_value], (:find_shape_module, :find_color_module, :get_home))
         @test occursin("(value isa Module)", find_method(with_table, :is_module).text) && !occursin("Module", find_method(without, :is_module).text)
         # A function whose method can not have a text is a value of the table, so it gets a method that takes no value.
         letters = only(findall(converted -> converted.thing !== nothing && converted.thing[2] === :count_letters, with_table.definitions)); own_letters = with_table.definitions[letters]
         answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[]); stop_unconverted_methods!(answer, with_table)
-        @test occursin("ModuleName(:count_letters, count_letters, false, true, ", table.text) && !is_accepted(own_letters) && is_accepted(with_table.definitions[letters])
-        @test startswith(with_table.definitions[letters].text, "function count_letters(value::Never, values...)::Any\n") && occursin("Binding", answer.stopping_methods[letters].message)
+        @test has_value(":count_letters", "count_letters") && !is_accepted(own_letters) && is_accepted(with_table.definitions[letters])
+        @test startswith(with_table.definitions[letters].text, "function count_letters(value::Never, values...)::Any\n") && occursin("Method", answer.stopping_methods[letters].message)
         # A method stops only at the statement without a text, when nobody reads the value of this statement. The error has the name of the method and the reason.
         find_place(name) = only(findall(converted -> converted.thing !== nothing && converted.thing[2] === name && converted.definition.kind === :method, with_table.definitions))
         answering = find_place(:compute_answer); own_answer, first_verdict = answer.own_definitions[answering], answer.stopping_methods[answering]
@@ -1864,6 +1866,25 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # A program that asks no type for its module has no such function.
         @test !any(converted -> converted.thing !== nothing && converted.thing[2] === :get_module_in_julia, SAMPLE.definitions)
         @test Base.invokelatest(() -> (HomeTest.test_homes(); true))
+    end
+
+    @testset "a program that asks for all its modules" begin
+        program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "NamesRules.jl")), LIBRARY, "names")
+        get_text(name) = only(converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === name)
+        @test program.failures == [] && all(is_accepted, program.definitions)
+        @test occursin("for (id, mod) in get_loaded_modules()\n", get_text(:find_package)) && occursin("for mod_2 in list_loaded_modules()\n", get_text(:collect_modules))
+        @test occursin("isdeprecated(mod_2, name) || !has_named_value(mod_2, name)", get_text(:collect_modules)) && occursin("find_name_owner(mod_2, name) === mod_2", get_text(:collect_structs))
+        @test occursin("table = meta(documenting; autoinit = false)\n", get_text(:read_docstrings)) && occursin("for documenting in list_documented_modules()\n", get_text(:read_docstrings))
+        @test occursin("return Binding(get_module_in_julia(get_home_line(body)), get_inner_name(body))\n", get_text(:get_type_binding))
+        # The rules name no module, so a table has the value of a type and of a plain constant, and only the name of a function.
+        table = get_text(:read_table_of_NamesProgram_Shapes)
+        @test occursin("\\x1emeasure_round\\x1ff\\x1fMain.NamesProgram.Shapes.Round\\x1fmeasure_circle\\x1f", table) && occursin("\\x1emeasure_box\\x1fef\\x1f\\x1f\\x1f", table)
+        @test occursin("name === :Box)\n        return Box\n", table) && occursin("name === :EDGE_COUNT)\n        return 4\n", table) && !occursin(r"name === :(measure_box|SIDE_NAMES|eval)\)", table)
+        @test occursin("\\x1eCircle\\x1fe\\x1f\\x1f\\x1fMain.NamesProgram.Shapes.Round\\x1e", table) && occursin("\\x1fwidth\\x1fThe width in points.", table)
+        @test occursin("PkgId(\"NamesProgram\")", get_text(:get_loaded_modules)) && endswith(get_text(:find_table_module), "\n    return make_library_module(path)\nend")
+        # A program that asks for no module has no table.
+        @test !any(converted -> converted.thing !== nothing && startswith(string(converted.thing[2]), "read_table_of_"), SAMPLE.definitions)
+        @test Base.invokelatest(() -> (NamesTest.test_names(); true))
     end
 
     @testset "jumps, and definitions that depend on Julia" begin
@@ -2728,7 +2749,15 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "HomeRules.jl"))
                 run = Base.invokelatest(run_part, rules, "homes", abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.tests) == 2 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+            end
+        end
+
+        @testset "the names and the docstrings of all modules in Giulia" begin
+            mktempdir() do folder
+                rules = include(joinpath(@__DIR__, "sample", "NamesRules.jl"))
+                run = Base.invokelatest(run_part, rules, "names", abspath(ARGS[1]), folder)
+                @test run.faults == [] && length(run.tests) == 3 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
             end
         end
 

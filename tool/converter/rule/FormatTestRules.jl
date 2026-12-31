@@ -11,7 +11,7 @@ for domain in FORMAT_DOMAINS, kind in ("Example", "Test")
     Core.eval(Main, :(import $(Symbol("Projectured", domain, kind))))
 end
 include(joinpath(@__DIR__, "SuiteRules.jl"))
-foreach(file -> include(joinpath(@__DIR__, file)), ("HelpTable.jl", "ToolNames.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl"))
+foreach(file -> include(joinpath(@__DIR__, file)), ("HelpTable.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl"))
 
 # The functions of `CodeReplacements.gl` that Julia does not have. They make the `Expr` of Julia from the code that the parser of Giulia gives.
 foreach(name -> Core.eval(ProjecturedJulia.JuliaModule, Expr(:function, name)), (:_make_parsed_expression, :_ends_with_semicolon))
@@ -22,12 +22,12 @@ let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), 
     make_suite_rules(make_editor_rules, "formats", ProjecturedKernelTest.TestSuite("the formats", suites),
         [["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedPDF"]; ["Projectured$domain" for domain in FORMAT_DOMAINS]],
         [["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest"]; ["Projectured$domain$kind" for domain in FORMAT_DOMAINS for kind in ("Example", "Test")]];
-        replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl", "CodeReplacements.gl"],
+        replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl", "CodeReplacements.gl"],
         # Seven tests read the names of these modules.
         module_tables = Module[ProjecturedMathExample, ProjecturedJuliaExample, ProjecturedGraph.GraphModule, ProjecturedJulia.JuliaModule, ProjecturedResearch.ResearchModule, ProjecturedWorkflow.WorkflowModule],
         # The parser of Giulia, which reads the formulas and the Julia code.
         branch_functions = ["giulia-parser" => ["parse_written_code"]],
-        helpers = [HelpTable => "HelpTable.jl", ToolNames => "ToolNames.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
+        helpers = [HelpTable => "HelpTable.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
         julia_tests = layer_guards,
         # The lists of the keys and of the events that a test sends, and the tables of three tests.
         test_constants = [ProjecturedPlatform.StyleModule => (:_IMAGE_SIZE_SOURCE,), ProjecturedPlatformTest => (:POSITION_NAVIGATION_KEYS, :TREE_NAVIGATION_KEYS),

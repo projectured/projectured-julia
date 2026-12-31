@@ -30,8 +30,8 @@ get_level() = LEVEL[]
 
 hide_box(box::Box) = Box(0)
 
-# Giulia has no type for a name with docstrings, so this function has no method there. It keeps its row, and a call of it throws an error.
-count_letters(binding::Base.Docs.Binding) = length(string(binding.var))
+# Giulia has no type for a method, so this function has no method there. It keeps its row, and a call of it throws an error.
+count_letters(method::Method) = length(string(method.name))
 
 "The module of this code."
 get_home() = @__MODULE__

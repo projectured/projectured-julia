@@ -142,6 +142,20 @@ The converter adds one function to the program. It has the name of each type and
 `Base.moduleroot` and `fullname` give the answer of Julia. The table holds names and no types, because a type in a table would
 keep its methods in the executable. This is a decision of the assistant.
 
+### The names and the docstrings of the modules (2026-12-31, step 3)
+
+A program that asks Julia for all its modules gets a table for each of them: the names, the values and the docstrings. So
+`names`, `getfield`, `which`, `Base.loaded_modules` and `Base.Docs` need no text by hand. Four decisions of the assistant:
+
+- The names and the docstrings of a module are texts with a fixed order, and a search in them needs no list in the memory.
+- A function has only its name in the table. Its value would keep all 34,000 definitions of the editor in the executable.
+- The value of a type is in the table. The tests of a part get such a type without its methods.
+- The field `module_tables` of the rules stays for the small modules of the tests, whose functions the tests call.
+
+This replaces 24 texts by hand: the 14 of the tools of the assistant with their table `ToolNames.jl`, 5 of the tests of the
+kernel, and 5 of the help and of the checks of the tools. The tables of the whole editor have 5.6 MB of text. The trees of the
+help stay in `HelpTable.jl`, because `_collect_named_types` of the editor reads the name of a type as a value, `T.name`.
+
 ## 6. The answers of the owner on 2026-12-30
 
 1. **Code that a person types:** no new part in the editor, because "the Giulia compiler running inside the editor is

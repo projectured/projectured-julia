@@ -52,18 +52,6 @@ function acquire_document!(editor, list::Union{DocumentTypeList,ProjectionList})
     return nothing
 end
 
-# replaces ProjecturedKernel.ToolModule._find_docstring_texts(T::Type) hash 61685247eac760c3
-# Giulia has no docstrings. `HelpTable.jl` has those of each type.
-function _find_docstring_texts(T::Type)::Vector{String}
-    return find_type_docstrings(string(nameof(T)))
-end
-
-# replaces ProjecturedKernel.ToolModule.collect_field_docstrings(T::Type) hash bd560f3650ff45b9
-# Giulia has no docstrings. `HelpTable.jl` has those of the fields of each type.
-function collect_field_docstrings(T::Type)::Dict{Symbol,String}
-    return find_field_docstrings(string(nameof(T)))
-end
-
 # replaces ProjecturedPlatform.SyntaxModule.ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_color = nothing, field_name_font = nothing, field_name_color = nothing, nothing_color = nothing, bool_color = nothing, number_color = nothing, string_color = nothing, symbol_color = nothing, char_color = nothing, include_selection = false, open_delimiter = , close_delimiter = , newlines::Bool = true, filter = nothing) hash 3f2092239c2926a5
 # Giulia has no `Type` as a value, so the list has a row for each of the three kinds of a type in place of the row `Type`.
 function ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_color = nothing, field_name_font = nothing, field_name_color = nothing,
@@ -89,24 +77,6 @@ function ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_c
         (Any => ObjectNodeToSyntaxNode(; theme = theme, type_name = style(:type_name_text, type_name_font, type_name_color),
                                        field_name = style(:field_name_text, field_name_font, field_name_color), include_selection = include_selection,
                                        open_delimiter = open_delimiter, close_delimiter = close_delimiter, newlines = newlines, filter = filter)))
-end
-
-# replaces ProjecturedKernel.ToolModule._refuse_missing_names(entries::Vector{ApiEntry}) hash 57a7376eab71905d
-# The check asks the modules of the program for their names, which Giulia does not have. The load in Julia makes the same check of the same tools.
-function _refuse_missing_names(entries::Vector{ApiEntry})::Nothing
-    return nothing
-end
-
-# replaces ProjecturedKernel.ToolModule._refuse_declared_twice(entries::Vector{ApiEntry}) hash 8b9e453f6dae77e9
-# The check asks the modules of the program for their names, which Giulia does not have. The load in Julia makes the same check of the same tools.
-function _refuse_declared_twice(entries::Vector{ApiEntry})::Nothing
-    return nothing
-end
-
-# replaces ProjecturedKernel.ToolModule._refuse_helper_names(entries::Vector{ApiEntry}) hash 450e764b81c5243d
-# The check asks the modules of the program for their names, which Giulia does not have. The load in Julia makes the same check of the same tools.
-function _refuse_helper_names(entries::Vector{ApiEntry})::Nothing
-    return nothing
 end
 
 # replaces ProjecturedPlatform.SerializationModule._cut_field(cut::_FileCut, name::Symbol, value, path::Reference) hash 32863ce55cffe447
