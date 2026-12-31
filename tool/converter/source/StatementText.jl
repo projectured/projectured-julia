@@ -119,9 +119,12 @@ function write_conditional!(c::Conversion, x::Expr)
 end
 
 "Whether a method can give the value of a change of the place `target`, as in `return box.size = 3`. A result with a type of its own has a line of its own."
-can_return_change(c::Conversion, target) = get_head(target) in (:ref, :.) && !(OLDER_FORMS in c.forms) && !any(form -> occursin(RESULT_FORM, string(form)), c.forms)
+function can_return_change(c::Conversion, target)
+    is_place = target isa Symbol ? !is_unused_name(target) : get_head(target) in (:ref, :.) || keeps_written_type(c, target)
+    return is_place && !(OLDER_FORMS in c.forms) && !any(form -> occursin(RESULT_FORM, string(form)), c.forms)
+end
 
-"Write the assignment `x` to a field or to an element as the value of the method."
+"Write the assignment `x` to a variable, to a field or to an element as the value of the method."
 function write_returned_change!(c::Conversion, x::Expr)
     write_statement!(c, x, nothing)
     c.lines[end] = replace(c.lines[end], r"^ *" => s"\0return ")
@@ -442,7 +445,11 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         return write_goal!(c, name, goal)
     end
     head = get_head(target)
-    if head === :(::) && length(target.args) == 2
+    if keeps_written_type(c, target) && goal === nothing
+        name = write_target_name!(c, target.args[1])
+        write_line!(c, string(name, "::", write_type!(c, target.args[2]), " = ", write_value!(c, make_whole_text(c, value, name))))
+        return nothing
+    elseif head === :(::) && length(target.args) == 2
         add_reason!(c, :type_assertion)
         write_type!(c, target.args[2])
         return write_assignment!(c, target.args[1], value, goal)
@@ -710,14 +717,23 @@ function write_let_part!(c::Conversion, part, kind::Symbol)
     add_scope_variables!(c, value, kind === :let ? :let : :block)
     text = write_value!(c, value)
     foreach(name -> add_variable!(c, name, kind), find_target_names(target))
+    keeps_written_type(c, target) && return (write_line!(c, string(c.locals[target.args[1]], "::", write_type!(c, target.args[2]), " = ", text)); nothing)
     get_head(target) === :(::) && (add_reason!(c, :type_assertion); target = target.args[1])
     target isa Symbol ? write_line!(c, string(c.locals[target], " = ", text)) : write_parts!(c, target, text)
     return nothing
 end
 
+"""
+Whether the text of the assignment to `target` keeps its written type, as `place::Int = find_place(text)` does. Giulia converts each value of
+the variable, as Julia does. The older form writes the conversions itself, in `convert_typed_variables`.
+"""
+keeps_written_type(c::Conversion, target) = !(OLDER_FORMS in c.forms) && is_typed_name(target)
+
 function write_local!(c::Conversion, items, goal::Goal)
     for item in items
-        if get_head(item) === :(::)
+        if keeps_written_type(c, item)
+            write_line!(c, string("local ", write_target_name!(c, item.args[1]), "::", write_type!(c, item.args[2])))
+        elseif get_head(item) === :(::)
             add_reason!(c, :type_assertion)
             write_type!(c, item.args[2])
         elseif item isa Expr

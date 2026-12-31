@@ -1,5 +1,5 @@
-# The local variables with a written type. In Julia, `place::Int = find_place(text)` converts each value that the
-# variable gets, also at a later line. Giulia has no such form, so the text converts each of these values:
+# The local variables with a written type, in the older form. `place::Int = find_place(text)` converts each value that the
+# variable gets, also at a later line. For a Giulia without this form, the text converts each of these values:
 #
 #     place::Int = find_place(text)     place = convert(Int, find_place(text))::Int
 #     place += 1                        place = convert(Int, place + 1)::Int

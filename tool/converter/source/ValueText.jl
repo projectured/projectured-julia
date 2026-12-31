@@ -1351,8 +1351,8 @@ function write_call!(c::Conversion, x::Expr)::String
     if meaning.value === Symbol && OLDER_FORMS in c.forms && (length(arguments) != 1 || arguments[1] isa Char || get_head(arguments[1]) === :call && has_meaning(c, arguments[1].args[1], Char))
         return string("Symbol(string(", write_arguments!(c, arguments), "))")
     end
-    # Julia takes the bytes out of the list. Giulia asks for a copy, which is the same for a list that has no name.
-    if meaning.value === String && length(arguments) == 1 && (get_head(arguments[1]) in (:comprehension, :typed_comprehension) || get_head(arguments[1]) === :ref && is_type_name(c, arguments[1].args[1]))
+    # A copy of a list that has no name is the same for the program.
+    if OLDER_FORMS in c.forms && meaning.value === String && length(arguments) == 1 && (get_head(arguments[1]) in (:comprehension, :typed_comprehension) || get_head(arguments[1]) === :ref && is_type_name(c, arguments[1].args[1]))
         return string("String(copy(", write_value!(c, arguments[1]), "))")
     end
     # For a list with a name, an answer of Giulia asks for a function that also empties the list.
@@ -1886,14 +1886,14 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     fold === nothing || return write_value!(c, fold)
     list_call = write_list_call!(c, value, arguments)
     list_call === nothing || return list_call
-    # Each value gets a call of its own, and the result is the count of all bytes. A sum can not be a statement in Giulia, and a call can.
-    if value === write && !has_splat && length(arguments) > 2
+    # In the older form, each value gets a call of its own, and the result is the count of all bytes. A sum can not be a statement in Giulia, and a call can.
+    if OLDER_FORMS in c.forms && value === write && !has_splat && length(arguments) > 2
         output = arguments[1] isa Symbol ? arguments[1] : gensym("output")
         counts = foldl((left, right) -> Expr(:support, "add_counts", left, right), [Expr(:call, GlobalRef(Base, :write), output, part) for part in arguments[2:end]])
         return write_value!(c, output === arguments[1] ? counts : Expr(:let, Expr(:(=), output, Expr(:support, "take_output", arguments[1])), Expr(:block, counts)))
     end
-    # Giulia has no `write` of a character into each output, and only the run can know that a value is one.
-    if value === write && !has_splat && length(arguments) == 2 && has_support(c, "write_open_value")
+    # Only the run can know that a value is a character, so the older form has a support function.
+    if OLDER_FORMS in c.forms && value === write && !has_splat && length(arguments) == 2 && has_support(c, "write_open_value")
         arguments[2] isa Char && return write_value!(c, Expr(:call, GlobalRef(Base, :write), arguments[1], string(arguments[2])))
         is_text = arguments[2] isa String || get_head(arguments[2]) === :string || get_head(arguments[2]) === :call && has_meaning(c, arguments[2].args[1], string)
         is_text || return write_value!(c, Expr(:support, "write_open_value", arguments...))
@@ -1948,7 +1948,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("(", write_value!(c, arguments[1]), " === nothing)")
     elseif value === nfields && length(arguments) == 1 && !has_splat
         return write_value!(c, Expr(:call, GlobalRef(Base, :fieldcount), Expr(:call, GlobalRef(Core, :typeof), arguments[1])))
-    elseif value === ntuple && length(arguments) == 2 && !has_splat && (rule = add_number_type(c, arguments[1])) !== arguments[1]
+    elseif OLDER_FORMS in c.forms && value === ntuple && length(arguments) == 2 && !has_splat && (rule = add_number_type(c, arguments[1])) !== arguments[1]
         return write_value!(c, Expr(:call, GlobalRef(Base, :ntuple), rule, arguments[2]))
     elseif value === fieldnames && length(arguments) == 1 && !has_splat && (type = find_open_struct(c, arguments[1])) !== nothing
         return write_value!(c, Expr(:tuple, map(QuoteNode, fieldnames(type))...))
@@ -1971,7 +1971,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_value!(c, Expr(:call, GlobalRef(Base, :!), Expr(:call, GlobalRef(Base, :in), arguments...)))
     elseif value === (⊇) && length(arguments) == 2 && !has_splat
         return write_value!(c, Expr(:call, GlobalRef(Base, :issubset), arguments[2], arguments[1]))
-    elseif value === in && length(arguments) == 1 && arguments[1] isa Symbol
+    elseif OLDER_FORMS in c.forms && value === in && length(arguments) == 1 && arguments[1] isa Symbol
         item = gensym("item")
         return write_value!(c, Expr(:->, item, Expr(:call, GlobalRef(Base, :in), item, arguments[1])))
     elseif value === (-) && length(arguments) == 1

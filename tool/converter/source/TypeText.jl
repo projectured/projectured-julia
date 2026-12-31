@@ -445,7 +445,7 @@ function write_named_type!(c::Conversion, x)
     end
     has_meaning(c, head, Type) && return length(parts) == 1 ? string("Type{", get_head(parts[1]) === :<: ? "<:" : "", write_type!(c, get_head(parts[1]) === :<: ? only(parts[1].args) : parts[1]), "}") : nothing
     name = find_type_name(c, head)
-    is_plain = name === nothing && find_head_name(c, type) !== nothing && (has_meaning(c, head, Vector) || has_meaning(c, head, AbstractVector) ? 1 : count_needed_parameters(type)) == length(parts) && !(type <: AbstractDict && any(part -> compute_type(c, part) in (Tuple, NamedTuple), parts))
+    is_plain = name === nothing && find_head_name(c, type) !== nothing && (has_meaning(c, head, Vector) || has_meaning(c, head, AbstractVector) ? 1 : count_needed_parameters(type)) == length(parts)
     name === nothing && !is_plain && !(type <: Tuple) && return nothing
     name === nothing || add_need!(c, name)
     head_text = name !== nothing ? get_name(c.names, name) : type <: Tuple ? "Tuple" : find_head_name(c, type)
@@ -520,12 +520,6 @@ function compute_type(c::Conversion, x)
     end
 end
 
-"""
-The type of the keys or of the values of a dictionary in Giulia. A dictionary whose key
-has an open type can not have `Tuple` or `NamedTuple` as such a type, so it takes each value.
-"""
-open_dictionary_part(type, part) = type <: AbstractDict && part in (Tuple, NamedTuple) ? Any : part
-
 function write_type_value!(c::Conversion, value)
     haskey(GIULIA_TYPES, value) && return GIULIA_TYPES[value]
     is_address_type(value) && return write_address_type!(c, value)
@@ -565,7 +559,11 @@ function write_type_value!(c::Conversion, value)
         return string("typeof(", get_name(c.names, named), ")")
     end
     # An own type of the program can stand below an array type with another number of dimensions than a list has.
-    has_other_dimensions(plain) && return string("AbstractArray{", write_type_part!(c, plain.parameters[1], find_own_variables(value)), ",", plain.parameters[2], "}")
+    if has_other_dimensions(plain)
+        part, dimensions = write_type_part!(c, plain.parameters[1], find_own_variables(value)), plain.parameters[2]
+        is_matrix = dimensions == 2 && !(OLDER_FORMS in c.forms)
+        return is_matrix ? string("AbstractMatrix", part == "<:Any" ? "" : string("{", part, "}")) : string("AbstractArray{", part, ",", dimensions, "}")
+    end
     is_plain = plain.name.wrapper === value
     list_name = find_list_name(plain)
     if list_name !== nothing || library_name !== nothing || is_own_thing(c.names, thing)
@@ -574,7 +572,7 @@ function write_type_value!(c::Conversion, value)
         is_plain && return name
         own = find_own_variables(value)
         needed = plain.parameters[(is_waiting_call_type(plain) ? 2 : 1):(list_name !== nothing ? 1 : count_needed_parameters(value))]
-        parts = [write_type_part!(c, open_dictionary_part(value, part), own) for part in needed]
+        parts = [write_type_part!(c, part, own) for part in needed]
         return isempty(parts) || parts == ["<:Any"] ? name : string(name, "{", join(parts, ","), "}")
     end
     add_reason!(c, get(TYPE_REASONS, thing[2], :library_type), get_label(thing))

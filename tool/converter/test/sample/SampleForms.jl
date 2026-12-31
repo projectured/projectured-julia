@@ -3319,8 +3319,7 @@ function check_mark(count, limit)
 end
 
 "Dictionaries with their pairs, as a constant and as a value."
-const MARK_COUNTS = Dict{Symbol, Int}(:open => 1, :close => 2)
-count_known_mark(name) = get(MARK_COUNTS, name, 0)
+count_known_mark(name) = get(Dict{Symbol, Int}(:open => 1, :close => 2), name, 0)
 make_mark_words(value) = Dict{String, Any}("value" => value, "size" => 2)
 
 "The fields of a value whose type only the run knows, in a list and in a loop."
@@ -3350,3 +3349,45 @@ is_place_in_text(place, text) = 1 <= place[1] <= length(text)
 "A change as the value of a short function and of a closure."
 set_mark_count!(counts, name, count) = counts[name] = count
 raise_items!(counter, steps) = map(step -> counter.count += step, steps)
+
+"Many values in one call of `write`, the text of new bytes, and each part of a struct in a tuple."
+write_mark_line(out::IO, name, count) = write(out, name, ':', count, "\n")
+make_small_letters(text) = String([letter | 0x20 for letter in codeunits(text)])
+list_all_parts(value) = ntuple(place -> getfield(value, place), fieldcount(typeof(value)))
+
+"Functions with any count of arguments: closures and a local function."
+count_marks_together(names, counts) = map((parts...) -> length(parts), names, counts)
+give_one_always(names, counts) = map((_...) -> 1, names, counts)
+function count_all_marks(names)
+    count_given(items...) = length(items)
+    return count_given(names...) + count_given()
+end
+
+"A dictionary with tuples of any type as its keys, the places of a constant list, and a list with two dimensions."
+const MARK_NAMES = ["open", "close"]
+count_place_rows(rows::Dict{Tuple, Int}) = length(rows)
+function find_mark_place(name)
+    for (place, known) in pairs(MARK_NAMES)
+        known == name && return place
+    end
+    return 0
+end
+count_grid_marks(grid::AbstractMatrix) = length(grid)
+
+"Variables with a written type, which convert each of their values, and a change as the value of a closure."
+function sum_shares(shares)
+    total::Float64 = 0
+    foreach(share -> total += share, shares)
+    return total
+end
+function find_last_count(counts)
+    local last_count::Int
+    last_count = 0
+    for count in counts
+        whole::Int = count
+        last_count = whole
+    end
+    let next_count::Int = last_count + 1.0
+        return (last_count, next_count)
+    end
+end

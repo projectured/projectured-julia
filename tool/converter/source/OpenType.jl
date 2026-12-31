@@ -82,8 +82,8 @@ names_type_of_types(x) = x === :Type || get_head(x) === :curly && x.args[1] === 
 
 """
 The code of a tuple with names from the list `x` behind a `;`. The keywords `options...` of the method are one already. A message of Giulia
-says when the list has another type. For an argument without a type, only the run knows it, so this argument always goes through the support function.
-So do the pairs of an argument `fields...`, which are a tuple, and the pairs of a rule, such as `(name => value for (name, value) in options)`.
+says when the list has another type. In the older form, an argument without a type always goes through the support function, because only the run knows
+its type. So do the pairs of an argument `fields...`, which are a tuple, and the pairs of a rule, such as `(name => value for (name, value) in options)`.
 """
 function convert_named_values(c::Conversion, x; is_needed::Bool = :named_values in c.forms)
     x = name_empty_tuples(x)
@@ -93,7 +93,7 @@ function convert_named_values(c::Conversion, x; is_needed::Bool = :named_values 
     is_open = Expr(:..., x) in arguments || any(argument -> (get_head(argument) === :kw ? argument.args[1] : argument) === x, [arguments; keywords])
     is_own_list = Expr(:..., x) in keywords
     is_rule = get_head(x) in (:generator, :comprehension, :typed_comprehension)
-    return (is_needed || is_open || is_rule) && !is_own_list && has_support(c, "make_named_values") ? Expr(:support, "make_named_values", x) : x
+    return (is_needed || OLDER_FORMS in c.forms && (is_open || is_rule)) && !is_own_list && has_support(c, "make_named_values") ? Expr(:support, "make_named_values", x) : x
 end
 
 """

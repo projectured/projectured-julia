@@ -63,6 +63,8 @@ a `do` block, and `test && statement` where nothing uses the value. One table sa
 - [x] **Step 5: names for types and the next small forms by their count.** A second name of a type stays (`Cell`, `TaskGroup`), and a union keeps the order of its parts. A choice in a choice, `for _ in`, `Tuple(items)`, `Dict{K,V}(a => 1, b => 2)`,
   `(; a, b)`, `x isa A || x isa B`, an unused argument `_`, and most symbols of one sign or word stay too.
 - [x] **Step 6: a method without a value.** A method that ends with a loop, a test or a print gets no line `return nothing` when no code uses its value. The parts of an open list stay behind their dots, and a rule in brackets stays a rule as the value of a variable.
+- [ ] **Step 7: the forms that the library and the reader of Giulia have now.** Each rule of the converter for such a form belongs to the older form, which a definition gets only when Giulia refuses its text. The converter has one test set for the
+  forms that stay ("the forms that Giulia has stay"), and each of its samples also has its older text there.
 
 **The proof after each step:** the count of the definitions that stay as they are, the count with the text of the converter for each reason, and the accepted methods, compared by name with the step before. No count goes down.
 Then all tests of the converter in Julia and with Giulia, and the test sets of the editor at GitHub.
@@ -117,3 +119,13 @@ Then all tests of the converter in Julia and with Giulia, and the test sets of t
 - **A function without a value can not stand behind `return`, and it can not be the body of a short function.** Giulia refuses both, so such a use keeps the line in the called function.
 - **The result of step 6 in the editor:** 7,066 functions of a person are equal to their source, and 5,081 have only a new `return`, of 16,017. Before it, these counts were 6,893 and 5,017. Only 23 methods of 16 functions need the line
   `return nothing` because code uses their value, and 32 need it because another path gives a value. The sample program has 1,154 accepted definitions, and no name of the step before is lost.
+- **The forms of step 7,** each checked with a program that runs in the new Giulia and gives the values of Julia:
+  - `zip`, `enumerate` and `pairs(LIST)` as they stand, and names in names, as in `for (place, (name, count)) in enumerate(marks)`;
+  - `UInt`, `Union{}`, `AbstractMatrix`, `Dict{Tuple,Int}`, `[]`, `isnothing(x)`, `error(a, b)`, `Symbol(a, "_", b)`, `text ^ count`;
+  - `write(io, a, b, c)`, `String(bytes)`, `eachline(io)`, `round(x; digits)`, `sort(items; alg = MergeSort)`, `sprint(show, x; context = :limit => true)`;
+  - a type as a function, as in `sum(Float64, items)` and `get(Blank, options, :seed)`, and `f(; names...)` for a list of pairs;
+  - closures and local functions with `items...`;
+  - a variable with a written type, as in `place::Int = first`, with `local`, in a `let`, and as the value of a method.
+- **`(a, b) = pair` between brackets needs the brackets of its names.** The converter wrote `(a, b = pair; a > b)`, which is a tuple with another meaning. The comparison with the source found no fault, because it reads the text of the converter with its own rules.
+- **A change of a variable is a value, as a change of a field is.** So `foreach(share -> total += share, shares)` stays. The value of `count = first` for a variable `count::Int` is `first` before the conversion, in both languages.
+- **The sample program after the first part of step 7:** 1,190 of 1,219 definitions are accepted, and 675 of them have the text of the source. Before it, these counts were 1,154 of 1,182, and 576. No definition of the program lost its acceptance.

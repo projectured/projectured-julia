@@ -236,11 +236,12 @@ function collect_type_names!(names::ProgramNames, definitions::Vector{Definition
     return nothing
 end
 
-"The form of a method without the forms that Giulia does not have and that other statements can replace."
-function change_method_forms(names::ProgramNames, definition::Definition)
+"The form of a method without the forms that Giulia does not have and that other statements can replace. The older form has no local function with `items...` and no variable with a written type."
+function change_method_forms(names::ProgramNames, definition::Definition, forms::Set{Symbol})
     form = open_quoted_code(names, answer_julia_questions(names, definition.owner, name_own_module(definition.owner, definition.form)))
     form = open_log_lines(names, definition.owner, open_local_modules(names, definition.owner, form))
-    return replace_jumps(names, definition.owner, convert_typed_variables(names, change_local_signatures(names, form)))
+    OLDER_FORMS in forms && (form = convert_typed_variables(names, change_local_signatures(names, form)))
+    return replace_jumps(names, definition.owner, form)
 end
 
 """
@@ -255,7 +256,7 @@ function convert_definition(names::ProgramNames, definition::Definition, forms =
 end
 
 function write_definition(names::ProgramNames, definition::Definition, forms)
-    form = definition.kind === :method ? change_method_forms(names, definition) : definition.form
+    form = definition.kind === :method ? change_method_forms(names, definition, forms) : definition.form
     c = Conversion(names, definition.owner, forms; code = form)
     thing = find_defined_thing(names, definition)
     counts = 0:0

@@ -19,7 +19,7 @@ function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = fals
                 continue
             end
             typed = get_head(argument) === :(::) && is_tuple(argument)
-            is_closure && !is_keyword && get_head(argument) === :... && add_reason!(c, :variable_arguments)
+            OLDER_FORMS in c.forms && is_closure && !is_keyword && get_head(argument) === :... && add_reason!(c, :variable_arguments)
             is_closure && get_head(argument) in (:kw, :(=)) && !isempty(last(capture_lines!(() -> write_value!(c, argument.args[2]), c))) &&
                 add_reason!(c, :closure_form, "a default value with lines of its own")
             if get_head(argument) !== :tuple && !typed
@@ -104,7 +104,7 @@ end
 
 """
 The code of `Returns(value)` for a closure such as `(_...) -> value`, which gives the same value for each count of arguments, or `nothing`
-for another closure. Giulia has no closure with a list of arguments. The value is a literal, or a variable that has its last value at the place
+for another closure. The older form has no closure with a list of arguments. The value is a literal, or a variable that has its last value at the place
 of the closure: the method assigns it at one place, with no `local`, and not behind the closure.
 """
 function make_returns_call(c::Conversion, x::Expr)
@@ -124,7 +124,7 @@ function make_returns_call(c::Conversion, x::Expr)
 end
 
 """
-The code of a closure such as `(parts...) -> value`, which takes any number of arguments, or `nothing` for another closure. Giulia has no closure with
+The code of a closure such as `(parts...) -> value`, which takes any number of arguments, or `nothing` for another closure. The older form has no closure with
 a list of arguments. In Julia, `parts` is a tuple. So a closure with this tuple as its one argument does the work, and a support value gives it the tuple.
 """
 function make_gathered_closure(c::Conversion, x::Expr)
@@ -151,7 +151,7 @@ end
 
 function write_closure!(c::Conversion, x::Expr)
     length(x.args) == 2 || (add_reason!(c, :other_form, "a function without a method"); return "nothing")
-    other = @something(make_returns_call(c, x), make_gathered_closure(c, x), Some(nothing))
+    other = OLDER_FORMS in c.forms ? @something(make_returns_call(c, x), make_gathered_closure(c, x), Some(nothing)) : nothing
     other === nothing || return write_value!(c, other)
     signature = write_out_type_parameters(c, x.args[1])
     check_closure_form!(c, signature, false)

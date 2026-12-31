@@ -127,7 +127,7 @@ end
 
 read_letter(text::String, place) = (text[place], Float64(place))
 
-"The code uses the value of an assignment, so the method keeps its reason."
+"The code uses the value of an assignment, which is the value before the conversion."
 function count_twice(first)
     count::Int = 0
     other = (count = first)

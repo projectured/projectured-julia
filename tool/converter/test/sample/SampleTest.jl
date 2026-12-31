@@ -1107,6 +1107,11 @@ function test_forms()
         counts = Dict{String, Int}(); counter = SampleProgram.Counter(1, Int[])
         @test SampleProgram.set_mark_count!(counts, "a", 3) == 3 && counts == Dict("a" => 3)
         @test SampleProgram.raise_items!(counter, [1, 2]) == [2, 4] && counter.count == 4
+        @test sprint(SampleProgram.write_mark_line, "a", "2") == "a:2\n" && SampleProgram.make_small_letters("AbC") == "abc"
+        @test SampleProgram.list_all_parts(box) == Tuple(getfield(box, name) for name in fieldnames(typeof(box)))
+        @test SampleProgram.count_marks_together(["a", "b"], [1, 2]) == [2, 2] && SampleProgram.give_one_always(["a"], [1]) == [1] && SampleProgram.count_all_marks(["a", "b"]) == 2
+        @test SampleProgram.count_place_rows(Dict{Tuple, Int}((1, "a") => 1, () => 0)) == 2 && SampleProgram.find_mark_place("close") == 2 && SampleProgram.find_mark_place("a") == 0
+        @test SampleProgram.sum_shares([1, 2]) === 3.0 && SampleProgram.find_last_count([4.0, 5.0]) === (5, 6) && SampleProgram.find_last_count([]) === (0, 1)
     end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT

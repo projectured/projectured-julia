@@ -5,6 +5,7 @@
 # the examples and the builds are not in the list. A part names those that its tests need. The
 # list also has no package without code of `source/`, such as the one of the measurements.
 
+import ProjecturedKernel, ProjecturedPlatform
 include(joinpath(@__DIR__, "EditorSettings.jl"))
 
 const EDITOR_PREFIX = "Projectured"

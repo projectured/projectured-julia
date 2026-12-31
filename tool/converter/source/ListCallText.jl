@@ -10,7 +10,7 @@ The text of `enumerate(items)` or `zip(items, others)` behind the `in` of a loop
 Giulia has both only there. `pairs(items)` of a constant list gives the same values as its `enumerate`.
 """
 function write_joined_lists!(c::Conversion, x)
-    if is_plain_call(==(1), c, x, enumerate) || is_plain_call(==(1), c, x, pairs) && is_constant_list(c, x.args[2])
+    if is_plain_call(==(1), c, x, enumerate) || OLDER_FORMS in c.forms && is_plain_call(==(1), c, x, pairs) && is_constant_list(c, x.args[2])
         items = x.args[2]
         is_joined = get_head(items) === :call && any(value -> has_meaning(c, items.args[1], value), (enumerate, zip))
         return string("enumerate(", is_joined ? write_value!(c, items) : write_iterated!(c, items), ")")
