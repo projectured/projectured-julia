@@ -3947,6 +3947,9 @@ The first complete run of the group at GitHub was red. It found no wrong result 
   the limit. The timer of f12d580f8 is exact. The caret shows only in the first half of each second, and the first session waits until it goes and comes back, so it needs more than 1 s on
   each machine. Now each frame of a session in a test moves the clock of the editor by 0.05 s, and the loop does not wait. The limit, the inputs and the expected numbers stay, and the
   executable still runs the sessions with the clock of the computer.
+- The third complete run was red in four window tests, only in Giulia: "the list of the methods that run does not have JsonWindowTest.run_session(lines::Vector{String})". The part `json`
+  stops each method that is not in `JsonWindowMethods.txt`, and a helper of the test module counts too. So the four tests call `JsonWindow.run_json_session` with `frame_seconds` themselves.
+  No other part of the rules has a `run_list`, so no other helper of a test can stop for this reason.
 - The editor is not slower: 69.96 G instructions for the 1,000 inputs against 69.77 G on 2026-12-29 with Giulia 687ad5962, and 9.20 G against 9.17 G for the sessions.
 - The executable has one more place that ends the window: the `I()` of `insert_document_operation(::Type{I})`, in the branch for a type that is no document. Nothing takes this branch. The
   place goes when the converter writes the call of a type that only the run knows as Julia has it.
