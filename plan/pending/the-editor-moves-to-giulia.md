@@ -3834,6 +3834,8 @@ These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
   read the second one in a message of Giulia. So the message about the constructor `CellTable(items::AbstractMatrix)` went to the struct `CellTable`, and the struct left the program. Now
   `simplify_type` in `SlotName.jl` gives both names one form, as Julia prints them. Only the constructor stops, because Giulia has no matrix. Four slots of such heads are equal to those of
   Giulia 41a3651f1. The complete Julia tests pass with it: 5,205 checks, 3 with a marker, and 78 checks for the calls of C.
+- [x] The table of a module accepts a name for a union, such as `const _ResearchProjection = Union{…}` in the research package. A union has no module, so the search for its docstring stopped the
+  conversion of the tests of the formats. The search now asks `has_home`, the question that `is_at_home` asked already.
 - [ ] Julia code with more than one statement, with comments and with docstrings goes through `parse_written_code`.
 - [ ] `2x`, a short definition, a chain of comparisons and a symbol with other characters stay as they are in Julia.
 

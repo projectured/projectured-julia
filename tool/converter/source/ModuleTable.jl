@@ -83,9 +83,11 @@ end
 "Whether the value of a name of a module is at home there. A type and a function know their module, and each other value is where its name is."
 function is_at_home(owner::Module, name::Symbol)
     value = Base.invokelatest(getglobal, owner, name)
-    has_home = value isa Function || value isa Type && Base.unwrap_unionall(value) isa DataType
-    return has_home ? parentmodule(value) === owner : which(owner, name) === owner
+    return has_home(value) ? parentmodule(value) === owner : which(owner, name) === owner
 end
+
+"Whether a value knows its module: a function, or a type that is no union."
+has_home(value) = value isa Function || value isa Type && Base.unwrap_unionall(value) isa DataType
 
 "The function that gives all modules with a table, for a replacement that looks for the module of a value."
 const LIST_TABLE_MODULES = :list_table_modules
@@ -96,7 +98,7 @@ function find_docstrings(owner::Module, name::Symbol)
     isempty(found) && !(name in (:eval, :include)) || return found
     value = Base.invokelatest(getglobal, owner, name)
     value isa Module && return read_docstrings(Base.Docs.Binding(parentmodule(value), nameof(value)))
-    return value isa Union{Type, Function} ? read_docstrings(Base.Docs.Binding(parentmodule(value), nameof(value))) : found
+    return has_home(value) ? read_docstrings(Base.Docs.Binding(parentmodule(value), nameof(value))) : found
 end
 
 function read_docstrings(binding::Base.Docs.Binding)
