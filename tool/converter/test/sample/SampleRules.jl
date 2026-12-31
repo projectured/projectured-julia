@@ -5,7 +5,7 @@ include(joinpath(@__DIR__, "SampleProgram.jl"))
 include(joinpath(@__DIR__, "SampleTest.jl"))
 
 # The functions that the converter adds to the program. Julia has them without a method.
-for name in (:count_code_units, :has_length, :has_index, :has_text_of_type, :has_own_show)
+for name in (:copy_bundle, :count_code_units, :has_length, :has_index, :has_text_of_type, :has_own_show)
     Core.eval(SampleProgram, Expr(:function, name))
 end
 

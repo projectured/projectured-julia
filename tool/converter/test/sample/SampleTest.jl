@@ -917,7 +917,6 @@ function test_forms()
         @test SampleProgram.list_named_kinds(Any[2, "a"]) == [(size = 2, kind = :whole), (size = "a", kind = :other)] && isempty(SampleProgram.list_named_kinds(Any[]))
         @test SampleProgram.describe_fault(() -> 3, "work") == 3 && SampleProgram.describe_fault(() -> error("no size"), "work") == "work: no size somewhere"
         @test SampleProgram.list_parts_of(Any[1, "a", 2], Int, false) == [1, 2] && SampleProgram.list_parts_of(3, Int, false) == [3] && SampleProgram.list_parts_of("a", String, true) == ["a", "a"]
-        @test_throws TypeError SampleProgram.keep_shape(3)
         @test SampleProgram.choose_kind(:box) === Box && SampleProgram.choose_kind(:near) == "near"
         @test SampleProgram.read_lost_name(1) == 1 && SampleProgram.call_lost_name(2) == 2
         @test_throws UndefVarError SampleProgram.read_lost_name(3)
@@ -934,6 +933,9 @@ function test_forms()
         calls = Int[]
         @test SampleProgram.read_both_ends(() -> (push!(calls, 1); [3, 4, 5])) == [3, 5] && calls == [1]
         @test SampleProgram.count_word("ab", "abcab") == 2 && SampleProgram.count_word("c", "ab") == 0
+    end
+    @testset "a type parameter outside of its limit" begin
+        @test_throws TypeError SampleProgram.keep_shape(3)
     end
     @testset "a closure takes any number of arguments, a local function takes a type, and a call with a point takes keywords" begin
         @test SampleProgram.count_given_values(call -> call(1, "a", :b)) === (3, :b) && SampleProgram.count_given_values(call -> call(7)) === (1, 7)

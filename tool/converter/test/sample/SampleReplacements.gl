@@ -68,7 +68,13 @@ function copy_record(record::Record)
     for name in fieldnames(typeof(record))
         push!(values, getfield(record, name))
     end
-    return typeof(record)(values...)
+    return record isa Bundle ? copy_bundle(record, values) : typeof(record)(values...)
+end
+
+# adds SampleProgram.copy_bundle(record::Bundle{K, V}, values::Vector{Any}) where {K, V}
+# The constructor of a bundle takes only the first type parameter.
+function copy_bundle(record::Bundle{K,V}, values::Vector{Any}) where {K,V}
+    return Bundle{K}(values...)
 end
 
 # replaces SampleProgram.move_event(event::Union{Event, Note}, step::Int) hash e09d62e28226f69b
