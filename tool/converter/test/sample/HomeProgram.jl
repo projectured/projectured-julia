@@ -47,6 +47,23 @@ function count_by_struct(values::Vector{Any})
     return counts
 end
 
+"The types of the program below each type, with the name of the type above them as the key."
+function group_by_type_above(types::Vector{Type})
+    groups = Dict{Core.TypeName, Vector{Any}}()
+    foreach(type -> push!(get!(Vector{Any}, groups, supertype(Base.unwrap_unionall(type)).name), type), types)
+    return groups
+end
+
+function find_types_below(groups::Dict{Core.TypeName, Vector{Any}}, type::Type)
+    plain = Base.unwrap_unionall(type)
+    return get(groups, plain.name, ())
+end
+
+"Whether the type of a value belongs to the package `id`."
+is_from_package(value, id::Base.PkgId) = Base.PkgId(parentmodule(typeof(value))) == id
+
+get_name_text(value) = string(Base.typename(typeof(value)).name)
+
 # The converter knows these answers, so the program does not search for them.
 get_box_home() = parentmodule(Shapes.Box)
 get_circle_home() = parentmodule(parentmodule(Shapes.Round.Circle))

@@ -263,6 +263,17 @@ function get_name_of(value::NamedFunction)::Symbol
     return value.name
 end
 
+# What all types of one struct share, for the Julia code `T.name` and `Base.typename(T)`. A program uses it as the key of a group.
+struct TypeName
+    wrapper::Type
+    name::Symbol
+end
+
+function get_type_name(type::Type)::TypeName
+    plain = get_type_without_braces(type)
+    return TypeName(plain, nameof(plain))
+end
+
 # The name of a type, for the Julia code `T.name.name`, or the name of the value in the field `name` of another value.
 function get_inner_name(value::Type)::Any
     return nameof(value)

@@ -305,7 +305,7 @@ function copy_document(K::Type{<:AbstractCell}, cv::CellVector{T}, policy, depth
     return CellVector{T}(make_typed_cell(K, Vector, items), make_typed_cell(K, Union{Nothing,Reference}, nothing))
 end
 
-# replaces ProjecturedKernelExample._print_walkthrough(io::IO, layer::Module, lines::AbstractVector{<:AbstractString}) hash b0571514b36bc1d0
+# replaces ProjecturedKernelExample._print_walkthrough(io::IO, layer::Module, lines::AbstractVector{<:AbstractString}) hash 117c7604e20a1452
 # Giulia has no `eval`. The converter writes each line of a walkthrough as code, and this function prints the line with the number `number` and its value. A list has the form that Julia gives it in a REPL.
 function _print_walkthrough(io::IO, layer::String, number::Int, line::String, value)::Nothing
     if number == 1
@@ -414,15 +414,6 @@ function _wait_for_cell_here(editor, cell::AbstractCell, deadline::Real, timeout
     end
 end
 
-# replaces ProjecturedKernel.EditorModule._collect_wrapper_keywords(seam) hash 4e5552697a98d008
-# TEMPORARY until Giulia has a question for the methods of a function, or the editor names these keywords itself. The converter writes the names into the text. The editor calls this function with these two functions only.
-function _collect_wrapper_keywords(seam)::Vector{Symbol}
-    if seam === is_wrapper_default
-        return VALUE_NAMES(is_wrapper_default)
-    end
-    return VALUE_NAMES(get_wrapper_layers)
-end
-
 # replaces ProjecturedPlatform.SettingsModule.is_settings_target(target, group::SettingsGroup) hash bac826aceebf5692
 # TEMPORARY until Giulia has a question for the method that a call selects. The converter asks Julia and writes a method of `has_own_settings_method` for each method of `apply_settings!`.
 function is_settings_target(target, group::SettingsGroup)::Bool
@@ -459,79 +450,6 @@ function _is_hashed_faithfully(value)::Bool
         end
     end
     return fieldcount(typeof(value)) > 0
-end
-
-# adds ProjecturedPlatform.StyleModule.get_environment_text(name::String)
-# The value of a variable of the environment, or an empty text. Giulia has no `ENV`, and the library of C gives the value.
-function get_environment_text(name::String)::String
-    value = ccall((:getenv, LIBRARY_OF_SUPPORT), Ptr{UInt8}, (Ptr{UInt8},), name)
-    if value == C_NULL
-        return ""
-    end
-    return unsafe_string(value)
-end
-
-# adds ProjecturedPlatform.StyleModule.read_x11_resource_text()
-# The resources of the X server, one in each line, or an empty text without an X server. Julia starts the program `xrdb`, which prints the same text.
-function read_x11_resource_text()::String
-    name = get_environment_text("DISPLAY")
-    if isempty(name)
-        return ""
-    end
-    display = ccall((:XOpenDisplay, LIBRARY_libX11_so_6), Ptr{Nothing}, (Ptr{UInt8},), name)
-    if display == C_NULL
-        return ""
-    end
-    resources = ccall((:XResourceManagerString, LIBRARY_libX11_so_6), Ptr{UInt8}, (Ptr{Nothing},), display)
-    text = ""
-    if resources != C_NULL
-        text = unsafe_string(resources)
-    end
-    ccall((:XCloseDisplay, LIBRARY_libX11_so_6), Int32, (Ptr{Nothing},), display)
-    return text
-end
-
-# adds ProjecturedPlatform.StyleModule.find_font_resolution(resources::String)
-# The number of `Xft.dpi` in the resources of an X server, or 0. Giulia has no `Regex`.
-function find_font_resolution(resources::String)::Float64
-    for part in split(resources, '\n')
-        line = lowercase(String(part))
-        if startswith(line, "xft.dpi:")
-            digits = ""
-            for character in line[9:end]
-                if isdigit(character) || (character == '.' && !isempty(digits))
-                    digits = string(digits, character)
-                elseif !isempty(digits) || !(character == ' ' || character == '\t')
-                    break
-                end
-            end
-            resolution = tryparse(Float64, digits)
-            if resolution === nothing
-                return 0.0
-            end
-            return resolution
-        end
-    end
-    return 0.0
-end
-
-# replaces ProjecturedSDL.SdlModule._detect_display_density!() hash 53db076952f8a886
-# Giulia has neither `ENV` nor `Regex`, and a program of it can not start `xrdb`. The library of X11 gives the text that `xrdb` prints.
-function _detect_display_density!()::Bool
-    if (_DISPLAY_DENSITY_PROBED[]::Ref{Bool})[]
-        return (_DISPLAY_DENSITY_DETECTED[]::Ref{Bool})[]
-    end
-    (_DISPLAY_DENSITY_PROBED[]::Ref{Bool})[] = true
-    density = tryparse(Float64, get_environment_text("PROJECTURED_DISPLAY_DENSITY"))
-    if density === nothing || !(density > 0.0)
-        density = find_font_resolution(read_x11_resource_text()) / 96.0
-    end
-    if density > 0.0
-        (_PROBED_DISPLAY_DENSITY[]::Ref{Float64})[] = density
-        (_DISPLAY_DENSITY_DETECTED[]::Ref{Bool})[] = true
-        return true
-    end
-    return false
 end
 
 # replaces ProjecturedPlatform.CollectionModule._copy_unlinked_list_node(K::Type{<:AbstractCell}, original::ListNode, policy, depth::Int) hash 9716ed433ee149e3
@@ -585,21 +503,6 @@ end
 # A program of Giulia has one thread, so each pool has this thread.
 function _make_code_unit_task(function_, pool::Symbol)
     return Task(() -> function_())
-end
-
-# replaces ProjecturedKernel.AgentModule._collect_val_kinds(function_) hash e81741ed65a245bf
-# TEMPORARY until Giulia has a question for the methods of a function. The converter writes the kinds into the text. The kernel calls this function with these two functions only.
-function _collect_val_kinds(function_)::Vector{Symbol}
-    if function_ === make_agent_server
-        return VALUE_NAMES(make_agent_server)
-    end
-    return VALUE_NAMES(make_agent_connection)
-end
-
-# replaces ProjecturedKernel.LlmModule.get_llm_backend_names() hash dcd37ba4a73ba5e0
-# TEMPORARY until Giulia has a question for the methods of a function. The converter writes the names into the text.
-function get_llm_backend_names()::Vector{Symbol}
-    return VALUE_NAMES(make_llm)
 end
 
 # replaces ProjecturedKernel.ToolModule.wait_in_code_unit(seconds::Real) hash 7729101bc4b92872

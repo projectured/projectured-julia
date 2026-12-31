@@ -19,8 +19,5 @@ let packages = Module[only(package for package in values(Base.loaded_modules) if
         # The answers of the fake agent have a computed value. No test changes them.
         test_constants = [ProjecturedACPTest => (:FAKE_INITIALIZE_RESULT, :FAKE_CONFIG_OPTIONS)],
         # The tables of the variants of a message, and the version that the client says to the agent.
-        fixed_types = Type[Dict{String, DataType}, Vector{Pair{DataType, Vector{String}}}, VersionNumber],
-        # They read the methods of a function, which Giulia can not do.
-        list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedKernel.LlmModule.get_llm_backend_names,
-            ProjecturedKernel.AgentModule._collect_val_kinds, ProjecturedKernel.EditorModule.collect_backend_types])
+        fixed_types = Type[Dict{String, DataType}, Vector{Pair{DataType, Vector{String}}}, VersionNumber])
 end

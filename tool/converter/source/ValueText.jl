@@ -384,6 +384,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :vcat && has_support(c, "join_list_parts") && !any(item -> get_head(item) in (:row, :...), items) && return write_value!(c, Expr(:support, "join_list_parts", Expr(:ref, :Any, items...)))
     head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :matrix, "[1 2]", items...)
     head === :support && return string(items[1], "(", write_arguments!(c, items[2:end]), ")")
+    head === :support_name && return items[1]
     # A test with `<:` makes no value of a type that it names, so a part of the program does not get the methods for a value of the type.
     head === :<: && length(items) == 2 && return string("(", join(map(item -> names_type(c, item) ? name_types_only!(() -> write_type!(c, item), c) : write_value!(c, item), items), " <: "), ")")
     head === :>: && length(items) == 2 && return write_value!(c, make_type_question!(c, items...))
@@ -508,6 +509,7 @@ function write_dot!(c::Conversion, x::Expr)
     named === nothing || return write_plain_type!(c, named)
     from_type = make_type_name_part(c, items[1], field)
     from_type === nothing || return write_value!(c, from_type)
+    field == QuoteNode(:name) && has_support(c, "get_type_name") && is_known_type(c, items[1]) && return write_value!(c, Expr(:support, "get_type_name", items[1]))
     if field isa QuoteNode && field.value isa Symbol
         field.value in c.names.property_names && add_need!(c, (Base, :getproperty), 2)
         text = write_value!(c, items[1])
@@ -533,6 +535,29 @@ function make_type_name_part(c::Conversion, x, part)
     part == QuoteNode(:name) && has_support(c, "get_inner_name") || return nothing
     name = Expr(:support, "get_inner_name", x.args[1])
     return has_longer_types(c.names) ? Expr(:call, GlobalRef(OpenTypeModule, JULIA_NAME), name) : name
+end
+
+"The functions of Julia that give a type for each argument."
+const TYPE_ANSWERS = (typeof, supertype, eltype, fieldtype, typejoin, Base.unwrap_unionall)
+
+"Whether the code `x` gives a type in each run: a call of one of `TYPE_ANSWERS`, or a variable that gets only such values."
+function is_known_type(c::Conversion, x)
+    gives_type(part) = get_head(part) === :call && length(part.args) > 1 && any(answer -> has_meaning(c, part.args[1], answer), TYPE_ANSWERS)
+    x isa Symbol || return gives_type(x)
+    signature = get_head(c.code) in (:function, :(=)) ? c.code.args[1] : nothing
+    signature === nothing || !mentions_name(signature, (x,)) || return false
+    values, has_other = Any[], false
+    function visit(part)
+        part isa Expr || return nothing
+        if part.head === :(=) && part.args[1] === x
+            push!(values, part.args[2])
+        elseif part.head === :(=) && get_head(part.args[1]) in (:tuple, :(::)) || part.head === :(->)
+            has_other |= mentions_name(part.args[1], (x,))
+        end
+        foreach(visit, part.args)
+    end
+    visit(c.code)
+    return !has_other && !isempty(values) && all(gives_type, values)
 end
 
 "Whether `x` is the code `typeof(value).name`, which is the same in Julia for two types with other parts in the braces."
@@ -1210,6 +1235,8 @@ function write_call!(c::Conversion, x::Expr)::String
         meaning.value === IOBuffer && (arguments = drop_size_hint(c, arguments))
         refused = find_missing_constructor(c, meaning.value, thing, arguments)
         refused === nothing || return write_value!(c, refused)
+        from_module = something(make_module_call(c, meaning.value, arguments), make_home_call(c, meaning.value, arguments), Some(nothing))
+        from_module === nothing || return write_value!(c, from_module)
         filled = write_dictionary(c, meaning.value, callee, arguments)
         filled === nothing || return write_value!(c, filled)
         arguments = make_set_items(meaning.value, arguments)
@@ -1684,8 +1711,14 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     value, thing = meaning.value, meaning.thing
     from_module = something(make_module_call(c, value, arguments), make_home_call(c, value, arguments), Some(nothing))
     from_module === nothing || return write_value!(c, from_module)
-    # The name that all types of one struct share, as the key of a group. The type without its braces is as good a key.
-    value === Base.typename && length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw)) && return write_plain_type!(c, arguments[1])
+    # The name that all types of one struct share, as the key of a group. Without the support type, the type without its braces is as good a key.
+    if value === Base.typename && length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw))
+        return has_support(c, "get_type_name") ? write_value!(c, Expr(:support, "get_type_name", arguments[1])) : write_plain_type!(c, arguments[1])
+    end
+    # A program of Giulia has only its newest methods, so the call is an ordinary one.
+    if value === Base.invoke_in_world && length(arguments) > 1 && !any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments[1:2]) && has_support(c, "take_newest_answer")
+        return write_value!(c, Expr(:support, "take_newest_answer", arguments[1], Expr(:call, arguments[2:end]...)))
+    end
     arguments = write_out_called_type(c, value, arguments)
     has_splat = any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
     value === join && !has_splat && !isempty(arguments) && (arguments = Any[write_joined_texts(c, arguments[1]); arguments[2:end]])

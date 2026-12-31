@@ -393,12 +393,6 @@ function _make_action_button(p, text, action; enabled, tooltip = nothing)
     return button
 end
 
-# replaces ProjecturedPlatform.SerializationModule._is_text_value(value) hash 62d4e5b56b53ee83
-# The types of the list are `Date` and `DateTime` of the library `Dates`. The program does not have this library, so no value has such a type.
-function _is_text_value(value)::Bool
-    return false
-end
-
 # replaces ProjecturedPlatform.ReflectionModule.is_reflection_leaf(x) hash 3c856b369fad3492
 # Giulia has no common type of the enumerations, so the test names each enumeration of the program.
 function is_reflection_leaf(x)::Bool

@@ -516,15 +516,20 @@ when its code asks Julia for all modules, with `Base.loaded_modules`, `Base.load
 
 | In Julia | In the converted text |
 |---|---|
-| `Shapes` as a value | `Module(:Shapes, Symbol("Main.Shapes"), read_table_of_Shapes)`, and the converter writes the function with the table |
+| `Shapes` as a value | `Module(:Shapes, Symbol("Main.Shapes"))` |
 | `Base.loaded_modules`, `Base.loaded_modules_array()` | `get_loaded_modules()`, `list_loaded_modules()`: the packages of the program |
-| `names(mod)`, `Base.unsorted_names(mod)`, `nameof(mod)`, `Base.isdeprecated(mod, name)` | the same calls, which read the table |
-| `isdefined(mod, name)`, `getfield(mod, name)`, `getglobal(mod, name)` | `has_named_value(mod, name)`, `get_named_value(mod, name)` |
-| `Base.isexported(mod, name)`, `which(mod, name)` | `exports_name(mod, name)`, `find_name_owner(mod, name)` |
-| `Base.Docs.modules`, `Base.Docs.meta(mod)`, `Base.Docs.Binding(mod, name)` | `list_documented_modules()`, `meta(mod)`, `Binding(mod, name)` |
+| `names(mod)`, `Base.unsorted_names(mod)` | `list_names(find_module_table, mod)` |
+| `isdefined(mod, name)`, `getfield(mod, name)`, `getglobal(mod, name)` | `has_named_value(find_module_table, mod, name)`, `get_named_value(find_module_table, mod, name)` |
+| `Base.isexported(mod, name)`, `Base.isdeprecated(mod, name)`, `which(mod, name)` | `exports_name`, `is_deprecated_name` and `find_name_owner`, with the same arguments |
+| `Base.Docs.modules`, `Base.Docs.Binding(mod, name)` | `list_documented_modules()`, `make_binding(find_module_table, mod, name)` |
+| `Base.Docs.meta(mod)` | `get_docstrings(find_docstring_table, mod)` |
 
-A value without a known type also goes to the functions for a name, and they look in the run whether it is a module. `meta(mod)` gives a
-dictionary with a `MultiDoc` for each `Binding`, and a `DocStr` in it has the text and the docstrings of the fields, as in Julia. Five limits:
+The converter writes the functions `find_module_table` and `find_docstring_table`, which find the table of a module by its path. Only the questions name
+them, so a module as a value brings no table into the program, and the docstrings come only with a question for a docstring. A question that names its
+module, as `names(Shapes)`, gets the function `find_table_near_Shapes` with the tables of `Shapes` and of the modules that `Shapes` uses.
+
+A value without a known type also goes to the functions for a name, and they look in the run whether it is a module. `get_docstrings(…)` gives a
+dictionary with a `MultiDoc` for each `Binding`, and a `DocStr` in it has the text and the docstrings of the fields, as in Julia. Six limits:
 
 - **The table is the state after the load.** A name that the program adds to a module in a run is not in it.
 - **A function has only its name in the table.** The value of the name knows its name and its module, and a call of it stops with a message. If the table
@@ -532,9 +537,11 @@ dictionary with a `MultiDoc` for each `Binding`, and a `DocStr` in it has the te
 - **A constant has its value only when it is a number, a symbol, a `Bool` or `nothing`.** The value of another one, and that of a macro, is a `LostValue`.
 - **The signature of a docstring is a text**, as `"Tuple{Int64}"`. The docstring of the name itself has `Union{}`, as in Julia.
 - **A module of Julia itself has no table.** A question for its names stops with a message.
+- **A name that a module gets from Julia itself is not in its table**, so `isdefined(Shapes, :sin)` gives `false`. The names that a module gets from another
+  module of the program are there, as in Julia.
 
 Tests often call the functions of a small module that they made for this. The field `module_tables` of the rules names such modules. Their tables have the
-functions and the constants too:
+own functions and constants too:
 
 ```julia
 module_tables = [ShapeModule]
@@ -555,7 +562,7 @@ end
 
 The lines hold names and no types, so they keep no type in an executable. `Base.moduleroot` uses the same function, and
 `fullname` reads the names from the module itself. The rules need no field for this. `T.name.module` and `T.name.name` of a type
-give the same answers. The program knows the module of a function only for a function from a table; the question stops for each other one.
+give the same answers. `T.name` and `Base.typename(T)` give a `TypeName`, which all types of one struct share, so a program can use it as the key of a group. The program knows the module of a function only for a function from a table; the question stops for each other one.
 
 [ModuleTable.jl](../../tool/converter/source/ModuleTable.jl) has these rules.
 

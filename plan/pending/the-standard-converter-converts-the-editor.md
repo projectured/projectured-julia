@@ -145,16 +145,30 @@ keep its methods in the executable. This is a decision of the assistant.
 ### The names and the docstrings of the modules (2026-12-31, step 3)
 
 A program that asks Julia for all its modules gets a table for each of them: the names, the values and the docstrings. So
-`names`, `getfield`, `which`, `Base.loaded_modules` and `Base.Docs` need no text by hand. Four decisions of the assistant:
+`names`, `getfield`, `which`, `Base.loaded_modules` and `Base.Docs` need no text by hand. Decisions of the assistant:
 
 - The names and the docstrings of a module are texts with a fixed order, and a search in them needs no list in the memory.
+- A module as a value has only its two names. The converter passes the function that finds a table to each question. So only a
+  question brings the tables into a program, and only a question for a docstring brings the docstrings. The first form had the
+  table in the value, and then one module in the code brought the tables of all modules.
 - A function has only its name in the table. Its value would keep all 34,000 definitions of the editor in the executable.
 - The value of a type is in the table. The tests of a part get such a type without its methods.
+- A name from a line such as `using .Round: Circle` is in the table with a mark, because `names` of Julia hides it and
+  `isdefined` finds it. For a line `using .Round`, the table names the module, and a search goes on there.
 - The field `module_tables` of the rules stays for the small modules of the tests, whose functions the tests call.
 
-This replaces 24 texts by hand: the 14 of the tools of the assistant with their table `ToolNames.jl`, 5 of the tests of the
-kernel, and 5 of the help and of the checks of the tools. The tables of the whole editor have 5.6 MB of text. The trees of the
-help stay in `HelpTable.jl`, because `_collect_named_types` of the editor reads the name of a type as a value, `T.name`.
+This replaces 26 texts by hand: the 14 of the tools of the assistant with their table `ToolNames.jl`, 5 of the tests of the
+kernel, 5 of the help and of the checks of the tools, `_is_text_value` and `_collect_surface_packages`. The trees of the help stay in `HelpTable.jl`,
+because `_collect_named_types` of the editor needs `typeintersect` and `get_world_counter` of Giulia.
+
+`T.name` and `Base.typename(T)` give a `TypeName`, and the table of `_collect_named_types` uses it as a key.
+
+### Texts that were not necessary any more (2026-12-31)
+
+- `_collect_wrapper_keywords`, `_collect_val_kinds` and `get_llm_backend_names` read the methods of a function. The rules field
+  `list_functions` gives their lists, so three texts go. No general table for `methods(f)` is necessary for them.
+- `_detect_display_density!` and its three helpers. The inventory asked Giulia only one time for each text. A conversion asks
+  again with another form, and then `parse(Float64, x)` takes a value without a known type.
 
 ## 6. The answers of the owner on 2026-12-30
 

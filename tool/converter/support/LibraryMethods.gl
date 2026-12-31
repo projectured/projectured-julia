@@ -77,6 +77,18 @@ function haskey(table::WeakKeyDict{K,V}, key)::Bool where {K, V}
     return find_weak_place(table, key) > 0
 end
 
+function haskey(table::DocstringTable, binding::Binding)::Bool
+    return !isempty(find_docstring_row(table, binding))
+end
+
+function get(table::DocstringTable, binding::Binding, other)
+    row = find_docstring_row(table, binding)
+    if isempty(row)
+        return other
+    end
+    return make_multidoc(row)
+end
+
 function haskey(environment::EnvDict, name::AbstractString)::Bool
     return read_environment_text(String(name)) !== nothing
 end

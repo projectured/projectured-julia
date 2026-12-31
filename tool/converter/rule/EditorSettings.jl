@@ -27,6 +27,10 @@ make_method_questions() = [
     MethodQuestion(ProjecturedKernel.SelectionModule, :has_index, getindex, [nothing, nothing]),
     MethodQuestion(ProjecturedKernel.EditorModule, :has_backend_output, ProjecturedKernel.EditorModule.get_backend_output, [nothing])]
 
+"The functions of the kernel that read the methods of a function, which Giulia can not do. The converter writes the list that each call gives."
+const METHOD_LIST_FUNCTIONS = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedKernel.LlmModule.get_llm_backend_names,
+    ProjecturedKernel.AgentModule._collect_val_kinds, ProjecturedKernel.EditorModule._collect_wrapper_keywords, ProjecturedKernel.EditorModule.collect_backend_types]
+
 """
 The number of the type parameters of a document that its schema has. A copy keeps them, so `make_from_values` takes them from
 the type. The cell layout has one more type parameter for each field after them.
@@ -49,7 +53,7 @@ the values of the kernel that this function names, and it calls a type below one
 `find_other_counts` gives the counts of such a list besides the count of the fields. The other arguments are those of `ProgramRules` that only this program has.
 """
 function make_kernel_rules(name::String, modules, entries, find_area; replacements::Vector{String}, fixed_types = Type[],
-        start_constants = [], method_questions = MethodQuestion[], list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys], called_types = Type[], find_other_counts = type -> Int[], options...)
+        start_constants = [], method_questions = MethodQuestion[], list_functions = METHOD_LIST_FUNCTIONS, called_types = Type[], find_other_counts = type -> Int[], options...)
     add_editor_functions()
     documents, lists, bindings = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule, ProjecturedKernel.GestureBindingModule
     return ProgramRules(name, EDITOR_ROOT, modules, entries, find_area;
@@ -69,9 +73,7 @@ end
 
 "Define the functions that the converter adds to the platform. Julia has them without a method."
 function add_platform_functions()
-    for name in (:get_environment_text, :find_program_folder, :read_x11_resource_text, :find_font_resolution)
-        Core.eval(ProjecturedPlatform.StyleModule, Expr(:function, name))
-    end
+    Core.eval(ProjecturedPlatform.StyleModule, Expr(:function, :find_program_folder))
     for name in (:_find_pattern_entry, :get_nonmissing_type)
         Core.eval(ProjecturedPlatform.ArrangementModule, Expr(:function, name))
     end
@@ -189,10 +191,9 @@ function make_editor_rules(name::String, modules, entries, find_area; called_typ
             ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels, Regex, fixed_types...],
         method_questions = [MethodQuestion(naturals, :has_syntax_projection_method, naturals.make_syntax_projection, [nothing]),
             MethodQuestion(settings, :has_own_settings_method, settings.apply_settings!, [nothing, nothing], Tuple{Any, settings.SettingsGroup})],
-        # They read the methods of a function or the types of the loaded modules, which Giulia can not do.
-        list_functions = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
+        # The others read the methods of a function or the types of the loaded modules, which Giulia can not do.
+        list_functions = Function[METHOD_LIST_FUNCTIONS..., ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
             ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,
             ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes, ProjecturedPlatform.DomainModule.compute_document_types,
-            settings.compute_loaded_settings_types,
-            ProjecturedKernel.LlmModule.get_llm_backend_names, ProjecturedKernel.AgentModule._collect_val_kinds, ProjecturedKernel.EditorModule.collect_backend_types], options...)
+            settings.compute_loaded_settings_types], options...)
 end
