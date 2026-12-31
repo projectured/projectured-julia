@@ -239,6 +239,17 @@ function find_array_part(c::Conversion, arguments)
     return target, address.args[2].args[2], get(address.args[2].args, 3, 1), sizeof(target)
 end
 
+"""
+The call of `copy_from_address!` for `unsafe_copyto!(pointer(values, place), address, count)` whose value nothing uses, or the same code. The
+address is in the memory of C, and `values` is an array of the program, whose address Giulia does not give (`find_array_part`).
+"""
+function write_address_copy(c::Conversion, x::Expr)
+    x.head === :call && length(x.args) == 4 && has_meaning(c, x.args[1], unsafe_copyto!) && has_support(c, "copy_from_address!") || return x
+    target = x.args[2]
+    get_head(target) === :call && length(target.args) in 2:3 && has_meaning(c, target.args[1], pointer) || return x
+    return Expr(:support, "copy_from_address!", target.args[2], get(target.args, 3, 1), x.args[3:4]...)
+end
+
 "`unsafe_store!` gives no value in Giulia, and its address in Julia."
 function write_memory_store!(c::Conversion, arguments)
     texts = write_values!(c, arguments)

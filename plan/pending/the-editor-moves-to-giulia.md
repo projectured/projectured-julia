@@ -3834,6 +3834,8 @@ These gaps are closed on `main` of Giulia since 2f92d6ba2 (2026-12-29):
   read the second one in a message of Giulia. So the message about the constructor `CellTable(items::AbstractMatrix)` went to the struct `CellTable`, and the struct left the program. Now
   `simplify_type` in `SlotName.jl` gives both names one form, as Julia prints them. Only the constructor stops, because Giulia has no matrix. Four slots of such heads are equal to those of
   Giulia 41a3651f1. The complete Julia tests pass with it: 5,205 checks, 3 with a marker, and 78 checks for the calls of C.
+- [x] The table of a module accepts a name for a union, such as `const _ResearchProjection = Union{…}` in the research package. A union has no module, so the search for its docstring stopped the
+  conversion of the tests of the formats. The search now asks `has_home`, the question that `is_at_home` asked already.
 - [ ] Julia code with more than one statement, with comments and with docstrings goes through `parse_written_code`.
 - [ ] `2x`, a short definition, a chain of comparisons and a symbol with other characters stay as they are in Julia.
 
@@ -3898,10 +3900,13 @@ whole method because of this statement, so each test set of the rules that asks 
   whole body stops.
 - [x] A value never comes from a stop. When the method needs the value of the statement, the whole body stops as before, so no type is a guess.
 - [x] A statement in a `try` with a `catch` does not stop alone. In an executable, the `catch` takes the stop as an exception. The method `_watch_console_input!` of the console showed this: its `catch` ends the loop, so
-  the console got no input and wrote no message.
+  the console would take no input, and only the error output would say why.
 - [x] The method counts as refused, and the report names each method of this kind.
 - [x] The sample `compute_answer` in the part "modules" has the same form as the method of the editor.
 - [x] The 28 test sets of the reference rules in Giulia 64bb2d2ce: 20 pass. Two more stop at the text of code in a print (`10i`, `=> (owner, rest)`), three reach `Core.eval`, and three have a form that Giulia lacks.
   One of the three that reach `Core.eval`, `the object is closed`, passed before for a wrong reason: it expects an error, and the stop was one.
+- [x] `unsafe_copyto!(pointer(values, place), address, count)` has a text now, `copy_from_address!`. The list showed why it is necessary: `decode_sdl_image` loads a picture, copies its rows and frees the
+  memory after that. With a stop at the copy, each picture of a file kept its memory. The sample `read_rows` copies two rows out of the memory of C, and it passes in both languages with Giulia 1ac92d995.
+- [x] Giulia finds no method with a slot `address::Ptr{T}` and `where {T}` for a call. Julia does. So `copy_from_address!` has a type parameter for the whole type of the address.
 - [ ] The list of the methods of the kernel, the platform, the formats and the application that now work until they reach such a statement.
 - [ ] The complete converter tests.

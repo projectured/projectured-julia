@@ -1800,6 +1800,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             "ModuleName(:LEVEL, LostValue(), false, true, Pair{String,String}[])",
             "[\"Union{}\" => \"Measure a box.\\n\", \"Tuple{Main.ModuleProgram.Shapes.Box, Int64}\" => \"Measure a box and add an edge.\"])", "ModuleName(Symbol(\"@draw\"), LostValue(), false, true, Pair{String,String}[])",
             "ModuleName(:eval, LostValue(), false, "])
+        # A name for a union has no docstring of its own, and no module that could give one.
+        @test occursin(r"ModuleName\(:BoxOrWidth, .*?, false, true, Pair\{String,String\}\[\]\)", table.text)
         @test occursin("if has_named_value(mod, name)\n        return get_named_value(mod, name)\n", find_method(with_table, :find_value).text) && occursin("exports_name(mod, name)", find_method(with_table, :find_owner).text)
         @test occursin("return get_named_value(Module(:Shapes, list_names_of_ModuleProgram_Shapes), name)", find_method(with_table, :get_shape_value).text)
         @test find_method(with_table, :get_home).text == "function get_home()\n    return Module(:Shapes, list_names_of_ModuleProgram_Shapes)\nend"

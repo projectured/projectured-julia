@@ -599,8 +599,9 @@ end
 | a test that can reach a call of C, a file, the environment, another program or `errormonitor` | `declares(outside_effect)` as its first line. Giulia then runs the test each time and keeps no result. |
 
 The converter refuses `@cfunction`, a variable number of arguments, a call without a library whose function is in
-none of the two, and `pointer(values)` outside of a call of C. One such form has a text: `unsafe_load(Ptr{T}(pointer(bytes, place)))` for a
-list of bytes becomes `load_from_bytes`, which copies the bytes of one value. [ForeignCallText.jl](../../tool/converter/source/ForeignCallText.jl) has these rules.
+none of the two, and `pointer(values)` outside of a call of C. Two such forms have a text: `unsafe_load(Ptr{T}(pointer(bytes, place)))` for a
+list of bytes becomes `load_from_bytes`, which copies the bytes of one value.
+And `unsafe_copyto!(pointer(values, place), address, count)`, whose value nothing uses, becomes `copy_from_address!`, which writes the values of the memory of C into the list. [ForeignCallText.jl](../../tool/converter/source/ForeignCallText.jl) has these rules.
 
 ### The declarations of a library of C
 
@@ -932,7 +933,7 @@ each method of this kind, because it can change a value or write a file before i
 
 - The method needs the value of the statement.
 - The statement is the first one of the method.
-- The statement is in a `try` with a `catch`. In an executable, this `catch` would take the stop, and the program would go on without a message.
+- The statement is in a `try` with a `catch`. In an executable, this `catch` would take the stop as an exception, and the program would go on in another way than in Julia. Only its error output would say why.
 - Giulia refuses the text.
 
 The method is in [ModuleProgram.jl](../../tool/converter/test/sample/ModuleProgram.jl).

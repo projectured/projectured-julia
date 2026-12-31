@@ -136,6 +136,18 @@ read_byte_parts(bytes::Vector{UInt8}) = GC.@preserve bytes begin
     (unsafe_load(Ptr{Int32}(pointer(bytes, 2))), unsafe_load(Ptr{UInt64}(pointer(bytes))), unsafe_load(Ptr{Ptr{Cvoid}}(pointer(bytes, 9))) == C_NULL)
 end
 
+"Two rows of `width` bytes that C has with a gap of one byte between them, in one list without the gap, as the pixels of a picture."
+function read_rows(width::Int)
+    memory = Ptr{UInt8}(ccall(:calloc, Ptr{Cvoid}, (Csize_t, Csize_t), 2, width + 1))
+    foreach(place -> unsafe_store!(memory, UInt8(place), place), 1:2 * (width + 1))
+    bytes = Vector{UInt8}(undef, 2 * width)
+    for row in 0:1
+        unsafe_copyto!(pointer(bytes, row * width + 1), memory + row * (width + 1), width)
+    end
+    ccall(:free, Cvoid, (Ptr{UInt8},), memory)
+    return bytes
+end
+
 function fill_places(count::Int)
     bytes = zeros(UInt8, count)
     bytes[2], bytes[3], bytes[8] = 0x02, 0x01, 0x80
