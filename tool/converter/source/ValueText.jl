@@ -418,6 +418,11 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :kw && return write_value!(c, items[2])
     head === :... && (add_reason!(c, :splat_in_list); return string(write_value!(c, items[1]), "..."))
     head in (:quote, :inert, :copyast, :$) && return add_form!(c, :code_as_value, ":(a + b)")
+    if head in (:vcat, :typed_vcat) && !(OLDER_FORMS in c.forms) && string(head) in c.names.library.language_names && !any(item -> get_head(item) in (:row, :...), items)
+        is_typed = head === :typed_vcat
+        type = is_typed ? write_type!(c, items[1]) : ""
+        return string(type, "[", join(write_values!(c, items[1+is_typed:end]), "; "), length(items) == 1 + is_typed ? ";]" : "]")
+    end
     head === :typed_vcat && has_support(c, "append_part!") && !any(item -> get_head(item) in (:row, :...), items) && return write_joined_list!(c, items[1], items[2:end])
     head === :vcat && has_support(c, "collect_joined_items") && !any(item -> get_head(item) in (:row, :...), items) && return write_value!(c, Expr(:support, "collect_joined_items", Expr(:ref, :Any, items...)))
     head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :matrix, "[1 2]", items...)

@@ -138,7 +138,7 @@ get_reason_text(reason::Reason) =
     isempty(reason.detail) ? REASON_ROWS[reason.kind].text : string(REASON_ROWS[reason.kind].text, ": `", reason.detail, "`")
 
 "The message about a value for which Giulia has no `write`: a character, a number, or a list with bytes or with numbers. It asks for another form, and not for a method of the program."
-const CHARACTER_MESSAGE = r"^there is no write\(\w+, (?:Char|Int32|Vector\{Float32\}|\w+\{UInt8\})\);"
+const CHARACTER_MESSAGE = r"^there is no write\(\w+, (?:Char|Int32|Vector\{Float32\}|\w+\{UInt8(?:,\w+)?\})\);"
 
 "The message about a tuple that does not fit into its list, with the type of the list and the name of the value. A call has the name of its function."
 const LIST_ITEM_MESSAGE = r"^(?:this array needs|the element is) ((?:Tuple|Union|@NamedTuple)\{\S*\}), (the value|[^\s(]+)(?:\(.*\)(?: where \{.*\})?)? gives (?:Tuple|@NamedTuple)\{"

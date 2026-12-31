@@ -30,6 +30,7 @@ The library of a checkout of Giulia.
 - `functions`: its functions by their names.
 - `types`: the names of its structs and abstract types, each with the count of its type parameters.
 - `operations`: its methods of the functions of the language, such as `in(Any,Vector{Any})`.
+- `language_names`: the names of `LANGUAGE_CALLS` that it has as functions of the language. `names` and `functions` have them too.
 - `long_numbers`: the long numbers of its things and of its methods, which stay as they are.
 - `support`: the text of the support functions that the library does not have.
 - `support_names`: the names there that the library does not have. `names`, `functions` and `types` have them too.
@@ -40,12 +41,13 @@ struct GiuliaLibrary
     functions::Dict{String, LibraryFunction}
     types::Dict{String, Int}
     operations::Set{String}
+    language_names::Set{String}
     long_numbers::Set{String}
     support::Vector{String}
     support_names::Set{String}
 end
 
-GiuliaLibrary(folder = "") = GiuliaLibrary(folder, Set(), Dict(), Dict(), Set(), Set(), String[], Set())
+GiuliaLibrary(folder = "") = GiuliaLibrary(folder, Set(), Dict(), Dict(), Set(), Set(), Set(), String[], Set())
 
 "The start of a definition in the files of a program: its kind, its name and its short number."
 const DEFINITION_HEAD = r"^(mutable struct|struct|abstract type|const|function) ([A-Za-z0-9_!]+)([₀-₉]+)"
@@ -57,6 +59,9 @@ const SUPPORT_FOLDER = joinpath(@__DIR__, "..", "support")
 
 "The start of a method of a function of the language."
 const OPERATION_HEAD = r"^function Base\.(?|:\(([^)]+)\)|([^\s(:]+))\("
+
+"The functions that the language calls itself, as for `[items; last]`, and that a program calls as each function of the library. An older library has them with a number."
+const LANGUAGE_CALLS = ("vcat", "typed_vcat", "which")
 
 """
 The slots of the method of a function of the language that starts with `line`, such as `in(Any,Vector{Any})`. A type parameter counts as its
@@ -92,7 +97,7 @@ function add_support_files!(library::GiuliaLibrary, folder::String)
                 continue
             end
             head = match(r"^(?:mutable )?(struct|function|const) ([A-Za-z0-9_!]+)(.*)$"m, text)
-            head === nothing && continue
+            (head === nothing || head[2] in library.language_names) && continue
             if head[2] in old_names
                 # A function of Julia has one meaning, also one of `Libc` or of the log. A helper with a name of its own can have another one in the library,
                 # and the names of the support functions (`has_support`) would not have it.
@@ -126,7 +131,12 @@ function read_library_files(folder::String; plain = folder, called = String[])
         lines = readlines(joinpath(root, file))
         for (place, line) in enumerate(lines)
             line = startswith(line, "function ") ? read_whole_head(lines, place) : line
-            is_own && occursin(OPERATION_HEAD, line) && union!(library.operations, read_operation_slots(line))
+            operation = is_own ? match(OPERATION_HEAD, line) : nothing
+            operation === nothing || union!(library.operations, read_operation_slots(line))
+            if operation !== nothing && operation[1] in LANGUAGE_CALLS
+                push!(library.names, operation[1]); push!(library.language_names, operation[1])
+                add_library_method!(get!(LibraryFunction, library.functions, operation[1]), line[ncodeunits(operation.match):end])
+            end
             head = match(DEFINITION_HEAD, line)
             head === nothing && continue
             push!(library.names, head[2])

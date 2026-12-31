@@ -3364,11 +3364,10 @@ function count_all_marks(names)
 end
 
 "A dictionary with tuples of any type as its keys, the places of a constant list, and a list with two dimensions."
-const MARK_NAMES = ["open", "close"]
 count_place_rows(rows::Dict{Tuple, Int}) = length(rows)
 function find_mark_place(name)
-    for (place, known) in pairs(MARK_NAMES)
-        known == name && return place
+    for (place, side) in pairs(SIDE_NAMES)
+        side.name == name && return place
     end
     return 0
 end
