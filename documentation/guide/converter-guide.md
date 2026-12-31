@@ -894,7 +894,7 @@ each method of this kind, because it can change a value or write a file before i
 
 - The method needs the value of the statement.
 - The statement is the first one of the method.
-- The statement is in a `try` with a `catch`. In an executable, this `catch` would take the stop, and the program would go on without a message.
+- The statement is in a `try` with a `catch`. In an executable, this `catch` would take the stop as an exception, and the program would go on in another way than in Julia. Only its error output would say why.
 - Giulia refuses the text.
 
 The method is in [ModuleProgram.jl](../../tool/converter/test/sample/ModuleProgram.jl).

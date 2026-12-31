@@ -3900,7 +3900,7 @@ whole method because of this statement, so each test set of the rules that asks 
   whole body stops.
 - [x] A value never comes from a stop. When the method needs the value of the statement, the whole body stops as before, so no type is a guess.
 - [x] A statement in a `try` with a `catch` does not stop alone. In an executable, the `catch` takes the stop as an exception. The method `_watch_console_input!` of the console showed this: its `catch` ends the loop, so
-  the console got no input and wrote no message.
+  the console would take no input, and only the error output would say why.
 - [x] The method counts as refused, and the report names each method of this kind.
 - [x] The sample `compute_answer` in the part "modules" has the same form as the method of the editor.
 - [x] The 28 test sets of the reference rules in Giulia 64bb2d2ce: 20 pass. Two more stop at the text of code in a print (`10i`, `=> (owner, rest)`), three reach `Core.eval`, and three have a form that Giulia lacks.
