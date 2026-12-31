@@ -70,36 +70,6 @@ function ObjectToSyntax(; theme = nothing, type_name_font = nothing, type_name_c
                                        open_delimiter = open_delimiter, close_delimiter = close_delimiter, newlines = newlines, filter = filter)))
 end
 
-# replaces ProjecturedPlatform.SerializationModule._cut_field(cut::_FileCut, name::Symbol, value, path::Reference) hash 32863ce55cffe447
-# Giulia has no call of a type that only the run knows. `make_similar_list` takes the type of the elements from the list.
-function _cut_field(cut::_FileCut, name::Symbol, value, path::Reference)::Any
-    if is_element_collection(value) || value isa AbstractVector
-        items = Any[]
-        for (index, element) in enumerate(value)
-            step = FieldReferenceStep(string(name))
-            push!(items, _cut_copy(cut, element, extend_reference(path, step, ElementReferenceStep(index))))
-        end
-        if value isa CellVector
-            return make_similar_list(value, items)
-        end
-        return items
-    elseif value isa Union{Document,NamedTuple,Tuple}
-        return _cut_copy(cut, value, extend_reference(path, FieldReferenceStep(string(name))))
-    end
-    return value
-end
-
-# replaces ProjecturedPlatform.GraphicsModule.map_operation_position(operation::OpenTooltipOperation, move) hash 9f596ecc0e0dd4fc
-# Giulia calls a value with a list only when the count of the list is known. A point has two numbers.
-function map_operation_position(operation::OpenTooltipOperation, move)
-    if operation.point === nothing
-        return operation
-    end
-    point = operation.point::Tuple{Int,Int}
-    x, y = move(point[1], point[2])
-    return OpenTooltipOperation(operation.layers, operation.source, (Int(x), Int(y)))
-end
-
 # replaces ProjecturedKernel.OperationModule.evaluate_operation(editor, op::InvokeActionOperation) hash 1312f96a4125e735
 # Giulia has no `applicable` for a value. So the call with the editor comes first, and an action that takes no argument answers it with a `MethodError` of its own call.
 function evaluate_operation(editor, op::InvokeActionOperation)

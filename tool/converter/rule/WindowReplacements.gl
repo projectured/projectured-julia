@@ -72,17 +72,6 @@ function make_glyph_cursor_pixels(glyph::Char, glyph_size::Integer, ratio::Real)
     return nothing
 end
 
-# replaces ProjecturedPlatform.GraphicsModule.map_operation_position(operation::OpenContextMenuOperation, move) hash 6f1b18a4267504ca
-# Giulia does not call an open function with the parts of a tuple as its arguments.
-function map_operation_position(operation::OpenContextMenuOperation, move)
-    point = operation.point
-    if point === nothing
-        return operation
-    end
-    x, y = move(point[1], point[2])
-    return OpenContextMenuOperation(operation.layers, operation.source, (Int(x), Int(y)), operation.placement, operation.selected)
-end
-
 # replaces ProjecturedPlatform.DomainModule.get_insertion_candidates(kept::InsertionCandidates, root::Type) hash 4c752d13734ed17f
 # The Julia text also computes the candidates again after a change of the loaded code. The types of a program of Giulia do not change while it runs.
 function get_insertion_candidates(kept::InsertionCandidates, root::Type)::Vector{Type}
