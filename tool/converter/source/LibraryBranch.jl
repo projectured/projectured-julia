@@ -18,7 +18,7 @@ end
 "The folder of the library with the functions of other branches. The first call for a commit of Giulia makes it."
 function find_wide_library(giulia_file::String, branch_functions)
     commit = readchomp(`git -C $(dirname(giulia_file)) rev-parse HEAD`)
-    key = string(hash((branch_functions, sort!(collect(read_support_names(SUPPORT_FOLDER))))); base = 16)
+    key = string(hash((branch_functions, sort!(collect(read_support_names(SUPPORT_FOLDER))), sort!(collect(read_type_texts(SUPPORT_FOLDER))))); base = 16)
     folder = joinpath(tempdir(), string("giulia-library-", first(commit, 12), "-", key))
     isdir(folder) && return joinpath(folder, "library")
     mktempdir() do parent
@@ -38,7 +38,8 @@ end
 
 """
 Load the copy of the library in `folder` into the store of `command`, merge the functions into it, and save it there again. A thing from another branch whose name the library or a
-support function has gets the name of its branch before its own one, because a text of the converter names a function without its number.
+support function has gets the name of its branch before its own one, because a text of the converter names a function without its number. A type with the text of a support type keeps
+its name: the two are one type, such as `UndefVarError`, and `add_support_files!` leaves out the support type.
 """
 function save_wide_library(command::String, giulia_file::String, branch_functions, folder::String)
     library = read_library_files(joinpath(dirname(giulia_file), "library"))
@@ -54,8 +55,9 @@ function save_wide_library(command::String, giulia_file::String, branch_function
         link_program_files(giulia_file, dirname(command))
         number = ask("merge", branch, LIBRARY_BRANCH, "--only", functions..., "--with-used")
         ask("save", LIBRARY_BRANCH, folder)
+        same_types = find_same_types(folder, library)
         for (name, short_number) in read_added_names(folder, library.folder)
-            name in taken || continue
+            name in taken && !(name in same_types) || continue
             name in functions && error("the library or a support function has the name ", name, " of a function of the branch ", branch)
             number = ask("rename", LIBRARY_BRANCH, "--from", string(number), string(name, short_number), string(replace(branch, "-" => "_"), "_", name))
         end
@@ -78,6 +80,16 @@ function read_added_names(folder::String, old_folder::String)
     end
     return unique(heads)
 end
+
+"The names of the types in `folder` that `library` does not have and whose text is that of a support type."
+function find_same_types(folder::String, library::GiuliaLibrary)
+    support_types = read_type_texts(SUPPORT_FOLDER)
+    return Set(name for (name, text) in read_type_texts(folder) if !(name in library.names) && get(support_types, name, "") == text)
+end
+
+"The text of each struct in the files of `folder` by its name, without the numbers and the comments."
+read_type_texts(folder::String) = Dict(String(found[1]) => replace(found.match, r" *#[^\n]*|[₀-₉]+" => "") for (root, _, files) in walkdir(folder) for file in files if endswith(file, ".gl")
+    for found in eachmatch(r"^(?:mutable )?struct ([A-Za-z0-9_!]+)[^\n]*\n(?:(?!end$)[^\n]*\n)*end$"m, read(joinpath(root, file), String)))
 
 "The server looks for the files of the parser beside its program, and the program of a store has only the tools there. So the store gets a link to each folder."
 function link_program_files(giulia_file::String, store::String)

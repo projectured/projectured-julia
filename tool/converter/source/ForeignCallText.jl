@@ -297,8 +297,8 @@ function collect_foreign_names!(found::Set{Symbol}, x)
     return found
 end
 
-"The text of a call that can have an effect outside of the program. In the library of Giulia, the functions for the environment, the process and other programs call C, and `errormonitor` writes a message when its task fails. A `Timer` with a function calls it. A `BufferStream` is a pipe of the system."
-const OUTSIDE_CALLS = r"\b(?:ccall|unsafe_store!|load_from_bytes|open|getpid|homedir|expanduser|username|strerror|which|isexecutable|withenv|run|pipeline|errormonitor|Timer|BufferStream|FolderMonitor|count_processors|find_program_directory)\(|\bENV\b"
+"The text of a call that can have an effect outside of the program. In the library of Giulia, the functions for the environment, the process and other programs call C, and `errormonitor` writes a message when its task fails. A `Timer` with a function calls it. A `BufferStream` is a pipe of the system. `run_code` opens the file of the program at its first run."
+const OUTSIDE_CALLS = r"\b(?:ccall|unsafe_store!|load_from_bytes|open|getpid|homedir|expanduser|username|strerror|which|isexecutable|withenv|run|pipeline|errormonitor|Timer|BufferStream|FolderMonitor|count_processors|find_program_directory|run_code)\(|\bENV\b"
 
 """
 The tests of the program that can reach one of the `OUTSIDE_CALLS`: a call of C, a write to its memory, a file that a call of `open`

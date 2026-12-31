@@ -104,6 +104,8 @@ function add_support_files!(library::GiuliaLibrary, folder::String)
                 head[1] == "function" && !any(owner -> isdefined(owner, Symbol(head[2])), (Base, Libc, Threads, Base.CoreLogging)) &&
                     error("the library of Giulia has a function ", head[2], " of its own; the support function in ", basename(file), " needs another name")
                 types = head[1] == "function" ? read_argument_types(head[3]) : nothing
+                # A type of another branch with the text of the support type is this type, so a text can name it.
+                head[1] == "struct" && get!(library.types, head[2], count_type_parameters(head[3]))
                 (types === nothing || any(old -> replaces_types(old, types), get(old_arguments, head[2], ()))) && continue
             end
             push!(library.support, strip(text))

@@ -89,7 +89,10 @@ end
 asks_for_all_modules(x) = x isa Expr ? is_docstring_list(x) || any(asks_for_all_modules, x.args) :
     (x isa QuoteNode ? x.value : x isa GlobalRef ? x.name : x) in (:loaded_modules, :loaded_modules_array)
 
-is_docstring_list(x::Expr) = x.head === :. && x.args[2] == QuoteNode(:modules) && (x.args[1] === :Docs || get_head(x.args[1]) === :. && x.args[1].args[2] == QuoteNode(:Docs))
+# A `using` line in a code that the program makes has a name with one part, `Expr(:., :name)`.
+is_docstring_list(x::Expr) = has_last_name(x, :modules) && (x.args[1] === :Docs || has_last_name(x.args[1], :Docs))
+
+has_last_name(x, name::Symbol) = get_head(x) === :. && length(x.args) == 2 && x.args[2] == QuoteNode(name)
 
 """
 The functions with the tables of the modules, and those that find a table. Each table stands at the first definition of its module, and each other function

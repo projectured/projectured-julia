@@ -22,6 +22,7 @@ using .ConverterModule: get_head, get_signature_call, can_be_in_program, find_co
     find_element_type, find_rule_type, RuleType, list_generators, visit_generators!, find_run_methods, find_code_lines, find_last_line, read_method_list, write_method_list, write_list_report, collect_definition_names, write_stored_program, TYPE_ONLY, LISTED_TYPE, find_test_part, ConvertedDefinition, ConvertedProgram
 
 isempty(ARGS) || println(describe_giulia_version(read_giulia_version(abspath(ARGS[1]))))
+const SMALL_LIBRARY_WITHOUT_SUPPORT = read_library_files(joinpath(@__DIR__, "library"))
 const SMALL_LIBRARY = add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER)
 const LIBRARY = isempty(ARGS) ? SMALL_LIBRARY : read_giulia_library(ARGS[1])
 const SAMPLE_RULES = include(joinpath(@__DIR__, "sample", "SampleRules.jl"))
@@ -553,7 +554,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         looking = convert_program(SAMPLE_RULES, with_patterns, "forms")
         get_test_text(name) = only(converted.text for converted in looking.definitions if converted.thing !== nothing && converted.thing[2] === name)
         @test occursin("    declares(outside_effect)\n", get_test_text(:test_forms_the_programs_of_the_computer)) && !occursin("declares(outside_effect)", get_test_text(:test_forms_folds))
-        @test occursin(ConverterModule.OUTSIDE_CALLS, "    errormonitor(task)") && occursin(ConverterModule.OUTSIDE_CALLS, "Timer(stop, 0.2)") && !occursin(ConverterModule.OUTSIDE_CALLS, "timer = nothing")
+        @test occursin(ConverterModule.OUTSIDE_CALLS, "    errormonitor(task)") && occursin(ConverterModule.OUTSIDE_CALLS, "Timer(stop, 0.2)") && occursin(ConverterModule.OUTSIDE_CALLS, "return run_code(code, names, values)") && !occursin(ConverterModule.OUTSIDE_CALLS, "timer = nothing")
         # The declaration is the first line of the test, also when a variable gets its first value early.
         asking = only(converted.definition for converted in looking.definitions if converted.thing !== nothing && converted.thing[2] === :test_forms_the_programs_of_the_computer)
         early = convert_definition(looking.names, asking, Set([make_early_form("path")])).text
@@ -1680,6 +1681,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test !occursin("function strerror(", get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER)))
             write(joinpath(folder, "thread.gl"), "mutable struct Atomic{T}\n    value::T\nend\n\nfunction atomic_xchg!₁(atomic::Atomic{T}, value)::T where {T}\n    return atomic.value\nend\n")
             @test !occursin("function atomic_xchg!(", get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER)))      # a function of `Threads`
+            # A type of another branch with the text of a support type is this type, and one with other fields is not.
+            write(joinpath(folder, "list.gl"), "struct UndefVarError₁ <: Exception        # a name without a value\n    var₂::Symbol\nend\n\nstruct DimensionMismatch₃ <: Exception\n    sizes₄::Any\nend\n")
+            library = add_support_files!(read_library_files(folder; plain = SUPPORT_FOLDER), SUPPORT_FOLDER)
+            @test haskey(library.types, "UndefVarError") && !occursin("struct UndefVarError", get_support_text(library))
+            @test ConverterModule.find_same_types(folder, SMALL_LIBRARY_WITHOUT_SUPPORT) == Set(["Atomic", "UndefVarError"])
             # A library with `==(value)` gets a comparison with a literal as it is, and the small library has no such method.
             write(joinpath(folder, "list.gl"), "function Base.:(==)(x::T) where {T}\n    return Fix2(==, x)\nend\n")
             @test has_waiting_method(read_library_files(folder), "==") && !has_waiting_method(SMALL_LIBRARY, "==")
@@ -2049,6 +2055,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
     end
 
     @testset "a program that asks for all its modules" begin
+        # A `using` line in a quoted code has names with one part.
+        asks = ConverterModule.asks_for_all_modules
+        @test !asks(:(Core.eval(scratch, :(using .Shapes: Box, Round as Circle)))) && asks(:(for mod in Base.Docs.modules end)) && asks(:(Docs.modules)) && asks(:(Base.loaded_modules)) && !asks(:(shape.modules))
         program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "NamesRules.jl")), LIBRARY, "names")
         get_text(name) = only(converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === name)
         # The small library of these tests lacks functions such as `sort!`, so only the run in Giulia below has each text. The tables need none of them.
