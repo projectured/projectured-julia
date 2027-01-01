@@ -107,7 +107,8 @@ end
 
 """
     NaturalToGraphics(; measure, font=nothing,
-                        wrap=true, extra=Pair{Type,Any}[], appearance=Appearance())
+                        wrap=true, extra=Pair{Type,Any}[], appearance=Appearance(),
+                        rows=make_natural_rows(; measure, font, wrap, appearance))
         -> RecursiveProjection
 
 Build the natural projection: a recursive type-dispatching projection mapping
@@ -128,12 +129,36 @@ layout measures text with (backend-supplied; e.g. `FontFileMeasure()`).
               override or add routing (e.g. a placeholder text chain, or a real
               renderer for a structural document) without forking the table.
               First match wins, so `extra` beats the defaults.
+- `rows`    — the table behind `extra`, from [`make_natural_rows`](@ref). A window
+              gives one table to each of its renderers. It is made with a `font`
+              and a `wrap` already, so it takes the place of both.
 """
 function NaturalToGraphics(; measure::TextMeasure,
                            font = nothing,
                            wrap::Bool = true,
                            extra = Pair{Type,Any}[],
-                           appearance::Appearance = Appearance())
+                           appearance::Appearance = Appearance(),
+                           rows = make_natural_rows(; measure, font, wrap, appearance))
+    # A barrier at the one recursion point: a fault costs one widget, one layout
+    # or one document of a domain, and it draws as a line of graphics. Inside it,
+    # the dispatch puts what a person arranged at a place before the row of the
+    # place, so a fault of a filter costs that place too.
+    table = vcat(Pair{Type,Any}[p for p in extra], rows)
+    RecursiveProjection(FaultCatchingProjection(inner = make_arranged_dispatch(TypeDispatchingProjection(table);
+                                                                               bar = ArrangementBarProjection),
+                                                substitute = FaultToGraphics(; measure)))
+end
+
+"""
+    make_natural_rows(; measure, font = nothing, wrap = true, appearance = Appearance())
+        -> Vector{Pair{Type,Any}}
+
+The rows that each [`NaturalToGraphics`](@ref) with these arguments has behind its
+`extra` rows. A row holds no renderer and no state of a document, so the renderers
+of one window share the rows, and the window makes them once.
+"""
+function make_natural_rows(; measure::TextMeasure, font = nothing, wrap::Bool = true,
+                             appearance::Appearance = Appearance())
     widget_theme = get_scaled_theme!(appearance, WidgetTheme)
     graphics_theme = get_scaled_theme!(appearance, GraphicsTheme)
     tooltip_theme = get_scaled_theme!(appearance, TooltipTheme)
@@ -162,8 +187,7 @@ function NaturalToGraphics(; measure::TextMeasure,
     specific = Pair{Type,Any}[p for p in registered if first(p) !== Any]
     tail     = Pair{Type,Any}[p for p in registered if first(p) === Any]
 
-    table = vcat(
-        Pair{Type,Any}[p for p in extra],
+    vcat(
         # A document that a person arranged prints its document with the
         # arrangement in the context, through this renderer.
         Pair{Type,Any}[ArrangementDocument => ArrangingProjection(),
@@ -231,14 +255,6 @@ function NaturalToGraphics(; measure::TextMeasure,
             Any => PhraseToGraphics(_unsupported_message, style, text),
         ],
     )
-
-    # A barrier at the one recursion point: a fault costs one widget, one layout
-    # or one document of a domain, and it draws as a line of graphics. Inside it,
-    # the dispatch puts what a person arranged at a place before the row of the
-    # place, so a fault of a filter costs that place too.
-    RecursiveProjection(FaultCatchingProjection(inner = make_arranged_dispatch(TypeDispatchingProjection(table);
-                                                                               bar = ArrangementBarProjection),
-                                                substitute = FaultToGraphics(; measure)))
 end
 
 # The projection of an editor on a document when the caller names none: the

@@ -39,6 +39,8 @@ offers the gesture help and the command palette only when `gesture_help` and
 - `measure` measures the text of the bands, `FontFileMeasure()` by default.
 - `appearance` gives the widget theme of the bands; the default is the
   `Appearance` of the `appearance` wrapper of the same editor.
+- `rows` is the table of the natural renderer that draws the windows that open
+  later ([`make_natural_rows`](@ref)); the default makes a new one.
 - `tools` adds buttons at the end of the toolbar, such as the button of a tool
   that this package does not name; `make_mcp_log_tool()` is one.
 - `menus` adds the menus of the host to the menu bar, after File and View and
@@ -60,7 +62,9 @@ function wrap_editor!(::Val{:shell}, layer::Symbol, argument, parts::EditorParts
                                          arguments = parts.arguments, backend = parts.backend)
     parts.projection = make_window_shell_projection(parts.projection; measure, appearance)
     append!(parts.opened_window_projections,
-            make_opened_window_projections(; measure, gesture_help = false, appearance))
+            make_opened_window_projections(; measure, gesture_help = false, appearance,
+                                             rows = get(() -> make_natural_rows(; measure, appearance),
+                                                        options, :rows)))
     parts
 end
 
@@ -105,7 +109,8 @@ get_wrapper_layers(::Val{:shell}) = (:container => 10, :screen => 110)
 """
     make_opened_window_projections(; measure::TextMeasure, gesture_help = true,
                                    content = [],
-                                   appearance::Appearance = Appearance()) -> Vector
+                                   appearance::Appearance = Appearance(),
+                                   rows = make_natural_rows(; measure, appearance)) -> Vector
 
 What draws the content of a window that opens later: the rows of the
 `opened_window_projections` of a window scene.
@@ -124,12 +129,13 @@ of `content` come before them, so a host decides first. The `shell` wrapper adds
 the rows of the widgets to its editor with this function.
 
 **A document that no row names draws through the natural renderer**, the last
-row, with the rows that the slices register: the list of choices of a navigator,
-for one, which the context menu window shows.
+row, with `rows`, which hold the rows that the slices register: the list of choices
+of a navigator, for one, which the context menu window shows.
 """
 make_opened_window_projections(; measure::TextMeasure, gesture_help::Bool = true,
                                  content = Pair{Type,Any}[],
-                                 appearance::Appearance = Appearance()) =
+                                 appearance::Appearance = Appearance(),
+                                 rows = make_natural_rows(; measure, appearance)) =
     vcat(gesture_help ?
              Pair{Type,Any}[GestureMap => make_gesture_map_projection(measure;
                  theme = get_scaled_theme!(appearance, GestureHelpTheme),
@@ -141,4 +147,4 @@ make_opened_window_projections(; measure::TextMeasure, gesture_help::Bool = true
                                          theme = get_scaled_theme!(appearance, WidgetTheme),
                                          graphics_theme = get_scaled_theme!(appearance, GraphicsTheme),
                                          text_theme = get_scaled_theme!(appearance, TextTheme)).dispatch...],
-         Pair{Type,Any}[Document => NaturalToGraphics(; measure, appearance)])
+         Pair{Type,Any}[Document => NaturalToGraphics(; measure, appearance, rows)])

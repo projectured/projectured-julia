@@ -82,7 +82,7 @@ export make_natural_syntax_rows, make_natural_graphics_rows, make_natural_fallba
        get_natural_syntax_entries, get_natural_graphics_entries, get_natural_fallback_entries
 export ArrangementChipsToGraphics, ArrangementChipsToGraphicsIoMap, ArrangementGroupRowsToWidget,
        ArrangementGroupRowsToWidgetIoMap
-export NaturalToGraphics, make_natural_primitive_row
+export NaturalToGraphics, make_natural_rows, make_natural_primitive_row
 export ImageToWidget, TooltipContentToVerticalLayout, TooltipNoteToVerticalLayout, make_natural_tooltip_row
 
 

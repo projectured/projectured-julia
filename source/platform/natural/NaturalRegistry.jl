@@ -31,8 +31,9 @@
 # domain: `make_natural_graphics_rows(::Val{:chart}; measure, appearance)`. A
 # reader calls the method of each key, in the order of the keys
 # (`collect_method_keys`), on every table build with the `Appearance` of the
-# editor, so each renderer gets its own projection instances and each instance
-# takes the scaled theme of its domain from that editor.
+# editor, so each table has its own projection instances and each instance takes
+# the scaled theme of its domain from that editor. The renderers of one window share
+# one table (`make_natural_rows`), and two windows share none.
 
 """
     make_natural_syntax_rows(::Val{key}; appearance) -> Vector{Pair{Type,Any}}

@@ -77,10 +77,13 @@ function _make_tooltip_frame(p::TooltipContentToVerticalLayout, column)
 end
 
 """
-    make_natural_tooltip_row(; measure, appearance = Appearance()) -> Pair
+    make_natural_tooltip_row(; measure, appearance = Appearance(),
+                               rows = make_natural_rows(; measure, appearance)) -> Pair
 
 The row that draws a tooltip window with the natural projection, for the
-`opened_window_projections` of a host that keeps a tooltip window.
+`opened_window_projections` of a host that keeps a tooltip window. The natural
+projection draws with `rows` ([`make_natural_rows`](@ref)).
 """
-make_natural_tooltip_row(; measure::TextMeasure, appearance::Appearance = Appearance()) =
-    TooltipContent => NaturalToGraphics(measure = measure, appearance = appearance)
+make_natural_tooltip_row(; measure::TextMeasure, appearance::Appearance = Appearance(),
+                           rows = make_natural_rows(; measure, appearance)) =
+    TooltipContent => NaturalToGraphics(; measure, appearance, rows)

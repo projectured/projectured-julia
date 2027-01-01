@@ -55,9 +55,9 @@ The Julia domain declares `make_document_expression` for its documents, with `ma
 
 ### The renderer table
 
-`NaturalToGraphics(; measure, font, wrap, extra, appearance)` returns a `RecursiveProjection` over one `TypeDispatchingProjection` that draws almost any document to a `GraphicsCanvas`. The first row whose type matches the document wins, and each child of a matched row enters the same dispatcher again. So a JSON value inside a page and a widget inside a diagram each draw in their own domain. The dispatcher adds no printer, reader or reference map of its own; see [plan/done/natural-projection.md](../../../../plan/done/natural-projection.md).
+`NaturalToGraphics(; measure, font, wrap, extra, appearance, rows)` returns a `RecursiveProjection` over one `TypeDispatchingProjection` that draws almost any document to a `GraphicsCanvas`. The first row whose type matches the document wins, and each child of a matched row enters the same dispatcher again. So a JSON value inside a page and a widget inside a diagram each draw in their own domain. The dispatcher adds no printer, reader or reference map of its own; see [plan/done/natural-projection.md](../../../../plan/done/natural-projection.md).
 
-Three functions with a method for each part fill the table. The key of a method is a `Symbol` that names the domain, as `::Val{key}`. A reader calls the method of each key, in the order of the keys, on each table build with the `Appearance` of the editor, so each renderer gets its own projection instances, and the method fills the styles of each instance from the scaled theme of its domain in that editor. A row is never kept ready-made, because a projection holds the styles of one editor.
+Three functions with a method for each part fill the table. The key of a method is a `Symbol` that names the domain, as `::Val{key}`. A reader calls the method of each key, in the order of the keys, on each table build with the `Appearance` of the editor, so each table has its own projection instances, and the method fills the styles of each instance from the scaled theme of its domain in that editor. A row is never kept ready-made, because a projection holds the styles of one editor. `make_natural_rows` makes the whole table without the `extra` rows. A window makes it once and gives it to each of its renderers in `rows`; without this keyword, a renderer makes a table of its own.
 
 | Rows | A part adds a method of | Read by |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ A method of `make_syntax_projection` takes the same keyword `appearance`, and a 
 
 `NaturalToGraphics` puts the rows in this order:
 
-1. `extra`, the rows of the caller, so an application can replace any row;
+1. `extra`, the rows of the caller, so an application can replace any row. The rows after it come from `make_natural_rows`;
 2. the layouts, then the widgets;
 3. `get_natural_graphics_entries`: the domains that draw themselves;
 4. a `PrimitiveDocument` as plain text, through `PrimitiveToText` and `TextToGraphics`;
@@ -113,7 +113,7 @@ The file-format slice reads and writes files with `print_natural_text` and `pars
 - **What is not loaded is not supported.** The syntax step and the reflection tail come from the syntax slice of `ProjecturedPlatform`. A program that loads no platform at all, such as the kernel alone, carries neither.
 - **The seams and the renderer table serve two questions.** The seams answer "this document, up to this target", where the notation of the document must win. The renderer table answers "any document, in any nesting, to pixels", where a caller or a domain can override a row.
 - **The steps of the ladder are a plain function.** They are fixed, so no table holds them. The one step that the natural slice can not make, from syntax to text, is a seam with one method in the syntax slice, because the arrow between the two slices can not turn.
-- **A row is made on each build when it holds state.** A method of a row function gives each renderer its own projection instances, so two windows do not share reactive state.
+- **A row is made on each build when it holds state.** A method of a row function gives each table its own projection instances, and each window has its own table, so two windows do not share reactive state.
 - **The renderer degrades and never fails.** The last row draws a one-line message, so a tab with an unknown value still shows something.
 
 ## Usage
