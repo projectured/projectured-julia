@@ -2,10 +2,10 @@
 # serves the system text, the tools and the text of the server.
 
 using ProjecturedKernel.EventModule: Event, KeyDown, ModifierKeys
-using ProjecturedKernel.ToolModule: ApiEntry, describe_api_index
+using ProjecturedKernel.ToolModule: ApiEntry
 using ProjecturedPlatform: AssistantModule
 using ProjecturedPlatform.ApplicationModule: _make_application_editor,
-    make_application_settings, make_application_system, make_editor_api, run_application
+    describe_api_index, make_application_settings, make_application_system, make_editor_api, run_application
 using ProjecturedPlatform.AssistantModule: get_assistant_api_declaration
 using ProjecturedPlatform.DisplayModule: WorkloadBackend
 using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure
