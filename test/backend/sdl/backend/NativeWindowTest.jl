@@ -761,8 +761,14 @@ end
     monitors = [(0, 0, 1600, 900), (1600, 0, 1200, 1600)]
     questions = Ref(0)
     read_monitors() = (questions[] += 1; monitors)
-    # SDL video starts in this test, so its own events of the displays are in it.
+    connected = _SDL.SDL_DisplayEvent(UInt32(_SDL.SDL_DISPLAYEVENT), UInt32(0), UInt32(0),
+                                      UInt8(_SDL.SDL_DISPLAYEVENT_CONNECTED),
+                                      0x00, 0x00, 0x00, Int32(0))
+    # SDL video starts in this test. On a screen, the start reports each display as one
+    # that came. The driver of the tests reports none, so the report waits here already.
     LibSDL2.SDL_Quit()
+    @test LibSDL2.SDL_InitSubSystem(LibSDL2.SDL_INIT_EVENTS) == 0
+    _push_sdl_event!(connected)
     backend = SdlBackend()
     @test SDL._get_x11_monitors!(backend, read_monitors) === monitors
     # The size for the first window, the start, the devices and the first window take the
@@ -790,9 +796,7 @@ end
     @test SDL._get_x11_monitors!(backend, read_monitors) === monitors
     @test questions[] == 1
     # A monitor that comes later is a display event: the backend asks again.
-    _push_sdl_event!(_SDL.SDL_DisplayEvent(UInt32(_SDL.SDL_DISPLAYEVENT), UInt32(0), UInt32(0),
-                                           UInt8(_SDL.SDL_DISPLAYEVENT_CONNECTED),
-                                           0x00, 0x00, 0x00, Int32(0)))
+    _push_sdl_event!(connected)
     for _ in 1:100
         take_from_devices!(backend, Device[display]) === nothing && break
     end
