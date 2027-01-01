@@ -1,4 +1,4 @@
-using ProjecturedKernel.BackendModule: get_display_size, initialize_backend!,
+using ProjecturedKernel.BackendModule: configure_devices!, get_display_size, initialize_backend!,
     open_native_windows!, quit_backend!, take_from_devices!, wait_for_input,
     write_to_devices!
 using ProjecturedKernel.CellModule: @computation, Cell
@@ -753,6 +753,54 @@ end
          1: +*DP-2 1920/530x1080/300+2560+0  DP-2"""
     @test SDL._parse_xrandr_monitors(listed) == [(2560, 0, 1920, 1080), (0, 0, 2560, 1440)]
     @test isempty(SDL._parse_xrandr_monitors("Monitors: 0"))
+end
+
+@testset "the backend asks for the monitors once, and again after a display event" begin
+    SDL = ProjecturedSDL.SdlModule
+    LibSDL2 = SDL.SimpleDirectMediaLayer.LibSDL2
+    monitors = [(0, 0, 1600, 900), (1600, 0, 1200, 1600)]
+    questions = Ref(0)
+    read_monitors() = (questions[] += 1; monitors)
+    # SDL video starts in this test, so its own events of the displays are in it.
+    LibSDL2.SDL_Quit()
+    backend = SdlBackend()
+    @test SDL._get_x11_monitors!(backend, read_monitors) === monitors
+    # The size for the first window, the start, the devices and the first window take the
+    # answer that the backend holds.
+    size = get_display_size(backend)
+    initialize_backend!(backend)
+    @test SDL._get_x11_monitors!(backend, read_monitors) === monitors
+    display = Display()
+    configure_devices!(backend, Device[display])
+    window = WindowDocument(; id = :monitors_test, title = "monitors_test", x = 100, y = 100,
+                              width = 200, height = 100, content = PrimitiveString("content"))
+    open_native_windows!(backend, ScreenDocument([window]))
+    # SDL that lists the monitors itself needs no answer of xrandr.
+    if LibSDL2.SDL_GetNumVideoDisplays() == 1
+        density = display.density
+        scale(value) = round(Int, value / density)
+        @test size == (scale(1600), scale(900))
+        @test (display.width, display.height) == size
+        @test backend.display_areas == [scale.(monitor) for monitor in monitors]
+    end
+    # The start of SDL leaves no display event, which would ask again.
+    for _ in 1:100
+        take_from_devices!(backend, Device[display]) === nothing && break
+    end
+    @test SDL._get_x11_monitors!(backend, read_monitors) === monitors
+    @test questions[] == 1
+    # A monitor that comes later is a display event: the backend asks again.
+    _push_sdl_event!(_SDL.SDL_DisplayEvent(UInt32(_SDL.SDL_DISPLAYEVENT), UInt32(0), UInt32(0),
+                                           UInt8(_SDL.SDL_DISPLAYEVENT_CONNECTED),
+                                           0x00, 0x00, 0x00, Int32(0)))
+    for _ in 1:100
+        take_from_devices!(backend, Device[display]) === nothing && break
+    end
+    @test backend.x11_monitors !== monitors
+    quit_backend!(backend)
+    # A backend that starts again asks again.
+    @test SDL._get_x11_monitors!(backend, read_monitors) === monitors
+    @test questions[] == 2
 end
 
 @testset "a frame gives the placements the size that the display holds" begin

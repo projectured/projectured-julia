@@ -100,10 +100,15 @@ end
 # screen decides what a close does, and it can ask the person first, so the hint
 # turns that event off. An `SDL_QUIT` then comes only from outside, such as from the
 # end of the session of the person.
+#
+# The start reports each display that it finds as a display that came. The first
+# read of the displays finds them too, so these events are no news and go.
 function _start_sdl_video!()
     SDL_WasInit(SDL_INIT_VIDEO) != 0 && return true
     SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0")
-    SDL_Init(SDL_INIT_VIDEO) == 0
+    SDL_Init(SDL_INIT_VIDEO) == 0 || return false
+    SDL_FlushEvent(SDL_DISPLAYEVENT)
+    true
 end
 
 # ════════════════════════════════════════════════════════════════════════
@@ -283,6 +288,10 @@ mutable struct SdlBackend <: Backend
     wake_event_type::UInt32
     # The display the windows are drawn on (see the docstring).
     display::Display
+    # The monitors that `_read_x11_monitors` found last, and whether they are those of
+    # now: a display event says that a monitor came or went (see `_get_x11_monitors!`).
+    x11_monitors::Union{Nothing, Vector{NTuple{4,Int}}}
+    are_x11_monitors_current::Bool
     # The usable area of each display, `(x, y, width, height)` in logical pixels at
     # the zoom 1, the main display first, read with the work area of `display`;
     # empty with one display, where that work area serves.
@@ -324,8 +333,8 @@ SdlBackend(; partial_render::Bool = true, debug_dirty::Bool = false,
                Dict{UInt32, Symbol}(),
                partial_render, debug_dirty, Float64(debug_dirty_hold), Int(supersample),
                Dict{Symbol, Vector{Tuple{Float64,Vector{NTuple{4,Int}}}}}(),
-               WindowInput[], nothing, 0.0, ModifierKeys(), UInt32(0), Display(), NTuple{4,Int}[],
-               WindowInput[], 0.0,
+               WindowInput[], nothing, 0.0, ModifierKeys(), UInt32(0), Display(),
+               nothing, false, NTuple{4,Int}[], WindowInput[], 0.0,
                Dict{Symbol, GraphicsCanvas}(), :default, Dict{Symbol, Ptr{SDL_Cursor}}(),
                nothing, nothing, nothing, false, SdlFonts(), nothing, nothing)
 
@@ -793,6 +802,17 @@ function _get_window_unit_ratio(backend::SdlBackend, id::Symbol)
     res === nothing ? _get_window_unit_ratio(backend, ratio) : _get_window_unit_ratio(res, ratio)
 end
 
+# The monitors of the X11 screen, as `_read_x11_monitors` finds them. `xrandr` is a
+# program of its own, so the backend asks it once and keeps the answer until a display
+# event.
+function _get_x11_monitors!(backend::SdlBackend, read_monitors::Function = _read_x11_monitors)
+    if !backend.are_x11_monitors_current
+        backend.x11_monitors = read_monitors()
+        backend.are_x11_monitors_current = true
+    end
+    backend.x11_monitors
+end
+
 """
     get_sdl_display_size(backend; display::Integer=0) -> (width, height)
 
@@ -824,7 +844,7 @@ function get_sdl_display_size(backend::SdlBackend; display::Integer=0)
     # primary-monitor size. Only when SDL reports a single display (so we do
     # not override a setup where SDL already enumerates monitors correctly).
     if display == 0 && SDL_GetNumVideoDisplays() <= 1
-        monitors = _read_x11_monitors()
+        monitors = _get_x11_monitors!(backend)
         if monitors !== nothing && length(monitors) >= 2
             _, _, width, height = monitors[1]
             return (_to_logical(width, _PROBED_DISPLAY_DENSITY[]),
@@ -5162,6 +5182,8 @@ function BackendModule.initialize_backend!(backend::SdlBackend)
 end
 
 function BackendModule.quit_backend!(backend::SdlBackend)
+    # No display event comes before the next start, so the next life asks again.
+    backend.are_x11_monitors_current = false
     empty!(backend.pending_inputs)
     backend.pending_motion = nothing
     SDL_StopTextInput()
@@ -5653,8 +5675,9 @@ function _poll_window_input(backend::SdlBackend)
             return (WindowInput(:none, WindowQuit(; time = event_time)), nothing)
 
         elseif t == SDL_DISPLAYEVENT
-            # A monitor came or went: the work area and the area of each display
-            # are read again. The editor gets no input for it.
+            # A monitor came or went: the monitors, the work area and the area of each
+            # display are read again. The editor gets no input for it.
+            backend.are_x11_monitors_current = false
             _read_work_areas!(backend)
             continue
 
@@ -6340,7 +6363,7 @@ end
 function _read_display_areas(backend::SdlBackend)
     count = SDL_GetNumVideoDisplays()
     if count <= 1
-        monitors = _read_x11_monitors()
+        monitors = _get_x11_monitors!(backend)
         (monitors === nothing || length(monitors) < 2) && return NTuple{4,Int}[]
         density = _PROBED_DISPLAY_DENSITY[]
         return NTuple{4,Int}[Tuple(_to_logical(value, density) for value in monitor)
