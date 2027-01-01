@@ -67,7 +67,7 @@ Old: the text of a window with tools. New, and then `ASSISTANT_ANSWER_INSTRUCTIO
 | Replacement | After this plan |
 |---|---|
 | `DEFAULT_AGENT_INSTRUCTIONS` | goes |
-| `make_assistant_system` | goes, because each window of Giulia gives its `system` text with the new keyword `system` of `_make_application_editor`. The conversion must show that nothing else reaches the function, because its index of the names needs the modules of Julia. |
+| `make_assistant_system` | stays, and no call uses it: each window of Giulia gives its `system` text with the new keyword `system` of `_make_application_editor`. Two default values still name the function, so the converter reaches it, and its index of the names needs the modules of Julia. |
 | `get_application_greeting_text` | stays for now. It names packages and the backends of a model. Its last paragraph asks `get_agent_server_names()` if the program has tools for the editor, so one replacement is right for both programs. |
 
 ## The connection with the plan "The assistant has only ACP agents"
@@ -79,7 +79,7 @@ That plan is approved and comes after the conversion. Its step 1 changes the gre
 ## The steps
 
 - [x] **1. The two constants and the choice in `ExternalAgentTurn.jl`,** with a test for a session with a tool server and one without. Both use the scripted agent, so no test reaches a model. The tests are in `test/platform/conversation/ExternalAgentTurnTest.jl`. 
-- [ ] **2. The window of Giulia gives its `system` text,** and the first two replacements go. The code is on the branch of the converter. The proof is open: it is a conversion, and a fixed agent without a model that plays "make the circles red" in the tab.
+- [ ] **2. The window of Giulia gives its `system` text,** and the first replacement goes. The code is on the branch of the converter. The proof is open: it is a conversion, and a fixed agent without a model that plays "make the circles red" in the tab.
 - [x] **3. The guide of the assistant** says how a window tells its agent what it can do.
 
 ## Not checked yet
