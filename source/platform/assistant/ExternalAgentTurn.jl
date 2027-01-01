@@ -357,7 +357,10 @@ function _start_external_agent_session!(editor, a::Assistant, session::ExternalA
             # The queue of a load joins the feed after its history applies.
             queue = is_loadable ? AgentEventQueue() : _make_agent_event_queue!(editor, a, session)
             opened_options = Ref(AgentOption[])
-            instructions = DEFAULT_AGENT_INSTRUCTIONS * "\n\n" * system
+            # The text of the window names the tools of the server, so an agent
+            # without a server does not get it.
+            instructions = server === nothing ? TOOLLESS_AGENT_INSTRUCTIONS :
+                           DEFAULT_AGENT_INSTRUCTIONS * "\n\n" * system
             on_event = event -> begin
                 event isa AgentOptionsUpdate && (opened_options[] = event.options)
                 _post_agent_options!(editor, a, event)

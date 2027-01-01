@@ -44,8 +44,9 @@ const ASSISTANT_ANSWER_INSTRUCTIONS =
 
 What an external agent of the assistant gets before the text of its window: the
 agent runs inside the editor of the person, the MCP server controls that editor,
-and a request about what the editor shows goes through its tools. The session
-gets these and then the `system` of the assistant in its system prompt, so an
+and a request about what the editor shows goes through its tools. What else the
+agent can do in a window, such as a change of the program, stands in the text of
+that window. The session gets these and then the `system` of the assistant in its system prompt, so an
 agent and the built-in loop read the same text of the window. The text of the
 window forbids reading files and running programs directly in the code that runs in
 the window, and names `run_tasks!` for a program. These instructions add that the
@@ -54,15 +55,34 @@ a command of its shell tool that runs through the terminals of the editor is a t
 They end with [`ASSISTANT_ANSWER_INSTRUCTIONS`](@ref).
 """
 const DEFAULT_AGENT_INSTRUCTIONS =
-    "You run inside ProjecturEd, the projectional editor built in Julia that the person uses now, " *
+    "You run inside ProjecturEd, the projectional editor that the person uses now, " *
     "as the agent of its assistant pane. The MCP server `projectured` controls this running editor: " *
     "its windows, panes, tabs, open documents and widgets.\n\n" *
     "When the person asks you to show, open, change, arrange or build something in the editor — " *
     "a tab, a pane, a table, a form, a widget, or a value in an open document — do it in the running " *
-    "editor with the tools of this server. Do not write source files, change the code of ProjecturEd, " *
-    "or start a git worktree for such a request. Use your own file tools only when the person asks " *
-    "for work on files or on the code of a project. When your shell tool runs through the " *
-    "terminals of the editor, each command is a task that the person sees and can stop.\n\n" *
+    "editor with the tools of this server. Do not write source files or start a git worktree for such " *
+    "a request. Use your own file tools only when the person asks for work on files or on the code " *
+    "of a project. When your shell tool runs through the terminals of the editor, each command is a " *
+    "task that the person sees and can stop.\n\n" *
+    ASSISTANT_ANSWER_INSTRUCTIONS
+
+"""
+    TOOLLESS_AGENT_INSTRUCTIONS
+
+What an external agent of the assistant gets when no package offers an MCP server,
+so the agent has no tools for the editor. It takes the place of
+[`DEFAULT_AGENT_INSTRUCTIONS`](@ref) and of the text of the window, because both
+name tools. The agent says that it can not do a request about what the editor
+shows, and it searches for no server. The text ends with
+[`ASSISTANT_ANSWER_INSTRUCTIONS`](@ref).
+"""
+const TOOLLESS_AGENT_INSTRUCTIONS =
+    "You run inside ProjecturEd, the projectional editor that the person uses now, as the agent of " *
+    "its assistant pane.\n\n" *
+    "You have no tools for this editor: you can not see or change its windows, tabs and open " *
+    "documents. When the person asks you to show, open, change or arrange something in the editor, " *
+    "say that you can not do it. Do not search for a server or a command that controls the editor. " *
+    "For work on files and for commands, use your own tools.\n\n" *
     ASSISTANT_ANSWER_INSTRUCTIONS
 
 """

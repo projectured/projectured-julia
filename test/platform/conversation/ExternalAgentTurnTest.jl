@@ -30,10 +30,9 @@ function test_external_agent_turn()
             _submit_to_agent!(a, "What is 1 + 1?")
             @test a.status === :idle
             @test only(connection.sessions).mcp_servers == Any[]
-            # The agent learns that it runs inside the editor, and reads the text of
-            # its window, as the built-in loop does.
-            @test only(connection.sessions).instructions == DEFAULT_AGENT_INSTRUCTIONS * "\n\n" * a.system
-            @test occursin(ASSISTANT_ANSWER_INSTRUCTIONS, only(connection.sessions).instructions)
+            # No server gives the agent tools, so its text names none.
+            @test only(connection.sessions).instructions == TOOLLESS_AGENT_INSTRUCTIONS
+            @test endswith(TOOLLESS_AGENT_INSTRUCTIONS, ASSISTANT_ANSWER_INSTRUCTIONS)
             @test only(connection.prompts) == Any[LlmText("What is 1 + 1?")]
             turns = collect(a.conversation.turns)
             @test [turn.role for turn in turns] == [:user, :assistant]
@@ -52,6 +51,18 @@ function test_external_agent_turn()
             texts = [AssistantModule._part_text(part) for part in parts]
             @test findfirst(text -> occursin("It is 2.", text), texts) >
                   findfirst(part -> part.content isa EvaluatorForm, parts)
+        end
+
+        @testset "an agent with the tools of the editor reads the text of its window" begin
+            connection = ScriptedAgentConnection([Any[LlmTextStart(), LlmTextDelta("Done."), LlmTextStop()]])
+            session = ExternalAgentSession(connection; tool_server = _SlowStopAgentServer(false))
+            a = Assistant(; backend = :acp, agent_session = session, system = "The text of this window.")
+            _submit_to_agent!(a, "Open a tab.")
+            opened = only(connection.sessions)
+            @test opened.mcp_servers == Any["the access to the tools"]
+            # The agent reads the text that the built-in loop of this window reads.
+            @test opened.instructions == DEFAULT_AGENT_INSTRUCTIONS * "\n\nThe text of this window."
+            @test occursin(ASSISTANT_ANSWER_INSTRUCTIONS, opened.instructions)
         end
 
         @testset "a call that fails folds its result once" begin
@@ -1195,6 +1206,8 @@ _make_agent_assistant(connection) =
 mutable struct _SlowStopAgentServer
     is_stopped::Bool
 end
+
+AgentModule.get_agent_server_access(::_SlowStopAgentServer) = "the access to the tools"
 
 function AgentModule.stop_agent_server!(server::_SlowStopAgentServer)
     sleep(0.3)

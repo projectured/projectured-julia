@@ -479,7 +479,8 @@ const APPLICATION_SYSTEM =
     "window shows the explorer of a folder, this conversation, and a tab for each file " *
     "or document that is open. A document is structured data, such as a JSON file, a " *
     "Markdown page, a table or a chart. The person edits it with keys and the mouse, " *
-    "and you edit it with the same edits, from Julia code.\n\n" *
+    "and you edit it with the same edits, from Julia code. Do not change the code of " *
+    "ProjecturEd for a request about what the window shows.\n\n" *
     EDITOR_SYSTEM * "\n\n" *
     "AN EXAMPLE: find, read, change, show. A tab shows items.json, a JSON array of " *
     "records with a name and a price. The first call finds the data and reads it:\n\n" *
@@ -668,21 +669,22 @@ end
 # The editor of the application window with the files at `paths` and the
 # settings `settings`, built and started as `run_application` runs it. `llm`
 # is the model of the assistant in place of the one that the settings name.
+# `system` is the text of the window for its assistant.
 # `thread_notice = false` leaves out the notice about the threads of Julia.
 function _make_application_editor(paths::Vector{String}, settings; backend,
                                   root::AbstractString, width = nothing, height = nothing,
                                   measure::TextMeasure, appearance::Appearance,
                                   llm = nothing, thread_notice::Bool = true,
-                                  api = make_editor_api())
+                                  api = make_editor_api(),
+                                  system::AbstractString = make_application_system(;
+                                      backend = get_settings_group!(settings, StartSettings).assistant,
+                                      settings = get_settings_group!(settings, AssistantIndexSettings), api))
     start = get_settings_group!(settings, StartSettings)
-    index = get_settings_group!(settings, AssistantIndexSettings)
     chat = make_application_assistant(start.assistant; model = start.model,
                                       context = start.context, llm,
                                       agent_command = start.agent_command,
                                       agent_session_meta = start.agent_session_meta,
-                                      agent_mode = start.agent_mode,
-                                      system = make_application_system(; backend = start.assistant,
-                                                                         settings = index, api))
+                                      agent_mode = start.agent_mode, system)
     # The root is the application's own pane tree, so the tabs leave it as it is.
     # The settings carry the fault policy of the command line, and the first print
     # runs under it already.

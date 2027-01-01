@@ -99,8 +99,8 @@ import ..ToolModule: get_model_image
 import ..NaturalModule: make_natural_graphics_rows
 
 export AgentBackgroundTask, AgentBackgroundTaskResult
-export Assistant, ASSISTANT_TITLE, DEFAULT_ASSISTANT_SYSTEM, DEFAULT_AGENT_INSTRUCTIONS, ASSISTANT_ANSWER_INSTRUCTIONS,
-       DEFAULT_AGENT_COMMAND,
+export Assistant, ASSISTANT_TITLE, DEFAULT_ASSISTANT_SYSTEM, DEFAULT_AGENT_INSTRUCTIONS,
+       TOOLLESS_AGENT_INSTRUCTIONS, ASSISTANT_ANSWER_INSTRUCTIONS, DEFAULT_AGENT_COMMAND,
        DEFAULT_AGENT_SESSION_META, DEFAULT_AGENT_MODE, ASSISTANT_WORK_STATES, DEFAULT_ASSISTANT_ROUNDS,
        make_assistant_starter
 export AssistantToWidgetSplitPane, AssistantToWidgetCard
