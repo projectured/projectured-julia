@@ -54,7 +54,7 @@ function _walk!(x, visited::Set{UInt64}, errors::Vector{String},
     x isa AbstractString && return
     x isa Symbol         && return
     x isa Function       && return
-    x isa DataType       && return
+    x isa Type           && return
     x isa Module         && return
 
     if depth >= _WALK_MAX_DEPTH

@@ -101,7 +101,7 @@ function _collect_locality!(x, owner, field::Symbol,
     x isa AbstractString && return
     x isa Symbol         && return
     x isa Function       && return
-    x isa DataType       && return
+    x isa Type           && return
     x isa Module         && return
     depth >= _WALK_MAX_DEPTH && return
     length(visited) >= _WALK_MAX_NODES && return
