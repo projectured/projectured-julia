@@ -96,11 +96,11 @@ function _read_linux_colors(limit::Real)
 end
 
 function _read_gsettings_colors(limit::Real)
-    read_key(schema, key) = _read_command_output(`gsettings get $schema $key`, limit)
-    scheme = read_key("org.gnome.desktop.interface", "color-scheme")
-    scheme === nothing && return nothing
-    _convert_gsettings_answers(scheme, read_key("org.gnome.desktop.a11y.interface", "high-contrast"),
-                               read_key("org.gnome.desktop.interface", "accent-color"))
+    scheme, contrast, accent = _read_command_outputs(
+        [`gsettings get org.gnome.desktop.interface color-scheme`,
+         `gsettings get org.gnome.desktop.a11y.interface high-contrast`,
+         `gsettings get org.gnome.desktop.interface accent-color`], limit)
+    scheme === nothing ? nothing : _convert_gsettings_answers(scheme, contrast, accent)
 end
 
 # The colour of each accent that a system names: the solid step (step 9) of the
@@ -144,10 +144,10 @@ const _MACOS_ACCENT_NAMES = ImmutableTable(0 => "red", 1 => "orange", 2 => "yell
                                            4 => "blue", 5 => "purple", 6 => "pink")
 
 function _read_macos_colors(limit::Real)
-    read_default(arguments...) = _read_command_output(`defaults read $arguments`, limit)
-    _convert_macos_answers(read_default("-g", "AppleInterfaceStyle"),
-                           read_default("com.apple.universalaccess", "increaseContrast"),
-                           read_default("-g", "AppleAccentColor"))
+    _convert_macos_answers(_read_command_outputs(
+        [`defaults read -g AppleInterfaceStyle`,
+         `defaults read com.apple.universalaccess increaseContrast`,
+         `defaults read -g AppleAccentColor`], limit)...)
 end
 
 # The colour settings in the answers of `defaults`: `Dark` for the style, `1` for an
@@ -196,21 +196,46 @@ function _read_registry_number(key::AbstractString, name::AbstractString)
     status == 0 ? data[] : nothing
 end
 
-# ── A command with a limit ──────────────────────────────────────────────────
+# ── Commands with a limit ───────────────────────────────────────────────────
 
-# The output of `command`, or `nothing` when it can not start, fails, or does not
-# end within `limit` seconds; then it is stopped. The wait yields, so the other
-# tasks of the thread go on.
-function _read_command_output(command::Cmd, limit::Real)
+# A command that runs, and the task that reads its output.
+struct _RunningCommand
+    process::Base.Process
+    reader::Task
+end
+
+_has_command_ended(command::_RunningCommand) =
+    istaskdone(command.reader) && process_exited(command.process)
+_has_command_ended(::Nothing) = true
+
+# The output of `command`, as `_read_command_outputs` gives it.
+_read_command_output(command::Cmd, limit::Real) = only(_read_command_outputs([command], limit))
+
+# The output of each of `commands`, or `nothing` for one that can not start, fails, or
+# does not end within `limit` seconds; then it is stopped. The commands run at the
+# same time. The wait yields, so the other tasks of the thread go on.
+function _read_command_outputs(commands::Vector{Cmd}, limit::Real)
+    running = Union{Nothing,_RunningCommand}[_start_command(command) for command in commands]
+    timedwait(() -> all(_has_command_ended, running), Float64(limit); pollint = 0.001)
+    Union{Nothing,String}[_take_command_output(command) for command in running]
+end
+
+# `command` after its start, or `nothing` when it can not start.
+function _start_command(command::Cmd)
     process = try
         open(pipeline(command; stderr = devnull), "r")
     catch
         return nothing
     end
-    reader = @async read(process, String)
-    ended = timedwait(() -> istaskdone(reader) && process_exited(process), Float64(limit);
-                      pollint = 0.01) === :ok
-    if !ended
+    _RunningCommand(process, @async read(process, String))
+end
+
+# The output of a command, or `nothing` when it failed. A command that runs on is
+# stopped and gives `nothing` too.
+_take_command_output(::Nothing) = nothing
+function _take_command_output(command::_RunningCommand)
+    process, reader = command.process, command.reader
+    if !_has_command_ended(command)
         kill(process)
         return nothing
     end

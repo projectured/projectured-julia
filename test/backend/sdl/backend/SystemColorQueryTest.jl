@@ -51,6 +51,47 @@ function test_sdl_system_colors()
         @test elapsed < 5.0
     end
 
+    @testset "the commands of one question run at the same time" begin
+        # The first command waits for the file that the second one makes, so the two end
+        # only when they run together.
+        mktempdir() do directory
+            file = joinpath(directory, "made")
+            wait_for_file = `sh -c "while [ ! -e $file ]; do sleep 0.01; done; echo first"`
+            make_file = `sh -c "touch $file; echo second"`
+            @test _SDL_MODULE._read_command_outputs([wait_for_file, make_file], 10.0) ==
+                  ["first\n", "second\n"]
+        end
+        # Each command has its own place in the answer, also one that gives nothing.
+        @test _SDL_MODULE._read_command_outputs([`false`, `echo prefer-dark`,
+                                                 `no-such-command-of-projectured`], 5.0) ==
+              [nothing, "prefer-dark\n", nothing]
+    end
+
+    @testset "the three settings of gsettings are asked at the same time" begin
+        # A `gsettings` of the test answers the first setting only after the other two
+        # were asked.
+        mktempdir() do directory
+            program = joinpath(directory, "gsettings")
+            write(program, """
+                #!/bin/sh
+                case "\$3" in
+                    color-scheme)
+                        while [ ! -e $directory/high-contrast ] || [ ! -e $directory/accent-color ]; do
+                            sleep 0.01
+                        done
+                        echo "'prefer-dark'" ;;
+                    high-contrast) touch $directory/high-contrast; echo true ;;
+                    accent-color) touch $directory/accent-color; echo "'orange'" ;;
+                esac
+                """)
+            chmod(program, 0o755)
+            colors = withenv("PATH" => directory * ":" * ENV["PATH"]) do
+                _SDL_MODULE._read_gsettings_colors(10.0)
+            end
+            @test colors == SystemColors(; mode = :dark, contrast = :high, accent = (0xf7, 0x6b, 0x15))
+        end
+    end
+
     @testset "a different answer waits as one change for take_from_devices!" begin
         backend = SdlBackend()
         dark = SystemColors(; mode = :dark)
