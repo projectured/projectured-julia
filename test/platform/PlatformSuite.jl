@@ -497,6 +497,7 @@ const test_platform = TestSuite("ProjecturedPlatform", [
     test_syntax_part_click,
     test_row_part_click,
     test_reference_round_trip_check,
+    test_application_start,
     test_application_workload,
     TestPart(test_window_workload; level = :slow),
     test_file_workload,
@@ -559,7 +560,7 @@ export test_clipboard, test_tooltip, test_tooltip_note, test_window_fit, test_wi
        test_scroll_pane_hover, test_scroll_pane_show, test_scroll_pane_bar, test_widget_table_bar,
        test_widget_rows_scroll,
        test_widget_popup_example, test_collapse_roundtrip,
-       test_application_workload, test_window_workload, test_file_workload
+       test_application_start, test_application_workload, test_window_workload, test_file_workload
 export POSITION_NAVIGATION_KEYS, POSITION_SEED_GESTURE, TREE_NAVIGATION_KEYS, TREE_SEED_GESTURE,
        explore_position_selections, test_position_navigation,
        explore_tree_selections, test_tree_navigation

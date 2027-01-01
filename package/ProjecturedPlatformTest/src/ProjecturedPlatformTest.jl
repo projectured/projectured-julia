@@ -342,6 +342,7 @@ include("../../../test/platform/editor/CatalogRunner.jl")
 # _find_text_iomap; both drive the Syntax→Text→Graphics pipeline).
 include("../../../test/platform/editor/CollapseRoundtripTest.jl")
 include("../../../test/platform/editor/PaneConstructTest.jl")
+include("../../../test/platform/application/ApplicationStartTest.jl")
 include("../../../test/platform/application/ApplicationWorkloadTest.jl")
 
 # The suites of the slices that had a package of their own, each in its own

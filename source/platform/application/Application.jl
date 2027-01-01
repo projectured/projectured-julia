@@ -506,15 +506,16 @@ make_assistant_system(text::AbstractString, api; backend::Symbol = :anthropic,
     "of each.\n\n" * describe_api_index(api, backend; settings)
 
 """
-    make_application_system(; backend = :anthropic, settings = AssistantIndexSettings()) -> String
+    make_application_system(; backend = :anthropic, settings = AssistantIndexSettings(),
+                              api = make_editor_api()) -> String
 
 The text that the assistant of this application reads:
 [`APPLICATION_SYSTEM`](@ref), the loaded domains and the index of the names of
-[`make_editor_api`](@ref), in the size for `backend`
-([`make_assistant_system`](@ref)).
+`api`, in the size for `backend` ([`make_assistant_system`](@ref)).
 """
-make_application_system(; backend::Symbol = :anthropic, settings = AssistantIndexSettings()) =
-    make_assistant_system(APPLICATION_SYSTEM, make_editor_api(); backend, settings)
+make_application_system(; backend::Symbol = :anthropic, settings = AssistantIndexSettings(),
+                          api = make_editor_api()) =
+    make_assistant_system(APPLICATION_SYSTEM, api; backend, settings)
 
 """
     make_domain_system() -> String
@@ -631,8 +632,10 @@ function run_application(paths::AbstractString...;
     settings = make_application_settings(settings_file; fault_policy, assistant, model,
                                          context, mcp, agent_command)
     backend === nothing && (backend = default_backend())
+    # The system text, the tools and the text of the server take one declaration.
+    api = make_editor_api()
     editor = _make_application_editor(collect(String, paths), settings; backend, root,
-                                      width, height, measure, appearance)
+                                      width, height, measure, appearance, api)
     # The Explorer shows what the last window of this folder showed, and keeps it
     # for the next start when the window closes. The first drain applies the load
     # after the acquire of the window, so a card of a file that a tab shows holds
@@ -643,7 +646,8 @@ function run_application(paths::AbstractString...;
     # An outside client reads the text of the window as the instructions of the
     # server, with the full index.
     instructions = make_application_system(; backend = :mcp,
-                                             settings = get_settings_group!(settings, AssistantIndexSettings))
+                                             settings = get_settings_group!(settings, AssistantIndexSettings),
+                                             api)
     result = run_editor!(editor; mcp = mcp ? (; instructions, host = mcp_host, port = mcp_port) : false)
     save_explorer_content!(get_session_explorer_content(; editor), file; folder = root, editor)
     result
@@ -656,7 +660,8 @@ end
 function _make_application_editor(paths::Vector{String}, settings; backend,
                                   root::AbstractString, width = nothing, height = nothing,
                                   measure::TextMeasure, appearance::Appearance,
-                                  llm = nothing, thread_notice::Bool = true)
+                                  llm = nothing, thread_notice::Bool = true,
+                                  api = make_editor_api())
     start = get_settings_group!(settings, StartSettings)
     index = get_settings_group!(settings, AssistantIndexSettings)
     chat = make_application_assistant(start.assistant; model = start.model,
@@ -665,7 +670,7 @@ function _make_application_editor(paths::Vector{String}, settings; backend,
                                       agent_session_meta = start.agent_session_meta,
                                       agent_mode = start.agent_mode,
                                       system = make_application_system(; backend = start.assistant,
-                                                                         settings = index))
+                                                                         settings = index, api))
     # The root is the application's own pane tree, so the tabs leave it as it is.
     # The settings carry the fault policy of the command line, and the first print
     # runs under it already.
@@ -684,7 +689,7 @@ function _make_application_editor(paths::Vector{String}, settings; backend,
                           make_application_wrappers(; root, assistant = chat, measure, appearance,
                                                       document, thread_notice)...)
     start_application!(editor; mcp = start.mcp, assistant = start.assistant, model = start.model,
-                       thread_notice)
+                       thread_notice, api)
     editor
 end
 
@@ -904,12 +909,13 @@ function register_editor_tools!(set)
 end
 
 """
-    start_application!(editor; mcp = false, assistant = :none, model = "", thread_notice = true)
+    start_application!(editor; mcp = false, assistant = :none, model = "", thread_notice = true,
+                       api = make_editor_api())
 
-What the application does once the editor exists: it declares the API of
-[`make_editor_api`](@ref) on the tools of the editor, adds the tools of
-[`register_editor_tools!`](@ref), and posts the acquire of the documents of its tabs
-(`AcquireDocumentOperation`), such as a sheet that computes its formulas. With `mcp`, the tools also get the meaning model of the
+What the application does once the editor exists: it declares `api` on the tools of
+the editor, adds the tools of [`register_editor_tools!`](@ref), and posts the
+acquire of the documents of its tabs (`AcquireDocumentOperation`), such as a sheet
+that computes its formulas. With `mcp`, the tools also get the meaning model of the
 backend `assistant` names, with `model` (empty for its default), because an MCP
 client runs no turn of the assistant and its searches by description rank by
 meaning too. With `thread_notice`, a warning says how to start Julia when a tool call
@@ -920,13 +926,14 @@ host that opens the same window another way calls it too, so its assistant is
 the one of the application.
 """
 function start_application!(editor; mcp::Bool = false, assistant::Symbol = :none,
-                            model::AbstractString = "", thread_notice::Bool = true)
+                            model::AbstractString = "", thread_notice::Bool = true,
+                            api = make_editor_api())
     if hasproperty(editor, :tools)
         # What the assistant may write, and the whole of it. The verbs are
         # functions a model finds with `search_api` and calls through
         # `execute_julia_code`; they are not tools, so their descriptions cost
         # nothing until it asks.
-        declare_api!(editor.tools, make_editor_api())
+        declare_api!(editor.tools, api)
         register_editor_tools!(editor.tools)
     end
     # The documents of the tabs enter the window: the acquire applies at the first
