@@ -36,7 +36,7 @@ A server with a secret also sets `allowed_origins` of the transport to its own o
 
 ### One tool set, rendered for the protocol
 
-`_make_tools(editor)` and `_make_resources(editor)` call `register_default_tools!` on `editor.tools`, and then render that set:
+The constructor of `McpServer` calls `register_default_tools!` on `editor.tools` one time. It then renders the resources of that set, and `start_mcp!` renders its tools:
 
 - `render_mcp_tools(editor, tools; call_starter)` makes one `MCPTool` for each `Tool`. Each call runs with a starter of its evaluation (`run_with_evaluation_starter`, [agent.md](../../kernel/agent.md)), so a row of the task list that its code starts records who asked for it: the starter that `call_starter` gives for the id of the call, or `nothing` when the client names none. With no `call_starter`, as for the server that `run_editor!` starts, the starter is `WorkStarter(:client; name = "MCP client")` with the id of the call. An assistant passes its own `call_starter` to the server of the session of its agent, so the work of the agent names the assistant. The handler of each is a closure over the editor and the tool. It answers the text of the tool as a `TextContent`, which has no media type, so the `result_mime_type` of a tool does not reach the client. A handler that answers an `LlmImage` gives the client an `ImageContent` (`data`, `mime_type`), and the MCP log records "A picture of N bytes." in place of the answer.
 - `render_mcp_resources(editor, resources)` makes one `MCPResource` for each `Resource`. Its data provider calls the provider of the resource and returns the text as `TextResourceContents`.

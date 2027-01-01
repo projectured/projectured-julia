@@ -71,6 +71,10 @@ function McpServer(editor; instructions::AbstractString = DEFAULT_MCP_INSTRUCTIO
                    secret::Bool = false,
                    stop::Union{Function, Nothing} = nothing,
                    call_starter::Union{Function, Nothing} = nothing)
+    # Each server comes from this constructor, so the default tools and resources
+    # are in the set of the editor before a list of it is made: the resources here,
+    # the tools when the server starts.
+    register_default_tools!(editor.tools)
     srv = mcp_server(
         name        = "projectured",
         version     = "0.1.0",
@@ -492,12 +496,8 @@ end
 # The editor's own ToolSet is what MCP publishes — one per editor, so an MCP
 # server serves exactly the tools of the editor it is bound to.
 function _make_tools(mcp::McpServer)
-    register_default_tools!(mcp.editor.tools)
     render_mcp_tools(mcp.editor, list_tools(mcp.editor.tools); stop = mcp.stop, running = mcp.running,
                      call_starter = mcp.call_starter)
 end
 
-function _make_resources(editor)
-    register_default_tools!(editor.tools)
-    render_mcp_resources(editor, list_resources(editor.tools))
-end
+_make_resources(editor) = render_mcp_resources(editor, list_resources(editor.tools))

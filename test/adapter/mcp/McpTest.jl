@@ -783,6 +783,26 @@ _read_mcp_answer(answer::ProjecturedMCP.McpModule.CallToolResult) =
     (only(answer.content)["text"], answer.is_error)
 _read_mcp_answer(answer) = (answer.text, false)
 
+# The set of the editor gets the default tools and resources when the server is made,
+# and the start of the server only reads them.
+function test_mcp_server_tool_lists()
+    @testset "a server registers the default tools once, before both of its lists" begin
+        editor = _mcp_editor()
+        server = McpServer(editor; port = 0)
+        expected = ToolSet()
+        register_default_tools!(expected)
+        @test [resource.name for resource in server.server.resources] ==
+              [resource.name for resource in list_resources(expected)]
+        @test [string(resource.uri) for resource in server.server.resources] ==
+              [resource.uri for resource in list_resources(expected)]
+        # A second registration puts a resource that is gone into the set again.
+        last_resource = pop!(editor.tools.resources)
+        tools = ProjecturedMCP.McpModule._make_tools(server)
+        @test [tool.name for tool in tools] == [tool.name for tool in list_tools(expected)]
+        @test !any(resource -> resource.uri == last_resource.uri, list_resources(editor.tools))
+    end
+end
+
 # A tool that a client calls runs in the drain of the inbox, as a code unit of the
 # editor: on a task of its own when the process has a thread for it, or else on
 # the task that runs the loop. The server task waits for its answer. The test
@@ -1005,6 +1025,7 @@ function test_mcp_tools()
         test_print_object_options()
         test_search_object()
         test_mcp_server()
+        test_mcp_server_tool_lists()
         test_mcp_tool_runs_on_editor_task()
         test_mcp_keeps_evaluated_document()
         test_mcp_call_starter()
@@ -1020,4 +1041,4 @@ export test_execute_julia_code, test_function_availability, test_base_extensions
 export test_assistant_editor_reference, test_assistant_turn_binds_meaning_model
 export test_search_guides, test_search_api
 export test_pane_tab_b1, test_print_object_options, test_search_object
-export test_mcp_server, test_mcp_tool_runs_on_editor_task, test_mcp_call_starter
+export test_mcp_server, test_mcp_server_tool_lists, test_mcp_tool_runs_on_editor_task, test_mcp_call_starter
