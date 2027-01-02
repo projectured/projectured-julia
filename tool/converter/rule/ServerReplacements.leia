@@ -17,17 +17,20 @@ function change_editor_program!(editor::Editor, version::Int; values::Vector{New
 end
 
 # adds ServerWindow.change_editor_program!(editor::Editor, edit)
+# The answer of an edit has its version and its branch, so the code of a client gives no number.
 function change_editor_program!(editor::Editor, edit::ProgramEdit; values::Vector{NewFieldValue} = NewFieldValue[])::String
     answer = change_editor_program!(editor, edit.version; values)
     return edit.branch == "" ? answer : answer * " The edit is in the branch $(edit.branch)."
 end
 
 # adds ServerWindow.get_definition_text(names::String...)
+# An agent reads only the text of a definition, and not the whole answer of the question.
 function get_definition_text(names::String...)::String
     return join([JSON.parse(ask_program(["show", name]))["text"]::String for name in names], "\n\n") * "\n"
 end
 
 # adds ServerWindow.replace_definition_text(name::String, changes::Pair{String, String}...)
+# An agent writes only the parts of a definition that change.
 function replace_definition_text(name::String, changes::Pair{String,String}...)::String
     text = get_definition_text(name)
     for (old, new) in changes
