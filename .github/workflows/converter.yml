@@ -36,13 +36,25 @@ on:
         description: Giulia makes the machine code of a function when a test calls it first, in place of all code before the tests
         type: boolean
         default: true
+      types:
+        description: How many rows of result-types.tsv give a method its written result type, for the check of the editor and for the tests
+        type: string
+        default: '0'
+      giulia:
+        description: The commit of Giulia, in place of the one of the file tool/converter/giulia-commit
+        type: string
+        default: ''
+      text_run:
+        description: The number of the run whose text of the editor the check takes, in place of a new one
+        type: string
+        default: ''
 
 permissions:
   actions: read            # the reports of the run before
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.count || 'none' }}-${{ inputs.check || 'none' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.count || 'none' }}-${{ inputs.check || 'none' }}-${{ inputs.types || '0' }}
 
 jobs:
   report:
@@ -60,6 +72,9 @@ jobs:
           - {part: tests, name: The tests of the converter}
     env: &environment
       SDL_VIDEODRIVER: offscreen   # SDL draws into memory; the runner has no display
+      GIULIA_COMMIT: ${{ inputs.giulia }}
+      RESULT_TYPES: ${{ github.workspace }}/.github/complete-check/result-types.tsv
+      RESULT_TYPE_COUNT: ${{ inputs.types || '0' }}
     steps:
       - &checkout
         uses: actions/checkout@v7
@@ -75,6 +90,7 @@ jobs:
       - &giulia
         name: Giulia, the commit of the table
         run: |
+          [ -z "$GIULIA_COMMIT" ] || echo "$GIULIA_COMMIT" > tool/converter/giulia-commit
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libsqlite3-0 libllvm22
           git init -q ../giulia
@@ -239,7 +255,7 @@ jobs:
   # check together do not fit into the memory of one machine. `.github/complete-check/watch.sh` ends a step before the machine ends.
   text:
     name: The text of the editor
-    if: inputs.check == 'text' || inputs.check == 'editor'
+    if: (inputs.check == 'text' || inputs.check == 'editor') && inputs.text_run == ''
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env: *environment
@@ -271,7 +287,7 @@ jobs:
   check:
     name: The check of the whole text
     needs: text
-    if: inputs.check == 'editor'
+    if: ${{ !cancelled() && inputs.check == 'editor' && (needs.text.result == 'success' || inputs.text_run != '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env: *environment
@@ -289,6 +305,11 @@ jobs:
         with:
           name: complete-text
           path: complete
+          run-id: ${{ inputs.text_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: The written result types
+        if: env.RESULT_TYPE_COUNT != '0'
+        run: julia --startup-file=no tool/converter/source/ResultTypes.jl complete/sent.gl "$RESULT_TYPES" "$RESULT_TYPE_COUNT" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: The check
         run: |
           export LD_LIBRARY_PATH=$(cat complete/library-path.txt) GIULIA_NOTES=$PWD/notes
@@ -324,6 +345,7 @@ jobs:
   window:
     name: The executable and its window
     needs: check
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env: *environment
