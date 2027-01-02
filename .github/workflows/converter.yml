@@ -413,6 +413,15 @@ jobs:
         run: |
           julia --startup-file=no --project=environment/all --eval 'using ProjecturedBuilder
               bundle_fonts!("kept/program"); bundle_assets!(BuildContext(pwd()), PROJECTURED_ASSETS, "kept/program")'
+      # New code in the editor reads the store that has the row of this build, so a person needs this store and not the one before the build.
+      - name: The store with the build
+        run: tar --create --zstd --file built-store.tar.zst kept/store && ls -l built-store.tar.zst
+      - uses: actions/upload-artifact@v7
+        with:
+          name: complete-built-store
+          path: built-store.tar.zst
+          compression-level: 0
+          retention-days: 30
       # Mesa draws with the processor when SDL asks for OpenGL. Another computer has no checkout, so the program runs without the fonts and the guides of this one.
       - name: The first window, and ten keys and clicks
         run: |
