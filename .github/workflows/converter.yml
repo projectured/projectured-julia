@@ -48,13 +48,17 @@ on:
         description: The number of the run whose text of the editor the check takes, in place of a new one
         type: string
         default: ''
+      commit:
+        description: The commit of this repository whose files each job takes, in place of the one of the branch. The jobs themselves come from the branch
+        type: string
+        default: ''
 
 permissions:
   actions: read            # the reports of the run before
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.count || 'none' }}-${{ inputs.check || 'none' }}-${{ inputs.types || '0' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.count || 'none' }}-${{ inputs.check || 'none' }}-${{ inputs.types || '0' }}-${{ inputs.giulia }}-${{ inputs.commit }}
 
 jobs:
   report:
@@ -80,6 +84,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: ${{ inputs.commit }}
       # environment/all names these four packages by the folders beside this repository.
       - &packages
         name: The packages beside the repository

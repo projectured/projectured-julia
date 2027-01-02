@@ -23,7 +23,8 @@ Give the page About the language that runs the program: Giulia and its commit. T
 process. The variable `GIULIA_COMMIT` names the commit, because a build can take another one than the file `giulia-commit` of the converter.
 """
 function set_language_text!()
-    commit = get(() -> strip(read(joinpath(@__DIR__, "..", "giulia-commit"), String)), ENV, "GIULIA_COMMIT")
+    commit = get(ENV, "GIULIA_COMMIT", "")
+    isempty(commit) && (commit = strip(read(joinpath(@__DIR__, "..", "giulia-commit"), String)))
     Core.eval(ProjecturedPlatform.HelpModule, :(const _LANGUAGE_TEXT = $(string("Giulia ", first(commit, 9)))))
     return nothing
 end
