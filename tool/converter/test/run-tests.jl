@@ -2943,7 +2943,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
 
     @testset "a table of the names of a program" begin
         # The table has the names with a value that the program has. A set of Julia has none.
-        table = "Pair{Symbol,Any}[Pair{Symbol,Any}(:Card, Card), Pair{Symbol,Any}(:CountTicket, Ticket{Int}), Pair{Symbol,Any}(:Paper, Paper), Pair{Symbol,Any}(:Parcel, Parcel), Pair{Symbol,Any}(:Sheet, Sheet), Pair{Symbol,Any}(:in, find_shade), Pair{Symbol,Any}(:Letter, \"two papers have the name Letter\")]"
+        table = "Pair{Symbol,Any}[Pair{Symbol,Any}(:Card, Card), Pair{Symbol,Any}(:CountTicket, Ticket{Int}), Pair{Symbol,Any}(:Paper, Paper), Pair{Symbol,Any}(:Parcel, Parcel), Pair{Symbol,Any}(:Sheet, Sheet), Pair{Symbol,Any}(:in, find_shade), Pair{Symbol,Any}(:limit, LIMIT), Pair{Symbol,Any}(:Letter, \"two papers have the name Letter\")]"
         @test fill_name_tables(FORMS.names, SampleProgram, "NAME_TABLE(list_paper_types)") == table && occursin(string("for row in ", table), get_sample(:find_paper_type, FORMS).text)
     end
 

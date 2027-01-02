@@ -373,6 +373,11 @@ function render_mcp_tools(editor, tools::AbstractVector{Tool};
                 description = tool.description,
                 parameters  = params,
                 handler     = handler,
+                # Claude Code gives a model the names of the tools of a server, and
+                # the model loads a tool before its first call. With this mark, the
+                # code tool is there from the start.
+                _meta       = tool.name == "execute_julia_code" ?
+                              Dict{String,Any}("anthropic/alwaysLoad" => true) : nothing,
             ))
         end
     end

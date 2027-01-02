@@ -1,17 +1,47 @@
 # The functions that let the code of a client change the program that runs. Only the rules of a program with the compiler of Leia and with a server name this file.
 
 # adds ServerWindow.change_editor_program!(editor::Editor, version::Int)
-# Each part that is on the window keeps what the version before made, so the editor makes all of them again.
-function change_editor_program!(editor::Editor, version::Int)
-    change_program(version)
+# Each part that is on the window keeps what the version before made, so the editor makes all of them again. The log gets a line for each change that the program refuses, with the reason.
+function change_editor_program!(editor::Editor, version::Int; values::Vector{NewFieldValue} = NewFieldValue[])::String
+    before = get_program_version()
+    change = try
+        change_program(version; values)
+    catch exception
+        exception isa ChangeException && println(stderr, "projectured: the program refused the version ", version, ": ", exception.message)
+        rethrow()
+    end
     invalidate_projection!(editor)
     wake_editor!(editor)
-    return nothing
+    fields = isempty(change.dropped_fields) ? "" : " These fields went away: " * join(change.dropped_fields, ", ") * "."
+    return "The window runs the version $version of the program now, and the version before was $before." * fields
+end
+
+# adds ServerWindow.change_editor_program!(editor::Editor, edit)
+function change_editor_program!(editor::Editor, edit::ProgramEdit; values::Vector{NewFieldValue} = NewFieldValue[])::String
+    answer = change_editor_program!(editor, edit.version; values)
+    return edit.branch == "" ? answer : answer * " The edit is in the branch $(edit.branch)."
+end
+
+# adds ServerWindow.get_definition_text(names::String...)
+function get_definition_text(names::String...)::String
+    return join([JSON.parse(ask_program(["show", name]))["text"]::String for name in names], "\n\n") * "\n"
+end
+
+# adds ServerWindow.replace_definition_text(name::String, changes::Pair{String, String}...)
+function replace_definition_text(name::String, changes::Pair{String,String}...)::String
+    text = get_definition_text(name)
+    for (old, new) in changes
+        occursin(old, text) || throw(ArgumentError("the definition $name does not have the text $(repr(old))"))
+        text = replace(text, old => new)
+    end
+    return text * "\n"
 end
 
 # adds ServerWindow.call_program_functions(words::Vector{String})
-# No person calls it. The file of the program has the machine code of the three functions of Leia because this code calls them, and then the code of a client can call them.
+# No person calls it. The code of a client can call the functions that the program has. So this code calls the three functions of Leia, and it names each
+# function, type and constant that the assistant can write, also those that no other code of the program names.
 function call_program_functions(words::Vector{String})::Int
+    println(join([string(row.first) for row in NAME_TABLE(collect_assistant_names)], " "))
     println(ask_program(words))
     edit = edit_program(words[1])
     change_program(edit.version)

@@ -904,6 +904,9 @@ function test_mcp_keeps_evaluated_document()
         register_default_tools!(editor.tools)
         tools = Dict(t.name => t for t in render_mcp_tools(editor, list_tools(editor.tools)))
         evaluate = tools["execute_julia_code"].handler
+        # Only the code tool is in the context of Claude Code from the start.
+        @test [name for (name, tool) in tools if tool._meta !== nothing] == ["execute_julia_code"]
+        @test tools["execute_julia_code"]._meta["anthropic/alwaysLoad"]
         library = ProjecturedMCP.McpModule.ModelContextProtocol
         server = library.mcp_server(name = "test", version = "0.0.1")
         context(meta) = library.RequestContext(server = server, meta = meta)

@@ -47,7 +47,7 @@
 #
 # Leia finds no type by its name in a run. So `NAME_TABLE(list_named_values)` stands for a list of pairs, such as
 # `Pair{Symbol,Any}[Pair{Symbol,Any}(:Box, Box)]`. The function `list_named_values` of the same module gets the packages of the program and gives
-# pairs of a name and a type, a function or a text. The program can make a value of each type in the table. So a part has only the rows whose
+# pairs of a name and a type, a function, a text, or the place `GlobalRef(Shapes, :LIMIT)` of a constant. The program can make a value of each type in the table. So a part has only the rows whose
 # types and functions it has for another reason, as TestPart.jl says, unless the rules of the part ask for `whole_lists`. The row of `Page{Text}` needs
 # both `Page` and `Text`.
 
@@ -215,10 +215,11 @@ const NAME_TABLE_MARK = r"\bNAME_TABLE\((\w+)\)"
 fill_name_tables(names::ProgramNames, owner::Module, text::String) = replace(text, NAME_TABLE_MARK => part -> begin
     asked = Base.invokelatest(getglobal, owner, Symbol(match(NAME_TABLE_MARK, part)[1]))
     c = Conversion(names, owner)
-    write_named_value(value) = value isa String ? write_text!(c, value) : value isa Type ? write_type_value!(c, value) : get_name(names, (parentmodule(value), nameof(value)))
+    find_thing(value) = value isa GlobalRef ? (value.mod, value.name) : (parentmodule(value), nameof(value))
+    write_named_value(value) = value isa String ? write_text!(c, value) : value isa Type ? write_type_value!(c, value) : get_name(names, find_thing(value))
     function is_there(value)
         value isa String && return true
-        thing = (parentmodule(value), nameof(value))
+        thing = find_thing(value)
         return haskey(names.names, thing) && keeps_listed_things!(names, value isa Type ? collect_type_things!(Thing[], names, value) : Thing[thing])
     end
     rows = filter(row -> is_there(last(row)), Base.invokelatest(asked, names.rules.packages))

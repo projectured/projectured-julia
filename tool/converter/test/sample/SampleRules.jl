@@ -10,7 +10,7 @@ for name in (:copy_bundle, :count_code_units, :has_length, :has_index, :has_text
 end
 
 # The names that a run can give to `find_paper_type`, each with its value. A set of Julia is no value of the program, so the table leaves it out.
-Core.eval(SampleProgram, :(list_paper_types(packages) = Pair{Symbol, Any}[:Card => Card, :CountTicket => CountTicket, :Paper => Paper, :Parcel => Parcel, :Sheet => Sheet, :Set => Test.TestSetException, :in => find_shade, :Letter => "two papers have the name Letter"]))
+Core.eval(SampleProgram, :(list_paper_types(packages) = Pair{Symbol, Any}[:Card => Card, :CountTicket => CountTicket, :Paper => Paper, :Parcel => Parcel, :Sheet => Sheet, :Set => Test.TestSetException, :in => find_shade, :limit => GlobalRef(SampleProgram, :LIMIT), :Letter => "two papers have the name Letter"]))
 
 "The rules for the sample program with its files in the folder `root`."
 make_sample_rules(root::String; has_one_thread = false) = ProgramRules("the sample program", root, Module[SampleProgram],
