@@ -21,6 +21,18 @@ const STOPPING_NEW_CODE = """
 "How many seconds a test has in an executable. `giulia test` gives it one second, but the first new code starts the compiler."
 const EXECUTABLE_TEST_LIMIT = 60
 
+"""
+How many tests run in an executable at the same time. Each one compiles the new code that it uses in a process of its own, which needs a processor and up to some
+hundred megabytes. The variable `TEST_PROCESSES` of the environment gives another number, for a machine that runs nothing else.
+"""
+get_test_process_count() = parse(Int, get(ENV, "TEST_PROCESSES", "1"))
+
+"Write one line about the run of the tests, with the time. A run that a machine stops then shows which tests ended, and their outcomes."
+write_test_progress(io::IO, text::String) = (println(io, Libc.strftime("%H:%M:%S", time()), " tests: ", text); flush(io))
+
+"The same for the outcome of a test that does not pass."
+write_problem_line(io::IO, problem) = write_test_progress(io, string(problem["test"], " ", get(problem, "outcome", "waits"), ": ", first(replace(string(get(problem, "reason", "")), r"\s+" => " "), 200)))
+
 "The length of the text that a reason takes from the end of the output of a test."
 const SHOWN_OUTPUT_LENGTH = 1000
 
@@ -42,6 +54,9 @@ function run_tests_with_new_code(program::ConvertedProgram, giulia_answer::Giuli
         run_giulia_tests(program, giulia_answer, command, test_branch)
     end
     problems = filter(needs_executable, answer["problems"])
+    write_test_progress(stderr, string(answer["passed"], " passed in the store, ", length(answer["problems"]) - length(problems), " did not pass, ", length(answer["blocked"]),
+        " are blocked, and ", length(problems), " need new code"))
+    foreach(problem -> needs_executable(problem) || write_problem_line(stderr, problem), answer["problems"])
     isempty(problems) && return (; answer, executable_tests = String[])
     filter!(!needs_executable, answer["problems"])
     names = String[problem["test"] for problem in problems]
@@ -92,7 +107,14 @@ function run_executable_tests(program::ConvertedProgram, command::String, branch
             answer = ask_command(command, ["build", test_branch, "$start(Vector{String})", file]; limit = 4 * 3600)
             isfile(file) || error("Giulia builds no executable for the tests with new code: ", first(string(answer), 2000))
         end
-        [run_executable_test(file, name) for name in names]
+        write_test_progress(stderr, "the executable is built")
+        asyncmap(names; ntasks = get_test_process_count()) do name
+            start = time()
+            outcome = run_executable_test(file, name)
+            time_text = string(" after ", round(time() - start; digits = 1), " s in the executable")
+            outcome === nothing ? write_test_progress(stderr, string(name, " passed", time_text)) : write_problem_line(stderr, merge(Dict("test" => string(name, time_text)), outcome))
+            outcome
+        end
     end
 end
 

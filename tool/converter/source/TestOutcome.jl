@@ -102,6 +102,7 @@ tests run in parts, and each half of a part with a fault is a part of its own. A
 function run_giulia_tests(program::ConvertedProgram, giulia_answer::GiuliaAnswer, command::String, branch::String = program.names.rules.branch)
     answer = ask_command(command, ["test", branch, "--all"])
     is_server_fault(answer) || return answer
+    write_test_progress(stderr, string("the server had a fault, so the tests run in parts: ", first(string(answer["error"]), 300)))
     things = unique(program.definitions[index].thing for index in giulia_answer.kept)
     names = [get_name(program.names, thing) for thing in things if thing !== nothing && haskey(program.names.tests, thing)]
     outcomes = Dict{String, Any}("passed" => 0, "problems" => Any[], "blocked" => Any[])
@@ -134,7 +135,9 @@ function compare_test_outcomes(program::ConvertedProgram, giulia_answer::GiuliaA
     paths = Dict{Thing, Set{Vector{Union{String, Nothing}}}}()
     get_function(thing) = (thing[1], origins[thing].name)
     foreach(thing -> push!(get!(() -> Set(), paths, get_function(thing)), origins[thing].titles), things)
+    write_test_progress(stderr, string("the same tests run in Julia now, ", length(paths), " functions"))
     records = Dict(test => run_julia_test(test) for test in sort!(collect(keys(paths)); by = string))
+    write_test_progress(stderr, "the tests ended in Julia")
     problems = Dict(entry["test"] => entry for entry in answer["problems"])
     blocked = Set(entry["test"] for entry in answer["blocked"])
     rows = map(things) do thing

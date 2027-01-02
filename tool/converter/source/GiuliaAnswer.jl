@@ -883,10 +883,25 @@ text of the branch `start` stands behind the definitions, so the lines of the an
 verdict about a definition. A new definition gets its long number from its name ([`NUMBER_SOURCE`](@ref)).
 """
 function send_program!(trial::TrialProgram, text::String)
-    answer = ask_command(trial.command, ["set", TRIAL_BRANCH, "--from", string(trial.number), "--whole", "--numbers-of", NUMBER_SOURCE, "--all"]; input = string(text, "\n", trial.other_text))
+    input = string(text, "\n", trial.other_text)
+    answer = ask_command(trial.command, ["set", TRIAL_BRANCH, "--from", string(trial.number), "--whole", "--numbers-of", NUMBER_SOURCE, "--all"]; input)
+    haskey(answer, "program") || keep_refused_request(input, answer)
     haskey(answer, "program") ? (trial.number = answer["program"]) :
         foreach(entry -> get(entry, "line", 0) <= count('\n', text) || error("Giulia refuses the text of the branch `", trial.start, "`: ", entry["message"]), get(answer, "errors", ()))
     return answer
+end
+
+"""
+Write a request that Giulia refuses, and its answer, into the folder that the variable `REFUSED_REQUESTS` of the environment names.
+So a run on another machine shows the line of an error. Without the variable, nothing is kept.
+"""
+function keep_refused_request(input::String, answer)
+    folder = get(ENV, "REFUSED_REQUESTS", "")
+    isempty(folder) && return nothing
+    number = count(startswith("request-"), readdir(mkpath(folder))) + 1
+    write(joinpath(folder, "request-$number.gl"), input)
+    write(joinpath(folder, "answer-$number.txt"), string(answer))
+    return nothing
 end
 
 """

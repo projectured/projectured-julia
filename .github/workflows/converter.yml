@@ -15,15 +15,19 @@ on:
         options: [none, kernel, platform, formats]
         default: none
       check:
-        description: Print the text of the whole editor, or print and check it in one round, or run the tests of the formats in four parts, in place of the daily run
+        description: Print the text of the whole editor, or print and check it in one round, or run the tests of the formats in parts, in place of the daily run
         type: choice
         options: [none, text, editor, tests]
         default: none
       machines:
-        description: How many machines the four parts of the tests use at the same time
+        description: How many machines the parts of the tests use at the same time
         type: choice
         options: ['1', '2', '3', '4']
         default: '1'
+      parts:
+        description: The parts of the tests that run, as a list of the numbers 1 to 4
+        type: string
+        default: '[1, 2, 3, 4]'
 
 permissions:
   actions: read            # the reports of the run before
@@ -362,7 +366,7 @@ jobs:
       fail-fast: false
       max-parallel: ${{ fromJSON(inputs.machines || '1') }}
       matrix:
-        part: [1, 2, 3, 4]
+        part: ${{ fromJSON(inputs.parts || '[1, 2, 3, 4]') }}
     env: *environment
     steps:
       - *checkout
@@ -378,14 +382,19 @@ jobs:
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
           FORMAT_PART: ${{ matrix.part }}
+          REFUSED_REQUESTS: ${{ github.workspace }}/count/refused
+          TEST_PROCESSES: 3
         run: >-
-          .github/complete-check/watch.sh 50 count/count.log julia --startup-file=no --heap-size-hint=4G --project=environment/all
+          .github/complete-check/watch.sh 56 count/count.log julia --startup-file=no --heap-size-hint=4G --project=environment/all
           tool/converter/rule/count-tests.jl tool/converter/rule/FormatTestRules.jl ../giulia/giulia count
       - name: The log
         if: ${{ !cancelled() }}
         run: |
           tail -n 40 count/count.log.output | cut -c1-400
           { echo '```'; grep -E 'sets that' count/count.log.output; tail -n 1 count/count.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: The requests that Giulia refused
+        if: ${{ !cancelled() && hashFiles('count/refused/*') != '' }}
+        run: tar --create --zstd --file count/refused.tar.zst --directory count refused && rm -r count/refused && ls -l count
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
