@@ -287,7 +287,7 @@ jobs:
           .github/complete-check/print-text.jl "$TEXT_RULES" "$TEXT_PART" ../giulia/giulia complete
       - name: The log
         if: ${{ !cancelled() }}
-        run: tail -n 60 complete/print.log.output | cut -c1-600; rm -rf complete/store; ls -l complete
+        run: tail -n 60 complete/print.log.output | cut -c1-600; rm -rf complete/store; cp tool/converter/giulia-commit complete/; ls -l complete
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -318,15 +318,21 @@ jobs:
           path: complete
           run-id: ${{ inputs.text_run || github.run_id }}
           github-token: ${{ github.token }}
+      # The text has the compiler of Giulia, and it must be the one of the program `giulia` that checks it.
+      - name: The text and the check have the same Giulia
+        run: |
+          printed=$(cat complete/giulia-commit || echo "an older version, which wrote no commit"); wanted=$(cat tool/converter/giulia-commit)
+          [ "$printed" = "$wanted" ] || { echo "::error::The text was printed with Giulia $printed, and this run has Giulia $wanted. Print it again: leave out text_run."; exit 1; }
       - name: The written result types
         if: env.RESULT_TYPE_COUNT != '0'
         run: julia --startup-file=no tool/converter/source/ResultTypes.jl complete/sent.gl "$RESULT_TYPES" "$RESULT_TYPE_COUNT" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: The check
         env: &check
           GIULIA_LATE_CODE: ${{ inputs.late_code && '0' || '-1' }}
+        # The edits need a program without an error, or no test runs. So their check has a second round, and it is no measure of the conversion in one round.
         run: |
           export LD_LIBRARY_PATH=$(cat complete/library-path.txt) GIULIA_NOTES=$PWD/complete/notes.txt
-          .github/complete-check/watch.sh 50 complete/check.log .github/complete-check/check-text.sh ../giulia/giulia complete/sent.gl complete
+          .github/complete-check/watch.sh 50 complete/check.log .github/complete-check/check-text.sh ../giulia/giulia complete/sent.gl complete ${{ inputs.check == 'edits' && '2' || '1' }}
       - name: The log
         if: ${{ !cancelled() }}
         run: |
