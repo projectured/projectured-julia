@@ -26,7 +26,7 @@
 """
 The definitions that the tests `tests` reach, by their places in the program. `tests` are the
 names of functions of the program in Julia, and a test set with a function of its own
-belongs to the function that had it. A method that stays out, although the part has a call for it, gets
+belongs to the function that had it. A name can also be the one of such a test set, and then the part has only this set. A method that stays out, although the part has a call for it, gets
 a body that only stops in `program`. Without `whole_lists`, the list of a list function there keeps only the values of the part, and
 `listed_things` in the names of `program` says which, for a later conversion of the same definition.
 """
@@ -38,12 +38,12 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol}; whole_
         kind === :other && continue
         if thing !== nothing && is_own_thing(program.names, thing)
             foreach(given -> push!(get!(by_thing, given, Int[]), index), (thing, find_struct_functions(program.names, converted.definition)...))
-            get_test_name(program.names, thing) in tests && push!(roots, index)
+            (get_test_name(program.names, thing) in tests || thing[2] in tests) && push!(roots, index)
         elseif kind === :method
             push!(without_name, index)                      # a method of a function of a library, or of a value
         end
     end
-    found_names = Set(get_test_name(program.names, definitions[index].thing) for index in roots)
+    found_names = Set(name for index in roots for name in (get_test_name(program.names, definitions[index].thing), definitions[index].thing[2]))
     issubset(tests, found_names) || error("the program has no test with the name ", join(setdiff(tests, found_names), ", "))
     # `named` has each thing that the part names, `reached` those that can have a value, and `given` those and the types that are a value
     # themselves. `without_value` has the structs of the part that have no value, so nothing calls the constructors inside them.

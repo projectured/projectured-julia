@@ -1997,6 +1997,10 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         for form in (:(make_note(type::Type{<:Record}, size) = type), :(make_note(type::Type{T}, size) where {T} = type(size)), :(make_note(type::Type{<:Real}, size) = type(size)))
             @test isempty(find_limits(form))
         end
+        # A part can name one test set with a function of its own. Then it has no other test of this function.
+        set = :test_boxes_a_set_that_can_stand_alone
+        set_part = find_test_part(ConvertedProgram(BOXES.names, copy(BOXES.definitions), String[], nothing, BOXES.replacements), [set])
+        @test [BOXES.definitions[index].thing[2] for index in set_part if haskey(BOXES.names.tests, BOXES.definitions[index].thing)] == [set]
         # The part names a test that only Julia runs. The converter does not take it, and the report names it.
         @test occursin("so only Julia runs them, and no count here has them: `test_other()`.", sprint(write_report, BOXES, GiuliaAnswer("0000000", make_verdicts(BOXES), String[])))
         wrong = ProgramRules("the sample program", SAMPLE_RULES.root, SAMPLE_RULES.packages, SAMPLE_RULES.entries, SAMPLE_RULES.area_of;
