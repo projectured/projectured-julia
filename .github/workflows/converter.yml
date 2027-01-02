@@ -48,6 +48,10 @@ on:
         description: The number of the run whose text of the editor the check takes, in place of a new one
         type: string
         default: ''
+      stop_note:
+        description: Stop the tests when a line of the notes of Giulia has this form, as a regular expression, because a measure needs only the lines before it
+        type: string
+        default: ''
       commit:
         description: The commit of this repository whose files each job takes, in place of the one of the branch. The jobs themselves come from the branch
         type: string
@@ -459,9 +463,12 @@ jobs:
           SERVER_OUTPUT: ${{ github.workspace }}/count/server
           GIULIA_NOTES: ${{ github.workspace }}/count/notes.txt
           TEST_PROCESSES: 3
-        run: >-
-          .github/complete-check/watch.sh 56 count/count.log julia --startup-file=no --threads 4 --gcthreads=4 --heap-size-hint=4G --project=environment/all
-          tool/converter/rule/count-tests.jl tool/converter/rule/FormatTestRules.jl ../giulia/giulia count
+          STOP_NOTE: ${{ inputs.stop_note }}
+        # `watch.sh` ends the server when the count ends.
+        run: |
+          if [ -n "$STOP_NOTE" ]; then (until grep -qsE "$STOP_NOTE" count/notes.txt; do sleep 5; done; pkill -TERM -x julia) & fi
+          .github/complete-check/watch.sh 56 count/count.log julia --startup-file=no --threads 4 --gcthreads=4 --heap-size-hint=4G --project=environment/all \
+            tool/converter/rule/count-tests.jl tool/converter/rule/FormatTestRules.jl ../giulia/giulia count
       - name: The log
         if: ${{ !cancelled() }}
         run: |
