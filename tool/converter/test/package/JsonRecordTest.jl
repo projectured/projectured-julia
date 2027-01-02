@@ -52,14 +52,14 @@ function read_part(bytes::Vector{UInt8}, place::Int)
 end
 
 "The records whose text gives another result than in stock Julia. Each one has the text, the result of Julia and the own result."
-function find_other_results(bytes::Vector{UInt8})
+function find_other_results(bytes::Vector{UInt8}, describe)
     others = String[]
     place = 1
     while place <= length(bytes)
         source, place = read_part(bytes, place)
         expected, place = read_part(bytes, place)
         result = String(expected)
-        for own in (describe_text(source), describe_text(String(copy(source))))
+        for own in (describe(source), describe(String(copy(source))))
             own == result || push!(others, string(repr(String(copy(source))), "\n  Julia: ", result, "\n  here:  ", own))
         end
     end
@@ -67,9 +67,34 @@ function find_other_results(bytes::Vector{UInt8})
 end
 
 function test_texts()
-    others = find_other_results(read(ENV["JSON_RECORD_FILE"]))
+    others = find_other_results(read(ENV["JSON_RECORD_FILE"]), describe_text)
     @test join(first(others, 5), "\n") == ""
     @test length(others) == 0
+end
+
+"The value of a text when `allownan` takes the words for no number and for a number without an end, or the error."
+function describe_special_text(source)
+    return try
+        describe_value(JSON.parse(source; dicttype = Dict{String,Any}, allownan = true))
+    catch problem
+        describe_problem(problem)
+    end
+end
+
+"Each text has such a word with small and large letters. The package compares the letters in the method `parsenativespecial`."
+function test_special_numbers()
+    others = find_other_results(read(ENV["JSON_SPECIAL_FILE"]), describe_special_text)
+    @test join(first(others, 5), "\n") == ""
+    @test length(others) == 0
+    @test isequal(JSON.parse("[+inf, -Infinity, -NaN]"; allownan = true), Any[Inf, -Inf, NaN])
+end
+
+"The package finds the length of a value with a walk over it."
+function test_lengths()
+    find_length = JSON.StructUtils.applylength
+    @test [find_length(collect(1:count)) for count in 0:100] == collect(0:100)
+    @test [find_length(Dict{String,Any}(string(place) => place for place in 1:count)) for count in 0:100] == collect(0:100)
+    @test find_length(Any[nothing, [1, 2], "abc"]) == 3
 end
 
 end

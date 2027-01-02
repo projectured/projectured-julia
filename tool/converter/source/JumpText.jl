@@ -1,4 +1,4 @@
-# The jumps of `@goto`. Giulia has none, so a jump to the end of a method becomes the
+# The jumps of `@goto` in the older form, for a Giulia without `@goto` and `@label`. A jump to the end of a method becomes the
 # statements that stand there. An example is
 #
 #     size < 0 && @goto invalid
@@ -7,7 +7,8 @@
 #     @label invalid
 #     stop_reading(text, place)
 #
-# where `stop_reading` always throws. The jump becomes `return stop_reading(text, place)`.
+# where `stop_reading` always throws. The jump becomes `return stop_reading(text, place)`. A label
+# that no jump names does nothing, so the older form leaves it out.
 
 is_jump(x, name::Symbol) = get_head(x) === :symbolicgoto && x.args[1] === name
 
@@ -20,6 +21,7 @@ and then the method keeps its reason.
 - Each name in the last part means the same thing at the jump, and no jump stands in a `try`, which would catch the exception.
 """
 function replace_jumps(names::ProgramNames, owner::Module, form::Expr)
+    form = drop_unused_labels(form)
     length(form.args) == 2 && get_head(form.args[2]) === :block && has_part(x -> get_head(x) === :symbolicgoto, form.args[2]) || return form
     statements = form.args[2].args
     place = findlast(part -> get_head(part) === :symboliclabel, statements)
@@ -35,6 +37,18 @@ function replace_jumps(names::ProgramNames, owner::Module, form::Expr)
     has_part(x -> is_jump(x, label), body) && return form
     ends_each_path(body) || append!(body.args, last_part)
     return Expr(form.head, form.args[1], body)
+end
+
+"The form of a method without the labels that no jump names. A label at the end of a block stays, because the value of the block is then `nothing`."
+function drop_unused_labels(form::Expr)
+    has_part(part -> get_head(part) === :symboliclabel, form) || return form
+    is_unused(part) = get_head(part) === :symboliclabel && !has_part(x -> is_jump(x, part.args[1]), form)
+    function drop_labels(x)
+        x isa Expr && !(x.head in (:quote, :inert)) || return x
+        parts = x.head === :block ? [part for (place, part) in enumerate(x.args) if place == length(x.args) || !is_unused(part)] : x.args
+        return Expr(x.head, Any[drop_labels(part) for part in parts]...)
+    end
+    return drop_labels(form)
 end
 
 "The statements of the last part, with a `return` before the call that throws."

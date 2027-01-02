@@ -48,3 +48,23 @@ end
 function take!₅₄(channel::Channel)
     return popfirst!(channel.values)
 end
+
+struct LockedCondition₆₉
+    lock::ReentrantLock
+    waiting::Base.Condition
+    function LockedCondition₆₉()
+        return new(ReentrantLock(), Base.Condition())
+    end
+end
+
+function lock₄₂(action::Function, condition::LockedCondition)
+    return lock(action, condition.lock)
+end
+
+function Base.wait(condition::LockedCondition)
+    return wait(condition.waiting)
+end
+
+function Base.notify(condition::LockedCondition; all::Bool = true, error::Bool = false)::Int
+    return notify(condition.waiting; all, error)
+end

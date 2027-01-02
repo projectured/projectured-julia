@@ -46,7 +46,7 @@ function find_reached_constants(names::ProgramNames, converted::Vector{Converted
     start_values = list_start_values(names)
     users = list_users(converted; later_things = names.rules.start_constants)
     for constant in sort!(collect(union(keys(names.first_values), keys(start_values))); by = thing -> get_name(names, thing))
-        counts = find_callers(users, get(users, Need(constant, -1), ()))
+        counts = find_callers(converted, users, get(users, Need(constant, -1), ()))
         for test in union(keys(names.tests), names.starts)
             haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), constant)
         end
@@ -54,8 +54,8 @@ function find_reached_constants(names::ProgramNames, converted::Vector{Converted
     users = list_users(converted)
     for (place, maker, is_user) in LIBRARY_PLACES
         maker in names.library.names || continue
-        starts = filter(definition -> definition.thing !== nothing && is_accepted(definition) && is_user(definition), converted)
-        counts = find_callers(users, starts)
+        starts = findall(definition -> definition.thing !== nothing && is_accepted(definition) && is_user(definition), converted)
+        counts = find_callers(converted, users, starts)
         foreach(test -> haskey(counts, test) && push!(get!(Vector{Thing}, reached, test), place), union(keys(names.tests), names.starts))
     end
     return reached
@@ -73,12 +73,14 @@ const LIBRARY_PLACES = [(LOG_PLACE, "make_log_place", definition -> LOG_CHANGE i
 """
 Write the body of a test or of a start function, with `write`. A body that reaches a constant that changes stands in a
 `with` that gives each such constant its first value. A constant that the start computes gets its value there too.
+A constant that no definition of the program gives gets no value, and the methods that read it stop.
 """
 function write_test_scope!(write, c::Conversion, test::Union{Thing, Nothing})
-    constants = test === nothing ? Thing[] : get(c.names.reached_constants, test, Thing[])
+    start_values = list_start_values(c.names)
+    is_lost(thing) = thing in c.names.lost_things || get(start_values, thing, thing) in c.names.lost_things
+    constants = test === nothing ? Thing[] : filter(!is_lost, get(c.names.reached_constants, test, Thing[]))
     isempty(constants) && return write()
     _, lines = capture_lines!(write, c)
-    start_values = list_start_values(c.names)
     pairs = map(constants) do constant
         place = findfirst(row -> row[1] == constant, LIBRARY_PLACES)
         place === nothing || return string(constant[2], " => ", LIBRARY_PLACES[place][2], "()")

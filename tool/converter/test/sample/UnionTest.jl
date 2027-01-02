@@ -13,6 +13,7 @@ function test_unions()
         @test_throws ErrorException UnionProgram.read_person(Dict{String,Any}("name" => "Ben", "age" => "old"))
         @test UnionProgram.read_number(5) === 5 && UnionProgram.read_number(0.5) === 0.5
         @test_throws ErrorException UnionProgram.read_number("5")
+        @test UnionProgram.read_key(nothing) == "no key" && UnionProgram.read_key(5) == "the key 5"
     end
     @testset "a type that only the run knows makes a value" begin
         values = Dict{String,Any}("text" => "hello")
@@ -22,7 +23,7 @@ function test_unions()
         @test_throws ErrorException UnionProgram.read_answer(UnionProgram.Request(UnionProgram.Message), values)
     end
     @testset "a part with a limit" begin
-        @test UnionProgram.name_parts() == ["0 or a", "b", "c"]
+        @test UnionProgram.name_parts() == ["0 or a", "b", "c", "no d"]
     end
 end
 end

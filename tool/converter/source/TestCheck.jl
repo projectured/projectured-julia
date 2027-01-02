@@ -27,7 +27,7 @@ end
 
 "Whether the code of a function has only calls of other test functions with values, as `test_row() = test_part(\"row\")`, also inside of a test set."
 function is_test_call(x)
-    statements = get_statements(x)
+    statements = get_test_statements(x)
     if length(statements) == 1 && is_test_set(statements[1])
         body = read_test_set(statements[1])[2]
         return body !== nothing && is_test_call(body)
@@ -45,7 +45,8 @@ function read_test_set(x::Expr)
     return title, length(bodies) == 1 && get_head(bodies[1]) in (:block, :for) ? bodies[1] : nothing
 end
 
-get_statements(x) = get_head(x) === :block ? Any[part for part in x.args if !(part isa LineNumberNode || part isa String)] : Any[x]
+"The statements of a test set or of its function, without the notes about the lines and the texts that stand alone."
+get_test_statements(x) = get_head(x) === :block ? Any[part for part in x.args if !(part isa LineNumberNode || part isa String)] : Any[x]
 
 """
 The definitions with a function of its own for each test set that can have one, the
@@ -64,12 +65,12 @@ end
 
 function split_test!(tests::Dict{Thing, TestOrigin}, rules::ProgramRules, definition::Definition)
     name = get_signature_call(definition.form.args[1]).args[1]
-    statements = get_statements(definition.form.args[2])
+    statements = get_test_statements(definition.form.args[2])
     titles = Union{String, Nothing}[]
     while length(statements) == 1 && is_test_set(statements[1]) && get_head(read_test_set(statements[1])[2]) === :block
         title, body = read_test_set(statements[1])
         push!(titles, title)
-        statements = get_statements(body)
+        statements = get_test_statements(body)
     end
     found = Tuple{Symbol, TestOrigin, Vector{Any}}[]
     names = Set{Symbol}()
@@ -102,7 +103,7 @@ function take_test_sets!(found, make_name, rules::ProgramRules, name::Symbol, or
         if is_test_set(statement) && !has_effect
             title, body = read_test_set(statement)
             if title !== nothing && get_head(body) === :block && isdisjoint(find_names(body), own)
-                take_test_sets!(found, make_name, rules, make_name(title), TestOrigin(origin.name, [origin.titles; title]), get_statements(body))
+                take_test_sets!(found, make_name, rules, make_name(title), TestOrigin(origin.name, [origin.titles; title]), get_test_statements(body))
                 continue
             end
         end

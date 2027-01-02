@@ -8,7 +8,7 @@ using Test
 isdefined(@__MODULE__, :ConverterModule) || include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
 using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, count_log_lines, has_log, write_log_count, fill_value_names, has_same_content, SUPPORT_FOLDER,
-    is_missing_function, Meaning, make_value_code, write_stored_values, store_missing_values!, find_missing_parts, GiuliaAnswer, GiuliaVerdict
+    is_missing_function, make_emptied_place, Meaning, make_value_code, write_stored_values, store_missing_values!, find_missing_parts, GiuliaAnswer, GiuliaVerdict, convert_definition
 
 const FOREIGN_RULES = include(joinpath(@__DIR__, "sample", "ForeignRules.jl"))
 const FOREIGN_LIBRARY = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER) : read_giulia_library(ARGS[1])
@@ -19,14 +19,15 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
 
 @testset "calls of C" begin
     @testset "the text" begin
-        # The small library of the tests has no `AbstractDict`, no `haskey`, no `size` and no `unsafe_convert`.
+        # The small library of the tests has no `AbstractDict`, no `haskey`, no `size`, no `unsafe_convert` and no list of packages.
         refused = unique(converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && !is_accepted(converted))
-        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey, :size, :unsafe_convert)), refused) == [:print_number, :read_own_memory, :LAST_BYTES, :CORNER_KEYS, :read_levels]
+        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey, :size, :unsafe_convert, :get_loaded_modules)), refused) == [:print_number, :read_own_memory, :LAST_BYTES, :CORNER_KEYS, :read_levels]
         @test find_foreign(:compute_power).text == """
             function compute_power(base::T, exponent::T2) where {T, T2}
                 return ccall((:pow, LIBRARY_libm_so_6), Float64, (Float64, Float64), Float64(base), Float64(exponent))
             end"""
         @test startswith(find_foreign(:count_signs).text, "function count_signs(text::String, most::T) where {T<:Integer}\n")
+        @test occursin("(Ptr{UInt8},), String(text))", find_foreign(:count_part_bytes).text) && !occursin("String(", find_foreign(:count_bytes).text)
         # Two calls name one library, and a call without a library gets the one that has its function.
         @test find_foreign(:LIBRARY_libm_so_6).text == "const LIBRARY_libm_so_6 = \"libm.so.6\""
         @test find_foreign(:find_absolute).text == """
@@ -41,6 +42,8 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test occursin("read_clock(Ptr{Nothing}(C_NULL))", find_foreign(:compare_clocks).text)
         @test occursin("(Ptr{UInt32},), convert_to_address(Ptr{UInt32}, memory)::Ptr{UInt32})", find_foreign(:use_memory).text)
         @test occursin("Ptr{Division}(address)", find_foreign(:use_memory).text)
+        # `unsafe_store!` gives no value in Giulia. The address gets a line only where the code uses the value of the call.
+        @test occursin(r"\n    unsafe_store!\(memory\.address, [^\n]+\)\n    unsafe_store!\(memory\.address, [^\n]+\)\n    address = memory\.address\n", find_foreign(:use_memory).text)
         # C takes a text as it is where it needs the address of letters. An object with such an address goes through its own method.
         @test occursin("(Ptr{Int8}, UInt64), text, UInt64(most))", find_foreign(:count_signs).text)
         @test occursin("(Ptr{Int8},), convert_to_address(Ptr{Int8}, text))", find_foreign(:count_letters).text)
@@ -84,7 +87,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     @testset "constants that change" begin
         @test find_foreign(:CALL_COUNT).text == "const CALL_COUNT = ScopedValue{Union{Nothing,Ref{Int}}}(nothing)"
         @test find_foreign(:get_last_name).text == "function get_last_name()\n    return (LAST_NAME[]::Ref{Union{Nothing,String}})[]\nend"
-        @test occursin("\n    (CALL_COUNT[]::Ref{Int})[] = ((CALL_COUNT[]::Ref{Int})[] + 1)\n", find_foreign(:count_call).text)
+        @test occursin("\n    (CALL_COUNT[]::Ref{Int})[] += 1\n", find_foreign(:count_call).text)
         # Each test that reaches the constants gives them their first values, and each other test stays as it is.
         test = find_foreign(:test_process_state_constants_that_change, FOREIGN_PART).text
         @test occursin("()\n    return with(CALL_COUNT => Ref{Int}(0), CALL_LOCK => ReentrantLock(), LAST_NAME => Ref{Union{Nothing,String}}(nothing)) do\n        if !", test) && endswith(test, "\n        return true\n    end\nend")
@@ -96,7 +99,9 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
 
     @testset "constants with a table that never changes" begin
         @test startswith(find_foreign(:CORNER_COUNTS).text, "const CORNER_COUNTS::") && occursin("get(CORNER_COUNTS, name, 0)", find_foreign(:get_corner_count).text)
-        @test occursin("for (index, side) in enumerate(SIDE_LENGTHS)\n", find_foreign(:add_side_places).text)
+        @test occursin("for (index, side) in pairs(SIDE_LENGTHS)\n", find_foreign(:add_side_places).text)
+        # The load of the program fills this list, so a new computation gives an empty one.
+        @test endswith(find_foreign(:SIDE_SIZES).text, " = UInt16[UInt16(30), UInt16(40), UInt16(50)]")
         same(value, other) = has_same_content(value, other)
         @test same(Dict(:a => [1, "b"]), Dict(:a => [1, "b"])) && !same(Dict(:a => [1]), Dict(:a => [2])) && !same([1], [1.0]) && same((1, [2]), (1, [2])) && !same(Ref(1), Ref(1))
         # Two closures are the same when they have the same code and the same captured values.
@@ -104,7 +109,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         make_copy(limit) = size -> size < limit
         make_other(limit) = size -> size > limit
         @test same(make_test(3), make_copy(3)) && !same(make_test(3), make_copy(4)) && !same(make_test(3), make_other(3)) && !same(length, size)
-        @test startswith(find_foreign(:GRID_MARKS).text, "const GRID_MARKS::Vector{GridMark} = compute_value(Vector{GridMark}) do\n    temporary_1 = GridMark[]\n    for name in (:left, :right)\n        for place in (1, 2)\n")
+        @test find_foreign(:GRID_MARKS).text == "const GRID_MARKS::Vector{GridMark} = [GridMark(name, place) for name in (:left, :right) for place in (1, 2)]"
         @test startswith(find_foreign(:SIZE_RULES).text, "const SIZE_RULES::") && occursin("for rule in SIZE_RULES\n", find_foreign(:describe_size).text)
     end
 
@@ -117,6 +122,11 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test !is_accepted(find_foreign(:CORNER_KEYS)) && find_foreign(:CORNER_KEYS_AT_START).text == "const CORNER_KEYS_AT_START = ScopedValue{Union{Nothing,FixedList{String}}}(nothing)"
         @test startswith(find_foreign(:test_process_state_constants_that_the_start_computes, FOREIGN_PART).text, "function test_process_state_constants_that_the_start_computes()\n    return with(CORNER_KEYS_AT_START => CORNER_KEYS(), $scope")
         @test !occursin("with(", find_foreign(:start_labels).text)          # only a part has a start function
+        # A start gives no value to a constant that no definition of the program gives.
+        start = find_foreign(:start_labels, FOREIGN_PART); lost_things = FOREIGN_PART.names.lost_things
+        push!(lost_things, find_foreign(:CORNER_LABELS).thing)
+        @test startswith(convert_definition(FOREIGN_PART.names, start.definition).text, "function start_labels(place::Int)\n    return with(CORNER_NAMES_AT_START => CORNER_NAMES()) do\n")
+        empty!(lost_things)
         # The program changes this list. The guard for a changed constant does not hold for it, and each test starts with a new one.
         @test find_foreign(:CORNER_VISITS_AT_START).text == "const CORNER_VISITS_AT_START = ScopedValue{Union{Nothing,Vector{String}}}(nothing)"
         # Giulia has no text for a type with only the names of the parts, so such rows have the type `NamedTuple`.
@@ -140,7 +150,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test make_value_code(Dict{Symbol, Any}(:low => (1, "a"))).args[2].args[3] == :((1, "a"))
         # Only a constant of a fixed type gets this text, and only when each part of its value has a code. The small library has no dictionary.
         texts = write_stored_values(FOREIGN_CALLS)
-        @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(vcat([:SIDE_LENGTHS, :LEVEL_MARKS, :CORNER_NAMES, :CORNER_LABELS, :CORNER_KEYS, :GRID_MARKS], isempty(ARGS) ? Symbol[] : [:CORNER_COUNTS]))
+        @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(vcat([:SIDE_LENGTHS, :SIDE_SIZES, :LEVEL_MARKS, :CORNER_NAMES, :CORNER_LABELS, :CORNER_KEYS, :GRID_MARKS], isempty(ARGS) ? Symbol[] : [:CORNER_COUNTS]))
         text = only(stored.text for stored in values(texts) if stored.thing[2] === :LEVEL_MARKS)
         @test occursin("LevelMark(0.14285714285714285, \"low\", (1, :level), nothing)", text) && !occursin("read_levels", text) && startswith(text, "const LEVEL_MARKS::")
         # The report names the constant with the definitions that Giulia does not take.
@@ -161,7 +171,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
 
     @testset "numbers and texts" begin
         @test occursin("reinterpret(UInt64, (-1))", find_foreign(:test_number_types_large_numbers, FOREIGN_PART).text)
-        @test occursin("return Symbol(string(Char(code)))", find_foreign(:name_key).text) && occursin("return String(copy(", find_foreign(:make_text).text)
+        @test occursin("Symbol(Char(code))", find_foreign(:name_key).text) && occursin("return String(UInt8[UInt8((96 + place)) for place in 1:count])", find_foreign(:make_text).text)
     end
 
     @testset "calls that talk to Julia" begin
@@ -173,6 +183,10 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test sprint(write_log_count, FOREIGN_CALLS) == (has_text ? "" :
             "## The lines of the log\n\nThe converter has no text for 2 lines such as `@warn` in 2 accepted definitions, so they write nothing.\n\n")
         @test find_foreign(:has_lost_package).text == "function has_lost_package()\n    return false\nend" && find_foreign(:has_own_package).text == "function has_own_package()\n    return true\nend"
+        # The function in C that takes an item out of an array counts the places from 0. `package/DictionaryTest.jl` runs such a call in both languages.
+        @test make_emptied_place(:ccall, Any[QuoteNode(:jl_arrayunset), :Cvoid, :((Any, UInt)), :items, :(place - 1)]) ==
+            :($(GlobalRef(Base, :_unsetindex!))(items, $(GlobalRef(Base, :+))(place - 1, 1)))
+        @test make_emptied_place(:ccall, Any[QuoteNode(:jl_arraylen), :Csize_t, :((Any,)), :items]) === make_emptied_place(:push!, Any[:items, 1, 2, 3, 4]) === nothing
         @test find_foreign(:is_compiling).text == "function is_compiling()\n    return ((Int32(0) != 0) || false)\nend"
         @test occursin("\n    if !(size > 0)\n        throw(AssertionError(\"the size is \$(size)\"))\n    end\n", find_foreign(:check_size).text)
         # The folder of Julia and the count of the processors belong to the computer that converts, so the run asks for its own.
@@ -182,15 +196,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test find_foreign(:name_system).text == """
             function name_system()
                 is_apple = false
-                if (is_apple || false)
-                    return "another"
-                else
-                    if true
-                        return "Linux"
-                    else
-                        return "none"
-                    end
-                end
+                return ((is_apple || false) ? "another" : (true ? "Linux" : "none"))
             end"""
         # In a replacement, a word stands for the names of the methods with a `Val`.
         @test fill_value_names(ForeignProgram, "for name in VALUE_NAMES(count_corners)") == "for name in Symbol[:line, :square]"

@@ -18,11 +18,11 @@ get_option_text() = """
   -h, --help               print this text and exit
 """
 
-"What is wrong with the option `option`, or `nothing` when the program takes it. The program takes `--root=` only when `has_root` says so."
-function describe_wrong_option(option::String, has_root::Bool)::Union{Nothing, String}
+"What is wrong with the option `option`, or `nothing` when the program takes it. The program takes `--root=` only when `has_root` says so, and `--mcp=` only when `has_server` does."
+function describe_wrong_option(option::String, has_root::Bool, has_server::Bool = false)::Union{Nothing, String}
     name = String(first(split(option, '=')))
     has_value = occursin('=', option)
-    if name == "--strict-fault-policy" && !has_value || name == "--agent-command" && has_value || name == "--root" && has_value && has_root
+    if name == "--strict-fault-policy" && !has_value || name == "--agent-command" && has_value || name == "--root" && has_value && has_root || name == "--mcp" && has_value && has_server
         return nothing
     elseif name == "--assistant" && has_value
         value = option[length("--assistant=") + 1:end]
@@ -38,14 +38,14 @@ end
 Print the text `usage` when a person asks for it, and refuse an option that the program does not take. The result is the exit code, or `nothing` when the
 program goes on. `name` begins the message.
 """
-function check_program_options(arguments::Vector{String}, name::String, usage::String; has_root::Bool = false)::Union{Nothing, Int}
+function check_program_options(arguments::Vector{String}, name::String, usage::String; has_root::Bool = false, has_server::Bool = false)::Union{Nothing, Int}
     if "-h" in arguments || "--help" in arguments
         print(usage)
         return 0
     end
     for argument in arguments
         startswith(argument, "-") || continue
-        wrong = describe_wrong_option(argument, has_root)
+        wrong = describe_wrong_option(argument, has_root, has_server)
         wrong === nothing && continue
         println(stderr, name, ": ", wrong, ". Start it with --help to see the options.")
         return 1

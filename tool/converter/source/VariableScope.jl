@@ -2,9 +2,10 @@
 #
 # In Julia, a closure, a `let`, the body of a loop and each part of a `try` have variables of
 # their own. An assignment there changes a variable of the code around it when that code has
-# one with this name, and else it makes a new one. Giulia has no `let`, and a variable that a
-# closure assigns is that of the method when the method gives this name a value anywhere. So
-# two variables of Julia with one name can need two names in Giulia.
+# one with this name, and else it makes a new one. A `let` whose values need lines of their own
+# goes away in Giulia, and a variable that a closure assigns is that of the method when the
+# method gives this name a value anywhere. So two variables of Julia with one name can need two
+# names in Giulia.
 
 """
 The variables that some code makes in its own scope, in the order of the text. `declared` has
@@ -23,6 +24,24 @@ function find_scope_names(x; is_deep::Bool = false)
     visit_scope!(names, x)
     unique!(names.assigned)
     return names
+end
+
+"The names that the code `x` gives a value first and then a local function. In Julia, one variable has both."
+function find_reused_names(x)
+    assigned, reused = Symbol[], Symbol[]
+    function visit(part)
+        part isa Expr && !(part.head in (:quote, :inert, :copyast)) && !is_closure(part) || return nothing
+        if is_local_function(part)
+            name = get_signature_call(part.args[1]).args[1]
+            name isa Symbol && name in assigned && push!(reused, name)
+            return nothing
+        end
+        foreach(visit, part.args)
+        (part.head === :(=) || haskey(COMPOUND_OPERATORS, part.head)) && append!(assigned, find_target_names(part.args[1]))
+        return nothing
+    end
+    visit(x)
+    return unique!(reused)
 end
 
 is_closure(x) = get_head(x) === :-> || get_head(x) === :function && !is_signature(x.args[1])
@@ -165,23 +184,24 @@ end
 Give a variable of Julia its name in Giulia. `kind` says where the variable lives:
 
 - `:method`: an argument, or a variable of the method itself.
-- `:let`: a variable of a `let`. Giulia has no `let`, so no other variable can have its name.
+- `:let`: a variable of a `let` that goes away, so no other variable can have its name.
 - `:block`: a variable of the body of a loop or of a part of a `try`. Two such bodies can use one name.
 - `:closure`: a variable that a closure makes. Two closures can use one name.
-- `:argument`: an argument of a closure. It hides each other variable with its name, as in Julia.
-- `:keyword`: a keyword of a closure. A call names it, so it has the name that `make_keyword_name` gives.
+- `:argument`: an argument of a closure, or a variable of a `let`. It hides each other variable with its name, as in Julia.
+- `:keyword`: a keyword of a method or of a closure. A call names it, so it has the name that `make_keyword_name` gives.
 """
 function add_variable!(c::Conversion, name::Symbol, kind::Symbol)
     kind === :keyword && return c.locals[name] = make_keyword_name(name, ())
     plain = make_plain_name(name)
     can_share = kind in (:block, :closure)
     function is_free(text)
-        (text in RESERVED_NAMES || text in c.module_names) && return false
+        (text in RESERVED_NAMES && !can_hide(c, text) || text in c.module_names) && return false
         any(((other, taken),) -> taken == text && (other !== name || kind !== :argument), c.locals) && return false
         kind === :argument && return true
         return can_share ? get(c.variable_kinds, text, kind) === kind : !haskey(c.variable_kinds, text)
     end
     text = is_free(plain) ? plain : first(string(plain, "_", number) for number in Iterators.countfrom(2) if is_free(string(plain, "_", number)))
+    text in FUNCTION_WORDS && push!(c.hiding_names, text)
     if kind !== :argument
         c.variable_kinds[text] = kind
         # The variable that this one hides has its value again after the scope, so its name stays taken.
@@ -189,6 +209,12 @@ function add_variable!(c::Conversion, name::Symbol, kind::Symbol)
     end
     return c.locals[name] = text
 end
+
+"Whether a variable can have the name of a function of the language, as `length` in `length = 3`. No call finds the function then."
+can_hide(c::Conversion, text::String) = text in FUNCTION_WORDS && isdisjoint((OLDER_FORMS, OTHER_NAMES), c.forms)
+
+"Whether a call in the text needs a function of the language that a variable of the definition hides."
+has_hidden_call(c::Conversion) = any(name -> any(line -> occursin(Regex(string("(?<![\\w.])", name, "\\(")), line), c.lines), c.hiding_names)
 
 "Whether a name has only the letter `_`. Julia gives such a variable no value."
 is_unused_name(name) = all(==('_'), string(name))

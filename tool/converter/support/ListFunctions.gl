@@ -136,6 +136,15 @@ function similar(items::AbstractVector{T}, count::Int)::Vector{T} where {T}
     return Vector{T}(undef, count)
 end
 
+# Such a list with a place for each item, and the same for values of another type.
+function similar(items::AbstractVector{T})::Vector{T} where {T}
+    return Vector{T}(undef, length(items))
+end
+
+function similar(items::AbstractVector, ::Type{T})::Vector{T} where {T}
+    return Vector{T}(undef, length(items))
+end
+
 # The place of the last item that the test accepts.
 function findlast(test::F, items::A)::Union{Nothing, Int} where {F<:Function, A<:AbstractVector}
     place = length(items)
@@ -894,7 +903,7 @@ end
 
 # `[a; b; c]`: the items of each part that is a list, and each other part itself. Julia finds a common type for the
 # items. Here the type is that of the first part, and a part of another type is an error.
-function join_list_parts(parts::Vector{Any})::Any
+function collect_joined_items(parts::Vector{Any})::Any
     return join_with_first(parts, parts[1])
 end
 

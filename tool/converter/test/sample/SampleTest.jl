@@ -99,6 +99,7 @@ function test_forms()
         @test SampleProgram.make_counters() == (12, 21)
         @test SampleProgram.call_local(4) == 12
         @test SampleProgram.take_apart([(3, 4)]) == 17
+        @test SampleProgram.weigh_pair(3) == 3 && SampleProgram.weigh_pair(3, (7, 2)) == 15
         @test SampleProgram.ignore_value("a") == 7
         @test SampleProgram.default_action(3) == 4
     end
@@ -170,6 +171,7 @@ function test_forms()
         @test SampleProgram.count_even(3) == "odd"
         @test SampleProgram.find_number(SampleProgram.Envelope(Any[SampleProgram.Envelope(3)])) == 3
         @test SampleProgram.double_number(Any[Any[3]]) == 6
+        @test SampleProgram.measure_depth(SampleProgram.Envelope(Any[3])) == 3 && SampleProgram.measure_depth("four") == 4 && SampleProgram.measure_depth(:one) == 3 && SampleProgram.Nest("ab")("c") == 3
         @test SampleProgram.find_shape(2) == Box(2) && (SampleProgram.find_shape(1)::Label).size == 1
     end
 
@@ -249,6 +251,7 @@ function test_forms()
         @test SampleProgram.add_in_tasks([1, 2]) == (3, 6)
         @test SampleProgram.read_with_lock(ReentrantLock(), number -> number + 1) == (2, false)
         @test SampleProgram.pass_values() == (nothing, 1, "a")
+        @test SampleProgram.IteratorSize(2) && !SampleProgram.IteratorSize(1)
         @test SampleProgram.pass_lines(["one", "", "two"]) == (["one", "", "two"], true, false)
         @test SampleProgram.gather_numbers(3) == [1, 2, 3] && isempty(SampleProgram.gather_numbers(0))
         @test_throws ArgumentError SampleProgram.gather_numbers(2, ArgumentError("no more"))
@@ -346,6 +349,8 @@ function test_forms()
         @test SampleProgram.list_open_sizes(Any[(:a, 1), (:b, 2)]) isa Dict{Symbol, Int}
         @test SampleProgram.list_open_sizes(Any[]) isa Dict{Any, Any} && isempty(SampleProgram.list_open_sizes(Any[]))
         @test SampleProgram.list_filled_sizes(Any[(:a, nothing), (:b, 2)], 3) == Dict(:a => 3, :b => 2)
+        @test typeof.(SampleProgram.list_line_sizes(SampleProgram.Leaflet[SampleProgram.LinedLeaflet(String[])])) == [Dict{String, Int}]
+        @test length(SampleProgram.index_open_pairs(Any[:round => 1, :flat => "two"])) == 2 && SampleProgram.index_open_pairs(Any[:round => 1, :flat => "two"])[:flat] == "two"
         @test SampleProgram.list_row_sizes(Any[]) isa Dict{Any, Any} && isempty(SampleProgram.list_row_sizes(Any[]))
         @test SampleProgram.list_row_sizes(Any[(:a, 1), (:b, 2)]) isa Dict{Symbol, Int} && SampleProgram.list_row_sizes(Any[(:a, 1), (:b, "b")]) isa Dict{Symbol, Any}
         @test SampleProgram.count_open_parts(Any[(1, "a"), (2, "b"), (3, :c)]) == 3 && SampleProgram.find_other_letter(["aa", "ab"]) == 'b'
@@ -500,6 +505,14 @@ function test_forms()
         @test SampleProgram.is_named_type(SampleProgram.Holder) && SampleProgram.is_named_type(SampleProgram.Holder{Int}) && !SampleProgram.is_named_type(3)
         @test SampleProgram.has_choice(1) && !SampleProgram.has_choice("a")
     end
+    @testset "calls that no method takes" begin
+        failures = SampleProgram.list_call_failures()
+        @test failures[1] == "MethodError: no method matching add_marks(::Int64, ::Int64, ::Int64)"
+        @test failures[2] == "MethodError: no method matching add_marks(::Int64, ::String; scale::Int64)"
+        @test failures[3] == "MethodError: no method matching find_outside_mark(::Int64)"
+        @test failures[4] == "MethodError: no method matching find_outside_mark(::Int64; is_wide::Bool)"
+        @test startswith(failures[5], "MethodError: no method matching ") && endswith(failures[5], "ShelfLabel(::Vector{String}, ::Int64)") && failures[6] == "2"
+    end
     @testset "a type without its braces" begin
         @test SampleProgram.is_same_family(SampleProgram.Holder{Int}(1), SampleProgram.Holder{String}("a")) && !SampleProgram.is_same_family(1, "a")
         @test SampleProgram.get_family(SampleProgram.Holder{Int}(1)) === SampleProgram.Holder && SampleProgram.get_family(SampleProgram.Note("a", 1)) === SampleProgram.Note
@@ -621,11 +634,14 @@ function test_forms()
         @test SampleProgram.renew_record(SampleProgram.Note("a", 2), "b", 5) === SampleProgram.Note("b", 5) && SampleProgram.rebuild_record(SampleProgram.Note("a", 2), Any["c", 7]) === SampleProgram.Note("c", 7)
         @test SampleProgram.describe_types_above(SampleProgram.Ticket) == "Ticket < Paper" && SampleProgram.describe_types_above(SampleProgram.Ticket{Int}) == "Ticket < Paper"
         @test SampleProgram.describe_types_above(SampleProgram.Sheet) == "Sheet < Paper" && SampleProgram.describe_types_above(Union{SampleProgram.Sheet, SampleProgram.Card}) == "a union"
+        @test SampleProgram.write_size_of_options("x") == "x1313x1004" && string(SampleProgram.list_answer_names()[2]) == "true"
         @test SampleProgram.write_options(size = 3, name = "a") == "sized size=3;name=a;" && SampleProgram.write_options() == ""
         @test occursin("SampleForms.jl:", SampleProgram.write_place())
         @test SampleProgram.write_open_name(SampleProgram.get_mark) == "get_mark" && SampleProgram.write_open_name(SampleProgram.Box) == "Box"
         @test SampleProgram.has_kind_text(:number) && !SampleProgram.has_kind_text(:text) && SampleProgram.has_type_text(SampleProgram.Box(1)) && !SampleProgram.has_type_text(1)
         @test SampleProgram.has_text_for_type(SampleProgram.Box) && !SampleProgram.has_text_for_type(Int)
+        @test SampleProgram.can_place_stub() && SampleProgram.takes_keywords(SampleProgram.Stub, (:place,)) && !SampleProgram.takes_keywords(SampleProgram.Stub, (:size,))
+        @test SampleProgram.has_own_empty(SampleProgram.Stub) && !SampleProgram.has_own_empty(SampleProgram.Bundle)
         @test SampleProgram.write_kinds([:a, :b], Dict(:c => 4)) == "a, b a-2 4" && SampleProgram.write_short([1.5, 2.0]) == "[1.5, 2.0]"
         @test SampleProgram.describe_part(Any["a", Any[1, "b"], 2.5]) == "(a + (1 + b) + 2.5)"
         @test SampleProgram.measure_steps(3) == 3110
@@ -657,6 +673,7 @@ function test_forms()
         @test SampleProgram.read_joined_number("1", SubString("a2", 2, 2)) === 12 && SampleProgram.read_joined_number("1", ".5") === 1.5
         @test SampleProgram.read_joined_number("", "") === nothing && SampleProgram.read_joined_number("1", "a") === nothing
         @test SampleProgram.write_letters("baé") == (6, "b<a>é")
+        @test SampleProgram.find_place_twice(["a", "b"], true) == 3 && SampleProgram.find_place_twice(["a", "b"], false) == "a"
         @test SampleProgram.measure_early("abc") == 3 && SampleProgram.measure_early(Any["ab", Any["c"]]) == 3
         @test SampleProgram.Crate{Int}().items isa Vector{Int} && SampleProgram.Crate().items isa Vector{Any}
         pairs = SampleProgram.list_shape_pairs((SampleProgram.Box => 1, SampleProgram.Slot => "a"))
@@ -857,6 +874,7 @@ function test_forms()
         @test SampleProgram.list_shelf_sides(SampleProgram.Box(3)) == [4, 5, 10]
         note = SampleProgram.Slot(["a"])
         @test SampleProgram.has_same_objects(Any[note, 1], Any[note, 1]) && !SampleProgram.has_same_objects([note], [SampleProgram.Slot(["a"])])
+        @test SampleProgram.has_types(Any[note, 1], SampleProgram.Slot, Int) && !SampleProgram.has_types(Any[note, 1], Int, Any) && !SampleProgram.has_types([note], Any, Any)
         @test SampleProgram.find_addends([1, 2, 3], [4, 5], 7) == ((2, 5), 4) && SampleProgram.find_addends([1, 2], [4, 5], 1) == ((0, 0), 4)
         @test SampleProgram.compare_numbers([1, 2, 4, 2], [4, 1, 2]) == (true, false, true, true, [1, 2, -2], Int[], true)
         @test SampleProgram.compare_numbers([3], [-1, 5]) == (false, true, false, false, Int[], [3], false)
@@ -916,7 +934,6 @@ function test_forms()
         @test SampleProgram.list_named_kinds(Any[2, "a"]) == [(size = 2, kind = :whole), (size = "a", kind = :other)] && isempty(SampleProgram.list_named_kinds(Any[]))
         @test SampleProgram.describe_fault(() -> 3, "work") == 3 && SampleProgram.describe_fault(() -> error("no size"), "work") == "work: no size somewhere"
         @test SampleProgram.list_parts_of(Any[1, "a", 2], Int, false) == [1, 2] && SampleProgram.list_parts_of(3, Int, false) == [3] && SampleProgram.list_parts_of("a", String, true) == ["a", "a"]
-        @test_throws TypeError SampleProgram.keep_shape(3)
         @test SampleProgram.choose_kind(:box) === Box && SampleProgram.choose_kind(:near) == "near"
         @test SampleProgram.read_lost_name(1) == 1 && SampleProgram.call_lost_name(2) == 2
         @test_throws UndefVarError SampleProgram.read_lost_name(3)
@@ -924,6 +941,8 @@ function test_forms()
         @test SampleProgram.get_own_mark() == "NEAR" && SampleProgram.count_code_steps() == 10 + 2 + 3
         near, far = [1], [1]
         @test SampleProgram.find_own_size(near, far, far) == 2 && SampleProgram.find_own_size(near, far, [1]) == 0
+        @test SampleProgram.count_own_sizes(near, far, near) == 2 && SampleProgram.count_own_sizes(near, far, far) == 3
+        @test SampleProgram.make_size_tables(2, 5) == (Any["near" 2; "far" 5], [2 6], [2.0 -5.0; 5.0 0.0])
         @test SampleProgram.press_keys("d") == ["ab", "dcc", "abbb"] && SampleProgram.change_two_ways([1, 2]) == ([2, 4], [2, 3])
         @test SampleProgram.count_after_change(Dict("old" => 2)) == 2
         @test SampleProgram.count_grouped_rows([SampleProgram.FixedRow([1]), SampleProgram.FixedRow([2])]) == (2, 1, 3, 0)
@@ -933,6 +952,9 @@ function test_forms()
         calls = Int[]
         @test SampleProgram.read_both_ends(() -> (push!(calls, 1); [3, 4, 5])) == [3, 5] && calls == [1]
         @test SampleProgram.count_word("ab", "abcab") == 2 && SampleProgram.count_word("c", "ab") == 0
+    end
+    @testset "a type parameter outside of its limit" begin
+        @test_throws TypeError SampleProgram.keep_shape(3)
     end
     @testset "a closure takes any number of arguments, a local function takes a type, and a call with a point takes keywords" begin
         @test SampleProgram.count_given_values(call -> call(1, "a", :b)) === (3, :b) && SampleProgram.count_given_values(call -> call(7)) === (1, 7)
@@ -993,6 +1015,7 @@ function test_forms()
     @testset "small forms that packages use" begin
         cut = SampleProgram.CutBox(SampleProgram.Box(9), [1, 2])
         @test SampleProgram.sum_first_two([3, 4, 5]) == 7 && SampleProgram.count_line_ending() == (Sys.iswindows() ? 2 : 1)
+        @test SampleProgram.add_numbers(2, 3) == 5 && SampleProgram.has_known_names() && SampleProgram.get_version_mark(4) == 4
         @test SampleProgram.get_old_width(cut.whole) == 9
         @test SampleProgram.move_cut(cut).places == [2, 3] && copy(cut).places == [1, 2] && copy(cut).places !== cut.places
     end
@@ -1062,13 +1085,60 @@ function test_forms()
         @test SampleProgram.choose_box(first_box, last_box) == "two" && SampleProgram.choose_box(first_box) == "many"
         @test SampleProgram.get_facet(first_box, Val(:kind)) == "a box and a shape"
         @test supertype(UnionAll) !== UnionAll && supertype(supertype(UnionAll)) === Any
+        @test SampleProgram.describe_crate(SampleProgram.make_crate(2), 3) == ((count = 3, size = 2, name = "crate"), (7, 4), "middle")
+        @test SampleProgram.measure_boxes([first_box, first_box], 3) == 2 * first_box.width + 3 && SampleProgram.sum_lengths([2, 3]) == 7
+        @test SampleProgram.check_width(first_box) === true && SampleProgram.check_name!(["a"], "b") === true && SampleProgram.check_name!(String[], "b") === false
+        @test SampleProgram.describe_share(0.126) == "0.13" && SampleProgram.list_places_of((4, 5)) == [2, 3] && SampleProgram.list_places_of([4]) == [2]
+        @test SampleProgram.collect_marks(["a", "b"]) == (["a", "b", "full", "y", "z", "end", "c", "c"], nothing, "marks: a") && SampleProgram.collect_marks(String[]) == (["y", "z", "end", "c", "c"], nothing, "marks: y")
+        @test SampleProgram.join_marks((1, 2), 3) == (Any[1, 2, 3], (3, 1, 2), 2) && SampleProgram.join_marks([2, 1], 3) == (Any[2, 1, 3], (3, 2, 1), 2)
+        @test SampleProgram.is_first_between(1, (2, 5), 3) && !SampleProgram.is_first_between(1, (4, 5), 3) && SampleProgram.make_first_test(1, 3)((2, 3)) && !SampleProgram.make_first_test(1, 3)((3, 3))
+        @test SampleProgram.count_place_kinds() == 0 && length(SampleProgram.make_place_lists(2)) == 2 && SampleProgram.find_ticket_kind(SampleProgram.OpenTicket) == "open"
+        @test SampleProgram.is_crate_type(SampleProgram.Box) && !SampleProgram.is_crate_type(Int)
+        @test SampleProgram.walk_lengths(["a", "", "bc"], true) == 2 && SampleProgram.walk_lengths(["a", "", "bc"], false) == (3, [1, 2])
+        @test SampleProgram.list_steps(2, 3, 5) == ([2, 4], true, 4) && SampleProgram.split_steps(55) == (3, 2, "0037", [55, 1, 2]) && SampleProgram.find_lonely_mark(:a)
+        @test SampleProgram.is_no_address(C_NULL, Ptr{Cvoid}[])
+        raised = SampleProgram.Counter(1, Int[]); marks = ["", ""]
+        @test SampleProgram.raise_count!(raised, 2) == 3 && raised.count == 3 && SampleProgram.keep_items!(raised, [4]) == [4] && raised.items == [4]
+        @test SampleProgram.mark_place!(marks, 2, "") == "none" && SampleProgram.mark_place!(marks, 1, "a") == "a" && marks == ["a", "none"]
+        @test SampleProgram.sum_crates(SampleProgram.make_crates([1, 2])) == 3
+        @test SampleProgram.count_bytes(Int32[1, 2], UInt64(9)) === Int32(4)
+        @test SampleProgram.is_label_or_box(first_box) && SampleProgram.is_label_or_box(SampleProgram.make_crate(1)) && !SampleProgram.is_label_or_box("a")
+        @test SampleProgram.find_crate_type(true) === SampleProgram.Label && SampleProgram.find_crate_type(false) === SampleProgram.Box
+    end
+    @testset "forms that stay as they are" begin
+        marks = [("a", 2), ("bc", 2), ("d", 1)]
+        @test SampleProgram.pair_marks(["a", "b"], [3, 4, 5]) == [("a", 3), ("b", 4)] && SampleProgram.name_first_places(["a", "b"]) == [1, 2]
+        @test SampleProgram.find_same_mark(marks) == 2 && SampleProgram.find_same_mark(marks[1:1]) == 0 && SampleProgram.list_mark_counts(marks) == [2, 2, 1]
+        @test SampleProgram.add_corners((1, 2), (3, 5)) == (4, 7) && SampleProgram.measure_corner((2, 3)) == 6 && SampleProgram.measure_corner((0, 3)) == 0
+        @test SampleProgram.indent_mark(2) == "  \x1b[7m" && SampleProgram.is_mark_text("Marks") && !SampleProgram.is_mark_text("a mark")
+        @test SampleProgram.name_mark("a", 2) === :a_2 && SampleProgram.check_mark(1, 2) == 1
+        @test_throws ErrorException SampleProgram.check_mark(3, 2)
+        @test SampleProgram.count_known_mark(:close) == 2 && SampleProgram.count_known_mark(:other) == 0
+        @test SampleProgram.make_mark_words("a") == Dict{String, Any}("value" => "a", "size" => 2)
+        box = SampleProgram.Box(4)
+        @test :width in SampleProgram.list_field_names(box) && SampleProgram.find_wide_field(box) == 4 && SampleProgram.find_wide_field(1 => 2) === nothing
+        @test map(SampleProgram.describe_absent, Any[nothing, missing, Union{}, 1]) == ["nothing", "missing", "no type", "a value"]
+        @test SampleProgram.keep_known([1, nothing, 2]) == [1, 2] && SampleProgram.is_whole_range(:) && !SampleProgram.is_whole_range(1) && isempty(SampleProgram.make_empty_list())
+        @test SampleProgram.add_unsigned(1, UInt(2)) === UInt(3) && SampleProgram.sort_marks(marks) == [("d", 1), ("a", 2), ("bc", 2)]
+        @test SampleProgram.round_share(0.126, 2) == 0.13 && SampleProgram.find_place() == 1 && SampleProgram.find_place(; where = 2) == 2
+        @test SampleProgram.print_short([1, 2]) == "[1, 2]" && SampleProgram.list_line_lengths("ab\n\nc") == [2, 0, 1]
+        @test SampleProgram.is_place_in_text((2, 1), "ab") && !SampleProgram.is_place_in_text((3, 1), "ab")
+        counts = Dict{String, Int}(); counter = SampleProgram.Counter(1, Int[])
+        @test SampleProgram.set_mark_count!(counts, "a", 3) == 3 && counts == Dict("a" => 3)
+        @test SampleProgram.raise_items!(counter, [1, 2]) == [2, 4] && counter.count == 4
+        @test sprint(SampleProgram.write_mark_line, "a", "2") == "a:2\n" && SampleProgram.make_small_letters("AbC") == "abc"
+        @test SampleProgram.list_all_parts(box) == Tuple(getfield(box, name) for name in fieldnames(typeof(box)))
+        @test SampleProgram.count_marks_together(["a", "b"], [1, 2]) == [2, 2] && SampleProgram.give_one_always(["a"], [1]) == [1] && SampleProgram.count_all_marks(["a", "b"]) == 2
+        @test SampleProgram.count_place_rows(Dict{Tuple, Int}((1, "a") => 1, () => 0)) == 2 && SampleProgram.find_mark_place("bottom") == 2 && SampleProgram.find_mark_place("a") == 0
+        @test SampleProgram.sum_shares([1, 2]) === 3.0 && SampleProgram.find_last_count([4.0, 5.0]) === (5, 6) && SampleProgram.find_last_count([]) === (0, 1)
+        @test SampleProgram.read_mark(SampleProgram.SideMark(Ref(1), 2)) === 2
     end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end
 
     @testset "definitions of a macro" begin
-        @test SampleProgram.use_lamp() == (true, true, true)
+        @test SampleProgram.use_lamp() == (true, true, true, 9)
         @test SampleProgram.describe_lamp(SampleProgram.Lamp(SampleProgram.lamp_on)) == "the state is lamp_on, and not lamp_broken"
         @test SampleProgram.double_square(3) == 18
         @test SampleProgram.list_plans(4) == ["double 4 and 1", "versions of 6", "no versions"]

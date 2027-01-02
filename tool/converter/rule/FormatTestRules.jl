@@ -7,39 +7,41 @@ import ProjecturedKernel, ProjecturedPlatform, ProjecturedConsole, ProjecturedPD
 import ProjecturedKernelExample, ProjecturedKernelTest, ProjecturedPlatformExample, ProjecturedPlatformTest
 
 const FORMAT_DOMAINS = ["JSON", "YAML", "XML", "Markdown", "RST", "SQL", "Book", "Math", "Graph", "Chart", "SequenceChart", "Mermaid", "Workflow", "Formula", "Julia", "Research"]
+
+# The domains of each part, when some machines share the tests. Each part has about 150 tests.
+const FORMAT_PARTS = [["Julia", "RST", "YAML", "XML", "SQL", "Math", "Book"], ["Graph", "Research"], ["Chart", "Formula", "Markdown"], ["Workflow", "SequenceChart", "JSON", "Mermaid"]]
+sort!(reduce(vcat, FORMAT_PARTS)) == sort(FORMAT_DOMAINS) || error("the parts of the formats do not have each domain one time")
+
+"The domains whose tests the program has: those of the part that the variable `FORMAT_PART` of the environment names, and all without it."
+const TESTED_DOMAINS = haskey(ENV, "FORMAT_PART") ? FORMAT_PARTS[parse(Int, ENV["FORMAT_PART"])] : FORMAT_DOMAINS
+
 for domain in FORMAT_DOMAINS, kind in ("Example", "Test")
     Core.eval(Main, :(import $(Symbol("Projectured", domain, kind))))
 end
 include(joinpath(@__DIR__, "SuiteRules.jl"))
-foreach(file -> include(joinpath(@__DIR__, file)), ("HelpTable.jl", "ToolNames.jl", "FloatRange.jl", "LinePatterns.jl", "DateTexts.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl"))
-
-# The types of the themes that stand under the tools, which the replacement of `get_theme_place` lists with `TYPE_NAMES`.
-Core.eval(ProjecturedPlatform.StyleModule, :(collect_tool_theme_types(type::Type) =
-    filter(T -> first(get_theme_place(T)) === :tools, $(ProjecturedPlatform.DomainModule.compute_document_types)(type))))
-
-# A function of the replacements that Julia does not have. It says whether a key of JSON needs no quotes in a path.
-Core.eval(ProjecturedJSON.JsonModule, Expr(:function, :is_plain_key))
+foreach(file -> include(joinpath(@__DIR__, file)), ("HelpTable.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl"))
 
 # The functions of `CodeReplacements.gl` that Julia does not have. They make the `Expr` of Julia from the code that the parser of Giulia gives.
 foreach(name -> Core.eval(ProjecturedJulia.JuliaModule, Expr(:function, name)), (:_make_parsed_expression, :_ends_with_semicolon))
+# The answer to `applicable(iterate, value)` in a test that walks over a document.
+Core.eval(ProjecturedJuliaTest, Expr(:function, :has_iteration))
 
-let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), Symbol("test_", lowercase(domain))) for domain in FORMAT_DOMAINS]
+let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), Symbol("test_", lowercase(domain))) for domain in TESTED_DOMAINS]
     # The guards of the layers read the source files as Julia code.
-    layer_guards = [Symbol("test_", lowercase(domain), "_layering") for domain in FORMAT_DOMAINS]
+    layer_guards = [Symbol("test_", lowercase(domain), "_layering") for domain in TESTED_DOMAINS]
     make_suite_rules(make_editor_rules, "formats", ProjecturedKernelTest.TestSuite("the formats", suites),
         [["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedPDF"]; ["Projectured$domain" for domain in FORMAT_DOMAINS]],
         [["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest"]; ["Projectured$domain$kind" for domain in FORMAT_DOMAINS for kind in ("Example", "Test")]];
-        replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl", "CodeReplacements.gl"],
+        replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl", "CodeReplacements.gl", "RunCodeReplacements.gl", "FormulaReplacements.gl"],
         # Seven tests read the names of these modules.
         module_tables = Module[ProjecturedMathExample, ProjecturedJuliaExample, ProjecturedGraph.GraphModule, ProjecturedJulia.JuliaModule, ProjecturedResearch.ResearchModule, ProjecturedWorkflow.WorkflowModule],
-        # The parser of Giulia, which reads the formulas and the Julia code.
-        branch_functions = ["giulia-parser" => ["parse_written_code"]],
-        helpers = [HelpTable => "HelpTable.jl", ToolNames => "ToolNames.jl", FloatRanges => "FloatRange.jl", LinePatterns => "LinePatterns.jl", DateTexts => "DateTexts.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
+        # The compiler of Giulia, which runs the formulas, and its parser, which reads them and the Julia code.
+        branch_functions = ["giulia-compiler" => ["run_code", "convert_julia_code", "parse_written_code"]],
+        helpers = [HelpTable => "HelpTable.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
         julia_tests = layer_guards,
+        method_questions = [MethodQuestion(ProjecturedJuliaTest, :has_iteration, iterate, [nothing])],
         # The lists of the keys and of the events that a test sends, and the tables of three tests.
         test_constants = [ProjecturedPlatform.StyleModule => (:_IMAGE_SIZE_SOURCE,), ProjecturedPlatformTest => (:POSITION_NAVIGATION_KEYS, :TREE_NAVIGATION_KEYS),
             ProjecturedKernelTest => (:_ALL_KEY_SYMBOLS, :_ALL_KEY_EVENTS, :_MOUSE_SAMPLE_XY, :_ALL_MOUSE_EVENTS, :_ALL_READER_EVENTS),
-            ProjecturedMathTest => (:_TREE_STABLE,), ProjecturedJuliaTest => (:_JULIA_KINDS_OF_AN_EDIT, :_CE_TOOLS)],
-        # A test makes the steps of a text with a type in a variable.
-        called_types = Type[ProjecturedKernel.ReferenceModule.ReferenceStep])
+            ProjecturedMathTest => (:_TREE_STABLE,), ProjecturedJuliaTest => (:_JULIA_KINDS_OF_AN_EDIT, :_CE_TOOLS)])
 end

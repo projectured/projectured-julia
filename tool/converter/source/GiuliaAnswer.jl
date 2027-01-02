@@ -1,13 +1,13 @@
 # Gives a converted program to Giulia, and reads what Giulia says about each definition.
 #
-# The converter starts a server of Giulia with a new store for each report, because a
-# fault of the server can leave a store that refuses each later edit.
-#
-# The store first gets the library of Giulia, and the program starts with it. The command
-# `giulia set <branch> --from <program>` takes all definitions of the program as one text.
+# A store first gets the library of Giulia, and the program starts with it. The command
+# `giulia set <branch> --from <program> --whole` takes all definitions of the program as one text.
 # When the reader of Giulia refuses a definition, it stores nothing and names each such
 # definition. So the converter sends the program again without them, and the checker of
 # Giulia then says what it refuses.
+#
+# The converter works in branches of its own, whose names start with `converter-`. The branch that
+# the rules name gets the program in one step, when Giulia takes it.
 
 """
 What Giulia says about one definition:
@@ -31,7 +31,7 @@ What Giulia says about a program.
 - `version`: the version of Giulia.
 - `verdicts`: an entry for each definition that the converter sent, by its index.
 - `lost`: each error of the last answer of Giulia whose definition the converter did not find.
-- `kept`: the definitions that the program in a store has, by their indices.
+- `kept`: the definitions that the branch of the rules has, by their indices.
 - `stand_ins`: the types that an abstract type stands for in this program.
 - `missing_functions`: the functions of Julia that the table refuses and that Giulia does not have.
 - `stored_values`: the constants with the value that Julia computed, by their indices, each with the
@@ -74,29 +74,38 @@ function describe_giulia_version(version::AbstractString, fixed::AbstractString 
 end
 
 """
-Give the program to a new store of Giulia. `giulia_file` is the file `giulia` that a
-checkout of Giulia builds in its root folder.
+Give the program to Giulia. `giulia_file` is the file `giulia` that a checkout of Giulia builds in its root folder.
+
+The branch of the rules in the store `store` gets the program. A server that runs for the store gets the requests, and without
+one a server runs until the end. Without `store`, the converter makes a store for this call, which goes away with its end.
 
 First come the definitions that the table accepts. The converter takes away what the
-checker refuses, until Giulia refuses none of them. This is the program for a store, and
-with `folder`, `giulia save` writes its files there. Another request has the refused methods
+checker refuses, until Giulia refuses none of them. This is the program of the branch. Another request has the refused methods
 too, to find a row of the table that is old. No request has a method with the name of an
 abstract type, because Giulia then refuses the text as a whole.
 
 With `stops`, each method that Giulia does not take has a body that only stops, as
 [`StoppingMethod.jl`](StoppingMethod.jl) says. This is a program for a run, and not for a count.
 """
-function ask_giulia(program::ConvertedProgram, giulia_file::String; folder::Union{String, Nothing} = nothing, stops::Bool = false)
+function ask_giulia(program::ConvertedProgram, giulia_file::String; store::Union{String, Nothing} = nothing, stops::Bool = false)
     answer = GiuliaAnswer(read_giulia_version(giulia_file), Dict(), [])
+    judge(command) = judge_program!(answer, program, command; stops)
+    if store !== nothing
+        command = joinpath(store, "giulia")
+        has_server(command) ? judge(command) : run_giulia_server(judge, giulia_file, store) || error("the server of Giulia does not start for ", store)
+        return answer
+    end
     mktempdir() do parent
         for attempt in 1:5
-            is_started = run_giulia_server(command -> judge_program!(answer, program, command, folder; stops), giulia_file, joinpath(parent, string("store-", attempt)))
-            is_started && return nothing
+            run_giulia_server(judge, giulia_file, joinpath(parent, string("store-", attempt))) && return nothing
         end
         error("the server of Giulia does not start")
     end
     return answer
 end
+
+"Whether a server runs for the store with this command. Without one, the exit code of a command is 100."
+has_server(command::String) = isfile(command) && run(pipeline(ignorestatus(`$command list main`); stdout = devnull, stderr = devnull)).exitcode != 100
 
 """
 Start a server for the store in `folder`, call `ask` with the file of its command, and stop
@@ -126,44 +135,99 @@ function run_giulia_server(ask, giulia_file::String, folder::String)
     end
 end
 
-"The branch of the new store with the program of the last request."
-const TRIAL_BRANCH = "trial"
+"The branch with the program of the last request."
+const TRIAL_BRANCH = "converter-trial"
 
-"The branch of the new store with the trial program and the own text of one method that only stops."
-const METHOD_BRANCH = "method"
+"The start of the name of each branch with the trial program and the own text of one method that only stops. A branch with the name of a deleted one gets its process, and the first change there reads the whole program again. So each of these branches has a number."
+const METHOD_BRANCH = "converter-method"
 
-"The branch of the new store with the library of Giulia and the support functions."
-const LIBRARY_BRANCH = "library"
+"The branch with the library of Giulia and the support functions."
+const LIBRARY_BRANCH = "converter-library"
+
+"The name from which each new definition gets its long number, together with its own name. So a definition has the same number in each new store."
+const NUMBER_SOURCE = "converter"
 
 """
-The program of the trial branch over all rounds of one server. `number` is the program that Giulia took last, or `nothing`
-before the first one. `other_text` is the text of the branch `start`, as `show` prints it below its first line, which names the program.
+The program of the trial branch over all rounds. `number` is the program that Giulia took last, or the one from which the branch starts.
+`other_text` is the text of the branch `start`, which stands behind the definitions in each request.
+While methods come back alone, `branch` names the branch with the program that Giulia took last, and `method_count` is the count of the branches for one method.
 """
 mutable struct TrialProgram
     const command::String
     const start::String
     const other_text::String
-    number::Union{Int, Nothing}
+    number::Int
+    branch::String
+    method_count::Int
 end
 
-TrialProgram(command::String, start::String) = TrialProgram(command, start, last(split(read(`$command show $start`, String), '\n'; limit = 2)), nothing)
+TrialProgram(command::String, start::String, number::Int) = TrialProgram(command, start, read_branch_text(command, start), number, TRIAL_BRANCH, 0)
 
-"Put the library of Giulia into the store. Giulia takes the files of its last commit, so other files in the folder are an error."
+"The text of a branch, as `show` prints it below its first line, which names the program."
+read_branch_text(command::String, branch::String) = String(last(split(read(`$command show $branch`, String), '\n'; limit = 2)))
+
+"The names of the branches of a store."
+list_branches(command::String) = String[branch["branch"] for branch in ask_command(command, ["branches"])["branches"]]
+
+"""
+Make the trial branch, and give its program. It starts from the program that the branch of the rules has, so Giulia checks only what
+differs. Without this branch, it starts from the library. A conversion that did not come to its end left branches, which go away.
+"""
+function start_trial(program::ConvertedProgram, command::String)
+    start, branch = get_start_branch(program), program.names.rules.branch
+    branches = list_branches(command)
+    for left in filter(name -> name == TRIAL_BRANCH || any(head -> startswith(name, string(head, '-')), (METHOD_BRANCH, QUESTION_BRANCH)), branches)
+        ask_command(command, ["delete-branch", left])
+    end
+    branch in branches || return TrialProgram(command, start, ask_for_program(command, ["branch", TRIAL_BRANCH, start]))
+    ask_for_program(command, ["branch", TRIAL_BRANCH, branch])
+    return TrialProgram(command, start, ask_for_program(command, ["merge", start, TRIAL_BRANCH]))
+end
+
+"""
+Give the branch of the rules the program of the trial branch. This is one step of the store: the branch has the old program or the new one, also when
+the process ends here. The trial branch started from the branch of the rules, so the merge only moves the branch, and it keeps an edit that somebody made
+there during the conversion, or names the conflict.
+"""
+function give_program(program::ConvertedProgram, command::String)
+    branch = program.names.rules.branch
+    return ask_for_program(command, branch in list_branches(command) ? ["merge", TRIAL_BRANCH, branch] : ["branch", branch, TRIAL_BRANCH])
+end
+
+"""
+Send a command that gives a branch a program, and return the number of this program. The errors of its definitions belong to it, so they are no error
+here. A merge with conflicts changes nothing, and its answer has the number of the old program.
+"""
+function ask_for_program(command::String, arguments; input = "")
+    # The answer to a large merge leaves out its changes, and only the number of the program matters here.
+    answer = read_json(run_request(command, arguments, input, compute_time_limit(input)))
+    answer isa Dict && haskey(answer, "program") && !haskey(answer, "conflicts") || error("`giulia ", join(arguments, ' '), "` gives no program: ", first(string(answer), 1000))
+    return answer["program"]::Int
+end
+
+"""
+Put the library of Giulia and the support functions into their branch. Giulia takes the files of the last commit of the library, so other files in the
+folder are an error. A store that has the library keeps it, and another library than that of the store is an error: a store also keeps its version of Giulia.
+"""
 function load_library(command::String, library::GiuliaLibrary)
     isempty(library.folder) && return nothing
     isempty(readchomp(`git -C $(library.folder) status --porcelain .`)) || error("the library of Giulia in ", library.folder, " has changes without a commit")
     answer = ask_command(command, ["load", library.folder, LIBRARY_BRANCH])
-    haskey(answer, "program") && isempty(answer["errors"]) || error("the store does not take the library of Giulia: ", first(string(answer), 1000))
-    isempty(library.support_names) && return nothing
-    answer = ask_command(command, ["set", LIBRARY_BRANCH, "--from", string(answer["program"]), "--all"]; input = get_support_text(library))
+    haskey(answer, "program") && isempty(answer["errors"]) || error("the store does not take the library of Giulia. A new version of Giulia needs a store in a new folder. The answer: ", first(string(answer), 1000))
+    # The groups of an earlier conversion have the older support functions.
+    groups = split(read_branch_text(command, LIBRARY_BRANCH), r"^(?=# group )"m)
+    text = string(join(filter(!startswith(string("# group ", SUPPORT_GROUPS)), groups)), "\n", get_support_text(library))
+    answer = ask_command(command, ["set", LIBRARY_BRANCH, "--from", string(answer["program"]), "--whole", "--numbers-of", NUMBER_SOURCE, "--all"]; input = text)
     haskey(answer, "program") && isempty(answer["errors"]) || error("Giulia refuses the support functions of the converter: ", first(string(get(answer, "errors", answer)), 1000))
     return nothing
 end
 
-function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command::String, folder; stops::Bool = false)
+"Give the program to the server with this command, and write what it says into `answer`. The branch of the rules gets the program."
+function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command::String; stops::Bool = false)
     load_library(command, program.names.library)
-    trial = TrialProgram(command, get_start_branch(program))
+    trial = start_trial(program, command)
     stops && stop_unconverted_methods!(answer, program)
+    stops && stop_users_of_lost_names!(answer, program)
     verdicts = answer.verdicts
     can_send(converted) = !isempty(converted.text) && converted.definition.kind !== :other &&
         !any(reason -> reason.kind === :method_of_abstract_type, keys(converted.reasons))
@@ -183,14 +247,21 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
     append!(answer.kept, kept)
     merge!(verdicts, answer.stopping_methods)
     append!(answer.stand_ins, sort!(collect(stand_ins); by = thing -> get_thing_key(program.names, thing)))
-    folder === nothing || ask_command(command, ["save", TRIAL_BRANCH, folder])
-    # The next questions are only for a count, and a program with `stops` is for a run.
-    stops && return nothing
+    give_program(program, command)
+    # These questions are only for a count, and a program with `stops` is for a run.
+    stops || judge_refused_definitions!(answer, program, trial, can_send, kept)
+    ask_command(command, ["delete-branch", TRIAL_BRANCH])
+    return nothing
+end
+
+"Ask Giulia about the methods that the table refuses, next to the definitions `kept` of the program, and about the functions of Julia that the table does not have."
+function judge_refused_definitions!(answer::GiuliaAnswer, program::ConvertedProgram, trial::TrialProgram, can_send, kept::Vector{Int})
+    verdicts = answer.verdicts
     good = filter(index -> verdicts[index].outcome in (:accepted, :blocked), kept)
     refused = [index for (index, converted) in enumerate(program.definitions) if can_send(converted) && !is_accepted(converted) && converted.definition.kind === :method]
     judge_definitions!(answer, program, refused, [good; refused], trial; keeps_refused = true)
     names = unique(reason.detail for converted in program.definitions for reason in keys(converted.reasons) if is_function_reason(reason))
-    union!(answer.missing_functions, find_missing_functions(program, sort!(names), command))
+    union!(answer.missing_functions, find_missing_functions(program, sort!(names), trial.command))
     return nothing
 end
 
@@ -233,6 +304,7 @@ text again without it. Without `keeps_refused`, it also does so for a definition
 checker refuses. When the message asks for another form, the text has this form the next time. A
 refused definition that needs such a changed one, also through others, waits for the next answer.
 With `stops`, a refused method gets a body that only stops, and an error about a definition that is not there refuses a method too.
+A method with a lasting error ([`is_lasting_message`](@ref)) then stops at once.
 `judge_program!` then gives each stopped method its text one more time.
 
 Each round gives a definition another form, stops one or leaves one out, so the rounds end. A round that changes nothing
@@ -251,7 +323,8 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         answer = send_program!(trial, text)
         haskey(answer, "errors") || error("Giulia refuses the program: ", first(string(answer), 1000))
         is_missing(message) = misses_definition(program, message)
-        messages = find_errors!(is_missing, result.lost, program, sent, places, answer["errors"])
+        lines = Dict{Int, Vector{Int}}()
+        messages = find_errors!(is_missing, result.lost, program, sent, places, answer["errors"]; lines)
         errors = Dict(index => first(found) for (index, found) in messages)
         write_round_line(stderr, round_count, length(sent), length(errors), time() - start)
         for (index, message) in errors
@@ -268,12 +341,29 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         changed = keeps_refused ? Set{Int}() : write_other_forms!(program, sent, refused, messages)
         # A call of a method with an error has no complete type, also through methods without an error. So an error of a caller can go away with the other form of the method.
         waiting = haskey(answer, "program") ? find_blocked(program, sent, changed; with_library = true) : Set{Int}()
-        setdiff!(refused, changed, waiting)
-        stops && haskey(answer, "program") && setdiff!(refused, find_waiting_callers(program, sent, refused))
-        isempty(changed) && isempty(refused) && error("Giulia still refuses these definitions, and this round changes nothing: ", join_refused_names(program, errors))
+        # With `stops`, a method with a lasting error waits for nothing. Each round that keeps such a method hides the errors of its callers.
+        given = stops ? Set(get_name(program.names, program.definitions[index].thing) for index in sent if program.definitions[index].thing !== nothing) : Set{String}()
+        lasting = Set(index for index in refused if stops && any(message -> is_lasting_message(message, program.definitions[index].text, given), messages[index]))
+        setdiff!(refused, changed, setdiff(waiting, lasting))
+        stops && haskey(answer, "program") && setdiff!(refused, setdiff(find_waiting_callers(program, sent, refused), lasting))
+        lost = filter(index -> lose_table_values!(program, index, lines[index]) || stops && lose_start_values!(program, index, messages[index]), refused)
+        setdiff!(refused, lost)
+        isempty(changed) && isempty(refused) && isempty(lost) && error("Giulia still refuses these definitions, and this round changes nothing: ", join_refused_names(program, errors))
         stops && filter!(index -> !stop_method!(result, program, index, GiuliaVerdict(is_missing(errors[index]) ? :unknown : :refused, errors[index])), refused)
         indices = filter(index -> !(index in refused), indices)
     end
+end
+
+"""
+Whether no other form of a called method changes `message` about the definition with this `text`. It names a form that Giulia does not
+have, or a name that is not there. A name of `given`, which has the names of the definitions in the program, can come back with its
+definition. A message about a name to which the text itself gives a value or a body is no message about a missing name.
+"""
+function is_lasting_message(message::String, text::String, given)
+    found = match(LASTING_MESSAGE, message)
+    found === nothing && return false
+    name = found[1]
+    return name === nothing || !(name in given) && !occursin(Regex(string("\\bfunction \\Q", name, "\\E\\(|^\\s*\\Q", name, "\\E(?:(?:::|\\()[^=\\n]*)? = "), "m"), text)
 end
 
 "A round with fewer definitions takes only some seconds, so it writes no line."
@@ -296,19 +386,124 @@ Convert each definition of `refused` again that has a message that asks for anot
 the definitions that changed. One answer can name many variables of a definition, so a definition that
 changes gets the forms of all its messages at the same time.
 
-When methods of one function call this function, Giulia names one of them in each answer. So
-all methods of such a circle that are in `sent` get a written result type at the same time.
+When methods of one function call this function, directly or through a helper, Giulia names one of them in each answer.
+So all methods of [`find_circle_methods`](@ref) get a written result type at the same time. A method that gives a closure to a function of such a circle
+keeps its form, and only the methods of this function get the type. The same is true for a constructor that gets a closure, which the message names with its slot.
 """
 function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refused::Set{Int}, messages)
     definitions = program.definitions
-    changed = filter(index -> count(message -> write_other_form!(program, index, message), messages[index]) > 0, refused)
-    circles = Dict(definitions[index].thing => first(messages[index]) for index in refused if find_message_kind(first(messages[index])) === :result_type)
-    for index in sent
-        thing = definitions[index].thing
-        haskey(circles, thing) && calls_own_function(definitions[index]) && write_other_form!(program, index, circles[thing]) && push!(changed, index)
+    changed = Set{Int}(add_missing_values!(program, refused, messages))
+    for index in setdiff(refused, changed)
+        tried = Set{Set{Symbol}}()
+        foreach(message -> find_message_kind(message) !== :closure_circle && write_other_form!(program, index, message, tried) && push!(changed, index), messages[index])
     end
+    circles = Dict(definitions[index].thing => first(messages[index]) for index in refused if find_message_kind(first(messages[index])) === :result_type)
+    for index in find_circle_methods(program, sent, keys(circles))
+        write_other_form!(program, index, circles[definitions[index].thing]) && push!(changed, index)
+    end
+    for index in refused, message in messages[index], name in find_closure_takers(program.names, message)
+        # An answer can name many methods that give a closure to the same function. The first one changes the function, and each other one waits for the next answer too.
+        takers = find_circle_methods(program, sent, [name])
+        union!(changed, filter(taker -> !(taker in changed) && write_other_form!(program, taker, message), takers))
+        isdisjoint(takers, changed) || push!(changed, index)
+    end
+    callers = Dict{String, Vector{Int}}()                   # the slot of a method that gets a closure, with the methods that give one
+    for index in setdiff(refused, changed), message in messages[index]
+        found = match(CLOSURE_CIRCLE_MESSAGE, message)
+        found === nothing || push!(get!(Vector{Int}, callers, normalize_slot(found[1])), index)
+    end
+    for taker in (isempty(callers) ? Int[] : sent)
+        definitions[taker].definition.kind === :method && !(:replacement in definitions[taker].forms) || continue
+        givers = get(callers, compute_slot(definitions[taker]), Int[])
+        isempty(givers) || !give_forms!(program, taker, (:result_type,)) || union!(changed, givers, taker)
+    end
+    foreach(index -> index in changed || !leave_new_form!(program, index, first(messages[index])) || push!(changed, index), refused)
     return changed
 end
+
+"The functions that get a closure in a circle of methods, which the message names. The list is empty for another message."
+function find_closure_takers(names::ProgramNames, message::String)
+    found = match(CLOSURE_CIRCLE_MESSAGE, message)
+    found === nothing && return Thing[]
+    return [need.thing for need in find_named_things(names, join((name[1] for name in eachmatch(r"([^\s(),]+)\(", found[1])), " "))]
+end
+
+"""
+Give a refused definition an older form: first a loop in place of each list from a rule, then also an `if`, a block and an assignment as lines in front of the
+statement with their value, or the text without the form of its source. The result is `false` when the definition has the oldest form already.
+"""
+function leave_new_form!(program::ConvertedProgram, index::Int, message::String)
+    old = program.definitions[index]
+    has_fixed_form = any(in(old.forms), (OLDER_FORMS, :replacement, STOPPING_BODY)) || !(old.definition.kind in (:method, :struct, :constant))
+    for form in (LOOP_LISTS, OLDER_FORMS)
+        (has_fixed_form || form in old.forms) && continue
+        new = convert_definition(program.names, old.definition, union(old.forms, [form]))
+        new !== nothing && is_accepted(new) && new.text != old.text && (program.definitions[index] = new; keep_refusal!(program, old, message); return true)
+    end
+    return leave_source_form!(program, index, message)
+end
+
+"Keep the first message about a form that the definition left, for the report."
+keep_refusal!(program::ConvertedProgram, old::ConvertedDefinition, message::String) = get!(program.names.refused_forms, get_refusal_key(old), message)
+
+"The key of a definition in `refused_forms`."
+get_refusal_key(converted::ConvertedDefinition) = (converted.definition.file, converted.definition.line, get_label(something(converted.thing, (Main, :unknown))))
+
+"""
+Give a refused definition the text of the converter with the comments of the source, and when Giulia refuses this too, without them. The result is `false`
+when it has this text already.
+"""
+function leave_source_form!(program::ConvertedProgram, index::Int, message::String)
+    old = program.definitions[index]
+    refused_text = write_source_form(program.names, old).text
+    for form in (CONVERTED_TEXT, PLAIN_TEXT)
+        refused_text == old.text && return false
+        form in old.forms && continue
+        converted = ConvertedDefinition(old.definition, old.thing, old.counts, old.text, old.reasons, old.needs, union(old.forms, [form]))
+        write_source_form(program.names, converted).text == refused_text && continue
+        program.definitions[index] = converted
+        keep_refusal!(program, old, message)
+        return true
+    end
+    return false
+end
+
+"""
+Convert the table of a module again without the values that Giulia refuses, such as a type that the program does not have, or one that Giulia does not
+take as a value yet. The lines of the errors give the rows of these values, whatever the message says. Each one is a `LostValue` then, and the table keeps the
+other values. The result is `false` for another definition, and when no line gives a new text.
+"""
+function lose_table_values!(program::ConvertedProgram, index::Int, lines::Vector{Int})
+    old = program.definitions[index]
+    is_table_function(old.thing) && !(STOPPING_BODY in old.forms) || return false
+    text = split(old.text, '\n')
+    rows = [findprev(contains(TABLE_ROW), text, min(line, length(text))) for line in lines]
+    forms = [make_lost_form(match(TABLE_ROW, text[row])[1]) for row in rows if row !== nothing]
+    new = convert_definition(program.names, old.definition, union(old.forms, forms))
+    is_accepted(new) && new.text != old.text || return false
+    program.definitions[index] = new
+    return true
+end
+
+"""
+Convert a test or a start of the program again without the values of the constants that Giulia refuses, such as a pool of connections whose type it does not have.
+The methods that read such a constant stop, and the start can run. The result is `false` for another definition, and when no message names such a constant.
+"""
+function lose_start_values!(program::ConvertedProgram, index::Int, messages::Vector{String})
+    old = program.definitions[index]
+    constants = get(program.names.reached_constants, old.thing, Thing[])
+    missing_names = Set(found[1] for message in messages for found in (match(LASTING_MESSAGE, message),) if found !== nothing)
+    # The list has the scoped value of a constant, and the message names one of the two.
+    start_values = list_start_values(program.names)
+    is_lost(thing) = get_name(program.names, thing) in missing_names || haskey(start_values, thing) && get_name(program.names, start_values[thing]) in missing_names
+    any(is_lost, constants) || return false
+    filter!(!is_lost, constants)
+    program.definitions[index] = convert_definition(program.names, old.definition, old.forms)
+    return true
+end
+
+"The first line of a row in the table of a module, with the text of its name."
+const TABLE_ROW = r"^    if \(name === (.+)\)$"
 
 """
 Whether a method calls the function that it belongs to. The needs name only the functions of the program, so the code says it
@@ -322,23 +517,65 @@ function calls_own_function(converted::ConvertedDefinition)
 end
 
 """
+The methods and the structs of `sent` that belong to a function of `things` and come back to this function: a method calls it directly, or through
+other methods of the program, however many. The needs name only the functions of the program, so a method of a function of a
+library is in the result only when it calls the function directly.
+"""
+function find_circle_methods(program::ConvertedProgram, sent, things)
+    users = make_user_table(program, sent)
+    methods = Dict{Tuple{Thing, Int, Int}, Vector{Int}}()
+    for index in sent
+        converted = program.definitions[index]
+        converted.definition.kind in (:method, :struct) && converted.thing !== nothing && converted.thing in things && push!(get!(methods, get_called(converted), Int[]), index)
+    end
+    found = Set{Int}()
+    for (called, indices) in methods
+        callers = find_callers(program, called, users)
+        foreach(index -> (index in callers || calls_own_function(program.definitions[index])) && push!(found, index), indices)
+    end
+    return filter(in(found), sent)
+end
+
+"""
+What a call names: the function or the struct of a definition, and the least and the largest count of the values that it takes. The constructors of
+a struct can take each count. The two numbers are no range, because the hash of a range reads its elements, and `0:typemax(Int)` has too many.
+"""
+get_called(converted::ConvertedDefinition) = (converted.thing, (converted.definition.kind === :struct ? (0, typemax(Int)) : (first(converted.counts), last(converted.counts)))...)
+
+"The methods and the structs that call `called`, the result of [`get_called`](@ref), also through other ones. `users` is the table of [`make_user_table`](@ref)."
+function find_callers(program::ConvertedProgram, called, users)
+    callers = Set{Int}(); asked = Set([called]); waiting = [called]
+    while !isempty(waiting)
+        thing, least, largest = pop!(waiting)
+        for (user, count) in get(users, thing, ())
+            converted = program.definitions[user]
+            (count == -1 || least <= count <= largest) && converted.definition.kind in (:method, :struct) && !(user in callers) || continue
+            push!(callers, user)
+            converted.thing === nothing && continue                # no call names the method of a value that is called, such as `(box::Box)(3)`
+            next = get_called(converted)
+            next in asked || (push!(asked, next); push!(waiting, next))
+        end
+    end
+    return callers
+end
+
+"""
 Convert a definition again when the message asks for a form that it does not have yet, such as
 a written result type. The form of a struct is the form of its constructors. The result is `false`
-when there is no other form. A message about a variable with values of two types names the variable,
-so each such variable has forms of its own, and so has each tuple that does not fit into its list.
-Such a variable gets one of its own in each branch when the code permits it, because its type stays
-exact then. Else, or when the message comes again, it gets an open type. The forms of `NAMED_FORMS`
-have the name of a variable, a part, an argument or a function too. A result that does not fit to the type that Julia finds
+when there is no other form. Each tuple that does not fit into its list has a form of its own, and the forms of `NAMED_FORMS`
+have the name of a variable, a part, an argument or a function. A result that does not fit to the type that Julia finds
 gets the type `Any`, and so does a tuple that Giulia must convert for a list or for a result. The name of a field gets the type `Symbol`
 at `getfield` and `isdefined` only when the message comes again: in a newer Giulia, both also take the number of a part. A constant has only the form with
 an exact value and those of `CONSTANT_KINDS`. A method that only stops has no other body, so only its signature gets the form.
+
+`tried` gets each set of forms that the definition had here. The table of a module can have a thousand messages that all ask for the same form, and one
+conversion of it can take some seconds. So no set of forms is converted two times for the messages of one answer.
 """
-function write_other_form!(program::ConvertedProgram, index::Int, message::String)
+function write_other_form!(program::ConvertedProgram, index::Int, message::String, tried = Set{Set{Symbol}}())
     old = program.definitions[index]
     is_constant = old.definition.kind === :constant
     kind = find_message_kind(message)
     form = !is_constant || kind in CONSTANT_KINDS ? get(ANSWER_FORMS, kind, :none) : kind === :open_result ? EXACT_VALUE : :none
-    variable = form === :open_start ? match(r"^(\S+) is .+, .+ gives ", message) : nothing
     named = haskey(NAMED_FORMS, form) ? match(NAMED_FORMS[form][1], message) : nothing
     item = match(LIST_ITEM_MESSAGE, message)
     (form === :none || :replacement in old.forms || !(old.definition.kind in (:method, :struct, :constant))) && return false
@@ -346,17 +583,21 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
         form === :open_named_parts ? ((form,), (form, :result_type), (WIDE_RESULT,)) :
         form === :exact_field_name ? ((form,), (form, EXACT_READ_NAME)) :
         kind === :mixed_list ? ((:open_call,), (:mixed_list,)) :
-        variable !== nothing ? ((make_branch_form(variable[1]),), (form, make_open_form(variable[1]))) :
         named !== nothing ? ((form, NAMED_FORMS[form][2](named)),) : item !== nothing ? ((form, make_item_form(item[1], item[2])), (OPEN_RULE_LIST,), (:open_call,), (:mixed_list,)) : ((form,),)
-    for forms in choices
-        issubset(forms, old.forms) && continue
-        new = STOPPING_BODY in old.forms ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., forms...]) :
-            convert_definition(program.names, old.definition, union(old.forms, forms))
-        new !== nothing && is_accepted(new) && new.text != old.text || continue
-        program.definitions[index] = new
-        return true
-    end
-    return false
+    return any(forms -> give_forms!(program, index, forms, tried), choices)
+end
+
+"Convert a definition again with more `forms`. The result is `false` when the definition has them, when `tried` has them, or when they give no other text."
+function give_forms!(program::ConvertedProgram, index::Int, forms, tried = Set{Set{Symbol}}())
+    old = program.definitions[index]
+    all_forms = union(old.forms, forms)
+    (issubset(forms, old.forms) || all_forms in tried) && return false
+    push!(tried, all_forms)
+    new = STOPPING_BODY in old.forms ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., forms...]) :
+        convert_definition(program.names, old.definition, all_forms)
+    new !== nothing && is_accepted(new) && new.text != old.text || return false
+    program.definitions[index] = new
+    return true
 end
 
 """
@@ -400,8 +641,17 @@ The call `name(types...)`, or `nothing` when the program has a method for it. Ju
 converter, so the program has no method for one. The types have the names of Giulia.
 """
 function find_missing_method(program::ConvertedProgram, name::AbstractString, types)
-    has_method = isdefined(Base, Symbol(name)) && has_own_method(program.names, getglobal(Base, Symbol(name)), [find_julia_type(program.names, type) for type in types])
+    has_method = isdefined(Base, Symbol(name)) && has_own_method(program.names, getglobal(Base, Symbol(name)), end_with_list([find_julia_type(program.names, type) for type in types]))
     return has_method ? nothing : string(name, "(", join(types, ", "), ")")
+end
+
+"""
+The types of values as a `Tuple` of Julia takes them. A call such as `call(items..., last)` has a list of any length before its
+last value, and a `Tuple` takes such a list only at its end. So the list then stands for each value from its place on.
+"""
+function end_with_list(types)
+    place = findfirst(type -> type isa Core.TypeofVararg, types)
+    return place === nothing || place == length(types) ? types : Any[types[1:place-1]; Vararg{Any}]
 end
 
 "The type of Julia for a type in a message of Giulia, such as `Vector{Box}`, or `Any` when the converter does not know it."
@@ -413,7 +663,7 @@ function find_julia_type(names::ProgramNames, text::AbstractString)
     if parts !== nothing
         types = [find_julia_type(names, part) for part in split_types(parts[2])]
         parts[1] == "Pair" && return Pair{types...}
-        return parts[1] == "Union" ? Union{types...} : parts[1] == "Tuple" ? Tuple{types...} : parts[1] == "Vararg" ? Vararg{only(types)} : Vector{only(types)}
+        return parts[1] == "Union" ? Union{types...} : parts[1] == "Tuple" ? Tuple{end_with_list(types)...} : parts[1] == "Vararg" ? Vararg{only(types)} : Vector{only(types)}
     end
     named = match(r"^@NamedTuple\{(.*)\}$", text)
     if named !== nothing
@@ -469,7 +719,8 @@ struct that has an error.
 The type above such a type is in the result too when the text does not define it.
 """
 function find_missing_types(program::ConvertedProgram, indices::Vector{Int})
-    defined = Set(program.definitions[index].thing for index in indices if makes_type(program.definitions[index].definition))
+    gives_type(converted) = makes_type(converted.definition) || converted.thing in program.names.type_names
+    defined = Set(program.definitions[index].thing for index in indices if gives_type(program.definitions[index]))
     is_type(thing) = find_meaning(program.names, thing...).kind === :type
     things = Set{Thing}()
     for index in indices
@@ -560,7 +811,7 @@ function join_texts(program::ConvertedProgram, indices::Vector{Int}, stand_ins =
     for file in files
         print(io, "# group ", get_group_name(program, file), "\n\n"); line += 2
         for index in by_file[file]
-            text = program.definitions[index].text
+            text = write_source_form(program.names, program.definitions[index]).text
             push!(places, (line, index))
             print(io, text, "\n\n"); line += count(==('\n'), text) + 2
         end
@@ -614,26 +865,25 @@ end
 is_server_fault(answer) = startswith(get(answer, "error", ""), "a fault in the server")
 
 """
-Give the definitions of a program to Giulia as one text, and return its answer. The text goes
+Give some definitions to Giulia as one text, and return its answer. The text goes
 into the trial branch, which starts from the branch `start` each time: that of the library, or
 the empty branch `main`. So no request sees a definition of an earlier one.
 """
 function send_text(command::String, text::String, start::String)
     ask_command(command, ["delete-branch", TRIAL_BRANCH])
-    number = ask_command(command, ["branch", TRIAL_BRANCH, start])["program"]
+    number = ask_for_program(command, ["branch", TRIAL_BRANCH, start])
     return ask_command(command, ["set", TRIAL_BRANCH, "--from", string(number), "--all"]; input = text)
 end
 
 """
-Give the definitions of a program to Giulia as [`send_text`](@ref) does, and return its answer. After the first program, the
-text is the next form of the whole branch: Giulia finds the definitions that differ, and checks only these and what they
+Give the definitions of a program to Giulia, and return its answer. The
+text is the next form of the whole trial branch: Giulia finds the definitions that differ, and checks only these and what they
 change. So a round costs about as much as its changes, and the store does not keep a whole program for each round. The
 text of the branch `start` stands behind the definitions, so the lines of the answer do not move. An error in it is no
-verdict about a definition.
+verdict about a definition. A new definition gets its long number from its name ([`NUMBER_SOURCE`](@ref)).
 """
 function send_program!(trial::TrialProgram, text::String)
-    answer = trial.number === nothing ? send_text(trial.command, text, trial.start) :
-        ask_command(trial.command, ["set", TRIAL_BRANCH, "--from", string(trial.number), "--whole", "--all"]; input = string(text, "\n", trial.other_text))
+    answer = ask_command(trial.command, ["set", TRIAL_BRANCH, "--from", string(trial.number), "--whole", "--numbers-of", NUMBER_SOURCE, "--all"]; input = string(text, "\n", trial.other_text))
     haskey(answer, "program") ? (trial.number = answer["program"]) :
         foreach(entry -> get(entry, "line", 0) <= count('\n', text) || error("Giulia refuses the text of the branch `", trial.start, "`: ", entry["message"]), get(answer, "errors", ()))
     return answer
@@ -641,45 +891,60 @@ end
 
 """
 Give the text of one definition, which the trial program has already, to Giulia, and return the errors of its answer. The text goes into
-a branch of its own. The trial branch takes the program of this branch only when there is no error, so a refused text never changes it.
+a branch of its own. The next trial starts from this branch only when there is no error, so a refused text changes nothing.
+[`move_trial_branch!`](@ref) gives the trial branch the last program.
 """
 function try_definition!(trial::TrialProgram, text::String)
-    ask_command(trial.command, ["delete-branch", METHOD_BRANCH])
-    number = ask_command(trial.command, ["branch", METHOD_BRANCH, TRIAL_BRANCH])["program"]
-    answer = ask_command(trial.command, ["set", METHOD_BRANCH, "--from", string(number), "--all"]; input = text)
+    trial.method_count += 1
+    branch = string(METHOD_BRANCH, '-', trial.method_count)
+    number = ask_command(trial.command, ["branch", branch, trial.branch])["program"]
+    answer = ask_command(trial.command, ["set", branch, "--from", string(number), "--all"]; input = text)
     haskey(answer, "errors") || error("Giulia gives no answer about a definition: ", first(string(answer), 1000))
-    isempty(answer["errors"]) || return answer["errors"]
-    ask_command(trial.command, ["delete-branch", TRIAL_BRANCH])
-    trial.number = ask_command(trial.command, ["branch", TRIAL_BRANCH, METHOD_BRANCH])["program"]
+    is_taken = isempty(answer["errors"])
+    old = is_taken ? trial.branch : branch
+    old == TRIAL_BRANCH || ask_command(trial.command, ["delete-branch", old])
+    is_taken && (trial.branch = branch)
     return answer["errors"]
+end
+
+"Give the trial branch the program with the methods that came back alone."
+function move_trial_branch!(trial::TrialProgram)
+    trial.branch == TRIAL_BRANCH && return nothing
+    ask_command(trial.command, ["delete-branch", TRIAL_BRANCH])
+    trial.number = ask_command(trial.command, ["branch", TRIAL_BRANCH, trial.branch])["program"]
+    ask_command(trial.command, ["delete-branch", trial.branch])
+    trial.branch = TRIAL_BRANCH
+    return nothing
 end
 
 """
 The messages about each definition. The first one says more than that another definition is not there,
 when `is_missing` finds such a message. The reader of Giulia names a line of the text, and its
 checker names the slot of a definition. The errors without a definition become the content of `lost`:
-an error of a round before can go away with another form of a definition.
+an error of a round before can go away with another form of a definition. `lines` gets the lines of the errors in each definition, and its first line is 1.
 """
-function find_errors!(is_missing, lost::Vector{String}, program::ConvertedProgram, indices, places, entries)
+function find_errors!(is_missing, lost::Vector{String}, program::ConvertedProgram, indices, places, entries; lines = Dict{Int, Vector{Int}}())
     errors = Dict{Int, Vector{String}}()
     slots = nothing
     empty!(lost)
     for entry in entries
         if haskey(entry, "slot")
             slots === nothing && (slots = make_slot_table(program, indices))
+            line = get(entry, "line", 1)
             slot = normalize_slot(entry["slot"])
             # A method inside a struct belongs to the definition of the struct.
             index = get(() -> get(slots, first(eachsplit(slot, r"[({]")), nothing), slots, slot)
         else
             position = searchsortedlast(places, (entry["line"], typemax(Int)))
             index = position == 0 ? nothing : places[position][2]
+            line = position == 0 ? 1 : entry["line"] - places[position][1] + 1
         end
         message = entry["message"]
         if index === nothing
             text = string(get(entry, "slot", ""), ": ", message)
             text in lost || push!(lost, text)
         else
-            found = get!(Vector{String}, errors, index)
+            found = get!(Vector{String}, errors, index); push!(get!(Vector{Int}, lines, index), line)
             message in found && continue
             !isempty(found) && is_missing(first(found)) && !is_missing(message) ? pushfirst!(found, message) : push!(found, message)
         end
@@ -704,7 +969,7 @@ function compute_slot(converted::ConvertedDefinition)
     # A constant of `start_constants` is a function too.
     (converted.definition.kind === :method || startswith(converted.text, "function ")) && return compute_method_slot(find_method_head(converted.text))
     head = first(eachsplit(converted.text, '\n'))
-    return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const) " => ""), r"[ {:]")))
+    return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|primitive type|const) " => ""), r"[ {:]")))
 end
 
 "The positional arguments at the start of `text`, which begins behind the `(` of a signature."

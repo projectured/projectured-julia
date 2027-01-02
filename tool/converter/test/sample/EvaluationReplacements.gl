@@ -1,0 +1,7 @@
+# The replacements of the sample program that runs new code.
+
+# replaces EvaluationProgram.count_compiled_codes() hash 59a2025501824ba3
+# The compiler in the program keeps a key for each code that it compiled.
+function count_compiled_codes()::Int
+    return length(compiler_get_new_code().known_codes.texts)
+end

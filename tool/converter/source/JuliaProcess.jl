@@ -45,6 +45,14 @@ find_runtime_answer(callee, arguments) =
     callee === :ccall && length(arguments) == 3 && arguments[1] isa QuoteNode ? get(RUNTIME_ANSWERS, arguments[1].value, nothing) : nothing
 
 """
+The call of `Base._unsetindex!` for `ccall(:jl_arrayunset, Cvoid, (Any, UInt), items, place - 1)`, or `nothing` for another call. Both take the
+item out of a place of an array. The function in C counts the places from 0.
+"""
+make_emptied_place(callee, arguments) =
+    callee === :ccall && length(arguments) == 5 && arguments[1] == QuoteNode(:jl_arrayunset) ?
+    Expr(:call, GlobalRef(Base, :_unsetindex!), arguments[4], Expr(:call, GlobalRef(Base, :+), arguments[5], 1)) : nothing
+
+"""
 The answer to `any(id -> id.name == "Tools", keys(Base.loaded_modules))`, or `nothing` for another call. A program of Giulia loads no package in
 its run, so the answer is whether the program has this package.
 """

@@ -49,17 +49,28 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
         all(is_test, part.julia_tests) || error("the program has no test with the name ", join(filter(!is_test, part.julia_tests), ", "))
         rules = add_test_packages(rules, part)
     end
-    reader = write_sessions!(read_program_definitions(rules))
+    second = rules.second_julia
+    if second === nothing || !serves_packages(second, rules.packages, rules.entries)
+        second === nothing || stop_second_julia!(second)
+        second = SecondJulia(rules.packages, rules.entries)
+        has_package_loop(rules.packages, rules.entries) && launch_second_julia!(second)
+    end
+    # Julia compiles the rest at the time of this call, and the second Julia loads the packages beside it.
+    return Base.invokelatest(convert_program, rules, library, part_name, second)
+end
+
+"Convert the packages of `rules`, which has those of the tests of the part already. The process `second` can load them beside it."
+function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name::Union{String, Nothing}, second::SecondJulia)
+    part = part_name === nothing ? nothing : rules.parts[part_name]
+    reader = take_julia_definitions!(write_sessions!(read_program_definitions(rules, second)), library)
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
-    rules.list_constructor === nothing || append!(reader.definitions, make_list_constructors(rules.list_constructor, reader.definitions, find_called_types(ProgramNames(rules, library), reader.definitions)))
-    rules.name_constructor === nothing || append!(reader.definitions, make_name_constructors(rules.name_constructor, ProgramNames(rules, library), reader.definitions))
+    add_load_lines!(rules, reader.definitions)
     append!(reader.definitions, make_start_definitions(rules, reader.definitions))
     append!(reader.definitions, make_module_tables(rules, reader.definitions))
-    append!(reader.definitions, make_type_call_methods(ProgramNames(rules, library), reader.definitions))
     add_union_methods!(ProgramNames(rules, library), reader.definitions)
+    add_generated_methods!(rules, reader.definitions)
     append!(reader.definitions, make_method_answers(ProgramNames(rules, library), reader.definitions))
-    append!(reader.definitions, make_open_type_methods(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_item_type_methods(ProgramNames(rules, library), reader.definitions))
     append!(reader.definitions, make_read_only_list_methods(reader.definitions))
     definitions, tests, left_out = split_tests(rules, reader.definitions)
@@ -69,13 +80,17 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     names = make_program_names(rules, library, definitions, tests)
     append!(names.left_out_checks, left_out)
     append!(definitions, make_name_answer(names, definitions))
+    append!(definitions, make_home_answer(names, definitions))
     find_stopping_functions!(names, definitions)
     collect_property_names!(names)
-    rules.list_constructor === nothing || collect_type_value_names!(names, definitions)
     union!(names.property_names, part_names)
     collect_generator_methods!(names, reader.definitions)
     replaced, uses = match_replacements(names, definitions, replacements)
+    changed = [declarations; [definition for (index, definition) in enumerate(definitions) if definition.macro_name === ADDED || haskey(replaced, index)]]
+    union!(names.changed_functions, filter(!isnothing, [find_defined_thing(names, definition) for definition in changed]))
+    find_used_functions!(names, definitions, replacements)
     find_computed_constants!(names, definitions, replaced)
+    collect_type_names!(names, definitions)
     converted = ConvertedDefinition[]
     declared = Set{Thing}()                         # a second line `function name end` declares nothing new
     for (index, definition) in enumerate(definitions)
@@ -84,7 +99,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
             thing in declared && continue
             thing === nothing || push!(declared, thing)
         end
-        (is_second_name(names, definition) || definition.kind === :macro) && continue
+        (is_second_name(names, definition) && !(find_defined_thing(names, definition) in names.type_names) || definition.kind === :macro) && continue
         result = convert_definition(names, definition)
         push!(converted, haskey(replaced, index) ? use_replacement(names, result, replaced[index]) : result)
     end
@@ -95,7 +110,9 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
         (test.thing in names.foreign_tests || haskey(names.reached_constants, test.thing)) && !(:replacement in test.forms) || continue
         converted[index] = convert_definition(names, test.definition)
     end
+    choose_carriers!(names, [result.definition for result in converted])
     program = ConvertedProgram(names, converted, reader.failures, part_name, uses)
+    refuse_known_gaps!(program)
     part_name === nothing || part.run_list === nothing || stop_idle_methods!(program, read_method_list(rules.method_lists[part.run_list]), part.whole_modules)
     chosen = part_name === nothing ? converted : converted[find_test_part(program, part.tests; part.whole_lists)]
     return ConvertedProgram(names, chosen, [reader.failures; find_lost_names(names, converted, chosen)], part_name, uses)
@@ -108,6 +125,7 @@ that needs it could never run.
 """
 function find_lost_names(names::ProgramNames, converted::Vector{ConvertedDefinition}, chosen = converted)
     defined = Set(definition.thing for definition in converted if definition.thing !== nothing)
+    foreach(definition -> union!(defined, find_struct_functions(names, definition.definition)), converted)
     places = Dict{Thing, String}()
     for definition in chosen, need in definition.needs
         need.thing in defined || !is_own_thing(names, need.thing) || get!(places, need.thing) do
@@ -137,7 +155,7 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
         return replaced
     end
     name = get_name(names, converted.thing)
-    defined = Symbol(first(eachsplit(compute_slot(replaced), '(')))                 # an operator has a plain name in the table of the names
+    defined = Symbol(first(eachsplit(compute_slot(replaced), ('(', '{'))))          # an operator has a plain name in the table of the names
     (Base.isoperator(defined) ? make_plain_name(defined) : string(defined)) == name || error(get_place(use.replacement), ": the text must define ", name)
     delete!(replaced.needs, Need(converted.thing, -1))
     return replaced
@@ -147,7 +165,7 @@ end
 function write_lists_again(program::ConvertedProgram, converted::ConvertedDefinition)
     :replacement in converted.forms || return convert_definition(program.names, converted.definition, converted.forms)
     name = get_definition_name(program.names, converted.definition, converted.thing)
-    return use_replacement(program.names, converted, only(use for use in program.replacements if use.replacement.definition == name))
+    return use_replacement(program.names, converted, only(use for use in program.replacements if get_replaced_name(use.replacement) == name))
 end
 
 "The counts of values that the function in a text of Giulia takes, or `nothing` for another text."
@@ -157,6 +175,9 @@ function find_text_counts(text::String)
     found = add_library_method!(LibraryFunction(), head[1])
     return minimum(found.counts):maximum(found.counts)
 end
+
+"Whether the code `x` makes a value of a struct in its body, such as `new(size)` and `new{T}(size)`."
+is_new_call(x) = get_head(x) === :call && (x.args[1] === :new || get_head(x.args[1]) === :curly && x.args[1].args[1] === :new)
 
 function get_signature_call(signature)
     while get_head(signature) in (:where, :(::)) && !isempty(signature.args) && signature.args[1] isa Expr
@@ -183,7 +204,8 @@ function find_defined_thing(names::ProgramNames, definition::Definition)
         get_head(callee) === :curly && (callee = callee.args[1])
         meaning = find_global(c, callee)
         (meaning === nothing || meaning.kind === :unknown) && return nothing
-        return something(find_named_type(meaning), meaning.thing)
+        thing = something(find_named_type(meaning), meaning.thing)
+        return kind === :method ? find_language_method_thing(names, definition, thing) : thing
     elseif makes_type(definition)
         head = kind === :struct ? form.args[2] : form.args[1]
         while get_head(head) in (:<:, :curly); head = head.args[1]; end
@@ -195,6 +217,10 @@ function find_defined_thing(names::ProgramNames, definition::Definition)
     end
     return nothing
 end
+
+"The functions of the program whose methods stand in the text of a struct, behind a line such as `global reset`."
+find_struct_functions(names::ProgramNames, definition::Definition) =
+    Thing[find_meaning(names, definition.owner, name).thing for name in list_struct_functions(definition.form)]
 
 "The struct or the abstract type that a second name such as `IntBox = Box{Int}` means, or `nothing` for each other name."
 function find_named_type(meaning::Union{Meaning, Nothing})
@@ -219,28 +245,59 @@ function is_second_name(names::ProgramNames, definition::Definition)
     return name !== nothing && find_meaning(names, definition.owner, name).kind in (:type, :type_value, :function, :module)
 end
 
-"The form of a method without the forms that Giulia does not have and that other statements can replace."
-function change_method_forms(names::ProgramNames, definition::Definition)
-    form = open_quoted_code(names, name_own_module(definition.owner, definition.form))
-    form = open_log_lines(names, definition.owner, open_local_modules(names, definition.owner, form))
-    return replace_jumps(names, definition.owner, convert_typed_variables(names, change_local_signatures(names, form)))
+"""
+Find the constants that are a name for a type of Giulia, such as `const Cell = Box{Any}` and `const Shelf = Box`. The text of the program keeps such a name. Each
+other second name of a type gets the type itself in its place.
+"""
+function collect_type_names!(names::ProgramNames, definitions::Vector{Definition})
+    for definition in definitions
+        is_second_name(names, definition) && get_head(definition.form.args[1]) === :(=) && definition.form.args[1].args[1] isa Symbol || continue
+        thing = find_defined_thing(names, definition)
+        meaning = find_meaning(names, thing...)
+        meaning.kind in (:type, :type_value) && meaning.value !== Union{} || continue
+        trial = Conversion(names, definition.owner)
+        text = write_type_value!(trial, meaning.value)
+        has_text = occursin("{", text) || meaning.kind === :type && is_own_thing(names, meaning.thing) && text != get_name(names, thing)
+        isempty(trial.reasons) && has_text && push!(names.type_names, thing)
+    end
+    return nothing
 end
 
-"Convert a definition. `forms` has the forms that an answer of Giulia asks for, such as `:by_index`."
+"The form of a method without the forms that Giulia does not have and that other statements can replace. The older form has no local function with `items...`, no variable with a written type, and no jump to a last call that throws."
+function change_method_forms(names::ProgramNames, definition::Definition, forms::Set{Symbol})
+    form = open_quoted_code(names, answer_julia_questions(names, definition.owner, name_own_module(definition.owner, definition.form)))
+    form = open_log_lines(names, definition.owner, open_local_modules(names, definition.owner, form))
+    form = open_task_store(names, definition, change_rethrows(names, definition.owner, form))
+    OLDER_FORMS in forms && (form = convert_typed_variables(names, change_local_signatures(names, form)))
+    return OLDER_FORMS in forms ? replace_jumps(names, definition.owner, form) : form
+end
+
+"""
+Convert a definition. `forms` has the forms that an answer of Giulia asks for, such as `:by_index`. When only the older forms give a text without a reason,
+because the library of Giulia lacks a function such as `foldl`, the definition gets them.
+"""
 function convert_definition(names::ProgramNames, definition::Definition, forms = Set{Symbol}())
-    form = definition.kind === :method ? change_method_forms(names, definition) : definition.form
+    converted = write_definition(names, definition, forms)
+    (is_accepted(converted) || OLDER_FORMS in forms || !(definition.kind in (:method, :constant))) && return converted
+    older = write_definition(names, definition, union(forms, [OLDER_FORMS]))
+    return is_accepted(older) ? older : converted
+end
+
+function write_definition(names::ProgramNames, definition::Definition, forms)
+    form = definition.kind === :method ? change_method_forms(names, definition, forms) : definition.form
     c = Conversion(names, definition.owner, forms; code = form)
     thing = find_defined_thing(names, definition)
     counts = 0:0
     kind = definition.kind
     if kind === :method
+        has_part(is_new_call, form) && add_reason!(c, :other_form, "`new` in a function that is no constructor")
         counts = write_method!(c, form, thing)
     elseif kind === :struct
         write_struct!(c, form, thing)
     elseif kind === :abstract_type
         write_abstract_type!(c, form, thing)
     elseif kind === :primitive_type
-        add_reason!(c, :other_form, "a primitive type")
+        write_primitive_type!(c, form, thing)
     elseif kind === :constant
         write_constant!(c, form, thing)
     elseif kind === :function_name
@@ -248,6 +305,10 @@ function convert_definition(names::ProgramNames, definition::Definition, forms =
     else
         add_reason!(c, :top_level_code)
         write_hidden!(c, form)
+    end
+    if has_hidden_call(c) && !(OTHER_NAMES in forms)
+        other = write_definition(names, definition, union(forms, [OTHER_NAMES]))
+        return ConvertedDefinition(definition, thing, other.counts, other.text, other.reasons, other.needs, forms)
     end
     return ConvertedDefinition(definition, thing, counts, join(c.lines, "\n"), c.reasons, c.needs, forms)
 end
@@ -310,9 +371,9 @@ has_return(x) = x isa Expr && !is_closure(x) && !is_local_function(x) && !(x.hea
 
 """
 Write down the type parameters that a signature or the head of a struct names, and give their
-texts, such as `T<:Item`. A limit can name a type parameter before it.
+texts, such as `T<:Item`. A limit can name a type parameter before it. `widen_limit` gives the limit that the text gets.
 """
-function write_type_parameters!(c::Conversion, bounds)
+function write_type_parameters!(c::Conversion, bounds; widen_limit = identity)
     return map(bounds) do bound
         name, lower, upper = split_bound(bound)
         name isa Symbol || (add_reason!(c, :type_parameter); return "T")
@@ -324,7 +385,7 @@ function write_type_parameters!(c::Conversion, bounds)
             return nothing
         end
         limits[1] === nothing || add_reason!(c, :type_parameter)                 # Giulia has no limit from below
-        text = limits[2] === nothing ? "" : string("<:", write_type_value!(c, limits[2]))
+        text = limits[2] === nothing ? "" : string("<:", write_type_value!(c, widen_limit(limits[2])))
         c.type_variables[name] = TypeVar(name, something(limits[1], Union{}), something(limits[2], Any))
         return string(make_plain_name(name), text == "<:Any" ? "" : text)
     end
@@ -363,9 +424,9 @@ function name_open_parameters(c::Conversion, form::Expr, thing)
         return Expr(:(::), argument.args[1:end-1]..., Expr(:curly, argument.args[end], own_names...))
     end
     (isempty(names) || !all(type -> type isa Type, types)) && return signature
-    infer(types) = Base.invokelatest(Base.infer_return_type, find_meaning(c.names, thing...).value, Tuple{types...})
-    exact = infer(exact_types)
-    (isconcretetype(exact) && exact !== infer(types)) || return signature
+    value = find_meaning(c.names, thing...).value
+    exact = infer_result_type(c.names, value, exact_types)
+    (isconcretetype(exact) && exact !== infer_result_type(c.names, value, types)) || return signature
     call = Expr(:call, signature.args[1], arguments...)
     return Expr(:where, exact <: AnyParameter ? Expr(:(::), call, names[exact.parameters[1]]) : call, names...)
 end
@@ -431,6 +492,27 @@ function gives_type_for_types(c::Conversion, signature, body)
 end
 
 """
+The types of the program below which the method can make each value, because its code calls a type parameter or an argument such as
+`type::Type{T}` and `type::Type{<:Message}`. A type without a limit in the program gives none, because then each type would have a value.
+"""
+function find_made_limits(c::Conversion, signature, body)
+    limits = Dict{Symbol, Any}(name => variable.ub for (name, variable) in c.type_variables)
+    for argument in signature.args[2:end]
+        get_head(argument) === :kw && (argument = argument.args[1])
+        get_head(argument) === :(::) && length(argument.args) == 2 && argument.args[1] isa Symbol || continue
+        type = argument.args[2]
+        get_head(type) === :curly && length(type.args) == 2 && compute_type(c, type.args[1]) === Type || continue
+        inside = type.args[2]
+        limit = get_head(inside) === :<: && length(inside.args) == 1 ? compute_type(c, inside.args[1]) : inside isa Symbol ? get(limits, inside, nothing) : nothing
+        limit === nothing || (limits[argument.args[1]] = limit)
+    end
+    called = filter(name -> has_part(x -> get_head(x) === :call && x.args[1] === name, body), collect(keys(limits)))
+    plain = [Base.unwrap_unionall(limits[name]) for name in called]
+    things = unique((type.name.module, type.name.name) for type in plain if type isa DataType)
+    return filter(thing -> is_own_thing(c.names, thing), things)
+end
+
+"""
 The form of a method with a type parameter `D` for each argument `T::Type` whose type the body gives to a list, as in `T[]`. Giulia must know
 the type of a list before the run. The argument `T::Type{D}` takes the same types, and `D[]` is the list.
 """
@@ -455,6 +537,9 @@ function name_list_types(c::Conversion, form::Expr)
     return Expr(form.head, Expr(:where, head, map(last, names)...), write_lists(body))
 end
 
+"Whether the body of a method starts with the mark that no caller copies its code, as Julia writes `@noinline` into a body."
+has_mark_for_no_copy(body) = get_head(body) === :block && !isempty(body.args) && body.args[1] == Expr(:meta, :noinline)
+
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
     form = name_list_types(c, form)
@@ -475,29 +560,41 @@ function write_method!(c::Conversion, form::Expr, thing)
         return 0:0
     end
     body = length(form.args) == 2 ? form.args[2] : nothing
+    stays_alone = has_mark_for_no_copy(body)
+    stays_alone && (body = Expr(:block, body.args[2:end]...))
     callee = signature.args[1] = find_constructed_type(signature.args[1])
     body = find_listed_body(c, thing, signature, body)
     signature, body = count_forwarded_arguments(c, signature, body, thing)
     signature, type_names = name_type_arguments(c, name_default_arguments(signature, form), form)
     signature = leave_out_missing_types(c, signature, thing)
-    body = leave_out_missing_tests(c, body)
+    body = leave_out_missing_tests(c, answer_name_questions(c, signature, body, thing))
     names = find_argument_names(signature)
     get_head(callee) === :(::) && append!(names, find_names_of_argument(callee))
     c.shared_names = find_shared_names(form)
-    empty!(c.variable_kinds); empty!(c.local_functions); empty!(c.opened_names)
-    return write_in_scope!(c, :method, body; arguments = names) do
+    empty!(c.variable_kinds); empty!(c.local_functions)
+    keywords = reduce(vcat, map(find_names_of_argument, last(split_closure_arguments(signature))); init = Symbol[])
+    return write_in_scope!(c, :method, body; arguments = names, keywords) do
+        has_no_value = !(WIDE_RESULT in c.forms) && result_type === nothing && is_silent_method(c.names, thing, find_method_end(c, signature, body))
+        # A method that needs a written result type and whose value no code uses gives `nothing`. So a call at its end can have no value, as in the other form.
+        gives_nothing = has_no_value && :result_type in c.forms
+        gives_nothing && (body = Expr(:block, (get_head(body) === :block ? body.args : [body])..., nothing))
+        c.is_silent = has_no_value && !gives_nothing && !(OLDER_FORMS in c.forms)
         name = takes_format(c, thing, signature) ? "show_in_format" : write_method_name!(c, callee, thing)
         (arguments, counts), start = capture_lines!(() -> write_signature!(c, signature.args[2:end]), c)
-        result = name_types_only!(() -> result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type)), c)
-        write_line!(c, string("function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
+        result = name_types_only!(() -> gives_nothing ? "::Nothing" : result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type)), c)
+        write_line!(c, string(stays_alone ? "@noinline " : "", "function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
         head_place = length(c.lines)
         is_test = thing !== nothing && haskey(c.names.tests, thing)
         is_test && thing in c.names.foreign_tests && write_line!(c, "    declares(outside_effect)")
         append!(c.lines, indent_lines(start))
-        foreach(name -> body = name_keyword_list!(c, body, name), find_keyword_lists(signature))
+        c.depth += 1
+        foreach(name -> body = name_keyword_list!(c, body, name), find_keyword_lists(signature.args[2:end]))
+        c.depth -= 1
+        foreach(name -> haskey(c.locals, name) && push!(c.forms, make_early_form(c.locals[name])), find_reused_names(body))
         write_early_names!(c)
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
-        write_body() = write_test_scope!(() -> write_block!(c, body, :return), c, thing)
+        write_body() = write_test_scope!(() -> write_block!(c, body, c.is_silent ? nothing : :return), c, thing)
+        foreach(limit -> add_need!(c, limit, MADE_TYPE), find_made_limits(c, signature, body))
         is_test || (gives_type_for_types(c, signature, body) ? name_types_only!(write_body, c, LISTED_TYPE) : write_body())
         is_test && write_test_scope!(c, thing) do
             write_block!(c, make_test_returns(body), nothing)
@@ -522,8 +619,8 @@ has none in both languages. Each other method stays as it is.
 function count_forwarded_arguments(c::Conversion, signature, body, thing)
     value = thing === nothing ? nothing : find_meaning(c.names, thing...).value
     arguments = filter(part -> get_head(part) !== :parameters, signature.args[2:end])
-    haskey(LANGUAGE_COUNTS, value) && !isempty(arguments) && get_head(arguments[end]) === :... && arguments[end].args[1] isa Symbol || return signature, body
-    list = arguments[end]; keywords = find_keyword_lists(signature)
+    !isempty(arguments) && get_head(arguments[end]) === :... && arguments[end].args[1] isa Symbol && haskey(LANGUAGE_COUNTS, value) || return signature, body
+    list = arguments[end]; keywords = find_keyword_lists(signature.args[2:end])
     is_options(part) = get_head(part) === :parameters && all(keyword -> get_head(keyword) === :... && keyword.args[1] in keywords, part.args)
     all(part -> get_head(part) !== :parameters || is_options(part), signature.args) || return signature, body
     count = LANGUAGE_COUNTS[value] - length(arguments) + 1
@@ -555,15 +652,15 @@ function write_early_names!(c::Conversion)
 end
 
 "The names of the keywords such as `options...`, which take each other keyword of a call."
-find_keyword_lists(signature) = Symbol[argument.args[1] for part in signature.args[2:end] if get_head(part) === :parameters
+find_keyword_lists(arguments) = Symbol[argument.args[1] for part in arguments if get_head(part) === :parameters
     for argument in part.args if get_head(argument) === :... && argument.args[1] isa Symbol]
 
 """
-A keyword such as `options...` stands only behind a `;` in Giulia, and not in a closure. For each
-other use, the method starts with a tuple with names that has the keywords. A loop over `options`
+A keyword such as `options...` stands only behind a `;` in Giulia. For each other use, and in the older form
+for a use in a closure, the method or the closure that has it starts with a tuple with names that has the keywords. A loop over `options`
 in Julia gives pairs, and one over a tuple with names gives values. So a loop, or a call that gets
 `options` as one value, takes a value of the support type `KeywordPairs`, which gives the pairs.
-When the method also gives `options...` to a call, this call takes the tuple with names, under a name of its own.
+When the method also gives `options...` to a call, this call has a name of its own for them. In the older form, it is the name of the tuple with names.
 The result is the body with this name.
 """
 function name_keyword_list!(c::Conversion, body, name::Symbol)
@@ -577,7 +674,7 @@ function name_keyword_list!(c::Conversion, body, name::Symbol)
         is_list = is_direct(x)
         parts = is_list ? filter(!=(Expr(:..., name)), x.args) : reads_one(x) ? filter(part -> part !== name, x.args) : x.args
         uses = Set{Symbol}(find_use(part, is_hidden) for part in parts)
-        is_list && push!(uses, is_hidden ? :tuple : :direct)
+        is_list && push!(uses, is_hidden && OLDER_FORMS in c.forms ? :tuple : :direct)
         length(parts) < length(x.args) && !is_list && push!(uses, :tuple)
         return :other in uses ? :other : :tuple in uses ? :tuple : :direct in uses ? :direct : :none
     end
@@ -586,15 +683,19 @@ function name_keyword_list!(c::Conversion, body, name::Symbol)
     use === :other && !has_pairs && add_reason!(c, :keyword_splat)
     use === :tuple || has_pairs || return body
     text = string("(; ", c.locals[name], "...)")
-    if has_pairs && has_part(is_direct, body)
+    if (has_pairs || !(OLDER_FORMS in c.forms)) && has_part(is_direct, body)
         tuple_name = find_free_name(name, body, (name,))
-        c.locals[tuple_name] = make_temporary!(c)
-        write_line!(c, string("    ", c.locals[tuple_name], " = ", text))
-        text = c.locals[tuple_name]
+        if OLDER_FORMS in c.forms
+            c.locals[tuple_name] = make_temporary!(c)
+            write_line!(c, string(c.locals[tuple_name], " = ", text))
+            text = c.locals[tuple_name]
+        else
+            c.locals[tuple_name] = c.locals[name]
+        end
         body = replace_keyword_list(body, name, tuple_name)
     end
     c.locals[name] = make_temporary!(c)
-    write_line!(c, string("    ", c.locals[name], " = ", has_pairs ? string("list_keywords(", text, ")") : text))
+    write_line!(c, string(c.locals[name], " = ", has_pairs ? string("list_keywords(", text, ")") : text))
     return body
 end
 
@@ -638,31 +739,33 @@ const FIXED_RESULTS = Dict{Any, String}((==) => "Bool", isequal => "Bool", hash 
 The result type of a method that needs a written one in Giulia, because it calls itself. It is
 the type that Julia finds for all values of the arguments, or `Any` when Giulia does not have it.
 A constructor whose code ends with `Box{T}(…)` or `new{T}(…)` has the type `Box{T}`. Another constructor of a struct with types in braces gets the struct without them.
-A method of a print has it at once, because the print of a part can reach the method itself.
+In the older form, a method of a print has it at once, because the print of a part can reach the method itself.
 A method of an operation of `FIXED_RESULTS` has the type of this table.
-A method that always throws gives no value in Giulia, and no caller can then use the value of
-another method of the function, or of a call of this method. With `Any` it can. A method that only stops and gives a type
+A function whose methods all throw gives no value in Giulia, so a caller that uses its value needs the type `Any`. In the older form,
+each method that always throws has this type. A method that only stops and gives a type
 in Julia has `Any` too, because Giulia has no call of a value with the type `Type`. So has a method that gives a type or another value.
 """
 function write_missing_result!(c::Conversion, thing, signature, body)
     is_print = thing !== nothing && find_meaning(c.names, thing...).value in PRINT_FUNCTIONS
     is_own_function = thing !== nothing && is_own_thing(c.names, thing) && find_meaning(c.names, thing...).kind === :function
-    is_own_function && (!(thing in c.names.stopping) || thing in c.names.used_stopping) && !(STOPPING_BODY in c.forms) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
+    is_own_function && (OLDER_FORMS in c.forms && !(thing in c.names.stopping) || thing in c.names.used_stopping) && !(STOPPING_BODY in c.forms) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
     has_log(c.names) && thing !== nothing && haskey(LOGGER_RESULTS, find_meaning(c.names, thing...).value) && return string("::", LOGGER_RESULTS[find_meaning(c.names, thing...).value])
     WIDE_RESULT in c.forms && return "::Any"
-    :result_type in c.forms || is_print || return ""
+    :result_type in c.forms || is_print && OLDER_FORMS in c.forms || return ""
     thing !== nothing && haskey(FIXED_RESULTS, find_meaning(c.names, thing...).value) && return string("::", FIXED_RESULTS[find_meaning(c.names, thing...).value])
     arguments = signature.args[2:end]
     has_keywords = any(argument -> get_head(argument) === :parameters, arguments)
+    value = thing === nothing ? nothing : find_meaning(c.names, thing...).value
+    made_type = value isa Type ? find_made_type(c, value, body) : nothing
+    made_type === nothing || return string("::", made_type)
     (thing === nothing || has_keywords) && return "::Any"
     types = map(arguments) do argument
         argument = get_head(argument) === :kw ? argument.args[1] : argument
         get_head(argument) === :... ? Vararg{Any} : get_head(argument) === :(::) ? something(compute_type(c, argument.args[end]), Any) : Any
     end
-    value = find_meaning(c.names, thing...).value
-    made_type = value isa Type ? find_made_type(c, value, body) : nothing
-    made_type === nothing || return string("::", made_type)
-    callee = get_head(signature.args[1]) === :curly ? compute_type(c, signature.args[1]) : nothing
+    # An own name such as `const OpenBox = Box{Any}` also names a type with its braces, and its methods belong to this type and not to `Box`.
+    callee = get_head(signature.args[1]) === :curly || value isa Type && signature.args[1] isa Symbol ? compute_type(c, signature.args[1]) : nothing
+    callee === value && (callee = nothing)
     all_values = foldr(UnionAll, collect(values(c.type_variables)); init = callee === nothing ? Tuple{types...} : Tuple{Type{callee}, types...})
     # In `Box{T}(size)`, the type `T` of the result comes from the call, so Julia gets the whole signature.
     type = callee === nothing ? Base.invokelatest(Base.infer_return_type, value, all_values) :
@@ -718,9 +821,14 @@ function write_method_name!(c::Conversion, callee, thing)
     end
     if !is_own_thing(c.names, thing)
         meaning = find_meaning(c.names, thing...)
-        is_library_function(c.names, meaning) && return get_name(c.names, thing)
+        # The library of Giulia asks an abstract type about a collection, as in `IteratorSize(::Type{<:Lexer})`, and a program answers with a method.
+        library_type = meaning.value isa Type && isabstracttype(meaning.value) ? find_library_type(c.names, meaning.value) : nothing
+        library_type === nothing || return library_type
+        # A method of a function that the language calls itself, such as `vcat`, has the name `Base.vcat`, as in the library.
+        is_library_function(c.names, meaning) && return string(string(thing[2]) in c.names.library.language_names ? "Base." : "", get_name(c.names, thing))
         value = meaning.value
         value === Base.unsafe_convert && has_support(c, "convert_to_address") && return "convert_to_address"
+        value isa Type && value in OWN_METHOD_FUNCTIONS && return string("Base.", write_type_value!(c, value))
         takes_own_methods(c.names, value, thing[2]) && return string("Base.", Base.isoperator(thing[2]) ? string(":(", thing[2], ")") : thing[2])
         kind = value in LANGUAGE_FUNCTIONS ? :method_of_language : get(FUNCTION_REASONS, thing[2], :nothing) === :field_by_name ? :field_by_name : :method_of_library
         add_reason!(c, kind, get_label(thing))
@@ -730,7 +838,7 @@ function write_method_name!(c::Conversion, callee, thing)
     type = get_head(callee) === :curly ? compute_type(c, callee) : find_named_type(meaning) !== nothing ? meaning.value : find_meaning(c.names, thing...).value
     name = find_constructor_name(c.names, type)
     name === nothing || return name
-    type isa Type && isabstracttype(type) && add_reason!(c, :method_of_abstract_type)
+    type isa Type && isabstracttype(type) && get_head(callee) === :curly && add_reason!(c, :method_of_abstract_type)
     (get_head(callee) === :curly || find_named_type(meaning) !== nothing) && return write_called_type!(c, type)
     return get_name(c.names, thing)
 end
@@ -748,8 +856,9 @@ function write_signature!(c::Conversion, arguments)
             texts, lines = write_argument_parts!(c, (argument,))
             append!(positional, texts)
             append!(c.lines, lines)
-            get_head(argument) === :... ? (most = 1000) : (most += 1)
-            get_head(argument) in (:kw, :...) || (least += 1)
+            is_list = get_head(argument) === :... || get_head(argument) === :(::) && compute_type(c, argument.args[end]) isa Core.TypeofVararg
+            is_list ? (most = 1000) : (most += 1)
+            is_list || get_head(argument) === :kw || (least += 1)
         end
     end
     text = isempty(named) ? join(positional, ", ") : string(join(positional, ", "), "; ", join(named, ", "))
@@ -760,7 +869,10 @@ end
 is_unnamed(argument::Expr) = length(argument.args) == 1 || is_unused_name(argument.args[1])
 
 function write_argument!(c::Conversion, argument)::String
-    argument isa Symbol && return is_unused_name(argument) ? "::Any" : c.locals[argument]
+    if argument isa Symbol
+        delete!(c.argument_types, argument)         # a struct can have two constructors with this name
+        return is_unused_name(argument) ? "_" : c.locals[argument]
+    end
     head = get_head(argument)
     if head === :kw || head === :(=)
         named, value = argument.args[1], argument.args[2]
@@ -769,13 +881,18 @@ function write_argument!(c::Conversion, argument)::String
         get_head(named) === :(::) && make_default_form(get(c.locals, named.args[1], "")) in c.forms && (value = Expr(:(::), value, named.args[end]))
         return string(text, " = ", write_default!(c, value))
     elseif head === :...
-        return string(write_argument!(c, argument.args[1]), "...")
+        text = string(write_argument!(c, argument.args[1]), "...")
+        filter!(((name, _),) -> !mentions_name(argument, (name,)), c.argument_types)        # the variable has a tuple
+        return text
     elseif head === :(::)
         type = name_types_only!(() -> write_type!(c, argument.args[end]), c)
         is_unnamed(argument) && return string("::", type)
         name = argument.args[1]
-        startswith(type, "Tuple{") && name isa Symbol && is_exact_tuple(compute_type(c, argument.args[2])) && push!(c.tuple_arguments, name)
-        return string(write_argument!(c, name), "::", type)
+        is_tuple_text = startswith(type, r"N?Tuple\{") || find_type_name(c, argument.args[2]) !== nothing
+        is_tuple_text && name isa Symbol && is_exact_tuple(compute_type(c, argument.args[2])) && push!(c.tuple_arguments, name)
+        text = string(write_argument!(c, name), "::", type)
+        name isa Symbol && (c.argument_types[name] = something(compute_type(c, argument.args[end]), Any))
+        return text
     end
     add_reason!(c, :other_form, "an argument")
     return "argument"
@@ -804,7 +921,17 @@ function write_type_head!(c::Conversion, head, thing)
     return string(thing === nothing ? "Unknown" : get_name(c.names, thing), variables, supertype)
 end
 
-write_head_parameters!(c::Conversion, head) = string("{", join(write_type_parameters!(c, head.args[2:end]), ", "), "}")
+write_head_parameters!(c::Conversion, head) = string("{", join(write_type_parameters!(c, head.args[2:end]; widen_limit = limit -> widen_open_union(c, limit)), ", "), "}")
+
+"""
+The limit `Union{Tuple,AbstractVector}` for `Union{Tuple{Vararg{K}}, AbstractVector{K}}` in the head of a struct. Giulia can not say which of two
+constructors takes fewer types when two parts of a union in the head name a type parameter. A value with other types in its lists than `K` then gives
+no error. Each other limit stays as it is.
+"""
+function widen_open_union(c::Conversion, limit)
+    limit isa Union && count(Base.has_free_typevars, Base.uniontypes(limit)) > 1 || return limit
+    return split_open_union(foldr(UnionAll, [variable for variable in values(c.type_variables) if Base.has_typevar(limit, variable)]; init = limit))
+end
 
 function write_supertype!(c::Conversion, form)
     value = compute_type(c, form)
@@ -820,23 +947,56 @@ function write_abstract_type!(c::Conversion, form::Expr, thing)
     write_line!(c, string("abstract type ", name_types_only!(() -> write_type_head!(c, form.args[1], thing), c), " end"))
 end
 
+"""
+Whether a constructor in a struct belongs to a type with a limit in its braces, such as `Pairs{K, <:Tuple}() where {K} = …`. Only a call with the
+same limit reaches it. Giulia does not have such a call, so the call keeps its reason, and the struct stands without this constructor.
+"""
+function is_open_constructor(method::Expr)
+    signature = method.args[1]
+    while get_head(signature) in (:where, :(::))
+        signature = signature.args[1]
+    end
+    callee = signature.args[1]
+    return get_head(callee) === :curly && any(part -> get_head(part) === :<: && length(part.args) == 1, callee.args)
+end
+
+"The sizes of a primitive type in Giulia, in bits. A number of the language has the same size, and `reinterpret` changes one into the other."
+const PRIMITIVE_SIZES = (8, 16, 32, 64)
+
+function write_primitive_type!(c::Conversion, form::Expr, thing)
+    form.args[2] in PRIMITIVE_SIZES || add_reason!(c, :other_form, string("a primitive type with ", form.args[2], " bits"))
+    write_line!(c, string("primitive type ", name_types_only!(() -> write_type_head!(c, form.args[1], thing), c), " ", form.args[2], " end"))
+end
+
 function write_struct!(c::Conversion, form::Expr, thing)
     write_line!(c, string(form.args[1] ? "mutable struct " : "struct ", name_types_only!(() -> write_type_head!(c, form.args[2], thing), c)))
     c.depth += 1
     inner = Any[]
     collect_field(field) = get_head(field) === :block ? foreach(collect_field, field.args) :
         field isa LineNumberNode || field isa String ? nothing :
-        get_head(field) === :function || is_short_method(field) ? (push!(inner, field); nothing) : write_field!(c, field)
+        get_head(field) === :global ? (push!(inner, field); nothing) :
+        get_head(field) === :function || is_short_method(field) ? (is_open_constructor(field) || push!(inner, field); nothing) : write_field!(c, field)
     foreach(collect_field, form.args[3].args)
-    for method in inner
-        write_method!(c, Expr(method.head, name_missing_arguments(c, method.args[1]), method.args[2:end]...), thing)
+    functions = list_struct_functions(form)
+    for part in inner
+        method = get_head(part) === :global ? part.args[1] : part
+        name = find_method_name(method)
+        owner = name in functions ? find_meaning(c.names, c.owner, name).thing : thing
+        get_head(part) === :global && write_line!(c, string("global ", get_name(c.names, owner)))
+        method isa Symbol && continue
+        set_field_count!(c, thing)                 # `new` in a function of the program makes a value of this struct too
+        write_method!(c, Expr(method.head, name_missing_arguments(c, method.args[1]), method.args[2:end]...), owner)
     end
     c.depth -= 1
     write_line!(c, "end")
 end
 
 function write_field!(c::Conversion, field)
-    while get_head(field) in (:const, :atomic); field = field.args[1]; end
+    get_head(field) === :const && return write_field!(c, field.args[1])
+    if get_head(field) === :atomic
+        _, lines = capture_lines!(() -> write_field!(c, field.args[1]), c)
+        return foreach(line -> write_line!(c, string("@atomic ", strip(line))), lines)
+    end
     field isa Symbol && return write_line!(c, string(make_plain_name(field), "::Any"))
     # Giulia has no limit for a type in a field, as in `Type{<:Theme}`. So the field takes each type.
     drop_limit(x) = !(x isa Expr) ? x : get_head(x) === :curly && length(x.args) == 2 && get_head(x.args[2]) === :<: && length(x.args[2].args) == 1 && has_meaning(c, x.args[1], Type) ? x.args[1] :
@@ -855,8 +1015,13 @@ is_plain_constant(value) = value isa Union{Bool, Int64, Float64} || value isa St
 
 function write_constant!(c::Conversion, form::Expr, thing)
     value = find_constant_value(form)
-    if thing in c.names.computed_constants
-        value = STORED_VALUE in c.forms ? make_value_code(find_meaning(c.names, thing...).value) : value
+    thing in c.names.type_names && return write_line!(c, string("const ", get_name(c.names, thing), " = ", name_types_only!(() -> write_type!(c, value), c)))
+    known = choose_known_branch(c, value)
+    known !== value && is_plain_constant(known) && return write_line!(c, string("const ", get_name(c.names, thing), " = ", write_literal!(c, known)))
+    if thing !== nothing && find_meaning(c.names, thing...).value isa AddedConstant
+        write_line!(c, string("const ", get_name(c.names, thing), " = ", write_value!(c, value)))
+    elseif thing in c.names.computed_constants
+        value = STORED_VALUE in c.forms || thing in c.names.loaded_constants ? make_value_code(find_meaning(c.names, thing...).value) : value
         makes_unique_symbol(value, find_meaning(c.names, thing...).value) && (value = QuoteNode(make_unique_symbol(thing)))
         value === nothing && add_reason!(c, :computed_constant)
         value = add_start_read(c.names, thing, value)
@@ -867,7 +1032,7 @@ function write_constant!(c::Conversion, form::Expr, thing)
         form = Expr(:function, can_name_types(c.names, Tuple{type}) ? Expr(:(::), call, type) : call, value)
         is_constant_function(c.names, thing) && return write_method!(c, form, thing)
         _, lines = capture_lines!(() -> write_method!(c, form, thing), c)
-        append!(c.lines, make_constant_lines(lines))
+        append!(c.lines, make_constant_lines(lines; needs_type = !names_type_of_constant(c, value, type)))
     elseif thing !== nothing && find_meaning(c.names, thing...).value isa ScopedValue
         write_scoped_value!(c, find_meaning(c.names, thing...).value, get_name(c.names, thing))
     elseif thing !== nothing && is_changing_constant(c.names, thing)
@@ -887,6 +1052,14 @@ function write_constant!(c::Conversion, form::Expr, thing)
         write_line!(c, string("const ", thing === nothing ? "UNKNOWN" : get_name(c.names, thing), " = ", is_plain_constant(value) ? "0 + 1" : text))
     end
     return nothing
+end
+
+"Whether the code `value` of a constant with the type `type` is a call of this type, so that a reader and Giulia know the type of the constant without its name."
+function names_type_of_constant(c::Conversion, value, type::Type)
+    OLDER_FORMS in c.forms && return false
+    get_head(value) === :call && value.args[1] isa LibraryMacro && return type === Regex                      # `r"…"`
+    called = get_head(value) === :call ? find_global(c, value.args[1]) : nothing
+    return called !== nothing && called.value === type && isconcretetype(type)
 end
 
 "Whether `value` is a tuple with plain values, with symbols, and with other such tuples. Nothing can change it."

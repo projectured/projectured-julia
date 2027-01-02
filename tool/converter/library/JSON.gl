@@ -204,18 +204,18 @@ function parsestring(x::LazyValue)
     buf = getbuf(x)
     pos = getpos(x)
     len = getlength(buf)
-    getbyte(buf, pos) == UInt8('"') || invalid(ExpectedOpeningQuoteChar(), buf, pos, "string")
+    getbyte(buf, pos) == UInt8('"') || invalid(ExpectedOpeningQuoteChar, buf, pos, "string")
     pos = pos + 1
     start = pos
     escaped = false
     while true
-        pos > len && invalid(UnexpectedEOF(), buf, pos, "string")
+        pos > len && invalid(UnexpectedEOF, buf, pos, "string")
         byte = getbyte(buf, pos)
         byte == UInt8('"') && break
         byte <= UInt8(31) && unescaped_control(byte)
         if byte == UInt8('\\')
             escaped = true
-            pos + 2 > len && invalid(UnexpectedEOF(), buf, pos, "string")
+            pos + 2 > len && invalid(UnexpectedEOF, buf, pos, "string")
             pos = pos + 2
         else
             pos = pos + 1
@@ -296,6 +296,20 @@ function parsefloat64(buf, first, nextpos, len, allownan)
     return (NumberResult(value), nextpos)
 end
 
+# replaces JSON.parsenativespecial(buf, pos, len) hash 505323c4cd0ebb63
+# Giulia has no `Parsers.xparse2`, because the package Parsers reads the bytes at an address. It takes a sign and one of these words with small and large letters.
+function parsenativespecial(buf, pos, len)
+    sign = getbyte(buf, pos)
+    start = sign == UInt8('-') || sign == UInt8('+') ? pos + 1 : pos
+    for word in ("infinity", "inf", "nan")
+        nextpos = start + ncodeunits(word)
+        nextpos - 1 <= len && all(place -> getbyte(buf, start + place - 1) | 0x20 == codeunit(word, place), 1:ncodeunits(word)) || continue
+        value = word == "nan" ? NaN : Inf
+        return (NumberResult(sign == UInt8('-') ? -value : value), nextpos)
+    end
+    return nothing
+end
+
 # replaces JSON.parsebigint(buf, first, last) hash 6a23f662a848aff7
 # Giulia has no `BigInt`.
 function parsebigint(buf, first, last)::NumberResult
@@ -333,19 +347,19 @@ end
 # The second half of `lazy`, for a text with an exact type: it goes behind the mark of UTF-8 and the spaces.
 function find_first_value(buf, opts, isroot::Bool)
     len = getlength(buf)
-    len == 0 && invalid(UnexpectedEOF(), buf, 0, Any)
+    len == 0 && invalid(UnexpectedEOF, buf, 0, Any)
     pos = 1
     if len >= 2
         first = getbyte(buf, 1)
         second = getbyte(buf, 2)
         if first == UInt8(255) && second == UInt8(254) || first == UInt8(254) && second == UInt8(255)
-            invalid(InvalidUTF16(), buf, pos, Any)
+            invalid(InvalidUTF16, buf, pos, Any)
         elseif len >= 3 && first == UInt8(239) && second == UInt8(187) && getbyte(buf, 3) == UInt8(191)
             pos = 4
         end
     end
     while true
-        pos > len && invalid(UnexpectedEOF(), buf, pos, Any)
+        pos > len && invalid(UnexpectedEOF, buf, pos, Any)
         byte = getbyte(buf, pos)
         if byte != UInt8('\t') && byte != UInt8(' ') && byte != UInt8('\n') && byte != UInt8('\r')
             return _lazy(buf, pos, len, byte, opts, isroot)

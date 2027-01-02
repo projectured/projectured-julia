@@ -20,6 +20,7 @@ function test_foreign_calls()
     end
 
     @testset "texts" begin
+        @test ForeignProgram.count_part_bytes(SubString("aéb", 1, 2)) == 3 && ForeignProgram.count_part_bytes("aéb") == 4
         @test ForeignProgram.count_bytes("aé") == 3 && ForeignProgram.count_signs("abc", 2) == ForeignProgram.count_signs("abc", Int8(2)) == 2
         @test ForeignProgram.count_letters("aé") == 3 && ForeignProgram.count_copied_letters("four") == 4
         @test ForeignProgram.describe_error(2) == "No such file or directory"
@@ -114,7 +115,7 @@ function test_number_types()
         @test ForeignProgram.get_corner_count(:square) == 4 && ForeignProgram.get_corner_count(:line) == 0 && ForeignProgram.count_all_corners() == 7
         @test ForeignProgram.get_known_count(:triangle) == 3 && length(ForeignProgram.CORNER_COUNTS) == 2 && ForeignProgram.CORNER_COUNTS isa AbstractDict
         @test_throws KeyError ForeignProgram.get_known_count(:line)
-        @test ForeignProgram.add_side_places() == 26
+        @test ForeignProgram.add_side_places() == 26 && ForeignProgram.get_side_size(2) == 40
         @test [ForeignProgram.describe_size(size) for size in (1, 5)] == ["small", "more than 2"]
     end
 

@@ -1,0 +1,38 @@
+# The rules of the application window of `ApplicationRules.jl` with the tool server of the editor and with the code that a client sends to it. The last value of the file
+# is the `ProgramRules`. The package ModelContextProtocol must be the version that uses the package JSON.
+
+import ProjecturedMCP
+include(joinpath(@__DIR__, "ApplicationPackages.jl"))
+
+"The packages of the server that the application does not have. StructUtils and JSON are there for the chat."
+const SERVER_PACKAGES = Module[only(package for package in values(Base.loaded_modules) if nameof(package) === name && pathof(package) !== nothing)
+    for name in (:URIs, :LoggingExtras, :ConcurrentUtilities, :SimpleBufferStream, :ExceptionUnwrapping, :OrderedCollections, :DataStructures, :HTTP, :ModelContextProtocol)]
+
+"It loads the packages while the rules of the window make their texts."
+const SECOND_JULIA = make_second_julia(SERVER_PACKAGES)
+
+"The rules `rules` with other values for the fields that `changes` names."
+change_rules(rules::ProgramRules; changes...) = ProgramRules((get(changes, name, getfield(rules, name)) for name in fieldnames(ProgramRules))...)
+
+const APPLICATION_RULES = include(joinpath(@__DIR__, "ApplicationRules.jl"))
+include(joinpath(@__DIR__, "ServerWindow.jl"))
+include(joinpath(@__DIR__, "..", "test", "package", "ServerConstants.jl"))
+include(joinpath(@__DIR__, "EditorGaps.jl"))
+Core.eval(last(SERVER_PACKAGES), Expr(:function, :has_items))
+
+let rules = APPLICATION_RULES, protocol = last(SERVER_PACKAGES)
+    change_rules(rules; name = "the application window with a tool server", branch = "server-application",
+        packages = [rules.packages; SERVER_PACKAGES; ProjecturedMCP; ServerWindow],
+        entries = [rules.entries; map(normpath ∘ pathof, SERVER_PACKAGES); get_editor_entries(["ProjecturedMCP"]); joinpath(@__DIR__, "ServerWindow.jl")],
+        # The program has the compiler of Giulia, so it runs the formulas and the code of a client.
+        replacements = [filter(file -> basename(file) != "MissingCodeReplacements.gl", rules.replacements);
+            [joinpath(@__DIR__, file) for file in ("RunCodeReplacements.gl", "FormulaReplacements.gl", "ServerReplacements.gl")]; ConverterModule.define_package_replacements!(SERVER_PACKAGES)],
+        branch_functions = ["giulia-compiler" => ["run_code", "convert_julia_code", "parse_written_code", "ask_program", "edit_program", "EditException", "change_program", "ChangeException",
+            "showerror(IO, CodeException)", "showerror(IO, EditException)", "showerror(IO, ChangeException)"]],
+        start_constants = [rules.start_constants; list_server_constants(SERVER_PACKAGES, SECOND_JULIA)], second_julia = SECOND_JULIA,
+        known_gaps = [list_known_gaps([rules.packages; SERVER_PACKAGES]); EDITOR_GAPS],
+        method_questions = [rules.method_questions; MethodQuestion(protocol, :takes_second_value, nothing, [nothing, nothing]); MethodQuestion(protocol, :has_items, iterate, [nothing])],
+        task_store_functions = [(protocol, name) for name in (:run_server_loop, :process_message, :handle_modern_request, :handle_message, :send_notification, :legacy_session_notification)],
+        # Only the code of a client calls `change_editor_program!`.
+        parts = Dict("application" => ProgramPart([:run_projectured_with_server, :change_editor_program!], Module[], String[]; stops = true, whole_lists = true)))
+end

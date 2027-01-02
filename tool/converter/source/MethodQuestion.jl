@@ -15,6 +15,9 @@
 # There is one method with `true` for each method that Julia has, with the same types, and one for each
 # other type of the program or of Giulia that Julia answers with `true`. A method with a type that
 # Giulia does not have is left out. The Julia program does not have these methods.
+#
+# `applicable(tool.handler, value)` asks a function that only the run knows. The rules then have the
+# answer themselves, in a method that a replacement adds.
 
 "The types of all arguments that the function gets, when the question asks for `types`."
 function get_asked_types(question::MethodQuestion, types)
@@ -62,7 +65,9 @@ end
 function can_name_types(names::ProgramNames, types)
     any(==(Type{Union{}}), Base.unwrap_unionall(types).parameters) && return false
     c = Conversion(names, Main)
-    foreach(part -> write_type_value!(c, Base.rewrap_unionall(part, types)), Base.unwrap_unionall(types).parameters)
+    for part in Base.unwrap_unionall(types).parameters
+        write_type_value!(c, Base.rewrap_unionall(part, types))
+    end
     return isempty(c.reasons)
 end
 
@@ -94,11 +99,19 @@ end
 function keep_widest_types(types)
     kept = Any[]
     for type in types
-        any(other -> type <: other, kept) && continue
-        filter!(other -> !(other <: type), kept)
-        push!(kept, type)
+        is_below_one(type, kept) && continue
+        single = Any[type]
+        kept = [filter(other -> !is_below_one(other, single), kept); single]
     end
     return kept
+end
+
+"Whether one of `others` has each value of `type`."
+function is_below_one(type, others::Vector{Any})
+    for other in others
+        type <: other && return true
+    end
+    return false
 end
 
 "Add the types of the values that two types of the list have in common."
@@ -107,7 +120,7 @@ function add_shared_types!(types)
     while place <= length(types)
         for other in types[1:place-1]
             shared = typeintersect(types[place], other)
-            shared === Union{} || any(==(shared), types) || push!(types, shared)
+            shared === Union{} || shared in types || push!(types, shared)
         end
         place += 1
     end
@@ -132,6 +145,7 @@ function make_method_answers(names::ProgramNames, definitions::Vector{Definition
     made = Definition[]
     program_types = isempty(names.rules.method_questions) ? Type[] : find_program_types(names, definitions)
     for question in names.rules.method_questions
+        question.asked === nothing && continue
         place = findfirst(definition -> definition.owner === question.owner, definitions)
         place === nothing && continue
         neighbor = definitions[place]
@@ -141,7 +155,7 @@ function make_method_answers(names::ProgramNames, definitions::Vector{Definition
     return made
 end
 
-"The question of the rules for a call of `applicable` with `count` values, or `nothing`."
+"The question of the rules for a call of `applicable` with `count` values, or `nothing`. The function `asked` is `nothing` when only the run knows it."
 function find_method_question(names::ProgramNames, asked, count::Int)
     fits(question) = question.asked === asked && question.default === nothing && length(question.types) == count && all(isnothing, question.types)
     place = findfirst(fits, names.rules.method_questions)

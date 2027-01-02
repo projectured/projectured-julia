@@ -1,5 +1,5 @@
-# The local variables with a written type. In Julia, `place::Int = find_place(text)` converts each value that the
-# variable gets, also at a later line. Giulia has no such form, so the text converts each of these values:
+# The local variables with a written type, in the older form. `place::Int = find_place(text)` converts each value that the
+# variable gets, also at a later line. For a Giulia without this form, the text converts each of these values:
 #
 #     place::Int = find_place(text)     place = convert(Int, find_place(text))::Int
 #     place += 1                        place = convert(Int, place + 1)::Int
@@ -10,7 +10,8 @@ struct UsedAssignmentException <: Exception end
 """
 The form of a method in which each assignment to a variable with a written type converts its value. `form` stays as it is, with its reason,
 
-- when the variable belongs to a loop, a `let` or a closure, or is an argument,
+- when the variable is an argument, or belongs to a loop, a `let` or a closure,
+- when an inner block such as a `try` has the variable, and the code around this block has the same name,
 - when a variable has two written types, or a type that names a variable of the method,
 - when the code uses the value of such an assignment.
 """
@@ -21,7 +22,8 @@ function convert_typed_variables(names::ProgramNames, form)
     arguments, own = find_argument_names(form.args[1]), find_scope_names(form.args[2]).assigned
     inner = find_new_names(form.args[2])
     for (name, codes) in types
-        name in own && !(name in arguments) && !(name in inner) && length(codes) == 1 && !mentions_name(only(codes), own) || return form
+        name in own || belongs_to_block(form.args[2], name) || return form
+        !(name in arguments) && !(name in inner) && length(codes) == 1 && !mentions_name(only(codes), own) || return form
     end
     written = Dict{Symbol, Any}(name => only(codes) for (name, codes) in types)
     return try
@@ -30,6 +32,25 @@ function convert_typed_variables(names::ProgramNames, form)
         exception isa UsedAssignmentException || rethrow()
         form
     end
+end
+
+"""
+Whether one block inside the code `x`, such as the one of a `try`, has the variable `name`. The block has a `local` line with this name, no closure has an argument
+or a line of this kind, and no code outside of the block has the name. So each use of the name means this variable.
+"""
+function belongs_to_block(x, name::Symbol)
+    blocks = Expr[]
+    find_blocks!(blocks, x, name)
+    return length(blocks) == 1 && count_name(only(blocks), name) == count_name(x, name) && !has_part(part -> is_closure(part) && name in find_argument_names(part.args[1]), x)
+end
+
+"Add the blocks in the code `x` that have a `local` line for the variable `name`. A block with two of these lines comes two times."
+function find_blocks!(blocks::Vector{Expr}, x, name::Symbol)
+    x isa Expr && !(x.head in (:quote, :inert)) || return blocks
+    is_own_line(part) = get_head(part) === :local && any(item -> name in find_target_names(get_head(item) === :(=) ? item.args[1] : item), part.args)
+    x.head === :block && append!(blocks, fill(x, count(is_own_line, x.args)))
+    foreach(part -> find_blocks!(blocks, part, name), x.args)
+    return blocks
 end
 
 "Add the written types of the variables that the assignments and the `local` lines in the code `x` name."

@@ -27,10 +27,16 @@ read_person(values::Dict{String,Any}) = Person(read_as(Name, values["name"]), re
 
 read_number(value) = read_as(NUMBER, value)
 
+"A union with a method of its own, so the method for `Union{Nothing,T}` does not get it."
+const KEY = Union{Nothing,Int,String}
+read_as(::Type{KEY}, value) = value === nothing ? "no key" : string("the key ", value)
+read_key(value) = read_as(KEY, value)
+
 "The name of the part beside `Missing`, for the unions with a number."
 name_part(::Type{Union{Missing,T}}, default::String) where {T <: Number} = string(zero(T), " or ", default)
+name_part(::Type{Union{}}, default::String) = string("no ", default)
 name_part(type::Type, default::String) = default
-name_parts() = [name_part(Union{Missing,Int}, "a"), name_part(Union{Missing,String}, "b"), name_part(Int, "c")]
+name_parts() = [name_part(Union{Missing,Int}, "a"), name_part(Union{Missing,String}, "b"), name_part(Int, "c"), name_part(Union{}, "d")]
 
 abstract type Message end
 struct Greeting <: Message

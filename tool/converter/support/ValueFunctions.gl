@@ -43,13 +43,17 @@ function minmax(one::Float64, other::Float64)::Tuple{Float64, Float64}
     return (min(one, other), max(one, other))
 end
 
-# The type that the converter writes for the value `Union{}`, which Giulia does not have. No value has this type and no other type is below it, as in Julia.
-# But this type is not below each other type.
+# A type without a value, as `Union{}` of Julia. The converter writes it for a type that Giulia does not have, where the type stands alone in a field or in a
+# constructor. But this type is not below each other type.
 struct Never end
 
-# `parse(Int, value)` for a value with an open type.
+# `parse(Int, value)` and `parse(Float64, value)` for a value with an open type.
 function parse_integer(text::AbstractString)::Int
     return parse(Int, string(text))
+end
+
+function parse_float(text::AbstractString)::Float64
+    return parse(Float64, string(text))
 end
 
 # `tryparse(Int, value)` and `tryparse(Float64, value)` for a value with an open type.
@@ -259,6 +263,32 @@ function get_name_of(value::Module)::Symbol
     return value.name
 end
 
+function get_name_of(value::NamedFunction)::Symbol
+    return value.name
+end
+
+# What all types of one struct share, for the Julia code `T.name` and `Base.typename(T)`. A program uses it as the key of a group.
+struct TypeName
+    wrapper::Type
+    name::Symbol
+end
+
+function get_type_name(type::Type)::TypeName
+    plain = get_type_without_braces(type)
+    # Julia has one struct for the lists and the tables of each size, and its name is `Array`.
+    name = nameof(plain)
+    return TypeName(plain, name === :Vector || name === :Matrix ? :Array : name)
+end
+
+# The name of a type, for the Julia code `T.name.name`, or the name of the value in the field `name` of another value.
+function get_inner_name(value::Type)::Any
+    return get_type_name(value).name
+end
+
+function get_inner_name(value)::Any
+    return value.name.name
+end
+
 # The keywords `options...` of a method as one value, in the order of the call. A loop gives a pair of the name and the value for each one, as `Base.Pairs` does.
 # The type of the pair has `Any` for the value, because Giulia makes no type in the run from a tuple in the place of an open type.
 struct KeywordPairs <: AbstractDict{Symbol, Any}
@@ -329,10 +359,14 @@ function Base.iterate(options::KeywordPairs, place::Int = 1)::Union{Nothing,Tupl
     return (Pair{Symbol,Any}(options.names[place], options.values[place]), place + 1)
 end
 
-# The place of a macro call in the source. A macro gives it to a check, whose error names it.
+# The place of a macro call in the source. A macro gives it to a check, whose error names it. The file can be a text.
+# No empty line stands between the two definitions, so the converter takes them as one.
 struct LineNumberNode
     line::Int
     file::Union{Symbol, Nothing}
+end
+function LineNumberNode(line::Int, file::String)
+    return LineNumberNode(line, Symbol(file))
 end
 
 # `Returns(value)`: the function that gives this value for each argument. A call of a value has no keywords in Giulia.
@@ -385,22 +419,6 @@ function Base.showerror(io::IO, fault::CanonicalIndexError)::Nothing
     return nothing
 end
 
-# The type of `missing`, which a program can use as a mark. Giulia compares it only with `===`: `missing == 1` gives `false`, and `missing` in Julia.
-struct Missing
-end
-
-function ismissing(value)::Bool
-    return value isa Missing
-end
-
-# The type of a lone `:`, as in `table[1, :]`, which selects each place.
-struct Colon <: Function end
-
-function Base.show(io::IO, all::Colon)::Nothing
-    print(io, "Colon()")
-    return nothing
-end
-
 # The `show` of Julia with a format. A program gives it methods for its own types. Julia has a print for a person for a list, a dictionary, a set,
 # a function, a character, a task, a channel and a lock, and this function has no such print.
 function show_in_format(io::IO, format::Val{Symbol("text/plain")}, value)::Nothing
@@ -416,14 +434,9 @@ struct DimensionMismatch <: Exception
     msg::AbstractString
 end
 
-# The error of a name without a value.
-struct UndefVarError <: Exception
-    var::Symbol
-end
-
 # A default value of a constructor can read a type parameter of the struct. When the constructor has no value for it, Julia throws this error.
 function read_unknown_name(name::Symbol)::Any
-    throw(UndefVarError(name))
+    throw(UndefVarError(name, :global))
 end
 
 # The difference is 0, and it is no number for an infinite one.
@@ -485,6 +498,8 @@ function wait_for_open_value(value)::Any
         return wait(value)
     elseif value isa Base.Condition
         return wait(value)
+    elseif value isa Event
+        return wait(value)
     elseif value isa Timer
         return wait(value)
     elseif value isa Process
@@ -493,6 +508,16 @@ function wait_for_open_value(value)::Any
         return wait(value)
     end
     error("the converter knows no `wait` for this value")
+end
+
+# `notify(value)` for a value with an open type. The converter tests before it for the types of the program with their own `notify`.
+function notify_open_value(value)::Any
+    if value isa Event
+        return notify(value)
+    elseif value isa Base.Condition
+        return notify(value)
+    end
+    error("the converter knows no `notify` for this value")
 end
 
 # The text without the spaces at its two ends.
@@ -547,6 +572,11 @@ end
 # The output of `write(output, first, second)`. A path in its place would lose the first value, because each value gets a call of its own.
 function take_output(output::T)::T where {T<:IO}
     return output
+end
+
+# The call of `called` with the values of the tuple `values`, which selects its method in the run. So a call that no method takes throws a `MethodError` with this function and these values.
+function call_in_run(called, values; named...)::Any
+    return called(open_value(values)...; named...)
 end
 
 function throw_method_error()::Nothing

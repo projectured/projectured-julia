@@ -14,18 +14,28 @@ on:
         type: choice
         options: [none, kernel, platform, formats]
         default: none
+      check:
+        description: Check the whole editor in one round, or run the tests of the formats in four parts, in place of the daily run
+        type: choice
+        options: [none, editor, tests]
+        default: none
+      machines:
+        description: How many machines the four parts of the tests use at the same time
+        type: choice
+        options: ['1', '2', '3', '4']
+        default: '1'
 
 permissions:
   actions: read            # the reports of the run before
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.count || 'none' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.count || 'none' }}-${{ inputs.check || 'none' }}
 
 jobs:
   report:
     name: ${{ matrix.name }}
-    if: (inputs.count || 'none') == 'none'
+    if: (inputs.count || 'none') == 'none' && (inputs.check || 'none') == 'none'
     # Giulia needs LLVM 20 to 23, and this image has the package of LLVM 22.
     runs-on: ubuntu-26.04
     timeout-minutes: 180
@@ -118,6 +128,11 @@ jobs:
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
         run: julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/window-picture-tests.jl ../giulia/giulia
+      - name: The code of formulas and of rules, which runs in an executable
+        if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
+        env:
+          JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
+        run: julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/formula-sample-tests.jl ../giulia/giulia
       # The last test of the JSON editor runs it with bwrap in a system that has only the library of C, and Ubuntu refuses this without the setting.
       # It also opens a window of X11, in a server that has no screen. Mesa draws there with the processor when SDL asks for OpenGL.
       - name: A system with only the library of C, and an X server without a screen
@@ -177,7 +192,8 @@ jobs:
       - *checkout
       - *packages
       - *giulia
-      - name: A test has 40 seconds
+      - &limit
+        name: A test has 40 seconds
         run: |
           sed -i 's/^const TEST_TIME_LIMIT = 1000000 /const TEST_TIME_LIMIT = 40000000 /' ../giulia/server/TestRun.gl
           grep '^const TEST_TIME_LIMIT = 40000000 ' ../giulia/server/TestRun.gl
@@ -186,7 +202,8 @@ jobs:
       - *cache
       - *instantiate
       # The program with all the packages needs more than the 16 GB of the runner.
-      - name: A swap file
+      - &swap
+        name: A swap file
         run: |
           sudo fallocate -l 12G /count-swap
           sudo chmod 600 /count-swap
@@ -205,3 +222,172 @@ jobs:
           name: converter-count-${{ inputs.count }}
           path: count
           retention-days: 90
+
+  # The whole editor in three jobs, one after the other: its text, the check of the text in one request of Giulia, and the executable with its window. Julia and the
+  # check together do not fit into the memory of one machine. `.github/complete-check/watch.sh` ends a step before the machine ends.
+  text:
+    name: The text of the editor
+    if: inputs.check == 'editor'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env: *environment
+    steps:
+      - *checkout
+      - *packages
+      - *giulia
+      - *build
+      - *julia
+      - *cache
+      - *instantiate
+      - *swap
+      - name: The print
+        env:
+          JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
+        run: >-
+          .github/complete-check/watch.sh 45 complete/print.log julia --startup-file=no --threads 2 --gcthreads=4 --heap-size-hint=5G --project=environment/all
+          .github/complete-check/print-text.jl tool/converter/rule/ServerApplicationRules.jl application ../giulia/giulia complete
+      - name: The log
+        if: ${{ !cancelled() }}
+        run: tail -n 60 complete/print.log.output | cut -c1-600; rm -rf complete/store; ls -l complete
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: complete-text
+          path: complete
+          retention-days: 30
+
+  check:
+    name: The check of the whole text
+    needs: text
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env: *environment
+    steps:
+      - *checkout
+      - *packages
+      - *giulia
+      - *build
+      - *julia
+      - *cache
+      # The server opens the C libraries that the program calls, and they are packages of Julia.
+      - *instantiate
+      - *swap
+      - uses: actions/download-artifact@v7
+        with:
+          name: complete-text
+          path: complete
+      - name: The check
+        run: |
+          export LD_LIBRARY_PATH=$(cat complete/library-path.txt) GIULIA_NOTES=$PWD/notes
+          .github/complete-check/watch.sh 50 complete/check.log .github/complete-check/check-text.sh ../giulia/giulia complete/sent.gl complete
+      - name: The log
+        if: ${{ !cancelled() }}
+        run: |
+          { echo '```'; cut -c1-300 complete/summary.txt; tail -n 1 complete/check.log; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          tail -n 30 complete/check.log.output | cut -c1-400
+      # A store keeps the server that made it, so the program `giulia` goes with it. The store is a file of the run in each case, also after a stop and after an error.
+      - name: The store
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir kept && mv complete/store kept/store && cp ../giulia/giulia tool/converter/giulia-commit complete/library-path.txt kept/
+          cp .github/complete-check/store-readme.md kept/README.md
+          du -sm kept/store && tar --create --zstd --file store.tar.zst kept && ls -l store.tar.zst
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: complete-store
+          path: store.tar.zst
+          compression-level: 0
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: complete-answer
+          path: |
+            complete
+            !complete/sent.gl
+          retention-days: 30
+
+  window:
+    name: The executable and its window
+    needs: check
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env: *environment
+    steps:
+      - *checkout
+      - *packages
+      - *giulia
+      - *julia
+      - *cache
+      - *instantiate
+      - *swap
+      - uses: actions/download-artifact@v7
+        with:
+          name: complete-store
+      - name: The build of the executable
+        run: |
+          tar --extract --file store.tar.zst && rm store.tar.zst
+          export LD_LIBRARY_PATH=$(cat kept/library-path.txt)
+          .github/complete-check/watch.sh 30 kept/build.log .github/complete-check/build-window.sh kept/giulia kept main 'run_projectured_with_server(Vector{String})'
+      - name: The log of the build
+        if: ${{ !cancelled() }}
+        run: cut -c1-2000 kept/build.log.output
+      # Mesa draws with the processor when SDL asks for OpenGL.
+      - name: The first window, and ten keys and clicks
+        run: |
+          sudo apt-get install -y -q --no-install-recommends xvfb libxtst6 libgl1 libgl1-mesa-dri
+          .github/complete-check/watch.sh 10 kept/start.log python3 .github/complete-check/window.py kept
+      - name: The log of the window
+        if: ${{ !cancelled() }}
+        run: |
+          cut -c1-600 kept/start.log.output
+          { echo '```'; grep -E '^(right|WRONG|THE WINDOW)' kept/start.log.output | cut -c1-300; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: complete-window
+          path: |
+            kept
+            !kept/store
+          retention-days: 30
+
+  tests:
+    name: The tests of the formats, part ${{ matrix.part }}
+    if: inputs.check == 'tests'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.machines || '1') }}
+      matrix:
+        part: [1, 2, 3, 4]
+    env: *environment
+    steps:
+      - *checkout
+      - *packages
+      - *giulia
+      - *limit
+      - *build
+      - *julia
+      - *cache
+      - *instantiate
+      - *swap
+      - name: The count
+        env:
+          JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
+          FORMAT_PART: ${{ matrix.part }}
+        run: >-
+          .github/complete-check/watch.sh 50 count/count.log julia --startup-file=no --heap-size-hint=4G --project=environment/all
+          tool/converter/rule/count-tests.jl tool/converter/rule/FormatTestRules.jl ../giulia/giulia count
+      - name: The log
+        if: ${{ !cancelled() }}
+        run: |
+          tail -n 40 count/count.log.output | cut -c1-400
+          { echo '```'; grep -E 'sets that' count/count.log.output; tail -n 1 count/count.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: complete-tests-${{ matrix.part }}
+          path: count
+          retention-days: 30

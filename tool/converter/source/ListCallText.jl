@@ -10,7 +10,7 @@ The text of `enumerate(items)` or `zip(items, others)` behind the `in` of a loop
 Giulia has both only there. `pairs(items)` of a constant list gives the same values as its `enumerate`.
 """
 function write_joined_lists!(c::Conversion, x)
-    if is_plain_call(==(1), c, x, enumerate) || is_plain_call(==(1), c, x, pairs) && is_constant_list(c, x.args[2])
+    if is_plain_call(==(1), c, x, enumerate) || OLDER_FORMS in c.forms && is_plain_call(==(1), c, x, pairs) && is_constant_list(c, x.args[2])
         items = x.args[2]
         is_joined = get_head(items) === :call && any(value -> has_meaning(c, items.args[1], value), (enumerate, zip))
         return string("enumerate(", is_joined ? write_value!(c, items) : write_iterated!(c, items), ")")
@@ -51,13 +51,12 @@ end
 const COMPARING_FUNCTIONS = Set{Any}([==, !=, <, <=, >, >=, isequal, in, startswith, endswith, contains, occursin])
 
 """
-The function for `==(value)`. A literal goes to the function of the library, because a program can read the operator and the value of its result,
-as in `"status" => ==("done")`. Each other value stands in a closure, which computes it once, as Julia does. Giulia has no type for a tuple in the
-place of an open value, and the function of the library asks for this type.
+The function for `==(value)`. In the older form, only a literal goes to the function of the library, because a program can read the operator and the
+value of its result, as in `"status" => ==("done")`. Each other value stands in a closure, which computes it once, as Julia does.
 """
 function write_comparison!(c::Conversion, compare, value)
     is_literal = value isa Union{Number, String, Char, QuoteNode}
-    is_literal && has_waiting_method(c.names.library, string(nameof(compare))) && return string(nameof(compare), "(", write_value!(c, value), ")")
+    (is_literal || !(OLDER_FORMS in c.forms)) && has_waiting_method(c.names.library, string(nameof(compare))) && return string(nameof(compare), "(", write_value!(c, value), ")")
     item = gensym("item")
     make_rule(fixed) = Expr(:->, item, Expr(:call, GlobalRef(Base, nameof(compare)), item, fixed))
     is_literal && return write_value!(c, make_rule(value))
@@ -68,7 +67,8 @@ end
 "The functions of the packages of Julia that a program names with their module, each with the function of the library or of the support files that does the same."
 const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value", Base.n_avail => "count_channel_values",
     Base.structdiff => "remove_named_values", Base.remove_linenums! => "remove_line_numbers!", Iterators.flatten => "join_lists", Iterators.take => "take_values",
-    Iterators.drop => "drop", Iterators.countfrom => "countfrom", Iterators.partition => "partition", Libc.strftime => "strftime", Libc.strerror => "strerror",
+    Iterators.drop => "drop", Iterators.countfrom => "countfrom", Iterators.partition => "partition",
+    Iterators.reverse => "reverse_iterator", Iterators.filter => "Filter", Libc.strftime => "strftime", Libc.strerror => "strerror",
     Sys.which => "which", Sys.username => "username", Meta.isexpr => "isexpr", esc => "escape_code", base64encode => "base64encode", Base.sync_end => "wait_for_tasks",
     Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
 
@@ -101,13 +101,13 @@ function write_list_call!(c::Conversion, value, arguments)
     value === eachindex && length(arguments) == 1 && gives_text_places(c) && return write_value!(c, Expr(:support, "list_places", arguments[1]))
     value === eachindex && length(arguments) == 2 && has_support(c, "list_shared_places") && return write_value!(c, Expr(:support, "list_shared_places", arguments...))
     # The `vcat` of Giulia starts with a list.
-    value === vcat && length(arguments) > 1 && arguments[1] isa Union{Number, String, Char} && has_support(c, "join_list_parts") &&
-        return write_value!(c, Expr(:support, "join_list_parts", Expr(:ref, :Any, arguments...)))
+    OLDER_FORMS in c.forms && value === vcat && length(arguments) > 1 && arguments[1] isa Union{Number, String, Char} && has_support(c, "collect_joined_items") &&
+        return write_value!(c, Expr(:support, "collect_joined_items", Expr(:ref, :Any, arguments...)))
     # Two lists at a time, so each step knows its types. Giulia has a `vcat` for up to four lists.
     value === vcat && (length(arguments) > 4 || :joined_pairs in c.forms && length(arguments) > 1) && has_support(c, "join_two_lists") &&
         return write_value!(c, foldl((joined, part) -> Expr(:support, "join_two_lists", joined, part), arguments))
     # Giulia reads no text from an `IOBuffer`. The only use of such a buffer that the converter has a form for is a loop over its lines.
-    value in (eachline, readlines) && length(arguments) == 1 && get_head(arguments[1]) === :call && length(arguments[1].args) == 2 && has_meaning(c, arguments[1].args[1], IOBuffer) &&
+    (OLDER_FORMS in c.forms || value === readlines) && value in (eachline, readlines) && length(arguments) == 1 && get_head(arguments[1]) === :call && length(arguments[1].args) == 2 && has_meaning(c, arguments[1].args[1], IOBuffer) &&
         !(get_head(arguments[1].args[2]) in (:..., :parameters, :kw)) && has_support(c, "list_lines") && return write_value!(c, Expr(:support, "list_lines", arguments[1].args[2]))
     value === first && length(arguments) == 1 && is_simple_loop(arguments[1]) && return write_first_of_rule!(c, arguments[1])
     value in COMPARING_FUNCTIONS && length(arguments) == 1 && return write_comparison!(c, value, arguments[1])
@@ -224,11 +224,79 @@ function make_lacking_call(c::Conversion, callee, arguments)
     return any(name -> !(name in given) && takes(name), asked) ? open_call_keywords(Expr(:call, callee, arguments...)) : nothing
 end
 
+"Whether the library of Giulia has the form of Julia with a dot whose function is `name`, and the definition does not need the older form."
+has_dotted_form(c::Conversion, name::String) = !(OLDER_FORMS in c.forms) && name in c.names.library.language_names
+
+"Whether `x` is one value for all elements of a call with a dot, and its text says so: a type, a number, a text or a symbol."
+is_dotted_constant(c::Conversion, x) = x isa Union{Number, String, Char, QuoteNode} || is_type_name(c, x)
+
 """
-The text of a call with a point, such as `f.(items)` or `a .- b`. A support function calls `f` for each part when the program
-runs, because only then Giulia knows which values are lists. `f` is an operator such as `-`, or code.
+The text of a call with a dot as in Julia, such as `length.(texts)`, `(left .- right)` or `tryparse.(Float64, words)`, or `nothing` when Giulia has no such form
+for it. The closure that calls the function for one element shows how the converter writes this call. When the closure calls a plain name or an operator with the
+same arguments, the name or the operator stands before the lists. Else the closure stands there, as in `((part) -> part.width).(boxes)`.
+"""
+function write_dotted_call!(c::Conversion, callee, arguments)
+    is_keyword(argument) = get_head(argument) in (:parameters, :kw)
+    plain = filter(!is_keyword, arguments)
+    keywords = [part for argument in arguments if is_keyword(argument) for part in (argument.head === :parameters ? argument.args : (argument,))]
+    has_dotted_form(c, "_get_dotted_item") && !isempty(plain) && !any(argument -> get_head(argument) === :..., [plain; keywords]) || return nothing
+    if callee isa Symbol && haskey(c.locals, callee) || get_head(callee) in (:->, :function)
+        text = write_value!(c, callee)
+        return string(callee isa Symbol ? text : put_in_parentheses(text), ".(", write_arguments!(c, arguments), ")")
+    end
+    names = [is_dotted_constant(c, argument) ? argument : gensym("part") for argument in plain]
+    lists = [index for index in eachindex(plain) if names[index] !== plain[index]]
+    isempty(lists) && return nothing
+    kept = [Expr(:kw, keyword isa Symbol ? keyword : keyword.args[1], gensym("keyword")) for keyword in keywords]
+    options = isempty(kept) ? Any[] : Any[Expr(:parameters, kept...)]
+    rule = put_in_parentheses(write_value!(c, Expr(:->, Expr(:tuple, names[lists]..., (keyword.args[2] for keyword in kept)...), Expr(:call, callee, options..., names...))))
+    found = match(r"^\(\(([^()]*)\) -> (.*)\)$"s, rule)
+    found === nothing && return isempty(keywords) ? string(rule, ".(", write_arguments!(c, plain[lists]), ")") : nothing
+    heads, body = split(found[1], ", "), found[2]
+    texts = [index in lists ? heads[findfirst(==(index), lists)] : write_value!(c, plain[index]) for index in eachindex(plain)]
+    values = join(texts, ", ")
+    call = match(r"^([\w.!]+)\((.*)\)$"s, body)
+    call !== nothing && has_same_arguments(call[2], values, heads[length(lists)+1:end]) && return string(call[1], ".(", write_arguments!(c, arguments), ")")
+    isempty(keywords) || return nothing
+    # An operator stands between its two values or before its value. A word such as `in` has no form with a dot there, and it can stand before the lists.
+    sign = string(callee isa GlobalRef ? callee.name : callee)
+    if body == string("(", join(texts, string(" ", sign, " ")), ")") && length(plain) == 2
+        occursin(r"^\w", sign) && return string(sign, ".(", write_arguments!(c, plain), ")")
+        return string("(", join(write_values!(c, plain), string(" .", sign, " ")), ")")
+    end
+    length(plain) == 1 && !occursin(r"^\w", sign) && body in (string(sign, texts[1]), string(sign, "(", texts[1], ")"), string("(", sign, texts[1], ")")) &&
+        return string("(.", sign, put_in_parentheses(write_value!(c, plain[1])), ")")
+    return string(rule, ".(", write_arguments!(c, plain[lists]), ")")
+end
+
+"Whether `text` has the arguments `values`, and then one keyword for each name in `options`, such as `part; digits = keyword`."
+function has_same_arguments(text, values, options)
+    isempty(options) && return text == values
+    parts = startswith(text, string(values, "; ")) ? split(chopprefix(text, string(values, "; ")), ", ") : []
+    return length(parts) == length(options) && all(endswith(part, string(" = ", option)) for (part, option) in zip(parts, options))
+end
+
+put_in_parentheses(text::String) = startswith(text, '(') && endswith(text, ')') ? text : string("(", text, ")")
+
+"""
+The text of a change with a dot as in Julia, such as `list[places] .= values` or `sizes .+= 1`, or `nothing` when Giulia has no such form for it. The target is a
+name, a field or a place in a list.
+"""
+function write_dotted_change!(c::Conversion, head::Symbol, target, values)
+    has_dotted_form(c, "_assign_dotted!") && (target isa Symbol || get_head(target) in (:ref, :.)) || return nothing
+    place = write_value!(c, target)
+    occursin(target isa Symbol ? r"^\w[\w!]*$" : get_head(target) === :ref ? r"^\w.*\]$"s : r"^\w.*\.[\w!]+$"s, place) || return nothing
+    return string(place, " ", head, " ", write_value!(c, values))
+end
+
+"""
+The text of a call with a point, such as `f.(items)` or `a .- b`. Without the form of Giulia, a support function calls `f` for each part when the program
+runs, because only then Giulia knows which values are lists. `f` is an operator such as `-`, or code. A function that gets a closure as a value,
+such as `string`, gets one here with an argument for each list, as in `string.(names, ":")`.
 """
 function write_point_call!(c::Conversion, callee, arguments)
+    text = write_dotted_call!(c, callee, arguments)
+    text === nothing || return text
     with_keywords = write_out_point_keywords(c, callee, arguments)
     with_keywords === nothing || return write_value!(c, with_keywords)
     is_plain = length(arguments) in 1:2 && !any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
@@ -236,7 +304,7 @@ function write_point_call!(c::Conversion, callee, arguments)
         return add_form!(c, :broadcast, "f.(items)", arguments...)
     end
     names = [gensym("part") for _ in arguments]
-    is_operator = callee isa GlobalRef && Base.isoperator(callee.name) || is_type_name(c, callee)
+    is_operator = callee isa GlobalRef && Base.isoperator(callee.name) || is_type_name(c, callee) || any(value -> has_meaning(c, callee, value), ONE_VALUE_FUNCTIONS)
     rule = is_operator ? Expr(:->, Expr(:tuple, names...), Expr(:call, callee, names...)) : callee
     type = length(arguments) == 1 && has_support(c, "broadcast_to_type") ? find_point_type(c, callee) : nothing
     type === nothing || return write_value!(c, Expr(:support, "broadcast_to_type", type, rule, arguments...))

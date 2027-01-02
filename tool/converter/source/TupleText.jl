@@ -83,6 +83,7 @@ end
 function write_part_target!(c::Conversion, inner, part)
     part isa Symbol && return is_unused_name(part) ? "_" : write_target_name!(c, part)
     if get_head(part) === :tuple
+        keeps_names(c, part) && return write_names!(c, part)
         push!(inner, make_temporary!(c) => part)
         return first(last(inner))
     elseif get_head(part) === :...
@@ -96,6 +97,14 @@ function write_part_target!(c::Conversion, inner, part)
     return write_value!(c, part)
 end
 
+"Whether each part of the tuple `target` is a name, or another such tuple, as in `(index, (name, value))`. The older form has a line for each inner tuple."
+keeps_names(c::Conversion, target) = !(OLDER_FORMS in c.forms || :by_index in c.forms) && is_name_tree(target)
+is_name_tree(target) = target isa Symbol || get_head(target) === :tuple && !isempty(target.args) && all(is_name_tree, target.args)
+
+"The text of a target with only names and tuples of names."
+write_names!(c::Conversion, target) = !(target isa Symbol) ? string("(", join((write_names!(c, part) for part in target.args), ", "), length(target.args) == 1 ? ",)" : ")") :
+    is_unused_name(target) ? "_" : write_target_name!(c, target)
+
 "`(; a, b) = value` reads the fields with these names."
 function write_named_parts!(c::Conversion, parts, text::String)
     list = occursin(r"^\w+$", text) ? text : keep_value!(c, text)
@@ -106,10 +115,37 @@ function write_named_parts!(c::Conversion, parts, text::String)
     return nothing
 end
 
+"Whether a type is the signature of a method with type parameters, such as `Tuple{typeof(make), Type{T}} where {T}`. Giulia has such a type as a value, and `==` compares it with the signature that `which` gives."
+is_open_signature(value) = value isa UnionAll && (plain = Base.unwrap_unionall(value); plain isa DataType && plain <: Tuple && !isempty(plain.parameters) && first(plain.parameters) isa DataType && is_function_type(first(plain.parameters)))
+
+"The text of the signature of a method with type parameters."
+function write_open_signature!(c::Conversion, value)
+    own, outer = find_own_variables(value), copy(c.type_variables)
+    foreach(variable -> c.type_variables[variable.name] = variable, own)
+    parts = [write_type_value!(c, part) for part in Base.unwrap_unionall(value).parameters]
+    limits = [string(make_plain_name(variable.name), variable.ub === Any ? "" : string("<:", write_type_value!(c, variable.ub))) for variable in own]
+    all(variable -> variable.lb === Union{}, own) || add_reason!(c, :type_parameter)
+    merge!(empty!(c.type_variables), outer)
+    return string("Tuple{", join(parts, ","), "} where {", join(limits, ", "), "}")
+end
+
+"The type `Tuple{Vararg{UInt8}}` for `NTuple{N,UInt8} where N`, which takes the same tuples. Each other type stays as it is."
+function leave_out_count(value)
+    plain = Base.unwrap_unionall(value)
+    value isa UnionAll && plain isa DataType && plain <: Tuple && !isempty(plain.parameters) || return value
+    last_part = last(plain.parameters)
+    last_part isa Core.TypeofVararg && isdefined(last_part, :N) && last_part.N isa TypeVar || return value
+    open = Base.rewrap_unionall(Tuple{plain.parameters[1:end-1]..., Vararg{last_part.T}}, value)
+    return open == value ? open : value
+end
+
 "The type of a tuple. `Tuple` is a tuple with any number of parts of any type."
 function write_tuple_type!(c::Conversion, value)
+    value = leave_out_count(value)
     if value === NamedTuple
         return "NamedTuple"
+    elseif is_open_signature(value) && !(OLDER_FORMS in c.forms)
+        return write_open_signature!(c, value)
     elseif !(value isa DataType)
         add_reason!(c, :type_parameter)
         add_parameter_needs!(c, Base.unwrap_unionall(value))
@@ -127,13 +163,14 @@ function write_tuple_type!(c::Conversion, value)
 end
 
 """
-The arguments of a call of `callee`, which is a function or a struct of the program. An argument that must be a tuple with one
-exact type names it, such as `box::Tuple{Int,Int}`, because Giulia selects no method by the types in a tuple that only
-the run knows. The code of a tuple shows its type, and so does the signature. After a message of Giulia, the code of a tuple also names its type.
+The arguments of a call of `callee`, which is a function or a struct of the program. In the older form, an argument that must be a tuple with one
+exact type names it, such as `box::Tuple{Int,Int}`. The call then needs no comparison of the types in the tuple in the run.
+The code of a tuple shows its type, and so does the signature. After a message of Giulia, the code of a tuple also names its type.
 All methods for this count of values have the same type at this place, so each other value is
 a fault in Julia too: a `MethodError`, where Giulia gives a `TypeError`.
 """
 function name_tuple_types(c::Conversion, callee, arguments)
+    OLDER_FORMS in c.forms || :exact_tuples in c.forms || return arguments
     is_value(argument) = !(argument isa LineNumberNode || get_head(argument) in (:parameters, :kw))
     can_be_open(argument) = argument isa Union{Symbol, Expr} && !(get_head(argument) in (:(::), :->)) && !(argument in c.tuple_arguments) && (get_head(argument) !== :tuple || :exact_tuples in c.forms)
     any(argument -> is_value(argument) && can_be_open(argument), arguments) && !any(argument -> get_head(argument) === :..., arguments) || return arguments
@@ -223,10 +260,9 @@ function find_argument(c::Conversion, x::Symbol)
 end
 
 """
-Whether the list `x` in `eachindex(x)` can be a tuple, for which Giulia has no `eachindex`: only the run knows its type, or an answer of Giulia
-says so.
+Whether `eachindex(x)` needs the function that also takes a tuple: an answer of Giulia says so, or the text has an older form and only the run knows the type of `x`.
 """
-can_be_tuple(c::Conversion, x) = has_support(c, "list_tuple_places") && (:tuple_places in c.forms || is_open_list(c, x, true))
+can_be_tuple(c::Conversion, x) = has_support(c, "list_tuple_places") && (:tuple_places in c.forms || OLDER_FORMS in c.forms && is_open_list(c, x, true))
 
 "Whether a tuple type names the type of each value."
 is_exact_tuple(type) = type isa DataType && type <: Tuple && isconcretetype(type)
@@ -246,12 +282,15 @@ function find_tuple_types(callee, count::Int)
     return Any[!isempty(lists) && is_exact_tuple(lists[1][place]) && all(types -> types[place] === lists[1][place], lists) ? lists[1][place] : nothing for place in 1:count]
 end
 
-"The types that a method has for the places of a call with `count` values, or `nothing` when it takes another count."
-function find_place_types(method::Method, count::Int)
+"""
+The types that a method has for the places of a call with `count` values, or `nothing` when it takes another count. With `has_rest`, more values can
+follow, and the types are those of the first `count` places.
+"""
+function find_place_types(method::Method, count::Int, has_rest::Bool = false)
     types = Any[Base.unwrap_unionall(method.sig).parameters[2:end]...]
     if !isempty(types) && Base.isvarargtype(types[end])
         rest = pop!(types)
         append!(types, fill(Base.unwrapva(rest), max(count - length(types), 0)))
     end
-    return length(types) == count ? types : nothing
+    return length(types) == count || has_rest && length(types) > count ? types[1:count] : nothing
 end

@@ -54,7 +54,7 @@ function open_chat_window(agent::String, root::String, log::String)
     settings = make_application_settings(nothing; assistant = :acp, mcp = false, agent_command = string(agent, " ", log))
     return run_editor!(; wait = false) do
         _make_application_editor(String[], settings; backend = WorkloadBackend(; events = Event[]), root = root,
-            width = 1280, height = 800, measure = FontFileMeasure(), appearance = Appearance(), llm = nothing)
+            width = 1280, height = 800, measure = FontFileMeasure(), appearance = Appearance(), llm = nothing, system = "")
     end
 end
 

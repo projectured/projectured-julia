@@ -1,0 +1,7 @@
+# `missing`, a value that says that a value is not known, and the function that asks for it.
+
+const missing₁₀₀₇₆ = Missing()
+
+function ismissing₁₀₀₇₇(value)::Bool
+    return value === missing
+end

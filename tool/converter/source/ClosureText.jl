@@ -9,8 +9,17 @@ function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = fals
     texts = String[]
     _, lines = capture_lines!(c) do
         for argument in arguments
-            typed = get_head(argument) === :(::) && length(argument.args) == 2 && get_head(argument.args[1]) === :tuple
-            is_closure && !is_keyword && get_head(argument) === :... && add_reason!(c, :variable_arguments)
+            is_tuple(part) = get_head(part) === :tuple || get_head(part) === :(::) && length(part.args) == 2 && get_head(part.args[1]) === :tuple
+            if get_head(argument) in (:kw, :(=)) && is_tuple(argument.args[1])
+                # The tuple gets a name, because its default value is a value for the whole tuple.
+                named = argument.args[1]; pattern = named.head === :tuple ? named : named.args[1]
+                whole = gensym("argument"); c.locals[whole] = make_temporary!(c)
+                push!(texts, write_argument!(c, Expr(:kw, named.head === :tuple ? whole : Expr(:(::), whole, named.args[2]), argument.args[2])))
+                write_parts!(c, pattern, c.locals[whole])
+                continue
+            end
+            typed = get_head(argument) === :(::) && is_tuple(argument)
+            OLDER_FORMS in c.forms && is_closure && !is_keyword && get_head(argument) === :... && add_reason!(c, :variable_arguments)
             is_closure && get_head(argument) in (:kw, :(=)) && !isempty(last(capture_lines!(() -> write_value!(c, argument.args[2]), c))) &&
                 add_reason!(c, :closure_form, "a default value with lines of its own")
             if get_head(argument) !== :tuple && !typed
@@ -18,6 +27,10 @@ function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = fals
                 continue
             end
             parts = typed ? argument.args[1].args : argument.args
+            if is_closure && !typed && !all(part -> part isa Symbol, parts) && keeps_names(c, argument)
+                push!(texts, write_names!(c, argument))
+                continue
+            end
             if is_closure && !(:by_index in c.forms) && all(part -> part isa Symbol, parts)
                 names = join((is_unused_name(part) ? "_" : c.locals[part] for part in parts), ", ")
                 push!(texts, string("(", names, length(parts) == 1 ? ",)" : ")", typed ? string("::", write_type!(c, argument.args[2])) : ""))
@@ -72,26 +85,29 @@ end
 function write_closure_parts!(c::Conversion, signature, body)
     positional, keywords = split_closure_arguments(signature)
     keyword_names = reduce(vcat, map(find_names_of_argument, keywords); init = Symbol[])
-    functions = c.local_functions
-    # A function inside of the closure is its own, so another closure can have one with the same name.
-    c.local_functions = copy(functions)
+    functions, is_silent = c.local_functions, c.is_silent
+    # A function inside of the closure is its own, so another closure can have one with the same name. A closure always has a value.
+    c.local_functions, c.is_silent = copy(functions), false
     parts = write_in_scope!(c, :closure, body; arguments = find_argument_names(signature), keywords = keyword_names) do
         c.depth += 1
         texts, start = write_argument_parts!(c, positional; is_closure = true)
         named, _ = write_argument_parts!(c, keywords; is_closure = true, is_keyword = true)
-        _, lines = capture_lines!(() -> write_statement!(c, body, :return), c)
+        _, lines = capture_lines!(c) do
+            named_body = foldl((code, name) -> name_keyword_list!(c, code, name), find_keyword_lists(Any[Expr(:parameters, keywords...)]); init = body)
+            write_statement!(c, named_body, :return)
+        end
         c.depth -= 1
         # `((a, b)) -> a` has two arguments, and `((a, b),) -> a` has one.
         is_one_tuple = isempty(named) && length(texts) == 1 && startswith(texts[1], '(') && endswith(texts[1], ')')
         return string("(", join(texts, ", "), isempty(named) ? "" : "; ", join(named, ", "), is_one_tuple ? ",)" : ")"), [start; lines]
     end
-    c.local_functions = functions
+    c.local_functions, c.is_silent = functions, is_silent
     return parts
 end
 
 """
 The code of `Returns(value)` for a closure such as `(_...) -> value`, which gives the same value for each count of arguments, or `nothing`
-for another closure. Giulia has no closure with a list of arguments. The value is a literal, or a variable that has its last value at the place
+for another closure. The older form has no closure with a list of arguments. The value is a literal, or a variable that has its last value at the place
 of the closure: the method assigns it at one place, with no `local`, and not behind the closure.
 """
 function make_returns_call(c::Conversion, x::Expr)
@@ -111,7 +127,7 @@ function make_returns_call(c::Conversion, x::Expr)
 end
 
 """
-The code of a closure such as `(parts...) -> value`, which takes any number of arguments, or `nothing` for another closure. Giulia has no closure with
+The code of a closure such as `(parts...) -> value`, which takes any number of arguments, or `nothing` for another closure. The older form has no closure with
 a list of arguments. In Julia, `parts` is a tuple. So a closure with this tuple as its one argument does the work, and a support value gives it the tuple.
 """
 function make_gathered_closure(c::Conversion, x::Expr)
@@ -138,18 +154,33 @@ end
 
 function write_closure!(c::Conversion, x::Expr)
     length(x.args) == 2 || (add_reason!(c, :other_form, "a function without a method"); return "nothing")
-    other = @something(make_returns_call(c, x), make_gathered_closure(c, x), Some(nothing))
+    other = OLDER_FORMS in c.forms ? @something(make_returns_call(c, x), make_gathered_closure(c, x), Some(nothing)) : nothing
     other === nothing || return write_value!(c, other)
     signature = write_out_type_parameters(c, x.args[1])
     check_closure_form!(c, signature, false)
     return write_closure_text(c, write_closure_parts!(c, signature, x.args[2])...)
 end
 
-"The text of a closure: `x -> value` for one `return`, and a `function` for more lines."
+"The text of a closure: `x -> value` for one `return`, and a `function` for more lines. Behind a `->`, a block of lines needs a `return` of its own."
 function write_closure_text(c::Conversion, arguments::String, lines::Vector{String})
     start = string("    "^(c.depth + 1), "return ")
-    length(lines) == 1 && startswith(lines[1], start) && return string("(", arguments, " -> ", chopprefix(lines[1], start), ")")
+    length(lines) == 1 && startswith(lines[1], start) && !occursin(r"^\(?(?:let|if|try|begin)\b", chopprefix(lines[1], start)) && return string("(", arguments, " -> ", chopprefix(lines[1], start), ")")
     return string("function ", arguments, "\n", join(lines, "\n"), "\n", "    "^c.depth, "end")
+end
+
+"""
+The text of the task that a `Threads.@spawn` starts, with the macro and the pool of the source, or `nothing` for other code. The value of the task is the body of a
+closure, so a block has the `return` of a closure.
+"""
+function write_spawned_task!(c::Conversion, x)
+    starts_task(x) && x.args[2].args[1] == SPAWNED_TASK || return nothing
+    closure = x.args[2].args[2]
+    pool..., value = closure.args[2].args
+    text = write_closure!(c, Expr(:->, closure.args[1], Expr(:block, value)))
+    start = string("Threads.@spawn ", (string(":", name.value, " ") for name in pool)...)
+    startswith(text, "(() -> ") && return string("(", start, text[8:end])
+    startswith(text, "function ()\n") && return string("(", start, "begin", chopprefix(text, "function ()"), ")")
+    return string("schedule(Task(", text, "))")
 end
 
 """

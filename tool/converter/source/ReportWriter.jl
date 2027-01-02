@@ -87,12 +87,14 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     println(io, "- **Can run**: the definition is accepted, and so is all that it needs. The converter does not find which method a call selects, so this number has a lower and an upper limit.\n")
     program.part === nothing || println(io, "The part has its tests and each definition that they reach by the names in the code. All numbers are about these definitions.\n")
     write_kinds(io, definitions, good, lower, upper)
+    write_source_forms(io, program)
     write_tests(io, program, good, lower, upper)
     write_stored_program(io, program, answer)
     write_replacements(io, program, answer)
     write_stored_values(io, program, answer)
     write_own_functions(io, program)
     write_log_count(io, program)
+    write_missing_calls(io, program)
     write_plans(io, reasons, written)
     write_reasons(io, reasons, written)
     write_rest(io, program, reasons, written)
@@ -123,7 +125,8 @@ end
 
 "The functions of Julia that are functions of the program in Giulia, each with the count of its methods. Without such a function, nothing."
 function write_own_functions(io::IO, program::ConvertedProgram)
-    things = sort!(collect(program.names.own_functions); by = get_label)
+    is_function(thing) = find_meaning(program.names, thing...).kind === :function
+    things = sort!(filter!(is_function, collect(program.names.own_things)); by = get_label)
     counts = [count(converted -> converted.thing == thing && converted.definition.kind === :method, program.definitions) for thing in things]
     all(iszero, counts) && return nothing
     println(io, "## The functions of Julia that are functions of the program\n")
@@ -160,6 +163,56 @@ function write_kinds(io::IO, definitions, good, lower, upper)
     end)
 end
 
+"The words of the report for each state of `SourceResult`."
+const SOURCE_STATES = [:source => "as in the source", :returning => "as in the source, but with a new `return`", :joined => "as in the source, but for some parts", :converted => "the text of the converter, because the two have no common shape",
+    :refused => "the text of the converter, because Giulia refuses the form of the source", :stopped => "a body that only stops", :added => "no source: the converter or a person wrote them for Giulia"]
+
+"How many definitions keep the form of their source, and what the others have in another form."
+function write_source_forms(io::IO, program::ConvertedProgram)
+    definitions = filter(converted -> !isempty(converted.text), program.definitions)
+    isempty(definitions) && return nothing
+    results = [write_source_form(program.names, converted) for converted in definitions]
+    get_state(result) = result.state === :joined && !isempty(result.changes) && issubset(result.changes, RETURN_CHANGES) ? :returning : result.state
+    println(io, "## The form of the source\n")
+    println(io, "The text of a definition keeps the comments, the line breaks and the short forms of its source. These counts have the refused definitions too.\n")
+    write_table(io, ["Text", "Definitions", "Methods that a person wrote"], [(text, count(result -> get_state(result) === state, results),
+        count(((result, converted),) -> get_state(result) === state && is_written_method(converted), zip(results, definitions))) for (state, text) in SOURCE_STATES])
+    counts = Dict{String, Vector{Int}}()
+    for result in results, change in result.changes
+        numbers = get!(() -> [0, 0], counts, change)
+        numbers[1] += 1; numbers[2] += length(result.changes) == 1
+    end
+    messages = Dict{String, Int}()
+    foreach(message -> (kind = replace(message, r"`[^`]*`" => "`…`"); messages[kind] = get(messages, kind, 0) + 1), values(program.names.refused_forms))
+    if !isempty(messages)
+        println(io, "Giulia refused a form of these definitions, so each one got an older form or the text of the converter. The first message says why.\n")
+        write_table(io, ["Message", "Definitions"], sort!(collect(messages); by = ((kind, number),) -> (-number, kind)))
+    end
+    isempty(counts) && return nothing
+    println(io, "A definition with some other parts has at least one of these. The last column counts the definitions that have only this one.\n")
+    write_table(io, ["Another form", "Definitions", "Only this"], [(change, numbers...) for (change, numbers) in sort!(collect(counts); by = ((change, numbers),) -> (-numbers[1], change))])
+    return nothing
+end
+
+"The start of a call of a support function that stands for a call with a dot."
+const OLDER_DOTTED_CALL = r"\b(?:broadcast_values|broadcast_to_type|write_point_values!)\("
+
+"""
+The places where the program calls a support function and not the call with a dot of Julia, such as `f.(items)`, although Giulia has this form. Each place is a gap of
+Giulia, and the message says why Giulia refused the definition with the form of Julia.
+"""
+function write_older_dotted_calls(io::IO, program::ConvertedProgram)
+    isdisjoint(("_get_dotted_item", "_assign_dotted!"), program.names.library.language_names) && return nothing
+    rows = [(string("`", get_definition_name(program.names, converted.definition, converted.thing), "`"), string("`", replace(strip(line), "|" => "\\|"), "`"),
+            get(program.names.refused_forms, get_refusal_key(converted), "the converter has no text with the form of Julia"))
+        for converted in program.definitions if converted.definition.macro_name !== ADDED for line in eachsplit(converted.text, '\n') if occursin(OLDER_DOTTED_CALL, line)]
+    isempty(rows) && return nothing
+    println(io, "## The calls with a dot that do not have the form of Julia\n")
+    println(io, "Giulia refused the definition with `f.(items)` or `items .= values`, so these lines call a function of the converter.\n")
+    write_table(io, ["Definition", "Line", "Message"], rows; numbers = [])
+    return nothing
+end
+
 "The tests, by the function of the program in Julia that they come from. Without tests, nothing."
 function write_tests(io::IO, program::ConvertedProgram, good, lower, upper)
     origins = program.names.tests
@@ -182,6 +235,19 @@ function write_tests(io::IO, program::ConvertedProgram, good, lower, upper)
     return nothing
 end
 
+"The calls that no method takes, each with its place and its cause. Without such a call, nothing."
+function write_missing_calls(io::IO, program::ConvertedProgram)
+    causes = program.names.missing_calls
+    get_place(definition) = string(get_source_path(program.names.rules, definition.file), ":", definition.line)
+    rows = [(string("`", replace(text, '\n' => ' ', '|' => "\\|"), "`"), get_place(converted.definition), cause) for converted in program.definitions for (text, cause) in causes if occursin(text, converted.text)]
+    isempty(rows) && return nothing
+    println(io, "## The calls that no method takes\n")
+    println(io, "No method takes these calls, so Giulia refuses them before the run. In the text, `call_in_run` makes each of them: it throws the `MethodError` of Julia, and the rest of the definition runs. ",
+        "A call goes back to the form of the source when a package with a method for it comes into the program.\n")
+    write_table(io, ["Call", "Definition", "Cause"], sort!(rows; by = row -> row[2:3]); numbers = ())
+    return nothing
+end
+
 "The checks that a macro refuses code, which the tests in Giulia do not have. Without such checks, nothing."
 function write_left_out_checks(io::IO, left_out::Vector{LeftOutCheck})
     isempty(left_out) && return nothing
@@ -201,15 +267,15 @@ function write_stored_program(io::IO, program::ConvertedProgram, answer::GiuliaA
     println(io, "- Definitions in the branch `", program.names.rules.branch, "`: ", length(kept), ".")
     println(io, "- Types that Giulia does not accept yet, with an abstract type in their place: ", length(answer.stand_ins),
         ". So Giulia can check the methods that name them. No value has such a type.")
-    whole = length(answer.stopping_methods) - length(answer.partial_methods)
-    whole == 0 || println(io, "- Refused methods that have a body here that only stops, so that the tests can run: ", whole, ".")
-    partial = sort!([get_definition_name(program.names, program.definitions[index].definition, program.definitions[index].thing) for index in answer.partial_methods])
+    get_method_name(index) = get_definition_name(program.names, program.definitions[index].definition, program.definitions[index].thing)
+    whole = sort!([(get_method_name(index), verdict.message) for (index, verdict) in answer.stopping_methods if !(index in answer.partial_methods)])
+    isempty(whole) || println(io, "- Refused methods that have a body here that only stops, so that the tests can run: ", length(whole), ". The table below has their reasons.")
+    partial = sort!(map(get_method_name, collect(answer.partial_methods)))
     isempty(partial) || println(io, "- Refused methods that work here until a run reaches a statement without a text: ", length(partial), ": ", join((string("`", name, "`") for name in partial), ", "), ".")
-    unused = sort!(reduce(vcat, values(program.names.left_out); init = String[]))
-    isempty(unused) || println(io, "- Methods that the program does not have, because no run calls them and another method stops for their calls: ", length(unused),
-        ". Each of them has a tuple type in its signature that stops the open calls of its function: ", join((string("`", name, "`") for name in unused), ", "), ".")
     println(io, "- Accepted definitions that stay out: ", length(left_out),
         ". A later definition has the same name and types, a method has the name of a type that Giulia does not accept, or the code asks a value for a type that is not there.\n")
+    make_cell(text) = string("`", replace(first(text, 300), "|" => "\\|", "`" => "'", "\n" => " "), "`")
+    isempty(whole) || write_table(io, ["Method that only stops", "Reason"], [(make_cell(name), make_cell(message)) for (name, message) in whole]; numbers = 1:0)
     return nothing
 end
 

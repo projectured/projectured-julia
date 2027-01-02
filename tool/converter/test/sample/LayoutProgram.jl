@@ -3,10 +3,6 @@ module LayoutProgram
 
 abstract type Record end
 
-"The converter writes the methods of both, one for each struct below `Record`."
-function make_from_list end
-function make_from_names end
-
 abstract type ACard <: Record end
 struct Card <: ACard
     text::String

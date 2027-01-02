@@ -158,9 +158,10 @@ end
 
 """
 Add the types of the lists in the code of `method` for the call `signature`, and those in the
-closures that it makes. The rule of a list is a closure too, and its lists follow the list.
+closures that it makes. The rule of a list is a closure too, and its lists follow the list. `needs_item` says that the types of the arguments of such a closure come
+from the list of a call around it.
 """
-function visit_generators!(found::Vector{Pair{Int, RuleType}}, seen::Set{Any}, signature, method::Method)
+function visit_generators!(found::Vector{Pair{Int, RuleType}}, seen::Set{Any}, signature, method::Method; needs_item::Bool = false)
     signature in seen && return found
     push!(seen, signature)
     results = [code for (code, _) in Base.code_typed_by_type(signature; optimize = false) if code isa Core.CodeInfo && code.parent.def === method]
@@ -175,11 +176,11 @@ function visit_generators!(found::Vector{Pair{Int, RuleType}}, seen::Set{Any}, s
     # The type of a closure at its place and in the type of its list can differ in the types of its captured variables, and the name is the same.
     get_name(type) = (plain = Base.unwrap_unionall(type); plain isa DataType ? plain.name : plain)
     rules = Set{Any}(get_name(find_closure_of_rule(Core.Compiler.widenconst(code.ssavaluetypes[place]))) for place in generators)
-    function visit_closure!(type, arguments = nothing)
+    function visit_closure!(type, arguments = nothing, has_item::Bool = needs_item)
         is_closure_type(type) || return nothing
         for match in Base._methods_by_ftype(Tuple{type, Vararg{Any}}, -1, Base.get_world_counter())
             parameters = something(arguments, Base.unwrap_unionall(match.method.sig).parameters[2:end])
-            visit_generators!(found, seen, Tuple{type, parameters...}, match.method)
+            visit_generators!(found, seen, Tuple{type, parameters...}, match.method; needs_item = has_item)
         end
         return nothing
     end
@@ -189,14 +190,15 @@ function visit_generators!(found::Vector{Pair{Int, RuleType}}, seen::Set{Any}, s
             type = Core.Compiler.widenconst(code.ssavaluetypes[place])
             lines = Base.IRShow.buildLineInfoNode(lowered.debuginfo, method, place)      # Julia 1.12 gives none for a short method
             element = Base.infer_return_type(Base._iterator_upper_bound, Tuple{type})
-            push!(found, (isempty(lines) ? 0 : Int(first(lines).line)) => RuleType(element, isconcretetype(type), is_open_for_any(type)))
+            push!(found, (isempty(lines) ? 0 : Int(first(lines).line)) => RuleType(element, isconcretetype(type), is_open_for_any(type), needs_item))
             plain = Base.unwrap_unionall(get_type(place))
             items = plain isa DataType && !isempty(plain.parameters) ? Base.infer_return_type(Base._iterator_upper_bound, Tuple{plain.parameters[1]}) : Any
             visit_closure!(find_closure_of_rule(type), (items,))
             continue
         end
         type = get_type(place)
-        get_name(type) in rules || visit_closure!(type)
+        items = is_closure_type(type) && !(get_name(type) in rules) ? find_item_types(code, statements, type) : nothing
+        get_name(type) in rules || visit_closure!(type, items, needs_item || items !== nothing)
         # The body of a method with keywords is a function of its own. A keyword without a default value throws, and up to
         # Julia 1.13 the body stands behind this `throw`, where only the code without types names it.
         plain_statement = get_head(lowered.code[place]) === :(=) ? lowered.code[place].args[2] : lowered.code[place]
@@ -207,6 +209,30 @@ function visit_generators!(found::Vector{Pair{Int, RuleType}}, seen::Set{Any}, s
         end
     end
     return found
+end
+
+"""
+The types of the values that a closure of the type `closure` gets from the lists of a call such as `map(closure, list)` in `statements`, the code of `code`. The
+result is `nothing` when there is no such call, or when the type of a list does not say the one type of its values.
+"""
+function find_item_types(code::Core.CodeInfo, statements, closure)
+    get_type(part) = part isa Core.SSAValue ? Core.Compiler.widenconst(code.ssavaluetypes[part.id]) : part isa Core.SlotNumber ? Core.Compiler.widenconst(code.slottypes[part.id]) :
+        part isa GlobalRef && isdefined(part.mod, part.name) ? Core.Typeof(getglobal(part.mod, part.name)) : Any
+    for statement in statements
+        get_head(statement) === :call && length(statement.args) > 2 || continue
+        get_type(statement.args[1]) in (typeof(map), typeof(foreach), typeof(filter)) && get_type(statement.args[2]) === closure || continue
+        items = Any[find_only_type(Base.infer_return_type(Base._iterator_upper_bound, Tuple{get_type(list)})) for list in statement.args[3:end]]
+        return any(isnothing, items) ? nothing : items
+    end
+    return nothing
+end
+
+"The one type that a value of the type `type` can have, or `nothing` when more than one type is possible. An abstract type with one type below it has this type."
+function find_only_type(type)
+    isconcretetype(type) && return type
+    type isa DataType && isabstracttype(type) && type !== Any || return nothing
+    below = subtypes(type)
+    return length(below) == 1 ? find_only_type(only(below)) : nothing
 end
 
 """

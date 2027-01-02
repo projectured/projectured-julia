@@ -35,7 +35,7 @@ function write_day_reports(rules::ProgramRules, giulia_file::String, folder::Str
     open(io -> write_day_record(io, record), joinpath(folder, DAY_RECORD_FILE), "w")
     lists = [name => read_method_list(rules.method_lists[name]) for name in sort!(collect(keys(rules.method_lists)))]
     foreach(((name, names),) -> open(io -> write_list_report(io, name, record, names), joinpath(folder, string("list-", replace(name, ' ' => '-'), ".md")), "w"), lists)
-    open(io -> write_day_report(io, rules.name, record, old_record, faults; lists, rules.whole_program_limit), joinpath(folder, "day-report.md"), "w")
+    open(io -> write_day_report(io, rules.name, record, old_record, faults; lists, rules.whole_program_limit, executable_tests = collect_all(:executable_tests)), joinpath(folder, "day-report.md"), "w")
     return faults
 end
 
@@ -49,22 +49,23 @@ function run_part(rules::ProgramRules, part::Union{String, Nothing}, giulia_file
     if part === nothing && rules.whole_program_limit !== nothing
         answer = GiuliaAnswer(read_giulia_version(giulia_file), Dict(), [])
         write_file(answer)
-        return (; giulia_version = answer.version, definitions = make_definition_rows(program, answer), tests = TestRow[],
+        return (; giulia_version = answer.version, definitions = make_definition_rows(program, answer), tests = TestRow[], executable_tests = String[],
             faults = find_program_faults(program, answer), uses = program.replacements)
     end
     return mktempdir() do parent
-        files, store = joinpath(parent, "program"), joinpath(parent, "store")
+        store = joinpath(parent, "store")
         stops = part !== nothing && rules.parts[part].stops
-        answer = ask_giulia(program, giulia_file; folder = files, stops)
+        answer = ask_giulia(program, giulia_file; store, stops)
         stops && restore_own_texts!(answer, program)
         write_file(answer)
-        tests = TestRow[]
-        is_started = run_giulia_server(giulia_file, store) do command
-            put_program_into_store(program, files, giulia_file, store)
-            part === nothing || append!(tests, compare_test_outcomes(program, answer, run_giulia_tests(program, answer, command)))
+        tests, executable_tests = TestRow[], String[]
+        is_started = part === nothing || run_giulia_server(giulia_file, store) do command
+            outcomes = run_all_tests(program, answer, command)
+            append!(tests, compare_test_outcomes(program, answer, outcomes.answer))
+            append!(executable_tests, outcomes.executable_tests)
         end
         is_started || error("the server of Giulia does not start for ", get_part_label(part))
-        return (; giulia_version = answer.version, definitions = make_definition_rows(program, answer), tests,
+        return (; giulia_version = answer.version, definitions = make_definition_rows(program, answer), tests, executable_tests,
             faults = find_program_faults(program, answer), uses = program.replacements)
     end
 end
@@ -110,7 +111,7 @@ end
 # ── the report of the day ───────────────────────────────────────────────────
 
 function write_day_report(io::IO, name::String, record::DayRecord, before::Union{DayRecord, Nothing}, faults::Vector{String}; lists = Pair{String, Vector{String}}[],
-        whole_program_limit = nothing)
+        whole_program_limit = nothing, executable_tests = String[])
     println(io, "# The converter and ", name, " on ", record.day, "\n")
     versions(of) = string("the program `", of.program_version, "`, Giulia `", of.giulia_version, "`, Julia ", of.julia_version)
     println(io, "- This run: ", versions(record), ".")
@@ -121,6 +122,8 @@ function write_day_report(io::IO, name::String, record::DayRecord, before::Union
     isempty(faults) && println(io, "Nothing.")
     println(io)
     write_day_counts(io, record, before, whole_program_limit)
+    isempty(executable_tests) || println(io, length(executable_tests), " tests need new code, so they ran in an executable, each with a limit of ", EXECUTABLE_TEST_LIMIT, " s: ",
+        join(first(executable_tests, SHOWN_NAME_COUNT), ", "), length(executable_tests) > SHOWN_NAME_COUNT ? ", …" : "", ".\n")
     write_list_counts(io, lists, record, before)
     before === nothing && return nothing
     write_definition_changes(io, record, before)

@@ -14,7 +14,7 @@
 include(joinpath(@__DIR__, "LibraryFolders.jl"))
 include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
-using .ConverterModule: ask_giulia, put_program_into_store, run_giulia_server
+using .ConverterModule: ask_giulia, run_giulia_server
 
 (length(ARGS) == 3 && ARGS[1] == "json-editor") || (length(ARGS) in (3, 4) && ARGS[1] == "projectured") ||
     error("build-program-folder.jl takes json-editor or projectured, <giulia>, <folder>, and for projectured the folder of an agent")
@@ -22,12 +22,11 @@ ENV["GIULIA_COMMIT"] = readchomp(`git -C $(dirname(abspath(ARGS[2]))) rev-parse 
 const PROGRAM_RULES = include(joinpath(@__DIR__, ARGS[1] == "json-editor" ? "JsonWindowRules.jl" : "ApplicationRules.jl"))
 include(joinpath(@__DIR__, "ProgramFolder.jl"))
 
-"Convert the part `part` of the program, let Giulia take it, and save it into the folder `files`. Then put it into the store. The converted program needs much memory, and it goes away with the end of this function."
-function put_part_into_store(part::String, giulia_file::String, files::String, store::String)
+"Convert the part `part` of the program, and let Giulia take it into the store. The converted program needs much memory, and it goes away with the end of this function."
+function put_part_into_store(part::String, giulia_file::String, store::String)
     program = convert_program(PROGRAM_RULES, read_giulia_library(giulia_file, PROGRAM_RULES), part)
-    answer = ask_giulia(program, giulia_file; folder = files, stops = true)
+    answer = ask_giulia(program, giulia_file; store, stops = true)
     println(length(answer.kept), " definitions, of which ", length(answer.stopping_methods), " only stop"); flush(stdout)
-    put_program_into_store(program, files, giulia_file, store)
     return nothing
 end
 
@@ -35,7 +34,7 @@ mktempdir() do parent
     programs, part = ARGS[1] == "json-editor" ? ([JSON_EDITOR], "json") : ([WHOLE_EDITOR, EDITOR_CASES], "application")
     giulia_file, target, store = abspath(ARGS[2]), mkpath(abspath(ARGS[3])), joinpath(parent, "store")
     withenv("LD_LIBRARY_PATH" => find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])) do
-        put_part_into_store(part, giulia_file, joinpath(parent, "program"), store)
+        put_part_into_store(part, giulia_file, store)
         GC.gc()
         is_started = run_giulia_server(giulia_file, store) do command
             for program in programs

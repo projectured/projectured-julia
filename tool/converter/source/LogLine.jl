@@ -8,6 +8,11 @@
 "The macros of the log, each with the name of its level in `Base.CoreLogging`."
 const LOG_LEVEL_NAMES = Dict{Symbol, Symbol}(Symbol("@debug") => :Debug, Symbol("@info") => :Info, Symbol("@warn") => :Warn, Symbol("@error") => :Error)
 
+const LOG_LEVEL_MACRO = Symbol("@logmsg")
+
+"The functions of the log that get the module of a line."
+const LOG_PLACE_FUNCTIONS = (Base.CoreLogging.handle_message, Base.CoreLogging.shouldlog)
+
 "The keywords of a line of the log that say where the line stands."
 const LOG_PLACE_WORDS = (:_module, :_group, :_id, :_file, :_line)
 
@@ -22,15 +27,44 @@ const LOG_CHANGE = Need((Base.CoreLogging, :global_logger), 1)
 
 has_log(names::ProgramNames) = haskey(names.library.functions, "log_message")
 
-"The code `form` of a method of `owner` with a call of `log_message` for each line of the log, and a call of `check_logs` for each `@test_logs`."
+"""
+The code `form` of a method of `owner` with a call of `log_message` for each line of the log, and a call of `check_logs` for each `@test_logs`. A module in a
+call of the log, as in `handle_message(logger, Error, text, @__MODULE__, …)`, becomes its name, which the loggers of Giulia get. So
+`nameof(Base.moduleroot(mod))`, the question of a logger for the package of a line, reads this name.
+"""
 function open_log_lines(names::ProgramNames, owner::Module, form)
     has_log(names) && form isa Expr && !(form.head in (:quote, :inert)) || return form
     parts = Any[open_log_lines(names, owner, part) for part in form.args]
     if form.head === :call && parts[1] isa LibraryMacro
-        haskey(LOG_LEVEL_NAMES, parts[1].name) && return make_log_call(names, owner, LOG_LEVEL_NAMES[parts[1].name], parts[2], parts[3:end])
+        haskey(LOG_LEVEL_NAMES, parts[1].name) && return make_log_call(names, owner, GlobalRef(Base.CoreLogging, LOG_LEVEL_NAMES[parts[1].name]), parts[2], parts[3:end])
+        parts[1].name === LOG_LEVEL_MACRO && return make_log_call(names, owner, parts[3], parts[2], parts[4:end])
         parts[1].name === LOG_CHECK_MACRO && "check_logs" in names.library.support_names && return make_log_check(form, parts[3:end])
+    elseif form.head === :call && any(value -> is_function_named(names, owner, parts[1], value), LOG_PLACE_FUNCTIONS)
+        return Expr(:call, parts[1], (name_log_module(names, part) for part in parts[2:end])...)
+    elseif form.head === :call && length(parts) == 2 && is_function_named(names, owner, parts[1], nameof) && get_head(parts[2]) === :call && length(parts[2].args) == 2 &&
+           is_function_named(names, owner, parts[2].args[1], Base.moduleroot)
+        return Expr(:support, "get_root_name", name_log_module(names, parts[2].args[2]))
     end
     return all(place -> parts[place] === form.args[place], eachindex(parts)) ? form : Expr(form.head, parts...)
+end
+
+"""
+The name of a module in a line of the log, with the names of the modules of the program around it: `Symbol("HTTP.Servers")`. Its text is that
+of the module in Julia.
+"""
+function get_log_module_name(names::ProgramNames, owner::Module)
+    parts = [nameof(owner)]
+    while parentmodule(owner) !== owner && is_own_module(names, parentmodule(owner))
+        owner = parentmodule(owner)
+        pushfirst!(parts, nameof(owner))
+    end
+    return Symbol(join(parts, '.'))
+end
+
+"The name of a module for the code `x` that names one, and `x` for each other code."
+function name_log_module(names::ProgramNames, x)
+    meaning = x isa GlobalRef ? find_meaning(names, x.mod, x.name) : nothing
+    return meaning !== nothing && meaning.kind === :module ? QuoteNode(get_log_module_name(names, meaning.value)) : x
 end
 
 """
@@ -38,7 +72,7 @@ The call of `log_message` for a line of the log. Julia makes the group from the 
 the line, and the logger counts with it for `maxlog`. A keyword of `LOG_PLACE_WORDS` says one of these facts itself and is no value of the line. A value
 with the calls of an exception gets a variable before the call, because only the `catch` around the line has them.
 """
-function make_log_call(names::ProgramNames, owner::Module, level::Symbol, line::LineNumberNode, arguments)
+function make_log_call(names::ProgramNames, owner::Module, level, line::LineNumberNode, arguments)
     kept = Expr[]; values = Any[]; words = Dict{Symbol, Any}()
     for argument in arguments[2:end]
         get_head(argument) === :... && (push!(values, argument); continue)
@@ -56,7 +90,7 @@ function make_log_call(names::ProgramNames, owner::Module, level::Symbol, line::
     file = get(words, :_file, relpath(string(line.file), names.rules.root))
     file_name = first(splitext(basename(string(line.file))))
     group = get(() -> make_log_group(file), words, :_group)
-    call = Expr(:support, "log_message", record, GlobalRef(Base.CoreLogging, level), get(words, :_module, QuoteNode(nameof(owner))), group,
+    call = Expr(:support, "log_message", record, level, get(words, :_module, QuoteNode(get_log_module_name(names, owner))), group,
         get(words, :_id, QuoteNode(Symbol(file_name, "_", line.line))), file, get(words, :_line, line.line))
     return isempty(kept) ? call : Expr(:let, Expr(:block, kept...), Expr(:block, call))
 end

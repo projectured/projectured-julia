@@ -1,0 +1,477 @@
+# The evaluation of code in a module, as `Core.eval` of Julia.
+#
+# A module that the program makes itself, as `Module(:Scratch)`, has a table of its names that grows, so a name of one evaluation is there in the next one.
+# The code itself runs with `run_code` of Giulia, so only a program that has this function gets this file.
+#
+# An `Expr` is code of Julia here, also when a program made it: `convert_julia_code` gives a block of a function its `return`. A `Code` is code of Giulia, and
+# `parse_all_code` makes it from a text. There, a block of a function gives a value only with `return`.
+
+# The modules of Julia whose names are names of the library of Giulia, or of the language. Code that names one of them, as in `Base.string(3)`, means the plain name.
+const LIBRARY_MODULES = [:Base, :Core, :Dates, :Iterators, :Math, :MathConstants, :Meta, :Printf, :Random, :Statistics, :Threads]
+
+# The code of a text, as `Meta.parseall` of Julia gives it: an `Expr` with the head `:toplevel` and a part for each statement. The text is code of Giulia. When a statement has
+# an error, an `Expr` with the head `:error` stands in its place, and nothing behind it is there. So the statements before the error run, as in Julia.
+function parse_all_code(text::AbstractString)::Expr
+    parts = Any[]
+    problem = add_parsed_statements!(parts, String(text))
+    if problem !== nothing
+        # The language has no `using` in a code, so these lines are read here.
+        rest = take_load_lines!(parts, String(text))
+        problem = add_parsed_statements!(parts, rest)
+        if problem !== nothing
+            lines = split(rest, "\n")
+            count = min(problem.line - 1, length(lines))
+            while count > 0 && add_parsed_statements!(parts, join(lines[1:count], "\n")) !== nothing
+                count -= 1
+            end
+            push!(parts, Expr(:error, problem))
+        end
+    end
+    return make_quoted_code(:toplevel, parts)
+end
+
+# Add the statements of the text to `parts`, or give the exception of a text with an error.
+function add_parsed_statements!(parts::Vector{Any}, text::String)::Union{CodeException, Nothing}
+    if strip(text) == ""
+        return nothing
+    end
+    try
+        code = parse_code(text)
+        if code isa Code && code.head === :toplevel
+            append!(parts, code.args)
+        else
+            push!(parts, code)
+        end
+    catch problem
+        if problem isa CodeException
+            return problem
+        end
+        rethrow()
+    end
+    return nothing
+end
+
+# Put the `Expr` of each line of the text that is a `using` or an `import` into `loads`, and give the text with an empty line in the place of each one.
+function take_load_lines!(loads::Vector{Any}, text::String)::String
+    lines = String[]
+    for line in split(text, "\n")
+        words = strip(line)
+        if startswith(words, "using ") || startswith(words, "import ")
+            place = findfirst(" ", words)
+            push!(loads, parse_load_line(Symbol(words[1:first(place)-1]), String(words[last(place)+1:end])))
+            push!(lines, "")
+        else
+            push!(lines, String(line))
+        end
+    end
+    return join(lines, "\n")
+end
+
+# The `Expr` of a line such as `using Shapes: Box, Line as Edge` or `import Dates, .Shapes`.
+function parse_load_line(head::Symbol, text::String)::Expr
+    parts = split(text, ":")
+    clauses = Any[]
+    for name in split(last(parts), ",")
+        push!(clauses, parse_load_name(String(strip(name))))
+    end
+    if length(parts) == 2
+        clauses = Any[make_quoted_code(Symbol(":"), Any[Any[parse_load_name(String(strip(first(parts))))]; clauses])]
+    end
+    return make_quoted_code(head, clauses)
+end
+
+function parse_load_name(text::String)::Expr
+    names = split(text, " as ")
+    path = Any[]
+    rest = String(strip(first(names)))
+    while startswith(rest, ".")
+        push!(path, Symbol("."))
+        rest = rest[2:end]
+    end
+    for name in split(rest, ".")
+        push!(path, Symbol(name))
+    end
+    if length(names) == 2
+        return Expr(:as, make_quoted_code(Symbol("."), path), Symbol(strip(last(names))))
+    end
+    return make_quoted_code(Symbol("."), path)
+end
+
+function has_head(code, head::Symbol)::Bool
+    return code isa Union{Expr, Code} && code.head === head
+end
+
+function evaluate_in_module(tables::Function, mod::Module, code)::Any
+    if code isa QuoteNode
+        return code.value
+    elseif code isa Symbol
+        return evaluate_name(tables, mod, code)
+    elseif !(code isa Union{Expr, Code})
+        return code
+    end
+    head = code.head
+    parts = code.args
+    if head === :error || head === :incomplete
+        problem = first(parts)
+        throw(problem isa Exception ? problem : ErrorException(string("the code has an error: ", problem)))
+    elseif head === :block || head === :toplevel
+        value = nothing
+        for part in parts
+            if !(part isa LineNumberNode || has_head(part, :softscope))
+                value = evaluate_in_module(tables, mod, part)
+            end
+        end
+        return value
+    elseif head === :const || head === :global && has_head(first(parts), Symbol("="))
+        return evaluate_in_module(tables, mod, first(parts))
+    elseif head === Symbol("=") && (first(parts) isa Symbol || has_head(first(parts), :tuple))
+        value = evaluate_in_module(tables, mod, parts[2])
+        give_module_names!(mod, first(parts), value)
+        return value
+    elseif head === :if || head === :elseif
+        # The branch is code of the module, so it can give new names to the module.
+        if evaluate_in_module(tables, mod, first(parts))::Bool
+            return evaluate_in_module(tables, mod, parts[2])
+        end
+        return length(parts) == 3 ? evaluate_in_module(tables, mod, parts[3]) : nothing
+    elseif head === :using || head === :import
+        for clause in parts
+            import_module_names!(tables, mod, clause)
+        end
+        return nothing
+    elseif code isa Expr && head === Symbol("=") && has_head(first(parts), :call)
+        return define_module_function!(tables, mod, first(parts)::Expr, parts[2])
+    elseif head in (:function, :struct, :macro, :module, :abstract, :primitive) || head === Symbol("=") && (has_head(first(parts), :where) || has_head(first(parts), Symbol("::")))
+        error("code that defines a function, a type or a module does not run in a program of Giulia yet")
+    elseif head in (:for, :while, :try)
+        return run_module_scope(tables, mod, code)
+    end
+    return run_module_code(tables, mod, code)
+end
+
+# Give the module a function that the program defines in it, as `sleep(seconds) = wait_for(seconds)`. It has one method.
+function define_module_function!(tables::Function, mod::Module, call::Expr, body)::Any
+    name = first(call.args)::Symbol
+    if haskey(get_made_names(mod), name)
+        error(string("a function that code defines has one method in a program of Giulia, and `", name, "` has one"))
+    end
+    value = run_module_code(tables, mod, Expr(Symbol("->"), make_quoted_code(:tuple, call.args[2:end]), body))
+    give_module_names!(mod, name, value)
+    return value
+end
+
+# ── a loop that writes names of the module ──
+
+# Run a loop or a `try` block. As at the prompt of Julia, an assignment in it to a name that the module has gives this name its new value, also when an exception ends the code.
+function run_module_scope(tables::Function, mod::Module, code)::Any
+    written = Symbol[]
+    collect_written_names!(tables, mod, code, Symbol[], written)
+    if isempty(written)
+        return run_module_code(tables, mod, code)
+    end
+    names = Symbol[]
+    values = Any[]
+    for name in written
+        push!(names, name)
+        push!(values, get_named_value(tables, mod, name))
+    end
+    inner = write_module_code(tables, mod, code, names, values)
+    if code isa Expr
+        inner = convert_julia_code(inner)
+    end
+    failure = Symbol("scope_failure")
+    caught = Symbol("scope_exception")
+    outcome = Any[failure]
+    append!(outcome, written)
+    whole = Code(:block, Any[
+        Code(Symbol("="), Any[failure, nothing]),
+        Code(:try, Any[Code(:block, Any[inner]), caught, Code(:block, Any[Code(Symbol("="), Any[failure, caught])])]),
+        Code(:tuple, outcome)])
+    found = run_code(whole, names, values)
+    for place in 1:length(written)
+        give_module_names!(mod, written[place], found[place+1])
+    end
+    if found[1] !== nothing
+        throw(found[1])
+    end
+    return nothing
+end
+
+# Put each name of the module that the statements of a loop write into `found`. `own` has the names that belong to the loop.
+function collect_written_names!(tables::Function, mod::Module, code, own::Vector{Symbol}, found::Vector{Symbol})::Nothing
+    if !(code isa Union{Expr, Code}) || code.head in (Symbol("->"), :do, :function, :let, :generator, :comprehension, :quote)
+        return nothing
+    end
+    own_names = own
+    parts = code.args
+    if code.head === :for
+        own_names = copy(own)
+        loops = has_head(first(parts), :block) ? (first(parts)::Union{Expr, Code}).args : Any[first(parts)]
+        for loop in loops
+            collect_target_names!(loop isa Union{Expr, Code} ? first(loop.args) : loop, own_names)
+        end
+        parts = parts[2:end]
+    elseif code.head === :local
+        for part in parts
+            collect_target_names!(has_head(part, Symbol("=")) ? first((part::Union{Expr, Code}).args) : part, own)
+        end
+    elseif endswith(String(code.head), "=") && !(code.head in (Symbol("=="), Symbol("!="), Symbol("<="), Symbol(">="), Symbol("==="), Symbol("!==")))
+        targets = Symbol[]
+        collect_target_names!(first(parts), targets)
+        for name in targets
+            if !(name in own) && !(name in found) && find_module_value(tables, mod, name) !== nothing
+                push!(found, name)
+            end
+        end
+    end
+    for part in parts
+        collect_written_names!(tables, mod, part, own_names, found)
+    end
+    return nothing
+end
+
+# Put the names that an assignment to `target` writes into `names`: `x`, `x::Int` or `(x, y)`.
+function collect_target_names!(target, names::Vector{Symbol})::Nothing
+    if target isa Symbol
+        push!(names, target)
+    elseif has_head(target, :tuple)
+        for part in (target::Union{Expr, Code}).args
+            collect_target_names!(part, names)
+        end
+    elseif has_head(target, Symbol("::"))
+        collect_target_names!(first((target::Union{Expr, Code}).args), names)
+    end
+    return nothing
+end
+
+# The value of a name: that of the module, and then that of the program or of the library.
+function evaluate_name(tables::Function, mod::Module, name::Symbol)::Any
+    found = find_module_value(tables, mod, name)
+    if found === nothing || found.value isa NamedFunction
+        return run_module_code(tables, mod, name)
+    end
+    return found.value
+end
+
+struct ModuleValue
+    value::Any
+end
+
+# The value of a name in the module, or `nothing` for a name that the module does not have.
+function find_module_value(tables::Function, mod::Module, name::Symbol)::Union{ModuleValue, Nothing}
+    if mod.names === nothing && tables(mod.path) === read_no_table
+        return nothing
+    elseif !has_named_value(tables, mod, name)
+        return nothing
+    end
+    return ModuleValue(get_named_value(tables, mod, name))
+end
+
+# Give names to a value in the module: one name, or a name for each value of a list, as `a, b = pair`.
+function give_module_names!(mod::Module, target, value)::Nothing
+    if target isa Symbol
+        get_made_names(mod)[target] = value
+        return nothing
+    end
+    names = (target::Union{Expr, Code}).args
+    place = 0
+    for part in value
+        place += 1
+        if place <= length(names)
+            give_module_names!(mod, names[place], part)
+        end
+    end
+    if place < length(names)
+        error(string("the value has ", place, " parts for ", length(names), " names"))
+    end
+    return nothing
+end
+
+# The names of one part of a `using` or an `import`: `.Shapes`, `Shapes: Box`, or `Shapes: Box as Case`. The names of the library need no line.
+function import_module_names!(tables::Function, mod::Module, clause)::Nothing
+    if !isexpr(clause, Symbol(":"))
+        path = isexpr(clause, :as) ? first(clause.args) : clause
+        source = find_imported_module(tables, mod, path)
+        if source !== nothing
+            get_made_names(mod)[isexpr(clause, :as) ? clause.args[2]::Symbol : source.name] = source
+            if !isexpr(clause, :as)
+                for name in list_names(tables, source)
+                    get_made_names(mod)[name] = get_named_value(tables, source, name)
+                end
+            end
+        end
+        return nothing
+    end
+    source = find_imported_module(tables, mod, first(clause.args))
+    if source !== nothing
+        for part in clause.args[2:end]
+            path = isexpr(part, :as) ? first(part.args) : part
+            name = last((path::Expr).args)::Symbol
+            get_made_names(mod)[isexpr(part, :as) ? part.args[2]::Symbol : name] = get_named_value(tables, source, name)
+        end
+    end
+    return nothing
+end
+
+# The module that a path such as `.Shapes` or `Shapes.Boxes` names, or `nothing` for a module of the library.
+function find_imported_module(tables::Function, mod::Module, path)::Union{Module, Nothing}
+    source = nothing
+    for part in (path::Expr).args
+        name = part::Symbol
+        if name === Symbol(".")
+            continue
+        end
+        found = find_module_value(tables, source === nothing ? mod : source, name)
+        if found === nothing && source === nothing && name in LIBRARY_MODULES
+            return nothing
+        elseif found === nothing || !(found.value isa Module)
+            throw(UndefVarError(name, source === nothing ? mod : source))
+        end
+        source = found.value::Module
+    end
+    return source
+end
+
+# ── the code for `run_code` ──
+
+# The value of code that names values of the module.
+function run_module_code(tables::Function, mod::Module, code)::Any
+    names = Symbol[]
+    values = Any[]
+    written = write_module_code(tables, mod, code, names, values)
+    return run_code(code isa Code ? written : convert_julia_code(written), names, values)
+end
+
+# The value of an `Expr` that needs no module: the code sees the functions of the program and the library.
+function run_expression(code)::Any
+    return run_module_code(find_no_table, Module(:Main), code)
+end
+
+function find_no_table(path::Symbol)::Function
+    return read_no_table
+end
+
+# The code of Giulia for a part of an `Expr`. Each value that the code uses gets a name in `names` and a place in `values`: the values of the module by
+# their names, and the value of a `QuoteNode` and each other object with a name of its own.
+function write_module_code(tables::Function, mod::Module, part, names::Vector{Symbol}, values::Vector{Any})::Any
+    if part isa Symbol
+        found = find_module_value(tables, mod, part)
+        if found === nothing
+            return part
+        end
+        return write_named_value(part, found.value, names, values)
+    elseif part isa QuoteNode
+        if part.value isa Symbol
+            return Code(:quote, Any[part.value])
+        end
+        # Another value here makes no other code, so `run_code` compiles the code of a formula only once for all values of its inputs.
+        return give_value_name!(part.value, names, values)
+    elseif !(part isa Union{Expr, Code})
+        return write_object(part, names, values)
+    elseif part.head === :quote
+        return Code(:quote, copy(part.args))
+    elseif part.head === Symbol(".") && length(part.args) == 2 && read_quoted_name(part.args[2]) !== nothing
+        name = read_quoted_name(part.args[2])
+        if names_library_module(tables, mod, part.args[1])
+            # The library has no name for the number of Euler.
+            if name === :e
+                return 2.718281828459045
+            end
+            return name
+        end
+        owner = find_named_module(tables, mod, part.args[1])
+        if owner !== nothing
+            return write_named_value(name, get_named_value(tables, owner, name), names, values)
+        end
+        return Code(part.head, Any[write_module_code(tables, mod, part.args[1], names, values), Code(:quote, Any[name])])
+    end
+    parts = Any[]
+    has_plain_name = part.head === :kw
+    for value in part.args
+        if value isa LineNumberNode || has_head(value, :softscope)
+            continue
+        elseif has_plain_name && isempty(parts)
+            push!(parts, value)
+        elseif part.head === :tuple && has_head(value, Symbol("="))
+            push!(parts, Code(value.head, Any[value.args[1], write_module_code(tables, mod, value.args[2], names, values)]))
+        else
+            push!(parts, write_module_code(tables, mod, value, names, values))
+        end
+    end
+    # The body of a `let` that a program made can be one expression, as in `Expr(:let, names, :(a + b))`. In a text it is always a block.
+    if part.head === :let && !(parts[2] isa Code && parts[2].head === :block)
+        parts[2] = Code(:block, Any[parts[2]])
+    end
+    return Code(part.head, parts)
+end
+
+# A value of the module in the code. A function that only its name stands for is a function of the program, which the code can call by its name.
+function write_named_value(name::Symbol, value, names::Vector{Symbol}, values::Vector{Any})::Symbol
+    if value isa NamedFunction
+        return value.name
+    elseif !(name in names)
+        push!(names, name)
+        push!(values, value)
+    end
+    return name
+end
+
+# An object that stands in the code without a `QuoteNode`, as the number of `x + 2`. It is a part of the code itself, so it stays as it is when the language has a text for its type.
+function write_object(value, names::Vector{Symbol}, values::Vector{Any})::Any
+    if value isa Union{Int, UInt8, UInt16, UInt32, UInt64, Float64, Float32, String, Char, Bool, Nothing}
+        return value
+    end
+    return give_value_name!(value, names, values)
+end
+
+# Give a value to the code by a name of its own, and return the name.
+function give_value_name!(value, names::Vector{Symbol}, values::Vector{Any})::Symbol
+    push!(values, value)
+    push!(names, Symbol(string("quoted_value_", length(values))))
+    return last(names)
+end
+
+# The name that a quoted name such as the `:b` in `a.b` has, or `nothing` for another code. A `Code` has it in a `:quote`.
+function read_quoted_name(code)::Union{Symbol, Nothing}
+    if code isa QuoteNode
+        return code.value isa Symbol ? code.value : nothing
+    elseif code isa Code && code.head === :quote && length(code.args) == 1 && code.args[1] isa Symbol
+        return code.args[1]
+    end
+    return nothing
+end
+
+# The module of the program that the code names, or `nothing`.
+function find_named_module(tables::Function, mod::Module, code)::Union{Module, Nothing}
+    if code isa Module
+        return code
+    elseif code isa Symbol
+        found = find_module_value(tables, mod, code)
+        if found !== nothing && found.value isa Module
+            return found.value
+        end
+    elseif has_head(code, Symbol(".")) && length(code.args) == 2 && read_quoted_name(code.args[2]) !== nothing
+        owner = find_named_module(tables, mod, code.args[1])
+        if owner !== nothing
+            found = find_module_value(tables, owner, read_quoted_name(code.args[2])::Symbol)
+            if found !== nothing && found.value isa Module
+                return found.value
+            end
+        end
+    end
+    return nothing
+end
+
+# Whether the code names a module of the library, as `Base` or `Base.Threads`.
+function names_library_module(tables::Function, mod::Module, code)::Bool
+    if code isa Module
+        return code.names === nothing && code.name in LIBRARY_MODULES
+    elseif code isa Symbol
+        found = find_module_value(tables, mod, code)
+        if found !== nothing
+            return found.value isa Module && names_library_module(tables, mod, found.value)
+        end
+        return code in LIBRARY_MODULES
+    end
+    return has_head(code, Symbol(".")) && length(code.args) == 2 && read_quoted_name(code.args[2]) in LIBRARY_MODULES && names_library_module(tables, mod, code.args[1])
+end

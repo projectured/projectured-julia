@@ -1,0 +1,76 @@
+# The rules for the package URIs, version 1.7.0. Any program that uses this package can take them. documentation/guide/converter-guide.md says how.
+#
+# The package HTTP has the same file with these functions for its regular expressions.
+
+# replaces URIs.RegexAndMatchData hash 10ca4008cf16a261
+# The result of the last search takes the place of the memory of the C library.
+mutable struct RegexAndMatchData
+    re::Regex
+    found::Union{Nothing,RegexMatch}
+    function RegexAndMatchData(re::Regex)
+        return new(re, nothing)
+    end
+end
+
+# replaces URIs.initialize!(re::RegexAndMatchData) hash fb4bf8d181a1bb9a
+# There is no memory of the C library to make.
+function initialize!(re::RegexAndMatchData)
+    re.found = nothing
+    return nothing
+end
+
+# replaces URIs.task_local_regex hash 83c49d4cc6ecf2eb
+# Each call makes a new value, in place of one value for each task.
+const task_local_regex = () -> uri_reference_regex_f()
+
+# replaces URIs.uri_reference_regex_f() hash 1e4dd7298731dc91
+# Giulia has no `(?|` in a pattern. So the host has two groups, 3 for an address of the version 6 and 4 for each other one, and `find_part` knows it.
+function uri_reference_regex_f()
+    # 1. scheme, 2. userinfo, 3. and 4. host, 5. port, 6. path, 7. query, 8. fragment
+    return RegexAndMatchData(Regex("^(?:([^:/?#]+):)?(?://(?:([^/?#@]*)@)?(?:\\[([^:\\]]*:[^\\]]*)\\]|([^:/?#\\[]*))(?::([^/?#]*))?)?([^?#]*)(?:\\?([^#]*))?(?:#(.*))?\$"))
+end
+
+# adds URIs.find_part(found::RegexMatch, number::Int)
+# The text of the group with this number in the pattern of Julia, or `nothing`.
+function find_part(found::RegexMatch, number::Int)::Union{Nothing,SubString{String}}
+    if number == 3 && found.captures[3] !== nothing
+        return found.captures[3]
+    end
+    place = number
+    if number >= 3
+        place = number + 1
+    end
+    return found.captures[place]
+end
+
+# replaces URIs.exec(re::RegexAndMatchData, bytes, offset::Int = 1) hash 25ce2f98a465c121
+# `match` does the search of the C library.
+function exec(re::RegexAndMatchData, bytes, offset::Int = 1)::Bool
+    re.found = match(re.re, bytes, offset)
+    return re.found !== nothing
+end
+
+# replaces URIs.nextbytes(re::RegexAndMatchData, bytes) hash 3cdf9dc3895f56ac
+# The place of the found text takes the place of the memory of the C library.
+function nextbytes(re::RegexAndMatchData, bytes)
+    found = re.found::RegexMatch
+    return SubString(bytes, found.offset + ncodeunits(found.match))
+end
+
+# replaces URIs.group(i, re::RegexAndMatchData, bytes) hash 17c6833d6dc181e5
+# The found text has its groups.
+function group(i, re::RegexAndMatchData, bytes)
+    found = re.found::RegexMatch
+    return find_part(found, i)::SubString{String}
+end
+
+# replaces URIs.group(i, re::RegexAndMatchData, bytes, default) hash a37cc8c72c58ecca
+# The found text has its groups, and `nothing` for a group that took no part in the search.
+function group(i, re::RegexAndMatchData, bytes, default)
+    found = re.found::RegexMatch
+    text = find_part(found, i)
+    if text === nothing
+        return default
+    end
+    return text
+end

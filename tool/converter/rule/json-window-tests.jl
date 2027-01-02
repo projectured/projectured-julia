@@ -17,7 +17,7 @@ using Logging, Test
 include(joinpath(@__DIR__, "LibraryFolders.jl"))
 include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
-using .ConverterModule: ask_command, ask_giulia, compare_test_outcomes, put_program_into_store, run_giulia_server
+using .ConverterModule: ask_command, ask_giulia, compare_test_outcomes, run_giulia_server
 include(joinpath(@__DIR__, "ProgramFolder.jl"))
 
 const WINDOW_RULES = include(joinpath(@__DIR__, "JsonWindowRules.jl"))
@@ -33,11 +33,10 @@ const LIBRARY_FOLDERS = find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2
 function run_window_tests(giulia_file::String, folder::String)
     program = convert_program(WINDOW_RULES, read_giulia_library(giulia_file, WINDOW_RULES), "json")
     return mktempdir() do parent
-        files, store = joinpath(parent, "program"), joinpath(parent, "store")
-        answer = ask_giulia(program, giulia_file; folder = files, stops = true)
+        store = joinpath(parent, "store")
+        answer = ask_giulia(program, giulia_file; store, stops = true)
         outcomes = nothing
         run_giulia_server(giulia_file, store) do command
-            put_program_into_store(program, files, giulia_file, store)
             outcomes = compare_test_outcomes(program, answer, ask_command(command, ["test", WINDOW_RULES.branch, "--all"]))
             write_program_folder(JSON_EDITOR, command, giulia_file, WINDOW_RULES.branch, LIBRARY_FOLDERS, folder)
         end
@@ -170,9 +169,7 @@ Logging.disable_logging(Logging.Info)
             foreach(row -> println(row.name, ": Julia ", row.julia, ", Giulia ", row.giulia, " ", first(row.fault, 2000)), rows)
             @test length(rows) == 7 && all(row -> row.julia == "passed" && row.giulia == "passed", rows)
         end
-        # The type I is in `insert_document_operation`, in the branch for a type that is no document, and the Insert key always gives a document. The type T
-        # is in the method of a new text, which needs a replacement, because a key can perhaps reach it. No key is known that reaches this one.
-        @test find_window_ends(joinpath(parent, "json-editor", "bin", "json-editor")) == ["the type I", "the type T"]
+        @test find_window_ends(joinpath(parent, "json-editor", "bin", "json-editor")) == []
         run(`tar --extract --file $(write_program_archive(joinpath(parent, "json-editor"))) --directory $place`)
         if haskey(ENV, "GITHUB_ACTIONS")
             @test HAS_BARE_SYSTEM   # The daily run must not leave this out in silence.

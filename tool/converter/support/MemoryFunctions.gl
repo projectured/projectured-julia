@@ -1,0 +1,11 @@
+# The inner functions of `Base` with which a package writes its own hash table.
+
+# The count of places of a table: the next power of 2, and at least 16. The text is that of Julia.
+function _tablesz(x::T)::T where {T<:Integer}
+    return x < 16 ? T(16) : one(T) << ((sizeof(x) << 3) - leading_zeros(x - one(T)))
+end
+
+# Whether an array has the values of a union in itself: each type of the union has only bits.
+function isbitsunion(type)::Bool
+    return type isa Union && all(isbitstype, uniontypes(type))
+end

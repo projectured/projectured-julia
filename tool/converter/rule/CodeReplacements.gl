@@ -98,15 +98,3 @@ function parse_julia(text::AbstractString)
     end
     return JuliaToplevel(statements)
 end
-
-# replaces ProjecturedFormula.FormulaModule._formula_value_text(value) hash 15bd10cbc9bc3beb
-# Giulia has no `MIME`. Julia gives the short form of an item only for a value with more than one line.
-function _formula_value_text(value)::String
-    is_collection = value isa AbstractArray || value isa AbstractDict || value isa AbstractSet
-    if is_collection
-        text = repr(value; context = IOContext(IOBuffer(), (:compact => true)))
-    else
-        text = repr(value)
-    end
-    return String(first(split(text, '\n')))
-end

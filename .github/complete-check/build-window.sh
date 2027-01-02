@@ -1,0 +1,12 @@
+#!/bin/bash
+# build-window.sh <giulia> <folder> <branch> <call>: the executable `window` of the program in the store of the folder.
+set -u
+giulia=$(realpath "$1"); cd "$2" || exit 1
+"$giulia" start store > server.log 2>&1 &
+server=$!
+until grep -q "is ready" server.log; do kill -0 $server || { cat server.log; exit 1; }; sleep 0.2; done
+begin=$(date +%s); echo "the store is open, $(du -sm store | cut -f1) MB, and the build starts"
+store/giulia build "$3" "$4" "$PWD/window" > build.txt 2>&1
+code=$?; echo "the build ended with the code $code after $(($(date +%s) - begin)) s, $(stat -c %s window 2>/dev/null || echo 0) bytes"; cut -c1-1500 build.txt | head -20
+kill -TERM $server; wait $server; rm -f store/socket
+exit $code

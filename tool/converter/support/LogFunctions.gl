@@ -132,6 +132,11 @@ function check_logs(work::Function, patterns::Vector{Any}, is_any::Bool, min_lev
     return value
 end
 
+# The name of the outermost module around a module of a line of the log. `module_name` is the whole name, such as `Symbol("HTTP.Servers")`.
+function get_root_name(module_name::Symbol)::Symbol
+    return Symbol(split(string(module_name), ".")[1])
+end
+
 # `Base.depwarn`: the line about an old name. Julia writes it only with the option `--depwarn`, which a program of Giulia does not have.
 function depwarn(message, name)::Nothing
     return nothing

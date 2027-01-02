@@ -13,6 +13,7 @@ function make_value_code(value)
     value isa Union{Symbol, Number, Char, String} && return wrap_literal(value)
     value isa Union{Type, Module} && return value
     value isa Enum && return GlobalRef(parentmodule(typeof(value)), Symbol(value))
+    isprimitivetype(typeof(value)) && return wrap_literal(value)
     value isa Function && return is_global_function(value) ? value : nothing
     value isa Tuple && return make_parts_code(parts -> Expr(:tuple, parts...), value)
     value isa NamedTuple && return make_parts_code(parts -> Expr(:tuple, Expr(:parameters, map((name, part) -> Expr(:kw, name, part), keys(value), parts)...)), values(value))
@@ -73,8 +74,8 @@ function write_stored_values(program::ConvertedProgram)
     return Dict{Int, ConvertedDefinition}(filter!(row -> row.second !== nothing, texts))
 end
 
-"The branch of the new store that has the questions for the constants."
-const QUESTION_BRANCH = "questions"
+"The start of the name of each branch that has questions for the constants."
+const QUESTION_BRANCH = "converter-questions"
 
 "The most questions of one request. Giulia answers a request in one memory region, which a large program fills almost."
 const LARGEST_QUESTION_COUNT = 100
@@ -104,12 +105,14 @@ make_question_name(index::Int) = string("test_constant_value_", index)
 function ask_constant_questions(program::ConvertedProgram, indices, command::String)
     get_text(thing) = string(get_name(program.names, thing), is_constant_function(program.names, thing) ? "()" : "")
     question(index) = string("function ", make_question_name(index), "()\n    value = ", get_text(program.definitions[index].thing), "\n    return true\nend\n\n")
-    ask_command(command, ["delete-branch", QUESTION_BRANCH])
-    number = ask_command(command, ["branch", QUESTION_BRANCH, TRIAL_BRANCH])["program"]
-    answer = ask_command(command, ["set", QUESTION_BRANCH, "--from", string(number), "--all"]; input = join(question(index) for index in indices))
+    # A branch with the name of a deleted one gets its process, and the first change there reads the whole program again.
+    branch = string(QUESTION_BRANCH, '-', first(indices), '-', last(indices))
+    ask_command(command, ["delete-branch", branch])
+    number = ask_command(command, ["branch", branch, TRIAL_BRANCH])["program"]
+    answer = ask_command(command, ["set", branch, "--from", string(number), "--all"]; input = join(question(index) for index in indices))
     haskey(answer, "errors") && !haskey(answer, "program") && error("Giulia refuses the questions for the constants: ", first(string(answer["errors"]), 1000))
-    haskey(answer, "program") && (answer = ask_command(command, ["test", QUESTION_BRANCH, "--again", map(make_question_name, indices)..., "--all"]))
-    ask_command(command, ["delete-branch", QUESTION_BRANCH])
+    haskey(answer, "program") && (answer = ask_command(command, ["test", branch, "--again", map(make_question_name, indices)..., "--all"]))
+    ask_command(command, ["delete-branch", branch])
     haskey(answer, "problems") || is_server_fault(answer) || error("Giulia does not run the questions for the constants: ", first(string(answer), 1000))
     return answer
 end

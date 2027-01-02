@@ -29,6 +29,14 @@
 #     function make_typed_slot(::Type{Slot}, ::Type{V}, value) where {V}
 #         return Slot{V}(value)
 #     end
+#
+# An added method of a function of Julia has the module whose names it uses behind it:
+#
+#     # adds Base.write(stream::LineStream, text::String) in SampleProgram
+#     # Julia writes a text with its address, and Giulia has no such address.
+#     function Base.write(stream::LineStream, text::String)
+#         return write_line!(stream, text)
+#     end
 
 # Giulia has no `methods`. So `VALUE_NAMES(find_shape)` in a text stands for the list of the symbols
 # `name` for which the function `find_shape` of the same module has a method with the argument
@@ -46,7 +54,8 @@
 """
 A replacement. `definition` names the Julia definition that it replaces, as
 `get_definition_name` gives it, or the constant or the method that it adds. `hash` is empty for
-an added definition.
+an added definition. `owner` is the module whose names an added method of a function of Julia uses,
+and empty for each other replacement.
 """
 struct Replacement
     definition::String
@@ -55,7 +64,10 @@ struct Replacement
     text::String
     file::String
     line::Int
+    owner::String
 end
+
+Replacement(definition, hash, reason, text, file, line) = Replacement(definition, hash, reason, text, file, line, "")
 
 "Whether the replacement is a constant or a method that the Julia program does not have."
 is_added(replacement::Replacement) = isempty(replacement.hash)
@@ -87,7 +99,7 @@ function read_replacements(files::Vector{String})
         for (position, start) in enumerate(starts)
             stop = position == length(starts) ? length(lines) : starts[position+1] - 1
             place = string(basename(file), ":", start)
-            head = something(match(r"^# replaces (.+) hash (\S+)$", lines[start]), match(r"^# adds (.+)()$", lines[start]), Some(nothing))
+            head = something(match(r"^# replaces (.+) hash (\S+)$", lines[start]), match(r"^# adds (Base\..+\))() in ([\w.]+)$", lines[start]), match(r"^# adds (.+)()$", lines[start]), Some(nothing))
             head === nothing && error(place, ": write `# replaces <definition> hash <hash>` or `# adds <definition>`")
             first_line = something(findfirst(line -> !startswith(line, "#"), lines[start+1:stop]), stop - start + 1) + start
             reason = join([strip(line[2:end]) for line in lines[start+1:first_line-1]], " ")
@@ -95,7 +107,7 @@ function read_replacements(files::Vector{String})
             text = strip(join(lines[first_line:last_line], "\n"))
             isempty(reason) && error(place, ": a replacement needs its reason")
             isempty(text) && error(place, ": a replacement needs a definition in Giulia")
-            push!(replacements, Replacement(head[1], head[2], reason, text, file, start))
+            push!(replacements, Replacement(head[1], head[2], reason, text, file, start, length(head) > 2 ? head[3] : ""))
         end
     end
     allunique(replacement.definition for replacement in replacements) || error("two replacements have one definition")
@@ -115,7 +127,7 @@ function define_package_replacements!(packages::Vector{Module})
         file = joinpath(PACKAGE_REPLACEMENT_FOLDER, string(nameof(package), ".gl"))
         isfile(file) || continue
         push!(files, file)
-        for replacement in filter(is_added, read_replacements([file]))
+        for replacement in filter(replacement -> is_added(replacement) && isempty(replacement.owner), read_replacements([file]))
             path = Symbol.(eachsplit(first(eachsplit(replacement.definition, '(')), '.'))
             owner = foldl((place, name) -> Base.invokelatest(getglobal, place, name), path[2:end-1]; init = package)
             Base.invokelatest(isdefined, owner, last(path)) || Core.eval(owner, Expr(:function, last(path)))
@@ -256,18 +268,22 @@ function make_added_definitions(definitions::Vector{Definition}, replacements::V
     added = Definition[]
     for replacement in filter(is_added, replacements)
         path, name, arguments = match(r"^(?:([^(]*)\.)?([^.(]+)(\(.*)?$", replacement.definition)
-        owner = get(owners, path, nothing)
+        is_of_julia = !isempty(replacement.owner)
+        owner = get(owners, is_of_julia ? replacement.owner : path, nothing)
         owner === nothing && continue
         kind = arguments === nothing ? :constant : :method
         is_there = isdefined(owner, Symbol(name))
         kind === :constant && is_there && error(get_place(replacement), ": the program has ", replacement.definition, " already")
-        kind === :method && !(is_there && isempty(methods(getglobal(owner, Symbol(name))))) &&
+        kind === :method && !is_of_julia && !(is_there && isempty(methods(getglobal(owner, Symbol(name))))) &&
             error(get_place(replacement), ": the rules must define the function ", path, ".", name, " without a method")
-        form = kind === :constant ? Expr(:const, Expr(:(=), Symbol(name), nothing)) : Expr(:function, Meta.parse(string(name, arguments)), Expr(:block, nothing))
+        form = kind === :constant ? Expr(:const, Expr(:(=), Symbol(name), nothing)) : Expr(:function, Meta.parse(is_of_julia ? replacement.definition : string(name, arguments)), Expr(:block, nothing))
         push!(added, Definition(kind, owner, replacement.file, replacement.line, form, form, kind === :method ? ADDED : nothing))
     end
     return added
 end
+
+"The name of the definition of a replacement, as [`get_definition_name`](@ref) gives it. The line of an added method can have a `where` behind its arguments, which the name does not have."
+get_replaced_name(replacement::Replacement) = is_added(replacement) ? replace(replacement.definition, r"(?<=\)) where .*$" => "") : replacement.definition
 
 "The replacement of each definition that has one, by the place of the definition, and what the run found about each replacement."
 function match_replacements(names::ProgramNames, definitions::Vector{Definition}, replacements::Vector{Replacement})
@@ -280,7 +296,7 @@ function match_replacements(names::ProgramNames, definitions::Vector{Definition}
         thing === nothing && definition.kind !== :method || push!(get!(places, get_definition_name(names, definition, thing), Int[]), index)
     end
     for replacement in replacements
-        indices = get(places, replacement.definition, Int[])
+        indices = get(places, get_replaced_name(replacement), Int[])
         length(indices) > 1 && error(get_place(replacement), ": ", length(indices), " definitions have the name ", replacement.definition)
         if isempty(indices)
             push!(uses, ReplacementUse(replacement, :unknown, "", nothing))

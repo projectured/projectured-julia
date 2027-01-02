@@ -10,9 +10,6 @@
 "The form of a method whose body only stops, because Giulia does not take its own body."
 const STOPPING_BODY = :stopping_body
 
-"The form of such a method whose default values only stop too, because Giulia does not take one of them."
-const STOPPING_DEFAULTS = :stopping_defaults
-
 "The form of a method in which only the statements without a text stop. Nothing reads the value of such a statement, so the method needs no other value in its place."
 const STOPPING_STATEMENTS = :stopping_statements
 
@@ -27,18 +24,17 @@ find_stop_cause(converted::ConvertedDefinition) = something(findfirst(cause -> o
 
 """
 The definition `index` with a body that only stops, or `nothing` when it is no method, a test, a function that starts the
-program, or a method whose head Giulia does not take. The error has the text of `cause` and then the name of the method, with
-the names of the methods that the program leaves out because of it.
+program, or a method whose head Giulia does not take. The error has the text of `cause` and then the name of the method.
+The default values stop too (`make_stopping_signature`).
 A method that stops already needs one more form in `forms`.
 """
 function write_stopping_method(program::ConvertedProgram, index::Int, cause::Symbol = :refused; forms = ())
     names = program.names; old = program.definitions[index]; definition = old.definition
     definition.kind === :method && old.thing !== nothing && !haskey(names.tests, old.thing) && !(old.thing in names.starts) || return nothing
     STOPPING_BODY in old.forms && issubset(forms, old.forms) && return nothing
-    text = string(STOP_CAUSES[cause], join([get_definition_name(names, definition, old.thing); get(names.left_out, definition, String[])], ", or "))
+    text = string(STOP_CAUSES[cause], get_definition_name(names, definition, old.thing))
     body = Expr(:block, Expr(:support, MISSING_FORM_STOP, text))
-    signature = STOPPING_DEFAULTS in forms ? stop_defaults(definition.form.args[1], text) : definition.form.args[1]
-    form = Expr(definition.form.head, signature, body)
+    form = Expr(definition.form.head, make_stopping_signature(definition.form.args[1], text), body)
     new = convert_definition(names, Definition(definition.kind, definition.owner, definition.file, definition.line, definition.written, form, definition.macro_name), Set([:result_type, STOPPING_BODY, forms...]))
     is_accepted(new) || return nothing
     return ConvertedDefinition(definition, new.thing, new.counts, new.text, new.reasons, new.needs, new.forms)
@@ -51,25 +47,41 @@ result is `nothing` too, because a body that only stops says the same.
 """
 function write_partial_method(program::ConvertedProgram, index::Int)
     names = program.names; old = program.definitions[index]; definition = old.definition
-    definition.kind === :method && old.thing !== nothing && !is_accepted(old) && !haskey(names.tests, old.thing) && !(old.thing in names.starts) || return nothing
+    definition.kind === :method && old.thing !== nothing && !is_accepted(old) && !has_known_gap(old) && !haskey(names.tests, old.thing) && !(old.thing in names.starts) || return nothing
     new = convert_definition(names, definition, union(old.forms, Set([STOPPING_STATEMENTS])))
     lines = split(new.text, '\n')
     return is_accepted(new) && !(length(lines) > 1 && startswith(lines[2], string("    ", MISSING_FORM_STOP, "("))) ? new : nothing
 end
 
-"The signature of a method in which each default value stops with the error `text`."
-function stop_defaults(x, text::String)
-    x isa Expr || return x
-    x.head === :kw || return Expr(x.head, map(part -> stop_defaults(part, text), x.args)...)
-    stop = Expr(:support, "stop_call", text)
-    return Expr(:kw, x.args[1], get_head(x.args[1]) === :(::) ? Expr(:(::), stop, x.args[1].args[end]) : stop)
+"""
+The signature of a method that only stops: each default value stops with the error `text`, a keyword has no type, and a result type with `Type` in it is `Any`.
+No run uses these parts, so Giulia must not refuse the method because of one of them. A type parameter that only such a part used goes away.
+"""
+function make_stopping_signature(x, text::String)
+    head = get_head(x)
+    if head === :where
+        signature = make_stopping_signature(x.args[1], text); parameters = x.args[2:end]
+        is_idle(parameter) = (name = (split_bound(parameter)[1],); mentions_name(x.args[1], name) && !mentions_name(signature, name) && !any(other -> other !== parameter && mentions_name(other, name), parameters))
+        kept = filter(!is_idle, parameters)
+        return isempty(kept) ? signature : Expr(:where, signature, kept...)
+    end
+    head === :(::) && get_head(x.args[1]) === :call && return Expr(:(::), make_stopping_signature(x.args[1], text), has_part(names_type_of_types, x.args[2]) ? :Any : x.args[2])
+    return head === :call ? Expr(:call, map(argument -> stop_default(argument, text), x.args)...) : x
 end
+
+"An argument of a method that only stops, or its keywords, with the default values of `make_stopping_signature`."
+function stop_default(x, text::String)
+    get_head(x) === :parameters && return Expr(:parameters, map(keyword -> drop_type(stop_default(keyword, text)), x.args)...)
+    return get_head(x) === :kw ? Expr(:kw, x.args[1], Expr(:support, "stop_call", text)) : x
+end
+
+"A keyword without its type."
+drop_type(x) = get_head(x) === :kw ? Expr(:kw, drop_type(x.args[1]), x.args[2]) : get_head(x) === :(::) ? x.args[1] : x
 
 """
 Give the definition `index` a body that stops, and write down the `verdict` about its own body. In a method that the converter refuses,
 only the statements without a text stop when this is possible (`write_partial_method`). When Giulia refuses this text, the whole body
-only stops. When the converter or Giulia refuses the method with such a body too, the default values of the method stop. A constant gets
-the value that Julia computed. The result is `false` when the definition has no such text.
+only stops. A constant gets the value that Julia computed. The result is `false` when the definition has no such text, or when it stops already.
 """
 function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::Int, verdict::GiuliaVerdict)
     stored = STORED_VALUE in program.definitions[index].forms ? nothing : write_stored_value(program, index)
@@ -79,14 +91,14 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
         return true
     end
     old = program.definitions[index]
-    is_stopped = STOPPING_BODY in old.forms; is_partial = STOPPING_STATEMENTS in old.forms
-    stopping = is_stopped ? nothing : write_partial_method(program, index)
-    stopping === nothing && (stopping = is_stopped ? write_stopping_method(program, index, find_stop_cause(old); forms = [old.forms..., STOPPING_DEFAULTS]) : write_stopping_method(program, index))
-    stopping === nothing && !is_stopped && (stopping = write_stopping_method(program, index; forms = [STOPPING_DEFAULTS]))
+    STOPPING_BODY in old.forms && return false
+    is_partial = STOPPING_STATEMENTS in old.forms
+    stopping = write_partial_method(program, index)
+    stopping === nothing && (stopping = write_stopping_method(program, index))
     stopping === nothing && return false
     program.definitions[index] = stopping
     STOPPING_STATEMENTS in stopping.forms ? push!(answer.partial_methods, index) : delete!(answer.partial_methods, index)
-    (is_stopped || is_partial) && return true
+    is_partial && return true
     answer.own_definitions[index] = old
     answer.stopping_methods[index] = verdict
     return true
@@ -117,25 +129,28 @@ function restore_accepted_methods!(answer::GiuliaAnswer, program::ConvertedProgr
     while true
         waiting = sort!([index for index in keys(answer.stopping_methods) if is_accepted(answer.own_definitions[index])])
         found = filter(index -> restore_accepted_method!(answer, program, trial, index), waiting)
-        isempty(found) && return sort!(restored)
         append!(restored, found)
+        isempty(found) && break
     end
+    move_trial_branch!(trial)
+    return sort!(restored)
 end
 
 "Send the own text of the method `index` alone, also in another form when the answer asks for it. When Giulia refuses it, the method keeps the body that only stops, and the result is `false`."
 function restore_accepted_method!(answer::GiuliaAnswer, program::ConvertedProgram, trial::TrialProgram, index::Int)
     stopping = program.definitions[index]
     program.definitions[index] = answer.own_definitions[index]
-    slot = compute_slot(stopping)
+    slot = compute_slot(stopping); tried = Set{Set{Symbol}}()
     while true
-        entries = try_definition!(trial, program.definitions[index].text)
+        entries = try_definition!(trial, write_source_form(program.names, program.definitions[index]).text)
         if isempty(entries)
             delete!(answer.stopping_methods, index); delete!(answer.own_definitions, index)
             answer.verdicts[index] = GiuliaVerdict(:accepted, "")
             return true
         end
         messages = [entry["message"] for entry in entries if normalize_slot(get(entry, "slot", slot)) == slot]
-        count(message -> write_other_form!(program, index, message), messages) > 0 && is_accepted(program.definitions[index]) || break
+        has_other_form = count(message -> write_other_form!(program, index, message, tried), messages) > 0 && is_accepted(program.definitions[index])
+        has_other_form || leave_new_form!(program, index, first(entries)["message"]) || break
     end
     program.definitions[index] = stopping
     return false
@@ -150,6 +165,39 @@ function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgr
     return nothing
 end
 
+"""
+The functions and the constants of the program that no definition of the text gives, because the converter refuses each of their definitions.
+A type is not in the result: `find_missing_types` gives another type in its place.
+"""
+function find_lost_things(program::ConvertedProgram)
+    names = program.names
+    given = Set(converted.thing for converted in program.definitions if is_accepted(converted))
+    is_lost(converted) = converted.definition.kind in (:method, :constant) && converted.thing !== nothing && !(converted.thing in given) &&
+        is_own_thing(names, converted.thing) && !haskey(names.tests, converted.thing) && find_meaning(names, converted.thing...).kind !== :type
+    return Set{Thing}(converted.thing for converted in program.definitions if is_lost(converted))
+end
+
+"""
+Stop each definition that needs a function or a constant that no definition of the text gives. Giulia would refuse it in the first answer, and the
+program would need one more answer. A start of the program only leaves out the first value of such a constant. A constant that can not have a
+text because of this is the next one that is not there, so the search ends when it finds no new one.
+"""
+function stop_users_of_lost_names!(answer::GiuliaAnswer, program::ConvertedProgram)
+    names = program.names
+    while true
+        lost = setdiff(find_lost_things(program), names.lost_things)
+        isempty(lost) && return nothing
+        union!(names.lost_things, lost)
+        for (index, old) in enumerate(program.definitions)
+            is_accepted(old) && !(:replacement in old.forms) && any(need -> need.thing in lost, old.needs) || continue
+            # A body that only stops needs such a name in its head, in a default value.
+            new = STOPPING_BODY in old.forms ? nothing : convert_definition(names, old.definition, old.forms)
+            new === nothing || (program.definitions[index] = new)
+            new !== nothing && is_accepted(new) || stop_method!(answer, program, index, make_refused_verdict(program.definitions[index]))
+        end
+    end
+end
+
 "The verdict of the converter about a definition that it refuses: the texts of its reasons."
 make_refused_verdict(converted::ConvertedDefinition) = GiuliaVerdict(:refused, join(sort!([get_reason_text(reason) for reason in keys(converted.reasons)]), "; "))
 
@@ -157,10 +205,10 @@ make_refused_verdict(converted::ConvertedDefinition) = GiuliaVerdict(:refused, j
 Give each method that a person wrote and that is not in the list `run_methods` a body that only stops. A method that is
 written in one of the modules `whole_modules` keeps its own body, and so does a method that another module adds to one of
 their functions. The error of a stopping body says that the list does not have the method, so a run that calls it shows
-what the list lacks. Some of these methods with a tuple in their signature leave the program (`leave_out_tuple_methods!`).
+what the list lacks.
 """
 function stop_idle_methods!(program::ConvertedProgram, run_methods::Vector{String}, whole_modules::Vector{Module})
-    in_list = Set(run_methods); idle = Dict{Int, ConvertedDefinition}()
+    in_list = Set(run_methods)
     for (index, name) in collect_definition_names(program)
         name in in_list && continue
         converted = program.definitions[index]
@@ -168,65 +216,9 @@ function stop_idle_methods!(program::ConvertedProgram, run_methods::Vector{Strin
         converted.thing === nothing || !is_inside_module(first(converted.thing), whole_modules) || continue
         is_foreign_module(program.names.rules, program.definitions[index].definition.owner) && continue
         stopping = write_stopping_method(program, index, :idle)
-        stopping === nothing || (program.definitions[index] = stopping; idle[index] = converted)
+        stopping === nothing || (program.definitions[index] = stopping)
     end
-    return leave_out_tuple_methods!(program, idle)
-end
-
-"""
-Take each method out of the program that has a tuple with written part types in its signature, such as `Tuple{Nothing, Any}`, when
-another method stops for all its calls. Only the methods of `idle` take part. They stop because the list does not have them, and `idle` has
-each of them with its own body. Giulia selects no method by the types in a tuple that only the run knows, so one such method stops each open
-call of its function, also in the library. The error of the other method has both names, and the report has the count.
-"""
-function leave_out_tuple_methods!(program::ConvertedProgram, idle::Dict{Int, ConvertedDefinition})
-    empty!(program.names.left_out)
-    by_thing = Dict{Thing, Vector{Int}}()
-    foreach(index -> push!(get!(Vector{Int}, by_thing, idle[index].thing), index), sort!(collect(keys(idle))))
-    left_out = Int[]; changed = Set{Int}()
-    for indices in filter!(indices -> length(indices) > 1, collect(values(by_thing)))
-        types = Dict(index => compute_call_type(idle[index].definition) for index in indices)
-        filter!(index -> types[index] !== nothing, indices)
-        others = filter(index -> !has_tuple_parts(types[index]), indices)
-        waiting = filter(index -> has_tuple_parts(types[index]) && has_one_method(idle[index].definition), indices)
-        gone = Any[]
-        while true
-            find_other(index) = findfirst(other -> takes_all_calls(types[other], types[index], gone), others)
-            place = findfirst(index -> find_other(index) !== nothing, waiting)
-            place === nothing && break
-            index = popat!(waiting, place); other = others[find_other(index)]
-            push!(get!(Vector{String}, program.names.left_out, idle[other].definition), get_definition_name(program.names, idle[index].definition, idle[index].thing))
-            push!(left_out, index); push!(changed, other); push!(gone, types[index])
-        end
-    end
-    for index in changed
-        program.definitions[index] = idle[index]
-        program.definitions[index] = write_stopping_method(program, index, :idle)
-    end
-    deleteat!(program.definitions, sort!(left_out))
     return nothing
-end
-
-"Whether an argument of a call with the types `type` has a tuple type with written part types, also as one type of a union."
-function has_tuple_parts(type)
-    has_parts(x) = x isa TypeVar ? has_parts(x.ub) : x isa Core.TypeofVararg ? isdefined(x, :T) && has_parts(x.T) : x isa UnionAll ? has_parts(Base.unwrap_unionall(x)) :
-        x isa Union ? any(has_parts, Base.uniontypes(x)) : x isa DataType && x.name === Tuple.name && x !== Tuple
-    return any(has_parts, Base.unwrap_unionall(type).parameters[2:end])
-end
-
-"Whether a definition makes only one method: it has no default value and no keyword."
-has_one_method(definition::Definition) = !any(argument -> get_head(argument) in (:kw, :parameters), get_signature_call(definition.form.args[1]).args)
-
-"""
-Whether each call that Julia gives to the method for the types `type` goes to the method for the types `other` when the first one is not
-there. No other method is between them, and the methods for the types `gone` left the program before.
-"""
-function takes_all_calls(other, type, gone::Vector{Any} = Any[])
-    type <: other || return false
-    all_methods = Base._methods_by_ftype(Tuple{Base.unwrap_unionall(type).parameters[1], Vararg{Any}}, -1, Base.get_world_counter())
-    is_between(signature) = typeintersect(signature, type) !== Union{} && !(signature in [type, other, gone...]) &&
-        !Base.morespecific(signature, type) && !Base.morespecific(other, signature)
-    return !any(match -> is_between(match.method.sig), all_methods)
 end
 
 "Whether `owner` is one of `modules`, or a module inside of one."
