@@ -1,8 +1,9 @@
 #!/bin/bash
 # watch.sh <minutes> <log> <command…>: runs a command on a machine that runs nothing else, and stops it before the machine ends.
 #
-# Each 20 seconds the log gets the time, the memory and the disk that the machine uses now, their peaks, the memory of the three largest processes, the load, and the last
-# line of the output. So a machine that ends without a word leaves its last number. The command stops, with all its processes, in three cases:
+# Each 20 seconds the log gets the time, the memory and the disk that the machine uses now, their peaks, the memory of the five largest processes, the shared
+# memory with the files of /dev/shm, the load, and the last line of the output. So a machine that ends without a word leaves its last number. The command stops, with all its
+# processes, in three cases:
 #   - it needs more than <minutes>
 #   - the machine uses more than MEMORY_LIMIT megabytes, 14,000 without this variable
 #   - a large circle of questions computed its first round more than PASS_LIMIT times, 20 without this variable. Only a Giulia that writes the file
@@ -15,7 +16,7 @@ mkdir -p "$(dirname "$log")"
 
 read_memory() { awk '{ value[$1] = $2 } END { printf "%d", (value["MemTotal:"] - value["MemAvailable:"] + value["SwapTotal:"] - value["SwapFree:"]) / 1024 }' /proc/meminfo; }
 read_disk() { df --output=used -m . | tail -n 1 | tr -d " "; }
-list_processes() { ps -eo rss=,comm= --sort=-rss | head -n 3 | awk '{ printf "%s%s %d", (NR > 1 ? ", " : ""), $2, $1 / 1024 }'; }
+list_processes() { ps -eo rss=,comm= --sort=-rss | head -n 5 | awk '{ printf "%s%s %d", (NR > 1 ? ", " : ""), $2, $1 / 1024 }'; awk '$1 == "Shmem:" { printf ", shared %d", $2 / 1024 }' /proc/meminfo; }
 count_passes() { if [ -e "${GIULIA_NOTES:-/no notes}" ]; then grep -cE "^note [0-9]+ round 1 of [0-9]{4,}" "$GIULIA_NOTES"; else echo 0; fi; }
 write_line() { echo "$(date +%T) | ${seconds} s | memory $memory MB, peak $peak MB: $(list_processes) | disk $disk MB, peak $disk_peak MB | load $(cut -d' ' -f1 /proc/loadavg) | $*" | tee -a "$log"; }
 

@@ -15,9 +15,9 @@ on:
         options: [none, kernel, platform, formats]
         default: none
       check:
-        description: Print the text of the whole editor, or print and check it in one round, or run the tests of the formats in parts, in place of the daily run
+        description: Print the text of the whole editor, or print and check it in one round, or run the tests of the formats in parts, or check a text with some tests and time small edits of it, in place of the daily run
         type: choice
-        options: [none, text, editor, tests]
+        options: [none, text, editor, tests, edits]
         default: none
       machines:
         description: How many machines the parts of the tests use at the same time
@@ -260,7 +260,7 @@ jobs:
   # check together do not fit into the memory of one machine. `.github/complete-check/watch.sh` ends a step before the machine ends.
   text:
     name: The text of the editor
-    if: (inputs.check == 'text' || inputs.check == 'editor') && inputs.text_run == ''
+    if: (inputs.check == 'text' || inputs.check == 'editor' || inputs.check == 'edits') && inputs.text_run == ''
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env: *environment
@@ -276,9 +276,15 @@ jobs:
       - name: The print
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
+          # The check of the edits needs a program with tests: those of the first part of `parts`, and one that draws a graph.
+          TEXT_RULES: tool/converter/rule/${{ inputs.check == 'edits' && 'FormatTestRules.jl' || 'ServerApplicationRules.jl' }}
+          TEXT_PART: ${{ inputs.check == 'edits' && 'formats tests' || 'application' }}
+          FORMAT_PART: ${{ fromJSON(inputs.parts || '[1]')[0] }}
+          FORMAT_TEST_COUNT: ${{ inputs.tests || '0' }}
+          FORMAT_MORE_TESTS: test_graph_projection_GraphLayoutToGraphics_printer
         run: >-
           .github/complete-check/watch.sh 45 complete/print.log julia --startup-file=no --threads 4 --gcthreads=4 --heap-size-hint=5G --project=environment/all
-          .github/complete-check/print-text.jl tool/converter/rule/ServerApplicationRules.jl application ../giulia/giulia complete
+          .github/complete-check/print-text.jl "$TEXT_RULES" "$TEXT_PART" ../giulia/giulia complete
       - name: The log
         if: ${{ !cancelled() }}
         run: tail -n 60 complete/print.log.output | cut -c1-600; rm -rf complete/store; ls -l complete
@@ -292,7 +298,7 @@ jobs:
   check:
     name: The check of the whole text
     needs: text
-    if: ${{ !cancelled() && inputs.check == 'editor' && (needs.text.result == 'success' || inputs.text_run != '') }}
+    if: ${{ !cancelled() && (inputs.check == 'editor' || inputs.check == 'edits') && (needs.text.result == 'success' || inputs.text_run != '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env: *environment
@@ -316,23 +322,40 @@ jobs:
         if: env.RESULT_TYPE_COUNT != '0'
         run: julia --startup-file=no tool/converter/source/ResultTypes.jl complete/sent.gl "$RESULT_TYPES" "$RESULT_TYPE_COUNT" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: The check
+        env: &check
+          GIULIA_LATE_CODE: ${{ inputs.late_code && '0' || '-1' }}
         run: |
-          export LD_LIBRARY_PATH=$(cat complete/library-path.txt) GIULIA_NOTES=$PWD/notes
+          export LD_LIBRARY_PATH=$(cat complete/library-path.txt) GIULIA_NOTES=$PWD/complete/notes.txt
           .github/complete-check/watch.sh 50 complete/check.log .github/complete-check/check-text.sh ../giulia/giulia complete/sent.gl complete
       - name: The log
         if: ${{ !cancelled() }}
         run: |
           { echo '```'; cut -c1-300 complete/summary.txt; tail -n 1 complete/check.log; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
           tail -n 30 complete/check.log.output | cut -c1-400
+      # The edits change the store, so they are the last work with it.
+      - name: Small edits of the program
+        if: ${{ !cancelled() && inputs.check == 'edits' && hashFiles('complete/answer.json') != '' }}
+        env: *check
+        run: |
+          export LD_LIBRARY_PATH=$(cat complete/library-path.txt)
+          .github/complete-check/watch.sh 32 complete/edits.log python3 -I .github/complete-check/circle-edits.py ../giulia/giulia complete/store main complete/sent.gl .github/complete-check/editor-edits.json complete/edits 1200
+      - name: The times of the edits
+        if: ${{ !cancelled() && hashFiles('complete/edits/results.txt') != '' }}
+        run: |
+          { echo '```'; grep -v '^    ' complete/edits/results.txt | cut -c1-400; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f complete/edits/notes
+      - name: The notes of the server
+        if: ${{ !cancelled() && hashFiles('complete/notes.txt') != '' }}
+        run: find complete -name 'notes*.txt' -exec zstd --rm --quiet {} +
       # A store keeps the server that made it, so the program `giulia` goes with it. The store is a file of the run in each case, also after a stop and after an error.
       - name: The store
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.check == 'editor' }}
         run: |
           mkdir kept && mv complete/store kept/store && cp ../giulia/giulia tool/converter/giulia-commit complete/library-path.txt kept/
           cp .github/complete-check/store-readme.md kept/README.md
           du -sm kept/store && tar --create --zstd --file store.tar.zst kept && ls -l store.tar.zst
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.check == 'editor' }}
         with:
           name: complete-store
           path: store.tar.zst
@@ -345,12 +368,13 @@ jobs:
           path: |
             complete
             !complete/sent.gl
+            !complete/store
           retention-days: 30
 
   window:
     name: The executable and its window
     needs: check
-    if: ${{ !cancelled() && needs.check.result == 'success' }}
+    if: ${{ !cancelled() && inputs.check == 'editor' && needs.check.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env: *environment

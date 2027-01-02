@@ -1,0 +1,7 @@
+{"test": "test_graph_projection_GraphLayoutToGraphics_printer", "edits": [
+  {"label": "outside of the circle: make_drawn_selection_elements, same result type", "head": "function make_drawn_selection_elements(", "from": "isempty(bands) && isempty(caret)", "to": "isempty(caret) && isempty(bands)"},
+  {"label": "few callers: _find_lit_vertex, same result type", "head": "function _find_lit_vertex(layout::GraphLayout)", "from": "length(steps) >= 3", "to": "!(length(steps) < 3)"},
+  {"label": "few callers: _find_lit_vertex, other result type", "head": "function _find_lit_vertex(layout::GraphLayout)", "from": "? i : 0", "to": "? Int(i) : 0"},
+  {"label": "many callers: print_document(GraphLayoutToGraphicsCanvas), same result type", "head": "function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::GraphLayout,", "before_first_line": "ctx === nothing && error(\"no context\")"},
+  {"label": "many callers: print_document(GraphLayoutToGraphicsCanvas), other result type", "head": "function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::GraphLayout,", "before_first_line": "recursion === 0 && return nothing"},
+  {"label": "many callers: print_document(GraphLayoutToGraphicsCanvas), first error", "head": "function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::GraphLayout,", "before_first_line": "missing_name(p)"}]}

@@ -39,9 +39,9 @@ let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), 
         branch_functions = ["giulia-compiler" => ["run_code", "convert_julia_code", "parse_written_code"]],
         helpers = [HelpTable => "HelpTable.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
         julia_tests = layer_guards,
-        known_gaps = [EDITOR_GAPS; "the two parts of a union, as `T.a` and `T.b`" => ["ProjecturedKernel.DocumentModule._get_cell_layout_value_type(T::Union)"]],
-        # A short run shows first how Giulia treats the program.
-        test_count = parse(Int, get(ENV, "FORMAT_TEST_COUNT", "0")),
+        known_gaps = [EDITOR_GAPS; "842: the two parts of a union, as `T.a` and `T.b`" => ["ProjecturedKernel.DocumentModule._get_cell_layout_value_type(T::Union)"]],
+        # A short run shows first how Giulia treats the program. The other variable names tests of any domain that the program has in each case.
+        test_count = parse(Int, get(ENV, "FORMAT_TEST_COUNT", "0")), more_tests = Symbol.(split(get(ENV, "FORMAT_MORE_TESTS", ""), ','; keepempty = false)),
         method_questions = [MethodQuestion(ProjecturedJuliaTest, :has_iteration, iterate, [nothing])],
         # The lists of the keys and of the events that a test sends, and the tables of three tests.
         test_constants = [ProjecturedPlatform.StyleModule => (:_IMAGE_SIZE_SOURCE,), ProjecturedPlatformTest => (:POSITION_NAVIGATION_KEYS, :TREE_NAVIGATION_KEYS),
