@@ -2080,6 +2080,40 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         end
     end
 
+    @testset "a macro knows only the methods of the packages that its package loads" begin
+        mktempdir() do folder
+            identifiers = ["WordBase" => "0b6a3f1e-7c11-4a56-9f0e-3c1d5a7b9e01", "WordMore" => "0b6a3f1e-7c11-4a56-9f0e-3c1d5a7b9e02", "WordCheck" => "0b6a3f1e-7c11-4a56-9f0e-3c1d5a7b9e03"]
+            "Write a package that loads `WordBase`, and give its first file."
+            function write_package((name, identifier), code)
+                entry = joinpath(folder, name, "src", "$name.jl")
+                mkpath(dirname(entry))
+                loads = name == "WordBase" ? "" : "[deps]\nWordBase = \"$(last(first(identifiers)))\"\n"
+                write(joinpath(folder, name, "Project.toml"), "name = \"$name\"\nuuid = \"$identifier\"\nversion = \"0.1.0\"\n$loads")
+                write(entry, "__precompile__(false)\nmodule $name\n$code\nend\n")
+                return entry
+            end
+            call = "import WordBase\nget_word() = WordBase.@field_word size"
+            entries = map(write_package, identifiers, ["get_field_word(::Val) = \"plain\"\nmacro field_word(name)\n    return get_field_word(Val(name))\nend",
+                "$call\nWordBase.get_field_word(::Val{:size}) = \"wide\"\nget_late_word() = WordBase.@field_word size", call])
+            push!(LOAD_PATH, folder)
+            modules = try
+                Module[Base.require(Base.PkgId(Base.UUID(identifier), name)) for (name, identifier) in identifiers]
+            finally
+                pop!(LOAD_PATH)
+            end
+            asked = Base.invokelatest(getglobal, first(modules), :get_field_word)
+            rules = ProgramRules("three packages", joinpath(folder, ""), modules, entries, path -> path; macro_questions = Function[asked])
+            program = Base.invokelatest(convert_program, rules, LIBRARY)
+            find_text(owner, name) = only(converted.text for converted in program.definitions if converted.thing == (owner, name))
+            @test isempty(program.failures) && occursin("return \"plain\"", find_text(modules[2], :get_word)) && occursin("return \"wide\"", find_text(modules[2], :get_late_word))
+            # Julia compiles this package without `WordMore`, and the reader has read `WordMore` already.
+            @test occursin("return \"plain\"", find_text(modules[3], :get_word))
+            # After the read, the function has each method again.
+            @test Base.invokelatest(asked, Val(:size)) == "wide" && Base.invokelatest(asked, Val(:name)) == "plain"
+            @test ConverterModule.find_loaded_packages(modules[3], modules) == modules[[1, 3]] && ConverterModule.find_loaded_packages(Main, modules) == modules
+        end
+    end
+
     @testset "functions of Julia that are functions of the program" begin
         find_texts(name, program = SAMPLE) = [program.definitions[index].text for index in find_indices(name, program)]
         @test issubset([(Base, :parent), (Base, :parentindices)], SAMPLE.names.own_things) && ((Base, :ndims) in SAMPLE.names.own_things) == !haskey(LIBRARY.functions, "ndims") && get_name(SAMPLE.names, (Base, :parent)) == "parent"

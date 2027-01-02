@@ -19,7 +19,7 @@ for domain in FORMAT_DOMAINS, kind in ("Example", "Test")
     Core.eval(Main, :(import $(Symbol("Projectured", domain, kind))))
 end
 include(joinpath(@__DIR__, "SuiteRules.jl"))
-foreach(file -> include(joinpath(@__DIR__, file)), ("HelpTable.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl"))
+foreach(file -> include(joinpath(@__DIR__, file)), ("HelpTable.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl", "EditorGaps.jl"))
 
 # The functions of `CodeReplacements.gl` that Julia does not have. They make the `Expr` of Julia from the code that the parser of Giulia gives.
 foreach(name -> Core.eval(ProjecturedJulia.JuliaModule, Expr(:function, name)), (:_make_parsed_expression, :_ends_with_semicolon))
@@ -39,6 +39,7 @@ let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), 
         branch_functions = ["giulia-compiler" => ["run_code", "convert_julia_code", "parse_written_code"]],
         helpers = [HelpTable => "HelpTable.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
         julia_tests = layer_guards,
+        known_gaps = [EDITOR_GAPS; "the two parts of a union, as `T.a` and `T.b`" => ["ProjecturedKernel.DocumentModule._get_cell_layout_value_type(T::Union)"]],
         # A short run shows first how Giulia treats the program.
         test_count = parse(Int, get(ENV, "FORMAT_TEST_COUNT", "0")),
         method_questions = [MethodQuestion(ProjecturedJuliaTest, :has_iteration, iterate, [nothing])],

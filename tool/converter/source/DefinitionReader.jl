@@ -96,7 +96,8 @@ What the converter must know about one program.
 - `start_constants`: the constants whose list or table the program changes, or that hold a cell, each made by
   `make_start_constant`. Each test and each start of a program has a new value, as in [`StartConstant.jl`](StartConstant.jl).
 - `macro_questions`: the functions of the program that a macro asks while it expands, and that get methods
-  while the program loads. A macro in a file before such a method does not know its answer.
+  while the program loads. A macro in a file before such a method does not know its answer. A macro in a package knows only the
+  methods of the packages that this package loads.
 - `build_macros`: the macros of the program whose code only the build of the packages runs. The program in Giulia has
   no such code.
 - `whole_program_limit`: why the run of a day does not give the whole program to Giulia, or `nothing` when it does.
@@ -238,7 +239,7 @@ end
 
 """
 The methods that the reader read so far for `asked`, a function of the `macro_questions`, each with its module. During the read, `asked`
-has only one method, which gives the answer of `answering`, a function with the methods in `forms`.
+has only one method, which gives the answer of `answering`, a function with the methods in `forms` that come from one of `packages`.
 
 Each method that the reader finds makes a new `answering`. A call in compiled code can keep the answer that it got before the function
 had this method, and a new function has no such call.
@@ -246,6 +247,7 @@ had this method, and a new function has no such call.
 mutable struct FoundMethods
     asked::Function
     forms::Vector{Pair{Module, Expr}}
+    packages::Vector{Module}
     answering::Function
 end
 
@@ -276,10 +278,11 @@ function read_program_definitions(rules::ProgramRules, second = SecondJulia(rule
     find_own_methods(asked) = filter(method -> is_own_module(rules, method.module), collect(methods(asked)))
     counts = [length(find_own_methods(asked)) for asked in rules.macro_questions]
     foreach(asked -> foreach(Base.delete_method, find_own_methods(asked)), rules.macro_questions)
-    reader = DefinitionReader(rules, Definition[], String[], Dict(), [FoundMethods(asked, [], make_empty_function(nameof(asked))) for asked in rules.macro_questions], second)
+    reader = DefinitionReader(rules, Definition[], String[], Dict(), [FoundMethods(asked, [], Module[], make_empty_function(nameof(asked))) for asked in rules.macro_questions], second)
     passing_methods = map(make_passing_method!, reader.found_methods)
     try
         for (package, entry) in zip(rules.packages, rules.entries)
+            foreach(found -> choose_packages!(found, find_loaded_packages(package, rules.packages)), reader.found_methods)
             read_file!(reader, parentmodule(package), entry)
         end
     finally
@@ -315,9 +318,43 @@ function add_found_method!(reader::DefinitionReader, definition::Definition)
     place === nothing && return nothing
     found = reader.found_methods[place]
     push!(found.forms, definition.owner => definition.form)
-    found.answering = make_empty_function(nameof(asked))
-    foreach(((owner, form),) -> Core.eval(owner, replace_callee(form, Expr(:(::), typeof(found.answering)))), found.forms)
+    choose_packages!(found, found.packages)
     return nothing
+end
+
+"Let a macro get only the answers of the methods in `packages`."
+function choose_packages!(found::FoundMethods, packages::Vector{Module})
+    found.packages = packages
+    found.answering = make_empty_function(nameof(found.asked))
+    for (owner, form) in found.forms
+        any(package -> is_inside(owner, package), packages) && Core.eval(owner, replace_callee(form, Expr(:(::), typeof(found.answering))))
+    end
+    return nothing
+end
+
+"Whether `owner` is `package` or a module in it."
+is_inside(owner::Module, package::Module) = owner === package || parentmodule(owner) !== owner && is_inside(parentmodule(owner), package)
+
+"""
+The packages of `packages` whose methods are there while Julia compiles `package`: `package` and those that it loads, also through other packages. A
+module that comes from a file and not from a package has no list of its packages, so it can see each one.
+"""
+function find_loaded_packages(package::Module, packages::Vector{Module})
+    Base.PkgId(package).uuid === nothing && return packages
+    loaded, waiting = Set{Module}(), Module[package]
+    while !isempty(waiting)
+        next = pop!(waiting)
+        next in loaded && continue
+        push!(loaded, next)
+        folder = pkgdir(next)
+        project = folder === nothing ? nothing : Base.locate_project_file(folder)
+        project isa String || continue
+        for (name, identifier) in get(Base.parsed_toml(project), "deps", Dict{String, Any}())
+            found = Base.maybe_root_module(Base.PkgId(Base.UUID(identifier), name))
+            found === nothing || push!(waiting, found)
+        end
+    end
+    return filter(in(loaded), packages)
 end
 
 "The form of a method, with `callee` in the place of the function that gets the method."

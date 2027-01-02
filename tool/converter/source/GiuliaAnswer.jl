@@ -927,13 +927,13 @@ function keep_refused_request(input::String, answer)
     return nothing
 end
 
-"Write each error of an answer, with the line of the text that it names, into the folder that the variable `REFUSED_REQUESTS` of the environment names."
+"Write each error of an answer, with its definition or else with the line of the text that it names, into the folder that the variable `REFUSED_REQUESTS` of the environment names."
 function keep_errors(input::String, answer)
     folder = get(ENV, "REFUSED_REQUESTS", "")
     errors = get(answer, "errors", ())
     (isempty(folder) || isempty(errors)) && return nothing
     lines = split(input, '\n'); number = count(startswith("errors-"), readdir(mkpath(folder))) + 1
-    open(io -> foreach(entry -> println(io, join((get(entry, "line", 0), replace(string(entry["message"]), r"\s+" => " "), get(lines, get(entry, "line", 0), "")), '\t')), errors), joinpath(folder, "errors-$number.tsv"), "w")
+    open(io -> foreach(entry -> println(io, join((get(entry, "line", 0), replace(string(entry["message"]), r"\s+" => " "), haskey(entry, "slot") ? string(entry["slot"]) : get(lines, get(entry, "line", 0), "")), '\t')), errors), joinpath(folder, "errors-$number.tsv"), "w")
     return nothing
 end
 
