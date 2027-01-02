@@ -1160,7 +1160,8 @@ function write_missing_call!(c::Conversion, @nospecialize(callee), arguments)
     name = is_type ? name_types_only!(() -> write_value!(c, callee), c, LISTED_TYPE) : write_value!(c, callee)
     is_type && has_open_part(name) && add_reason!(c, :type_as_value)
     text = write_value!(c, Expr(:support, "call_in_run", Expr(:support_name, name), Expr(:tuple, filter(!is_keyword, arguments)...), filter(is_keyword, arguments)...))
-    c.names.missing_calls[text] = cause
+    # One text can have two causes, and the order of the definitions must not choose between them.
+    mergewith!(min, c.names.missing_calls, Dict(text => cause))
     return text
 end
 

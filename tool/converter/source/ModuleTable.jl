@@ -267,7 +267,7 @@ function make_home_answer(names::ProgramNames, definitions::Vector{Definition})
     form = Expr(:function, signature, Expr(:block, Expr(:meta, :noinline), Expr(:return, Expr(:support, "find_home_module", rows, :line))))
     neighbor = first(definitions)
     make_definition(form) = Definition(:method, neighbor.owner, neighbor.file, neighbor.line, form, form, ADDED)
-    foreach(name -> get_name(names, (OpenTypeModule, name)), (MODULE_IN_JULIA, PACKAGE_NUMBER))
+    foreach(name -> add_function_name!(names, name), (MODULE_IN_JULIA, PACKAGE_NUMBER))
     return [make_definition(form), make_definition(make_package_answer(names.rules))]
 end
 

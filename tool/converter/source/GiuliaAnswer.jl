@@ -686,7 +686,7 @@ function find_julia_type(names::ProgramNames, text::AbstractString)
         return NamedTuple{Tuple(Symbol(first(field)) for field in fields), Tuple{(length(field) == 1 ? Any : find_julia_type(names, field[2]) for field in fields)...}}
     end
     head, types... = split(text, r"[{}]"; limit = 2)
-    thing = findfirst(==(head), names.names)
+    thing = find_named_thing(names, head)
     thing === nothing && return Any
     value = find_meaning(names, thing...).value
     isempty(types) && return value

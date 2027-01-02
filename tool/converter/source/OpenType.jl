@@ -152,7 +152,7 @@ function make_name_answer(names::ProgramNames, definitions::Vector{Definition})
     rows = [Expr(:&&, Expr(:call, GlobalRef(Core, :(===)), :name, QuoteNode(Symbol(name))), Expr(:return, QuoteNode(own))) for (name, own) in changed]
     call = Expr(:call, find_added_function(JULIA_NAME), Expr(:(::), :name, GlobalRef(Core, :Symbol)))
     form = Expr(:function, call, Expr(:block, rows..., Expr(:return, :name)))
-    get_name(names, (OpenTypeModule, JULIA_NAME))
+    add_function_name!(names, JULIA_NAME)
     neighbor = first(definitions)
     return [Definition(:method, neighbor.owner, neighbor.file, neighbor.line, form, form, ADDED)]
 end

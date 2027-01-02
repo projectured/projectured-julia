@@ -81,6 +81,7 @@ text of their own `string`.
 `computed_constants` whose tables the load of the program fills. `inferred_types` has the answers of [`infer_result_type`](@ref),
 `taken_calls` those of [`find_taken_calls`](@ref), and `missing_calls` the texts of [`write_missing_call!`](@ref) with their causes.
 `changed_functions` has the functions and the types with a method that Julia does not have: one that the converter added, a replacement of a person, or a declaration of C in another form.
+`names` has the name of each thing with a definition, and `late_names` those of the other things of the program that a text named.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -115,9 +116,28 @@ struct ProgramNames
     missing_calls::Dict{String, String}                                 # for the text of a call that no method takes, the cause
     changed_functions::Set{Thing}                                       # those with a method that Julia does not have
     lost_things::Set{Thing}                                             # those that no definition of the text gives, so a text that needs one is refused
+    late_names::Dict{Thing, String}                                     # the names of the things without a definition, such as the constructor of `IntBox = Box{<:Int}`
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Dict(), Set(), Set(), LeftOutCheck[], Set(), Dict(), Dict(), Dict(), Set(), IdDict(), IdDict(), Dict(), Set(), Set())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Dict(), Set(), Set(), LeftOutCheck[], Set(), Dict(), Dict(), Dict(), Set(), IdDict(), IdDict(), Dict(), Set(), Set(), Dict())
+
+"""
+The tables of [`ProgramNames`](@ref) that the print of a definition fills. Each one has answers that depend on the program and not on the order of the
+questions. So some tasks can print the definitions, each with its own copy of these tables, and [`join_printed_names!`](@ref) puts the copies together.
+"""
+const PRINTED_TABLES = (:meanings, :own_modules, :rule_types, :first_values, :listed_things, :inferred_types, :taken_calls, :missing_calls, :late_names)
+
+"The names of the program for one task of the print: the same tables, and a copy of each one of [`PRINTED_TABLES`](@ref)."
+copy_printed_names(names::ProgramNames) =
+    ProgramNames((table in PRINTED_TABLES ? copy(getfield(names, table)) : getfield(names, table) for table in fieldnames(ProgramNames))...)
+
+"Put the answers of the copy `printed` into the tables of `names`."
+function join_printed_names!(names::ProgramNames, printed::ProgramNames)
+    for table in PRINTED_TABLES
+        table === :missing_calls ? mergewith!(min, names.missing_calls, printed.missing_calls) : merge!(getfield(names, table), getfield(printed, table))
+    end
+    return names
+end
 
 """
 The type that the inference of Julia finds for a call of `value` with arguments of the types `types`. A program has the same call at many places, such as
@@ -318,13 +338,25 @@ has_type_name(names::ProgramNames, thing::Thing, name::String) = name in JULIA_T
 "Whether the language or the library of Giulia has a thing with this name."
 is_reserved(names::ProgramNames, name::String) = name in RESERVED_NAMES || name in LANGUAGE_FUNCTION_NAMES || name in names.library.names
 
+"""
+The name of `thing` in Giulia. A thing of the program without a definition, such as a type that a macro of a library made, has the name of its module at the
+end. So its name depends on no other thing, and it is the same in each order of the definitions.
+"""
 function get_name(names::ProgramNames, thing::Thing)
     haskey(names.names, thing) && return names.names[thing]
     name = make_plain_name(thing[2])
-    is_own_thing(names, thing) || return name
-    # A type that a macro of a library made, such as `@enum`, has no definition. An abstract type stands for it, so its name is one of the program too.
-    (is_reserved(names, name) || name in values(names.names)) && (name = add_ending(name, nameof(thing[1])))
-    return names.names[thing] = name
+    return is_own_thing(names, thing) ? get!(() -> add_ending(name, nameof(thing[1])), names.late_names, thing) : name
+end
+
+"The thing of the program with this name in Giulia, or `nothing`."
+find_named_thing(names::ProgramNames, name::AbstractString) = @something(findfirst(==(name), names.names), findfirst(==(name), names.late_names), Some(nothing))
+
+"Keep the name of the function `name` that the converter adds to the program after the names of its definitions, so that the print can ask whether the program has it."
+function add_function_name!(names::ProgramNames, name::Symbol)
+    text = make_plain_name(name)
+    is_taken = is_reserved(names, text) || text in values(names.names)
+    names.names[(OpenTypeModule, name)] = is_taken ? add_ending(text, nameof(OpenTypeModule)) : text
+    return nothing
 end
 
 function find_meaning(names::ProgramNames, owner::Module, name::Symbol)

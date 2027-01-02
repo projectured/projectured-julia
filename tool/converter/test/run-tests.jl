@@ -1943,6 +1943,20 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test [get_signature_call(form.args[1]).args[1] for form in RULE_FORMS if !has_same_order(form)] == []
     end
 
+    @testset "the print in some tasks" begin
+        # Each task has its own copy of the tables, so an equal result also proves that no text depends on the order of the definitions.
+        describe(program) = [(converted.definition.file, converted.definition.line, converted.thing, converted.text, converted.counts, converted.reasons, converted.needs, converted.forms) for converted in program.definitions]
+        for part in (nothing, "forms")
+            single, split_print = (convert_program(SAMPLE_RULES, LIBRARY, part; task_count) for task_count in (1, 3))
+            @test describe(single) == describe(split_print)
+            @test all(table -> keys(getfield(single.names, table)) == keys(getfield(split_print.names, table)), (:names, :late_names, :first_values, :listed_things, :taken_calls))
+            @test single.names.missing_calls == split_print.names.missing_calls
+        end
+        # A thing of the program without a definition has the name of its module, because another thing can have the same name.
+        names = ConverterModule.copy_printed_names(SAMPLE.names); thing = (SampleProgram, :no_such_thing!)
+        @test ConverterModule.get_name(names, thing) == "no_such_thing_SampleProgram!" && !haskey(names.names, thing) && ConverterModule.find_named_thing(names, "no_such_thing_SampleProgram!") == thing
+    end
+
     @testset "a part of the program" begin
         names = [converted.thing[2] for converted in BOXES.definitions if converted.thing !== nothing]      # a method of a value has no name
         @test issubset([:Box, :Shape, :LIMIT, :get_area, :describe, :get_label_size, :Square], names)

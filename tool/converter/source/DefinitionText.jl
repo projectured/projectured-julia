@@ -37,11 +37,17 @@ has_name_inside(owner::Module, name::Symbol) = isdefined(owner, name) || any(nam
     value isa Module && value !== owner && parentmodule(value) === owner && has_name_inside(value, name)
 end
 
+"The largest number of tasks that print a program when the caller gives no number. Each task has its own copy of the names, and 8 tasks were not faster than 4."
+const PRINT_TASK_LIMIT = 4
+
 """
 Convert a whole program, or the part `part_name` of its rules: the tests of the part and each
 definition that they reach. The program calls the functions of `library`, the library of Giulia.
+`task_count` tasks print the definitions, and the texts do not depend on this number. A process
+with one thread prints with one task.
 """
-function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name::Union{String, Nothing} = nothing)
+function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name::Union{String, Nothing} = nothing;
+                         task_count::Int = min(Threads.nthreads(), PRINT_TASK_LIMIT))
     if part_name !== nothing
         haskey(rules.parts, part_name) || error("the rules have no part ", part_name, "; they have ", join(sort!(collect(keys(rules.parts))), ", "))
         part = rules.parts[part_name]
@@ -56,11 +62,11 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
         has_package_loop(rules.packages, rules.entries) && launch_second_julia!(second)
     end
     # Julia compiles the rest at the time of this call, and the second Julia loads the packages beside it.
-    return Base.invokelatest(convert_program, rules, library, part_name, second)
+    return Base.invokelatest(convert_program, rules, library, part_name, second; task_count)
 end
 
 "Convert the packages of `rules`, which has those of the tests of the part already. The process `second` can load them beside it."
-function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name::Union{String, Nothing}, second::SecondJulia)
+function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name::Union{String, Nothing}, second::SecondJulia; task_count::Int)
     part = part_name === nothing ? nothing : rules.parts[part_name]
     reader = take_julia_definitions!(write_sessions!(read_program_definitions(rules, second)), library)
     replacements = read_replacements(rules.replacements)
@@ -91,7 +97,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     find_used_functions!(names, definitions, replacements)
     find_computed_constants!(names, definitions, replaced)
     collect_type_names!(names, definitions)
-    converted = ConvertedDefinition[]
+    printed = Int[]
     declared = Set{Thing}()                         # a second line `function name end` declares nothing new
     for (index, definition) in enumerate(definitions)
         if definition.kind === :function_name
@@ -100,9 +106,9 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
             thing === nothing || push!(declared, thing)
         end
         (is_second_name(names, definition) && !(find_defined_thing(names, definition) in names.type_names) || definition.kind === :macro) && continue
-        result = convert_definition(names, definition)
-        push!(converted, haskey(replaced, index) ? use_replacement(names, result, replaced[index]) : result)
+        push!(printed, index)
     end
+    converted = convert_definitions!(names, definitions, printed, replaced, task_count)
     union!(names.foreign_tests, find_foreign_tests(names, converted))
     part_name === nothing || union!(names.starts, find_start_functions(names, converted, part.tests))
     merge!(names.reached_constants, find_reached_constants(names, converted))
@@ -116,6 +122,33 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     part_name === nothing || part.run_list === nothing || stop_idle_methods!(program, read_method_list(rules.method_lists[part.run_list]), part.whole_modules)
     chosen = part_name === nothing ? converted : converted[find_test_part(program, part.tests; part.whole_lists)]
     return ConvertedProgram(names, chosen, [reader.failures; find_lost_names(names, converted, chosen)], part_name, uses)
+end
+
+"The count of the definitions that a task of the print takes at one time. A definition needs from some microseconds to some seconds."
+const PRINTED_AT_ONCE = 64
+
+"""
+Convert the definitions at the places `printed` of `definitions`, in this order, with the replacements of `replaced`. `task_count` tasks do it. Each text
+depends only on the program, so the result is the same with each count.
+"""
+function convert_definitions!(names::ProgramNames, definitions::Vector{Definition}, printed::Vector{Int}, replaced, task_count::Int)
+    converted = Vector{ConvertedDefinition}(undef, length(printed))
+    next = Threads.Atomic{Int}(1)
+    function print_some!(names)
+        while (first = Threads.atomic_add!(next, PRINTED_AT_ONCE)) <= length(printed)
+            for place in first:min(first + PRINTED_AT_ONCE - 1, length(printed))
+                index = printed[place]
+                result = convert_definition(names, definitions[index])
+                converted[place] = haskey(replaced, index) ? use_replacement(names, result, replaced[index]) : result
+            end
+            yield()                                 # each task gets a part of the definitions, also when Julia has one thread
+        end
+        return names
+    end
+    task_count == 1 && (print_some!(names); return converted)
+    tasks = [Threads.@spawn(print_some!(own_names)) for own_names in [copy_printed_names(names) for _ in 1:task_count]]
+    foreach(task -> join_printed_names!(names, fetch(task)), tasks)
+    return converted
 end
 
 """
