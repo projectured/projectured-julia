@@ -528,7 +528,10 @@ function _walk_document!(walk::DocumentWalk, results, reported, obj, predicate, 
         # slots. A key that is a name is the field name of its entry, which is how a
         # path addresses a dict entry. Another key names nothing that a path reads
         # back, and its print can be as large as the key, so it gives no step.
-        for key in walk.order(obj, keys(obj))
+        # The read of a value can add and remove entries of a dict that a cell
+        # keeps, so the walk takes the keys before it reads the first value.
+        for key in walk.order(obj, collect(keys(obj)))
+            haskey(obj, key) || continue
             _is_walk_stopped(results, counts) && return
             child = _read_walked(obj[key], background, counts)
             walk.descend(obj, child) || continue

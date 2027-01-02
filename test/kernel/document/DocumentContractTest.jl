@@ -189,6 +189,22 @@ function test_document_contract()
         @test length(search_documents(pair, node -> node isa ToyNode)) == 2 && computes[] == 1
     end
 
+    @testset "a walk takes the entries of a dict as they are when it reaches the dict" begin
+        entries = Dict{Symbol,Any}()
+        add_entry() = (foreach(number -> entries[Symbol(:late_, number)] = ToyNode("late", nothing, nothing), 1:100); ToyNode("computed", nothing, nothing))
+        drop_entry() = (delete!(entries, :dropped); ToyNode("computed", nothing, nothing))
+        foreach(number -> entries[Symbol(:early_, number)] = Cell(Computation(add_entry)), 1:8)
+        labels = [node.label for node in search_documents(ContractPair(entries, nothing, nothing), node -> node isa ToyNode)]
+        @test labels == fill("computed", 8)
+        @test length(entries) == 108
+        # An entry that a read took out is no part of the dict any more.
+        empty!(entries)
+        foreach(number -> entries[Symbol(:early_, number)] = Cell(Computation(drop_entry)), 1:8)
+        entries[:dropped] = ToyNode("dropped", nothing, nothing)
+        labels = [node.label for node in search_documents(ContractPair(entries, nothing, nothing), node -> node isa ToyNode)]
+        @test count(==("computed"), labels) == 8 && length(entries) == 8
+    end
+
     @testset "a walk takes a type as one value" begin
         for type in (Int, Vector, Union{Int, Nothing}, ToyNode)
             node = ToyTypeHolder(type)
