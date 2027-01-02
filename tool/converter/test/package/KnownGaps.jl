@@ -1,6 +1,6 @@
-# The methods and the structs of the packages whose form Giulia does not have yet, for the `known_gaps` of the rules. The rules files in this folder include it.
+# The methods and the structs of the packages whose form Leia does not have yet, for the `known_gaps` of the rules. The rules files in this folder include it.
 #
-# The name of a gap is its number in the list of the faults of Giulia, or its plan. When Giulia takes the form, its rows go away: a conversion without the rows then accepts these methods.
+# The name of a gap is its number in the list of the faults of Leia, or its plan. When Leia takes the form, its rows go away: a conversion without the rows then accepts these methods.
 
 const LOST_PARAMETER = "decision 381: a call can leave a type parameter without a type"
 const TYPE_RESULT = "step 4 of a-call-selects-its-method-when-the-program-runs.md: the type `Type{<:X}`"

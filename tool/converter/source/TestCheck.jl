@@ -1,12 +1,12 @@
 # The tests of a program: the macros `@test`, `@test_throws`, `@test_broken`, `@test_skip` and `@testset` of Julia.
 #
-# In Giulia, a function without an argument whose name starts with `test_` is a test, and it
+# In Leia, a function without an argument whose name starts with `test_` is a test, and it
 # gives `true`. So a check that fails throws an error with the text of the check, and a
 # function with checks gives `true` at its end. Julia goes on after a check that fails, and
-# Giulia does not. The outcome of the test is the same.
+# Leia does not. The outcome of the test is the same.
 #
 # A test set that uses no variable of the function around it becomes a test of its own. So
-# one form that Giulia does not have refuses one test set, and not the whole function.
+# one form that Leia does not have refuses one test set, and not the whole function.
 
 const CHECK_MACROS = (Symbol("@test"), Symbol("@test_throws"), Symbol("@test_broken"), Symbol("@test_skip"))
 const TEST_SET_MACRO = Symbol("@testset")
@@ -141,7 +141,7 @@ end
 
 """
 `@test_broken code` is right when the value is not `true` or the code throws. A check that is `true` is an error, as in Julia: the mark must go.
-A call that only throws gives no value in Giulia, so it is a statement of its own.
+A call that only throws gives no value in Leia, so it is a statement of its own.
 """
 function write_broken_check!(c::Conversion, x::Expr)
     length(x.args) == 2 || add_reason!(c, :other_form, "a check with an option")
@@ -229,10 +229,10 @@ function write_throw_check!(c::Conversion, x::Expr)
         return nothing
     end
     is_right, exception = make_temporary!(c), make_variable!(c)
-    # Giulia refuses a call without a method before the run, so the values get an open type.
+    # Leia refuses a call without a method before the run, so the values get an open type.
     is_index_write = get_head(x.args[3]) === :(=) && get_head(x.args[3].args[1]) === :ref
     is_open = !has_words && has_support(c, "open_value") && any(type -> has_meaning(c, x.args[2], type), is_index_write ? (MethodError, TypeError, Exception) : (MethodError, TypeError))
-    # A call that lacks a keyword gets its keywords from an open value then, in the form that the answer of Giulia asks for.
+    # A call that lacks a keyword gets its keywords from an open value then, in the form that the answer of Leia asks for.
     lacks_keyword = !has_words && :counted_call in c.forms && has_support(c, "open_value") && has_meaning(c, x.args[2], UndefKeywordError)
     code = is_open ? open_call_values(c, x.args[3]) : lacks_keyword ? open_call_keywords(x.args[3]) : x.args[3]
     write_line!(c, string(is_right, " = false"))
@@ -310,7 +310,7 @@ function open_index_targets(c::Conversion, x)
 end
 
 """
-The body of a test with `return true` for each `return` of the test itself. A test of Giulia gives a `Bool`, and a test of Julia that
+The body of a test with `return true` for each `return` of the test itself. A test of Leia gives a `Bool`, and a test of Julia that
 ends early passes. The code without a `return` stays the same object, because the converter finds a list from a rule by its code.
 """
 function make_test_returns(x)

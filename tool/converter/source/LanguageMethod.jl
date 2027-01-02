@@ -1,17 +1,17 @@
 # The methods that a program gives to `parse`, `tryparse`, `string`, `read` and `VersionNumber`, such as `Base.parse(::Type{Version}, text)`.
 #
-# These names belong to the language and to the library of Giulia, and they take no methods. So the methods of the program get a function of their own, and a call
+# These names belong to the language and to the library of Leia, and they take no methods. So the methods of the program get a function of their own, and a call
 # with a type of the program calls it:
 #
 #     parse(Version, "1.1")     parse_value(Version, "1.1")
 #
-# Giulia makes the text of a value with `print`, as Julia does when a type has no `string` of its own. So `string(value)` stays a call of `string`,
+# Leia makes the text of a value with `print`, as Julia does when a type has no `string` of its own. So `string(value)` stays a call of `string`,
 # and only a call with an argument whose written type has the method calls `make_string`. This is right when `print` of the type gives the same
 # text, so the program must have the method `Base.print(io::IO, value::Version) = print(io, string(value))`.
 #
 # A call of `read` or `VersionNumber` needs a first argument whose written type has the method, as in `read(connection::Connection) = read(connection, 10)`.
 
-"The functions of Julia that take no methods in Giulia, each with the name of the function that has the methods of a program."
+"The functions of Julia that take no methods in Leia, each with the name of the function that has the methods of a program."
 const LANGUAGE_METHOD_NAMES = Dict{Any, Symbol}(parse => :parse_value, tryparse => :tryparse_value, string => :make_string, read => :read_value, VersionNumber => :make_version)
 
 "The functions with these methods, each with the function that Julia knows them by."

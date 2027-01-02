@@ -1,4 +1,4 @@
-# The store of a task. In Julia, `task_local_storage(:user, name)` keeps a value until the end of the task. Giulia has no such store. A scoped value takes its
+# The store of a task. In Julia, `task_local_storage(:user, name)` keeps a value until the end of the task. Leia has no such store. A scoped value takes its
 # place: it has a dictionary together with the task that it belongs to, because a task gets the scoped values of the task that starts it, and in Julia it
 # begins with an empty store.
 #
@@ -28,7 +28,7 @@ function open_task_store(names::ProgramNames, definition::Definition, form)
     return Expr(form.head, form.args[1], Expr(:block, Expr(:return, Expr(:support, "with_task_store", Expr(:->, Expr(:tuple), form.args[2])))))
 end
 
-"The text of a call of `task_local_storage` with these arguments, or `nothing` for a form that Giulia does not have."
+"The text of a call of `task_local_storage` with these arguments, or `nothing` for a form that Leia does not have."
 function write_task_store!(c::Conversion, arguments)
     isempty(c.names.rules.task_store_functions) && return nothing
     any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing

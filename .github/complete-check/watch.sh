@@ -6,8 +6,8 @@
 # processes, in three cases:
 #   - it needs more than <minutes>
 #   - the machine uses more than MEMORY_LIMIT megabytes, 14,000 without this variable
-#   - a large circle of questions computed its first round more than PASS_LIMIT times, 20 without this variable. Only a Giulia that writes the file
-#     GIULIA_NOTES says this.
+#   - a large circle of questions computed its first round more than PASS_LIMIT times, 20 without this variable. Only a Leia that writes the file
+#     LEIA_NOTES says this.
 # The exit code is that of the command, or 75 after a stop.
 set -u
 minutes=$1; log=$2; shift 2
@@ -17,7 +17,7 @@ mkdir -p "$(dirname "$log")"
 read_memory() { awk '{ value[$1] = $2 } END { printf "%d", (value["MemTotal:"] - value["MemAvailable:"] + value["SwapTotal:"] - value["SwapFree:"]) / 1024 }' /proc/meminfo; }
 read_disk() { df --output=used -m . | tail -n 1 | tr -d " "; }
 list_processes() { ps -eo rss=,comm= --sort=-rss | head -n 5 | awk '{ printf "%s%s %d", (NR > 1 ? ", " : ""), $2, $1 / 1024 }'; awk '$1 == "Shmem:" { printf ", shared %d", $2 / 1024 }' /proc/meminfo; }
-count_passes() { if [ -e "${GIULIA_NOTES:-/no notes}" ]; then grep -cE "^note [0-9]+ round 1 of [0-9]{4,}" "$GIULIA_NOTES"; else echo 0; fi; }
+count_passes() { if [ -e "${LEIA_NOTES:-/no notes}" ]; then grep -cE "^note [0-9]+ round 1 of [0-9]{4,}" "$LEIA_NOTES"; else echo 0; fi; }
 write_line() { echo "$(date +%T) | ${seconds} s | memory $memory MB, peak $peak MB: $(list_processes) | disk $disk MB, peak $disk_peak MB | load $(cut -d' ' -f1 /proc/loadavg) | $*" | tee -a "$log"; }
 
 begin=$(date +%s); peak=0; disk_peak=0; shown=-20; stop=

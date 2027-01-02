@@ -24,7 +24,7 @@ const SIDE_COUNT = 4
 # A union has a name here, and no module of its own.
 const BoxOrWidth = Union{Box, Int}
 
-# A type with an open part before a written one is no value in Giulia yet, so the table has only its name.
+# A type with an open part before a written one is no value in Leia yet, so the table has only its name.
 const PairWithNumber = Pair{<:Any, Int}
 
 struct Pile{T, S}
@@ -37,13 +37,13 @@ const SizedPile = Pile{<:Any, <:Integer}
 
 count_items(pile::SizedPile) = Int(pile.size)
 
-# Giulia reads this value only in the place of its value. The other names of the module keep their row in the table.
+# Leia reads this value only in the place of its value. The other names of the module keep their row in the table.
 const LEVEL = ScopedValue(2)
 get_level() = LEVEL[]
 
 hide_box(box::Box) = Box(0)
 
-# Giulia has no type for a type variable, so this function has no method there. It keeps its row, and a call of it throws an error.
+# Leia has no type for a type variable, so this function has no method there. It keeps its row, and a call of it throws an error.
 count_letters(variable::TypeVar) = length(string(variable.name))
 
 "The module of this code."

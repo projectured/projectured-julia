@@ -1,0 +1,59 @@
+# The types and the functions of connections, as in the library of Leia. The bodies are shorter.
+
+abstract type IPAddr₆₀ end
+
+struct IPv4₆₁ <: IPAddr
+    host₆₂::UInt32
+end
+
+struct IPv6₆₃ <: IPAddr
+    first₆₄::UInt64
+    last₆₅::UInt64
+end
+
+const localhost₆₆ = IPv4(UInt32(0))
+
+struct InetAddr₆₇{T<:IPAddr}
+    host₆₈::T
+    port₆₉::UInt16
+end
+
+function InetAddr₆₇(host::T, port::N)::InetAddr{T} where {T<:IPAddr, N<:Integer}
+    return new{T}(host, UInt16(port))
+end
+
+function read_address₇₀(text::S)::IPAddr where {S<:AbstractString}
+    return localhost
+end
+
+const BACKLOG_DEFAULT₇₁ = 511
+
+struct TCPSocket₇₂ <: IO
+    file₇₃::Int
+end
+
+abstract type LibuvServer₇₄ end
+
+struct TCPServer₇₅ <: LibuvServer
+    file₇₆::Int
+end
+
+function connect₇₇(address::A, port::N)::TCPSocket where {A<:IPAddr, N<:Integer}
+    return TCPSocket(0)
+end
+
+function listenany₇₈(address::A, port::N; backlog::Int = BACKLOG_DEFAULT)::Tuple{UInt16,TCPServer} where {A<:IPAddr, N<:Integer}
+    return (UInt16(port), TCPServer(0))
+end
+
+function accept₇₉(server::TCPServer)::TCPSocket
+    return TCPSocket(server.file)
+end
+
+function getpeername₈₀(socket::TCPSocket)::Tuple{IPAddr,UInt16}
+    return (localhost, UInt16(0))
+end
+
+function nagle₈₁(socket::Union{TCPServer,TCPSocket}, enable::Bool)::Int32
+    return Int32(0)
+end

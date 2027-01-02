@@ -1,4 +1,4 @@
-# Local functions with `items...`. A closure of Giulia takes no list of arguments, so these arguments become one tuple.
+# Local functions with `items...`. A closure of Leia takes no list of arguments, so these arguments become one tuple.
 
 """
 A local function with `items...`: its `definition`, its `name`, and the `count` of the arguments before `items...`.
@@ -69,7 +69,7 @@ function has_use_outside(x, block::Expr, name::Symbol)
     return any(part -> has_use_outside(part, block, name), x.head === :kw ? x.args[2:end] : x.args)
 end
 
-"The signature of the local function `x`, or `nothing` for other code, for a function that Giulia has in the same form, and for one with type parameters."
+"The signature of the local function `x`, or `nothing` for other code, for a function that Leia has in the same form, and for one with type parameters."
 function read_local_signature(x)
     is_local_function(x) && !has_part(part -> get_head(part) === :where, x.args[1]) || return nothing
     name = get_signature_call(x.args[1]).args[1]

@@ -1,6 +1,6 @@
-# lose-values.py <text.gl> <errors.tsv> <out.gl>
+# lose-values.py <text.leia> <errors.tsv> <out.leia>
 #
-# Write the table functions of the text again without the values that Giulia refused. The line of an error gives the row, and its value is a `LostValue` then, as
+# Write the table functions of the text again without the values that Leia refused. The line of an error gives the row, and its value is a `LostValue` then, as
 # `lose_table_values!` of the converter does it. So a check with one value that the language does not have yet can run its tests in a second round.
 # The exit code is 1 when an error is not in such a row: the second round would have an error too.
 import sys; sys.excepthook = sys.__excepthook__

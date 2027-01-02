@@ -1,6 +1,6 @@
 # A module of Julia as a value of the program, with a table of its names.
 #
-# Giulia has no modules, and a definition of the program never belongs to one. But code can ask a module for its names, their docstrings and their values, as
+# Leia has no modules, and a definition of the program never belongs to one. But code can ask a module for its names, their docstrings and their values, as
 # a search for a function does. So the program gets a table of each module of its packages when it asks Julia for all modules, with `Base.loaded_modules`
 # or `Base.Docs.modules`. The field `module_tables` of the rules names other modules with a table. Without a table, a module as a value has a reason.
 #
@@ -30,7 +30,7 @@
 # only when it asks such a question, and the docstrings only when it asks for a docstring. A question that names its module gets a function with only the
 # tables that it can need: the one of this module, and those of the modules that it uses.
 #
-# A start of a program can ask for some thousand names, so no question reads the text of a table. Giulia computes the constant with the names of a module at its
+# A start of a program can ask for some thousand names, so no question reads the text of a table. Leia computes the constant with the names of a module at its
 # first use, and the place of each name is in a dictionary. The function that finds the table of a module looks for the place of the path in such a constant too.
 # The names are code of the program. So a change of a table in a program that runs gives the constant a new value.
 #
@@ -38,7 +38,7 @@
 # keep the function and all that it calls in each executable. A module of the field `module_tables` has the values of all its own names.
 #
 # Code can also ask a type for its module, as `parentmodule(typeof(shape))`. When only the run knows the type, the answer comes from one added function with
-# the types of the program. A table has no value of a type, so it keeps no type in an executable. A row has the name of the type in Giulia and the path of its
+# the types of the program. A table has no value of a type, so it keeps no type in an executable. A row has the name of the type in Leia and the path of its
 # module, and the rows stand in the order of the names:
 #
 #     @noinline function get_module_in_julia(line::String)
@@ -66,7 +66,7 @@ function find_added_function(name::Symbol)
     return GlobalRef(OpenTypeModule, name)
 end
 
-"The value in Julia of a constant that the converter adds. Only its name has a meaning there, and its code in Giulia needs no proof that it gives the same value again."
+"The value in Julia of a constant that the converter adds. Only its name has a meaning there, and its code in Leia needs no proof that it gives the same value again."
 struct AddedConstant
     name::Symbol
 end
@@ -81,7 +81,7 @@ end
 const MODULE_TABLES, DOCSTRING_TABLES = :find_module_table, :find_docstring_table
 const LOADED_MODULES, LOADED_MODULE_LIST, DOCUMENTED_MODULES = :get_loaded_modules, :list_loaded_modules, :list_documented_modules
 
-# The added function in place of `Base.require`. A program of Giulia loads no package while it runs, so the function gives a package that is there already.
+# The added function in place of `Base.require`. A program of Leia loads no package while it runs, so the function gives a package that is there already.
 const REQUIRED_PACKAGE = :get_required_package
 
 "The values of Julia that hold its modules, each with the added function that gives them."
@@ -213,7 +213,7 @@ const HOME_FUNCTIONS = Dict{Any, String}(parentmodule => "get_home_line", Base.m
 
 """
 The added function `get_module_in_julia`, or no definition for a program that asks no value for its module. It has the types of the program, and the types
-of Julia that Giulia has too. A value of another type stops the run, because a wrong module would look like an answer.
+of Julia that Leia has too. A value of another type stops the run, because a wrong module would look like an answer.
 """
 function make_home_answer(names::ProgramNames, definitions::Vector{Definition})
     any(definition -> asks_for_module(definition.form), definitions) || return Definition[]
@@ -223,10 +223,10 @@ function make_home_answer(names::ProgramNames, definitions::Vector{Definition})
         is_type_at_home(owner, name) && add_line!(owner, text)
     end
     # The language has these types, and the library has the others. A number has the name of Julia in a line, as `Int64`.
-    for type in Any[collect(keys(GIULIA_TYPES)); Array; Tuple; NamedTuple]
+    for type in Any[collect(keys(LEIA_TYPES)); Array; Tuple; NamedTuple]
         type isa Type && Base.unwrap_unionall(type) isa DataType || continue
         name = string(nameof(type))
-        foreach(line -> add_line!(parentmodule(type), line), (get(GIULIA_TYPES, type, name), name))
+        foreach(line -> add_line!(parentmodule(type), line), (get(LEIA_TYPES, type, name), name))
     end
     for owner in (Core, Base, LIBRARY_PACKAGES...), name in Base.names(owner)
         type = Base.invokelatest(isdefined, owner, name) ? Base.invokelatest(getglobal, owner, name) : nothing
@@ -263,7 +263,7 @@ function make_home_answer(names::ProgramNames, definitions::Vector{Definition})
     end
     rows = join(string(ROW_START, line, PART_START, homes_of_lines[line]) for line in sort!(collect(keys(homes_of_lines))))
     signature = Expr(:call, find_added_function(MODULE_IN_JULIA), Expr(:(::), :line, GlobalRef(Core, :String)))
-    # Giulia copies a short function into its callers, and each copy would have the text of all rows.
+    # Leia copies a short function into its callers, and each copy would have the text of all rows.
     form = Expr(:function, signature, Expr(:block, Expr(:meta, :noinline), Expr(:return, Expr(:support, "find_home_module", rows, :line))))
     neighbor = first(definitions)
     make_definition(form) = Definition(:method, neighbor.owner, neighbor.file, neighbor.line, form, form, ADDED)
@@ -277,7 +277,7 @@ function make_package_number(owner::Module)
     return Expr(:call, Base.PkgId, (uuid === nothing ? () : (Expr(:call, Base.UUID, string(uuid)),))..., string(nameof(owner)))
 end
 
-"The added function `find_package_number`, which has the number of each package of the program and of the libraries of Julia that Giulia has."
+"The added function `find_package_number`, which has the number of each package of the program and of the libraries of Julia that Leia has."
 function make_package_answer(rules::ProgramRules)
     rows = [Expr(:if, Expr(:call, GlobalRef(Core, :(===)), :name, QuoteNode(nameof(owner))), Expr(:block, Expr(:return, make_package_number(owner))))
         for owner in unique([rules.packages; collect(Module, LIBRARY_PACKAGES)]) if Base.moduleroot(owner) === owner]
@@ -355,7 +355,7 @@ name has each value of its own names that the program can have. A macro has none
 function is_table_value(rules::ProgramRules, owner::Module, name::Symbol)
     ('@' in string(name) || name in (:eval, :include)) && return false
     value = Base.invokelatest(getglobal, owner, name)
-    # Giulia reads a scoped value only in the place of its value, as in `LEVEL[]`, and a table holds no such place.
+    # Leia reads a scoped value only in the place of its value, as in `LEVEL[]`, and a table holds no such place.
     value isa ScopedValue && return false
     return owner in rules.module_tables && !(value isa Function && is_imported_name(owner, name)) || value isa Union{Type, Module} || isconst(owner, name) && value isa Union{Bool, Int64, Float64, Symbol, Nothing}
 end
@@ -421,8 +421,8 @@ function write_docstring_rows(owner::Module)
 end
 
 """
-The text of the value of a name in a table, which is a `LostValue` when the program can not have the value, or when Giulia refused it. A type with
-an open part is no value in Giulia yet, also when a constant of the program names this type. The value has a conversion of its own, so its reasons do not refuse the table. A test part has the type of a table only when
+The text of the value of a name in a table, which is a `LostValue` when the program can not have the value, or when Leia refused it. A type with
+an open part is no value in Leia yet, also when a constant of the program names this type. The value has a conversion of its own, so its reasons do not refuse the table. A test part has the type of a table only when
 the tests make a value of it.
 """
 function write_table_value!(c::Conversion, table::TableValue)
@@ -490,7 +490,7 @@ function make_module_call(c::Conversion, value, arguments)
 end
 
 """
-The code for `Core.eval(mod, code)`, for `Meta.parseall(text)` and for a new module `Module(:Scratch)`, or `nothing` for another call. Only a program with the function of Giulia
+The code for `Core.eval(mod, code)`, for `Meta.parseall(text)` and for a new module `Module(:Scratch)`, or `nothing` for another call. Only a program with the function of Leia
 that runs new code evaluates code, and only there a module that the program makes gets names.
 """
 function make_evaluation(c::Conversion, value, arguments)

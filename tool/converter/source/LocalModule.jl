@@ -1,4 +1,4 @@
-# Local names of modules and of types. A module is no value in Giulia, so the code reads each name from the module and not from the local name.
+# Local names of modules and of types. A module is no value in Leia, so the code reads each name from the module and not from the local name.
 # A call of a type in a variable needs a list of the types that the variable can have, so the code names the type.
 
 """

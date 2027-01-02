@@ -1,4 +1,4 @@
-# Forms of Julia that have another form in Giulia. Each function gives a value that depends on
+# Forms of Julia that have another form in Leia. Each function gives a value that depends on
 # the order of the steps or on the variables, so its test finds a wrong text.
 
 "Writes a letter down, and gives the value. The letters show the order of the steps."
@@ -279,14 +279,14 @@ count_down(count::Int) = (text = ""; for number in count:-2:1; text = "$text$num
 describe_all(name::String, count::Int) = "$name: $(count + 1) \"$(count > 1 ? "many" : "one")\" \$"
 grow_value!(items::Vector{Int}) = ncodeunits(string(push!(items, 1) === items)) + length(items)
 
-"Giulia has only `end` in an index."
+"Leia has only `end` in an index."
 get_start(items::Vector{Int}) = items[begin]
 
 # ── other forms ──
 
 push_all!(items::Vector{Int}, more::Int) = (push!(items, more, more + 1, length(items)); length(push!(items, 1, 2)))
 
-"The result has two types, so Giulia needs a written result type."
+"The result has two types, so Leia needs a written result type."
 find_shape(size::Int) = size > 1 ? Box(size) : size == 1 ? Label(size, "one") : nothing
 
 const LEVEL = ScopedValue(1)
@@ -302,7 +302,7 @@ stop_always(text::String) = error("a stop: ", text)
 stop_or_give(x::Int) = x > 1 ? x : stop_first("small")
 stop_first(text::String) = throw(ErrorException(text))
 
-"These two call each other, so Giulia needs a written result type."
+"These two call each other, so Leia needs a written result type."
 count_even(n::Int) = n == 0 ? "even" : count_odd(n - 1)
 count_odd(n::Int) = n == 0 ? "odd" : count_even(n - 1)
 
@@ -392,7 +392,7 @@ mutable struct LateValue{T}
     LateValue{T}() where {T} = new{T}()
 end
 
-"Shelves of four kinds. The head of this struct has two lines in the files of Giulia, and its limits have braces of their own."
+"Shelves of four kinds. The head of this struct has two lines in the files of Leia, and its limits have braces of their own."
 struct ShelfWall{FirstShelf <: Shelf{Int}, SecondShelf <: Shelf{String}, ThirdShelf <: Shelf{Any}, LastShelf <: Shelf}
     first_shelf::FirstShelf
     second_shelf::SecondShelf
@@ -461,7 +461,7 @@ Base.:(==)(a::Wrapped, b::Wrapped) = a.value == b.value
 
 # ── questions about types and fields, and prints ──
 
-"An entry that its maker fills later. Giulia has a field without a value in a struct that can change."
+"An entry that its maker fills later. Leia has a field without a value in a struct that can change."
 mutable struct Entry
     name::String
     next::Union{Nothing, Entry}
@@ -941,7 +941,7 @@ add_turn!(turn::Turn, step::Function) = @atomic turn.count += step()
 
 # ── the store of the task ──
 
-"The names of the sections that run now in this task. Giulia has no store of a task, so three replacements use a scoped value."
+"The names of the sections that run now in this task. Leia has no store of a task, so three replacements use a scoped value."
 get_open_sections() = get!(() -> String[], task_local_storage(), :sample_sections)::Vector{String}
 
 function run_in_section(body::Function, name::String)
@@ -1015,7 +1015,7 @@ convert_part(parts::Vector{Any}, place::Int) = convert(typeof(parts[place]), par
 "The word for a size."
 name_size(size::Symbol) = get(Dict(:small => "S", :medium => "M", :large => "L"), size, "?")
 
-"The call of a `Scale` has no name, and Giulia has no `sizeof`. So the method has a replacement."
+"The call of a `Scale` has no name, and Leia has no `sizeof`. So the method has a replacement."
 struct Scale
     factor::Int
 end
@@ -1025,7 +1025,7 @@ measure_text(scale::Scale, text::String) = scale(text)
 
 # ── names ──
 
-"The keyword has the name of a function of Giulia."
+"The keyword has the name of a function of Leia."
 function repeat_letter(letter::String; length::Int = 2)
     text = ""
     for _ in 1:length
@@ -1563,7 +1563,7 @@ function count_by_branch(text::String, is_short::Bool)
     end
 end
 
-"A text with the longer list, or with `false` when the list is full. The value has lines of its own, because `push!` gives none in Giulia."
+"A text with the longer list, or with `false` when the list is full. The value has lines of its own, because `push!` gives none in Leia."
 describe_growth(items::Vector{Int}, item::Int) = string("the list: ", length(items) < 2 && push!(items, item))
 
 "Two of these symbols have the names of values."
@@ -1964,7 +1964,7 @@ end
 list_call_failures() = String[read_failure(() -> add_three_marks(1, 2)), read_failure(() -> add_text_mark(1)), read_failure(() -> count_outside_mark(4)), read_failure(() -> count_marks_with(4; is_wide = true)),
     read_failure(() -> ShelfLabel()), read_failure(() -> add_known_mark(1))]
 
-"Messages of Giulia about an item of a list, about the value of a symbol, and about a result."
+"Messages of Leia about an item of a list, about the value of a symbol, and about a result."
 list_named_shapes(name, shape) = Tuple{String, Shape}[(name, shape)]
 function list_wide_sizes(width, height)
     sizes = Union{Nothing, Tuple{Int, Int}}[]
@@ -2024,7 +2024,7 @@ is_kind_of(kind, item) = kind === find_item_kind(item) && ItemKind{typeof(item)}
 choose_items(items, places) = eltype(items)[items[place] for place in places]
 list_same_type(items, a, b) = eltype(items)[a, b]
 
-"A type with the name of a type in the library of Giulia, which a replacement names."
+"A type with the name of a type in the library of Leia, which a replacement names."
 struct Event
     place::Int
 end
@@ -2345,16 +2345,16 @@ const CLEAR_LINE = "\e[2K"
 const TEXT_END = "end\0"
 list_signs(name::String) = (CLEAR_LINE, "\x7f\u0085a", "\e1$name\a", "a\0b\0", TEXT_END)
 
-"Two constants whose constructor gives a value of an open type in Giulia."
+"Two constants whose constructor gives a value of an open type in Leia."
 const NUMBER_COUPLE = Couple(1, "one")
 const TWO_COUPLES = (NUMBER_COUPLE, Couple("two", 2; is_swapped = true))
 name_couples() = string(NUMBER_COUPLE.last_part, TWO_COUPLES[2].last_part)
 
-"The two functions call each other, and the first one gives a closure. So Giulia needs a type for its result."
+"The two functions call each other, and the first one gives a closure. So Leia needs a type for its result."
 make_shrinker(size::Int) = () -> size > 1 ? shrink_box(size - 1) : Box(size)
 shrink_box(size::Int) = make_shrinker(size)()
 
-"A default value whose function gives a value of an open type in Giulia."
+"A default value whose function gives a value of an open type in Leia."
 find_shared_box(name) = name === :shared ? Box(6) : nothing
 measure_default(factor::Int; box::Box = find_shared_box(:shared)) = factor * box.width
 measure_first(box::Box = find_shared_box(:shared)) = box.width
@@ -2367,7 +2367,7 @@ is_other_kind(kind::Symbol) = kind ∉ (:box, :label)
 keep_known!(items::Vector{Int}, known::Vector{Int}) = filter!(in(known), items)
 sort_by_width!(boxes::Vector{Box}) = sort!(boxes; by = box -> box.width, alg = MergeSort)
 
-"Places that take only a `String` in Giulia. Julia changes a part of a text into a `String` there."
+"Places that take only a `String` in Leia. Julia changes a part of a text into a `String` there."
 function read_point_text(text::String)
     parts = split(text, ',')
     number = tryparse(Int, parts[1])
@@ -2390,7 +2390,7 @@ function find_first_word(text::String)::String
     return parts[1]
 end
 
-"A constant list, which is a function in Giulia. A method that changes it has no text, because the change has no effect there."
+"A constant list, which is a function in Leia. A method that changes it has no text, because the change has no effect there."
 struct SideName
     name::String
     place::Int
@@ -3005,7 +3005,7 @@ function pick_names(names::Vector{String}, count::Int)
     return (0 <= share < 1, length(places) == count && all(place -> 1 <= place <= length(names), places), rand(names))
 end
 
-"A random mark. Giulia has no random number of a type."
+"A random mark. Leia has no random number of a type."
 make_random_mark() = rand(UInt32)
 
 # ── the log ──
@@ -3068,7 +3068,7 @@ make_code_of_code(size) = :(:(left + $right) => $size)
 "Whether an operator binds its values stronger than another one."
 is_stronger(one::Symbol, other::Symbol) = Base.isoperator(one) && Base.operator_precedence(one) > Base.operator_precedence(other)
 
-# ── methods of functions of Julia that Giulia does not have ──
+# ── methods of functions of Julia that Leia does not have ──
 
 "A box that is cut out of another one."
 struct CutBox

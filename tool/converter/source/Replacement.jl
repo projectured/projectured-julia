@@ -1,11 +1,11 @@
-# The replacements: definitions that Giulia has in a form of its own.
+# The replacements: definitions that Leia has in a form of its own.
 #
 # A file with replacements belongs to the rules of a program. Each replacement has a line
 # with the name of the Julia definition and its hash, then the reason, and then one
-# definition in the language of Giulia:
+# definition in the language of Leia:
 #
 #     # replaces SampleProgram.get_label_size(label::Label) hash 5d41402abc4b2a76
-#     # Giulia has no `sizeof` of a text.
+#     # Leia has no `sizeof` of a text.
 #     function get_label_size(label::Label)
 #         return ncodeunits(label.text)
 #     end
@@ -18,14 +18,14 @@
 # value. An added constant has a name of the program and no hash:
 #
 #     # adds SampleProgram._OPEN_SECTIONS
-#     # Giulia has no store of a task.
+#     # Leia has no store of a task.
 #     const _OPEN_SECTIONS = ScopedValue{Union{Nothing, Vector{String}}}(nothing)
 #
 # An added method has its arguments behind its name. The rules of the program define its function
 # without a method, so each other definition can name it:
 #
 #     # adds SampleProgram.make_typed_slot(::Type{Slot}, ::Type{V}, value)
-#     # Giulia has no call of a type that only the run knows.
+#     # Leia has no call of a type that only the run knows.
 #     function make_typed_slot(::Type{Slot}, ::Type{V}, value) where {V}
 #         return Slot{V}(value)
 #     end
@@ -33,19 +33,19 @@
 # An added method of a function of Julia has the module whose names it uses behind it:
 #
 #     # adds Base.write(stream::LineStream, text::String) in SampleProgram
-#     # Julia writes a text with its address, and Giulia has no such address.
+#     # Julia writes a text with its address, and Leia has no such address.
 #     function Base.write(stream::LineStream, text::String)
 #         return write_line!(stream, text)
 #     end
 
-# Giulia has no `methods`. So `VALUE_NAMES(find_shape)` in a text stands for the list of the symbols
+# Leia has no `methods`. So `VALUE_NAMES(find_shape)` in a text stands for the list of the symbols
 # `name` for which the function `find_shape` of the same module has a method with the argument
 # `::Val{name}`. The converter asks Julia for them, so the list is never old.
 #
-# Giulia lists no types of a program too. So `TYPE_NAMES(find_shape_types, SampleProgram.Shape)` stands for
+# Leia lists no types of a program too. So `TYPE_NAMES(find_shape_types, SampleProgram.Shape)` stands for
 # the list of the types that the function `find_shape_types` of the same module gives in Julia for this type.
 #
-# Giulia finds no type by its name in a run. So `NAME_TABLE(list_named_values)` stands for a list of pairs, such as
+# Leia finds no type by its name in a run. So `NAME_TABLE(list_named_values)` stands for a list of pairs, such as
 # `Pair{Symbol,Any}[Pair{Symbol,Any}(:Box, Box)]`. The function `list_named_values` of the same module gets the packages of the program and gives
 # pairs of a name and a type, a function or a text. The program can make a value of each type in the table. So a part has only the rows whose
 # types and functions it has for another reason, as TestPart.jl says, unless the rules of the part ask for `whole_lists`. The row of `Page{Text}` needs
@@ -106,7 +106,7 @@ function read_replacements(files::Vector{String})
             last_line = something(findlast(line -> !isempty(strip(line)) && !startswith(line, "#"), lines[first_line:stop]), 0) + first_line - 1     # the title of the next section is no part of it
             text = strip(join(lines[first_line:last_line], "\n"))
             isempty(reason) && error(place, ": a replacement needs its reason")
-            isempty(text) && error(place, ": a replacement needs a definition in Giulia")
+            isempty(text) && error(place, ": a replacement needs a definition in Leia")
             push!(replacements, Replacement(head[1], head[2], reason, text, file, start, length(head) > 2 ? head[3] : ""))
         end
     end
@@ -118,13 +118,13 @@ end
 const PACKAGE_REPLACEMENT_FOLDER = normpath(joinpath(@__DIR__, "..", "library"))
 
 """
-The files with replacements that the converter has for the modules `packages`, such as `library/JSON.gl` for the package JSON. The rules of a program
+The files with replacements that the converter has for the modules `packages`, such as `library/JSON.leia` for the package JSON. The rules of a program
 that uses these packages give them in `replacements`. The function defines each function that such a file adds, without a method.
 """
 function define_package_replacements!(packages::Vector{Module})
     files = String[]
     for package in packages
-        file = joinpath(PACKAGE_REPLACEMENT_FOLDER, string(nameof(package), ".gl"))
+        file = joinpath(PACKAGE_REPLACEMENT_FOLDER, string(nameof(package), ".leia"))
         isfile(file) || continue
         push!(files, file)
         for replacement in filter(replacement -> is_added(replacement) && isempty(replacement.owner), read_replacements([file]))
@@ -163,25 +163,25 @@ fill_value_names(owner::Module, text::String) = replace(text, r"\bVALUE_NAMES\((
 end)
 
 """
-The words of a text of Giulia that can be a name of the program, and the parts of the text that have no names: a character, a text, a comment and
+The words of a text of Leia that can be a name of the program, and the parts of the text that have no names: a character, a text, a comment and
 a mark such as `TYPE_NAMES(function, type)`.
 Such a word begins with a capital letter, or stands before a bracket as the name of a function. The names of modules can stand before it, as in `Shapes.draw(`.
 `Base.parse(` names the function of the library, also when the program has a function with this name. A method of the library begins with `function Base.`.
-Giulia has the name `Base.Condition` for the type with this name in Julia, so this word stays.
+Leia has the name `Base.Condition` for the type with this name in Julia, so this word stays.
 """
 const PROGRAM_WORDS = r"'(?:[^'\\]|\\.)+'|function Base\.|(?:VALUE_NAMES|TYPE_NAMES|NAME_TABLE)\([^)]*\)|\"(?:[^\"\\]++|\\.)*+\"|#[^\n]*|(?<![\w.])(?<![^:]:)(?:[A-Z]\w*+\.)*+(?:[A-Z]\w*+(?!!)|[a-z_]\w*+!?+(?=\())"
 
-"The name that Giulia has for the thing with the name `name` in the module `Base` of Julia."
+"The name that Leia has for the thing with the name `name` in the module `Base` of Julia."
 function find_library_name(name::Symbol)
     value = isdefined(Base, name) ? getglobal(Base, name) : nothing
-    return value isa Type ? get(GIULIA_TYPES, value, get(LIBRARY_TYPE_NAMES, value, String(name))) : String(name)
+    return value isa Type ? get(LEIA_TYPES, value, get(LIBRARY_TYPE_NAMES, value, String(name))) : String(name)
 end
 
 """
 The text of a replacement for a definition of the module `owner`. A replacement names a type, a constant and a function of the program as Julia
-does. Such a thing can have another name in Giulia, because the library of Giulia or another package has its name too. This name takes its place.
-The name of a module of the program goes away, because Giulia has no modules. A constant whose name begins with a small letter needs its name
-of Giulia in the text.
+does. Such a thing can have another name in Leia, because the library of Leia or another package has its name too. This name takes its place.
+The name of a module of the program goes away, because Leia has no modules. A constant whose name begins with a small letter needs its name
+of Leia in the text.
 """
 fill_program_names(names::ProgramNames, owner::Module, text::String) = replace(text, PROGRAM_WORDS => word -> begin
     (isletter(first(word)) || first(word) == '_') && !occursin(r"[ (]", word) || return word
@@ -260,7 +260,7 @@ end
 
 """
 The added definitions. Each one has the module of a definition of the program, and a value or a
-body that `use_replacement` puts its text in place of. So the definition gets its name in Giulia
+body that `use_replacement` puts its text in place of. So the definition gets its name in Leia
 as each other one does.
 """
 function make_added_definitions(definitions::Vector{Definition}, replacements::Vector{Replacement})
@@ -311,7 +311,7 @@ function match_replacements(names::ProgramNames, definitions::Vector{Definition}
     return found, uses
 end
 
-"The things of the program that a text in the language of Giulia names. A symbol such as `:name` names nothing, and the end of a range such as `1:count` does."
+"The things of the program that a text in the language of Leia names. A symbol such as `:name` names nothing, and the end of a range such as `1:count` does."
 function find_named_things(names::ProgramNames, text::String)
     words = Set(found.match for found in eachmatch(r"\w+!?", replace(text, r"(?<![:\w)\]]):\w+!?" => "")))
     return Set{Need}(Need(thing, -1) for (thing, name) in names.names if name in words)

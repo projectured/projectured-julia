@@ -63,10 +63,10 @@ function test_rule_answers()
     @test apply_reference_rules(rules, make_path(1, "rate")) === :low
 end
 
-"Giulia does not have `methods`, so this function only stops there."
+"Leia does not have `methods`, so this function only stops there."
 throw_with_methods(value) = isempty(methods(sin)) ? value : error("the value is ", value)
 
-# In Giulia, the stop must not count as the exception that the check waits for.
+# In Leia, the stop must not count as the exception that the check waits for.
 function test_missing_form()
     value = compute_value(make_sheet("x" => "1 + 1"), 1)
     @test_throws Exception throw_with_methods(value)

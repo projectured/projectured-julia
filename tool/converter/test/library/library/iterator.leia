@@ -1,0 +1,25 @@
+# The values of `enumerate` and of `zip`, as in the library of Leia.
+
+struct Enumerate₂₀₉₁₂{I}
+    itr::I
+end
+
+function Base.enumerate(items::I)::Enumerate{I} where {I}
+    return Enumerate{I}(items)
+end
+
+function Base.length(items::Enumerate{I})::Int where {I}
+    return length(items.itr)
+end
+
+struct Zip₂₀₉₁₃{I<:Tuple}
+    is::I
+end
+
+function Base.zip(items::A, others::B)::Zip{Tuple{A,B}} where {A, B}
+    return Zip{Tuple{A,B}}((items, others))
+end
+
+function Base.length(items::Zip{Tuple{A,B}})::Int where {A, B}
+    return min(length(items.is[1]), length(items.is[2]))
+end

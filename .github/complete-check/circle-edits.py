@@ -1,13 +1,13 @@
-# circle-edits.py <giulia> <store folder> <branch> <text.gl> <edits.json> <out folder> [<seconds for one request>]
+# circle-edits.py <leia> <store folder> <branch> <text.leia> <edits.json> <out folder> [<seconds for one request>]
 #
-# The time of small edits of a program in a store that is checked already. The store must have no server now: this script starts one with GIULIA_NOTES, makes the branch
-# `circle-edits` from <branch>, and sends one edit after the other. It changes the store, so give it a copy or a store that nobody needs after it. <text.gl> is the text of the program.
+# The time of small edits of a program in a store that is checked already. The store must have no server now: this script starts one with LEIA_NOTES, makes the branch
+# `circle-edits` from <branch>, and sends one edit after the other. It changes the store, so give it a copy or a store that nobody needs after it. <text.leia> is the text of the program.
 # The script takes each definition from it, changes one line, and after the measure gives the first form back, which is a measure too.
 # <edits.json>: {"test": name, "edits": [{"label", "head", "from", "to"} or {"label", "head", "before_first_line"}]}. `head` is the start of the first line of the definition.
 # It writes <out folder>/results.txt (the same as its output), and the notes and the answer of each request.
 import sys; sys.excepthook = sys.__excepthook__
 import collections, json, os, re, signal, subprocess, threading, time
-GIULIA, STORE, BRANCH, TEXT, EDITS, OUT = sys.argv[1:7]; LIMIT = int(sys.argv[7]) if len(sys.argv) > 7 else 1800
+LEIA, STORE, BRANCH, TEXT, EDITS, OUT = sys.argv[1:7]; LIMIT = int(sys.argv[7]) if len(sys.argv) > 7 else 1800
 os.makedirs(OUT, exist_ok=True); NOTES = os.path.join(OUT, "notes"); open(NOTES, "w").close()
 RESULTS = open(os.path.join(OUT, "results.txt"), "w")
 def say(line=""): print(line, flush=True); RESULTS.write(line + "\n"); RESULTS.flush()
@@ -72,10 +72,10 @@ def show_phases(path):
         elif start is None and re.match(r"walk starts|list with|round |again round|finish with", text): start = t
     for (a, _), (b, name) in zip(rows, rows[1:]):
         if b - a >= 20: say("    %8d ms, %8d in circles: %s" % (b - a, sum(min(b, y) - max(a, x) for x, y in spans if x < b and y > a), name))
-    if not rows: say("    no notes of phases: this giulia does not write them")
+    if not rows: say("    no notes of phases: this leia does not write them")
 
 def run(*words, data=None):
-    return subprocess.run([os.path.join(STORE, "giulia"), *words], input=data, stdin=None if data is not None else subprocess.DEVNULL, capture_output=True, text=True, timeout=LIMIT)
+    return subprocess.run([os.path.join(STORE, "leia"), *words], input=data, stdin=None if data is not None else subprocess.DEVNULL, capture_output=True, text=True, timeout=LIMIT)
 count = 0
 def measure(label, data):
     """Send one `set` and show its time. Return false when the request took too long or changed nothing."""
@@ -98,7 +98,7 @@ def measure(label, data):
     show_phases(notes_path); return True
 
 log = open(os.path.join(OUT, "server.txt"), "w+"); NEW = "circle-edits"
-server = subprocess.Popen([GIULIA, "start", STORE], stdout=log, stderr=subprocess.STDOUT, env={**os.environ, "GIULIA_NOTES": os.path.abspath(NOTES)})
+server = subprocess.Popen([LEIA, "start", STORE], stdout=log, stderr=subprocess.STDOUT, env={**os.environ, "LEIA_NOTES": os.path.abspath(NOTES)})
 try:
     while "is ready" not in open(log.name).read():
         if server.poll() is not None: sys.exit("no server: " + open(log.name).read()[-800:])

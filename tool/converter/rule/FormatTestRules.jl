@@ -21,7 +21,7 @@ end
 include(joinpath(@__DIR__, "SuiteRules.jl"))
 foreach(file -> include(joinpath(@__DIR__, file)), ("HelpTable.jl", "NumberTexts.jl", "TomlTexts.jl", "CellMethods.jl", "EditorGaps.jl"))
 
-# The functions of `CodeReplacements.gl` that Julia does not have. They make the `Expr` of Julia from the code that the parser of Giulia gives.
+# The functions of `CodeReplacements.leia` that Julia does not have. They make the `Expr` of Julia from the code that the parser of Leia gives.
 foreach(name -> Core.eval(ProjecturedJulia.JuliaModule, Expr(:function, name)), (:_make_parsed_expression, :_ends_with_semicolon))
 # The answer to `applicable(iterate, value)` in a test that walks over a document.
 Core.eval(ProjecturedJuliaTest, Expr(:function, :has_iteration))
@@ -32,15 +32,15 @@ let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), 
     make_suite_rules(make_editor_rules, "formats", ProjecturedKernelTest.TestSuite("the formats", suites),
         [["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedPDF"]; ["Projectured$domain" for domain in FORMAT_DOMAINS]],
         [["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest"]; ["Projectured$domain$kind" for domain in FORMAT_DOMAINS for kind in ("Example", "Test")]];
-        replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "DomainReplacements.gl", "FormatReplacements.gl", "CodeReplacements.gl", "RunCodeReplacements.gl", "FormulaReplacements.gl"],
+        replacements = ["EditorReplacements.leia", "WindowReplacements.leia", "ApplicationReplacements.leia", "DomainReplacements.leia", "FormatReplacements.leia", "CodeReplacements.leia", "RunCodeReplacements.leia", "FormulaReplacements.leia"],
         # Seven tests read the names of these modules.
         module_tables = Module[ProjecturedMathExample, ProjecturedJuliaExample, ProjecturedGraph.GraphModule, ProjecturedJulia.JuliaModule, ProjecturedResearch.ResearchModule, ProjecturedWorkflow.WorkflowModule],
-        # The compiler of Giulia, which runs the formulas, and its parser, which reads them and the Julia code.
-        branch_functions = ["giulia-compiler" => ["run_code", "convert_julia_code", "parse_written_code"]],
+        # The compiler of Leia, which runs the formulas, and its parser, which reads them and the Julia code.
+        branch_functions = ["leia-compiler" => ["run_code", "convert_julia_code", "parse_written_code"]],
         helpers = [HelpTable => "HelpTable.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
         julia_tests = layer_guards,
         known_gaps = [EDITOR_GAPS; "842: the two parts of a union, as `T.a` and `T.b`" => ["ProjecturedKernel.DocumentModule._get_cell_layout_value_type(T::Union)"]],
-        # A short run shows first how Giulia treats the program. The other variable names tests of any domain that the program has in each case.
+        # A short run shows first how Leia treats the program. The other variable names tests of any domain that the program has in each case.
         test_count = parse(Int, get(ENV, "FORMAT_TEST_COUNT", "0")), more_tests = Symbol.(split(get(ENV, "FORMAT_MORE_TESTS", ""), ','; keepempty = false)),
         method_questions = [MethodQuestion(ProjecturedJuliaTest, :has_iteration, iterate, [nothing])],
         # The lists of the keys and of the events that a test sends, and the tables of three tests.

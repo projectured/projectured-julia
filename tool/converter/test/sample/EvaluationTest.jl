@@ -103,7 +103,7 @@ function test_types_of_quoted_values()
     @test isnan(run_with(NaN)[1]) && run_with(Inf)[1] === Inf
     @test only(run_statements(scratch, make_formula_code(:kept, 7, :(kept / 2)))) === 3.5
     @test only(run_statements(scratch, make_formula_code(:kept, 7.0, :(kept / 2)))) === 3.5
-    # The compiler of Giulia finds this error before the code runs, so the exception is another one than in Julia.
+    # The compiler of Leia finds this error before the code runs, so the exception is another one than in Julia.
     @test_throws Exception run_statements(scratch, make_formula_code(:kept, "a", :(kept / 2)))
     # A number that stands in the code without a `QuoteNode`, of a type with a text and of one without.
     @test run_statements(scratch, :($(Int8(-3)) + 1), :($(0x07) + 0x01), :([$(Int8(5))])) == [-2, 0x08, [5]]

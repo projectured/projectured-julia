@@ -1,8 +1,8 @@
-# Writes the text that the converter would send to Giulia in its first request, and sends nothing.
+# Writes the text that the converter would send to Leia in its first request, and sends nothing.
 #
-#     julia --project=environment/all .github/complete-check/print-text.jl <rules> <part> <giulia> <folder>
+#     julia --project=environment/all .github/complete-check/print-text.jl <rules> <part> <leia> <folder>
 #
-# The folder gets `sent.gl`, the text, `library-path.txt`, the folders of the C libraries that the program calls, and `refused.tsv`, the definitions without a text and the reasons.
+# The folder gets `sent.leia`, the text, `library-path.txt`, the folders of the C libraries that the program calls, and `refused.tsv`, the definitions without a text and the reasons.
 
 const START = time()
 write_time(title) = println(round(time() - START; digits = 1), " s, ", Sys.maxrss() ÷ 1_000_000, " MB: ", title)
@@ -13,7 +13,7 @@ include(joinpath(CONVERTER, "rule", "LibraryFolders.jl"))
 include(joinpath(CONVERTER, "source", "ConverterModule.jl"))
 using .ConverterModule
 
-length(ARGS) == 4 || error("print-text.jl takes four arguments: <rules> <part> <giulia> <folder>")
+length(ARGS) == 4 || error("print-text.jl takes four arguments: <rules> <part> <leia> <folder>")
 const PROGRAM_RULES = include(abspath(ARGS[1]))
 const FOLDER = mkpath(abspath(ARGS[4]))
 write_time("the packages and the rules")
@@ -21,7 +21,7 @@ write_time("the packages and the rules")
 Core.eval(ConverterModule, quote
     # The first request has the whole program, so the run ends here.
     function send_program!(trial::TrialProgram, text::String)
-        write(joinpath($FOLDER, "sent.gl"), string(text, "\n", trial.other_text))
+        write(joinpath($FOLDER, "sent.leia"), string(text, "\n", trial.other_text))
         $write_time(string("the text has ", sizeof(text) + sizeof(trial.other_text), " bytes"))
         exit(0)
     end
@@ -34,11 +34,11 @@ function write_refused(program)
     write_time(string(length(lines), " definitions are refused"))
 end
 
-function print_program(giulia::String, part::String)
-    library = ConverterModule.read_giulia_library(giulia, PROGRAM_RULES); write_time("the names of the library")
+function print_program(leia::String, part::String)
+    library = ConverterModule.read_leia_library(leia, PROGRAM_RULES); write_time("the names of the library")
     program = convert_program(PROGRAM_RULES, library, part); write_time(string(length(program.definitions), " definitions are read and printed"))
     write_refused(program)
-    ask_giulia(program, giulia; store = joinpath(FOLDER, "store"), stops = true)
+    ask_leia(program, leia; store = joinpath(FOLDER, "store"), stops = true)
     error("the converter sent no program")
 end
 

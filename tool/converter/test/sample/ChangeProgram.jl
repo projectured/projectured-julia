@@ -24,7 +24,7 @@ function add_function!()
     return 0
 end
 
-"Take the function of `add_function!` away. Giulia goes back to the program `version`."
+"Take the function of `add_function!` away. Leia goes back to the program `version`."
 function take_function_back!(version::Int)
     Base.delete_binding(Shapes, :measure_area)
     return version

@@ -1,8 +1,8 @@
-# Each key and click works in the window of the JSON editor in Giulia
+# Each key and click works in the window of the JSON editor in Leia
 
 State: done on 2026-12-26, on the branch `json-user-events` from `main` fcc77d4bf. The owner approved the work on 2026-12-26, on a branch, and then its land on the same day.
-The base is [the-json-window-runs-in-giulia.md](the-json-window-runs-in-giulia.md), and the parent plan is
-[the-editor-moves-to-giulia.md](../pending/the-editor-moves-to-giulia.md).
+The base is [the-json-window-runs-in-leia.md](the-json-window-runs-in-leia.md), and the parent plan is
+[the-editor-moves-to-leia.md](../pending/the-editor-moves-to-leia.md).
 
 ## The goal
 
@@ -17,20 +17,20 @@ the program: Page Up, Page Down, Ctrl+A, Ctrl+. and Ctrl+Space, and a letter wit
 - [x] **1. A program that sends each key and click.** The events are in [JsonWindowEvents.jl](../../tool/converter/rule/JsonWindowEvents.jl), and each one gets
   a window of its own. The text of an event has the document, the caret, the number of the picture and the fault.
 - [x] **2. The list of the methods that run** comes from the real editor with all events and with the 1,000 inputs of before.
-- [x] **3. The comparison.** The executable of Giulia gives the same line as the editor in Julia for each event. A difference that comes from the converter
-  gets a repair here. A fault of Giulia goes to the session that coordinates Giulia, as the smallest program that shows it.
+- [x] **3. The comparison.** The executable of Leia gives the same line as the editor in Julia for each event. A difference that comes from the converter
+  gets a repair here. A fault of Leia goes to the session that coordinates Leia, as the smallest program that shows it.
 - [x] **4. The daily run** has the comparison, with as many events as its time permits.
 - [x] **5. The smaller key press program is only counted**: the script of the 531 events says how many work, and the number goes into the parent plan. A
   person does not use this program, so no form is made only for it.
 - [x] **6. The checks**: the tests of the converter, of the window, of the picture and of SDL, the daily run, the static guards, and the time of a mean key
-  before and after. The text of today needs 1.06 ms for a mean key and 0.44 ms for the middle one in Giulia, and 0.84 ms and 0.25 ms in Julia.
+  before and after. The text of today needs 1.06 ms for a mean key and 0.44 ms for the middle one in Leia, and 0.84 ms and 0.25 ms in Julia.
 
 *Done when* each event gives the same document, caret and picture in both languages, and the daily run is green with the comparison in it.
 
 ## Limits
 
-- No change in Giulia, and no change in the source of the editor.
-- A function that only the library of Giulia lacks gets a support function. A form that Giulia does not have gets a replacement with the mark TEMPORARY.
+- No change in Leia, and no change in the source of the editor.
+- A function that only the library of Leia lacks gets a support function. A form that Leia does not have gets a replacement with the mark TEMPORARY.
 - The start of the program names only the three tables that the owner approved.
 
 ## Decisions of the assistant
@@ -48,20 +48,20 @@ the program: Page Up, Page Down, Ctrl+A, Ctrl+. and Ctrl+Space, and a letter wit
   button down, so the program writes the held buttons into the move that waits (`hold_buttons!`).
 - **An event that differs runs one more time alone.** The time between two clicks comes from the clock of the computer. With 0.35 s between them, a double click is two single ones. So a slow computer can change
   such an event, and only a difference that stays counts.
-- **A type that is only named brings no value into the program.** Giulia can not ask which types a program has, so the converter writes the list of the kinds for the Insert menu (`TYPE_NAMES`). The first form
+- **A type that is only named brings no value into the program.** Leia can not ask which types a program has, so the converter writes the list of the kinds for the Insert menu (`TYPE_NAMES`). The first form
   of it brought the code that makes each of the 130 documents into the program: 6,732 definitions in place of 4,593. Now the converter knows two more kinds of a need. `TYPE_ONLY` needs the definition of a type: the
   type of an argument, of a field and of a result, and the head of a struct. `LISTED_TYPE` also needs the methods for the type: a type in a list, and a type that a method gives for another type. The window has 5,317
   definitions now. The ones above 4,593 are the methods that the real editor runs for these kinds. The key press program has 6,887, and `main` has 7,376.
-- **A call keeps a method.** With fewer values in a part, all methods for a call can stay out, and Giulia refuses such a call. One of the two tests of the picture waited for this reason. So the part takes
-  these methods with a body that only stops. The first form took them with their own bodies, and the key press program grew to 18,837 definitions. Then Giulia reached its limit of 4 GB.
+- **A call keeps a method.** With fewer values in a part, all methods for a call can stay out, and Leia refuses such a call. One of the two tests of the picture waited for this reason. So the part takes
+  these methods with a body that only stops. The first form took them with their own bodies, and the key press program grew to 18,837 definitions. Then Leia reached its limit of 4 GB.
 - **Four processes of each language share the events.** Most of the time of an event is a wait: for the colours of the system and for the frames. With one process for Julia, the comparison needs about 16 minutes, and with
   four 226 s.
-- **The tests have a job of their own in the daily run.** The run of 2026-12-26 needed 60 minutes for the reports, 12 for the tests of the converter and 44 for the reports with the newest Giulia. The window beside them goes
-  over the limit of 120 minutes. This run was red before the window started, so GitHub did not test the window yet. The red test is another one, and the session "Giulia converter 2" repairs it on its branch.
+- **The tests have a job of their own in the daily run.** The run of 2026-12-26 needed 60 minutes for the reports, 12 for the tests of the converter and 44 for the reports with the newest Leia. The window beside them goes
+  over the limit of 120 minutes. This run was red before the window started, so GitHub did not test the window yet. The red test is another one, and the session "Leia converter 2" repairs it on its branch.
 
 ## The results of 2026-12-26
 
-| Check | Giulia | Result |
+| Check | Leia | Result |
 | --- | --- | --- |
 | 4,052 events and 1,000 inputs, the merged commit | 1633555c4, the one of the table | all equal, 11 min 29 s and 6.1 GB with 4 cores |
 | 4,052 events and 1,000 inputs, the merged commit | 655f5f9b4 | all equal, 12 min 10 s and 6.1 GB |
@@ -75,7 +75,7 @@ the program: Page Up, Page Down, Ctrl+A, Ctrl+. and Ctrl+Space, and a letter wit
 The time of a key, with 1,001 keys in one window, 12 runs on one processor, and the middle of the runs. The text of `main` is from 849ea0ab2, and the one of the branch is from d4fbdae41 with the loop of
 b666b5488. Both are from before the mark in the cell:
 
-| | Giulia 655f5f9b4, `main` | Giulia 655f5f9b4, branch | Julia, `main` | Julia, branch |
+| | Leia 655f5f9b4, `main` | Leia 655f5f9b4, branch | Julia, `main` | Julia, branch |
 | --- | --- | --- | --- | --- |
 | mean key | 1.04 ms | 1.06 ms | 0.83 ms | 0.85 ms |
 | middle key | 0.41 ms | 0.40 ms | 0.24 ms | 0.25 ms |
@@ -87,7 +87,7 @@ The window program of `main` has 4,391 definitions, and the one of the branch ha
 
 ## Faults of the editor that the events found
 
-Giulia gives the same result for each of them. This plan changes no source of the editor.
+Leia gives the same result for each of them. This plan changes no source of the editor.
 
 - **The SDL window drops each letter that is not ASCII**, such as `é`. `sdl_to_keypress` in [SdlBackend.jl](../../source/backend/sdl/SdlBackend.jl) puts the bytes of the text into a `UInt8[...]`. The bytes have the
   type `Cchar`, which is `Int8` here, so a byte above 127 throws an `InexactError`. The `catch` of the function gives `nothing`, and the letter is lost.

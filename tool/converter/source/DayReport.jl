@@ -22,16 +22,16 @@ Each program goes into a new store, and the tests of each part run there and in 
 programs run side by side, because each one waits for a server of its own most of the time.
 The result is the list of the faults: each one needs a person.
 """
-function write_day_reports(rules::ProgramRules, giulia_file::String, folder::String, before::Union{String, Nothing} = nothing)
+function write_day_reports(rules::ProgramRules, leia_file::String, folder::String, before::Union{String, Nothing} = nothing)
     mkpath(folder)
-    runs = asyncmap(part -> run_part(rules, part, giulia_file, folder), [nothing; sort!(collect(keys(rules.parts)))])
+    runs = asyncmap(part -> run_part(rules, part, leia_file, folder), [nothing; sort!(collect(keys(rules.parts)))])
     collect_all(key) = reduce(vcat, [run[key] for run in runs])
     tests = collect_all(:tests)
     old_record = before === nothing ? nothing : open(read_day_record, joinpath(before, DAY_RECORD_FILE))
     must_run = Set{String}(name for (name, part) in rules.parts if part.must_run)
     faults = [collect_all(:faults); find_replacement_faults(collect_all(:uses)); find_test_faults(tests, must_run);
         find_gone_tests(tests, old_record === nothing ? TestRow[] : old_record.tests, must_run)]
-    record = DayRecord(string(today()), read_program_version(rules), first(runs).giulia_version, string(VERSION), collect_all(:definitions), tests)
+    record = DayRecord(string(today()), read_program_version(rules), first(runs).leia_version, string(VERSION), collect_all(:definitions), tests)
     open(io -> write_day_record(io, record), joinpath(folder, DAY_RECORD_FILE), "w")
     lists = [name => read_method_list(rules.method_lists[name]) for name in sort!(collect(keys(rules.method_lists)))]
     foreach(((name, names),) -> open(io -> write_list_report(io, name, record, names), joinpath(folder, string("list-", replace(name, ' ' => '-'), ".md")), "w"), lists)
@@ -41,31 +41,31 @@ end
 
 """
 Write the report for one part of the rules, or for the whole program when `part` is `nothing`, and give what the run of
-the day needs of it. With a `whole_program_limit` of the rules, Giulia does not get the whole program.
+the day needs of it. With a `whole_program_limit` of the rules, Leia does not get the whole program.
 """
-function run_part(rules::ProgramRules, part::Union{String, Nothing}, giulia_file::String, folder::String)
-    program = convert_program(rules, read_giulia_library(giulia_file, rules), part)
+function run_part(rules::ProgramRules, part::Union{String, Nothing}, leia_file::String, folder::String)
+    program = convert_program(rules, read_leia_library(leia_file, rules), part)
     write_file(answer) = open(io -> write_report(io, program, answer), joinpath(folder, part === nothing ? "report.md" : string("report-", part, ".md")), "w")
     if part === nothing && rules.whole_program_limit !== nothing
-        answer = GiuliaAnswer(read_giulia_version(giulia_file), Dict(), [])
+        answer = LeiaAnswer(read_leia_version(leia_file), Dict(), [])
         write_file(answer)
-        return (; giulia_version = answer.version, definitions = make_definition_rows(program, answer), tests = TestRow[], executable_tests = String[],
+        return (; leia_version = answer.version, definitions = make_definition_rows(program, answer), tests = TestRow[], executable_tests = String[],
             faults = find_program_faults(program, answer), uses = program.replacements)
     end
     return mktempdir() do parent
         store = joinpath(parent, "store")
         stops = part !== nothing && rules.parts[part].stops
-        answer = ask_giulia(program, giulia_file; store, stops)
+        answer = ask_leia(program, leia_file; store, stops)
         stops && restore_own_texts!(answer, program)
         write_file(answer)
         tests, executable_tests = TestRow[], String[]
-        is_started = part === nothing || run_giulia_server(giulia_file, store) do command
+        is_started = part === nothing || run_leia_server(leia_file, store) do command
             outcomes = run_all_tests(program, answer, command)
             append!(tests, compare_test_outcomes(program, answer, outcomes.answer))
             append!(executable_tests, outcomes.executable_tests)
         end
-        is_started || error("the server of Giulia does not start for ", get_part_label(part))
-        return (; giulia_version = answer.version, definitions = make_definition_rows(program, answer), tests, executable_tests,
+        is_started || error("the server of Leia does not start for ", get_part_label(part))
+        return (; leia_version = answer.version, definitions = make_definition_rows(program, answer), tests, executable_tests,
             faults = find_program_faults(program, answer), uses = program.replacements)
     end
 end
@@ -75,15 +75,15 @@ end
 get_part_label(part) = part === nothing || isempty(part) ? "the whole program" : string("the part `", part, "`")
 
 "What a person must look at after the run of one program."
-function find_program_faults(program::ConvertedProgram, answer::GiuliaAnswer)
+function find_program_faults(program::ConvertedProgram, answer::LeiaAnswer)
     label = get_part_label(program.part)
     differences = map(find_differences(program, answer)) do (index, text)
         definition = program.definitions[index].definition
-        string("The table and Giulia differ in ", label, ": `", get_source_path(program.names.rules, definition.file), ":", definition.line, "`: ", text)
+        string("The table and Leia differ in ", label, ": `", get_source_path(program.names.rules, definition.file), ":", definition.line, "`: ", text)
     end
     return [differences; [string("The converter can not read a form of ", label, ": ", text) for text in program.failures];
-        [string("Giulia gives an error without a definition for ", label, ": ", text) for text in answer.lost];
-        [string("Giulia refuses the replacement of `", use.replacement.definition, "`: ", refusal) for use in program.replacements
+        [string("Leia gives an error without a definition for ", label, ": ", text) for text in answer.lost];
+        [string("Leia refuses the replacement of `", use.replacement.definition, "`: ", refusal) for use in program.replacements
             for refusal in (find_replacement_refusal(program, answer, use),) if use.state === :used && refusal !== nothing]]
 end
 
@@ -95,11 +95,11 @@ function find_replacement_faults(uses::Vector{ReplacementUse})
         if state === :old || !((definition, :old) in states)]
 end
 
-"The tests with another outcome in Giulia, and the tests that Giulia does not run in a part of `must_run`."
-find_test_faults(tests::Vector{TestRow}, must_run = Set{String}()) = [can_giulia_run(row) ?
-        string("The test `", row.name, "` gives `", row.giulia, "` in Giulia and `", row.julia, "` in Julia: ", row.fault) :
-        string("The test `", row.name, "` of ", get_part_label(row.part), " must run in Giulia, and it waits: ", row.fault)
-    for row in tests if can_giulia_run(row) ? !is_same_outcome(row) : row.part in must_run]
+"The tests with another outcome in Leia, and the tests that Leia does not run in a part of `must_run`."
+find_test_faults(tests::Vector{TestRow}, must_run = Set{String}()) = [can_leia_run(row) ?
+        string("The test `", row.name, "` gives `", row.leia, "` in Leia and `", row.julia, "` in Julia: ", row.fault) :
+        string("The test `", row.name, "` of ", get_part_label(row.part), " must run in Leia, and it waits: ", row.fault)
+    for row in tests if can_leia_run(row) ? !is_same_outcome(row) : row.part in must_run]
 
 "The tests that the run before had in a part of `must_run`, and that this run does not have."
 function find_gone_tests(tests::Vector{TestRow}, before::Vector{TestRow}, must_run)
@@ -113,7 +113,7 @@ end
 function write_day_report(io::IO, name::String, record::DayRecord, before::Union{DayRecord, Nothing}, faults::Vector{String}; lists = Pair{String, Vector{String}}[],
         whole_program_limit = nothing, executable_tests = String[])
     println(io, "# The converter and ", name, " on ", record.day, "\n")
-    versions(of) = string("the program `", of.program_version, "`, Giulia `", of.giulia_version, "`, Julia ", of.julia_version)
+    versions(of) = string("the program `", of.program_version, "`, Leia `", of.leia_version, "`, Julia ", of.julia_version)
     println(io, "- This run: ", versions(record), ".")
     println(io, "- The run before: ", before === nothing ? "none" : string(before.day, ", ", versions(before)), ".\n")
     println(io, "## What needs a person\n")
@@ -134,11 +134,11 @@ end
 
 """
 The three counts for the whole program and for each part: accepted, can run, and the tests that give the result of Julia.
-`limit` says why Giulia did not get the whole program. Its count is then not measured, and the converter has a count of its own.
+`limit` says why Leia did not get the whole program. Its count is then not measured, and the converter has a count of its own.
 """
 function write_day_counts(io::IO, record::DayRecord, before::Union{DayRecord, Nothing}, limit::Union{String, Nothing})
     println(io, "## The counts\n")
-    println(io, "The methods are those that a person wrote. A method can run when Giulia also accepts all that it needs, and this count has a lower and an upper limit. ",
+    println(io, "The methods are those that a person wrote. A method can run when Leia also accepts all that it needs, and this count has a lower and an upper limit. ",
         "The checks are those that Julia ran.\n")
     rows = Any[]
     for part in unique([row.part for row in record.definitions])
@@ -162,23 +162,23 @@ function make_count_rows(label::String, now::NamedTuple, old::Union{NamedTuple, 
 end
 
 const METHOD_COUNTS = (:methods, :converted, :accepted, :lower, :upper)
-const COUNT_LABELS = (methods = "methods", converted = "methods that the converter has a text for", accepted = "**accepted by Giulia**", lower = "**can run**, lower limit", upper = "can run, upper limit",
-    tests = "tests", running = "tests that Giulia can run", same = "**tests that give the result of Julia**", checks = "checks", same_checks = "checks in the tests that give the result of Julia")
+const COUNT_LABELS = (methods = "methods", converted = "methods that the converter has a text for", accepted = "**accepted by Leia**", lower = "**can run**, lower limit", upper = "can run, upper limit",
+    tests = "tests", running = "tests that Leia can run", same = "**tests that give the result of Julia**", checks = "checks", same_checks = "checks in the tests that give the result of Julia")
 
 function count_day(record::DayRecord, part::String)
     methods = count_rows(filter(row -> row.part == part && row.kind == "method", record.definitions))
     tests = filter(row -> row.part == part, record.tests)
     same = filter(is_same_outcome, tests)
     sum_checks(rows) = sum(row -> row.checks, rows; init = 0)
-    return (; methods..., tests = length(tests), running = count(can_giulia_run, tests), same = length(same),
+    return (; methods..., tests = length(tests), running = count(can_leia_run, tests), same = length(same),
         checks = sum_checks(tests), same_checks = sum_checks(same))
 end
 
-"Whether Giulia got the part `part` in the run of a record."
+"Whether Leia got the part `part` in the run of a record."
 is_measured_part(record::DayRecord, part::String) = any(row -> row.part == part && is_measured(row), record.definitions)
 
 """
-The definitions of the whole program that changed their state since the run before. When Giulia did not get
+The definitions of the whole program that changed their state since the run before. When Leia did not get
 the whole program, each part has its own table, and the one of the whole program has only what the converter finds.
 """
 function write_definition_changes(io::IO, record::DayRecord, before::DayRecord)
@@ -187,15 +187,15 @@ function write_definition_changes(io::IO, record::DayRecord, before::DayRecord)
         if is_measured_part(record, part) == is_measured_part(before, part)
             write_part_changes(io, part, record, before)
         else
-            println(io, "Giulia got ", get_part_label(part), " in only one of the two runs, so nothing compares its definitions.\n")
+            println(io, "Leia got ", get_part_label(part), " in only one of the two runs, so nothing compares its definitions.\n")
         end
     end
     return nothing
 end
 
 """
-The definitions of one part that changed their state since the run before. A definition that Giulia no longer
-accepts while its Julia code is the same shows a change of Giulia or of the converter, so it has a list of its own.
+The definitions of one part that changed their state since the run before. A definition that Leia no longer
+accepts while its Julia code is the same shows a change of Leia or of the converter, so it has a list of its own.
 """
 function write_part_changes(io::IO, part::String, record::DayRecord, before::DayRecord)
     get_rows(of) = Dict(row.name => row for row in of.definitions if row.part == part)

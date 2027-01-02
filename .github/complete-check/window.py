@@ -31,7 +31,7 @@ def check(name, is_right, found=''):
 
 screen = subprocess.Popen(['Xvfb', display, '-screen', '0', '1500x940x24', '-nolisten', 'tcp', '-fbdir', work + '/screen'], stderr=subprocess.DEVNULL)
 time.sleep(1)
-environment = {name: value for name, value in os.environ.items() if name not in ('WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'SDL_VIDEODRIVER') and not name.startswith(('JULIA', 'GIULIA'))}
+environment = {name: value for name, value in os.environ.items() if name not in ('WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'SDL_VIDEODRIVER') and not name.startswith(('JULIA', 'LEIA'))}
 environment.update(DISPLAY=display, HOME=work, TMPDIR=work, SDL_AUDIODRIVER='dummy', LD_LIBRARY_PATH=open(folder + '/library-path.txt').read().strip(),
                    **{'XDG_%s_HOME' % name: work + '/' + name.lower() for name in ('CONFIG', 'CACHE', 'DATA', 'STATE')})
 log = open(folder + '/window.log', 'w')

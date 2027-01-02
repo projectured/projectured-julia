@@ -1,4 +1,4 @@
-# The types that Giulia does not have, such as `Regex`. No code can make a value of such a type in Giulia, so no value of a run has it.
+# The types that Leia does not have, such as `Regex`. No code can make a value of such a type in Leia, so no value of a run has it.
 #
 # A union loses the type: `query::Union{AbstractString,Regex}` becomes `query::AbstractString`, and `Vector{Union{String,Regex}}` becomes
 # `Vector{String}`. A field with only such a type, as `pattern::Regex`, becomes `pattern::Never`. So the program has the struct, and its
@@ -6,13 +6,13 @@
 # a value of the type keeps its refusal, so the report still names it.
 
 """
-A type without a value, with the name `Never` in Giulia. It stands for a type that Giulia does not have in a field and in a constructor of the struct.
+A type without a value, with the name `Never` in Leia. It stands for a type that Leia does not have in a field and in a constructor of the struct.
 """
 struct NoValue end
 
 """
-The signature of a method without the types that have no value in Giulia, in the unions of its arguments. It stays as it is when
-nothing else is in the union, and when another method has the shorter signature, because Giulia keeps only one of the two. A keyword is
+The signature of a method without the types that have no value in Leia, in the unions of its arguments. It stays as it is when
+nothing else is in the union, and when another method has the shorter signature, because Leia keeps only one of the two. A keyword is
 no part of a signature, so a method that loses only the type of a keyword keeps its own signature.
 """
 function leave_out_missing_types(c::Conversion, signature::Expr, thing)
@@ -38,7 +38,7 @@ function find_missing_types(c::Conversion, x)
 end
 
 """
-The signature of a constructor inside of a struct, where an argument of a type that Giulia does not have gets the type `Never`. No call can select
+The signature of a constructor inside of a struct, where an argument of a type that Leia does not have gets the type `Never`. No call can select
 this constructor then, as in Julia without a value of the type. The refusal of the constructor would take the struct out of the program.
 """
 function name_missing_arguments(c::Conversion, x)
@@ -48,7 +48,7 @@ function name_missing_arguments(c::Conversion, x)
     return get_head(x) in (:call, :where, :parameters, :...) ? Expr(x.head, name_missing_arguments(c, x.args[1]), (x.head === :where ? x.args[2:end] : map(part -> name_missing_arguments(c, part), x.args[2:end]))...) : x
 end
 
-"The code of the type of a field, where each type that Giulia does not have leaves its union, or becomes `Never` when it stands alone."
+"The code of the type of a field, where each type that Leia does not have leaves its union, or becomes `Never` when it stands alone."
 function name_field_type(c::Conversion, x)
     type = compute_type(c, x)
     changed = type isa Type && has_support(c, "Never") ? replace_missing_types(c, type) : type
@@ -68,7 +68,7 @@ function replace_missing_types(c::Conversion, type)
     return all(splat(===), zip(parts, type.parameters)) ? type : type <: Tuple ? Tuple{parts...} : type.name.wrapper{parts...}
 end
 
-"The type in the code `x` without the parts of a union that have no value in Giulia, or `x` when there is no such part or no other one."
+"The type in the code `x` without the parts of a union that have no value in Leia, or `x` when there is no such part or no other one."
 function leave_out_missing_types(c::Conversion, x)
     type = compute_type(c, x)
     type isa Union || return x
@@ -78,7 +78,7 @@ function leave_out_missing_types(c::Conversion, x)
 end
 
 """
-Whether the definition is already refused for the type `type`. The text of such a definition keeps the type in each union, so Giulia refuses it too:
+Whether the definition is already refused for the type `type`. The text of such a definition keeps the type in each union, so Leia refuses it too:
 without the type, a method could get the signature of another one.
 """
 function has_missing_reason(c::Conversion, type)
@@ -89,13 +89,13 @@ function has_missing_reason(c::Conversion, type)
 end
 
 """
-Whether Giulia has no value of the type `type`: the converter has no text for the name of this type, and the library of Giulia has no
+Whether Leia has no value of the type `type`: the converter has no text for the name of this type, and the library of Leia has no
 type with this name. An abstract type can have values of the types below it, so all of them must be missing too, and `Array` has the values
 of `Vector`.
 """
 function is_missing_type(c::Conversion, type)
     plain = Base.unwrap_unionall(type)
-    plain isa DataType && !(plain <: Function) && !haskey(GIULIA_TYPES, type) || return false
+    plain isa DataType && !(plain <: Function) && !haskey(LEIA_TYPES, type) || return false
     name = plain.name.name
     trial = Conversion(c.names, c.owner)
     write_type_value!(trial, type)
@@ -105,13 +105,13 @@ function is_missing_type(c::Conversion, type)
 end
 
 """
-The types of `Base` whose values only a constructor or a literal makes. For another type of `Base` that Giulia does not have, such as
+The types of `Base` whose values only a constructor or a literal makes. For another type of `Base` that Leia does not have, such as
 `Base.CodeUnits`, the converter can write a value of another type, so a test for that type can not become `false`.
 """
 const CONSTRUCTED_TYPES = (Regex, RegexMatch, Cmd, Base.Process)
 
 """
-Whether `x` is the code of a test such as `value isa Regex`, for a variable and a type that Giulia does not have. The type is one of
+Whether `x` is the code of a test such as `value isa Regex`, for a variable and a type that Leia does not have. The type is one of
 `CONSTRUCTED_TYPES`, or a type of another library that is no package of the program.
 """
 function is_missing_test(c::Conversion, x)

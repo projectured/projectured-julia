@@ -129,10 +129,10 @@ end
 
 count_signs(text::String, most::Integer) = Int(ccall(:strnlen, Csize_t, (Ptr{Cchar}, Csize_t), text, most))
 
-"A form that Giulia does not have: a variable number of arguments."
+"A form that Leia does not have: a variable number of arguments."
 print_number(number::Int) = @ccall printf("%d\n"::Cstring; number::Cint)::Cint
 
-"An address of a value of the program outside of a call of C, which Giulia does not have."
+"An address of a value of the program outside of a call of C, which Leia does not have."
 read_own_memory(values::Vector{Int}) = GC.@preserve values unsafe_load(pointer(values))
 
 "The numbers in the memory of a list of bytes, from two places on, and the address behind them."
@@ -331,7 +331,7 @@ struct LevelMark{T}
     before::Union{Nothing, Int}
 end
 
-"Giulia has no `cumsum`, so the converter writes the table that Julia computed."
+"Leia has no `cumsum`, so the converter writes the table that Julia computed."
 read_levels(steps) = [LevelMark(level / 7, name, (level, :level), nothing) for (name, level) in zip(("low", "top"), cumsum(steps))]
 const LEVEL_MARKS = FixedList{LevelMark{Float64}}(read_levels([1, 5]))
 get_level_mark(place::Int) = LEVEL_MARKS[place]
@@ -355,7 +355,7 @@ end
 "The parts of a union: arrays, numbers with a sign, a struct and a value of an enumeration."
 get_address_parts(address::ComputerAddress) = (address.halves[2], address.numbers[4], address.first_letter, address.whole, address.last_part.number, address.last_part.share, address.family == FAMILY_VERSION_4)
 
-"Giulia makes no address from the bytes of a union."
+"Leia makes no address from the bytes of a union."
 get_address_target(address::ComputerAddress) = address.target
 
 function read_card_address(text::String)

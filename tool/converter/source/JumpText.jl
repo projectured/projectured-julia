@@ -1,4 +1,4 @@
-# The jumps of `@goto` in the older form, for a Giulia without `@goto` and `@label`. A jump to the end of a method becomes the
+# The jumps of `@goto` in the older form, for a Leia without `@goto` and `@label`. A jump to the end of a method becomes the
 # statements that stand there. An example is
 #
 #     size < 0 && @goto invalid

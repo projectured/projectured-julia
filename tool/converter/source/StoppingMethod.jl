@@ -1,4 +1,4 @@
-# The methods that only stop. Giulia checks a program before it runs, so one definition that is not there
+# The methods that only stop. Leia checks a program before it runs, so one definition that is not there
 # blocks each test that can reach it, also when no run of the test calls it. For a run of a program, each
 # such method can get a body that stops with an error, and the error names the method. A constant gets the
 # value that Julia computed. The report still counts the method as refused.
@@ -7,16 +7,16 @@
 # of the part has such a body too, and the part does not reach what only this method needs. A list has only
 # files of the program, so a method of a library of C keeps its body.
 
-"The form of a method whose body only stops, because Giulia does not take its own body."
+"The form of a method whose body only stops, because Leia does not take its own body."
 const STOPPING_BODY = :stopping_body
 
 "The form of a method in which only the statements without a text stop. Nothing reads the value of such a statement, so the method needs no other value in its place."
 const STOPPING_STATEMENTS = :stopping_statements
 
-"Why a method only stops: the converter or Giulia refused it, the list of a part does not have it, or no code of the part makes a value for it. The error starts with this text."
+"Why a method only stops: the converter or Leia refused it, the list of a part does not have it, or no code of the part makes a value for it. The error starts with this text."
 const STOP_CAUSES = (refused = "the program has no text for ", idle = "the list of the methods that run does not have ", unmade = "no code of the part makes a value for ")
 
-"The function of Giulia that stops at a form that is not there. It ends a test, and no `catch` of the test takes the stop. An executable throws a `MissingFormError`."
+"The function of Leia that stops at a form that is not there. It ends a test, and no `catch` of the test takes the stop. An executable throws a `MissingFormError`."
 const MISSING_FORM_STOP = "stop_at_missing_form"
 
 "The cause in the text of a method that only stops."
@@ -24,7 +24,7 @@ find_stop_cause(converted::ConvertedDefinition) = something(findfirst(cause -> o
 
 """
 The definition `index` with a body that only stops, or `nothing` when it is no method, a test, a function that starts the
-program, or a method whose head Giulia does not take. The error has the text of `cause` and then the name of the method.
+program, or a method whose head Leia does not take. The error has the text of `cause` and then the name of the method.
 The default values stop too (`make_stopping_signature`).
 A method that stops already needs one more form in `forms`.
 """
@@ -55,7 +55,7 @@ end
 
 """
 The signature of a method that only stops: each default value stops with the error `text`, a keyword has no type, and a result type with `Type` in it is `Any`.
-No run uses these parts, so Giulia must not refuse the method because of one of them. A type parameter that only such a part used goes away.
+No run uses these parts, so Leia must not refuse the method because of one of them. A type parameter that only such a part used goes away.
 """
 function make_stopping_signature(x, text::String)
     head = get_head(x)
@@ -80,10 +80,10 @@ drop_type(x) = get_head(x) === :kw ? Expr(:kw, drop_type(x.args[1]), x.args[2]) 
 
 """
 Give the definition `index` a body that stops, and write down the `verdict` about its own body. In a method that the converter refuses,
-only the statements without a text stop when this is possible (`write_partial_method`). When Giulia refuses this text, the whole body
+only the statements without a text stop when this is possible (`write_partial_method`). When Leia refuses this text, the whole body
 only stops. A constant gets the value that Julia computed. The result is `false` when the definition has no such text, or when it stops already.
 """
-function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::Int, verdict::GiuliaVerdict)
+function stop_method!(answer::LeiaAnswer, program::ConvertedProgram, index::Int, verdict::LeiaVerdict)
     stored = STORED_VALUE in program.definitions[index].forms ? nothing : write_stored_value(program, index)
     if stored !== nothing
         program.definitions[index] = stored
@@ -105,11 +105,11 @@ function stop_method!(answer::GiuliaAnswer, program::ConvertedProgram, index::In
 end
 
 """
-Give each method that only stops because of an answer of Giulia its own text again, and give the indices of these methods. The text has
+Give each method that only stops because of an answer of Leia its own text again, and give the indices of these methods. The text has
 the forms that the answers asked for before. A call of a method with an error has no complete type, so a message about a correct caller
-can come from this error. After the last question such an error is gone, and the next answer shows which methods Giulia really refuses.
+can come from this error. After the last question such an error is gone, and the next answer shows which methods Leia really refuses.
 """
-function restore_stopped_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
+function restore_stopped_methods!(answer::LeiaAnswer, program::ConvertedProgram)
     restored = sort!([index for index in keys(answer.stopping_methods) if is_accepted(answer.own_definitions[index])])
     for index in restored
         program.definitions[index] = pop!(answer.own_definitions, index)
@@ -119,12 +119,12 @@ function restore_stopped_methods!(answer::GiuliaAnswer, program::ConvertedProgra
 end
 
 """
-Give back each method that only stops because of an answer of Giulia and that Giulia accepts when only this method changes. Methods that
+Give back each method that only stops because of an answer of Leia and that Leia accepts when only this method changes. Methods that
 call each other stop in the same round, also when only one of them has an error. And a method that stops gives a more general result, so a
 correct caller can have an error because of it. A method that comes back can change this answer for another one, so the search ends when no
 method comes back. The result has the indices of the methods that came back.
 """
-function restore_accepted_methods!(answer::GiuliaAnswer, program::ConvertedProgram, trial::TrialProgram)
+function restore_accepted_methods!(answer::LeiaAnswer, program::ConvertedProgram, trial::TrialProgram)
     restored = Int[]
     while true
         waiting = sort!([index for index in keys(answer.stopping_methods) if is_accepted(answer.own_definitions[index])])
@@ -136,8 +136,8 @@ function restore_accepted_methods!(answer::GiuliaAnswer, program::ConvertedProgr
     return sort!(restored)
 end
 
-"Send the own text of the method `index` alone, also in another form when the answer asks for it. When Giulia refuses it, the method keeps the body that only stops, and the result is `false`."
-function restore_accepted_method!(answer::GiuliaAnswer, program::ConvertedProgram, trial::TrialProgram, index::Int)
+"Send the own text of the method `index` alone, also in another form when the answer asks for it. When Leia refuses it, the method keeps the body that only stops, and the result is `false`."
+function restore_accepted_method!(answer::LeiaAnswer, program::ConvertedProgram, trial::TrialProgram, index::Int)
     stopping = program.definitions[index]
     program.definitions[index] = answer.own_definitions[index]
     slot = compute_slot(stopping); tried = Set{Set{Symbol}}()
@@ -145,7 +145,7 @@ function restore_accepted_method!(answer::GiuliaAnswer, program::ConvertedProgra
         entries = try_definition!(trial, write_source_form(program.names, program.definitions[index]).text)
         if isempty(entries)
             delete!(answer.stopping_methods, index); delete!(answer.own_definitions, index)
-            answer.verdicts[index] = GiuliaVerdict(:accepted, "")
+            answer.verdicts[index] = LeiaVerdict(:accepted, "")
             return true
         end
         messages = [entry["message"] for entry in entries if normalize_slot(get(entry, "slot", slot)) == slot]
@@ -157,7 +157,7 @@ function restore_accepted_method!(answer::GiuliaAnswer, program::ConvertedProgra
 end
 
 "Give each method that the converter refuses a body that only stops, each such constant the value that Julia computed, and each function without a method one that stops."
-function stop_unconverted_methods!(answer::GiuliaAnswer, program::ConvertedProgram)
+function stop_unconverted_methods!(answer::LeiaAnswer, program::ConvertedProgram)
     for (index, converted) in enumerate(program.definitions)
         is_accepted(converted) || stop_method!(answer, program, index, make_refused_verdict(converted))
     end
@@ -178,11 +178,11 @@ function find_lost_things(program::ConvertedProgram)
 end
 
 """
-Stop each definition that needs a function or a constant that no definition of the text gives. Giulia would refuse it in the first answer, and the
+Stop each definition that needs a function or a constant that no definition of the text gives. Leia would refuse it in the first answer, and the
 program would need one more answer. A start of the program only leaves out the first value of such a constant. A constant that can not have a
 text because of this is the next one that is not there, so the search ends when it finds no new one.
 """
-function stop_users_of_lost_names!(answer::GiuliaAnswer, program::ConvertedProgram)
+function stop_users_of_lost_names!(answer::LeiaAnswer, program::ConvertedProgram)
     names = program.names
     while true
         lost = setdiff(find_lost_things(program), names.lost_things)
@@ -199,7 +199,7 @@ function stop_users_of_lost_names!(answer::GiuliaAnswer, program::ConvertedProgr
 end
 
 "The verdict of the converter about a definition that it refuses: the texts of its reasons."
-make_refused_verdict(converted::ConvertedDefinition) = GiuliaVerdict(:refused, join(sort!([get_reason_text(reason) for reason in keys(converted.reasons)]), "; "))
+make_refused_verdict(converted::ConvertedDefinition) = LeiaVerdict(:refused, join(sort!([get_reason_text(reason) for reason in keys(converted.reasons)]), "; "))
 
 """
 Give each method that a person wrote and that is not in the list `run_methods` a body that only stops. A method that is
@@ -227,13 +227,13 @@ is_inside_module(owner::Module, modules::Vector{Module}) =
 
 """
 Give each function that has no method in the program one that takes no value of a run, because no value has the type `Never`. So a call of
-the function throws a `MethodError` in the run, and `hasmethod` gives `false`, both as in Julia. Giulia refuses a call of a function
+the function throws a `MethodError` in the run, and `hasmethod` gives `false`, both as in Julia. Leia refuses a call of a function
 without a method before the run, and its message about this method asks for a call that selects its method in the run.
 
 A function that is a value gets such a method too when none of its methods can have a text, for example because each one takes a type that
-Giulia does not have. Else the code with the value stops too, such as the table of a module.
+Leia does not have. Else the code with the value stops too, such as the table of a module.
 """
-function stop_empty_functions!(answer::GiuliaAnswer, program::ConvertedProgram)
+function stop_empty_functions!(answer::LeiaAnswer, program::ConvertedProgram)
     names = program.names
     with_methods = Set(converted.thing for converted in program.definitions if converted.definition.kind !== :function_name && (converted.definition.kind !== :method || is_accepted(converted)))
     values = Set(need.thing for converted in program.definitions for need in converted.needs if need.count == -1)
@@ -252,7 +252,7 @@ function stop_empty_functions!(answer::GiuliaAnswer, program::ConvertedProgram)
 end
 
 "Give each method and each function that stops its own text again, for the report about a program with such methods."
-restore_own_texts!(answer::GiuliaAnswer, program::ConvertedProgram) = foreach(((index, own),) -> program.definitions[index] = own, answer.own_definitions)
+restore_own_texts!(answer::LeiaAnswer, program::ConvertedProgram) = foreach(((index, own),) -> program.definitions[index] = own, answer.own_definitions)
 
 """
 The definitions of `wrong` that need another one of `wrong`, also through other definitions, when this one does not

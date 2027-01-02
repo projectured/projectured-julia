@@ -1,7 +1,7 @@
 # The questions of a method about names that have one answer before the run.
 #
 # `@isdefined(name)` asks whether a name has a value. A macro for messages asks in the same way for the function that its call stands in:
-# `@isdefined(var"#self#") ? nameof(var"#self#") : nothing`. Giulia has none of the two questions.
+# `@isdefined(var"#self#") ? nameof(var"#self#") : nothing`. Leia has none of the two questions.
 
 "The name that Julia gives to the function of a method in the code of this method."
 const OWN_FUNCTION = Symbol("#self#")

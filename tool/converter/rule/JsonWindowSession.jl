@@ -4,7 +4,7 @@
 """
 The sessions, each a list of inputs. In the first one, the window gets what no other input of the program has: a time with no input, two steps of the
 wheel in one frame, a new place and a new size, and the loss and the return of the focus. The arrow is a letter that the font of the editor does not have,
-so another font draws it. In the second session, a fault in an operation, one in a reader, and a method that only stops in Giulia have a letter after them,
+so another font draws it. In the second session, a fault in an operation, one in a reader, and a method that only stops in Leia have a letter after them,
 because the editor must still take it. An equal fault comes three times, because the editor counts it then. In the last session, a person deletes the
 whole document, writes what is no value, and goes back to the empty document with Escape.
 The number of an event of the window is that of SDL: 11 is the pointer that leaves, 12 and 13 are the focus, and 14 is the close. After
@@ -100,7 +100,7 @@ struct SessionFaultOperation <: Operation end
 
 OperationModule.evaluate_operation(editor, ::SessionFaultOperation) = error("a fault in an operation")
 
-"An operation that always fails, and whose method only stops in Giulia, because Giulia has no list of the methods of a function. A person can meet such a method of the editor."
+"An operation that always fails, and whose method only stops in Leia, because Leia has no list of the methods of a function. A person can meet such a method of the editor."
 struct SessionStopOperation <: Operation end
 
 OperationModule.evaluate_operation(editor, ::SessionStopOperation) = error("no text has ", length(methods(is_caret_shown)))

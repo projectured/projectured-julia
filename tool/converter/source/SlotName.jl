@@ -1,11 +1,11 @@
-# The slot of a method: the name that Giulia gives it, such as `f(Vector{#1},#1)`.
+# The slot of a method: the name that Leia gives it, such as `f(Vector{#1},#1)`.
 #
 # The converter needs it to find the definition of a message. Two texts define one method when
 # they accept the same calls, so a slot has no name of a type parameter. The rules are those of
-# `TypeParameter.gl` in the compiler of Giulia.
+# `TypeParameter.leia` in the compiler of Leia.
 
 """
-A type in the text of Giulia: its name, and the types in its braces. `<:Item` has the name `<:`
+A type in the text of Leia: its name, and the types in its braces. `<:Item` has the name `<:`
 and one part, a part `name::Type` of a named tuple has the name `name::` and one part, and the
 first use of a type parameter in a slot, such as `#1<:Item`, has the name `#1` and one part.
 """
@@ -32,7 +32,7 @@ const SYMBOL_TEXT = r"Symbol\(\"((?:[^\"\\]|\\.)*)\"\)"
 
 """
 The text of a type with each symbol as Julia prints it, such as `:if` and `:(::)`. The text of a method has `Symbol("if")`, because the text `:if` is no symbol
-there. Giulia also writes `Symbol("⊻=")` in a message, and in the file `numbers`, which needs the text of Giulia.
+there. Leia also writes `Symbol("⊻=")` in a message, and in the file `numbers`, which needs the text of Leia.
 """
 print_symbols(text::AbstractString) = replace(text, SYMBOL_TEXT => found -> repr(Symbol(unescape_string(match(SYMBOL_TEXT, found)[1]))))
 
@@ -61,7 +61,7 @@ and then `Nothing` before all others. A union with `Any` in it is `Any`, and `Un
 """
 function simplify_type(type::TypeTree)
     type.name == "Cvoid" && return TypeTree("Nothing")
-    Symbol(type.name) in SECOND_TYPE_NAMES && return TypeTree(GIULIA_TYPES[getfield(Base, Symbol(type.name))], type.parts)
+    Symbol(type.name) in SECOND_TYPE_NAMES && return TypeTree(LEIA_TYPES[getfield(Base, Symbol(type.name))], type.parts)
     isempty(type.parts) && return type
     if type.name == "Union"
         members = TypeTree[]
@@ -158,7 +158,7 @@ end
 
 """
 The name of a thing with its modules, such as `SampleProgram.Box`. A name that a macro made
-has a number that differs from run to run, so the name in Giulia takes its place.
+has a number that differs from run to run, so the name in Leia takes its place.
 """
 function get_thing_key(names::ProgramNames, thing::Thing)
     thing = get(LANGUAGE_METHOD_THINGS, thing, thing)
@@ -220,7 +220,7 @@ function compute_method_slot(head::AbstractString)
     return string(label, "(", join(types, ","), ")")
 end
 
-"The slot of a message of Giulia in the form of `compute_method_slot`."
+"The slot of a message of Leia in the form of `compute_method_slot`."
 function normalize_slot(slot::AbstractString)
     found = match(r"^(\(::(.*?)\)|[^(]+)\((.*)\)$", slot)
     found === nothing && return String(slot)

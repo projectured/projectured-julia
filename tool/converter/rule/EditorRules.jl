@@ -41,7 +41,7 @@ const EDITOR_PARTS = Dict(
     "cells" => ProgramPart(
         [:test_cell, :test_cell_example, :test_cell_fault_scope, :test_cell_writer_check, :test_untracked_cell, :test_cell_graph, :make_smaller_graph],
         get_editor_modules(KERNEL_TEST_PACKAGES), get_editor_entries(KERNEL_TEST_PACKAGES); julia_tests = [:test_cell_world_age], must_run = true),
-    # The recorded calls of the methods of a key press, and a whole key press with its two draws. A method that Giulia does not
+    # The recorded calls of the methods of a key press, and a whole key press with its two draws. A method that Leia does not
     # take yet only stops here, and these tests call none of them.
     "thin chain" => ProgramPart([:test_recorded_calls, :test_small_calls], [EditorThinChainTest], [joinpath(@__DIR__, "EditorThinChainTest.jl")]; stops = true, must_run = true),
     "key press" => ProgramPart([:test_key_press], [EditorKeyPress], [joinpath(@__DIR__, "EditorKeyPress.jl")]; stops = true, must_run = true))
@@ -60,8 +60,8 @@ end
 
 make_editor_rules(
     "the projectured editor", get_editor_modules(find_editor_packages()), get_editor_entries(find_editor_packages()), find_editor_area;
-    branch = "editor", parts = EDITOR_PARTS, replacements = ["EditorReplacements.gl"],
+    branch = "editor", parts = EDITOR_PARTS, replacements = ["EditorReplacements.leia"],
     session_function = :_print_walkthrough,
-    # One process of Giulia can have 4 GB. The first check of the whole editor, 36,022 definitions, needs more.
-    whole_program_limit = "needs more memory than Giulia has",
+    # One process of Leia can have 4 GB. The first check of the whole editor, 36,022 definitions, needs more.
+    whole_program_limit = "needs more memory than Leia has",
     method_lists = Dict("thin chain" => joinpath(@__DIR__, "EditorThinChain.txt")))

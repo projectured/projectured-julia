@@ -40,7 +40,7 @@ end
 # The long form of a text.
 
 """
-The marks of Julia that Giulia keeps in a text. The converter drops each other one of `HINT_MACROS`. `GC.@preserve items value` is no hint in Giulia:
+The marks of Julia that Leia keeps in a text. The converter drops each other one of `HINT_MACROS`. `GC.@preserve items value` is no hint in Leia:
 it keeps an array alive while the program uses the address of it.
 """
 const KEPT_MARKS = Set{Symbol}(Symbol.(("@inline", "@noinline", "@inbounds", "@propagate_inbounds", "@simd", "@nospecialize", "@preserve")))
@@ -49,7 +49,7 @@ const KEPT_MARKS = Set{Symbol}(Symbol.(("@inline", "@noinline", "@inbounds", "@p
 const SECOND_SIGNS = Dict{Symbol, Symbol}(:≤ => :<=, :≥ => :>=, :≠ => :!=, :÷ => :div, :% => :rem)
 
 """
-The code `x` with each short form in its long one, as Giulia reads it. Two texts with one long form have the same meaning in Giulia. `is_used` says
+The code `x` with each short form in its long one, as Leia reads it. Two texts with one long form have the same meaning in Leia. `is_used` says
 whether something uses the value of `x`.
 """
 function make_long_form(x, is_used::Bool = true)
@@ -441,12 +441,12 @@ get_mark_name(node::SourceNode) = Symbol(replace(get_text(get_parts(node)[1]), r
 is_mark(node::SourceNode) = kind(node) == K"macrocall" && length(get_parts(node)) > 1 && kind(get_parts(node)[1]) in KSet"macro_name ." &&
     (name = get_mark_name(node); name in HINT_MACROS && name !== Symbol("@doc"))
 
-"Whether Giulia has the mark `node` at its place. It takes `@noinline` before a method, and not before a function inside of a method."
+"Whether Leia has the mark `node` at its place. It takes `@noinline` before a method, and not before a function inside of a method."
 is_kept_mark(node::SourceNode) = (name = get_mark_name(node)) in KEPT_MARKS && !(name === Symbol("@noinline") && kind(last(get_parts(node))) == K"function" && is_inside_method(node))
 is_inside_method(node::SourceNode) = (around = node.parent; around !== nothing && (kind(around) in KSet"function do ->" || is_inside_method(around)))
 
 """
-Whether Giulia refuses `node` for another reason than a part of it, so that the converted text takes the place of the whole node: a number such as
+Whether Leia refuses `node` for another reason than a part of it, so that the converted text takes the place of the whole node: a number such as
 `0x1p63` or `-0x1p63`, and a text with a name right before a sign such as `→`, as in `"\$name→"`.
 """
 function has_refused_frame(node::SourceNode)
@@ -463,7 +463,7 @@ is_open_operator_call(node::SourceNode) = kind(node) == K"call" && !is_infix(nod
     is_leaf(get_parts(node)[1]) && !Base.isidentifier(get_text(get_parts(node)[1])) && startswith(get_text(node), get_text(get_parts(node)[1]))
 
 """
-Whether Giulia refuses the text of `node` or of a part of it, where the converted text has another one with the same tree: a mark that Giulia does not have, a sign
+Whether Leia refuses the text of `node` or of a part of it, where the converted text has another one with the same tree: a mark that Leia does not have, a sign
 of a string such as `\\e`, `+(first, others...)`, which is `(+)(first, others...)`, and a node with a refused frame.
 """
 function has_refused_text(node::SourceNode)
@@ -678,7 +678,7 @@ const CONVERTED_TEXT = :converted_text
 "The form of a definition that has the text of the converter, also without the comments and the docstring above it."
 const PLAIN_TEXT = :plain_text
 
-"The text of a definition for Giulia, with the form of the source."
+"The text of a definition for Leia, with the form of the source."
 function write_source_form(names::ProgramNames, converted::ConvertedDefinition)
     definition = converted.definition
     part = find_source_part(names, definition)
@@ -719,14 +719,14 @@ function join_with_source(source::SourceNode, text::String)
     return nothing
 end
 
-"The text of a definition with the comments and the docstring of its statement in the source. A docstring with a value is no text for Giulia."
+"The text of a definition with the comments and the docstring of its statement in the source. A docstring with a value is no text for Leia."
 function add_comments(part::SourcePart, text::String, is_carrier::Bool)
     is_carrier || return text
     behind = isempty(part.behind) ? "" : string("   ", part.behind)
     return string(keep_group_lines(part.comment), get_description(part.node), text, behind)
 end
 
-"A line that starts with `# group` starts a group of definitions in a text for Giulia, so such a line of a comment gets one space more."
+"A line that starts with `# group` starts a group of definitions in a text for Leia, so such a line of a comment gets one space more."
 keep_group_lines(comment::String) = replace(comment, r"^# group "m => "#  group ")
 
 "The docstring above a definition with the new line behind it, or an empty text."

@@ -1,0 +1,32 @@
+# Each test gives `true` in Julia, and Leia has no answer for it yet: its checker refuses the test, or the run stops.
+
+# A type with a symbol as its parameter in front of a rest of arguments.
+function make_change(::Val{:filter}, items, conditions...; size = 1)
+    return (length(conditions), size)
+end
+
+function make_change(::Val{:sort}, items, keys...; size = 1)
+    return (length(keys), -size)
+end
+
+function change_items(items, conditions...; size = 1)
+    return make_change(Val(:filter), items, conditions...; size)
+end
+
+function test_symbol_in_a_type_with_a_rest_of_arguments()
+    return change_items([1], "a", "b"; size = 3) == (2, 3)
+end
+
+# A wait whose number of seconds has a type that only the run knows.
+struct Entry
+    delay::Any
+end
+
+function wait_for_entry(entry::Entry)
+    sleep(entry.delay)
+    return true
+end
+
+function test_sleep_of_an_open_number()
+    return wait_for_entry(Entry(0.001))
+end

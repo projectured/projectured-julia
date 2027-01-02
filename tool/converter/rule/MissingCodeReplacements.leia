@@ -1,0 +1,21 @@
+# The formulas of a program that can run no new code, because it does not have the compiler of Leia. A program with the compiler names `RunCodeReplacements.leia` in the place of this file.
+
+# replaces ProjecturedKernel.OperationModule.evaluate_operation(editor, operation::ComputeFormulasOperation) hash 568f1b53a4dbdaee
+# The value of each formula says that the program computes none, and no task computes it.
+function evaluate_operation(editor, operation::ComputeFormulasOperation)
+    env = operation.environment
+    for formula in _order_formulas(env, operation.formulas)
+        key = compute_formula_key(formula, env)
+        if formula.result_key != key
+            evaluate_operation(editor, ReplaceFormulaResultOperation(formula, env, FormulaError("This part is not available yet: this program can not compute formulas."), key))
+        end
+    end
+    return nothing
+end
+
+# replaces ProjecturedFormula.FormulaModule.wire_result!(formula::FormulaFormula, env::FormulaEnvironment) hash 72e63fa1c8fe5055
+# The value of the formula says that the program computes none, and no task computes it.
+function wire_result!(formula::FormulaFormula, env::FormulaEnvironment)
+    set_cell_computation!(getfield(formula, :current_value), (() -> FormulaError("This part is not available yet: this program can not compute formulas.")))
+    return formula
+end

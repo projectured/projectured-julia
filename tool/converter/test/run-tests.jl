@@ -1,9 +1,9 @@
 # Tests the converter with the small program in `sample/`.
 #
-#     julia --startup-file=no tool/converter/test/run-tests.jl [<giulia>]
+#     julia --startup-file=no tool/converter/test/run-tests.jl [<leia>]
 #
-# <giulia> is the file `giulia` in the root folder of a checkout of Giulia. Without it,
-# the tests start no server, and they do not compare the table with Giulia. The sample then
+# <leia> is the file `leia` in the root folder of a checkout of Leia. Without it,
+# the tests start no server, and they do not compare the table with Leia. The sample then
 # gets the small library in `library/`, and with it the whole library of the checkout.
 
 import InteractiveUtils
@@ -11,29 +11,29 @@ using Base.ScopedValues: with
 using Test
 include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
-using .ConverterModule: get_head, get_signature_call, can_be_in_program, find_constructor_values, run_part, GiuliaAnswer, GiuliaVerdict, Reason, get_reason_text, is_accepted, find_runnable, find_differences, read_json, compute_slot, normalize_slot,
+using .ConverterModule: get_head, get_signature_call, can_be_in_program, find_constructor_values, run_part, LeiaAnswer, LeiaVerdict, Reason, get_reason_text, is_accepted, find_runnable, find_differences, read_json, compute_slot, normalize_slot,
     find_message_kind, REASON_ROWS, MESSAGE_ROWS, split_types,
-    compute_definition_hash, fill_type_names, collect_generator_methods!, read_replacements, run_giulia_server, ask_command, compute_time_limit, write_replacements, NEED_MESSAGES, compute_method_slot, find_method_head, write_stand_in, add_ending,
-    TestOrigin, TestRow, DayRecord, ReplacementUse, run_julia_test, find_julia_outcome, compare_test_outcomes, run_giulia_tests, run_tests_with_new_code, run_executable_test, runs_new_code, is_same_outcome, count_day, make_definition_rows,
+    compute_definition_hash, fill_type_names, collect_generator_methods!, read_replacements, run_leia_server, ask_command, compute_time_limit, write_replacements, NEED_MESSAGES, compute_method_slot, find_method_head, write_stand_in, add_ending,
+    TestOrigin, TestRow, DayRecord, ReplacementUse, run_julia_test, find_julia_outcome, compare_test_outcomes, run_leia_tests, run_tests_with_new_code, run_executable_test, runs_new_code, is_same_outcome, count_day, make_definition_rows,
     write_day_record, read_day_record, write_day_report, find_test_faults, find_gone_tests, find_replacement_faults, make_added_definitions, fill_name_tables, restore_own_texts!,
-    Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
-    ADDED, find_giulia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
-    convert_definition, make_keyword_form, write_other_form!, write_other_forms!, lose_table_values!, find_blocked, judge_definitions!, is_lasting_message, stop_unconverted_methods!, stop_users_of_lost_names!, stop_method!, restore_stopped_methods!, restore_accepted_methods!, find_waiting_callers, join_refused_names, write_stopping_method, write_partial_method, tests_missing_type, find_running_constants, misses_definition, find_lost_names, find_library_type, STOPPING_BODY, stop_idle_methods!, is_inside_module, Need, Conversion, write_type_value!, write_supertype!, make_program_names, TrialProgram, remove_hidden_methods, expand_macros, make_text_form, make_present_form, make_test_returns, has_name_inside, takes_types, describe_giulia_version, read_giulia_version, make_default_form, ProgramNames, has_waiting_method,
-    send_text, start_trial, give_program, ask_for_program, list_branches, read_branch_text, TRIAL_BRANCH, LIBRARY_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_part_form, make_early_form, make_item_form, calls_own_function, find_circle_methods, read_operation_slots,
+    Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, LeiaLibrary,
+    ADDED, find_leia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
+    convert_definition, make_keyword_form, write_other_form!, write_other_forms!, lose_table_values!, find_blocked, judge_definitions!, is_lasting_message, stop_unconverted_methods!, stop_users_of_lost_names!, stop_method!, restore_stopped_methods!, restore_accepted_methods!, find_waiting_callers, join_refused_names, write_stopping_method, write_partial_method, tests_missing_type, find_running_constants, misses_definition, find_lost_names, find_library_type, STOPPING_BODY, stop_idle_methods!, is_inside_module, Need, Conversion, write_type_value!, write_supertype!, make_program_names, TrialProgram, remove_hidden_methods, expand_macros, make_text_form, make_present_form, make_test_returns, has_name_inside, takes_types, describe_leia_version, read_leia_version, make_default_form, ProgramNames, has_waiting_method,
+    send_text, start_trial, give_program, ask_for_program, list_branches, read_branch_text, TRIAL_BRANCH, LIBRARY_BRANCH, get_leia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_part_form, make_early_form, make_item_form, calls_own_function, find_circle_methods, read_operation_slots,
     find_element_type, find_rule_type, RuleType, list_generators, visit_generators!, find_run_methods, find_code_lines, find_last_line, read_method_list, write_method_list, write_list_report, collect_definition_names, write_stored_program, TYPE_ONLY, LISTED_TYPE, MADE_TYPE, find_test_part, ConvertedDefinition, ConvertedProgram, read_program_definitions, SECOND_RUN_LIMITS
 
-isempty(ARGS) || println(describe_giulia_version(read_giulia_version(abspath(ARGS[1]))))
+isempty(ARGS) || println(describe_leia_version(read_leia_version(abspath(ARGS[1]))))
 const SMALL_LIBRARY_WITHOUT_SUPPORT = read_library_files(joinpath(@__DIR__, "library"))
 const SMALL_LIBRARY = add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER)
 
-"Whether a library of Giulia has each function that the sample program with connections calls."
+"Whether a library of Leia has each function that the sample program with connections calls."
 has_connections(library) = all(name -> haskey(library.functions, name), ("getpeername", "acquire", "bytesavailable"))
-const LIBRARY = isempty(ARGS) ? SMALL_LIBRARY : read_giulia_library(ARGS[1])
+const LIBRARY = isempty(ARGS) ? SMALL_LIBRARY : read_leia_library(ARGS[1])
 const SAMPLE_RULES = include(joinpath(@__DIR__, "sample", "SampleRules.jl"))
 const SAMPLE = convert_program(SAMPLE_RULES, LIBRARY)
 const BOXES = convert_program(SAMPLE_RULES, LIBRARY, "boxes")
 const FORMS = convert_program(SAMPLE_RULES, LIBRARY, "forms")
-# The texts of the reports have counts, and a few tests list what stays refused. With the small library, a new function of Giulia changes none of them.
+# The texts of the reports have counts, and a few tests list what stays refused. With the small library, a new function of Leia changes none of them.
 const COUNTED_SAMPLE = LIBRARY === SMALL_LIBRARY ? SAMPLE : convert_program(SAMPLE_RULES, SMALL_LIBRARY)
 const COUNTED_BOXES = LIBRARY === SMALL_LIBRARY ? BOXES : convert_program(SAMPLE_RULES, SMALL_LIBRARY, "boxes")
 const COUNTED_FORMS = LIBRARY === SMALL_LIBRARY ? FORMS : convert_program(SAMPLE_RULES, SMALL_LIBRARY, "forms")
@@ -43,13 +43,13 @@ write_name_call(type) = "get_name_in_julia(get_name_of($type))"
 
 find_indices(name::Symbol, program = SAMPLE) = findall(converted -> converted.thing !== nothing && converted.thing[2] === name, program.definitions)
 get_sample(name::Symbol, program = SAMPLE) = program.definitions[only(find_indices(name, program))]
-"The definition of the sample with the older forms, which it gets when Giulia refuses a block or an `if` as a value."
+"The definition of the sample with the older forms, which it gets when Leia refuses a block or an `if` as a value."
 get_older_sample(name::Symbol, program = SAMPLE) =
     (converted = get_sample(name, program); convert_definition(program.names, converted.definition, union(converted.forms, [:older_forms])))
 get_kinds(converted) = sort!([reason.kind for reason in keys(converted.reasons)])
 
-const MISSING_METHODS = joinpath(@__DIR__, "sample", "MissingMethods.gl")
-"The names of the tests in `MissingMethods.gl`."
+const MISSING_METHODS = joinpath(@__DIR__, "sample", "MissingMethods.leia")
+"The names of the tests in `MissingMethods.leia`."
 list_missing_methods() = [Symbol(found[1]) for found in eachmatch(r"^function (test_\w+)\(\)"m, read(MISSING_METHODS, String))]
 
 "The sample program from a copy of its files, after `change` got the text of one of them."
@@ -114,8 +114,8 @@ module TwoTypeClosures
     end
 end
 
-"The verdicts of a Giulia that accepts each definition that the table accepts."
-make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, converted) in enumerate(program.definitions) if is_accepted(converted))
+"The verdicts of a Leia that accepts each definition that the table accepts."
+make_verdicts(program) = Dict(index => LeiaVerdict(:accepted, "") for (index, converted) in enumerate(program.definitions) if is_accepted(converted))
 
 "The line of the sample of the jumps that starts with `start`."
 find_jump_line(start) = findfirst(startswith(start), readlines(joinpath(@__DIR__, "sample", "JumpProgram.jl")))
@@ -137,7 +137,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test [first(split(SAMPLE.definitions[index].text, '\n')) for index in find_indices(:ShapePair)][2] == "function ShapePair{K}(shape::K) where {K<:Shape}"
         @test startswith(get_sample(:get_first_width).text, "function get_first_width(pair::ShapePair{Box})\n")
         @test get_kinds(get_sample(:TABLE, COUNTED_SAMPLE)) == [:computed_constant, :dictionary]
-        # The word `global` says nothing more at the top level of a module, so the constant has no such word in Giulia.
+        # The word `global` says nothing more at the top level of a module, so the constant has no such word in Leia.
         @test get_sample(:LETTER).text == "const LETTER = 'q'"
         # A constant whose computation always gives the same value stays a constant, and the program computes it.
         @test get_sample(:SMALL_BOX).text == "const SMALL_BOX = Box(3)" && startswith(get_sample(:BELL).text, "const BELL::Char = ")
@@ -148,7 +148,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # An abstract type can have a method, as in Julia.
         @test SAMPLE.definitions[last(find_indices(:Shape))].text == "function Shape(width::Int)\n    return Box(width)\nend"
         @test startswith(get_sample(:count_parts).text, "function count_parts(numbers::Tuple{Vararg{Int}}, parts::Tuple)\n")
-        # Giulia has an index and its functions in a call, and none of them as a value. A closure calls them, when it can know the count of the values.
+        # Leia has an index and its functions in a call, and none of them as a value. A closure calls them, when it can know the count of the values.
         @test get_kinds(get_sample(:take_writer)) == [:function_as_value]
         @test occursin("return ((object, index) -> object[index])\n", get_sample(:take_reader).text) && occursin("apply_to_all(((value) -> string(value)), items)", get_sample(:list_texts).text)
         @test occursin("now::Function = (() -> time())", get_sample(:read_clock).text) && isempty(get_kinds(get_sample(:read_clock)))
@@ -157,7 +157,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("any(((other) -> is_inside(box, (other::Tuple{Int,Int,Int,Int}))), area.boxes)", get_older_sample(:take_box!).text) && occursin("NamedBox((corners::Tuple{Int,Int,Int,Int}), name)", get_older_sample(:name_box).text)
         @test all(name -> ConverterModule.write_source_form(SAMPLE.names, get_sample(name)).state === :source, (:take_box!, :name_box)) && occursin("move_box(box, offset)", get_sample(:find_moved_box).text)
         @test occursin("return (count_sides(box) + count_sides(size))\n", get_sample(:count_both_sides).text)
-        # Giulia has `enumerate` and `zip` as the lists of a loop, so another function gets a list with their values. A call with a point is a support function, and a comparison with one value is a closure.
+        # Leia has `enumerate` and `zip` as the lists of a loop, so another function gets a list with their values. A call with a point is a support function, and a comparison with one value is a closure.
         @test occursin("for (item, other) in zip(items, others)\n", get_sample(:add_products).text) && occursin("for (index, place) in enumerate(eachindex(items))\n", get_sample(:add_products).text)
         @test occursin("for (part, part_2) in zip(items, others)\n", get_older_sample(:has_same_items).text) && occursin(" = Any[]\n    for name in names\n", get_older_sample(:run_steps).text)
         @test get_sample(:measure_texts, COUNTED_SAMPLE).text == "function measure_texts(texts::Vector{String})\n    return broadcast_to_type(Int, length, texts)\nend"
@@ -168,7 +168,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test startswith(get_older_sample(:SQUARE_MOVE).text, "const SQUARE_MOVE::BoxMove = compute_value(BoxMove) do\n    temporary_1 = Int[]\n") && endswith(get_older_sample(:SQUARE_MOVE).text, "\nend")
         # `missing` is a mark that only `===` and the program take.
         @test occursin("get_part_or(parts, place, missing) !== missing", get_sample(:has_part).text) && get_kinds(get_sample(:is_equal_to_missing)) == [:other_form]
-        # Giulia decides about each `...` but the one on the left side.
+        # Leia decides about each `...` but the one on the left side.
         @test [get_kinds(get_sample(name)) for name in (:get_largest_part, :add_last, :get_rest)] == [Symbol[], Symbol[], [:splat_in_target]]
         @test occursin("return [items..., last]\n", get_sample(:add_last).text) && occursin("first, rest... = items\n", get_sample(:get_rest).text)
         @test get_sample(:repeat_text).text == "function repeat_text(text::String; options...)\n    return repeat_letter(text; options...)\nend"
@@ -176,7 +176,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("function check_shelf(shelf::Shelf{T}, type::Type{D}) where {T, D}\n    return ((T <: D) ? ", get_sample(:check_shelf).text) && occursin("holds_type(shelf.last_item, type)", get_sample(:check_shelf).text)
         @test startswith(get_sample(:describe_type).text, "function describe_type(type::Type{T}) where {T}\n    return (type, fieldcount(type), $(write_name_call("type")))\n")
         @test startswith(get_sample(:make_type_list).text, "function make_type_list(::Type{T}, item) where {T}\n") && occursin("(type, type2)", get_sample(:name_type).text)
-        # A limit in Giulia names no other variable of its type, so a list gets a wider type first, and then the type of its values.
+        # A limit in Leia names no other variable of its type, so a list gets a wider type first, and then the type of its values.
         @test occursin("temporary_1 = Page{<:Tag}[]\n", get_older_sample(:list_pages).text) && occursin("return narrow_list(temporary_1)", get_older_sample(:list_pages).text)
         @test occursin(LIBRARY === SMALL_LIBRARY ? "for item in reverse(items)\n" : "for item in reverse_iterator(items)\n", get_sample(:join_backwards_in_loop).text)
         # The form that a macro writes, with the names in the type and the values behind it.
@@ -184,7 +184,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("return \"none\"", get_sample(:get_early_sign).text) && occursin("return \"star\"", get_sample(:get_late_sign).text) && SampleProgram.get_sign_text(Val(:star)) == "star"
         # The pairs decide the types of a dictionary, and a rule over written names gives a keyword for each name.
         @test find_element_type(SAMPLE.names, last(only(list_generators(get_sample(:list_line_sizes).definition)))) == Pair{String, Int}
-        # Giulia does not know the argument of the closure, so an empty dictionary gets its types from the text.
+        # Leia does not know the argument of the closure, so an empty dictionary gets its types from the text.
         @test LIBRARY === SMALL_LIBRARY || occursin("return map(((leaflet) -> Dict{String,Int}(((line => length(line)) for line in leaflet.lines))), leaflets)\n", get_sample(:list_line_sizes).text)
         @test occursin("make_filled_dictionary(", get_older_sample(:list_filled_sizes).text) && occursin("make_open_dictionary(", get_older_sample(:list_row_sizes).text)
         @test occursin("left = ", get_sample(:write_wide_sides).text) && occursin("right = ", get_sample(:write_wide_sides).text) && occursin("remove_named_values(sides, (middle = 0,))", get_sample(:drop_middle).text)
@@ -214,7 +214,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test get_sample(:Box).text == "struct Box <: Shape\n    width::Int\nend"
         @test get_sample(:get_area).text == "function get_area(box::Box)\n    return (box.width * box.width)\nend"
         @test get_sample(:get_label_type).text == "function get_label_type()\n    return Label\nend"
-        # A second name of a type becomes the first one, and `isnothing` and `a ? b : c` get the forms of Giulia.
+        # A second name of a type becomes the first one, and `isnothing` and `a ? b : c` get the forms of Leia.
         @test get_older_sample(:describe, COUNTED_SAMPLE).text == """
             function describe(label::Union{Nothing,Label})
                 if (label === nothing)
@@ -226,7 +226,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                     return "small"
                 end
             end"""
-        # An `if` gives no value in Giulia, so each branch sets the variable.
+        # An `if` gives no value in Leia, so each branch sets the variable.
         @test get_sample(:choose).text == """
             function choose(count::Int)
                 result = (if (count > 1)
@@ -238,8 +238,8 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                 return result
             end"""
         @test get_sample(:SecondName).text == "const SecondName = Label"
-        # The newest method is the only one in Giulia, and `invoke` gets the types of all arguments.
-        # A Giulia without `invokelatest` gets the call itself, and so does the older form.
+        # The newest method is the only one in Leia, and `invoke` gets the types of all arguments.
+        # A Leia without `invokelatest` gets the call itself, and so does the older form.
         @test get_sample(:call_newest, COUNTED_SAMPLE).text == "function call_newest(box::Box)\n    return (invokelatest(get_area, box) + get_area(box))\nend"
         @test get_older_sample(:call_newest, COUNTED_SAMPLE).text == "function call_newest(box::Box)\n    return (get_area(box) + get_area(box))\nend"
         @test occursin("invoke(measure, Tuple{Box}, box)", get_sample(:call_default).text)
@@ -251,11 +251,11 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test get_sample(:call_action).text == "function call_action(action::Function, box::Box)\n    return (action(box)::Int)\nend"
         @test get_sample(:call_get_area).text == "function call_get_area(box::Box)\n    return call_action(get_area, box)\nend"
         @test get_sample(:make_boxes).text == "function make_boxes(width::Integer)\n    return Shape[Box(width)]\nend"
-        # `push!` gives no value in Giulia, so its list gets a name.
+        # `push!` gives no value in Leia, so its list gets a name.
         @test get_sample(:add_box!).text == "function add_box!(box::Box)\n    temporary_1 = make_boxes(1)\n    push!(temporary_1, box)\n    return temporary_1\nend"
         # A type parameter that is always the type of an argument is `typeof` of it, but not one that also stands inside another type.
         @test occursin("fieldcount(typeof(a))", get_sample(:have_equal_fields).text) && occursin("where {T}\n    return T\nend", get_sample(:get_item_type).text)
-        # A method of a function of the language has the name of the function in its slot, without the `Base.` of its text. The library of Giulia has more such functions.
+        # A method of a function of the language has the name of the function in its slot, without the `Base.` of its text. The library of Leia has more such functions.
         methods = [converted for converted in COUNTED_SAMPLE.definitions if converted.thing !== nothing && converted.thing[1] === Base && !(converted.thing in COUNTED_SAMPLE.names.own_things) && !(converted.thing[2] in (:isempty, :getproperty, :convert, :eltype, :invperm))]
         @test all(is_accepted, methods)
         @test [compute_slot(converted) for converted in methods] == ["length(Texts)", "getindex(Texts,Int)", "==(Box,Box)",
@@ -274,10 +274,10 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
     end
 
     @testset "the questions whether a function of Julia has a method" begin
-        # For each type of the program and of Giulia, the written methods give the answer of Julia.
+        # For each type of the program and of Leia, the written methods give the answer of Julia.
         names = COUNTED_FORMS.names
         definitions = [converted.definition for converted in SAMPLE.definitions]
-        types = Any[find_program_types(names, definitions); find_giulia_types(names)]
+        types = Any[find_program_types(names, definitions); find_leia_types(names)]
         for question in SAMPLE_RULES.method_questions
             answers = [definition for definition in make_method_answers(names, definitions) if definition.form.args[1].args[1].args[1].name === question.name]
             signatures = [compute_signature_type(answer) for answer in answers if answer.form.args[2].args[1].args[1]]
@@ -291,13 +291,13 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test add_shared_types!(Any[Tuple{Int, Any}, Tuple{Any, Int}, Tuple{String, String}]) == [Tuple{Int, Any}, Tuple{Any, Int}, Tuple{String, String}, Tuple{Int, Int}]
     end
 
-    @testset "the forms that Giulia has in another way" begin
+    @testset "the forms that Leia has in another way" begin
         # The tests of the part run in both languages, so they compare the results. Here are the texts of a few forms.
         refused = [converted.thing[2] for converted in COUNTED_FORMS.definitions if !is_accepted(converted)]
         # The small library has no dictionary, no set, no pair, no range, no `haskey`, no `reverse`, no `findfirst`, no `lastindex`, no `eachindex`, no `something`, no `occursin`, no regular expression, no `drop`, no `Fix2` and no task.
         @test refused == [:join_kinds, :choose_name, :gather_numbers, :run_work_line, :name_size, :describe_calls, :add_in_order, :list_sizes, :count_letters, :write_marks, :list_line_sizes, :index_open_pairs, :split_named_sizes, :join_named_values, :sum_item_places, :make_paper, :make_with_field, :write_one_side, :write_kinds, :write_short, :is_blank_part, :make_free_path, :join_part, :drop_up_to, :list_limits, :describe_limits, :list_axis_values, :has_plain_fields, :make_table, :join_backwards_in_loop, :find_in_part, :list_numbers, :has_only_numbers, :measure_team, :list_swaps, :list_message_parts, :get_sides, :take_box!, :find_moved_box, :sum_middle, :get_checked_item, :get_sample_folder, :take_three_bytes, :count_marked_texts, :add_moved_boxes!, :PlaceNotes, :make_typed_table, :set_part!, :add_to_each!, :copy_each!, :drop_value, :put_first!, :make_number_row, :list_type_rows, :make_named_steps, :list_name_sizes, :make_name_size, :join_rows, :add_type_rows!, :copy_type_rows, :change_name_sizes!, :read_failure, :list_rest_of, :split_key_words, :take_first_text!, :make_small_symbol, :explain_write, :drop_letters, :order_items, :pair_sizes, :count_lines_with, :draw_given, :measure_kinds, :collect_even_sides, :collect_numbers, :collect_kinds, :join_sides, :sum_counts, :count_by_name, :read_joined_number, :list_shape_pairs, :has_mark, :keep_known!, :sort_by_width!, :read_point_text, :find_last_word, :find_first_word, :list_pair_rows, :list_mixed_rows, :count_matches, :describe_query, :TitleRow, :SIZE_PATTERN, :read_page_size, :list_word_pair,
             :count_marks_in, :join_other_words, :find_free_number, :count_groups, :write_raw_word, :multiply_safely, :encode_bytes, :has_program, :keep_first_line!, :COUNT_PATTERN, :WIDE_COUNT_PATTERN, :is_wide_count, :print_shape_session, :has_same_objects, :has_types, :compare_numbers, :list_command_words, :count_file_lines, :list_first_numbers, :has_line_break, :list_tag_options, :list_other_items, :read_both_ends, :list_named_results, :find_passed_tests, :press_keys, :make_named_side, :count_after_change, :get_compared_value, :are_near, :have_small_sums, :find_own_size, :make_size_tables, :count_own_sizes, :pick_names, :list_log_lines, :list_code_names, :NamedTuple, :print_for_small_place, :count_place_kinds, :list_steps, :find_lonely_mark, :MARK_PATTERN, :is_mark_text, :count_known_mark, :make_mark_words, :print_short, :list_all_parts, :count_place_rows, :test_forms_names, :test_forms_folds, :test_forms_the_start_of_an_application, :test_forms_pairs_types_and_functions_from_outside, :test_forms_a_method_that_gives_its_arguments_to_a_function_of_the_language, :test_forms_calls_that_no_method_takes, :test_forms_functions_for_lists_and_pairs, :test_forms_local_functions_and_closures, :test_forms_sets_joined_lists_pairs_and_digits, :test_forms_a_type_keywords_a_place_and_a_rule_as_one_value, :test_forms_two_open_texts_and_an_early_function, :test_forms_a_function_that_only_throws_open_names_a_missing_task_and_mixed_literals, :test_forms_the_key_of_a_value, :test_forms_words_in_the_text_of_an_exception, :test_forms_a_type_that_only_the_run_knows_with_names_for_its_values, :test_forms_a_check_of_an_exception, :test_forms_a_local_name_of_a_type_a_hidden_function_bytes_and_pairs, :test_forms_the_lines_of_the_log, :test_forms_copies_common_values_and_the_better_method, :test_forms_forms_that_stay_as_they_are]
-        # Giulia has the random numbers of Julia, but none of a type.
+        # Leia has the random numbers of Julia, but none of a type.
         @test occursin("share = rand()\n", get_sample(:pick_names).text) && occursin(", rand(names))\n", get_sample(:pick_names).text) && get_kinds(get_sample(:pick_names)) == (LIBRARY === SMALL_LIBRARY ? [:range] : Symbol[])
         form = :(make_random_mark() = rand(UInt32, 3))
         @test isempty(get_sample(:make_random_mark).reasons) && get_sample(:make_random_mark).text == "function make_random_mark()\n    return rand(UInt32)\nend"
@@ -312,9 +312,9 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("return NamedSizes(narrow_list(temporary_1))", get_older_sample(:split_named_sizes).text)
         @test occursin("break", get_older_sample(:find_first_long).text) && occursin("throw(ArgumentError(", get_older_sample(:find_first_long).text)
         @test occursin("temporary_3 = join_two_lists(join_two_lists(temporary_1, [", get_older_sample(:join_named_values).text) && occursin("return join_two_lists(join_two_lists(temporary_3, temporary_2), [", get_older_sample(:join_named_values).text) && occursin("    kind::Union{Shape,Type}\n", get_older_sample(:ShapeChoice).text)
-        # A type that a function gives makes a record, and the answers of Giulia ask for a `collect` of the parts of an own list.
+        # A type that a function gives makes a record, and the answers of Leia ask for a `collect` of the parts of an own list.
         @test occursin("return get_note_type(Note)(name, 1)\n", get_sample(:make_first_note).text)
-        # Only the run knows the list of an argument without a type and of a variable. The type of a written list tells Giulia enough.
+        # Only the run knows the list of an argument without a type and of a variable. The type of a written list tells Leia enough.
         @test occursin("Any[get_list_parts(items)..., value, get_list_parts(items)...]", get_older_sample(:put_between).text) && occursin("Any[wanted, get_list_parts(team)...]", get_older_sample(:find_members).text)
         @test occursin("[items..., last]", get_sample(:add_last).text) && occursin("Any[get_list_parts(swaps)..., get_list_parts(more)...]", get_older_sample(:list_swaps).text) && occursin("Any[swaps..., more...]", get_sample(:list_swaps).text)
         form = :(join_items(items::Vector{Int}, value) = [items..., value]); definition = Definition(:method, SampleProgram, "", 1, form, form, nothing)
@@ -412,7 +412,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("isa PlainTag", get_sample(:is_tag_of_value).text) && !occursin("Tag =", get_sample(:is_tag_of_value).text)
         @test occursin("get_side_2 = (step + 1)", get_sample(:sum_side_steps).text) && occursin("+ get_side(box)", get_sample(:sum_side_steps).text)
         @test occursin("return list_bytes(value)", get_sample(:list_value_bytes).text) && (LIBRARY === SMALL_LIBRARY || occursin("push!(options, (:count => count))", get_sample(:list_tag_options).text))
-        # Giulia needs a value of a shared variable before the closure that gives it one. An argument with this name of another function is no use of the variable.
+        # Leia needs a value of a shared variable before the closure that gives it one. An argument with this name of another function is no use of the variable.
         @test occursin("    x = nothing\n    y = nothing\n    function read_mark(place)\n", get_sample(:list_mark_places).text)
         # A local function outside of the `catch` block gets the trace from its calls in the block.
         traced = get_sample(:describe_fault).text
@@ -488,7 +488,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("return String(parts[1])\n", convert_definition(SAMPLE.names, get_sample(:find_first_word).definition, Set([make_text_form("the value", "the result")])).text)
         # The program uses the value of `find_marker`, whose only method throws, and no value of `stop_first`.
         @test startswith(get_sample(:find_marker).text, "function find_marker(kind, item)::Any\n") && occursin("marker = find_marker(kind, item)\n", get_sample(:use_marker).text)
-        # `getfield` and `isdefined` of a newer Giulia take a name of an open type, so only a message for the method with this text gives the name a type there.
+        # `getfield` and `isdefined` of a newer Leia take a name of an open type, so only a message for the method with this text gives the name a type there.
         @test convert_definition(SAMPLE.names, get_sample(:count_set_fields).definition, Set([:exact_field_name])).text == get_sample(:count_set_fields).text
         program = ConvertedProgram(SAMPLE.names, copy(SAMPLE.definitions), String[], nothing, SAMPLE.replacements)
         @test write_other_form!(program, only(find_indices(:count_set_fields)), "the name of a field needs a value of an exact type, name gives Any; test it with `isa` first") && occursin("isdefined(value, (name::Symbol))", get_sample(:count_set_fields, program).text)
@@ -504,7 +504,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test find_message_kind("fetch needs a value of an exact type, work gives Any; a closure can change it at each call, so copy it into another variable, and test this one with `isa` first") === :open_wait
         fetching = convert_definition(SAMPLE.names, get_sample(:fetch_any_work).definition, Set([:open_wait, :older_forms])).text
         @test occursin("fetch((temporary_1::CountedWork))\n    else\n        temporary_2 = fetch_value(temporary_1)\n", fetching)
-        # Giulia takes the parts of no range in a tuple, and only the run can refuse a call for which a check expects an exception.
+        # Leia takes the parts of no range in a tuple, and only the run can refuse a call for which a check expects an exception.
         @test find_message_kind("`...` needs a tuple, a pair, an array, a text, a character or a number, :(Int, Int) gives UnitRange{Int}") === :own_list_parts
         @test startswith(convert_definition(SAMPLE.names, get_sample(:list_first_numbers).definition, Set([:own_list_parts, :older_forms])).text, "function list_first_numbers(count)\n    return (collect(")
         checks = get_sample(:test_forms_a_check_of_an_exception, FORMS)
@@ -512,9 +512,9 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             "= DimensionMismatch(\"the sides differ\")\n", " isa DimensionMismatch) && isequal("))
         checks = convert_definition(FORMS.names, checks.definition, Set([:counted_call])).text
         @test occursin("add_named(; open_value((second = 2,))...)\n", checks) && occursin("add_named(; open_value((;))...)\n", checks)
-        # The message of Giulia names the keyword, and a call that gives it keeps its text.
+        # The message of Leia names the keyword, and a call that gives it keeps its text.
         @test find_message_kind("add_named() needs the keyword first") === :open_splat
-        # Behind a `;`, Giulia takes the parts of a tuple with names, and `()` has no names.
+        # Behind a `;`, Leia takes the parts of a tuple with names, and `()` has no names.
         @test occursin(r"else\n +(\w+) = \(;\)\n +end\n.*; start = 2, \1\.\.\.\)"s, get_older_sample(:count_row_marks).text)
         @test get_sample(:EDGE_NAMES).text == "const EDGE_NAMES = (\"left\", \"right\")" && is_accepted(get_sample(:EDGE_NAMES))
         additions = convert_definition(SAMPLE.names, get_sample(:try_additions).definition, Set([:counted_call, make_keyword_form("first")])).text
@@ -559,7 +559,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test startswith(get_small(:StartedRun).text, "mutable struct StartedRun\n    command::Never\n    state::Int\n    function StartedRun(command::Never)") && isempty(get_kinds(get_small(:StartedRun)))
         @test occursin(r"\n    run::Union\{(Nothing,StartedRun|StartedRun,Nothing)\}\n    rules::Vector\{WordRule\}\n    words::Vector\{String\}\n", get_small(:WorkRecord).text)
         @test occursin("String[word]", get_small(:make_work_record).text)
-        # The library of Giulia decides which types are missing, so the field has the type as soon as the library has it.
+        # The library of Leia decides which types are missing, so the field has the type as soon as the library has it.
         library = add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER)
         library.types["Process"] = 0; push!(library.names, "Process")
         with_process = convert_definition(convert_program(SAMPLE_RULES, library, "forms").names, get_small(:WorkState).definition)
@@ -606,11 +606,11 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         message = string("this array needs String, getindex(RegexMatch, Int) where {String} ", gives)
         @test find_message_kind(message) === :text_part && occursin("String[String(found[1]), String(found[2])]\n", write_pattern_form(:list_word_pair, message))
         @test find_message_kind(string("length needs a value of an exact type, name ", gives, "; test it with `isa` first")) === :present_value
-        # Nothing can change the value of a constant in Giulia.
+        # Nothing can change the value of a constant in Leia.
         @test startswith(get_sample(:SIDE_NAMES).text, "const SIDE_NAMES::Vector{SideName} = SideName[") && occursin("SIDE_NAMES[place].name", get_sample(:get_side_name).text)
         @test is_accepted(get_sample(:copy_side_name!))
         @test all(name -> Reason(:changed_constant, "SIDE_NAMES") in keys(get_sample(name).reasons), (:add_side_name!, :drop_side_names!, :change_side_name!))
-        # Giulia asks for an exact type of these two values, and Julia tests both of them in the same way.
+        # Leia asks for an exact type of these two values, and Julia tests both of them in the same way.
         @test convert_definition(SAMPLE.names, get_sample(:NUMBER_COUPLE).definition, Set([:exact_value])).text == "const NUMBER_COUPLE::Couple{Int,String} = (Couple(1, \"one\")::Couple{Int,String})"
         @test occursin("; box::Box = (find_shared_box(:shared)::Box))\n", convert_definition(SAMPLE.names, get_sample(:measure_default).definition, Set([make_default_form("box")])).text)
         program = convert_program(SAMPLE_RULES, SMALL_LIBRARY, "forms")
@@ -645,25 +645,25 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("return NamedTuple{names}(sizes)\n", write_form(:(make_named_sizes(names, sizes) = NamedTuple{names}(sizes))))
         @test occursin("return NamedTuple{(name,)}((size,))\n", write_form(:(make_named_size(name::Symbol, size) = NamedTuple{(name,)}((size,)))))
         @test occursin("return NamedTuple{names}(Tuple(((size + 1) for size in sizes)))\n", write_form(:(make_larger_sizes(names, sizes) = NamedTuple{names}(Tuple(size + 1 for size in sizes)))))
-        # The two orders of a sort are constants of the library of Giulia when it has them, and a reason when it does not.
+        # The two orders of a sort are constants of the library of Leia when it has them, and a reason when it does not.
         form = :(choose_order(is_reversed::Bool) = is_reversed ? Base.Order.Reverse : Base.Order.Forward)
         find_missing_values() = Set(reason.detail for reason in keys(convert_definition(convert_program(SAMPLE_RULES, library, "forms").names, Definition(:method, SampleProgram, "", 1, form, form, nothing)).reasons) if reason.kind === :library_value)
         @test find_missing_values() == Set(["Forward", "Reverse"])
         push!(library.names, "Forward", "Reverse")
         @test isempty(find_missing_values()) && occursin("Reverse", write_form(form)) && occursin("Forward", write_form(form))
-        # Giulia has two types of texts, so a method for both of them takes each `AbstractString`.
+        # Leia has two types of texts, so a method for both of them takes each `AbstractString`.
         pairs = ConverterModule.read_argument_types("(items::Vector{Pair{A,Any}}, others::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}")
         @test pairs == [["Vector{Pair{A,Any}}"], ["Vector{Pair{A,B}}"]] && !takes_types([["AbstractVector"], ["AbstractVector"]], pairs) && takes_types(pairs, pairs) && takes_types([["Any"], ["Any"]], pairs)
         @test takes_types([["String", "SubString{String}"]], [["AbstractString"]]) && !takes_types([["String"]], [["AbstractString"]])
         joined = only(converted for converted in convert_program(SAMPLE_RULES, library).definitions if converted.thing == (SampleProgram, :join_rules))
         @test is_accepted(joined) && occursin("return (outer ∘ inner)", joined.text)
-        # The documentation of a function is a value that Giulia does not have. A definition with a documentation stays a definition.
+        # The documentation of a function is a value that Leia does not have. A definition with a documentation stays a definition.
         @test occursin("LibraryMacro", string(expand_macros(SAMPLE_RULES, SampleProgram, :(string(@doc make_corner)))))
         @test expand_macros(SAMPLE_RULES, SampleProgram, :(@doc "The width." get_width(box) = box.width)).head === :(=)
         # The macro for a date format gives the value that the constructor makes, as in Julia.
         dates = ConverterModule.Dates; date_macro = Expr(:macrocall, GlobalRef(dates, Symbol("@dateformat_str")), LineNumberNode(1), "yyyy-mm-dd\\THH")
         @test expand_macros(SAMPLE_RULES, SampleProgram, date_macro) == Expr(:call, GlobalRef(dates, :DateFormat), "yyyy-mm-dd\\THH")
-        # Giulia takes only a `Bool` behind `||`, and then the converter writes both results.
+        # Leia takes only a `Bool` behind `||`, and then the converter writes both results.
         printed = get_sample(:show_size)
         @test occursin("return ((size === nothing) || print_size(io, size))", printed.text)
         @test occursin("    if !(size === nothing)\n        return print_size(io, size)\n    else\n        return true\n", convert_definition(FORMS.names, printed.definition, Set([:open_call])).text)
@@ -697,7 +697,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                 first_size_2 = sizes[2]
             """)
         @test occursin("value_2 = \"a\"", get_sample(:keep_apart).text) && !occursin("value_2", get_sample(:share_value).text)
-        # A variable that gets its first value in a `try` has none after it in Giulia.
+        # A variable that gets its first value in a `try` has none after it in Leia.
         @test get_older_sample(:find_divisor).text == """
             function find_divisor(x::Int, y::Int)
                 temporary_1 = function ()
@@ -722,7 +722,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                 return ((a + (10 * b)) + (100 * c))
             end"""
         @test occursin("return (0, pair..., items..., value...)\n", get_sample(:join_items).text) && occursin("return (items...,)\n", get_sample(:copy_items).text)
-        # A number in the text names its field in Giulia too. For a place that a closure gets, a support function gives the field.
+        # A number in the text names its field in Leia too. For a place that a closure gets, a support function gives the field.
         @test all(part -> occursin(part, get_sample(:get_first_field).text), ("isdefined(value, 1)", "getfield(value, 1)"))
         @test convert_definition(SAMPLE.names, get_sample(:get_first_field).definition, Set([:exact_field_name, :exact_read_name])).text == get_sample(:get_first_field).text
         @test occursin("(place::Int) -> (get_field_at(a, place) == get_field_at(b, place))", get_sample(:have_equal_fields, COUNTED_SAMPLE).text)
@@ -788,7 +788,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         write_order(forms...) = [convert_definition(SAMPLE.names, SAMPLE.definitions[index].definition, Set{Symbol}(forms)).text for index in find_indices(:isless)]
         @test any(text -> occursin("return isless((a.year, a.month), (b.year, b.month))\n", text), write_order())
         @test any(text -> occursin("return (cmp((a.year, a.month), (b.year, b.month)) < 0)\n", text), write_order(:older_forms))
-        # A variable with values of two types keeps the text of Julia, because Giulia gives it the wider type. So a message about it asks for no other form.
+        # A variable with values of two types keeps the text of Julia, because Leia gives it the wider type. So a message about it asks for no other form.
         program = convert_program(SAMPLE_RULES, SMALL_LIBRARY, "forms")
         for (name, message) in (:build_chain => "chain is ChainEnd, ChainLink(Int, ChainEnd) gives ChainLink", :count_chosen => "chosen is Vector{Any}, Int[1] gives Vector{Int}",
                 :describe_growth => "temporary_1 is Vector{Int}, the value gives Bool; write temporary_1::Any = …", :count_by_branch => "part is Int, (length(text) / 2) gives Float64",
@@ -813,7 +813,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             "has_same_letters(AbstractString, AbstractString) calls itself and has no written result type"])
         @test write_other_forms!(program, [place], Set(place), messages) == Set(place)
         @test occursin("in zip(text, collect(other))\n", program.definitions[place].text) && occursin(")::Bool\n", program.definitions[place].text)
-        # Giulia decides about a union as a value.
+        # Leia decides about a union as a value.
         form = :(measure() = Union{Nothing, Label})
         wide = convert_definition(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing))
         @test wide.text == "function measure()\n    return Union{Nothing,Label}\nend" && isempty(wide.reasons)
@@ -855,14 +855,14 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             end"""
         @test occursin("    before = @atomic turn.name\n    @atomic turn.name = name\n    return string(before, (@atomic turn.name))\n", ConverterModule.write_source_form(SAMPLE.names, get_sample(:give_turn!)).text)
         @test collect(keys(get_sample(:add_turn!).reasons)) == [Reason(:task, "@atomic")]
-        # Giulia has the `convert` of Julia, also with methods of the program.
+        # Leia has the `convert` of Julia, also with methods of the program.
         @test occursin("holder.value = convert(T, value)\n", get_sample(:change_value!).text) && occursin("return convert(Float64, number)\n", get_sample(:get_real).text)
         @test occursin("return convert(Vector{Shape}, shapes)\n", get_sample(:get_shapes).text)
         @test occursin("return convert(Label, text)\n", get_sample(:make_label).text) && startswith(get_sample(:convert).text, "function Base.convert(::Type{Label}, text::String)")
         @test occursin("return convert(typeof(", get_sample(:convert_part).text) && occursin(r"return get\(Dict\(\[.*\"S\".*\"M\".*\"L\"\)\]\), size, \"\?\"\)\n", get_sample(:name_size, COUNTED_SAMPLE).text)
         # A docstring in the code of a macro leaves the function, and a method of the type of a function is one of the function.
         @test get_sample(:double_square).definition.macro_name === Symbol("@define_power")
-        # A constant with a hidden name has the number of the loaded module, and a name of its own in Giulia.
+        # A constant with a hidden name has the number of the loaded module, and a name of its own in Leia.
         limits = [only(need.thing[2] for need in get_sample(name).needs if occursin("limit", string(need.thing[2]))) for name in (:get_lower_limit, :get_upper_limit)]
         @test [getglobal(SampleProgram, name) for name in limits] == [3, 8] && allunique(get_name(SAMPLE.names, (SampleProgram, name)) for name in limits)
         @test isempty(get_sample(:get_lower_limit).reasons)
@@ -879,7 +879,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test isempty(find_lost_names(SAMPLE.names, SAMPLE.definitions))
         @test only(find_lost_names(SAMPLE.names, filter(converted -> converted.thing === nothing || converted.thing[2] !== :lamp_on, SAMPLE.definitions))) ==
             "no definition gives the name Main.SampleProgram.lamp_on, which SampleForms.jl:$(get_sample(:press_switch!).definition.line) needs"
-        # The second forms, which an answer of Giulia asks for.
+        # The second forms, which an answer of Leia asks for.
         convert_again(name, form) = convert_definition(SAMPLE.names, get_sample(name).definition, Set([form])).text
         @test startswith(convert_again(:count_even, :result_type), "function count_even(n::Int)::String\n")
         @test startswith(convert_again(:find_shape, :result_type), string("function ", ConverterModule.get_name(SAMPLE.names, (SampleProgram, :find_shape)), "(size::Int)::Union{Nothing,Box,Label}\n"))
@@ -901,8 +901,8 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         message = "count_odd(Int) calls itself through count_even(Int), and none of them has a written result type"
         @test !write_other_form!(program, index, message, Set([Set([:result_type])]))          # an earlier message of the same answer tried this form
         @test write_other_form!(program, index, message) && program.definitions[index].forms == Set([:result_type])
-        @test !write_other_form!(program, index, message)                  # Giulia refuses the second form too
-        # The type that Julia finds for a result can be too exact for Giulia, and then the result is open.
+        @test !write_other_form!(program, index, message)                  # Leia refuses the second form too
+        # The type that Julia finds for a result can be too exact for Leia, and then the result is open.
         @test find_message_kind("a part with the type @NamedTuple{size::Vector} in the type of a tuple with names is not in the language yet; write `Any`") === :named_tuple_part
         message = "the result of count_odd(Int) is String, count_even(Int) gives Any"
         @test write_other_form!(program, index, message) && occursin("function count_odd(n::Int)::Any\n", program.definitions[index].text) && !write_other_form!(program, index, message)
@@ -911,7 +911,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("temporary_1 = Tuple{Any,Any}[]\n", get_older_sample(:count_known_places).text) && occursin("known = narrow_list(temporary_1)\n", get_older_sample(:count_known_places).text)
         # A round with a large program writes a line, and a small one writes none.
         @test occursin(r"^\d\d:\d\d:\d\d round 2: 31009 definitions asked, 177 refused, 40 s\n$", sprint(ConverterModule.write_round_line, 2, 31009, 177, 39.6)) && sprint(ConverterModule.write_round_line, 1, 20, 0, 0.1) == ""
-        # Giulia names one method of a circle, and each method of the function that calls the function gets the form.
+        # Leia names one method of a circle, and each method of the function that calls the function gets the form.
         indices = find_indices(:find_number, program); refused = Set(indices[2])
         errors = Dict(indices[2] => ["find_number(Vector{Any}) calls itself and has no written result type"])
         @test write_other_forms!(program, collect(eachindex(program.definitions)), refused, errors) == Set(indices[2:3])
@@ -959,17 +959,17 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                       ("count_even(Int)", "`*` needs two numbers"), ("iterate(Flatten)", "iterate(Flatten) calls itself through find_number(Vector{Any}), and none of them has a written result type")]
             entries = join((string("{\"slot\": \"", slot, "\", \"line\": 1, \"message\": \"", message, "\"}") for (slot, message) in errors), ", ")
             write(joinpath(folder, "answer-1"), "{\"program\": 1, \"errors\": [$entries]}"); write(joinpath(folder, "answer-2"), "{\"program\": 2, \"errors\": []}")
-            command = joinpath(folder, "giulia")
+            command = joinpath(folder, "leia")
             write(command, """
                 #!/bin/sh
                 cd "$folder"
-                [ "\$1" = show ] && { printf '# program 0, groups: library.gl\\n\\n# group library.gl\\n'; exit; }
+                [ "\$1" = show ] && { printf '# program 0, groups: library.leia\\n\\n# group library.leia\\n'; exit; }
                 [ "\$1" = set ] || { echo "\$*" >> branches; echo '{"program": 0}'; exit; }
                 cat > text; echo "\$*" >> requests; cat answer-\$(wc -l < requests)
                 """)
             chmod(command, 0o755)
             sent = [find_indices(:Envelope, program); find_indices(:find_number, program); find_indices(:get_number, program); find_indices(:double_number, program); find_indices(:count_even, program)]
-            answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+            answer = LeiaAnswer("0000000", Dict{Int, LeiaVerdict}(), String[])
             kept, _ = judge_definitions!(answer, program, sent, sent, TrialProgram(command, "main", 0); keeps_refused = false)
             @test kept == sort!(setdiff(sent, find_indices(:count_even, program)))
             # Only the last answer says which errors have no definition of the program. The error of the library in the first answer went away.
@@ -978,26 +978,26 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             @test isempty(ConverterModule.find_errors!(Returns(false), lost, program, sent, [], [Dict("slot" => "iterate(Zip)", "message" => "a new error")])) && lost == ["iterate(Zip): a new error"]
             # Each request has the next form of the whole branch, with the text of the start branch behind it.
             @test readlines(joinpath(folder, "requests")) == ["set converter-trial --from $number --whole --numbers-of converter --all" for number in (0, 1)]
-            @test startswith(read(joinpath(folder, "text"), String), "# group ") && endswith(read(joinpath(folder, "text"), String), "\n\n# group library.gl\n")
+            @test startswith(read(joinpath(folder, "text"), String), "# group ") && endswith(read(joinpath(folder, "text"), String), "\n\n# group library.leia\n")
             # With `stops`, a refused method gets a body that only stops. A method with an error that needs it waits, and keeps its own body when its error goes away.
             program = convert_last_forms(); rm(joinpath(folder, "requests"))
             wrong, caller = only(find_indices(:get_number, program)), only(find_indices(:double_number, program)); old_text = program.definitions[caller].text
             entries = join((string("{\"slot\": \"", compute_slot(program.definitions[index]), "\", \"line\": 1, \"message\": \"`*` needs two numbers\"}") for index in (caller, wrong)), ", ")
             write(joinpath(folder, "answer-1"), "{\"program\": 1, \"errors\": [$entries]}")
-            answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[]); own = program.definitions[wrong]
+            answer = LeiaAnswer("0000000", Dict{Int, LeiaVerdict}(), String[]); own = program.definitions[wrong]
             kept, _ = judge_definitions!(answer, program, sent, sent, TrialProgram(command, "main", 0); keeps_refused = false, stops = true)
-            @test kept == sort(sent) && program.definitions[caller].text == old_text && answer.stopping_methods == Dict(wrong => GiuliaVerdict(:refused, "`*` needs two numbers"))
+            @test kept == sort(sent) && program.definitions[caller].text == old_text && answer.stopping_methods == Dict(wrong => LeiaVerdict(:refused, "`*` needs two numbers"))
             @test endswith(program.definitions[wrong].text, "::Int\n    stop_at_missing_form(\"the program has no text for SampleProgram.get_number(values::Vector{Any})\")\nend")
             # After the last question, the refused method gets its own body one more time. A method that the converter itself refuses keeps the other body.
-            table = only(find_indices(:count_even, program)); answer.stopping_methods[table] = GiuliaVerdict(:refused, "no text")
+            table = only(find_indices(:count_even, program)); answer.stopping_methods[table] = LeiaVerdict(:refused, "no text")
             refused = ConvertedDefinition(program.definitions[table].definition, nothing, 1:1, "", Dict(Reason(:code_as_value, "") => 1), Set{Need}(), Set{Symbol}())
             stopping = write_stopping_method(program, table); answer.own_definitions[table] = refused; program.definitions[table] = stopping
             @test restore_stopped_methods!(answer, program) == [wrong] && program.definitions[wrong] === own && !(:stopping_body in own.forms)
             @test program.definitions[table] === stopping && collect(keys(answer.stopping_methods)) == [table] && collect(keys(answer.own_definitions)) == [table]
             # Only the caller waits, and it does not wait for itself. So at least one method of each round does not wait.
             @test find_waiting_callers(program, sent, Set([caller, wrong])) == Set([caller]) && isempty(find_waiting_callers(program, sent, Set([caller])))
-            # A method that Giulia accepts alone comes back, and then the next pass gives a method back that needs it. The method that the converter refuses is not in a request.
-            foreach(index -> stop_method!(answer, program, index, GiuliaVerdict(:refused, "`*` needs two numbers")), (caller, wrong)); rm(joinpath(folder, "requests"))
+            # A method that Leia accepts alone comes back, and then the next pass gives a method back that needs it. The method that the converter refuses is not in a request.
+            foreach(index -> stop_method!(answer, program, index, LeiaVerdict(:refused, "`*` needs two numbers")), (caller, wrong)); rm(joinpath(folder, "requests"))
             refusal(index) = "{\"program\": 3, \"errors\": [{\"slot\": \"$(compute_slot(program.definitions[index]))\", \"message\": \"`*` needs two numbers\"}]}"
             first_one, second_one = minmax(caller, wrong); accepted = "{\"program\": 4, \"errors\": []}"
             foreach(((number, text),) -> write(joinpath(folder, "answer-$number"), text), enumerate([refusal(first_one), accepted, accepted]))
@@ -1007,43 +1007,43 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             # Each text goes into a new branch. The next one starts from it only after an answer without an error, and at the end the trial branch takes the last one.
             @test readlines(joinpath(folder, "branches")) == ["branch converter-method-1 converter-trial", "delete-branch converter-method-1", "branch converter-method-2 converter-trial",
                 "branch converter-method-3 converter-method-2", "delete-branch converter-method-2", "delete-branch converter-trial", "branch converter-trial converter-method-3", "delete-branch converter-method-3"]
-            # A method that Giulia refuses alone too keeps the body that only stops, and the trial branch does not change.
-            stop_method!(answer, program, wrong, GiuliaVerdict(:refused, "`*` needs two numbers")); write(joinpath(folder, "answer-4"), refusal(wrong)); rm(joinpath(folder, "branches"))
+            # A method that Leia refuses alone too keeps the body that only stops, and the trial branch does not change.
+            stop_method!(answer, program, wrong, LeiaVerdict(:refused, "`*` needs two numbers")); write(joinpath(folder, "answer-4"), refusal(wrong)); rm(joinpath(folder, "branches"))
             @test isempty(restore_accepted_methods!(answer, program, trial)) && :stopping_body in program.definitions[wrong].forms && haskey(answer.stopping_methods, wrong)
             @test readlines(joinpath(folder, "branches")) == ["branch converter-method-4 converter-trial", "delete-branch converter-method-4"]
             # The error of a round that changes nothing names the methods.
             @test join_refused_names(program, Dict(wrong => "`*` needs two numbers")) == "SampleProgram.get_number(values::Vector{Any}): `*` needs two numbers"
-            # A caller whose message names a form or a name that Giulia does not have does not wait for the method that it calls. The name of a
+            # A caller whose message names a form or a name that Leia does not have does not wait for the method that it calls. The name of a
             # definition can come back, so a message about it waits.
             for message in ("a type as a value is not in the language yet: step 4", "there is no variable or constant LIMIT", "there is no function or struct deserialize", "there is no variable or constant find_number")
                 other = convert_last_forms(); rm(joinpath(folder, "requests"))
                 texts = (caller => message, wrong => "`*` needs two numbers")
                 entries = join((string("{\"slot\": \"", compute_slot(other.definitions[index]), "\", \"line\": 1, \"message\": \"", text, "\"}") for (index, text) in texts), ", ")
-                write(joinpath(folder, "answer-1"), "{\"program\": 1, \"errors\": [$entries]}"); both = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+                write(joinpath(folder, "answer-1"), "{\"program\": 1, \"errors\": [$entries]}"); both = LeiaAnswer("0000000", Dict{Int, LeiaVerdict}(), String[])
                 judge_definitions!(both, other, sent, sent, TrialProgram(command, "main", 0); keeps_refused = false, stops = true)
-                @test both.stopping_methods == Dict(wrong => GiuliaVerdict(:refused, "`*` needs two numbers"), (caller => GiuliaVerdict(startswith(message, "there") ? :unknown : :refused, message) for _ in 1:!endswith(message, "find_number"))...)
+                @test both.stopping_methods == Dict(wrong => LeiaVerdict(:refused, "`*` needs two numbers"), (caller => LeiaVerdict(startswith(message, "there") ? :unknown : :refused, message) for _ in 1:!endswith(message, "find_number"))...)
             end
             # A name that the text itself gives is not missing.
             text = "function measure(values)\n    get_width(value)::Any = value\n    function get_height(value)\n        return deserialize(value)\n    end\n    width::Any = 1\n    COUNTS[1] = 2\nend"
             @test [is_lasting_message("there is no variable or constant $name", text, Set(["LIMIT"])) for name in ("get_width", "get_height", "width", "LIMIT", "get", "deserialize", "COUNTS")] == [false, false, false, false, true, true, true]
             @test !is_lasting_message("`*` needs two numbers", text, Set{String}())
         end
-        # A method with a gap that the rules name stops before Giulia gets the program, although the converter has a text for it. Giulia never gives it its own text again.
+        # A method with a gap that the rules name stops before Leia gets the program, although the converter has a text for it. Leia never gives it its own text again.
         make_rules(gaps) = ProgramRules((field === :known_gaps ? gaps : getfield(SAMPLE_RULES, field) for field in fieldnames(ProgramRules))...)
         name = "SampleProgram.get_number(values::Vector{Any})"
-        program = convert_program(make_rules(["706" => [name]]), LIBRARY); answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+        program = convert_program(make_rules(["706" => [name]]), LIBRARY); answer = LeiaAnswer("0000000", Dict{Int, LeiaVerdict}(), String[])
         place = only(find_indices(:get_number, program)); own = program.definitions[place]
         @test collect(keys(own.reasons)) == [Reason(:known_gap, "706")] && own.text == SAMPLE.definitions[only(find_indices(:get_number, SAMPLE))].text
         stop_unconverted_methods!(answer, program)
         @test endswith(program.definitions[place].text, "\n    stop_at_missing_form(\"the program has no text for $name\")\nend") && answer.own_definitions[place] === own
-        @test answer.stopping_methods[place] == GiuliaVerdict(:refused, "a form that Giulia does not have yet, as the rules say: `706`") && isempty(restore_stopped_methods!(answer, program))
+        @test answer.stopping_methods[place] == LeiaVerdict(:refused, "a form that Leia does not have yet, as the rules say: `706`") && isempty(restore_stopped_methods!(answer, program))
         @test_throws "the program does not have them: SampleProgram.get_letter(x)" convert_program(make_rules(["706" => [name, "SampleProgram.get_letter(x)"]]), LIBRARY)
         # A constant can not stop, so its value gets the exact type. A constant whose text has no such type is an error.
         program = convert_program(make_rules(["an open type" => ["SampleProgram.NUMBER_COUPLE"]]), LIBRARY); couple = program.definitions[only(find_indices(:NUMBER_COUPLE, program))]
         @test is_accepted(couple) && startswith(couple.text, "const NUMBER_COUPLE::Couple{Int,String} = (Couple(1, \"one\")::Couple{Int,String}")
         @test_throws "no exact type changes its text" convert_program(make_rules(["an open type" => ["SampleProgram.LIMIT"]]), LIBRARY)
-        # A constant without a text and without a value that a text can give: each method that reads it stops before Giulia gets the program, and never gets its own text again.
-        program = convert_program(SAMPLE_RULES, LIBRARY); answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+        # A constant without a text and without a value that a text can give: each method that reads it stops before Leia gets the program, and never gets its own text again.
+        program = convert_program(SAMPLE_RULES, LIBRARY); answer = LeiaAnswer("0000000", Dict{Int, LeiaVerdict}(), String[])
         place = only(find_indices(:LIMIT, program)); old = program.definitions[place]
         program.definitions[place] = ConvertedDefinition(old.definition, old.thing, old.counts, old.text, Dict(Reason(:computed_constant, "") => 1), old.needs, old.forms)
         reads_limit(converted) = is_accepted(converted) && any(need -> need.thing == old.thing, converted.needs)
@@ -1055,19 +1055,19 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test all(index -> is_accepted(program.definitions[index]) && occursin("stop_at_missing_form(", program.definitions[index].text), readers)
         @test all(index -> occursin("a name that no definition of the program gives: `LIMIT`", answer.stopping_methods[index].message), readers)
         # A method that the converter refuses gets the same body. A test keeps its own one, and so does a method whose head has no form.
-        program = convert_program(SAMPLE_RULES, LIBRARY); answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+        program = convert_program(SAMPLE_RULES, LIBRARY); answer = LeiaAnswer("0000000", Dict{Int, LeiaVerdict}(), String[])
         refused = findall(converted -> !is_accepted(converted), program.definitions)
         stop_unconverted_methods!(answer, program)
         @test !isempty(answer.stopping_methods) && issubset(keys(answer.stopping_methods), refused) && all(index -> is_accepted(program.definitions[index]) && occursin(r"    stop_at_missing_form\(\"(the program has no text for |no method of )", program.definitions[index].text), keys(answer.stopping_methods))
         @test all(index -> program.definitions[index].definition.kind !== :method || !isempty(program.definitions[index].reasons), setdiff(refused, keys(answer.stopping_methods)))
         # A function without a method has one that stops, so a caller has a method to call.
         @test only(converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === :measure_from_outside) == "function measure_from_outside(value::Never, values...)::Any\n    stop_at_missing_form(\"no method of measure_from_outside is in the program\")\nend"
-        # Such a body of a method that gives a type has the result type `Any`, because Giulia has no call of a value with the type `Type`.
-        # Each default value of such a method stops too, because no run uses it and Giulia can refuse it. When Giulia refuses the text of the stop, the method has no other one. The first verdict stays.
-        size_method = only(find_indices(:get_mark_size, program)); own_text = program.definitions[size_method]; first_verdict = GiuliaVerdict(:refused, "a wrong body")
+        # Such a body of a method that gives a type has the result type `Any`, because Leia has no call of a value with the type `Type`.
+        # Each default value of such a method stops too, because no run uses it and Leia can refuse it. When Leia refuses the text of the stop, the method has no other one. The first verdict stays.
+        size_method = only(find_indices(:get_mark_size, program)); own_text = program.definitions[size_method]; first_verdict = LeiaVerdict(:refused, "a wrong body")
         @test stop_method!(answer, program, size_method, first_verdict) && startswith(program.definitions[size_method].text, "function get_mark_size(name; size = stop_call(\"the program has no text for ")
         @test endswith(split(program.definitions[size_method].text, '\n')[1], "temporary_1...)::Any") && !write_other_form!(program, size_method, "the keyword size needs Int, length(name) gives Any")
-        @test answer.stopping_methods[size_method] === first_verdict && !stop_method!(answer, program, size_method, GiuliaVerdict(:refused, "a wrong name"))
+        @test answer.stopping_methods[size_method] === first_verdict && !stop_method!(answer, program, size_method, LeiaVerdict(:refused, "a wrong name"))
         program.definitions[size_method] = own_text; delete!(answer.stopping_methods, size_method); delete!(answer.own_definitions, size_method)
         # A keyword has no type in it, a type parameter that only a keyword used goes away, and a result type with `Type` in it is `Any`. A default value that the converter refuses stops too, so such a
         # method has a text and its callers do not stop.
@@ -1078,7 +1078,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             @test stop_method!(answer, program, place, first_verdict) && replace(split(program.definitions[place].text, '\n')[1], r"^function \w+\(" => "", r"stop_call\(\"(\\.|[^\"])*\"\)" => "STOP") == head
             pop!(program.definitions); delete!(answer.stopping_methods, place); delete!(answer.own_definitions, place)
         end
-        # The library of Giulia can have a function with the name `get_family`. The function of the program then has a longer name.
+        # The library of Leia can have a function with the name `get_family`. The function of the program then has a longer name.
         for name in (:get_family, :get_run_type)
             @test startswith(write_stopping_method(program, only(find_indices(name, program))).text, "function $(get_name(program.names, (SampleProgram, name)))(value)::Any\n    stop_at_missing_form(")
         end
@@ -1106,18 +1106,18 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # The small library has no `foldr`, so there this method gets the loop of the older forms.
         @test contains_text(:make_chain, LIBRARY === SMALL_LIBRARY ? "    while (place > 0)\n" : "return foldr(ChainLink, items; init = ChainEnd())\n") === true
         @test (:older_forms in get_sample(:make_chain).forms) == (LIBRARY === SMALL_LIBRARY)
-        # When Giulia refuses the text, the definition gets the older forms first, and then it leaves the form of its source.
+        # When Leia refuses the text, the definition gets the older forms first, and then it leaves the form of its source.
         program = ConvertedProgram(SAMPLE.names, copy(SAMPLE.definitions), String[], nothing, SAMPLE.replacements)
         index = only(find_indices(:find_divisor)); forms = Set{Symbol}[]
-        while ConverterModule.leave_new_form!(program, index, "a message of Giulia"); push!(forms, copy(program.definitions[index].forms)); end
+        while ConverterModule.leave_new_form!(program, index, "a message of Leia"); push!(forms, copy(program.definitions[index].forms)); end
         @test forms == [Set([:older_forms]), Set([:older_forms, :converted_text]), Set([:older_forms, :converted_text, :plain_text])][1:length(forms)] && length(forms) >= 2
         @test program.definitions[index].text == get_older_sample(:find_divisor).text
         # The report counts the first message about the form that the definition left.
-        @test any(((place, message),) -> endswith(place[1], "SampleForms.jl") && message == "a message of Giulia", program.names.refused_forms)
+        @test any(((place, message),) -> endswith(place[1], "SampleForms.jl") && message == "a message of Leia", program.names.refused_forms)
         empty!(program.names.refused_forms)
     end
 
-    @testset "the forms that Giulia has stay" begin
+    @testset "the forms that Leia has stay" begin
         has_source(name) = ConverterModule.write_source_form(SAMPLE.names, get_sample(name)).state === :source
         has_older(name, text) = occursin(text, get_older_sample(name).text) || get_older_sample(name).text
         # The small library lacks what these methods call, so they get another form with it. Some of them stay but for a name, such as the one of a method that the library has too.
@@ -1132,7 +1132,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             :count_marks_together, :give_one_always, :count_all_marks, :find_mark_place, :count_grid_marks, :sum_shares, :find_last_count, :read_mark]) == []
         # Two names on the left side of an assignment between brackets need brackets of their own.
         @test occursin("    if ((left, top) = split_corner(corner); ((left > 0) && (top > 0)))\n", get_sample(:measure_corner).text)
-        # A Giulia that refuses one of these texts gets the older form.
+        # A Leia that refuses one of these texts gets the older form.
         @test has_older(:pair_marks, "    for (part, part_2) in zip(names, counts)\n        push!(temporary_1, (part, part_2))\n") === true
         @test has_older(:find_same_mark, "    for temporary_1 in enumerate(marks)\n        place, temporary_2 = temporary_1\n        name, count = temporary_2\n") === true
         @test has_older(:add_corners, "    temporary_1, temporary_2 = (first_corner, last_corner)\n    left, top = temporary_1\n") === true
@@ -1160,9 +1160,9 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # A refused definition gets a loop for each list first. Such a list has the type that Julia finds.
         program = ConvertedProgram(SAMPLE.names, copy(SAMPLE.definitions), String[], nothing, SAMPLE.replacements)
         index = only(find_indices(:check_shelves))
-        @test ConverterModule.leave_new_form!(program, index, "a message of Giulia") && program.definitions[index].forms == Set([:loop_lists]) && occursin("    for shelf in shelves\n", program.definitions[index].text)
+        @test ConverterModule.leave_new_form!(program, index, "a message of Leia") && program.definitions[index].forms == Set([:loop_lists]) && occursin("    for shelf in shelves\n", program.definitions[index].text)
         empty!(program.names.refused_forms)
-        # The program has the constant, and each type names it. A slot of Giulia names the constant too.
+        # The program has the constant, and each type names it. A slot of Leia names the constant too.
         @test get_sample(:OpenDrawer).text == "const OpenDrawer = Drawer{Int,Any}" && has_source(:OpenDrawer) && has_source(:Places)
         @test has_text(:make_crate, "return SecondName(size, \"crate\")\n") === true && has_text(:find_crate_type, "return (is_label ? SecondName : Box)\n") === true
         @test occursin("return Label(size, \"crate\")\n", get_older_sample(:make_crate).text) && all(has_source, (:is_label_or_box, :find_crate_type, :make_crate, :describe_crate))
@@ -1177,7 +1177,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # A function or a second name of Julia stays when the library has it.
         mktempdir() do folder
             write(joinpath(folder, "numbers"), "")
-            write(joinpath(folder, "names.gl"), "const UInt₁ = UInt64\n\nfunction isnothing₂(value)\n    return value === nothing\nend\n\nfunction error₃(parts...)\n    error(string(parts...))\nend\n\n" *
+            write(joinpath(folder, "names.leia"), "const UInt₁ = UInt64\n\nfunction isnothing₂(value)\n    return value === nothing\nend\n\nfunction error₃(parts...)\n    error(string(parts...))\nend\n\n" *
                 "function Symbol₄(parts...)\n    return Symbol(string(parts...))\nend\n\nfunction in₅(items)\n    return (item) -> item in items\nend\n\nfunction Base.vcat(first, second)\n    return first\nend\n\nfunction Base.typed_vcat(::Type{T}, first, second) where {T}\n    return first\nend\n\n" *
                 "function Base._get_dotted_item(items, shape, place::Int)\n    return items[place]\nend\n\nfunction Base._assign_dotted!(items, value)\n    return items\nend\n")
             old, new = ProgramNames(SAMPLE_RULES, SMALL_LIBRARY), ProgramNames(SAMPLE_RULES, read_library_files(folder))
@@ -1240,11 +1240,11 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test get_kinds(get_sample(:make_size_tables, COUNTED_FORMS)) == [:matrix]
         push!(with_ranges.language_names, "_join_rows")
         @test occursin("return ([\"near\" near; \"far\" far], [near (far + 1)], Float64[near (-far); ((near > 2) ? near : far) 0])\n", convert_new(:make_size_tables))
-        # A call with a dot gets the older form when Giulia refuses it. The report then has the line and the message, because each such place is a gap of Giulia.
+        # A call with a dot gets the older form when Leia refuses it. The report then has the line and the message, because each such place is a gap of Leia.
         push!(with_ranges.language_names, "_get_dotted_item")
         dotted = typeof(COUNTED_SAMPLE)(ProgramNames(SAMPLE_RULES, with_ranges), [convert_definition(ProgramNames(SAMPLE_RULES, with_ranges), get_sample(:measure_texts).definition)], String[], nothing, [])
         @test occursin("return length.(texts)\n", only(dotted.definitions).text) && sprint(ConverterModule.write_older_dotted_calls, dotted) == ""
-        @test ConverterModule.leave_new_form!(dotted, 1, "a message of Giulia") && occursin("| `SampleProgram.measure_texts(texts::Vector{String})` | `return broadcast_to_type(Int, length, texts)` | a message of Giulia |\n", sprint(ConverterModule.write_older_dotted_calls, dotted))
+        @test ConverterModule.leave_new_form!(dotted, 1, "a message of Leia") && occursin("| `SampleProgram.measure_texts(texts::Vector{String})` | `return broadcast_to_type(Int, length, texts)` | a message of Leia |\n", sprint(ConverterModule.write_older_dotted_calls, dotted))
         push!(with_ranges.functions["IdDict"].arguments, [["Pair"], ["Pair"], ["Pair..."]])
         @test occursin("    sizes = IdDict((near => 1), (far => 2))\n", convert_new(:find_own_size))
         @test occursin("(map(((step) -> (step * 2)), (1:count)), any(((step) -> (step > count)), (first, last)), maximum(view((first:last), (1:2))))", convert_new(:list_steps))
@@ -1257,17 +1257,17 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("Vector{Vector{Int}}(undef, count)", get_sample(:make_place_lists).text)
         # Keywords stay in a closure, and behind a use of the keywords as one value.
         @test has_source(:draw_later) && occursin("haskey(temporary_1, :size) ? draw_text(text; options...) : draw_text(text; size = 1, options...)", get_sample(:draw_known).text)
-        # The parts of a union have the order of the source, and `NTuple` stays. The slot has the type as Giulia writes it.
+        # The parts of a union have the order of the source, and `NTuple` stays. The slot has the type as Leia writes it.
         @test has_text(:is_type, "value::Union{Type,Int}") === true && compute_slot(get_sample(:is_type)) == "is_type(Union{Int,Type})"
         @test has_text(:is_inside, "inner::NTuple{4,Int}, outer::NTuple{4,Int}") === true && compute_slot(get_sample(:is_inside)) == "is_inside(Tuple{Int,Int,Int,Int},Tuple{Int,Int,Int,Int})"
         @test occursin("return NTuple{4,Int}(items)", get_sample(:make_corners).text)
         @test get_sample(:list_language_words).text == "function list_language_words()\n    return (:in, :isa, :where, :inner)\nend"
     end
 
-    @testset "the library of Giulia" begin
-        @test describe_giulia_version("1633555c4", "1633555c47ab") == "Giulia 1633555c4, the fixed commit"
-        @test startswith(describe_giulia_version(readchomp(IOBuffer("1633555c4\n"))), "Giulia 1633555c4, ")
-        @test describe_giulia_version("db4a1665d", "1633555c47ab") == "Giulia db4a1665d, which is not the fixed commit 1633555c4"
+    @testset "the library of Leia" begin
+        @test describe_leia_version("1633555c4", "1633555c47ab") == "Leia 1633555c4, the fixed commit"
+        @test startswith(describe_leia_version(readchomp(IOBuffer("1633555c4\n"))), "Leia 1633555c4, ")
+        @test describe_leia_version("db4a1665d", "1633555c47ab") == "Leia db4a1665d, which is not the fixed commit 1633555c4"
         @test setdiff(SMALL_LIBRARY.names, SMALL_LIBRARY.support_names) == Set(["LARGEST_INT", "contains", "count_processors", "expanduser", "isvalid", "strerror", "isempty", "is_continuation", "count", "max", "ReentrantLock", "LockedCondition", "islocked", "lock", "unlock", "istaskdone", "identity", "any", "foreach", "minimum", "maximum", "sum", "min", "join", "IdSet", "Channel", "put!", "take!", "get", "Ref", "sprint", "eltype", "cmp", "Generator", "missing", "ismissing", "Enumerate", "Zip", "eachline", "view", "invokelatest",
             "BACKLOG_DEFAULT", "IPAddr", "IPv4", "IPv6", "InetAddr", "LibuvServer", "TCPServer", "TCPSocket", "accept", "connect", "getpeername", "listenany", "localhost", "nagle", "read_address"])
         @test SMALL_LIBRARY.functions["max"].counts == Set([2, 3, 4, 5])
@@ -1283,11 +1283,11 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test is_accepted(get_sample(:get_width)) && occursin("max(ncodeunits(text), LIMIT)", get_sample(:get_width).text)
         own_method = only(index for index in find_indices(:isempty))
         @test compute_slot(SAMPLE.definitions[own_method]) == "isempty(Texts)" && is_accepted(SAMPLE.definitions[own_method])
-        # Giulia gives no function the name of a type of Julia.
+        # Leia gives no function the name of a type of Julia.
         @test compute_slot(get_sample(:IteratorSize, FORMS)) == "IteratorSize_SampleProgram(Int)"
         # A thing of the program with the name of a helper of the library gets another name.
         @test compute_slot(get_sample(:is_continuation)) == "is_continuation_SampleProgram(Label)"
-        # The table finds a count of values that no method takes, and Giulia finds the types.
+        # The table finds a count of values that no method takes, and Leia finds the types.
         @test collect(keys(get_sample(:get_largest).reasons)) == [Reason(:library_method, "max with 6 values")]
         @test is_accepted(get_sample(:get_mixed))
         # A limit can name another type parameter. Then a method of the library takes what a support function takes.
@@ -1317,7 +1317,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test find_julia_type(SAMPLE.names, "Vector{Union{Int,Box}}") == Vector{Union{Int, SampleProgram.Box}} && find_julia_type(SAMPLE.names, "Unknown") === Any
         @test [find_julia_type(SAMPLE.names, text) for text in ("Tuple", "Tuple{}", "Tuple{Int,Vararg{Box}}")] == [Tuple, Tuple{}, Tuple{Int, Vararg{SampleProgram.Box}}]
         @test find_library_gap(SAMPLE, "there is no get_area(Int); get_area exists as get_area(Box)") === nothing
-        # A read of a property of the program needs the own `getproperty`, so it waits when Giulia does not have this method.
+        # A read of a property of the program needs the own `getproperty`, so it waits when Leia does not have this method.
         @test get_sample(:Gauge).text == "struct Gauge\n    level::Vector{Int}\nend" && get_sample(:Box).text == "struct Box <: Shape\n    width::Int\nend"
         @test all(name -> Need((Base, :getproperty), 2) in get_sample(name).needs, (:get_gauge_level, :get_any_level)) && !(Need((Base, :getproperty), 2) in get_sample(:measure_box).needs)
         @test misses_definition(SAMPLE, "Tally has no field double") && !misses_definition(SAMPLE, "Box has no field double")
@@ -1326,8 +1326,8 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test SMALL_LIBRARY.types["ReentrantLock"] == 0 && find_library_type(SAMPLE.names, ReentrantLock) == "ReentrantLock" && find_library_type(SAMPLE.names, IOBuffer) === nothing
         # `Pair` is a type of `Core` in Julia, and the library has abstract types too.
         mktempdir() do folder
-            write(joinpath(folder, "numbers"), ""); write(joinpath(folder, "pair.gl"), "struct Pair₁{A, B}\nend\n\nabstract type AbstractDict₂{K, V} end\n")
-            write(joinpath(folder, "dictionary.gl"), "struct Dict₃{K, V}\nend\n\nfunction Dict₃{K, V}() where {K, V}\n    return new{K, V}()\nend\n")
+            write(joinpath(folder, "numbers"), ""); write(joinpath(folder, "pair.leia"), "struct Pair₁{A, B}\nend\n\nabstract type AbstractDict₂{K, V} end\n")
+            write(joinpath(folder, "dictionary.leia"), "struct Dict₃{K, V}\nend\n\nfunction Dict₃{K, V}() where {K, V}\n    return new{K, V}()\nend\n")
             definitions = [get_sample(name).definition for name in (:list_sizes, :count_letters)]
             names = make_program_names(SAMPLE_RULES, read_library_files(folder), definitions, Dict{Tuple{Module, Symbol}, TestOrigin}())
             @test [find_library_type(names, type) for type in (Pair, Pair{Symbol, Int}, AbstractDict, AbstractSet)] == ["Pair", "Pair", "AbstractDict", nothing]
@@ -1348,7 +1348,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         form = :(start_later(process) = Base.process_signaled(process)); definition = Definition(:method, SampleProgram, "", 1, form, form, nothing)
         form = :(start_later(processes) = filter(Base.process_signaled, processes)); as_value = Definition(:method, SampleProgram, "", 1, form, form, nothing)
         mktempdir() do folder
-            write(joinpath(folder, "numbers"), ""); write(joinpath(folder, "process.gl"), "function process_signaled₁(process::Process)::Bool\n    return process.termsignal > Int32(0)\nend\n")
+            write(joinpath(folder, "numbers"), ""); write(joinpath(folder, "process.leia"), "function process_signaled₁(process::Process)::Bool\n    return process.termsignal > Int32(0)\nend\n")
             names = ProgramNames(SAMPLE_RULES, read_library_files(folder)); call, value = convert_definition(names, definition), convert_definition(names, as_value)
             @test isempty(call.reasons) && occursin("return process_signaled(process)\n", call.text) && Need((Base, :process_signaled), 1) in call.needs
             @test occursin("filter(process_signaled, processes)", value.text) && Need((Base, :process_signaled), -1) in value.needs
@@ -1361,7 +1361,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("finally\n", get_sample(:read_with_lock).text) && isempty(get_kinds(get_sample(:read_with_lock)))
         @test get_sample(:start_later).text == "function start_later(task::Task)\n    schedule(task)\n    wait(task)\n    return istaskdone(task)\nend"
         # Without the library, the same functions are missing, and the helper has no name there.
-        without = convert_program(SAMPLE_RULES, GiuliaLibrary())
+        without = convert_program(SAMPLE_RULES, LeiaLibrary())
         @test get_kinds(get_sample(:get_width, without)) == [:library_function, :library_function]
         @test get_kinds(only(converted for converted in without.definitions if converted.thing == (Base, :isempty))) == [:method_of_library]
         @test compute_slot(get_sample(:is_continuation, without)) == "is_continuation(Label)"
@@ -1369,21 +1369,21 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
 
     @testset "the support functions give the results of Julia" begin
         support = Module(:Support)
-        Core.eval(support, :(get_type_without_braces(type) = type <: Vector ? Vector : Base.typename(type).wrapper))      # Giulia has this question, and Julia does not
-        Core.eval(support, :(stop_at_missing_form(text) = error(text)))       # in Giulia, no `catch` of a test takes this stop
+        Core.eval(support, :(get_type_without_braces(type) = type <: Vector ? Vector : Base.typename(type).wrapper))      # Leia has this question, and Julia does not
+        Core.eval(support, :(stop_at_missing_form(text) = error(text)))       # in Leia, no `catch` of a test takes this stop
         Core.eval(support, :(const LIBM = "libm.so.6"))
-        Core.eval(support, :(sizeof(number::Integer) = Base.sizeof(number)))      # the library of Giulia has this method, and the support functions have one for a text
+        Core.eval(support, :(sizeof(number::Integer) = Base.sizeof(number)))      # the library of Leia has this method, and the support functions have one for a text
         Core.eval(support, :(using Base: uniontypes, ValueIterator, OneTo, Process, ProcessChain, AbstractPipe, link_pipe!))
         Core.eval(support, :(import Base: pipe_reader, pipe_writer, isopen, close))
         Core.eval(support, :(using Base.CoreLogging: AbstractLogger, LogLevel, Debug, Info, Warn, Error, with_logger))
         Core.eval(support, :(using Base.ScopedValues: ScopedValue, with))
-        # A loop over a result without a written type has an open type in Giulia, which costs time. So only these functions have none: their result has the type of an argument or of an item, or a type that only Giulia has, or nobody uses it.
+        # A loop over a result without a written type has an open type in Leia, which costs time. So only these functions have none: their result has the type of an argument or of an item, or a type that only Leia has, or nobody uses it.
         heads = [Meta.parse(string(line, "\nend")).args[1] for line in eachline(IOBuffer(get_support_text(SMALL_LIBRARY))) if startswith(line, "function ")]
         strip_where(head) = head isa Expr && head.head === :where ? strip_where(head.args[1]) : head
         @test Set(string(head.args[1]) for head in map(strip_where, heads) if head.head === :call) ==
             Set(["get", "get_list_parts", "list_tuple_places", "sum", "maximum", "raise_or_repeat", "remove_line_numbers!", "convert_to_address", "returns::Returns", "gatherer::ArgumentGatherer", "WeakKeyDict{K, V}", "BufferStream", "LineNumberNode", "drop_lost_keys!", "make_named_values", "handle_message", "backtrace", "with_task_store", "Base.getindex", "Base.setindex!"])
         # A method of a function of Julia gets a name of its own here, so that this test changes no function of Julia.
-        others, methods = split(get_support_text(SMALL_LIBRARY), "# group converter/LibraryMethods.gl"); methods, rest = split(methods, "# group"; limit = 2)
+        others, methods = split(get_support_text(SMALL_LIBRARY), "# group converter/LibraryMethods.leia"); methods, rest = split(methods, "# group"; limit = 2)
         Core.eval(support, Meta.parseall(replace(string(others, "# group", rest), "function Base.in(" => "function is_in_tuple(", "function Base.:(==)(" => "function has_same_items(", "function Base.hash(" => "function make_hash(", "function Base.getindex(" => "function get_entry(", "function Base.setindex!(" => "function set_entry!(", "function Base.iterate(channel::Channel" => "function step_through(channel::Channel")))
         @test !any(method -> parentmodule(method) === support, [Base.methods(getindex); Base.methods(setindex!); Base.methods(eachindex); Base.methods(in); Base.methods(:); Base.methods(iterate, Tuple{Channel})])
         Core.eval(support, Meta.parseall(replace(methods, r"^function (?:Base\.)?"m => "function own_")))
@@ -1634,7 +1634,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test get_sample(:make_new_record).text == "function make_new_record(type::Type)\n    return type()\nend"
         @test occursin("    return T()\n", get_older_sample(:make_file_record).text)
         @test occursin("    return T(text, size)\n", get_sample(:make_sized_record).text) && occursin("    return T(value)\n", get_sample(:make_number).text)
-        # A list from a rule takes each value when Giulia knows a wider type for an item than Julia.
+        # A list from a rule takes each value when Leia knows a wider type for an item than Julia.
         moved = get_sample(:add_moved_boxes!)
         @test occursin(" = Tuple{Int,Int,Int,Int}[]\n", get_older_sample(:add_moved_boxes!).text) && occursin(" = Any[]\n", convert_definition(SAMPLE.names, moved.definition, Set([ConverterModule.OPEN_RULE_LIST])).text)
         # A type with a part that only the run knows, and a type in a variable before the braces.
@@ -1654,19 +1654,19 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test get_kinds(write_method(:(get_side(size::Slot) = (function find_mark end; size)))) == [:other_form]
         # A variable gets another name when the code calls the function with this name.
         @test occursin("(items, reverse_2::Bool)\n    if reverse_2\n        return reverse(items)\n", get_older_sample(:order_items).text)
-        # Giulia converts no part of a list with `...`, so the whole list gets the type.
+        # Leia converts no part of a list with `...`, so the whole list gets the type.
         @test LIBRARY === SMALL_LIBRARY || occursin("return convert(Vector{Pair{Type,Any}}, Any[(String => \"a\"), rows...])\n", get_sample(:copy_type_rows).text)
         # The number `pi` of the library of Julia.
         @test count("3.141592653589793", get_sample(:measure_circle).text) == 2
         # A type in the place of a function, and a text of the library as a value.
         @test occursin("sum(((item) -> Float64(item)), weights)", get_older_sample(:sum_as_numbers).text) && occursin("get((() -> Blank()), options, :seed)", get_older_sample(:get_seed).text)
         @test occursin("sum(Float64, weights)", get_sample(:sum_as_numbers).text) && occursin("get(Blank, options, :seed)", get_sample(:get_seed).text)
-        # Giulia refuses an exact call that no method takes. Such a call selects its method in the run, so it throws the `MethodError` of Julia. Julia knows it before the first
-        # text when it has no method for the count of the values, for a literal or for a value of a type. An answer of Giulia says it for a function whose methods the program lacks.
+        # Leia refuses an exact call that no method takes. Such a call selects its method in the run, so it throws the `MethodError` of Julia. Julia knows it before the first
+        # text when it has no method for the count of the values, for a literal or for a value of a type. An answer of Leia says it for a function whose methods the program lacks.
         @test occursin("return call_in_run(add_marks, (first, second, 3))\n", get_sample(:add_three_marks).text) && occursin("return call_in_run(add_marks, (count, \"a\"); scale = 2)\n", get_sample(:add_text_mark).text)
         @test occursin("return call_in_run(find_outside_mark, (count,))\n", get_sample(:count_outside_mark).text) && occursin("call_in_run(find_outside_mark, (count,); is_wide = is_wide)", get_sample(:count_marks_with).text)
         @test any(index -> occursin("return call_in_run(ShelfLabel, (texts, size))\n", SAMPLE.definitions[index].text), find_indices(:ShelfLabel)) && occursin("return add_marks(count, 1)\n", get_sample(:add_known_mark).text)
-        # A type with an open part is no value in Giulia, so such a call has a reason before Giulia gets the program.
+        # A type with an open part is no value in Leia, so such a call has a reason before Leia gets the program.
         @test get_kinds(write_method(:(add_known_mark(texts) = ShelfLabel{<:Integer}(texts)))) == [:type_as_value] && isempty(get_kinds(write_method(:(add_known_mark(texts) = ShelfLabel{Int}(texts)))))
         message = "there is no add_marks(Int, Int); add_marks exists as add_marks(Never, Vararg{Any})"
         @test find_message_kind(message) === :empty_function && !misses_definition(SAMPLE, message) && occursin("return call_in_run(add_marks, (count, 1))\n", write_form(:add_known_mark, message))
@@ -1780,7 +1780,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test fails(:write_point_values!, [1, 2, 3], 2:3, (1, 2, 3)) && fails(:write_point_values!, [1, 2, 3], 1:1, (1, 2)) && call(:unique!, [2, 1, 2]) == [2, 1]
         @test all(name -> fails(name, Int[]), (:maximum, :argmax)) && fails(:get_rest_values, ()) && fails(:replace_value, (1, 2), 5, 3)
         @test call(:get_rest_values, (1, "a", 2.5)) === Base.tail((1, "a", 2.5)) && call(:replace_value, (1, 2, 3), 5, 2) === Base.setindex((1, 2, 3), 5, 2)
-        # Julia 1.14 takes the two separators of lines and paragraphs too, and Giulia does the same in each version.
+        # Julia 1.14 takes the two separators of lines and paragraphs too, and Leia does the same in each version.
         @test all(code -> call(:isspace, Char(code)) === (isspace(Char(code)) || code in (0x2028, 0x2029)), Iterators.flatten((0:0xd7ff, 0xe000:0x1ffff)))
         texts = ("", " ", "a", " a b ", "\t a\n", "é ű", "\u2003é\ua0", "a  b\tc ")
         @test all(text -> call(:strip, text) == strip(text) && call(:own_split, text) == split(text), texts) && call(:strip, SubString(" a ", 1, 2)) == "a" && call(:own_split, SubString("a b c", 1, 3)) == ["a", "b"]
@@ -1832,46 +1832,46 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # A function of the library takes the place of a support function with its name.
         mktempdir() do folder
             write(joinpath(folder, "numbers"), "")
-            write(joinpath(folder, "list.gl"), "function sum₁(items::Vector{Int})::Int\n    return 0\nend\n")
+            write(joinpath(folder, "list.leia"), "function sum₁(items::Vector{Int})::Int\n    return 0\nend\n")
             library = add_support_files!(read_library_files(folder), SUPPORT_FOLDER)
             @test !("sum" in library.support_names) && "count" in library.support_names && !occursin("function sum(items::Vector{Int})", get_support_text(library))
             @test occursin("function sum(items::Vector{Any})", get_support_text(library))       # a list with other values has its own method
             # The types of a method decide.
-            write(joinpath(folder, "list.gl"), "function floor₁(::Type{Int}, number::Float64)::Int\n    return 0\nend\n\nfunction filter₂(test::P, items::Vector{E})::Vector{E} where {P, E}\n    return items\nend\n")
+            write(joinpath(folder, "list.leia"), "function floor₁(::Type{Int}, number::Float64)::Int\n    return 0\nend\n\nfunction filter₂(test::P, items::Vector{E})::Vector{E} where {P, E}\n    return items\nend\n")
             library = add_support_files!(read_library_files(folder), SUPPORT_FOLDER); text = get_support_text(library)
             @test occursin("function floor(::Type{Int32}, ", text) && !occursin("function filter(test::F, items::Vector{T})", text)
             @test !("floor" in library.support_names) && "typemax" in library.support_names
             # A method for other types stays.
-            write(joinpath(folder, "list.gl"), "function collect₁(items::Vector{T})::Vector{T} where {T}\n    return items\nend\n")
+            write(joinpath(folder, "list.leia"), "function collect₁(items::Vector{T})::Vector{T} where {T}\n    return items\nend\n")
             library = add_support_files!(read_library_files(folder), SUPPORT_FOLDER)
             @test !occursin("function collect(items::Vector", get_support_text(library)) && occursin("function collect(::Type{T}, items::I)", get_support_text(library))
             @test library.functions["collect"].counts == Set([1, 2])
             # A method for each value does not replace one with types: the filter of a tuple gives a tuple.
-            write(joinpath(folder, "list.gl"), "function count₁(test::F, items::I)::Int where {F, I}\n    return 0\nend\n\nfunction filter₂(test::F, items::I)::Any where {F, I}\n    return items\nend\n")
+            write(joinpath(folder, "list.leia"), "function count₁(test::F, items::I)::Int where {F, I}\n    return 0\nend\n\nfunction filter₂(test::F, items::I)::Any where {F, I}\n    return items\nend\n")
             text = get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER))
             @test occursin("function filter(test::F, items::Tuple)::Tuple", text) && !occursin("function count(test::F, items::I)", text)
             # A helper of the library with the name of a support function can have another meaning, so the converter does not take it.
-            write(joinpath(folder, "list.gl"), "function find_base_digit₁(letter::Char, base::Int)::Int\n    return 0\nend\n")
+            write(joinpath(folder, "list.leia"), "function find_base_digit₁(letter::Char, base::Int)::Int\n    return 0\nend\n")
             @test_throws "has a function find_base_digit of its own" add_support_files!(read_library_files(folder), SUPPORT_FOLDER)
-            write(joinpath(folder, "list.gl"), "function strerror₁(number::N)::String where {N<:Union{Int,Int32}}\n    return \"\"\nend\n")
+            write(joinpath(folder, "list.leia"), "function strerror₁(number::N)::String where {N<:Union{Int,Int32}}\n    return \"\"\nend\n")
             @test !occursin("function strerror(", get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER)))
-            write(joinpath(folder, "thread.gl"), "mutable struct Atomic{T}\n    value::T\nend\n\nfunction atomic_xchg!₁(atomic::Atomic{T}, value)::T where {T}\n    return atomic.value\nend\n")
+            write(joinpath(folder, "thread.leia"), "mutable struct Atomic{T}\n    value::T\nend\n\nfunction atomic_xchg!₁(atomic::Atomic{T}, value)::T where {T}\n    return atomic.value\nend\n")
             @test !occursin("function atomic_xchg!(", get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER)))      # a function of `Threads`
             # A type of another branch with the text of a support type is this type, and one with other fields is not.
-            write(joinpath(folder, "list.gl"), "struct AssertionError₁ <: Exception        # `@assert` throws it\n    msg₂::String\nend\n\nstruct DimensionMismatch₃ <: Exception\n    sizes₄::Any\nend\n")
+            write(joinpath(folder, "list.leia"), "struct AssertionError₁ <: Exception        # `@assert` throws it\n    msg₂::String\nend\n\nstruct DimensionMismatch₃ <: Exception\n    sizes₄::Any\nend\n")
             library = add_support_files!(read_library_files(folder; plain = SUPPORT_FOLDER), SUPPORT_FOLDER)
             @test haskey(library.types, "AssertionError") && !occursin("struct AssertionError", get_support_text(library))
             @test ConverterModule.find_same_types(folder, SMALL_LIBRARY_WITHOUT_SUPPORT) == Set(["AssertionError", "Atomic"])
             # A library with `==(value)` gets a comparison with a literal as it is, and the small library has no such method.
-            write(joinpath(folder, "list.gl"), "function Base.:(==)(x::T) where {T}\n    return Fix2(==, x)\nend\n")
+            write(joinpath(folder, "list.leia"), "function Base.:(==)(x::T) where {T}\n    return Fix2(==, x)\nend\n")
             @test has_waiting_method(read_library_files(folder), "==") && !has_waiting_method(SMALL_LIBRARY, "==")
-            # Julia writes `Base.Fix2` as `Fix{2}`, and Giulia has a struct for each place.
-            write(joinpath(folder, "list.gl"), "struct Fix2₁{F, T} <: Function\n    f::F\n    x::T\nend\n")
+            # Julia writes `Base.Fix2` as `Fix{2}`, and Leia has a struct for each place.
+            write(joinpath(folder, "list.leia"), "struct Fix2₁{F, T} <: Function\n    f::F\n    x::T\nend\n")
             c = Conversion(ProgramNames(SAMPLE_RULES, read_library_files(folder)), Main)
             @test [write_type_value!(c, type) for type in (Base.Fix2, Base.Fix2{Function, Int}, Union{Nothing, Base.Fix2})] == ["Fix2", "Fix2{Function,Int}", "Union{Nothing,Fix2}"] && isempty(c.reasons)
             write_type_value!(c, Base.Fix1); @test !isempty(c.reasons)
             # For a function of the language, the types of the method also count.
-            has_support(head) = (write(joinpath(folder, "list.gl"), head, "\n    return false\nend\n"); occursin("function Base.in(item, items::Tuple)", get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER))))
+            has_support(head) = (write(joinpath(folder, "list.leia"), head, "\n    return false\nend\n"); occursin("function Base.in(item, items::Tuple)", get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER))))
             @test has_support("function Base.in(item::X, items::Vector{T})::Bool where {X, T}") && !has_support("function Base.in(item::X, items::Tuple)::Bool where {X}")
             @test !has_support("function Base.in(item::X, items::I)::Bool where {X, I<:Union{NamedTuple,Tuple}}")
             @test read_operation_slots("function Base.in(item::X, items::Vector{T})::Bool where {X, T <: Real}") == ["in(Any,Vector{Any})"]
@@ -1979,7 +1979,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             return Set(definitions[index].definition.kind for index in part if definitions[index].thing == (SampleProgram, name))
         end
         @test list_kinds(:Drawer, :Drawer => TYPE_ONLY) == Set([:struct]) && list_kinds(:Drawer, :Drawer => -1) == Set([:struct, :method])
-        # No value can go to `put_item!`, but Giulia refuses its call, and its name as a value, when the function has no method.
+        # No value can go to `put_item!`, but Leia refuses its call, and its name as a value, when the function has no method.
         for count in (2, -1)
             @test :method in list_kinds(:put_item!, :put_item! => count) && occursin("no code of the part makes a value for ", only(texts[]))
         end
@@ -2003,7 +2003,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         set_part = find_test_part(ConvertedProgram(BOXES.names, copy(BOXES.definitions), String[], nothing, BOXES.replacements), [set])
         @test [BOXES.definitions[index].thing[2] for index in set_part if haskey(BOXES.names.tests, BOXES.definitions[index].thing)] == [set]
         # The part names a test that only Julia runs. The converter does not take it, and the report names it.
-        @test occursin("so only Julia runs them, and no count here has them: `test_other()`.", sprint(write_report, BOXES, GiuliaAnswer("0000000", make_verdicts(BOXES), String[])))
+        @test occursin("so only Julia runs them, and no count here has them: `test_other()`.", sprint(write_report, BOXES, LeiaAnswer("0000000", make_verdicts(BOXES), String[])))
         wrong = ProgramRules("the sample program", SAMPLE_RULES.root, SAMPLE_RULES.packages, SAMPLE_RULES.entries, SAMPLE_RULES.area_of;
             parts = Dict("boxes" => ProgramPart([:test_boxes], Module[SampleTest], SAMPLE_RULES.parts["boxes"].entries; julia_tests = [:test_gone])))
         @test_throws "the program has no test with the name test_gone" convert_program(wrong, LIBRARY, "boxes")
@@ -2058,7 +2058,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test count(text -> startswith(text, added), find_texts(:read_as)) == 1
         # One method for each union of the package that has `Nothing`, and none for the union of two numbers.
         @test count(head -> startswith(head, "function read_as(::Type{Union{Nothing,"), find_heads(:read_as)) == 4 && !any(contains("Union{Int,Float64}"), find_heads(:read_as))
-        @test count(contains("the program in Giulia has no method for this union"), find_texts(:read_as)) == 1
+        @test count(contains("the program in Leia has no method for this union"), find_texts(:read_as)) == 1
         # A union with a method of its own gets no other one, because Julia takes its own method.
         @test count(==("function read_as(::Type{KEY}, value)"), find_heads(:read_as)) == 1 && !any(contains("Union{Int,String}"), find_heads(:read_as))
         # The limit of the variable leaves out `Union{Missing,String}`, and a variable in two arguments changes nothing.
@@ -2135,12 +2135,12 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # Julia has an earlier method of `invperm` for a list. A function of the language is no own one, and a name of the library neither. The small library has no `invperm`.
         @test get_kinds(get_sample(:invperm, COUNTED_SAMPLE)) == [:method_of_library]
         @test isdisjoint([(Base, name) for name in (:invperm, :length, :isempty, :wait, :hash)], SAMPLE.names.own_things)
-        @test occursin("| `parent` | `parent` | 1 |\n| `parentindices` | `parentindices` | 1 |\n", sprint(write_report, SAMPLE, GiuliaAnswer("0000000", make_verdicts(SAMPLE), String[])))
+        @test occursin("| `parent` | `parent` | 1 |\n| `parentindices` | `parentindices` | 1 |\n", sprint(write_report, SAMPLE, LeiaAnswer("0000000", make_verdicts(SAMPLE), String[])))
         # As soon as the library has the function, the methods go to it. A thing of the library that is not known as the same function gives a reason.
         definition = get_sample(:parent).definition
         for (text, name, kinds) in (("function Base.parent(items::Vector{Any})::Any\n    return items\nend\n", "Base.parent", Symbol[]), ("struct parent₁\nend\n", "Base.parent", [:method_of_library]))
             mktempdir() do folder
-                write(joinpath(folder, "numbers"), ""); write(joinpath(folder, "list.gl"), "function identity₂(value)\n    return value\nend\n\n" * text)
+                write(joinpath(folder, "numbers"), ""); write(joinpath(folder, "list.leia"), "function identity₂(value)\n    return value\nend\n\n" * text)
                 names = make_program_names(SAMPLE_RULES, read_library_files(folder), [definition], Dict{Tuple{Module, Symbol}, TestOrigin}())
                 converted = convert_definition(names, definition)
                 @test isempty(names.own_things) && startswith(converted.text, string("function ", name, "(")) && get_kinds(converted) == kinds
@@ -2161,7 +2161,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # A `show` with a format is a support function, also as the value of `sprint`.
         shown = [SAMPLE.definitions[index].text for index in find_indices(:show)]
         @test count(startswith("function show_in_format(io::IO, "), shown) == 2 && any(startswith("function show_in_format(io::IO, ::Val{Symbol(\"text/plain\")}, note::PrintedNote)\n"), shown)
-        # A method of a print stays as it is. When Giulia asks for its result type, it gets the type `Nothing` and a value.
+        # A method of a print stays as it is. When Leia asks for its result type, it gets the type `Nothing` and a value.
         printed = only(filter(index -> occursin("note(", SAMPLE.definitions[index].text), find_indices(:show)))
         @test ConverterModule.write_source_form(SAMPLE.names, SAMPLE.definitions[printed]).state === :source
         @test convert_definition(SAMPLE.names, SAMPLE.definitions[printed].definition, Set([:result_type])).text ==
@@ -2176,7 +2176,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # The small library has no `sprint` with a context.
         @test LIBRARY === SMALL_LIBRARY || isempty(get_kinds(get_sample(:print_for_small_place)))
         @test occursin("return (+)(first, others...)\n", get_older_sample(:add_each).text) && occursin("return string(\"row: \", others...)\n", get_older_sample(:join_each).text)
-        # Giulia refuses the call when only the run knows the count of the list.
+        # Leia refuses the call when only the run knows the count of the list.
         message = "the call of `+` with a list whose count only the run knows is not in the language yet"
         @test find_message_kind(message) === :splat
         counted = convert_definition(SAMPLE.names, get_sample(:add_each).definition, Set([:counted_call, :older_forms])).text
@@ -2186,12 +2186,12 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("return Int[]\n", get_sample(:make_no_places).text) && occursin("return collect(Int, places)\n", get_sample(:copy_places).text)
         @test occursin("length(Vector{Int}(undef, count))", get_sample(:count_new_places).text)
         @test occursin("            rethrow()\n", get_sample(:open_tin).text) && occursin("        throw(ErrorException(string(\"no tin with \", name)))\n", get_sample(:open_tin).text)
-        # A size hint with an effect stays, and so does another keyword. Giulia refuses the call then.
+        # A size hint with an effect stays, and so does another keyword. Leia refuses the call then.
         write_buffer(code) = convert_definition(SAMPLE.names, Definition(:method, SampleProgram, "", 1, code, code, nothing)).text
         @test occursin("IOBuffer()", write_buffer(:(write_with_hint(n::Int) = IOBuffer(; sizehint = max(n, 16)))))
         @test occursin(r"IOBuffer\(;? ?sizehint = pop!\(list\)\)", write_buffer(:(write_with_hint(list) = IOBuffer(; sizehint = pop!(list)))))
         @test occursin(r"IOBuffer\(;? ?append = true\)", write_buffer(:(write_with_hint() = IOBuffer(; append = true))))
-        # Giulia names the variable that has a `Ref`.
+        # Leia names the variable that has a `Ref`.
         ask(name, value, type) = (program = ConvertedProgram(SAMPLE.names, copy(SAMPLE.definitions), String[], nothing, SAMPLE.replacements); index = only(find_indices(name, program));
             write_other_form!(program, index, "only a tuple, a pair or an array gives its parts, $value gives $type"); program.definitions[index].text)
         @test occursin("(temporary_1::Ref{Any}, value::Int)\n    action = temporary_1[]\n", ask(:apply_held, "temporary_1", "Ref{Any}"))
@@ -2216,10 +2216,10 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("    if (part === :names)\n        return NAMES_OF_ModuleProgram_Shapes\n    end\n", table.text)
         @test is_accepted(table) && has_row("SIDE_COUNT", "e") && has_row("hide_box", "") && has_row("LEVEL", "") && has_row("@draw", "f") && has_row("eval", "f", "Core") && has_row("BoxOrWidth", "")
         @test has_value(":SIDE_COUNT", "4") && has_value(":hide_box", "hide_box") && has_value(":Box", "Box") && !occursin("name === :LEVEL", table.text) && endswith(table.text, "\n    return LostValue(name)\nend")
-        # A type with an open part is no value in Giulia, so its place in the table says that the value is lost.
+        # A type with an open part is no value in Leia, so its place in the table says that the value is lost.
         @test has_row("PairWithNumber", "") && has_value(":PairWithNumber", "LostValue(:PairWithNumber)")
         @test find_method(with_table, :SizedPile).text == "const SizedPile = Pile{<:Any,<:Integer}" && has_value(":SizedPile", "LostValue(:SizedPile)") && has_value(":Pile", "Pile")
-        # The head says the type of the result: a constant in the table can need the table, and Giulia finds no type in such a circle.
+        # The head says the type of the result: a constant in the table can need the table, and Leia finds no type in such a circle.
         @test startswith(table.text, "function read_table_of_ModuleProgram_Shapes(part::Symbol, name::Symbol)::Any\n")
         @test has_value(":Shapes", "Module(:Shapes, Symbol(\"Main.ModuleProgram.Shapes\"))")
         # A value that the program does not get is lost in the table, and the other values stay. Another message changes nothing.
@@ -2253,7 +2253,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("(value isa Module)", find_method(with_table, :is_module).text) && !occursin("Module", find_method(without, :is_module).text)
         # A function whose method can not have a text is a value of the table, so it gets a method that takes no value.
         letters = only(findall(converted -> converted.thing !== nothing && converted.thing[2] === :count_letters, with_table.definitions)); own_letters = with_table.definitions[letters]
-        answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[]); stop_unconverted_methods!(answer, with_table)
+        answer = LeiaAnswer("0000000", Dict{Int, LeiaVerdict}(), String[]); stop_unconverted_methods!(answer, with_table)
         @test has_value(":count_letters", "count_letters") && !is_accepted(own_letters) && is_accepted(with_table.definitions[letters])
         @test startswith(with_table.definitions[letters].text, "function count_letters(value::Never, values...)::Any\n") && occursin("TypeVar", answer.stopping_methods[letters].message)
         # A method stops only at the statement without a text, when nobody reads the value of this statement. The error has the name of the method and the reason.
@@ -2275,7 +2275,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test write_partial_text(:(function run_answer(code, names::Vector{Symbol}); push!(names, :one); try; Core.eval(ModuleProgram, code); catch; return nothing; end; return names; end)) == ""
         @test count("stop_at_missing_form", write_partial_text(:(function run_answer(code, names::Vector{Symbol}); push!(names, :one); try; Core.eval(ModuleProgram, code); finally; push!(names, :two); end; return names; end))) == 1
         @test count("stop_at_missing_form", write_partial_text(:(function run_answer(code, names::Vector{Symbol}); try; push!(names, :one); catch; Core.eval(ModuleProgram, code); end; Core.eval(ModuleProgram, code); return names; end))) == 2
-        # The lines and the variables of a statement without a text go away with it. No run goes on behind the stop, and Giulia takes no statement there.
+        # The lines and the variables of a statement without a text go away with it. No run goes on behind the stop, and Leia takes no statement there.
         @test write_partial_text(:(function run_answer(code, names::Vector{Symbol}); push!(names, :one); push!(names, Core.eval(ModuleProgram, [name for name in code])); push!(names, :two); return names; end)) ==
             "function run_answer(code, names::Vector{Symbol})\n    push!(names, :one)\n    stop_at_missing_form(\"the program has no text for a statement of ModuleProgram.run_answer (`eval`: `eval`)\")\nend"
         # The next statements stay when a path goes around the stop, and they go away when each path of an `if` or a `try` stops.
@@ -2285,10 +2285,10 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test all(body -> !occursin(":two", write_body(body)) && occursin("stop_at_missing_form", write_body(body)),
             [stop_call, :(if isempty(names); $stop_call; else; push!(names, :last); $stop_call; end), :(try; $stop_call; finally; push!(names, :last); end)])
         push!(answer.kept, answering)
-        @test occursin("\n| Method that only stops | Reason |\n|---|---|\n| `ModuleProgram.Shapes.count_letters(variable::TypeVar)` | `a type parameter in a form that Giulia does not have: 'TypeVar'` |\n", sprint(write_stored_program, with_table, answer))
+        @test occursin("\n| Method that only stops | Reason |\n|---|---|\n| `ModuleProgram.Shapes.count_letters(variable::TypeVar)` | `a type parameter in a form that Leia does not have: 'TypeVar'` |\n", sprint(write_stored_program, with_table, answer))
         @test occursin("- Refused methods that work here until a run reaches a statement without a text: 1: `ModuleProgram.compute_answer(answer, steps::Vector{Symbol})`.\n", sprint(write_stored_program, with_table, answer))
-        # When Giulia refuses the text of such a method, the whole body stops, and the first verdict stays.
-        @test stop_method!(answer, with_table, answering, GiuliaVerdict(:refused, "a wrong call")) && isempty(answer.partial_methods) && with_table.definitions[answering].forms ⊇ [:stopping_body]
+        # When Leia refuses the text of such a method, the whole body stops, and the first verdict stays.
+        @test stop_method!(answer, with_table, answering, LeiaVerdict(:refused, "a wrong call")) && isempty(answer.partial_methods) && with_table.definitions[answering].forms ⊇ [:stopping_body]
         @test answer.own_definitions[answering] === own_answer && answer.stopping_methods[answering] === first_verdict
         @test Base.invokelatest(() -> ModuleProgram.compute_answer(:(1 + 2), Symbol[])) == 3
         restore_own_texts!(answer, with_table); @test with_table.definitions[letters] === own_letters
@@ -2307,7 +2307,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # The converter knows these answers.
         shapes = "    return Module(:Shapes, Symbol(\"Main.HomeProgram.Shapes\"))\n"
         @test occursin(shapes, get_text(:get_box_home)) && occursin(shapes, get_text(:get_circle_home))
-        # The lines have the names of Giulia, where the two types `Box` have different names, and no value of a type.
+        # The lines have the names of Leia, where the two types `Box` have different names, and no value of a type.
         table = get_text(:get_module_in_julia)
         has_home(line, path) = occursin(string("\\x1e", line, "\\x1f", path, "\\x1e"), table)
         @test has_home("module Main.HomeProgram.Shapes.Round", "Main.HomeProgram.Shapes") && has_home("Circle", "Main.HomeProgram.Shapes.Round") && has_home("Int64", "Core") && has_home("Array", "Core")
@@ -2372,7 +2372,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         rules = ProgramRules("the constants of a load", @__DIR__, Module[package], [file], path -> ""; start_constants = found)
         program = Base.invokelatest(convert_program, rules, SMALL_LIBRARY)
         get_text(name) = only(converted.text for converted in program.definitions if converted.thing == (package, name) && converted.definition.kind === :constant)
-        # The value of the start has the number of `__init__`, because no program of Giulia runs this function. A list that is left out is refused, so it can not be empty in silence.
+        # The value of the start has the number of `__init__`, because no program of Leia runs this function. A list that is left out is refused, so it can not be empty in silence.
         @test occursin("    value_of_load[] = max(EDGE_COUNT, 16)\n    return value_of_load\nend", get_text(:LIMIT)) && occursin("Dict", get_text(:SIZES))
         @test occursin(r"    if haskey\(.*, \"LOAD_PROGRAM_NAMES\"\)\n", get_text(:OTHER_NAMES)) && occursin("push!(value_of_load, name)", get_text(:OTHER_NAMES))
         @test !is_accepted(only(converted for converted in program.definitions if converted.thing == (package, :FILLED_NAMES)))
@@ -2384,7 +2384,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test !asks(:(Core.eval(scratch, :(using .Shapes: Box, Round as Circle)))) && asks(:(for mod in Base.Docs.modules end)) && asks(:(Docs.modules)) && asks(:(Base.loaded_modules)) && !asks(:(shape.modules))
         program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "NamesRules.jl")), LIBRARY, "names")
         get_text(name) = only(converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === name)
-        # The small library of these tests lacks functions such as `sort!`, so only the run in Giulia below has each text. The tables need none of them.
+        # The small library of these tests lacks functions such as `sort!`, so only the run in Leia below has each text. The tables need none of them.
         tables = filter(converted -> converted.thing !== nothing && converted.thing[1] === ConverterModule.OpenTypeModule && startswith(string(converted.thing[2]), r"read_|find_"), program.definitions)
         @test program.failures == [] && length(tables) > 6 && all(is_accepted, tables) && !any(converted -> :module_as_value in get_kinds(converted), program.definitions)
         @test occursin("for (id, mod) in get_loaded_modules()\n", get_text(:find_package)) && occursin("Module[mod_2 for mod_2 in list_loaded_modules() if ", get_text(:collect_modules))
@@ -2418,7 +2418,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # The sample writes the new names as the converter writes them: the text of today with a row for one more function.
         names_text = only(converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === :NAMES_OF_ChangeProgram_Shapes)
         new_text = replace(names_text, "\\x1emeasure_box" => "\\x1emeasure_area\\x1fe\\x1f\\x1f\\x1f\\x1emeasure_box")
-        @test new_text != names_text && occursin(replace(new_text, '\\' => "\\\\"), read(joinpath(@__DIR__, "sample", "ChangeReplacements.gl"), String))
+        @test new_text != names_text && occursin(replace(new_text, '\\' => "\\\\"), read(joinpath(@__DIR__, "sample", "ChangeReplacements.leia"), String))
         @test Base.invokelatest(() -> (ChangeTest.test_changes_of_a_module(); true))
     end
 
@@ -2499,7 +2499,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test [definition.line for definition in take_definitions(["unblock(@nospecialize ex)"], ["unblock"]).definitions] == [definition.line for definition in take_definitions([:unblock], []).definitions]
         @test length(take_definitions([:something, "something(x::Nothing, y...)"], ["something"]; file = "some.jl").definitions) == 1
         @test take_definitions(["unblock(ex, place)"], []).failures == ["julia/meta.jl: the file has no definition of unblock(ex, place)"]
-        # The questions about a collection belong to the library of Giulia, so their methods have no `Base.` there. `svec` is a function of `Core`.
+        # The questions about a collection belong to the library of Leia, so their methods have no `Base.` there. `svec` is a function of `Core`.
         library = deepcopy(SMALL_LIBRARY)
         foreach(name -> library.functions[name] = first(values(library.functions)), ("svec", "unsafe_wrap"))
         foreach(name -> (library.types[name] = 0; push!(library.names, name)), ("IteratorSize", "IteratorEltype"))
@@ -2663,8 +2663,8 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             @test occursin("month_2 = month(day_2)\n    value_2 = value(Day(day(day_2)))", only(find_texts(:describe_day)))
             @test occursin("minimum(DateTime, times)", only(find_texts(:find_ends)))
         end
-        # Without the group in the library of Giulia, the names of the package stay reasons in the report.
-        program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "DateRules.jl")), GiuliaLibrary())
+        # Without the group in the library of Leia, the names of the package stay reasons in the report.
+        program = Base.invokelatest(convert_program, include(joinpath(@__DIR__, "sample", "DateRules.jl")), LeiaLibrary())
         @test any(converted -> any(reason -> reason == Reason(:library_type, "Dates.DateTime"), keys(converted.reasons)), program.definitions)
     end
 
@@ -2681,7 +2681,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         push!(library.names, "make_watch_place"); part = find_part()
         @test startswith(find_text(part, :test_shared_watch), "function test_shared_watch()\n    declares(outside_effect)\n    return with(WATCH_PLACE => make_watch_place()) do\n        first_count, second_count = ")
         @test !occursin("WATCH_PLACE", find_text(part, :compare_watch_counts))
-        # Without the type in the library of Giulia, no value can have it.
+        # Without the type in the library of Leia, no value can have it.
         program = Base.invokelatest(convert_program, rules, SMALL_LIBRARY)
         @test !occursin("FolderMonitor", find_text(program, :stop_watch!))
         @test any(converted -> any(reason -> reason == Reason(:library_type, "FileWatching.FolderMonitor"), keys(converted.reasons)), program.definitions)
@@ -2708,7 +2708,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
     end
 
     @testset "connections" begin
-        # An older library of Giulia has no connections, and then the small library stands in.
+        # An older library of Leia has no connections, and then the small library stands in.
         rules = include(joinpath(@__DIR__, "sample", "ConnectionRules.jl"))
         library = has_connections(LIBRARY) ? LIBRARY : SMALL_LIBRARY
         program = Base.invokelatest(convert_program, rules, library, "connections")
@@ -2734,9 +2734,9 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # Two parts of a limit name a type variable of the braces, so the text has the limit without it. A method that repeats only the limits of the struct has a shorter text.
         @test startswith(find_type(:Pairing).text, "struct Pairing{K, V, L<:Union{Tuple,AbstractVector}, M<:Union{Tuple,AbstractVector}}\n")
         @test occursin("::Pairing{<:Any,<:Any,<:Tuple,<:Tuple}, name", last(find_methods(:take_value!)).text) && occursin("::Pairing{K,V,<:AbstractVector{K},", only(find_methods(:add_value!)).text)
-        # The types of the values are known only in the run. Giulia takes them in the braces, so the call stays.
+        # The types of the values are known only in the run. Leia takes them in the braces, so the call stays.
         @test occursin("    return Pairing{eltype(typeof(names)),eltype(typeof(values))}(names, values)\n", find_methods(:Pairing)[2].text)
-        # Giulia has one type for `Threads.Condition`, which is a type with a parameter in Julia. Its `notify` has the keywords of Julia.
+        # Leia has one type for `Threads.Condition`, which is a type with a parameter in Julia. Its `notify` has the keywords of Julia.
         @test startswith(find_type(:PermitPool).text, "mutable struct PermitPool\n    lock::LockedCondition\n") && is_accepted(find_type(:PermitPool))
         @test occursin("notify(pool.lock; all = false)", only(find_methods(:give_permit!)).text) && is_accepted(only(find_methods(:give_permit!)))
         # The macro asks for the name of the method around it, and each method has its own answer.
@@ -2750,11 +2750,11 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test compute_slot(only(find_methods(:add_bytes))) == "add_bytes(ByteList)" && is_accepted(only(find_methods(:add_bytes)))
         @test only(converted.text for converted in program.definitions if converted.thing !== nothing && converted.thing[2] === :ByteList) == "const ByteList = Union{AbstractVector{UInt8},Tuple{Vararg{UInt8}}}"
         @test occursin("type = promote_type(type, keytype(other))", only(find_methods(:find_key_type)).text) && (!haskey(LIBRARY.functions, "keytype") || is_accepted(only(find_methods(:find_key_type))))
-        # Giulia refuses a line that no path reaches, so the text has none.
+        # Leia refuses a line that no path reaches, so the text has none.
         @test endswith(only(find_methods(:find_word)).text, "\n    end\nend") && !occursin("Unreachable", only(find_methods(:find_word)).text)
         # A call of `read` with a type belongs to the language, also when a reader of the program has a method with a number.
         @test occursin("read_value(reader, count)", only(find_methods(:read_words)).text) && occursin("read(io, Int32)", only(find_methods(:read_mark)).text)
-        # Giulia has only the `rethrow` of the exception that the `catch` around it took.
+        # Leia has only the `rethrow` of the exception that the `catch` around it took.
         @test occursin("rethrow()", only(find_methods(:read_number)).text) && occursin("throw(DomainError(text, \"no number\"))", only(find_methods(:read_number_or_stop)).text)
         # A macro of the program around a task and around a line of the log.
         @test all(name -> occursin("(Threads.@spawn :interactive ", only(find_methods(name)).text), (:count_in_group, :count_in_own_group))
@@ -2770,7 +2770,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # The library takes no constructor for its type, so the one of the program has a name of its own.
         @test only(find_methods(:make_version)).text == "function make_version(version::ProtocolVersion)\n    return VersionNumber(version.major, version.minor)\nend"
         @test occursin("isless(make_version(one), other)", only(converted for converted in find_methods(:isless) if occursin("ProtocolVersion", converted.text)).text)
-        # A macro joins its tests with `|(tests...)`, also when it has only one test. Giulia has the operator with one value, so this call stays.
+        # A macro joins its tests with `|(tests...)`, also when it has only one test. Leia has the operator with one value, so this call stays.
         @test occursin("if !|((problem isa ArgumentError))\n", only(find_methods(:read_or_ignore)).text) && !occursin(" | ", only(find_methods(:read_or_ignore)).text) && occursin("((problem isa BoundsError) | (problem isa ArgumentError))", only(find_methods(:take_or_ignore)).text)
         @test only(find_methods(:join_bits)).text == "function join_bits(number::Int)\n    return |(number)\nend"
         @test occursin("notify_open_value(event)", convert_definition(program.names, only(find_methods(:tell_and_wait)).definition, Set([:open_wait])).text)
@@ -2795,7 +2795,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test endswith(only(find_methods(:make_empty_list)).text, "(value)\n    return Vector{typeof(value)}()\nend") && occursin("return Union{Nothing,typeof(value)}\n", only(find_methods(:get_open_type)).text)
         @test occursin("    list = Vector{typeof(value)}(undef, count)\n", only(find_methods(:repeat_value)).text) && is_accepted(only(find_methods(:repeat_value)))
         @test startswith(first(find_methods(:count_entries)).text, "function count_entries(entries::AbstractArray{Tuple{K,V}}) where {K, V}\n")
-        # A call of a constructor with types in its braces names the types of its values, after a message of Giulia.
+        # A call of a constructor with types in its braces names the types of its values, after a message of Leia.
         named = find_type(:NamedDict)
         @test ConverterModule.find_message_kind("a method of FilledDict{K,V,F} in a call that selects its method in the run is not in the language yet: a later part of step 4 of plan/pending/a-call-selects-its-method-when-the-program-runs.md") === :open_type_parameter
         @test occursin("FilledDict{K,V,F}(start, items))", named.text) && occursin("FilledDict{K,V,F}((start::F), (items::Dict{", convert_definition(program.names, named.definition, Set([:named_types])).text)
@@ -2804,7 +2804,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         type = PackageProgram.FilledDict{K, V, F}
         find_types(given...; has_rest = false) = ConverterModule.find_braced_types(type, Any[given...], has_rest)
         @test find_types(Any, Any) == [F, Dict{K, V}] && find_types(F, Dict) == [nothing, Dict{K, V}] && find_types(Any; has_rest = true) == [F] && find_types(Any, Int) == [nothing, nothing] && find_types(Any) == [nothing]
-        # Giulia asks for the result type of the method that gets the closure of its caller.
+        # Leia asks for the result type of the method that gets the closure of its caller.
         waiting = only(converted for converted in find_methods(:FilledDict) if occursin("limit = 10", converted.text))
         @test ConverterModule.compute_slot(waiting) == ConverterModule.normalize_slot(match(ConverterModule.CLOSURE_CIRCLE_MESSAGE, "group_words(String) gives a closure of its own to FilledDict{#1,#2}(Any, Vararg{Pair}), which needs a written result type")[1])
         @test startswith(convert_definition(program.names, waiting.definition, Set([:result_type])).text, "function FilledDict{K,V}(start::F, pairs::Pair...; limit = 10)::Any where {K, V, F}\n")
@@ -2817,7 +2817,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # A set with a variable of the function stays in it, and each other set is a test of its own.
         tests = filter(converted -> haskey(BOXES.names.tests, converted.thing), BOXES.definitions)
         @test [converted.thing[2] for converted in tests] == [:test_boxes, :test_boxes_a_set_that_can_stand_alone,
-            :test_boxes_a_set_with_a_form_that_Giulia_does_not_have, :test_labels, :test_library]
+            :test_boxes_a_set_with_a_form_that_Leia_does_not_have, :test_labels, :test_library]
         @test get_sample(:test_boxes_a_set_that_can_stand_alone, BOXES).text == """
             function test_boxes_a_set_that_can_stand_alone()
                 small = Box(1)
@@ -2861,43 +2861,43 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test scale.state === :used && get_call(SAMPLE).text == "function (scale::Scale)(text::String)\n    return scale.factor * count_code_units(text)\nend" && is_accepted(get_call(SAMPLE))
         @test Need((SampleProgram, :Scale), -1) in get_call(SAMPLE).needs
         other_text = replace(scale.replacement.text, "text::String" => "text")
-        other_use = ReplacementUse(Replacement(scale.replacement.definition, scale.hash, "a reason", other_text, "Wrong.gl", 1), :used, scale.hash, nothing)
-        @test_throws "Wrong.gl:1: the text must define (::Scale)(String)" use_replacement(SAMPLE.names, get_call(SAMPLE), other_use)
+        other_use = ReplacementUse(Replacement(scale.replacement.definition, scale.hash, "a reason", other_text, "Wrong.leia", 1), :used, scale.hash, nothing)
+        @test_throws "Wrong.leia:1: the text must define (::Scale)(String)" use_replacement(SAMPLE.names, get_call(SAMPLE), other_use)
         # An operator is a name too.
         is_equal(converted) = startswith(converted.text, "function Base.:(==)(a::Box, b::Box)")
         equal = only(filter(is_equal, SAMPLE.definitions)); text = "function Base.:(==)(a::Box, b::Box)\n    return true\nend"
-        make_use(text) = ReplacementUse(Replacement("a definition", "a hash", "a reason", text, "Wrong.gl", 1), :used, "a hash", nothing)
+        make_use(text) = ReplacementUse(Replacement("a definition", "a hash", "a reason", text, "Wrong.leia", 1), :used, "a hash", nothing)
         @test use_replacement(SAMPLE.names, equal, make_use(text)).text == text
         @test_throws "the text must define" use_replacement(SAMPLE.names, equal, make_use(replace(text, "==" => "<")))
-        # Giulia lists no types of a program, so the list comes from a function in Julia.
-        # A replacement names a type of the program as Julia does. The type can have another name in Giulia.
+        # Leia lists no types of a program, so the list comes from a function in Julia.
+        # A replacement names a type of the program as Julia does. The type can have another name in Leia.
         own_name = SAMPLE.names.names[(SampleProgram, :Box)]
         SAMPLE.names.names[(SampleProgram, :Box)] = "Box_SampleProgram"
         text = ConverterModule.fill_program_names(SAMPLE.names, SampleProgram, "function f(box::Box, a)::Vector{Box}\n    return \"Box\" == 'B' || a === :Box || box.Box || Room # Box\nend")
         SAMPLE.names.names[(SampleProgram, :Box)] = own_name
         @test text == "function f(box::Box_SampleProgram, a)::Vector{Box_SampleProgram}\n    return \"Box\" == 'B' || a === :Box || box.Box || Room # Box\nend"
-        # A name of the module `Base` becomes the name that Giulia has for it. The language has the type `Base.Condition` with this name.
+        # A name of the module `Base` becomes the name that Leia has for it. The language has the type `Base.Condition` with this name.
         @test ConverterModule.fill_program_names(SAMPLE.names, SampleProgram, "f(Base.Condition(), Base.RefValue(1), Base.parse(Int, a), Base.ReentrantLock())") == "f(Base.Condition(), Ref(1), parse(Int, a), ReentrantLock())"
         @test fill_type_names(SAMPLE.names, InteractiveUtils, "return TYPE_NAMES(subtypes, SampleProgram.Shape)") == "return Type[Box, Room, Square, Triangle]"
         # The list needs the types, and not the methods that make their values.
         listed = use_replacement(SAMPLE.names, equal, make_use("function Base.:(==)(a::Box, b::Box)\n    return length(TYPE_NAMES(tuple, SampleProgram.Label)) == 1\nend"))
         @test occursin("length(Type[Label]) == 1", listed.text) && Need((SampleProgram, :Label), LISTED_TYPE) in listed.needs && !(Need((SampleProgram, :Label), -1) in listed.needs) && Need((SampleProgram, :Box), -1) in listed.needs
-        report = sprint(write_replacements, changed, GiuliaAnswer("0000000", make_verdicts(changed), String[]))
+        report = sprint(write_replacements, changed, LeiaAnswer("0000000", make_verdicts(changed), String[]))
         @test occursin("| `SampleProgram.get_label_size(label::Label)` | **old** | `$(get_use(changed).hash)` |", report)
-        # Giulia can refuse the text of a replacement too.
+        # Leia can refuse the text of a replacement too.
         verdicts = make_verdicts(BOXES)
-        @test occursin("| used |", sprint(write_replacements, BOXES, GiuliaAnswer("0000000", verdicts, String[])))
-        verdicts[only(find_indices(:get_label_size, BOXES))] = GiuliaVerdict(:refused, "a message")
-        @test occursin("| **refused by Giulia**: a message |", sprint(write_replacements, BOXES, GiuliaAnswer("0000000", verdicts, String[])))
+        @test occursin("| used |", sprint(write_replacements, BOXES, LeiaAnswer("0000000", verdicts, String[])))
+        verdicts[only(find_indices(:get_label_size, BOXES))] = LeiaVerdict(:refused, "a message")
+        @test occursin("| **refused by Leia**: a message |", sprint(write_replacements, BOXES, LeiaAnswer("0000000", verdicts, String[])))
         mktempdir() do folder
-            path = joinpath(folder, "Wrong.gl")
+            path = joinpath(folder, "Wrong.leia")
             for text in ("# replaces a.b\n# a reason\nconst b = 1\n", "# replaces a.b hash 1\nconst b = 1\n", "# replaces a.b hash 1\n# a reason\n", "const b = 1\n",
                          "# A comment.\nconst b = 1\n# replaces a.c hash 1\n# a reason\nconst c = 1\n")
                 write(path, text)
                 @test_throws ErrorException read_replacements([path])
             end
             # Each file with replacements of the converter has a reason and a definition for each of them.
-            for owner in ("rule", "library"), file in filter(endswith(".gl"), readdir(joinpath(@__DIR__, "..", owner); join = true))
+            for owner in ("rule", "library"), file in filter(endswith(".leia"), readdir(joinpath(@__DIR__, "..", owner); join = true))
                 @test read_replacements([file]) isa Vector
             end
             # An added constant has the module of the program, and a name that Julia does not have there.
@@ -2913,7 +2913,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         added = get_use(FORMS, "SampleProgram._OPEN_SECTIONS")
         @test added.state === :used && added.hash == ""
         @test startswith(get_sample(:_OPEN_SECTIONS, FORMS).text, "const _OPEN_SECTIONS = ScopedValue{") && is_accepted(get_sample(:_OPEN_SECTIONS, FORMS))
-        @test occursin("| `SampleProgram._OPEN_SECTIONS` | added | - |", sprint(write_replacements, FORMS, GiuliaAnswer("0000000", make_verdicts(FORMS), String[])))
+        @test occursin("| `SampleProgram._OPEN_SECTIONS` | added | - |", sprint(write_replacements, FORMS, LeiaAnswer("0000000", make_verdicts(FORMS), String[])))
     end
 
     @testset "the methods that the converter adds" begin
@@ -2926,7 +2926,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         added = get_sample(:count_code_units, FORMS)
         @test added.text == "function count_code_units(text::String)\n    return ncodeunits(text)\nend" && added.definition.macro_name === ConverterModule.ADDED
         added = filter(converted -> converted.definition.macro_name === ADDED, FORMS.definitions)
-        @test occursin("methods that the converter added, and Julia does not have | $(length(added)) | $(count(is_accepted, added)) |", sprint(write_report, FORMS, GiuliaAnswer("0000000", make_verdicts(FORMS), String[])))
+        @test occursin("methods that the converter added, and Julia does not have | $(length(added)) | $(count(is_accepted, added)) |", sprint(write_report, FORMS, LeiaAnswer("0000000", make_verdicts(FORMS), String[])))
     end
 
     @testset "a table of the names of a program" begin
@@ -2947,7 +2947,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test [compute_slot(SAMPLE.definitions[index]) for index in find_indices(:get_side)] == ["get_side(Box)", "get_side(Slot)", "get_side(Room)"]
         # The replacement takes five values, and the Julia function takes three.
         @test get_sample(:print_session).counts == 5:5 && is_accepted(get_sample(:print_session))
-        # Giulia refuses an index without a method before the run. The value with an open type moves it into the run.
+        # Leia refuses an index without a method before the run. The value with an open type moves it into the run.
         older = convert_definition(SAMPLE.names, started.definition, Set([:older_forms]))
         again = convert_definition(SAMPLE.names, started.definition, Set([:open_call, :older_forms]))
         @test occursin("            slot[] = 1\n", older.text) && occursin("            open_value(slot)[] = 1\n", again.text)
@@ -2986,11 +2986,11 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test issubset(lower, upper) && issubset(upper, good)
     end
 
-    @testset "the answer of Giulia" begin
+    @testset "the answer of Leia" begin
         value = read_json("""{"program": 4, "errors": [{"slot": "f(Union{B, A})", "line": 2, "message": "a \\"b\\"\\n\\u00e9"}], "left": null, "ok": true}""")
         @test value["program"] == 4 && value["left"] === nothing && value["ok"] === true
         @test value["errors"][1]["message"] == "a \"b\"\né"
-        # Giulia writes `:if` in a message, and the text of the method has `Symbol("if")`.
+        # Leia writes `:if` in a message, and the text of the method has `Symbol("if")`.
         @test normalize_slot("f(Val{Symbol(\"if\")}, Expr)") == normalize_slot("f(Val{:if}, Expr)") == "f(Val{:if},Expr)" && normalize_slot("f(Val{Symbol(\"a b\")})") == "f(Val{Symbol(\"a b\")})"
         # A message has a symbol of an operator as Julia prints it, and the head of a method has its text.
         for name in ("::", ".", "->", "=", "+=", "text/plain")
@@ -3003,10 +3003,10 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test normalize_slot("(::Box)(Vector{Union{Tuple{Int, B}, A}}, @NamedTuple{a::Int, b})") == "(::Box)(Vector{Union{A,Tuple{Int,B}}},@NamedTuple{a::Int,b::Any})"
         @test compute_slot(get_sample(:describe)) == "describe(Union{Nothing,SecondName})"
         @test compute_slot(get_sample(:Box)) == "Box"
-        # Giulia writes the type parameters of a slot in one form: `Any` for `T`, `Holder` for `Holder{T}`, and a number for one with more than one place.
+        # Leia writes the type parameters of a slot in one form: `Any` for `T`, `Holder` for `Holder{T}`, and a number for one with more than one place.
         @test compute_slot(get_sample(:open_holder)) == "open_holder(Holder)"
         @test startswith(find_method_head("function f(a = (function ()\n    ')'\nend)()) where {T}\n    b\nend"), r"[^b]*where \{T\}$")
-        # Each slot is that of Giulia for this line.
+        # Each slot is that of Leia for this line.
         for (line, slot) in ("a(slot::Slot{Int, <:Any})" => "a(Slot{Int})", "a(slot::Slot{K, Int}) where {K}" => "a(Slot{<:Any,Int})", "a(value::T) where {T<:Real}" => "a(Real)",
                 "a(value::Union{Nothing, Box{T}}) where {T}" => "a(Union{Nothing,Box})", "a(value::Union{Nothing, T}) where {T}" => "a(Any)",
                 "a(items::Vector{T}; more::Vector{T} = T[])::Int where {T}" => "a(Vector)", "a(pair::Tuple{T, T}) where {T}" => "a(Tuple{#1,#1})",
@@ -3051,14 +3051,14 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test !needs_type("if (value isa @NamedTuple{a::Int,b::Tuple{Int,Int}})") && needs_type("if (value isa Tuple{Int,Box})")
         # A request without an answer ends with an error that has the request and the processes.
         mktempdir() do folder
-            command = joinpath(folder, "giulia"); write(command, "#!/bin/sh\nif [ \$1 = set ]; then cat > /dev/null; exec sleep 60; fi\necho '{\"program\": 7}'\n"); chmod(command, 0o700)
+            command = joinpath(folder, "leia"); write(command, "#!/bin/sh\nif [ \$1 = set ]; then cat > /dev/null; exec sleep 60; fi\necho '{\"program\": 7}'\n"); chmod(command, 0o700)
             @test ask_command(command, ["branch", "trial"]) == Dict("program" => 7) && compute_time_limit("") == 1200 && compute_time_limit("a"^3_000_000) == 1380
             fault = try ask_command(command, ["set", "trial"]; input = "a text", limit = 0.5); "" catch exception; sprint(showerror, exception) end
-            @test startswith(fault, "`giulia set trial` with 6 bytes of input gave no answer in 0.5 s. The processes at that time:\n") && occursin("sleep 60", fault)
+            @test startswith(fault, "`leia set trial` with 6 bytes of input gave no answer in 0.5 s. The processes at that time:\n") && occursin("sleep 60", fault)
             # A request that fills its memory ends with an empty answer, which is a fault of the server.
             write(command, "#!/bin/sh\n")
             write(string(folder, "-output.txt"), "the run used 8589934592 bytes of memory\n")
-            @test ask_command(command, ["test", "trial", "--all"]) == Dict("error" => "a fault in the server: `giulia test trial --all` ended without an answer. " *
+            @test ask_command(command, ["test", "trial", "--all"]) == Dict("error" => "a fault in the server: `leia test trial --all` ended without an answer. " *
                 "The last output of the server:\nthe run used 8589934592 bytes of memory\n")
             # The exit code 100 says that no server runs.
             write(command, "#!/bin/sh\nexit 100\n")
@@ -3068,23 +3068,23 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                 @test file == joinpath(folder, "kept", "tmp_one_store-1-output.txt") && isdir(dirname(file))
             end
             fault = try ask_command(command, ["test", "trial", "--all"]); "" catch exception; sprint(showerror, exception) end
-            @test fault == "the server of Giulia ended during `giulia test trial --all`. Its last output:\nthe run used 8589934592 bytes of memory\n"
+            @test fault == "the server of Leia ended during `leia test trial --all`. Its last output:\nthe run used 8589934592 bytes of memory\n"
             rm(string(folder, "-output.txt"))
         end
         # The server can write more than a pipe holds, also after it is ready. A server that ends before gives `false`.
         mktempdir() do folder
-            command, store = joinpath(folder, "giulia"), joinpath(folder, "store")
+            command, store = joinpath(folder, "leia"), joinpath(folder, "store")
             write(command, "#!/bin/sh\necho 'The server is ready.'\nhead -c 300000 /dev/zero | tr '\\0' x\necho ' a fault'\nexec sleep 60\n"); chmod(command, 0o700)
             has_all() = timedwait(() -> endswith(read(string(store, "-output.txt"), String), " a fault\n"), 20) === :ok
             asked = String[]
-            @test run_giulia_server(file -> (push!(asked, file); has_all() || error("the output is not complete")), command, store) && asked == [joinpath(store, "giulia")]
+            @test run_leia_server(file -> (push!(asked, file); has_all() || error("the output is not complete")), command, store) && asked == [joinpath(store, "leia")]
             text = mktemp() do path, io
-                @test_throws "no answer" redirect_stderr(() -> run_giulia_server(_ -> (has_all(); error("no answer")), command, store), io)
+                @test_throws "no answer" redirect_stderr(() -> run_leia_server(_ -> (has_all(); error("no answer")), command, store), io)
                 flush(io); read(path, String)
             end
-            @test startswith(text, "The last output of the server of Giulia:\nxxx") && endswith(text, "xxx a fault\n\n") && length(text) < 4000
+            @test startswith(text, "The last output of the server of Leia:\nxxx") && endswith(text, "xxx a fault\n\n") && length(text) < 4000
             write(command, "#!/bin/sh\necho 'no store'\n")
-            @test !run_giulia_server(_ -> error("never"), command, store)
+            @test !run_leia_server(_ -> error("never"), command, store)
         end
         # A request with a fault of the server is asked again in halves, so one constant can not stop the others.
         mktempdir() do folder
@@ -3093,7 +3093,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                 "    *test_constant_value_", places[3], "' '*) echo '{\"error\": \"", fault, "\"}' ;;\n",
                 "    *test_constant_value_", places[5], "' '*) echo '{\"problems\": [{\"test\": \"test_constant_value_", places[5], "()\"}], \"blocked\": []}' ;;\n",
                 "    *) echo '{\"problems\": [], \"blocked\": []}' ;;\n    esac ;;\n*) echo '{}' ;;\nesac\n")
-            command = joinpath(folder, "giulia"); write(command, server("a fault in the server: the memory is full")); chmod(command, 0o700)
+            command = joinpath(folder, "leia"); write(command, server("a fault in the server: the memory is full")); chmod(command, 0o700)
             faults = Dict{Int, String}()
             @test find_running_constants(SAMPLE, places, command, faults) == places[[1, 2, 4, 6, 7]] && faults == Dict(places[3] => "a fault in the server: the memory is full")
             @test find_running_constants(SAMPLE, Int[], command) == Int[]
@@ -3145,27 +3145,27 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
 
     @testset "the report" begin
         verdicts = make_verdicts(COUNTED_SAMPLE)
-        answer = GiuliaAnswer("0000000", verdicts, String[])
+        answer = LeiaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
         @test occursin("| methods that a person wrote | 992 | 832 | 83.9 % |", report)
         @test occursin("| Text | Definitions | Methods that a person wrote |\n", report) && occursin(r"\| as in the source, but with a new `return` \| [1-9]\d* \| [1-9]\d* \|", report)
         @test occursin("| another form of Julia | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `mapfoldl` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
-        # A refusal without a row is a difference, and so is a refused method that Giulia accepts.
-        verdicts[only(find_indices(:measure_box, COUNTED_SAMPLE))] = GiuliaVerdict(:refused, "another message")
-        verdicts[only(find_indices(:get_module_name, COUNTED_SAMPLE))] = GiuliaVerdict(:accepted, "")
+        # A refusal without a row is a difference, and so is a refused method that Leia accepts.
+        verdicts[only(find_indices(:measure_box, COUNTED_SAMPLE))] = LeiaVerdict(:refused, "another message")
+        verdicts[only(find_indices(:get_module_name, COUNTED_SAMPLE))] = LeiaVerdict(:accepted, "")
         @test length(find_differences(COUNTED_SAMPLE, answer)) == 2
-        # Giulia accepts an example of a form that the converter does not write yet.
-        verdicts[only(find_indices(:is_equal_to_missing, COUNTED_SAMPLE))] = GiuliaVerdict(:accepted, "")
+        # Leia accepts an example of a form that the converter does not write yet.
+        verdicts[only(find_indices(:is_equal_to_missing, COUNTED_SAMPLE))] = LeiaVerdict(:accepted, "")
         @test length(find_differences(COUNTED_SAMPLE, answer)) == 2
-        # Giulia does not check each call of a method that it accepts, so the converter asks for the functions that are not there.
+        # Leia does not check each call of a method that it accepts, so the converter asks for the functions that are not there.
         size_index = only(index for index in find_indices(:get_label_size, COUNTED_SAMPLE) if COUNTED_SAMPLE.definitions[index].definition.kind === :method)
         original = COUNTED_SAMPLE.definitions[size_index]
         function is_different(reason, missing_functions; thing = original.thing)
             refused = typeof(original)(original.definition, thing, original.counts, original.text, Dict(reason => 1), original.needs, original.forms)
             program = typeof(COUNTED_SAMPLE)(COUNTED_SAMPLE.names, [refused], String[], nothing, [])
-            return !isempty(find_differences(program, GiuliaAnswer("0000000", Dict(1 => GiuliaVerdict(:accepted, "")), String[], [], [], Set{String}(missing_functions))))
+            return !isempty(find_differences(program, LeiaAnswer("0000000", Dict(1 => LeiaVerdict(:accepted, "")), String[], [], [], Set{String}(missing_functions))))
         end
         @test is_different(Reason(:library_function, "sizeof"), []) && !is_different(Reason(:library_function, "sizeof"), ["sizeof"])
         # The same holds for a function that belongs to a feature, but not for a method that the program adds to it, and not for another form of the feature.
@@ -3175,7 +3175,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test is_different(Reason(:field_by_name, "getfield(value, name)"), ["nfields"])
     end
 
-    # The run of a day compares these tests with Giulia, and that says nothing about a test that fails in both languages.
+    # The run of a day compares these tests with Leia, and that says nothing about a test that fails in both languages.
     @testset "the tests of the sample program in Julia" begin
         foreach(test -> test(), (SampleTest.test_boxes, SampleTest.test_labels, SampleTest.test_library, SampleTest.test_forms))
     end
@@ -3200,19 +3200,19 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         origins = BOXES.names.tests
         @test origins[(SampleTest, :test_boxes_a_set_that_can_stand_alone)].titles == ["boxes", "a set that can stand alone"]
         kept = findall(converted -> is_accepted(converted) && haskey(origins, converted.thing), BOXES.definitions)
-        answer = GiuliaAnswer("0000000", make_verdicts(BOXES), String[], kept, [], Set())
+        answer = LeiaAnswer("0000000", make_verdicts(BOXES), String[], kept, [], Set())
         rows = compare_test_outcomes(BOXES, answer, Dict("passed" => 3, "problems" => [Dict("test" => "test_labels()", "outcome" => "failed")],
-            "blocked" => [Dict("test" => "test_boxes_a_set_with_a_form_that_Giulia_does_not_have()")]))
-        @test [(row.name, row.julia, row.giulia, row.checks) for row in rows] == [("test_boxes()", "passed", "passed", 4),
-            ("test_boxes_a_set_that_can_stand_alone()", "passed", "passed", 2), ("test_boxes_a_set_with_a_form_that_Giulia_does_not_have()", "passed", "waits", 1),
+            "blocked" => [Dict("test" => "test_boxes_a_set_with_a_form_that_Leia_does_not_have()")]))
+        @test [(row.name, row.julia, row.leia, row.checks) for row in rows] == [("test_boxes()", "passed", "passed", 4),
+            ("test_boxes_a_set_that_can_stand_alone()", "passed", "passed", 2), ("test_boxes_a_set_with_a_form_that_Leia_does_not_have()", "passed", "waits", 1),
             ("test_labels()", "passed", "failed", 4), ("test_library()", "passed", "passed", 4)]
         @test map(is_same_outcome, rows) == [true, true, false, false, true]
-        @test only(find_test_faults(rows)) == "The test `test_labels()` gives `failed` in Giulia and `passed` in Julia: " * rows[4].fault
+        @test only(find_test_faults(rows)) == "The test `test_labels()` gives `failed` in Leia and `passed` in Julia: " * rows[4].fault
         @test_throws ErrorException compare_test_outcomes(BOXES, answer, Dict("passed" => 2, "problems" => [], "blocked" => []))
 
         # After a fault of the server for all tests, the tests run in parts. A test with a fault alone keeps the text of it.
         mktempdir() do folder
-            command = joinpath(folder, "giulia")
+            command = joinpath(folder, "leia")
             write(command, """
                 #!/bin/sh
                 case "\$*" in
@@ -3220,21 +3220,21 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                 *test_labels*) echo '{"error": "a fault in the server: the index 1 is outside"}' ;;
                 *test_library*) echo '{"passed": 0, "problems": [{"test": "test_library()", "outcome": "failed"}], "blocked": []}' ;;
                 "test program --again "*) echo "{\\"passed\\": \$((\$# - 4)), \\"problems\\": [], \\"blocked\\": []}" ;;
-                *) echo "usage: giulia test <branch> [--again [<test>...]] [--all]" ;;
+                *) echo "usage: leia test <branch> [--again [<test>...]] [--all]" ;;
                 esac
                 """)
             chmod(command, 0o700)
-            parts = compare_test_outcomes(BOXES, answer, run_giulia_tests(BOXES, answer, command))
-            @test [row.name => row.giulia for row in parts if row.giulia != "passed"] == ["test_labels()" => "fault", "test_library()" => "failed"] && length(parts) == length(rows)
+            parts = compare_test_outcomes(BOXES, answer, run_leia_tests(BOXES, answer, command))
+            @test [row.name => row.leia for row in parts if row.leia != "passed"] == ["test_labels()" => "fault", "test_library()" => "failed"] && length(parts) == length(rows)
             @test occursin("a fault in the server: the index 1 is outside", parts[end-1].fault) && !is_same_outcome(parts[end-1]) && length(find_test_faults(parts)) == 2
             write(command, "#!/bin/sh\necho '{\"error\": \"there is no branch\"}'\n")
-            @test_throws KeyError compare_test_outcomes(BOXES, answer, run_giulia_tests(BOXES, answer, command))
+            @test_throws KeyError compare_test_outcomes(BOXES, answer, run_leia_tests(BOXES, answer, command))
         end
 
         # Only an executable can run new code. So each test that comes to it runs again there, in a process and a folder of its own.
         @test !runs_new_code(SAMPLE_RULES)
         mktempdir() do folder
-            command, texts = joinpath(folder, "giulia"), joinpath(folder, "texts")
+            command, texts = joinpath(folder, "leia"), joinpath(folder, "texts")
             stop = "\\\"outcome\\\": \\\"stopped\\\", \\\"reason\\\": \\\"only an executable can run new code\\\""
             write(command, """
                 #!/bin/sh
@@ -3242,7 +3242,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                 branch) echo '{"program": 7}' ;;
                 set) cat >> $texts
                     if grep -q run_named_test $texts; then kind=added; else kind=changed; fi
-                    echo "{\\"program\\": 8, \\"changes\\": [{\\"slot\\": \\"main.gl\\", \\"change\\": \\"added\\"}, {\\"slot\\": \\"run_code(Any)\\", \\"change\\": \\"\$kind\\"}]}" ;;
+                    echo "{\\"program\\": 8, \\"changes\\": [{\\"slot\\": \\"main.leia\\", \\"change\\": \\"added\\"}, {\\"slot\\": \\"run_code(Any)\\", \\"change\\": \\"\$kind\\"}]}" ;;
                 test) echo "{\\"passed\\": 2, \\"blocked\\": [], \\"problems\\": [{\\"test\\": \\"test_boxes()\\", $stop}, {\\"test\\": \\"test_labels()\\", \\"used\\": [\\"Box\\"], $stop},
                     {\\"test\\": \\"test_library()\\", $stop}]}" ;;
                 build) cp $folder/tests "\$4"; echo '{}' ;;
@@ -3251,7 +3251,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                 """)
             write(joinpath(folder, "tests"), """
                 #!/bin/sh
-                [ "\$GIULIA_MISSING_FORM" = stop ] && [ "\$HOME" = "\$(pwd)" ] && [ -z "\$(ls | grep -v -e output -e errors)" ] || exit 9
+                [ "\$LEIA_MISSING_FORM" = stop ] && [ "\$HOME" = "\$(pwd)" ] && [ -z "\$(ls | grep -v -e output -e errors)" ] || exit 9
                 case "\$1" in
                 "test_boxes()") echo "a line of the test"; echo true ;;
                 "test_labels()") echo false ;;
@@ -3264,32 +3264,32 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             @test run.executable_tests == ["test_boxes()", "test_labels()", "test_library()"] && run.answer["passed"] == 3
             @test [(problem["test"], problem["outcome"], get(problem, "used", nothing)) for problem in run.answer["problems"]] == [("test_labels()", "failed", ["Box"]), ("test_library()", "stopped", nothing)]
             # A test that prints `true` and then comes to a missing form does not pass. It waits.
-            @test [row.giulia for row in compare_test_outcomes(BOXES, answer, run.answer)] == ["passed", "passed", "passed", "failed", "waits"]
+            @test [row.leia for row in compare_test_outcomes(BOXES, answer, run.answer)] == ["passed", "passed", "passed", "failed", "waits"]
             @test occursin("if name == \"test_labels()\"\n        passes = test_labels()\n", read(texts, String))
             late = run_executable_test(joinpath(folder, "tests"), "test_late()", 0.5)
             @test late["outcome"] == "stopped" && late["reason"] == "the test did not end in 0.5 s in an executable"
         end
 
-        # A test that stops at a form that Giulia does not have yet waits, and each other stop is a fault.
+        # A test that stops at a form that Leia does not have yet waits, and each other stop is a fault.
         compare_stop(reason) = only(row for row in compare_test_outcomes(BOXES, answer, Dict("passed" => 4, "blocked" => [],
             "problems" => [Dict("test" => "test_labels()", "outcome" => "stopped", "reason" => reason)])) if row.name == "test_labels()")
         waiting = compare_stop("the selection of Box{#1}(Function) for a value of the type Any is not in the language yet: part 3 of a plan gives it")
-        @test waiting.giulia == "waits" && occursin("the selection of Box", waiting.fault) && isempty(find_test_faults([waiting]))
+        @test waiting.leia == "waits" && occursin("the selection of Box", waiting.fault) && isempty(find_test_faults([waiting]))
         # In a part whose tests must run, a test that waits needs a person, and so does a test that is gone.
-        @test startswith(only(find_test_faults([waiting], Set(["boxes"]))), "The test `test_labels()` of the part `boxes` must run in Giulia, and it waits: ")
+        @test startswith(only(find_test_faults([waiting], Set(["boxes"]))), "The test `test_labels()` of the part `boxes` must run in Leia, and it waits: ")
         @test isempty(find_test_faults([waiting], Set(["forms"]))) && length(find_test_faults(rows, Set(["boxes"]))) == 2
         @test only(find_gone_tests(rows[2:end], rows, Set(["boxes"]))) == "The test `test_boxes()` of the part `boxes` is gone, and the run before had it"
         @test isempty(find_gone_tests(rows, rows[2:end], Set(["boxes"]))) && isempty(find_gone_tests(rows[2:end], rows, Set(["forms"])))
-        @test compare_stop("the program has no text for SampleProgram.get_number(values::Vector{Any})").giulia == "waits"
+        @test compare_stop("the program has no text for SampleProgram.get_number(values::Vector{Any})").leia == "waits"
         stopped = compare_stop("the index 4 is not in the array")
-        @test stopped.giulia == "stopped" && length(find_test_faults([stopped])) == 1
+        @test stopped.leia == "stopped" && length(find_test_faults([stopped])) == 1
 
         # A test that used a function with a refused method waits, because a call can take a more general method.
         used = ["select double_number(Any)", "Box(Any)"]
         @test find_used_gap(Dict("used" => used), Set(["double_number"])) == "double_number"
         @test find_used_gap(Dict("used" => used), Set(["number"])) === nothing && find_used_gap(Dict(), Set(["double_number"])) === nothing
         time_over = Dict("outcome" => "time_over", "used" => used)
-        @test get_giulia_outcome(time_over) == "time_over" && get_giulia_outcome(time_over, Set(["Box"])) == "waits"
+        @test get_leia_outcome(time_over) == "time_over" && get_leia_outcome(time_over, Set(["Box"])) == "waits"
         methods = findall(converted -> converted.definition.kind === :method, BOXES.definitions)
         without_one = filter(!=(first(methods)), eachindex(BOXES.definitions))
         @test isempty(find_functions_with_gaps(BOXES, eachindex(BOXES.definitions)))
@@ -3297,9 +3297,9 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
     end
 
     @testset "two runs" begin
-        make_rows(program) = make_definition_rows(program, GiuliaAnswer("0000000", make_verdicts(program), String[]))
-        test_row(giulia) = TestRow("boxes", "test_labels()", "test_labels", "passed", giulia, 4, "")
-        make_record(day, rows, giulia) = DayRecord(day, "1111111", "0000000", "1.13.0", rows, [test_row(giulia)])
+        make_rows(program) = make_definition_rows(program, LeiaAnswer("0000000", make_verdicts(program), String[]))
+        test_row(leia) = TestRow("boxes", "test_labels()", "test_labels", "passed", leia, 4, "")
+        make_record(day, rows, leia) = DayRecord(day, "1111111", "0000000", "1.13.0", rows, [test_row(leia)])
         rows = [make_rows(COUNTED_SAMPLE); make_rows(COUNTED_BOXES)]
         first_day = make_record("2026-01-01", rows, "waits")
         text = sprint(write_day_record, first_day)
@@ -3324,7 +3324,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
-        # A definition that Giulia refuses now has its own list when its Julia code is the same.
+        # A definition that Leia refuses now has its own list when its Julia code is the same.
         change(row; name = row.name, hash = row.hash, is_accepted = row.is_accepted) =
             typeof(row)(row.part, row.kind, name, row.area, hash, is_accepted, row.can_run, is_accepted ? "" : "a reason")
         accepted = findall(row -> row.part == "" && row.is_accepted && row.kind == "method", rows)
@@ -3338,31 +3338,31 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 830 (83.7 %) | 832 (83.9 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Leia** | 830 (83.7 %) | 832 (83.9 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
-    @testset "a whole program that Giulia does not get" begin
-        unasked = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
-        parts = make_definition_rows(COUNTED_BOXES, GiuliaAnswer("0000000", make_verdicts(COUNTED_BOXES), String[]))
+    @testset "a whole program that Leia does not get" begin
+        unasked = LeiaAnswer("0000000", Dict{Int, LeiaVerdict}(), String[])
+        parts = make_definition_rows(COUNTED_BOXES, LeiaAnswer("0000000", make_verdicts(COUNTED_BOXES), String[]))
         make_record(whole) = DayRecord("2026-01-02", "1111111", "0000000", "1.13.0", [whole; parts], TestRow[])
-        asked, limited = make_record(make_definition_rows(COUNTED_SAMPLE, GiuliaAnswer("0000000", make_verdicts(COUNTED_SAMPLE), String[]))), make_record(make_definition_rows(COUNTED_SAMPLE, unasked))
+        asked, limited = make_record(make_definition_rows(COUNTED_SAMPLE, LeiaAnswer("0000000", make_verdicts(COUNTED_SAMPLE), String[]))), make_record(make_definition_rows(COUNTED_SAMPLE, unasked))
         @test open(read_day_record, let file = tempname(); open(io -> write_day_record(io, limited), file, "w"); file end).definitions == limited.definitions
-        # The count of Giulia is not measured, and it is no zero. The converter has a count of its own.
+        # The count of Leia is not measured, and it is no zero. The converter has a count of its own.
         in_part = first(row.name for row in parts if row.kind == "method")
         only_whole = first(row.name for row in limited.definitions if row.part == "" && row.kind == "method" && !any(part -> part.name == row.name, parts))
         report(record, before) = sprint(io -> write_day_report(io, "the sample program", record, before, String[]; lists = ["two" => [in_part, only_whole]], whole_program_limit = "needs more memory than there is"))
         text = report(limited, asked)
         @test occursin("| the whole program | methods | 992 | 992 | 0 |\n|  | methods that the converter has a text for | ", text)
-        @test occursin("|  | **accepted by Giulia** | not measured, needs more memory than there is | 832 (83.9 %) | - |\n| the part `boxes` | methods | ", text)
-        @test occursin("Giulia got the whole program in only one of the two runs, so nothing compares its definitions.", text)
+        @test occursin("|  | **accepted by Leia** | not measured, needs more memory than there is | 832 (83.9 %) | - |\n| the part `boxes` | methods | ", text)
+        @test occursin("Leia got the whole program in only one of the two runs, so nothing compares its definitions.", text)
         @test occursin("| Definitions of the part `boxes` | Count |", text) && occursin("| Definitions of the whole program, only by the converter | Count |", report(limited, limited))
         # A method of a list has what a part found about it. A method that no part has is not measured.
-        @test occursin("| the list \"two\" | methods | 2 | 2 | 0 |", text) && occursin("that no part has, so Giulia did not check them:\n\n- `$only_whole`\n", text)
+        @test occursin("| the list \"two\" | methods | 2 | 2 | 0 |", text) && occursin("that no part has, so Leia did not check them:\n\n- `$only_whole`\n", text)
         list = sprint(write_list_report, "two", limited, [in_part, only_whole])
         @test occursin("- 1 more methods of the list are in no part", list) && occursin("- The list has 1 methods.", list) && occursin("- `$only_whole`: not measured, no part has it\n", list)
         program = sprint(write_report, COUNTED_SAMPLE, unasked)
-        @test startswith(program, "# What the converter accepts of the sample program\n") && occursin("**Giulia did not get this program.**", program) && !occursin("## The table against Giulia", program)
+        @test startswith(program, "# What the converter accepts of the sample program\n") && occursin("**Leia did not get this program.**", program) && !occursin("## The table against Leia", program)
     end
 
     @testset "the lists of methods" begin
@@ -3415,15 +3415,15 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             code = Definition(:method, Main, "/a.jl", 1, Expr(:quote, LineNumberNode(1, Symbol("/a.jl"))), nothing, nothing)
             @test find_code_lines(code) == Set(1)
         end
-        rows = make_definition_rows(COUNTED_SAMPLE, GiuliaAnswer("0000000", make_verdicts(COUNTED_SAMPLE), String[]))
+        rows = make_definition_rows(COUNTED_SAMPLE, LeiaAnswer("0000000", make_verdicts(COUNTED_SAMPLE), String[]))
         record = DayRecord("2026-01-02", "1111111", "0000000", "1.13.0", rows, TestRow[])
         refused = first(row.name for row in rows if row.kind == "method" && !row.is_accepted)
         names = ["SampleProgram.get_area(box::Box)", refused, "SampleProgram.get_lost_name()"]
         day = sprint((io, lists) -> write_day_report(io, "the sample program", record, record, String[]; lists), ["two boxes" => names])
-        @test occursin("| the list \"two boxes\" | methods | 2 | 2 | 0 |", day) && occursin("| **accepted by Giulia** | 1 (50.0 %) | 1 (50.0 %) | 0 |", day)
+        @test occursin("| the list \"two boxes\" | methods | 2 | 2 | 0 |", day) && occursin("| **accepted by Leia** | 1 (50.0 %) | 1 (50.0 %) | 0 |", day)
         @test occursin("have no method now:\n\n- `SampleProgram.get_lost_name()`\n", day)
         report = sprint(write_list_report, "two boxes", record, names)
-        @test occursin("The list has 2 methods. Giulia accepts 1 of them (50.0 %).", report)
+        @test occursin("The list has 2 methods. Leia accepts 1 of them (50.0 %).", report)
         @test occursin("- `SampleProgram.get_area(box::Box)`: can run\n", report) && occursin("- `$(refused)`: refused, ", report)
         @test !occursin("## The lists of methods", sprint(write_day_report, "the sample program", record, nothing, String[]))
     end
@@ -3452,15 +3452,15 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test occursin("return find_reader(name)(text)", get_text("read_text"))
         # A type that is only named makes no value.
         @test !("LayoutProgram.describe(memo::Sketch)" in names)
-        # The name of a type is the one that Julia has, also when Giulia has a longer one.
+        # The name of a type is the one that Julia has, also when Leia has a longer one.
         @test get_text("name_type_of") == "function name_type_of(value)\n    return string(get_name_in_julia(get_name_of(typeof(value))))\nend"
         answer = only(converted for converted in program.definitions if startswith(converted.text, "function get_name_in_julia("))
         @test is_accepted(answer) && all(owner -> occursin("(name === :Seal_$owner)", answer.text), ("LayoutProgram", "Old")) && count("return :Seal\n", answer.text) == 2
-        # The converter writes some of the texts only after it reads the answer of Giulia, so a complete run compares the results of both languages.
+        # The converter writes some of the texts only after it reads the answer of Leia, so a complete run compares the results of both languages.
         isempty(ARGS) || mktempdir() do folder
             @test Base.invokelatest(write_day_reports, rules, abspath(ARGS[1]), folder) == []
             record = open(read_day_record, joinpath(folder, "day-record.tsv"))
-            @test [test.name for test in record.tests if test.giulia != "passed"] == []
+            @test [test.name for test in record.tests if test.leia != "passed"] == []
             counts = count_day(record, "layouts")
             @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (9, 9, 14, 14)
         end
@@ -3474,7 +3474,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         @test endswith(only(find_replacement_faults([make_use(:unknown)])), "has no definition")
     end
 
-    @testset "the methods that Giulia does not have yet give their result in Julia" begin
+    @testset "the methods that Leia does not have yet give their result in Julia" begin
         program = Module(:MissingMethods)
         Base.include(program, MISSING_METHODS)
         @test filter(name -> Base.invokelatest(() -> getglobal(program, name)()) !== true, list_missing_methods()) == []
@@ -3489,11 +3489,11 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
     end
 
     if !isempty(ARGS)
-        @testset "the table against Giulia" begin
-            answer = ask_giulia(SAMPLE, abspath(ARGS[1]))
+        @testset "the table against Leia" begin
+            answer = ask_leia(SAMPLE, abspath(ARGS[1]))
             @test isempty(answer.lost)
             @test isempty(find_differences(SAMPLE, answer))
-            # Only the checker of Giulia knows that the library has no `startswith` for these two types.
+            # Only the checker of Leia knows that the library has no `startswith` for these two types.
             @test [index for index in findall(is_accepted, SAMPLE.definitions) if answer.verdicts[index].outcome === :refused] == find_indices(:starts_with_mark)
             @test join_reasons(SAMPLE, answer)[only(find_indices(:starts_with_mark))] == Dict(Reason(:library_method, "startswith(String, Tuple{Char,Char})") => 1)
             @test answer.verdicts[only(find_indices(:get_total))].outcome === :unknown          # it calls `mapfoldl`
@@ -3505,7 +3505,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                 before, folder = joinpath(parent, "before"), joinpath(parent, "day")
                 # The run before had one definition less, and its tests waited.
                 mkpath(before)
-                rows = make_definition_rows(SAMPLE, GiuliaAnswer("0000000", make_verdicts(SAMPLE), String[]))
+                rows = make_definition_rows(SAMPLE, LeiaAnswer("0000000", make_verdicts(SAMPLE), String[]))
                 filter!(row -> row.name != "SampleProgram.get_area(box::Box)", rows)
                 old_record = DayRecord("2026-01-01", "1111111", "0000000", "1.13.0", rows, [TestRow("boxes", "test_labels()", "test_labels", "passed", "waits", 4, "")])
                 open(io -> write_day_record(io, old_record), joinpath(before, "day-record.tsv"), "w")
@@ -3513,7 +3513,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                 @test sort!(readdir(folder)) == ["day-record.tsv", "day-report.md", "list-two-boxes.md", "report-boxes.md", "report-forms.md", "report.md"]
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
-                @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
+                @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.leia != "passed"] == []          # each form gives the result of Julia
                 @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (92, 92, 728, 728)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 15, 14)
@@ -3524,125 +3524,125 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             end
         end
 
-        @testset "the table of a module in Giulia" begin
+        @testset "the table of a module in Leia" begin
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "ModuleRules.jl"))
                 run = Base.invokelatest(run_part, rules, "modules", abspath(ARGS[1]), folder)
-                @test run.faults == [] && !isempty(run.tests) && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && !isempty(run.tests) && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
-        @testset "the module of a type in Giulia" begin
+        @testset "the module of a type in Leia" begin
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "HomeRules.jl"))
                 run = Base.invokelatest(run_part, rules, "homes", abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.tests) >= 2 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.tests) >= 2 && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
         # These tests run in an executable, because only an executable can run new code.
-        @testset "the evaluation of code in a module in Giulia" begin
+        @testset "the evaluation of code in a module in Leia" begin
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "EvaluationRules.jl"))
                 run = Base.invokelatest(run_part, rules, "evaluation", abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.executable_tests) == 11 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.executable_tests) == 11 && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
         # An edit and a change of the program also need an executable.
-        @testset "the names of a module after a change of the program in Giulia" begin
+        @testset "the names of a module after a change of the program in Leia" begin
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "ChangeRules.jl"))
                 run = Base.invokelatest(run_part, rules, "changes", abspath(ARGS[1]), folder)
-                @test run.faults == [] && run.executable_tests == ["test_changes_of_a_module()"] && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && run.executable_tests == ["test_changes_of_a_module()"] && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
-        @testset "the names and the docstrings of all modules in Giulia" begin
+        @testset "the names and the docstrings of all modules in Leia" begin
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "NamesRules.jl"))
                 run = Base.invokelatest(run_part, rules, "names", abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.tests) == 3 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.tests) == 3 && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
-        @testset "the unions in Giulia" begin
+        @testset "the unions in Leia" begin
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "UnionRules.jl"))
                 run = Base.invokelatest(run_part, rules, "unions", abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
-        @testset "arrays with two dimensions in Giulia" begin
+        @testset "arrays with two dimensions in Leia" begin
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "GridRules.jl"))
                 run = Base.invokelatest(run_part, rules, "grids", abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.tests) == 3 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.tests) == 3 && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
-        @testset "the code for each type in Giulia" begin
+        @testset "the code for each type in Leia" begin
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "GeneratedRules.jl"))
                 run = Base.invokelatest(run_part, rules, "generated", abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
-        @testset "the jumps in Giulia" begin
+        @testset "the jumps in Leia" begin
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "JumpRules.jl"))
                 run = Base.invokelatest(run_part, rules, "jumps", abspath(ARGS[1]), folder)
-                @test is_expected_failure(only(run.faults)) && length(run.tests) == 5 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test is_expected_failure(only(run.faults)) && length(run.tests) == 5 && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
-        @testset "the definitions from `@eval` in Giulia" begin
+        @testset "the definitions from `@eval` in Leia" begin
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "EvaluatedRules.jl"))
                 run = Base.invokelatest(run_part, rules, "evaluated", abspath(ARGS[1]), folder)
                 # The run tells about the one loop of the sample that has no second run.
-                @test endswith(only(run.faults), "@eval: it changes NAMES") && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test endswith(only(run.faults), "@eval: it changes NAMES") && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
-        @testset "the forms of packages in Giulia" begin
-            # A Giulia without connections has no function for them.
+        @testset "the forms of packages in Leia" begin
+            # A Leia without connections has no function for them.
             for (file, part) in (("PackageRules.jl", "packages"), ("ConnectionRules.jl", "connections")), folder in [mktempdir()]
                 part == "connections" && !has_connections(LIBRARY) && continue
                 rules = include(joinpath(@__DIR__, "sample", file))
                 run = Base.invokelatest(run_part, rules, part, abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.tests) == length(rules.parts[part].tests) && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.tests) == length(rules.parts[part].tests) && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
-        haskey(LIBRARY.types, "Date") && @testset "the days and moments in Giulia" begin
+        haskey(LIBRARY.types, "Date") && @testset "the days and moments in Leia" begin
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "DateRules.jl"))
                 run = Base.invokelatest(run_part, rules, "dates", abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.tests) == 4 && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
-        haskey(LIBRARY.types, "FolderMonitor") && @testset "the changes of a folder in Giulia" begin
+        haskey(LIBRARY.types, "FolderMonitor") && @testset "the changes of a folder in Leia" begin
             mktempdir() do folder
                 rules = include(joinpath(@__DIR__, "sample", "WatchRules.jl"))
                 run = Base.invokelatest(run_part, rules, "watches", abspath(ARGS[1]), folder)
-                @test run.faults == [] && length(run.tests) == 2 && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == []
+                @test run.faults == [] && length(run.tests) == 2 && [test.name => test.fault for test in run.tests if test.leia != "passed"] == []
             end
         end
 
-        # Each test of `MissingForms.gl` starts in Giulia, and then stops at a form that Giulia does not have yet. Its
+        # Each test of `MissingForms.leia` starts in Leia, and then stops at a form that Leia does not have yet. Its
         # checker accepts them, because only the run knows the types of the values.
-        @testset "a stop at a form that Giulia does not have yet" begin
+        @testset "a stop at a form that Leia does not have yet" begin
             mktempdir() do folder
-                run_giulia_server(abspath(ARGS[1]), joinpath(folder, "store")) do command
-                    answer = send_text(command, read(joinpath(@__DIR__, "sample", "MissingForms.gl"), String), "main")
+                run_leia_server(abspath(ARGS[1]), joinpath(folder, "store")) do command
+                    answer = send_text(command, read(joinpath(@__DIR__, "sample", "MissingForms.leia"), String), "main")
                     @test haskey(answer, "program") && get(answer, "errors", []) == []
                     problems = ask_command(command, ["test", TRIAL_BRANCH, "--all"])["problems"]
-                    isempty(problems) && error("Giulia has each form of `MissingForms.gl` now: find another example of a stop at a form that it does not have")
-                    @test [problem["test"] => problem["reason"] for problem in problems if get_giulia_outcome(problem) != "waits"] == []
+                    isempty(problems) && error("Leia has each form of `MissingForms.leia` now: find another example of a stop at a form that it does not have")
+                    @test [problem["test"] => problem["reason"] for problem in problems if get_leia_outcome(problem) != "waits"] == []
                     for name in ("rethrow", "catch_backtrace")
                         errors = send_text(command, "function read_outside(count::Int)\n    $name()\n    return count\nend\n", "main")["errors"]
                         @test find_message_kind(first(errors)["message"]) === :outside_catch
@@ -3651,17 +3651,17 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
             end
         end
 
-        # The checker of Giulia refuses a test of `MissingMethods.gl`, or the test stops.
-        @testset "the methods that Giulia does not have yet" begin
+        # The checker of Leia refuses a test of `MissingMethods.leia`, or the test stops.
+        @testset "the methods that Leia does not have yet" begin
             mktempdir() do folder
-                run_giulia_server(abspath(ARGS[1]), joinpath(folder, "store")) do command
+                run_leia_server(abspath(ARGS[1]), joinpath(folder, "store")) do command
                     ask_command(command, ["load", LIBRARY.folder, LIBRARY_BRANCH])
-                    # The first lines are about the whole file, and Giulia takes only a comment of a definition.
+                    # The first lines are about the whole file, and Leia takes only a comment of a definition.
                     answer = send_text(command, String(last(split(read(MISSING_METHODS, String), "\n\n"; limit = 2))), LIBRARY_BRANCH)
                     haskey(answer, "error") && error(answer["error"])
                     answer = ask_command(command, ["test", TRIAL_BRANCH, "--all"])
                     stopped = Set(first(eachsplit(entry["test"], "(")) for kind in ("blocked", "problems") for entry in answer[kind])
-                    @test filter(name -> !(string(name) in stopped), list_missing_methods()) == []       # Giulia has a method of these tests now: move them into the sample
+                    @test filter(name -> !(string(name) in stopped), list_missing_methods()) == []       # Leia has a method of these tests now: move them into the sample
                 end
             end
         end
@@ -3669,7 +3669,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # The rule `has_one_thread` takes each task of `Threads.@spawn`, and the list of an `@sync` has no lock. Both are right only while all tasks of a program run on one thread.
         @testset "tasks on one thread" begin
             mktempdir() do folder
-                run_giulia_server(abspath(ARGS[1]), joinpath(folder, "store")) do command
+                run_leia_server(abspath(ARGS[1]), joinpath(folder, "store")) do command
                     ask_command(command, ["load", LIBRARY.folder, LIBRARY_BRANCH])
                     text = "function test_one_thread()\n    return nthreads() == 1 && fetch(Threads.@spawn :default threadid()) == 1 && fetch(Threads.@spawn :interactive threadid()) == 1\nend\n"
                     @test get(send_text(command, text, LIBRARY_BRANCH), "errors", []) == []
@@ -3680,11 +3680,11 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         end
 
         @testset "the program in a store" begin
-            giulia_file = abspath(ARGS[1])
+            leia_file = abspath(ARGS[1])
             read_files(folder) = Dict(relpath(joinpath(root, file), folder) => read(joinpath(root, file), String)
                 for (root, _, files) in walkdir(folder) for file in files if !occursin(".git", root))
             get_long_numbers(files) = Set(match(r" ([a-z][0-9a-z]{9})( |$)", line)[1] for line in eachsplit(strip(files["numbers"]), "\n"))
-            ask_store(ask, store) = run_giulia_server(ask, giulia_file, store) || error("the server of Giulia does not start")
+            ask_store(ask, store) = run_leia_server(ask, leia_file, store) || error("the server of Leia does not start")
             mktempdir() do parent
                 first_store, second_store, loaded_store = (joinpath(parent, name) for name in ("first", "second", "loaded"))
                 "The folder with the files that the store writes for the branch of the program, and the results of its tests."
@@ -3698,14 +3698,14 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                 end
                 # Two empty stores get the same program, also with the same numbers.
                 programs = [BOXES, convert_program(SAMPLE_RULES, LIBRARY, "boxes")]
-                asyncmap((program, store) -> ask_giulia(program, giulia_file; store), programs, [first_store, second_store])
+                asyncmap((program, store) -> ask_leia(program, leia_file; store), programs, [first_store, second_store])
                 (folder, results), (second_folder, _) = asyncmap(save_program, [first_store, second_store])
                 first_files = read_files(folder)
                 @test first_files == read_files(second_folder) && haskey(first_files, "hash")
-                @test occursin("stand-ins.gl", join(keys(first_files), " "))
-                # The tests of the program run in Giulia. One waits, because Giulia has no modules.
+                @test occursin("stand-ins.leia", join(keys(first_files), " "))
+                # The tests of the program run in Leia. One waits, because Leia has no modules.
                 @test results["passed"] == 4 && isempty(results["problems"])
-                @test [entry["test"] for entry in results["blocked"]] == ["test_boxes_a_set_with_a_form_that_Giulia_does_not_have()"]
+                @test [entry["test"] for entry in results["blocked"]] == ["test_boxes_a_set_with_a_form_that_Leia_does_not_have()"]
                 # The files of the program give another store the same program.
                 for arguments in (["init", "--quiet"], ["add", "--all"], ["commit", "--quiet", "--message", "the converted program"])
                     run(pipeline(`git -C $folder -c user.name=converter -c user.email=converter@localhost $arguments`; stdout = devnull))
@@ -3717,7 +3717,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
                 changed = convert_changed_sample(text -> replace(text, "return \"none\"" => "return \"nothing\""), "SampleMethods.jl")
                 ask_store(first_store) do command
                     foreach(name -> ask_for_program(command, ["branch", name, "main"]), (TRIAL_BRANCH, "converter-method-3"))
-                    ask_giulia(changed, giulia_file; store = first_store)
+                    ask_leia(changed, leia_file; store = first_store)
                     @test sort!(filter(!=("server"), list_branches(command))) == [LIBRARY_BRANCH, "main", "program"]
                 end
                 changed_files = read_files(first(save_program(first_store)))

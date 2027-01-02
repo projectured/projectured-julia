@@ -2,7 +2,7 @@
 
 """
 The constants of the packages of a server, which has the package `HTTP` among them. `make_package_constants` finds them. The five lists of regular expressions are no
-equal value for it, because the load gives each thread a place there. The replacement of `access_threaded` gives the one thread of Giulia its place at the first use.
+equal value for it, because the load gives each thread a place there. The replacement of `access_threaded` gives the one thread of Leia its place at the first use.
 `second` is the second Julia of the rules, which runs the loops of all packages.
 """
 function list_server_constants(packages::Vector{Module}, second)

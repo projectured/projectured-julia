@@ -7,7 +7,7 @@ is_plain_call(count::Function, c::Conversion, x, value) = get_head(x) === :call 
 
 """
 The text of `enumerate(items)` or `zip(items, others)` behind the `in` of a loop, or `nothing` for another list.
-Giulia has both only there. `pairs(items)` of a constant list gives the same values as its `enumerate`.
+Leia has both only there. `pairs(items)` of a constant list gives the same values as its `enumerate`.
 """
 function write_joined_lists!(c::Conversion, x)
     if is_plain_call(==(1), c, x, enumerate) || OLDER_FORMS in c.forms && is_plain_call(==(1), c, x, pairs) && is_constant_list(c, x.args[2])
@@ -16,7 +16,7 @@ function write_joined_lists!(c::Conversion, x)
         return string("enumerate(", is_joined ? write_value!(c, items) : write_iterated!(c, items), ")")
     end
     if is_plain_call(>(1), c, x, zip)
-        # Giulia must know that each list behind the first one is an array or a tuple.
+        # Leia must know that each list behind the first one is an array or a tuple.
         collect_list(arguments...) = Expr(:call, GlobalRef(Base, :collect), arguments...)
         close_list(list) = :exact_lists in c.forms ? collect_list(GlobalRef(Core, :Any), list) : :exact_texts in c.forms ? collect_list(list) : list
         return string("zip(", join(write_values!(c, Any[x.args[2]; map(close_list, x.args[3:end])]), ", "), ")")
@@ -26,7 +26,7 @@ end
 
 """
 The code of a list for `enumerate(items)` or `zip(items, others)` as an argument, or `nothing` for another argument. A loop fills
-the list, because Giulia has both only as the lists of a loop.
+the list, because Leia has both only as the lists of a loop.
 """
 function make_joined_list(c::Conversion, x)
     is_places = is_plain_call(==(1), c, x, enumerate)
@@ -72,13 +72,13 @@ const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.s
     Sys.which => "which", Sys.username => "username", Meta.isexpr => "isexpr", esc => "escape_code", base64encode => "base64encode", Base.sync_end => "wait_for_tasks",
     Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
 
-"The function of Giulia that does the same as the inner function `value` of `Base`, or `nothing`. The support files have it, or the library."
+"The function of Leia that does the same as the inner function `value` of `Base`, or `nothing`. The support files have it, or the library."
 function find_inner_function(c::Conversion, value)
     name = get(INNER_FUNCTIONS, value, nothing)
     return name in c.names.library.names ? name : nothing
 end
 
-"Whether Giulia said that an `eachindex` of the method gets a text. Then each `eachindex` there takes a list or a text."
+"Whether Leia said that an `eachindex` of the method gets a text. Then each `eachindex` there takes a list or a text."
 gives_text_places(c::Conversion) = :text_places in c.forms && has_support(c, "list_places")
 
 """
@@ -88,7 +88,7 @@ one fixed value, the values of a rule at the end or the start of a list, and `un
 function write_list_call!(c::Conversion, value, arguments)
     based = write_based_number!(c, value, arguments)
     based === nothing || return based
-    # Giulia selects the method of `vcat` for a list of lists when the program runs, and it has none for open types.
+    # Leia selects the method of `vcat` for a list of lists when the program runs, and it has none for open types.
     value === vcat && any(argument -> get_head(argument) === :..., arguments) && has_support(c, "join_all_lists") &&
         return write_value!(c, Expr(:support, "join_all_lists", Expr(:ref, :Any, arguments...)))
     # `push!` is a function of the language, and it takes no list whose count only the run knows.
@@ -100,13 +100,13 @@ function write_list_call!(c::Conversion, value, arguments)
     value === eachindex && length(arguments) == 1 && can_be_tuple(c, arguments[1]) && return write_value!(c, Expr(:support, "list_tuple_places", arguments[1]))
     value === eachindex && length(arguments) == 1 && gives_text_places(c) && return write_value!(c, Expr(:support, "list_places", arguments[1]))
     value === eachindex && length(arguments) == 2 && has_support(c, "list_shared_places") && return write_value!(c, Expr(:support, "list_shared_places", arguments...))
-    # The `vcat` of Giulia starts with a list.
+    # The `vcat` of Leia starts with a list.
     OLDER_FORMS in c.forms && value === vcat && length(arguments) > 1 && arguments[1] isa Union{Number, String, Char} && has_support(c, "collect_joined_items") &&
         return write_value!(c, Expr(:support, "collect_joined_items", Expr(:ref, :Any, arguments...)))
-    # Two lists at a time, so each step knows its types. Giulia has a `vcat` for up to four lists.
+    # Two lists at a time, so each step knows its types. Leia has a `vcat` for up to four lists.
     value === vcat && (length(arguments) > 4 || :joined_pairs in c.forms && length(arguments) > 1) && has_support(c, "join_two_lists") &&
         return write_value!(c, foldl((joined, part) -> Expr(:support, "join_two_lists", joined, part), arguments))
-    # Giulia reads no text from an `IOBuffer`. The only use of such a buffer that the converter has a form for is a loop over its lines.
+    # Leia reads no text from an `IOBuffer`. The only use of such a buffer that the converter has a form for is a loop over its lines.
     (OLDER_FORMS in c.forms || value === readlines) && value in (eachline, readlines) && length(arguments) == 1 && get_head(arguments[1]) === :call && length(arguments[1].args) == 2 && has_meaning(c, arguments[1].args[1], IOBuffer) &&
         !(get_head(arguments[1].args[2]) in (:..., :parameters, :kw)) && has_support(c, "list_lines") && return write_value!(c, Expr(:support, "list_lines", arguments[1].args[2]))
     value === first && length(arguments) == 1 && is_simple_loop(arguments[1]) && return write_first_of_rule!(c, arguments[1])
@@ -172,7 +172,7 @@ end
 
 """
 The code of the call of a constructor with one list, such as `Point(parts..., 1)`, or `nothing` for another call. It has a
-call for each count of values that a method of Julia takes, because Giulia selects the method before the run, and only the
+call for each count of values that a method of Julia takes, because Leia selects the method before the run, and only the
 run knows the count of the list. Another count stops with an error, as in Julia. A call of `+` or `*` is a loop over the list.
 """
 function make_counted_call(c::Conversion, callee, arguments)
@@ -210,7 +210,7 @@ end
 
 """
 The code of a call that gives no value to a keyword without a default value, with its keywords in an open value, or `nothing` for another
-call. The answer of Giulia names the keyword, because Giulia refuses such a call before the run. Julia throws an `UndefKeywordError` in the run.
+call. The answer of Leia names the keyword, because Leia refuses such a call before the run. Julia throws an `UndefKeywordError` in the run.
 """
 function make_lacking_call(c::Conversion, callee, arguments)
     asked = [Symbol(match(KEYWORD_FORM, string(form))[1]) for form in c.forms if occursin(KEYWORD_FORM, string(form))]
@@ -224,14 +224,14 @@ function make_lacking_call(c::Conversion, callee, arguments)
     return any(name -> !(name in given) && takes(name), asked) ? open_call_keywords(Expr(:call, callee, arguments...)) : nothing
 end
 
-"Whether the library of Giulia has the form of Julia with a dot whose function is `name`, and the definition does not need the older form."
+"Whether the library of Leia has the form of Julia with a dot whose function is `name`, and the definition does not need the older form."
 has_dotted_form(c::Conversion, name::String) = !(OLDER_FORMS in c.forms) && name in c.names.library.language_names
 
 "Whether `x` is one value for all elements of a call with a dot, and its text says so: a type, a number, a text or a symbol."
 is_dotted_constant(c::Conversion, x) = x isa Union{Number, String, Char, QuoteNode} || is_type_name(c, x)
 
 """
-The text of a call with a dot as in Julia, such as `length.(texts)`, `(left .- right)` or `tryparse.(Float64, words)`, or `nothing` when Giulia has no such form
+The text of a call with a dot as in Julia, such as `length.(texts)`, `(left .- right)` or `tryparse.(Float64, words)`, or `nothing` when Leia has no such form
 for it. The closure that calls the function for one element shows how the converter writes this call. When the closure calls a plain name or an operator with the
 same arguments, the name or the operator stands before the lists. Else the closure stands there, as in `((part) -> part.width).(boxes)`.
 """
@@ -279,7 +279,7 @@ end
 put_in_parentheses(text::String) = startswith(text, '(') && endswith(text, ')') ? text : string("(", text, ")")
 
 """
-The text of a change with a dot as in Julia, such as `list[places] .= values` or `sizes .+= 1`, or `nothing` when Giulia has no such form for it. The target is a
+The text of a change with a dot as in Julia, such as `list[places] .= values` or `sizes .+= 1`, or `nothing` when Leia has no such form for it. The target is a
 name, a field or a place in a list.
 """
 function write_dotted_change!(c::Conversion, head::Symbol, target, values)
@@ -290,8 +290,8 @@ function write_dotted_change!(c::Conversion, head::Symbol, target, values)
 end
 
 """
-The text of a call with a point, such as `f.(items)` or `a .- b`. Without the form of Giulia, a support function calls `f` for each part when the program
-runs, because only then Giulia knows which values are lists. `f` is an operator such as `-`, or code. A function that gets a closure as a value,
+The text of a call with a point, such as `f.(items)` or `a .- b`. Without the form of Leia, a support function calls `f` for each part when the program
+runs, because only then Leia knows which values are lists. `f` is an operator such as `-`, or code. A function that gets a closure as a value,
 such as `string`, gets one here with an argument for each list, as in `string.(names, ":")`.
 """
 function write_point_call!(c::Conversion, callee, arguments)

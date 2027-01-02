@@ -20,7 +20,7 @@ end
 JuliaProgram(folder, source, text) = JuliaProgram(folder, source, text, text)
 
 "The file of the converted text that both languages compile."
-get_text_file(folder::AbstractString) = joinpath(folder, "program.gl")
+get_text_file(folder::AbstractString) = joinpath(folder, "program.leia")
 
 get_package_folder(program::JuliaProgram) = joinpath(program.folder, "package")
 get_input_file(program::JuliaProgram) = joinpath(get_package_folder(program), "input.txt")
@@ -94,7 +94,7 @@ function write_package!(program::JuliaProgram)
         body = "using ProjecturedKernel, ProjecturedPlatform, ProjecturedJSON\ninclude(\"EditorKeyPress.jl\")\ninclude(\"EditorMeasure.jl\")\nusing .EditorMeasure: run_editor_measure\n"
         program.tests === nothing || (body *= "include(\"RecordedTests.jl\")\n")
     else
-        # Only Julia needs the files `head.jl` and `tail.jl`. Only Giulia needs `only-giulia.gl`: the functions that Julia has itself.
+        # Only Julia needs the files `head.jl` and `tail.jl`. Only Leia needs `only-leia.leia`: the functions that Julia has itself.
         foreach(name -> cp(joinpath(program.text, name), joinpath(package, "src", name)), ["head.jl", "tail.jl"])
         body = write_text_parts!(package, program.text)
     end

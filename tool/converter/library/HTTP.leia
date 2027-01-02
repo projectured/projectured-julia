@@ -1,0 +1,352 @@
+# The rules for the package HTTP, version 1.11. Any program that uses this package can take them. documentation/guide/converter-guide.md says how.
+#
+# They hold for a server without encryption. Two things of the package stay out:
+#
+# - The start of the package makes a context for encryption and the lists for the connections of a client. A program with these rules has none of them.
+# - The option `reuseaddr = true` of a server, with which several processes take the connections of one port. It throws an exception with a message.
+#
+# HTTP reads and writes with the address of a list of bytes. In Leia an address comes only from C, so each such method has a list of bytes in its place.
+
+# ── the regular expressions ─────────────────────────────────────────────────
+
+# replaces HTTP.access_threaded(f, v::Vector) hash bc06bd7f7c7ff01f
+# The program has one thread, so the list has one value, which the first call makes.
+function access_threaded(f, v::Vector)
+    if isempty(v)
+        push!(v, f())
+    end
+    return v[1]
+end
+
+# replaces HTTP.Parsers.RegexAndMatchData hash 10ca4008cf16a261
+# The result of the last search takes the place of the memory of the C library.
+mutable struct RegexAndMatchData
+    re::Regex
+    found::Union{Nothing,RegexMatch}
+    function RegexAndMatchData(re::Regex)
+        return new(re, nothing)
+    end
+end
+
+# replaces HTTP.Parsers.initialize!(re::RegexAndMatchData) hash fb4bf8d181a1bb9a
+# There is no memory of the C library.
+function initialize!(re::RegexAndMatchData)
+    return nothing
+end
+
+# replaces HTTP.Parsers.init!(r::RegexAndMatchData) hash 0de6170a999d3ac2
+# The first search compiles the regular expression.
+function init!(r::RegexAndMatchData)
+    return r
+end
+
+# replaces HTTP.Parsers.exec(re::RegexAndMatchData, bytes, offset::Int = 1) hash 25ce2f98a465c121
+# `match` does the search of the C library.
+function exec(re::RegexAndMatchData, bytes, offset::Int = 1)::Bool
+    re.found = match(re.re, bytes, offset)
+    return re.found !== nothing
+end
+
+# replaces HTTP.Parsers.nextbytes(re::RegexAndMatchData, bytes) hash 3cdf9dc3895f56ac
+# The place of the found text takes the place of the memory of the C library.
+function nextbytes(re::RegexAndMatchData, bytes)
+    found = re.found::RegexMatch
+    return SubString(bytes, found.offset + ncodeunits(found.match))
+end
+
+# replaces HTTP.Parsers.group(i, re::RegexAndMatchData, bytes) hash 17c6833d6dc181e5
+# The found text has its groups.
+function group(i, re::RegexAndMatchData, bytes)
+    found = re.found::RegexMatch
+    return found.captures[i]::SubString{String}
+end
+
+# replaces HTTP.Parsers.group(i, re::RegexAndMatchData, bytes, default) hash a37cc8c72c58ecca
+# The found text has its groups, and `nothing` for a group that took no part in the search.
+function group(i, re::RegexAndMatchData, bytes, default)
+    found = re.found::RegexMatch
+    text = found.captures[i]
+    if text === nothing
+        return default
+    end
+    return text
+end
+
+# ── the start of the package ────────────────────────────────────────────────
+
+# replaces HTTP.Parsers.__init__() hash cc753832c0fd781d
+# The program has one thread, so no list needs a place for each thread.
+function __init__()
+    return nothing
+end
+
+# replaces HTTP.MultiPartParsing.__init__() hash ddc6113860cf925f
+# The program has one thread, so no list needs a place for each thread.
+function __init__()
+    return nothing
+end
+
+# replaces HTTP.Connections.__init__() hash d55115496e6abf1f
+# A server without encryption needs no context for it, and only a client keeps connections in a list.
+function __init__()
+    return nothing
+end
+
+# ── a connection ────────────────────────────────────────────────────────────
+
+# replaces HTTP.IOExtras.readuntil(buf::IOBuffer, find_delimiter::F) hash d5fd7c8f873b873b
+# `read` and `seek` take the place of the inner fields of the buffer.
+function readuntil(buf::IOBuffer, find_delimiter::F) where {F<:Function}
+    start = position(buf)
+    bytes = read(buf)
+    count = find_delimiter(bytes)
+    seek(buf, start + count)
+    if count == 0
+        return nobytes
+    end
+    return bytes[1:count]
+end
+
+# replaces HTTP.Connections.Connection(host::AbstractString, port::AbstractString, idle_timeout::Int, require_ssl_verification::Bool, keepalive::Bool, io::T, client = true) hash d855c7f10a8ade7d
+# Leia has no `PipeBuffer`. `read_to_buffer` makes a new buffer from the bytes that are left and the new ones.
+function Connection(host::AbstractString, port::AbstractString, idle_timeout::Int, require_ssl_verification::Bool, keepalive::Bool, io::T, client = true) where {T}
+    peer, peer_port = safe_getpeername(io)
+    return Connection{T}(host, port, idle_timeout, require_ssl_verification, keepalive, peer, peer_port, localport(io), io, client, IOBuffer(UInt8[]), time(), false, false, IOBuffer(), nothing)
+end
+
+# adds HTTP.Connections.read_bytes(c::Connection, count::Int)
+# It takes the place of `unsafe_read` with an address. It gives `count` bytes, or throws an `EOFError`.
+function read_bytes(c::Connection, count::Int)::Vector{UInt8}
+    bytes = UInt8[]
+    if bytesavailable(c.buffer) > 0
+        bytes = read(c.buffer, count)
+        c.timestamp = time()
+    end
+    if length(bytes) < count
+        try
+            missing_count = count - length(bytes)
+            rest = read(c.io, missing_count)
+            if length(rest) < missing_count
+                throw(EOFError())
+            end
+            append!(bytes, rest)
+            c.timestamp = time()
+        catch exception
+            if exception isa IOError
+                throw(EOFError())
+            end
+            rethrow()
+        end
+    end
+    return bytes
+end
+
+# replaces Base.read(c::Connection, nb::Int) hash 04a2add0bc65967a
+# `read_bytes` takes the place of `unsafe_read`.
+function read_value(c::Connection, nb::Int)::Vector{UInt8}
+    return read_bytes(c, min(nb, bytesavailable(c)))
+end
+
+# replaces HTTP.Connections.read_to_buffer(c::Connection, sizehint = 4096) hash 68e6527b4c9d75e5
+# A new buffer has the bytes that are left and the new ones.
+function read_to_buffer(c::Connection, sizehint = 4096)
+    if eof(c.io)
+        throw(EOFError())
+    end
+    bytes = read(c.buffer)
+    append!(bytes, read(c.io, min(sizehint, bytesavailable(c.io))))
+    c.buffer = IOBuffer(bytes)
+    return nothing
+end
+
+# replaces HTTP.Connections.purge(c::Connection) hash b6aa2b8f5ef8ee60
+# A new buffer takes the place of the inner fields of the buffer.
+function purge(c::Connection)
+    if isopen(c.io)
+        throw(Conditions.precondition_error("`!(isopen(c.io))`", :purge))
+    end
+    while !eof(c.io)
+        readavailable(c.io)
+    end
+    c.buffer = IOBuffer(UInt8[])
+    return nothing
+end
+
+# replaces HTTP.IOExtras.readuntil(c::Connection, f::F, sizehint = 4096) hash da83b65c5869b233
+# Each `read_to_buffer` gives the connection a new buffer.
+function IOExtras.readuntil(c::Connection, f::F, sizehint = 4096) where {F<:Function}
+    if bytesavailable(c.buffer) == 0
+        read_to_buffer(c, sizehint)
+    end
+    bytes = IOExtras.readuntil(c.buffer, f)
+    while isempty(bytes)
+        read_to_buffer(c, sizehint)
+        bytes = IOExtras.readuntil(c.buffer, f)
+    end
+    return bytes
+end
+
+# adds Base.write(c::Connection, bytes::Vector{UInt8}) in HTTP.Connections
+# It takes the place of `unsafe_write` with an address.
+function Base.write(c::Connection, bytes::Vector{UInt8})::Int
+    return write(c.io, bytes)
+end
+
+# adds Base.write(c::Connection, text::String) in HTTP.Connections
+# It takes the place of `unsafe_write` with an address.
+function Base.write(c::Connection, text::String)::Int
+    return write(c.io, text)
+end
+
+# adds Base.write(c::Connection, byte::UInt8) in HTTP.Connections
+# Each type of `IO` needs this method in Leia.
+function Base.write(c::Connection, byte::UInt8)::Int
+    return write(c.io, byte)
+end
+
+# replaces Base.flush(c::Connection) hash bea59e0cb5d4e704
+# The state of the socket takes the place of its inner field `status`.
+function flush(c::Connection)
+    sock = tcpsocket(c)
+    if sock.state.status !== :init && isopen(sock)
+        nagle(sock, false)
+        nagle(sock, true)
+    end
+    return nothing
+end
+
+# replaces HTTP.Exceptions.current_exceptions_to_string() hash 791e2a87da787a3e
+# Leia gives the current exception only to the `catch` that took it, so the text can not have it.
+function current_exceptions_to_string()
+    return "\n\n===========================\nHTTP Error message:\n\nThe log does not have the exception, because Leia has no `current_exceptions`.\n"
+end
+
+# ── a message on a connection ───────────────────────────────────────────────
+
+# adds HTTP.Streams.write_part(http::Stream, part, count::Int)
+# It takes the place of `unsafe_write` with an address. A message without a known length has the count of the bytes in front of each part.
+function write_part(http::Stream, part, count::Int)::Int
+    if count == 0
+        return 0
+    end
+    if !iswritable(http) && isopen(http.stream)
+        startwrite(http)
+    end
+    if http.writechunked
+        written = write(http.stream, write_in_base(count, 16, 1), "\r\n") + write(http.stream, part) + write(http.stream, "\r\n")
+    else
+        written = write(http.stream, part)
+    end
+    http.nwritten += written
+    return written
+end
+
+# adds Base.write(http::Stream, bytes::Vector{UInt8}) in HTTP.Streams
+# It takes the place of `unsafe_write` with an address.
+function Base.write(http::Stream, bytes::Vector{UInt8})::Int
+    return write_part(http, bytes, length(bytes))
+end
+
+# adds Base.write(http::Stream, text::String) in HTTP.Streams
+# It takes the place of `unsafe_write` with an address.
+function Base.write(http::Stream, text::String)::Int
+    return write_part(http, text, ncodeunits(text))
+end
+
+# adds Base.write(http::Stream, byte::UInt8) in HTTP.Streams
+# Each type of `IO` needs this method in Leia.
+function Base.write(http::Stream, byte::UInt8)::Int
+    return write_part(http, UInt8[byte], 1)
+end
+
+# adds HTTP.Streams.read_part(http::Stream, count::Int)
+# It takes the place of `http_unsafe_read` with an address. A part of a message without a known length has two more bytes at its end, which belong to no text.
+function read_part(http::Stream, count::Int)::Vector{UInt8}
+    left = ntoread(http)
+    if left == 0
+        return UInt8[]
+    end
+    # A message can have no known length, and `unknown_length` is the largest number.
+    room = left
+    if http.readchunked && left < unknown_length - 2
+        room = left + 2
+    end
+    bytes = Connections.read_bytes(http.stream, min(count, room))
+    if length(bytes) > left
+        resize!(bytes, left)
+    end
+    update_ntoread(http, length(bytes))
+    return bytes
+end
+
+# adds HTTP.Streams.read_all_parts(http::Stream, count::Int)
+# It takes the place of `unsafe_read` with an address. It gives `count` bytes, or throws an `EOFError`.
+function read_all_parts(http::Stream, count::Int)::Vector{UInt8}
+    bytes = UInt8[]
+    while length(bytes) < count
+        if eof(http)
+            throw(EOFError())
+        end
+        append!(bytes, read_part(http, count - length(bytes)))
+    end
+    return bytes
+end
+
+# replaces Base.readavailable(http::Stream, n::Int = typemax(Int)) hash 36c00ac6fc05fcb2
+# The type of the inner stream is a type parameter, so a call of `read` can not know its method.
+function readavailable(http::Stream, n::Int = typemax(Int))::Vector{UInt8}
+    return read_part(http, min(n, ntoread(http)))
+end
+
+# replaces Base.read(http::Stream, buf::Base.GenericIOBuffer = PipeBuffer()) hash 812b9b9a10cfb2c7
+# Leia has no `PipeBuffer`. The bytes of an `IOBuffer` are the same, because nobody reads them before the last write.
+function read_value(http::Stream, buf::IOBuffer = IOBuffer())::Vector{UInt8}
+    readall!(http, buf)
+    return take!(buf)
+end
+
+# replaces HTTP.Streams.readall!(http::Stream, buf::Base.GenericIOBuffer = PipeBuffer()) hash 4e26db706cfa4e22
+# Leia has no `PipeBuffer` and no `readbytes!`. A write into the buffer takes the place of its inner fields.
+function readall!(http::Stream, buf::IOBuffer = IOBuffer())
+    count = 0
+    if ntoread(http) == unknown_length
+        while !eof(http)
+            count += write(buf, read_all_parts(http, bytesavailable(http)))
+        end
+    else
+        while !eof(http)
+            count += write(buf, read_all_parts(http, ntoread(http)))
+        end
+    end
+    return count
+end
+
+# ── a server ────────────────────────────────────────────────────────────────
+
+# adds HTTP.IOExtras.open_port(address::InetAddr, backlog::Int)
+# In the module of the servers, the name `listen` is the function of HTTP with a handler.
+function open_port(address::InetAddr, backlog::Int)
+    return listen(address; backlog)
+end
+
+# adds HTTP.Servers.open_free_port(address::InetAddr)
+# The argument `listenany` of `Listener` has the name of this function of the library.
+function open_free_port(address::InetAddr)
+    return listenany(address.host, address.port)
+end
+
+# replaces HTTP.Servers.Listener(addr::Sockets.InetAddr, host::String, port::String; sslconfig::Union{MbedTLS.SSLConfig, Nothing} = nothing, reuseaddr::Bool = false, backlog::Integer = Sockets.BACKLOG_DEFAULT, server::Union{Nothing, Base.IOServer} = nothing, listenany::Bool = false, kw...) hash 2c582baf6703b9d3
+# `reuseaddr` needs a function of the C library of Julia.
+function Listener(addr::InetAddr, host::String, port::String; sslconfig::Nothing = nothing, reuseaddr::Bool = false, backlog::Integer = BACKLOG_DEFAULT, server::Union{Nothing,LibuvServer} = nothing, listenany::Bool = false, kw...)
+    if server !== nothing
+        return Listener(server)
+    end
+    if listenany
+        free_port, free_server = open_free_port(addr)
+        return Listener(getinet(addr.host, free_port), host, string(free_port), nothing, free_server)
+    end
+    if reuseaddr
+        throw(ArgumentError("a server in Leia has no option `reuseaddr`"))
+    end
+    return Listener(addr, host, port, nothing, IOExtras.open_port(addr, Int(backlog)))
+end

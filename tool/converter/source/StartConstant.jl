@@ -1,5 +1,5 @@
 # The constants with a list or a table that the program changes, or with a cell. Nothing can change the value of a
-# constant in Giulia, and a read of a cell in a computation writes into the cell. So a constant that the rules name in
+# constant in Leia, and a read of a cell in a computation writes into the cell. So a constant that the rules name in
 # `start_constants` becomes a function without arguments, and a scoped value beside this function holds the value:
 #
 #     const NAMES_AT_START = ScopedValue{Union{Nothing,NameList}}(nothing)
@@ -20,19 +20,19 @@ function make_start_constant(owner::Module, name::Symbol)
     start_name = get_start_name(name)
     type = typeof(getglobal(owner, name))
     type <: Vector && has_only_names(eltype(type)) && (type = Vector{NamedTuple})
-    type <: SubArray && (type = Any)                    # the type of a view in Giulia has other parts in its braces
+    type <: SubArray && (type = Any)                    # the type of a view in Leia has other parts in its braces
     isdefined(owner, start_name) || Core.eval(owner, Expr(:const, Expr(:(=), start_name, ScopedValue{Union{Nothing, type}}(nothing))))
     return (owner, name)
 end
 
 """
 The constants of a package for `start_constants` of the rules: each one whose code makes a new value with the same content as the value of the load, such as an empty
-list, a table or a lock. A constant that each computation makes equal, or that has a value of `fixed_types`, is a constant of Giulia and needs no start. The
+list, a table or a lock. A constant that each computation makes equal, or that has a value of `fixed_types`, is a constant of Leia and needs no start. The
 lines of `__init__` that name the constant count too. A line of `report` says each constant that is left out, because the start would give it another value than the
-load: only other code of the package fills it, its code leaves its memory open, or it has a part that is a value of another constant. Giulia then refuses what needs it. A function that `__init__` calls
+load: only other code of the package fills it, its code leaves its memory open, or it has a part that is a value of another constant. Leia then refuses what needs it. A function that `__init__` calls
 can also change a constant. The rule sees this only when the content is another one in this process.
 
-A constant with a text for this package in the folder `library` needs no start, because this text is its value in Giulia. `second` is the second Julia of
+A constant with a text for this package in the folder `library` needs no start, because this text is its value in Leia. `second` is the second Julia of
 the conversion, for the loops of the package. Without it, the read has its own.
 """
 function make_package_constants(package::Module, entry::String = normpath(pathof(package)); fixed_types::Vector{Type} = Type[], known = [], report::IO = stdout, second = nothing)
@@ -40,7 +40,7 @@ function make_package_constants(package::Module, entry::String = normpath(pathof
     reader = second === nothing ? read_program_definitions(rules) : read_program_definitions(rules, second; keeps_second = true)
     definitions = reader.definitions
     found = Tuple{Module, Symbol}[]
-    file = joinpath(PACKAGE_REPLACEMENT_FOLDER, string(nameof(package), ".gl"))
+    file = joinpath(PACKAGE_REPLACEMENT_FOLDER, string(nameof(package), ".leia"))
     written = Set(replacement.definition for replacement in read_replacements(isfile(file) ? [file] : String[]))
     for definition in definitions
         name = find_constant_name(definition)
@@ -107,7 +107,7 @@ function has_same_start(value, other, seen::IdDict)
 end
 
 """
-The lines of the function `__init__` beside the constant that name it, such as `NAME[] = value`. The load of a package runs this function, and a program of Giulia
+The lines of the function `__init__` beside the constant that name it, such as `NAME[] = value`. The load of a package runs this function, and a program of Leia
 does not. The result is `nothing` when such a line needs a variable of the function or ends it, because the line then has no meaning outside.
 """
 function find_load_lines(definitions::Vector{Definition}, constant::Definition)
@@ -133,7 +133,7 @@ function add_load_lines(definition::Definition, lines)
     return Definition(definition.kind, definition.owner, definition.file, definition.line, add_lines(definition.written), add_lines(definition.form), definition.macro_name)
 end
 
-"Give each constant of `start_constants` the lines of `__init__` that name it, because no program of Giulia runs this function."
+"Give each constant of `start_constants` the lines of `__init__` that name it, because no program of Leia runs this function."
 function add_load_lines!(rules::ProgramRules, definitions::Vector{Definition})
     isempty(rules.start_constants) && return nothing
     for (index, definition) in enumerate(definitions)
@@ -143,7 +143,7 @@ function add_load_lines!(rules::ProgramRules, definitions::Vector{Definition})
     return nothing
 end
 
-"Whether `type` says only the names of the parts of a tuple, as `NamedTuple{(:a, :b)}`. Giulia has no text for such a type."
+"Whether `type` says only the names of the parts of a tuple, as `NamedTuple{(:a, :b)}`. Leia has no text for such a type."
 has_only_names(type) = type <: NamedTuple && !isa(type, DataType)
 
 "The definitions of the scoped values, one for each constant that the rules name."

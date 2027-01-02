@@ -2,7 +2,7 @@
 
 """
 The added methods `setindex!(list::X, value, place::Int)`, one for each list type `X` of the program that no method of the program changes. Each one throws
-a `CanonicalIndexError`, as the method of Julia for each `AbstractArray` does. Giulia has no such method.
+a `CanonicalIndexError`, as the method of Julia for each `AbstractArray` does. Leia has no such method.
 """
 function make_read_only_list_methods(definitions::Vector{Definition})
     made = Definition[]

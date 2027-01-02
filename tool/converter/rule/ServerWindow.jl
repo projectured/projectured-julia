@@ -1,6 +1,6 @@
 """
 The start of the application window with the tools of the editor on a port of this computer. The code of a client can read and change the program that runs, as
-`ServerReplacements.gl` says.
+`ServerReplacements.leia` says.
 """
 module ServerWindow
 
@@ -9,7 +9,7 @@ using ProjecturedKernel.EditorModule: Editor, invalidate_projection!, wake_edito
 
 export change_editor_program!
 
-# The functions of `ServerReplacements.gl`. Julia has none of them, because only Giulia has the changes of a program that runs.
+# The functions of `ServerReplacements.leia`. Julia has none of them, because only Leia has the changes of a program that runs.
 
 """
     change_editor_program!(editor, version)
@@ -24,7 +24,7 @@ function call_program_functions end
 
 "How an agent changes the editor itself."
 const CHANGE_INSTRUCTIONS = """
-When the person asks for another look or another behavior of the editor, change the program that runs. Its language is Giulia, which reads like Julia. The
+When the person asks for another look or another behavior of the editor, change the program that runs. Its language is Leia, which reads like Julia. The
 tool `execute_julia_code` runs the calls of these steps, and the variable `editor` is the editor:
 
 1. Find the function. `ask_program(["list", "circle"])` lists the definitions with this text in their names. A function that draws can have a name that starts
@@ -39,7 +39,7 @@ Steps 3 and 4 fit into one call of the tool. The number of an older version brin
 
 "What a client of the server and the assistant of the window read about the program."
 const SERVER_INSTRUCTIONS = """
-This is the editor ProjecturEd in the language Giulia, and a person uses its window now. The tool `execute_julia_code` runs Julia code in the process of the
+This is the editor ProjecturEd in the language Leia, and a person uses its window now. The tool `execute_julia_code` runs Julia code in the process of the
 window.
 
 """ * CHANGE_INSTRUCTIONS

@@ -1,0 +1,603 @@
+# The functions and the types for single values that a converted program needs.
+#
+# The converter puts them beside the library of Leia, as those of `ListFunctions.leia`.
+
+# The value with an open type, so that a call selects its method when the program runs.
+function open_value(value)::Any
+    return value
+end
+
+# A default value that only stops.
+function stop_call(text::String)::Any
+    stop_at_missing_form(text)
+end
+
+# Whether a type is no union. In Julia, `Base.unwrap_unionall` gives a `DataType` for such a type.
+function is_no_union(type)::Bool
+    return type isa DataType || type isa UnionAll
+end
+
+# The value in the braces of a `Val`.
+function get_value_of_val(value::Val{V})::Any where {V}
+    return V
+end
+
+# The two sides of a pair.
+function first(pair::Pair{A, B})::A where {A, B}
+    return pair.first
+end
+
+function last(pair::Pair{A, B})::B where {A, B}
+    return pair.second
+end
+
+# The smaller value, and then the larger one.
+function minmax(one::Int, other::Int)::Tuple{Int, Int}
+    if other < one
+        return (other, one)
+    end
+    return (one, other)
+end
+
+function minmax(one::Float64, other::Float64)::Tuple{Float64, Float64}
+    return (min(one, other), max(one, other))
+end
+
+# A type without a value, as `Union{}` of Julia. The converter writes it for a type that Leia does not have, where the type stands alone in a field or in a
+# constructor. But this type is not below each other type.
+struct Never end
+
+# `parse(Int, value)` and `parse(Float64, value)` for a value with an open type.
+function parse_integer(text::AbstractString)::Int
+    return parse(Int, string(text))
+end
+
+function parse_float(text::AbstractString)::Float64
+    return parse(Float64, string(text))
+end
+
+# `tryparse(Int, value)` and `tryparse(Float64, value)` for a value with an open type.
+function tryparse_integer(text::AbstractString)::Union{Nothing, Int}
+    return tryparse(Int, string(text))
+end
+
+function tryparse_float(text::AbstractString)::Union{Nothing, Float64}
+    return tryparse(Float64, string(text))
+end
+
+# `getfield(value, 1)`: the field with this place.
+function get_field_at(value, place::Int)::Any
+    return getfield(value, place)
+end
+
+# `isdefined(value, 1)`: whether the field with this place has a value.
+function is_field_defined_at(value, place::Int)::Bool
+    return isdefined(value, place)
+end
+
+# `Base.issingletontype(typeof(value))`: whether the type of the value has only this one value, as
+# `Nothing` has. Leia answers `isbits` for each value, but not `isbitstype` for the type of each closure.
+function is_single_value(value)::Bool
+    if !isbits(value) || !isstructtype(typeof(value))
+        return false
+    end
+    for place in 1:fieldcount(typeof(value))
+        if !is_single_value(get_field_at(value, place))
+            return false
+        end
+    end
+    return true
+end
+
+# `Base.fieldindex(type, name, false)`: the place of the field with this name, or 0 when there is none.
+function find_field_index(type::Type, name::Symbol)::Int
+    index = 0
+    for field in fieldnames(type)
+        index = index + 1
+        if field === name
+            return index
+        end
+    end
+    return 0
+end
+
+# The count of the bytes of two calls of `write`.
+function add_counts(first::Int, second::Int)::Int
+    return first + second
+end
+
+# `left ^ right`, when only the types of the values say whether it is a power or a text many times.
+function raise_or_repeat(left::A, right::B) where {A, B}
+    return left ^ right
+end
+
+function raise_or_repeat(left::String, right::Int)::String
+    return repeat(left, right)
+end
+
+function raise_or_repeat(left::Char, right::Int)::String
+    return repeat(left, right)
+end
+
+# `one < other` for two tuples: the first two parts that differ decide, and else the shorter tuple is the smaller one.
+function is_value_before(one::Tuple, other::Tuple)::Bool
+    for place in 1:min(length(one), length(other))
+        if one[place] != other[place]
+            return is_value_before(one[place], other[place])
+        end
+    end
+    return length(one) < length(other)
+end
+
+function is_value_before(one, other)::Bool
+    return one < other
+end
+
+# The first two bytes that differ decide the order of two texts.
+function is_value_before(one::String, other::String)::Bool
+    for place in 1:min(ncodeunits(one), ncodeunits(other))
+        if codeunit(one, place) != codeunit(other, place)
+            return codeunit(one, place) < codeunit(other, place)
+        end
+    end
+    return ncodeunits(one) < ncodeunits(other)
+end
+
+function is_value_before(one::AbstractString, other::AbstractString)::Bool
+    return is_value_before(String(one), String(other))
+end
+
+# `write(io, value)`, when only the types of the values say whether the value is a character.
+function write_open_value(io::A, value::B)::Int where {A, B}
+    return write(io, value)
+end
+
+function write_open_value(io::A, letter::Char)::Int where {A}
+    return write(io, string(letter))
+end
+
+function write_open_value(io::A, bytes::L)::Int where {A, L<:AbstractVector{UInt8}}
+    return write(io, collect(bytes))
+end
+
+function write_open_value(io::A, number::Int32)::Int where {A}
+    bytes = UInt8[]
+    add_number_bytes!(bytes, reinterpret(UInt32, number))
+    return write(io, bytes)
+end
+
+function write_open_value(io::A, numbers::Vector{Float32})::Int where {A}
+    bytes = UInt8[]
+    for number in numbers
+        add_number_bytes!(bytes, reinterpret(UInt32, number))
+    end
+    return write(io, bytes)
+end
+
+# The four bytes of a number, the lowest one first, as the memory of the processor has them.
+function add_number_bytes!(bytes::Vector{UInt8}, number::UInt32)::Nothing
+    rest = number
+    for place in 1:4
+        push!(bytes, UInt8(rest & UInt32(255)))
+        rest = rest >> 8
+    end
+    return nothing
+end
+
+# `Bool(value)`. The result type converts a number, and only 0 and 1 have a value of `Bool`.
+function convert_to_bool(value)::Bool
+    return value
+end
+
+# `round(value; digits = digits)`, which rounds the product with a power of 10. When this power has no number, the product uses its root two times.
+function round_to_digits(number::Float64, digits::Int)::Float64
+    if digits < 0
+        step = 10.0 ^ (-digits)
+        rounded = round(number / step) * step
+        if rounded - rounded == 0.0
+            return rounded
+        elseif number > 0.0
+            return 0.0
+        elseif number < 0.0
+            return -0.0
+        end
+        return number
+    end
+    factor = 10.0 ^ digits
+    if factor == Inf
+        root = 10.0 ^ (digits / 2)
+        rounded = round((number * root) * root) / root / root
+    else
+        rounded = round(number * factor) / factor
+    end
+    if rounded - rounded == 0.0
+        return rounded
+    end
+    return number
+end
+
+# `round(value; sigdigits = digits)`: the first digit that is not 0 counts as the first one.
+function round_to_significant_digits(number::Float64, digits::Int)::Float64
+    if number == 0.0
+        return round_to_digits(number, digits)
+    end
+    return round_to_digits(number, digits - 1 - floor(Int, log10(abs(number))))
+end
+
+# `tryparse(Bool, text)`: the words `true` and `false`, and the numbers 1 and 0.
+function tryparse_truth(text::A)::Union{Nothing,Bool} where {A<:AbstractString}
+    whole = String(text)
+    if whole == ""
+        return nothing
+    elseif isdigit(whole[1])
+        number = tryparse(UInt8, whole)
+        if number === nothing || number > UInt8(1)
+            return nothing
+        end
+        return number == UInt8(1)
+    end
+    word = strip(whole)
+    if word == "true"
+        return true
+    elseif word == "false"
+        return false
+    end
+    return nothing
+end
+
+# `~bits`: each bit of the number has the other value.
+function flip_bits(bits::T)::T where {T}
+    return T(0) - bits - T(1)
+end
+
+# `nameof(value)` of a value with an open type, which is a function, a type or a module.
+function get_name_of(value::Function)::Symbol
+    return Symbol(string(value))
+end
+
+function get_name_of(value::Type)::Symbol
+    return nameof(value)
+end
+
+function get_name_of(value::Module)::Symbol
+    return value.name
+end
+
+function get_name_of(value::NamedFunction)::Symbol
+    return value.name
+end
+
+# What all types of one struct share, for the Julia code `T.name` and `Base.typename(T)`. A program uses it as the key of a group.
+struct TypeName
+    wrapper::Type
+    name::Symbol
+end
+
+function get_type_name(type::Type)::TypeName
+    plain = get_type_without_braces(type)
+    # Julia has one struct for the lists and the tables of each size, and its name is `Array`.
+    name = nameof(plain)
+    return TypeName(plain, name === :Vector || name === :Matrix ? :Array : name)
+end
+
+# The name of a type, for the Julia code `T.name.name`, or the name of the value in the field `name` of another value.
+function get_inner_name(value::Type)::Any
+    return get_type_name(value).name
+end
+
+function get_inner_name(value)::Any
+    return value.name.name
+end
+
+# The keywords `options...` of a method as one value, in the order of the call. A loop gives a pair of the name and the value for each one, as `Base.Pairs` does.
+# The type of the pair has `Any` for the value, because Leia makes no type in the run from a tuple in the place of an open type.
+struct KeywordPairs <: AbstractDict{Symbol, Any}
+    names::Vector{Symbol}
+    values::Vector{Any}
+end
+
+function list_keywords(options::NamedTuple)::KeywordPairs
+    names = Symbol[]
+    values = Any[]
+    for name in keys(options)
+        push!(names, name)
+        push!(values, getfield(options, name))
+    end
+    return KeywordPairs(names, values)
+end
+
+# The values behind the `;` of a call when only the run knows their names: a list of pairs or of tuples with two parts, or a dictionary. A
+# name keeps its first place, and its last value wins, as in Julia.
+function make_named_values(values::N) where {N<:NamedTuple}
+    return values
+end
+
+function make_named_values(list)::NamedTuple
+    names = Symbol[]
+    values = Any[]
+    for item in list
+        name = first(item)::Symbol
+        place = 1
+        while place <= length(names) && names[place] !== name
+            place = place + 1
+        end
+        if place > length(names)
+            push!(names, name)
+            push!(values, last(item))
+        else
+            values[place] = last(item)
+        end
+    end
+    return NamedTuple{(names...,)}((values...,))
+end
+
+# The same values as a dictionary, for the constructor function with names.
+function list_named_values(values::NamedTuple)::Dict{Symbol, Any}
+    table = Dict{Symbol,Any}()
+    for name in keys(values)
+        table[name] = getfield(values, name)
+    end
+    return table
+end
+
+# The value that the constructor function with names made. It gives `nothing` when no constructor takes the values and the names.
+function take_made_value(value)::Any
+    if value === nothing
+        throw(ArgumentError("no constructor of the type takes these values and these names"))
+    end
+    return value
+end
+
+function Base.length(options::KeywordPairs)::Int
+    return length(options.names)
+end
+
+function Base.iterate(options::KeywordPairs, place::Int = 1)::Union{Nothing,Tuple{Pair{Symbol,Any},Int}}
+    if place > length(options.names)
+        return nothing
+    end
+    return (Pair{Symbol,Any}(options.names[place], options.values[place]), place + 1)
+end
+
+# The place of a macro call in the source. A macro gives it to a check, whose error names it. The file can be a text.
+# No empty line stands between the two definitions, so the converter takes them as one.
+struct LineNumberNode
+    line::Int
+    file::Union{Symbol, Nothing}
+end
+function LineNumberNode(line::Int, file::String)
+    return LineNumberNode(line, Symbol(file))
+end
+
+# `Returns(value)`: the function that gives this value for each argument. A call of a value has no keywords in Leia.
+# No empty line stands between the two definitions, so the converter takes them as one.
+struct Returns{T} <: Function
+    value::T
+end
+function (returns::Returns)(items...)
+    return returns.value
+end
+
+# The function that gives its arguments to `change` as one tuple, for a closure such as `(parts...) -> value`.
+struct ArgumentGatherer{F} <: Function
+    change::F
+end
+function (gatherer::ArgumentGatherer)(items...)
+    return gatherer.change(items)
+end
+
+# The value of a `return` inside a `try` that gives a variable its value.
+struct ReturnedValue
+    value::Any
+end
+
+# The mark of a `break` inside a `try` that gives a variable its value.
+struct LoopBreak
+end
+
+# The mark of a `continue` inside such a `try`.
+struct LoopContinue
+end
+
+# Leia never throws it. A program can name it, and it can throw it.
+struct OutOfMemoryError <: Exception
+end
+
+# `@assert` throws it.
+struct AssertionError <: Exception
+    msg::String
+end
+
+# An assignment into a list of the program that has no `setindex!` throws it.
+struct CanonicalIndexError <: Exception
+    func::String
+    type::Any
+end
+
+function Base.showerror(io::IO, fault::CanonicalIndexError)::Nothing
+    print(io, "CanonicalIndexError: ", fault.func, " not defined for ", fault.type)
+    return nothing
+end
+
+# The `show` of Julia with a format. A program gives it methods for its own types. Julia has a print for a person for a list, a dictionary, a set,
+# a function, a character, a task, a channel and a lock, and this function has no such print.
+function show_in_format(io::IO, format::Val{Symbol("text/plain")}, value)::Nothing
+    if value isa Union{AbstractVector,AbstractDict,AbstractSet,Function,Char,Task} || nameof(typeof(value)) in (:Channel, :ReentrantLock, :ValueIterator)
+        throw(ArgumentError(string("no print for a person exists for a value of the type ", typeof(value))))
+    end
+    show(io, value)
+    return nothing
+end
+
+# A call with a point throws it for two lists with different counts.
+struct DimensionMismatch <: Exception
+    msg::AbstractString
+end
+
+# A default value of a constructor can read a type parameter of the struct. When the constructor has no value for it, Julia throws this error.
+function read_unknown_name(name::Symbol)::Any
+    throw(UndefVarError(name, :global))
+end
+
+# The difference is 0, and it is no number for an infinite one.
+function isfinite(number::Float64)::Bool
+    return number - number == 0.0
+end
+
+# The index of a table of the program that has its own `haskey` and `get`.
+function Base.getindex(table::D, key) where {D<:AbstractDict}
+    if !haskey(table, key)
+        throw(KeyError(key))
+    end
+    return get(table, key, nothing)
+end
+
+# Whether the character is a control character of Unicode.
+function iscntrl(character::Char)::Bool
+    return character < ' ' || '\u7f' <= character && character <= '\u9f'
+end
+
+# Whether the character is a space: one of the control characters for a space, or one of the separators of Unicode.
+function isspace(character::Char)::Bool
+    if character == ' ' || '\t' <= character && character <= '\r' || character == '\u85' || character == '\ua0'
+        return true
+    end
+    if character < '\u1680'
+        return false
+    end
+    return character == '\u1680' || '\u2000' <= character && character <= '\u200a' || character == '\u2028' || character == '\u2029' || character == '\u202f' || character == '\u205f' || character == '\u3000'
+end
+
+# `fetch(value)` for a task or `nothing`. In Julia, `fetch` gives back each value that is no task.
+function fetch_value(value)::Any
+    if value isa Task
+        return fetch(value)
+    end
+    return value
+end
+
+# The value of a constant whose computation has more than one line, and whose type is `T`.
+function compute_value(compute::F, ::Type{T})::T where {F, T}
+    return compute()
+end
+
+# `sleep(seconds)`, where only the run knows the type of the number.
+function sleep_for_seconds(seconds::Int)::Nothing
+    sleep(seconds)
+    return nothing
+end
+
+function sleep_for_seconds(seconds::Float64)::Nothing
+    sleep(seconds)
+    return nothing
+end
+
+# `wait(value)` for a value with an open type. The converter tests before it for the types of the program with their own `wait`.
+function wait_for_open_value(value)::Any
+    if value isa Task
+        return wait(value)
+    elseif value isa Base.Condition
+        return wait(value)
+    elseif value isa Event
+        return wait(value)
+    elseif value isa Timer
+        return wait(value)
+    elseif value isa Process
+        return wait(value)
+    elseif value isa ProcessChain
+        return wait(value)
+    end
+    error("the converter knows no `wait` for this value")
+end
+
+# `notify(value)` for a value with an open type. The converter tests before it for the types of the program with their own `notify`.
+function notify_open_value(value)::Any
+    if value isa Event
+        return notify(value)
+    elseif value isa Base.Condition
+        return notify(value)
+    end
+    error("the converter knows no `notify` for this value")
+end
+
+# The text without the spaces at its two ends.
+function strip(text::AbstractString)::String
+    letters = String(text)
+    start = 1
+    stop = lastindex(letters)
+    while start <= stop && isspace(letters[start])
+        start = nextind(letters, start)
+    end
+    while stop >= start && isspace(letters[stop])
+        stop = prevind(letters, stop)
+    end
+    return letters[start:stop]
+end
+
+# `string(number; base = 16, pad = 2)`: the digits of a whole number with a base from 2 to 36, and with zeros in front of them for less than `pad` digits.
+function write_in_base(number::T, base::Int, pad::Int)::String where {T}
+    if base < 2 || base > 36
+        error("`string` takes a base from 2 to 36 here")
+    end
+    rest = UInt64(0)
+    if number < 0
+        rest = UInt64(-(Int(number) + 1)) + UInt64(1)
+    else
+        rest = UInt64(number)
+    end
+    text = ""
+    while rest > UInt64(0) || length(text) < pad
+        digit = Int(rest % UInt64(base))
+        rest = div(rest, UInt64(base))
+        if digit < 10
+            text = string(Char(48 + digit), text)
+        else
+            text = string(Char(87 + digit), text)
+        end
+    end
+    if number < 0
+        return string("-", text)
+    end
+    return text
+end
+
+# A `MethodError`, as from a call without a method for its values. A program can not make this exception, so the run makes it: no value of the program is a `MissingMethod`.
+struct MissingMethod
+end
+
+function select_no_method(::MissingMethod)::Nothing
+    return nothing
+end
+
+# The output of `write(output, first, second)`. A path in its place would lose the first value, because each value gets a call of its own.
+function take_output(output::T)::T where {T<:IO}
+    return output
+end
+
+# The call of `called` with the values of the tuple `values`, which selects its method in the run. So a call that no method takes throws a `MethodError` with this function and these values.
+function call_in_run(called, values; named...)::Any
+    return called(open_value(values)...; named...)
+end
+
+function throw_method_error()::Nothing
+    return select_no_method(open_value(nothing))
+end
+
+# A `TypeError`, as from a type in braces that is not below its limit. A program can not make this exception, so a value of a wrong type makes it.
+function throw_type_error()::Nothing
+    return open_value("a type that is not below its limit")::Nothing
+end
+
+# The calls at this place, as Julia gives them. Leia has them only behind a `catch`, so this function throws an exception of its own.
+function backtrace()
+    try
+        error("a question for the calls")
+    catch
+        return catch_backtrace()
+    end
+end
+
+# The library has a symbol of a text only.
+function Base.Symbol(sign::Char)::Symbol
+    return Symbol(string(sign))
+end

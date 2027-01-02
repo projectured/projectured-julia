@@ -183,7 +183,7 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         name === Symbol("@dateformat_str") && return Expr(:call, GlobalRef(Dates, :DateFormat), arguments[1])
         name === Symbol("@isdefined") && return Expr(:isdefined, arguments...)
         name === Symbol("@MIME_str") && return Expr(:curly, GlobalRef(Base, :MIME), QuoteNode(Symbol(arguments[1])))
-        # `JumpText.jl` knows some of the jumps, and each other one is a form that Giulia does not have.
+        # `JumpText.jl` knows some of the jumps, and each other one is a form that Leia does not have.
         name === Symbol("@goto") && return Expr(:symbolicgoto, arguments...)
         name === Symbol("@label") && length(arguments) == 1 && return Expr(:symboliclabel, arguments...)
         name === Symbol("@isdefined") && return Expr(:isdefined, arguments...)
@@ -230,7 +230,7 @@ list_command_words(owner::Module, x) =
 
 """
 Whether the form behind `@atomic` is the field of a struct, a read of a field or a write of a field. A
-change of a field, such as `x.count += value()`, is none of them: Giulia takes only a variable or a literal
+change of a field, such as `x.count += value()`, is none of them: Leia takes only a variable or a literal
 as the value of a change.
 """
 is_plain_atomic(x) = get_head(x) === :(::) || is_field(x) || get_head(x) === :(=) && is_field(x.args[1])

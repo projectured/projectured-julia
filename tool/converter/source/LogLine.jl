@@ -1,4 +1,4 @@
-# The lines of the log of Julia, such as `@warn "a message" name = value`. Giulia has no macro of the log. Its library has the function
+# The lines of the log of Julia, such as `@warn "a message" name = value`. Leia has no macro of the log. Its library has the function
 # `log_message`, which calls a function without arguments for the message and the values of a line. Nobody calls this function when no logger takes
 # the line, so such a line computes nothing, as in Julia.
 #
@@ -18,7 +18,7 @@ const LOG_PLACE_WORDS = (:_module, :_group, :_id, :_file, :_line)
 
 const LOG_CHECK_MACRO = Symbol("@test_logs")
 
-"The results that the library of Giulia expects from the methods of a logger."
+"The results that the library of Leia expects from the methods of a logger."
 const LOGGER_RESULTS = Dict{Any, String}(Base.CoreLogging.min_enabled_level => "LogLevel", Base.CoreLogging.shouldlog => "Bool", Base.CoreLogging.catch_exceptions => "Bool")
 
 "The scoped value of the library that holds the global logger. A test or a start that can reach a change of the global logger gives it a value, as for a constant that changes."
@@ -29,7 +29,7 @@ has_log(names::ProgramNames) = haskey(names.library.functions, "log_message")
 
 """
 The code `form` of a method of `owner` with a call of `log_message` for each line of the log, and a call of `check_logs` for each `@test_logs`. A module in a
-call of the log, as in `handle_message(logger, Error, text, @__MODULE__, …)`, becomes its name, which the loggers of Giulia get. So
+call of the log, as in `handle_message(logger, Error, text, @__MODULE__, …)`, becomes its name, which the loggers of Leia get. So
 `nameof(Base.moduleroot(mod))`, the question of a logger for the package of a line, reads this name.
 """
 function open_log_lines(names::ProgramNames, owner::Module, form)
@@ -99,11 +99,11 @@ end
 make_log_group(file) = file isa String ? QuoteNode(Symbol(first(splitext(basename(file))))) : file === :nothing ? QuoteNode(Symbol("")) :
     :(Symbol(first(splitext(basename(something($file, ""))))))
 
-"The name of a value without a written name in a line of the log. Julia takes the code of the value, and Giulia takes a word: `store_path` for `store.path`."
+"The name of a value without a written name in a line of the log. Julia takes the code of the value, and Leia takes a word: `store_path` for `store.path`."
 make_value_name(code) = code isa Symbol ? code : Symbol(replace(string(remove_lines(code)), r"\W+" => "_"))
 
 """
-The call of `check_logs` for `@test_logs patterns... options... code`. A pattern becomes a list with its parts, because Giulia compares a part whose
+The call of `check_logs` for `@test_logs patterns... options... code`. A pattern becomes a list with its parts, because Leia compares a part whose
 type only the run knows, and no tuple with such a part.
 """
 function make_log_check(form::Expr, arguments)

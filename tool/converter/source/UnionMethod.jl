@@ -2,7 +2,7 @@
 #
 #     read_as(::Type{Union{Nothing,T}}, value) where {T} = value === nothing ? nothing : read_as(T, value)
 #
-# Giulia does not take a union apart, so no call finds `T`. The converter adds a method for each union that the package of
+# Leia does not take a union apart, so no call finds `T`. The converter adds a method for each union that the package of
 # the method names, with the other part in the place of `T`:
 #
 #     read_as(::Type{Union{Nothing,String}}, value) = value === nothing ? nothing : read_as(String, value)
@@ -108,7 +108,7 @@ function add_union_methods!(names::ProgramNames, definitions::Vector{Definition}
             copy = make_copy(fill_variable(definition.form, open.variable, make_type_code(part)))
             any(==(compute_signature_type(copy)), signatures) || push!(made, copy)
         end
-        message = "the program in Giulia has no method for this union, because its package does not name it"
+        message = "the program in Leia has no method for this union, because its package does not name it"
         body = Expr(:block, Expr(:call, GlobalRef(Base, :error), message))
         definitions[place] = Definition(:method, definition.owner, definition.file, definition.line, definition.written, Expr(definition.form.head, definition.form.args[1], body), definition.macro_name)
     end

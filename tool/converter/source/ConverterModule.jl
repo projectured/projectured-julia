@@ -1,9 +1,9 @@
 """
     ConverterModule
 
-Reads the sources of a Julia program, writes its definitions in the language Giulia, and
-puts each one that Giulia accepts into a branch of a store. A report has all reasons for each
-definition that Giulia refuses. This is the general part of the converter, and it names no
+Reads the sources of a Julia program, writes its definitions in the language Leia, and
+puts each one that Leia accepts into a branch of a store. A report has all reasons for each
+definition that Leia refuses. This is the general part of the converter, and it names no
 program that it reads. A program gives its own rules as a `ProgramRules`.
 
 The work has these steps, one fragment or more for each:
@@ -19,17 +19,17 @@ The work has these steps, one fragment or more for each:
   Julia, and marks each macro of a library.
 - [`StructFunction.jl`](StructFunction.jl) — takes the functions out of the body of a struct that do not make its values.
 - [`CodeValue.jl`](CodeValue.jl) — gives a quoted code of a method as the calls that make it.
-- [`LanguageTable.jl`](LanguageTable.jl) — what Giulia has, and the reasons for what
+- [`LanguageTable.jl`](LanguageTable.jl) — what Leia has, and the reasons for what
   it does not have.
-- [`LibraryBranch.jl`](LibraryBranch.jl) — the functions that Giulia has in a branch of its own, such as its parser.
-- [`GiuliaLibrary.jl`](GiuliaLibrary.jl) — the functions of Julia that the library of Giulia has,
+- [`LibraryBranch.jl`](LibraryBranch.jl) — the functions that Leia has in a branch of its own, such as its parser.
+- [`LeiaLibrary.jl`](LeiaLibrary.jl) — the functions of Julia that the library of Leia has,
   and the support functions that the converter puts beside it.
 - [`VariableScope.jl`](VariableScope.jl) — finds the variables of a method with the scopes of
-  Julia, and gives each one its name in Giulia.
+  Julia, and gives each one its name in Leia.
 - [`ElementType.jl`](ElementType.jl) — finds the types of the values of the lists from a rule.
 - [`TypeText.jl`](TypeText.jl), [`ValueText.jl`](ValueText.jl), [`TupleText.jl`](TupleText.jl),
   [`ClosureText.jl`](ClosureText.jl), [`StatementText.jl`](StatementText.jl) and
-  [`DefinitionText.jl`](DefinitionText.jl) — write a definition in the language of Giulia, and
+  [`DefinitionText.jl`](DefinitionText.jl) — write a definition in the language of Leia, and
   collect the reasons on the way.
 - [`BracedCall.jl`](BracedCall.jl) — names the types of the values in the call of a constructor with types in its braces.
 - [`TakenDefinition.jl`](TakenDefinition.jl) — reads the definitions that the program takes from the source files of Julia.
@@ -39,22 +39,22 @@ The work has these steps, one fragment or more for each:
 - [`ForeignCallText.jl`](ForeignCallText.jl) — writes the calls of C, with their types and the libraries
   that they name.
 - [`ForeignDeclaration.jl`](ForeignDeclaration.jl) — takes the declarations of C that the program uses from
-  a package, and gives a struct with an array or a union the form that Giulia has.
+  a package, and gives a struct with an array or a union the form that Leia has.
 - [`SessionCode.jl`](SessionCode.jl) — writes the texts of a session, which the program runs with
   `eval`, as the code of a method.
 - [`TestCheck.jl`](TestCheck.jl) — writes the checks of a test, and gives a test set a
   function of its own.
 - [`SourceFile.jl`](SourceFile.jl) — reads the statements of a source file with their comments.
 - [`SourceText.jl`](SourceText.jl) — gives the text of a definition the form of its source: its comments, its line breaks and its short forms.
-- [`Replacement.jl`](Replacement.jl) — the definitions that Giulia has in a form of its own.
+- [`Replacement.jl`](Replacement.jl) — the definitions that Leia has in a form of its own.
 - [`ComputedConstant.jl`](ComputedConstant.jl) — finds the constants that become a function without
   arguments.
 - [`StoredValue.jl`](StoredValue.jl) — writes the value that Julia computed into such a function, when
-  Giulia can not run the computation.
+  Leia can not run the computation.
 - [`TestPart.jl`](TestPart.jl) — takes the part of the program that some tests reach.
-- [`SlotName.jl`](SlotName.jl) — finds the name that Giulia gives a method.
-- [`GiuliaAnswer.jl`](GiuliaAnswer.jl), [`RunnableCount.jl`](RunnableCount.jl) and
-  [`ReportWriter.jl`](ReportWriter.jl) — give the text to a store of Giulia, count
+- [`SlotName.jl`](SlotName.jl) — finds the name that Leia gives a method.
+- [`LeiaAnswer.jl`](LeiaAnswer.jl), [`RunnableCount.jl`](RunnableCount.jl) and
+  [`ReportWriter.jl`](ReportWriter.jl) — give the text to a store of Leia, count
   the methods that can run, compare the answer with the table, and write the report.
 - [`OpenType.jl`](OpenType.jl) — the types that only the run knows, such as `CellVector{eltype(input)}`, and the names of the types in Julia.
 - [`ReadOnlyList.jl`](ReadOnlyList.jl) — the added method of each list of the program that no code changes.
@@ -89,7 +89,7 @@ using FileWatching: FileWatching
 using InteractiveUtils: subtypes
 using SHA: sha256
 
-export ProgramRules, ProgramPart, MethodQuestion, make_start_constant, make_package_constants, make_second_julia, read_giulia_library, convert_program, ask_giulia, write_report, write_day_reports,
+export ProgramRules, ProgramPart, MethodQuestion, make_start_constant, make_package_constants, make_second_julia, read_leia_library, convert_program, ask_leia, write_report, write_day_reports,
     find_run_methods, write_method_list, includes_file_of
 
 # The arguments are code, types and values of the program with hundreds of types, and without this line Julia compiles a function again for each of them. A closure
@@ -106,7 +106,7 @@ include("EvaluatedCode.jl")
 include("MacroExpansion.jl")
 include("StructFunction.jl")
 include("RefusedCheck.jl")
-include("GiuliaLibrary.jl")
+include("LeiaLibrary.jl")
 include("SourceFile.jl")
 include("TypeText.jl")
 include("VariableScope.jl")
@@ -150,7 +150,7 @@ include("TestPart.jl")
 include("ElementType.jl")
 include("SlotName.jl")
 include("ResultTypes.jl")
-include("GiuliaAnswer.jl")
+include("LeiaAnswer.jl")
 include("LibraryBranch.jl")
 include("KnownGap.jl")
 include("StoppingMethod.jl")

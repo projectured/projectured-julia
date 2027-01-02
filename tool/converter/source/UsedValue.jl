@@ -1,5 +1,5 @@
 # The functions whose value the program uses. A method that ends with a loop, with `print` or with an `if` without `else` gives `nothing` in Julia and no
-# value in Giulia. When no code uses the value of its function, the text of such a method stays as it is. Else a `return nothing` stands at its end.
+# value in Leia. When no code uses the value of its function, the text of such a method stays as it is. Else a `return nothing` stands at its end.
 
 """
 How a method ends. `can_be_silent` says whether each path ends with a statement, and no `return` has a value. `ends_bare` says whether a path ends with a
@@ -53,8 +53,8 @@ is_silent_method(names::ProgramNames, thing::Union{Thing, Nothing}, ending::Meth
     (ending.ends_bare || !isdisjoint(ending.calls, names.silent_functions))
 
 """
-Whether `thing` is a function of the program whose value no code uses, or `print`, `show` or `showerror`, which never give a value in Giulia. The print of
-a part can reach the method itself. When Giulia says that such a method needs a written result type, the method gets the type `Nothing` and a value.
+Whether `thing` is a function of the program whose value no code uses, or `print`, `show` or `showerror`, which never give a value in Leia. The print of
+a part can reach the method itself. When Leia says that such a method needs a written result type, the method gets the type `Nothing` and a value.
 """
 function has_unused_value(names::ProgramNames, thing::Union{Thing, Nothing})
     thing === nothing && return false
@@ -75,14 +75,14 @@ function find_value_use!(words::Set{Symbol}, names::ProgramNames, definition::De
     use = ValueUse(find_defined_thing(names, definition), find_method_end(c, signature, body), Set(), Set())
     call = get_signature_call(signature)
     get_head(call) === :call && foreach(part -> collect_value_uses!(c, use, words, part, :used), call.args[2:end])
-    # Giulia gives the value of a short function to its caller, so the code of a short function uses the value of its last call.
+    # Leia gives the value of a short function to its caller, so the code of a short function uses the value of its last call.
     collect_value_uses!(c, use, words, body, form.head === :function ? :last : :used)
     return use
 end
 
 """
 Write down the functions whose value the code `x` uses. `place` says what happens with the value of `x`: `:used`, `:last` for the last statement of the
-method, or `:unused` for another statement. The value behind a `return` is a used one, because Giulia refuses a call without a value there. So is the last
+method, or `:unused` for another statement. The value behind a `return` is a used one, because Leia refuses a call without a value there. So is the last
 value of a closure, because the converter writes a `return` in front of it. `foreach` does not use the value of a function that it gets by its name, and
 `lock` gives this value to its own caller.
 """
@@ -175,7 +175,7 @@ function ends_with_statement(c::Conversion, x)
     return x.head in (:for, :while, :do, :return) || x.head === :(=) && !is_local_function(x) || haskey(COMPOUND_OPERATORS, x.head)
 end
 
-"Whether a path of `x` ends without a value in Giulia, where Julia gives `nothing`. `calls` gets each function of the program whose call ends a path."
+"Whether a path of `x` ends without a value in Leia, where Julia gives `nothing`. `calls` gets each function of the program whose call ends a path."
 function ends_without_value!(c::Conversion, calls::Set{Thing}, x)
     x isa Expr || return false
     ends_bare(part) = ends_without_value!(c, calls, part)

@@ -1,9 +1,9 @@
 # The text of a call of C, and of the types and the addresses that it takes.
 #
-# Julia converts each argument of a call of C to its type in C. Giulia takes only a value that has this type, so the
+# Julia converts each argument of a call of C to its type in C. Leia takes only a value that has this type, so the
 # text has the conversion. A `Ref`, an array, a text and an address of C go to C as they are.
 #
-# Giulia needs a constant with the name of the library. The converter makes one for each library that the program calls.
+# Leia needs a constant with the name of the library. The converter makes one for each library that the program calls.
 
 "A call of C: the name of the function, the file of its library, the types of its result and of its arguments, and the code of the arguments."
 struct ForeignCall
@@ -84,7 +84,7 @@ end
 
 """
 The code of the function, of the type of the result, of the types of the arguments and of the arguments of
-a `ccall` or an `@ccall`, or `nothing` for another call and for a form that Giulia does not have: another
+a `ccall` or an `@ccall`, or `nothing` for another call and for a form that Leia does not have: another
 way to call a function than that of C, and a variable number of arguments.
 """
 function split_foreign_call(callee, arguments)
@@ -96,7 +96,7 @@ function split_foreign_call(callee, arguments)
         return length(types) == length(arguments) - 3 ? (arguments[1], arguments[2], types, arguments[4:end]) : nothing
     end
     callee isa LibraryMacro && callee.name === Symbol("@ccall") && !isempty(arguments) || return nothing
-    # Giulia runs a call of C without a search for free memory beside it, so it needs no word about it.
+    # Leia runs a call of C without a search for free memory beside it, so it needs no word about it.
     all(option -> get_head(option) === :(=) && option.args[1] === :gc_safe, arguments[1:end-1]) || return nothing
     typed = arguments[end]
     get_head(typed) === :(::) && get_head(typed.args[1]) === :call || return nothing
@@ -105,7 +105,7 @@ function split_foreign_call(callee, arguments)
     return typed.args[1].args[1], typed.args[2], map(value -> value.args[2], values), map(value -> value.args[1], values)
 end
 
-"The call of C that the code is, or `nothing` when it is another call or has a form that Giulia does not have."
+"The call of C that the code is, or `nothing` when it is another call or has a form that Leia does not have."
 function read_foreign_call(c::Conversion, callee, arguments)
     parts = split_foreign_call(callee, arguments)
     parts === nothing && return nothing
@@ -119,9 +119,9 @@ end
 
 # ── the types ───────────────────────────────────────────────────────────────
 
-is_foreign_number(type) = type isa DataType && isprimitivetype(type) && (type <: Number && haskey(GIULIA_TYPES, type) || is_foreign_enumeration(type))
+is_foreign_number(type) = type isa DataType && isprimitivetype(type) && (type <: Number && haskey(LEIA_TYPES, type) || is_foreign_enumeration(type))
 
-"Whether `type` is an enumeration of C, which the package CEnum makes. Its values are numbers in Giulia."
+"Whether `type` is an enumeration of C, which the package CEnum makes. Its values are numbers in Leia."
 is_foreign_enumeration(type) = type isa DataType && isprimitivetype(type) && nameof(supertype(type)) === :Cenum
 
 "Whether `type` is the type of an address of C."
@@ -135,7 +135,7 @@ is_number_struct(type) = type isa DataType && isstructtype(type) && isbitstype(t
     all(field -> field <: Unsigned && is_foreign_number(field), fieldtypes(type))
 
 """
-Whether C and Giulia have the struct `type` in the same form: it can not change, and it has only numbers, addresses and such
+Whether C and Leia have the struct `type` in the same form: it can not change, and it has only numbers, addresses and such
 structs. A struct of a package with declarations of C can also have a tuple of numbers ([`ForeignDeclaration.jl`](ForeignDeclaration.jl)).
 """
 is_foreign_struct(names::ProgramNames, type) = type isa DataType && isstructtype(type) && isbitstype(type) && fieldcount(type) > 0 &&
@@ -144,7 +144,7 @@ is_foreign_struct(names::ProgramNames, type) = type isa DataType && isstructtype
         is_number_tuple(field) && is_foreign_module(names.rules, type.name.module), fieldtypes(type))
 
 """
-The text of the type of an address. Giulia has addresses of numbers, of addresses and of the structs of
+The text of the type of an address. Leia has addresses of numbers, of addresses and of the structs of
 [`is_foreign_struct`](@ref). An address of each other type has no type for its target, as `Ptr{Cvoid}`.
 """
 function write_address_type!(c::Conversion, type)
@@ -160,11 +160,11 @@ function write_foreign_call!(c::Conversion, call::ForeignCall)
     place = 0
     values = write_in_order!(value -> write_foreign_argument!(c, call.types[place += 1], value), c, call.values)
     types = map(call.types) do type
-        is_address_type(type) || is_foreign_reference(type) ? write_address_type!(c, type) : GIULIA_TYPES[get_number_type(type)]
+        is_address_type(type) || is_foreign_reference(type) ? write_address_type!(c, type) : LEIA_TYPES[get_number_type(type)]
     end
     library = get_library_thing(c.names.rules, call.library)
     add_need!(c, library)
-    result = call.result === Cvoid ? "Cvoid" : is_address_type(call.result) ? write_address_type!(c, call.result) : GIULIA_TYPES[get_number_type(call.result)]
+    result = call.result === Cvoid ? "Cvoid" : is_address_type(call.result) ? write_address_type!(c, call.result) : LEIA_TYPES[get_number_type(call.result)]
     parts = [string("(:", call.name, ", ", get_name(c.names, library), ")"), result, string("(", join(types, ", "), length(types) == 1 ? ",)" : ")"), values...]
     text = string("ccall(", join(parts, ", "), ")")
     call.result === Cvoid || return text
@@ -178,18 +178,18 @@ get_number_type(type) = is_foreign_enumeration(type) ? supertype(type).parameter
 function write_foreign_argument!(c::Conversion, type, x)
     if is_foreign_number(type)
         has_type = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], type)
-        return has_type || type === Bool ? write_value!(c, x) : string(GIULIA_TYPES[get_number_type(type)], "(", write_value!(c, x), ")")
+        return has_type || type === Bool ? write_value!(c, x) : string(LEIA_TYPES[get_number_type(type)], "(", write_value!(c, x), ")")
     elseif is_number_struct(type)
         return write_struct_number!(c, type, x)
     end
     # Julia gives C a `String` with the letters of each other text (`Base.cconvert`).
     type === Cstring && find_argument_type(c, x) === AbstractString && return string("String(", write_value!(c, x), ")")
-    # Giulia keeps an array in its place while C has it, so the array itself stands for the address of its values.
+    # Leia keeps an array in its place while C has it, so the array itself stands for the address of its values.
     text = write_value!(c, use_whole_array(c, x))
     has_own_address(c, type, find_argument_type(c, x)) || return text
     address = write_address_type!(c, type)
     call = string("convert_to_address(", address, ", ", text, ")")
-    # C takes a text as it is where it needs the address of letters, so the result can be the text itself. Giulia must then know its type.
+    # C takes a text as it is where it needs the address of letters, so the result can be the text itself. Leia must then know its type.
     type in (Ptr{Cchar}, Ptr{UInt8}) && return call
     # Only the run knows the method for a value with an open type, and C needs an address with an exact type.
     return string(call, "::", address)
@@ -215,7 +215,7 @@ has_own_address(c::Conversion, type, value::Type) = type <: Ptr && has_support(c
 function write_struct_number!(c::Conversion, type, x)
     variable = make_variable!(c)
     write_line!(c, string(c.locals[variable], " = ", write_value!(c, x)))
-    number = GIULIA_TYPES[get_number_type(type)]
+    number = LEIA_TYPES[get_number_type(type)]
     parts = map(1:fieldcount(type)) do place
         part = string(number, "(", write_value!(c, Expr(:., variable, QuoteNode(fieldname(type, place)))), ")")
         return place == 1 ? part : string("(", part, " << ", 8 * Int(fieldoffset(type, place)), ")")
@@ -226,7 +226,7 @@ end
 """
 The arguments of `load_from_bytes` for a read of the memory of an array: the type, the array, the place of its first
 value and the size of the type in bytes. The code is `unsafe_load(Ptr{T}(pointer(values, place)))`, or the same without
-the type or the place. `nothing` for another address, and for a type whose size only the run knows. Giulia gives no
+the type or the place. `nothing` for another address, and for a type whose size only the run knows. Leia gives no
 address of an array to a program, because an array can move.
 """
 function find_array_part(c::Conversion, arguments)
@@ -243,7 +243,7 @@ end
 
 """
 The call of `copy_from_address!` for `unsafe_copyto!(pointer(values, place), address, count)` whose value nothing uses, or the same code. The
-address is in the memory of C, and `values` is an array of the program, whose address Giulia does not give (`find_array_part`).
+address is in the memory of C, and `values` is an array of the program, whose address Leia does not give (`find_array_part`).
 """
 function write_address_copy(c::Conversion, x::Expr)
     x.head === :call && length(x.args) == 4 && has_meaning(c, x.args[1], unsafe_copyto!) && has_support(c, "copy_from_address!") || return x
@@ -252,7 +252,7 @@ function write_address_copy(c::Conversion, x::Expr)
     return Expr(:support, "copy_from_address!", target.args[2], get(target.args, 3, 1), x.args[3:4]...)
 end
 
-"`unsafe_store!` gives no value in Giulia, and its address in Julia."
+"`unsafe_store!` gives no value in Leia, and its address in Julia."
 function write_memory_store!(c::Conversion, arguments)
     texts = write_values!(c, arguments)
     address = is_simple(arguments[1]) ? texts[1] : keep_value!(c, texts[1])
@@ -265,7 +265,7 @@ end
 """
 The signature of a method with a type parameter for each argument without an exact type that a call of C in its body
 takes: `draw(place, size::Real) = ccall(…, place, size)` becomes `draw(place::T, size::T2) where {T, T2<:Real}`.
-Both are the same method in Julia, which compiles it for each type of the argument. Giulia compiles the
+Both are the same method in Julia, which compiles it for each type of the argument. Leia compiles the
 first one for all types together, and C needs a value with an exact type.
 """
 function name_foreign_arguments(c::Conversion, form::Expr)
@@ -299,12 +299,12 @@ function collect_foreign_names!(found::Set{Symbol}, x)
     return found
 end
 
-"The text of a call that can have an effect outside of the program. In the library of Giulia, the functions for the environment, the process, other programs and connections call C, and `errormonitor` writes a message when its task fails. A `Timer` with a function calls it. A `BufferStream` is a pipe of the system. `run_code` opens the file of the program at its first run."
+"The text of a call that can have an effect outside of the program. In the library of Leia, the functions for the environment, the process, other programs and connections call C, and `errormonitor` writes a message when its task fails. A `Timer` with a function calls it. A `BufferStream` is a pipe of the system. `run_code` opens the file of the program at its first run."
 const OUTSIDE_CALLS = r"\b(?:ccall|unsafe_store!|load_from_bytes|open|getpid|uuid4|read_random_bytes|homedir|expanduser|username|strerror|which|isexecutable|withenv|run|pipeline|errormonitor|Timer|BufferStream|FolderMonitor|connect|listen|listenany|accept|getaddrinfo|getalladdrinfo|count_processors|find_program_directory|run_code|evaluate_in_module|run_expression)\(|\bENV\b"
 
 """
 The tests of the program that can reach one of the `OUTSIDE_CALLS`: a call of C, a write to its memory, a file that a call of `open`
-opens, the environment, another program, a connection or a task with `errormonitor`. A test in Giulia must say that it has such an effect. A call counts for each method with the count of its values, because the converter does not know the types.
+opens, the environment, another program, a connection or a task with `errormonitor`. A test in Leia must say that it has such an effect. A call counts for each method with the count of its values, because the converter does not know the types.
 """
 function find_foreign_tests(names::ProgramNames, converted::Vector{ConvertedDefinition})
     starts = findall(definition -> definition.thing !== nothing && is_accepted(definition) && occursin(OUTSIDE_CALLS, definition.text), converted)

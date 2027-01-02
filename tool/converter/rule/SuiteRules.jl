@@ -1,7 +1,7 @@
 # The rules of a program with the tests of one suite of the editor, for a file such as `KernelTestRules.jl`.
 #
 # Such a program has the packages that the suite needs, and no other one. In the whole editor, the tests of the kernel reach 31,000
-# definitions, because a step of the editor can name a method of each domain. A method that Giulia does not take only stops, so each
+# definitions, because a step of the editor can name a method of each domain. A method that Leia does not take only stops, so each
 # test shows what its run needs. The file loads `ProjecturedKernelTest` and the packages of its suite before it includes this one.
 
 include(joinpath(@__DIR__, "EditorSettings.jl"))

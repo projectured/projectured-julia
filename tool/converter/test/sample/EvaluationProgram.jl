@@ -36,7 +36,7 @@ end
 "The code of a formula with the value of an input, as an editor writes it: the input is a local name of a `let`."
 make_formula_code(name::Symbol, value, body) = Expr(:let, Expr(:block, Expr(Symbol("="), name, QuoteNode(value))), body)
 
-"The count of the codes that Giulia compiled since the start of the process. Julia does not count them, so it gives 0."
+"The count of the codes that Leia compiled since the start of the process. Julia does not count them, so it gives 0."
 count_compiled_codes() = 0
 
 end # module

@@ -2,7 +2,7 @@
 #
 #     julia --startup-file=no tool/converter/test/source-text-tests.jl
 #
-# The other tests of the converter run this file too. It needs no Giulia.
+# The other tests of the converter run this file too. It needs no Leia.
 
 using Test
 isdefined(@__MODULE__, :ConverterModule) || (include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl")); using .ConverterModule)
@@ -17,7 +17,7 @@ end
 "What the converted text `written` with the form of `source` has in another form than the source."
 list_changes(source::String, written::String) = join_with_source(only(get_parts(parse_source(source))), written)[2]
 
-"Whether the two texts have the same meaning in Giulia, because one is the short form of the other."
+"Whether the two texts have the same meaning in Leia, because one is the short form of the other."
 have_one_form(left::String, right::String) = has_same_meaning(read_long_form(left), read_long_form(right))
 
 @testset "the text of the source" begin
@@ -114,7 +114,7 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
         @test give_form("visit(box) = (log(box); size = box.size; log(size); size)", "function visit(box)\n    size = box.size\n    return size\nend") == "visit(box) = (size = box.size; size)"
     end
 
-    @testset "a text that Giulia writes in another way" begin
+    @testset "a text that Leia writes in another way" begin
         # A text and a character with a backslash are the same in both languages.
         @test isempty(list_changes("is_path(sign, name) = sign == '\\\\' || name == \"a\\\\b\"", "function is_path(sign, name)\n    return ((sign == '\\\\') || (name == \"a\\\\b\"))\nend"))
         @test give_form("clear(name) = \"\\e[2K\" * name", "function clear(name)\n    return (\"\\x1b[2K\" * name)\nend") == "clear(name) = \"\\e[2K\" * name"
@@ -264,14 +264,14 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
             box, area = file.parts
             @test box.comment == "# The boxes of the sample.\n\n# group of the sides\n\n# A box.\n" && box.behind == "# no more fields" && box.lines == 9:12
             @test area.comment == "" && area.behind == "# as a square" && area.lines == 14:14
-            # The program in Giulia has no module, so the docstring of a module and the comment above it are lost.
+            # The program in Leia has no module, so the docstring of a module and the comment above it are lost.
             write(path, "# A drawing.\n\"\"\"\nThe shapes.\n\"\"\"\nmodule Shapes\n\nusing Test\n\n# The count of the sides.\nconst SIDES = 4\n\nend\n")
             shapes = read_source_file(path)
             @test only(shapes.parts).comment == "# The count of the sides.\n" && get_text(only(shapes.parts).node) == "const SIDES = 4" && shapes.lost_count == 4
             # Julia reads the end of a line of Windows in a docstring as `\\n`.
             write(path, "\"\"\"\r\n    area(box)\r\n\r\nThe area.\r\n\"\"\"\r\narea(box) = box.size\r\n")
             @test get_text(only(read_source_file(path).parts).node) == "\"\"\"\n    area(box)\n\nThe area.\n\"\"\"\narea(box) = box.size"
-            # Only one definition of a statement gets the comments. A line with `# group` has a meaning in a text for Giulia.
+            # Only one definition of a statement gets the comments. A line with `# group` has a meaning in a text for Leia.
             @test add_comments(box, "struct Box end", true) == "# The boxes of the sample.\n\n#  group of the sides\n\n# A box.\n\"The size of a box.\"\nstruct Box end   # no more fields"
             @test add_comments(box, "struct Box end", false) == "struct Box end"
         end

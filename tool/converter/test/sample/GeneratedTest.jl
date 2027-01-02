@@ -33,7 +33,7 @@ function read_first_name(::Type{T}) where {T}
     end
 end
 
-# Julia makes the code for each type. The program in Giulia stops with a message, and never gives a code of another type.
+# Julia makes the code for each type. The program in Leia stops with a message, and never gives a code of another type.
 test_other_type() = @testset "a type that the rules do not name" begin
     @test read_first_name(Options) == "depth"
     @test read_first_name(Page) == "title" || startswith(read_first_name(Page), "neither the method nor `generated_types` in the rules of the program names this type")

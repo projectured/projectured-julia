@@ -1,8 +1,8 @@
-# Takes the declarations of C that a program uses, and gives each struct of C the form that Giulia has for it.
+# Takes the declarations of C that a program uses, and gives each struct of C the form that Leia has for it.
 #
 # A package with the declarations of a library of C has thousands of definitions, and a program names a few of them.
 #
-# Giulia gives C a struct only when each field is a number, an address or such a struct. A struct of C can also have
+# Leia gives C a struct only when each field is a number, an address or such a struct. A struct of C can also have
 # an array, which is a tuple in Julia, and a union, which has only bytes in Julia and a `getproperty` for its parts:
 #
 #     struct Message                              struct Message
@@ -109,7 +109,7 @@ end
 
 is_number_tuple(type) = type isa DataType && type <: Tuple && isconcretetype(type) && fieldcount(type) > 0 && all(is_foreign_number, fieldtypes(type))
 
-"The definitions of a declaration of C in a form that Giulia has. Only a struct with a tuple gets another form, and a function gets the type of its result."
+"The definitions of a declaration of C in a form that Leia has. Only a struct with a tuple gets another form, and a function gets the type of its result."
 function make_foreign_forms(definition::Definition, read_names::Set{Symbol}, part_names::Set{Symbol})
     definition.kind === :method && return make_function_forms(definition)
     definition.kind === :struct || return [definition]
@@ -136,7 +136,7 @@ end
 
 """
 The method of a declaration of a function of C, with the type of its result: `open_file(name, mode) = ccall(…)` becomes
-`open_file(name, mode)::Ptr{File} = ccall(…)`. Giulia then knows this type also for a call with arguments of an open type.
+`open_file(name, mode)::Ptr{File} = ccall(…)`. Leia then knows this type also for a call with arguments of an open type.
 
 A function that takes the address of letters gets a second method, `open_file(name::String, mode)`. C needs a value with an
 exact type. When only the run knows that a value is a text, the call selects this method. A function that takes the address of a value
@@ -232,7 +232,7 @@ function find_union_part(type::DataType, name::Symbol)
 end
 
 "The code for a part of a union with an address. It stops the run, so nothing makes a value with it."
-const NO_ADDRESS = Expr(:call, GlobalRef(Base, :error), "Giulia makes no address from a number")
+const NO_ADDRESS = Expr(:call, GlobalRef(Base, :error), "Leia makes no address from a number")
 
 has_no_address(code) = code === NO_ADDRESS || code isa Expr && any(has_no_address, code.args)
 

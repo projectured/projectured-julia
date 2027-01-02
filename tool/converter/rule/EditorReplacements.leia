@@ -1,0 +1,614 @@
+# The replacements of the projectured editor. documentation/guide/converter-guide.md says how to write one.
+
+# adds ProjecturedKernel.CellModule._COMPUTING_STACK
+# Leia has no store of a task. So a scoped value has the list of the cells that compute now, together with the task that computes them.
+const _COMPUTING_STACK = ScopedValue{Union{Nothing,Tuple{Task,Vector{ReactiveCell}}}}(nothing)
+
+# replaces ProjecturedKernel.CellModule._get_computing_stack() hash c6d13d0b8f7a9768
+# A new task gets the scoped values of its maker, and in Julia it starts with an empty list. So the list of another task counts as an empty one.
+function _get_computing_stack()
+    current = _COMPUTING_STACK[]
+    if current === nothing || current[1] !== current_task()
+        return ReactiveCell[]
+    end
+    return current[2]
+end
+
+# replaces ProjecturedKernel.CellModule.run_without_cell_tracking(f) hash 15920881109f278d
+# The scoped value gets an empty list while `f` runs, as the store of the task does in Julia.
+function run_without_cell_tracking(f)
+    if length(_get_computing_stack()) == 0
+        return f()
+    end
+    return with(f, _COMPUTING_STACK => (current_task(), ReactiveCell[]))
+end
+
+# replaces ProjecturedKernel.CellModule._bring_up_to_date!(c::ReactiveCell, in_check::Bool = false) hash 22b4c99f6661de86
+# A scoped value changes only inside a `with`, so the first cell that computes in a task opens the scope. Each cell that computes inside it uses the same list.
+function _bring_up_to_date!(c::ReactiveCell, in_check::Bool = false)::Nothing
+    current = _COMPUTING_STACK[]
+    if current === nothing || current[1] !== current_task()
+        return with(_COMPUTING_STACK => (current_task(), ReactiveCell[])) do
+            return _bring_up_to_date!(c, in_check)
+        end
+    end
+    if c.state === _MAYBE_INVALID && _check_dependencies!(c, in_check)
+        return nothing
+    end
+    if c.state === _CHECKING
+        throw(CellCycleException(c))
+    end
+    _recompute!(c)
+    return nothing
+end
+
+# replaces ProjecturedKernel.CellModule.find_cell_fault_scope() hash 3a93503f0a5a1a83
+# It takes the list of the cells from the scoped value, and makes no entry in a store.
+function find_cell_fault_scope()
+    current = _FAULT_SCOPE[]
+    stack = _get_computing_stack()
+    if length(stack) > 0 && (current === nothing || stack !== current[2] || length(stack) > current[3])
+        return _get_computation_fault_scope(stack[end].computation)
+    end
+    if current === nothing
+        return nothing
+    end
+    return current[1]
+end
+
+# replaces ProjecturedKernel.CellModule._run_computation(f) hash 1e2dbf25e72fc4e3
+# Each call in Leia takes the newest method, so a computation needs no second run in a newer world.
+function _run_computation(f)
+    return f()
+end
+
+# replaces ProjecturedKernel.CellModule.(scoped::_FaultScopedComputation)() hash b6b91026a77d7ffd
+# Each call in Leia takes the newest method, so a `MethodError` is always a fault. The Julia code first asks whether its world is older than the newest method.
+function (scoped::_FaultScopedComputation)()
+    scope = _get_held_scope(scoped)
+    if scope === nothing
+        return scoped.computation()
+    end
+    try
+        return scoped.computation()
+    catch exception
+        if exception isa RecordedCellFaultException || !is_fault_exception(exception)
+            rethrow()
+        end
+        if !record_cell_fault!(scope, scoped.computation, exception; traceback = catch_backtrace())
+            rethrow()
+        end
+        throw(RecordedCellFaultException(exception, scope))
+    end
+end
+
+# replaces ProjecturedKernel.DocumentModule.get_stored_value(value) hash 31c78770402dc171
+# TEMPORARY until Leia has a `map` whose result has a type that only the run knows.
+function get_stored_value(value)::Any
+    plain = get_document(value)
+    holds_reference = false
+    if plain isa Vector
+        if isbitstype(eltype(plain))
+            return plain
+        end
+        for index in 1:length(plain)
+            if !isassigned(plain, index)
+                return plain
+            end
+            if get_document(plain[index]) !== plain[index]
+                holds_reference = true
+            end
+        end
+        if !holds_reference
+            return plain
+        end
+        stored = Any[]
+        for part in plain
+            push!(stored, get_document(part))
+        end
+        return narrow_list(stored)
+    end
+    if plain isa NamedTuple
+        for part in plain
+            if get_document(part) !== part
+                holds_reference = true
+            end
+        end
+        if holds_reference
+            return change_parts(get_document, plain)
+        end
+    end
+    return plain
+end
+
+# replaces ProjecturedKernel.DocumentModule._record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, name, declared_type, value) hash ed4d981c35a5cf9a
+# TEMPORARY until Leia gives the list of the frames of a run. An inventory of the mismatches stops the run.
+function _record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, name, declared_type, value)::Nothing
+    error("_record_declared_type_mismatch!: an inventory of the mismatches has no form in Leia yet")
+end
+
+# replaces ProjecturedKernel.DocumentModule._has_own_show(value) hash 6e11a927b93016f4
+# TEMPORARY until Leia has a question for the method that a call selects. The converter writes the answer of Julia as methods of `has_own_show`.
+function _has_own_show(value)
+    return has_own_show(value)
+end
+
+# replaces ProjecturedKernelExample._print_walkthrough(io::IO, layer::Module, lines::AbstractVector{<:AbstractString}) hash 117c7604e20a1452
+# Leia has no `eval`. The converter writes each line of a walkthrough as code, and this function prints the line with the number `number` and its value. A list has the form that Julia gives it in a REPL.
+function _print_walkthrough(io::IO, layer::String, number::Int, line::String, value)::Nothing
+    if number == 1
+        println(io, "# Type each line in a REPL after `using ", layer, "`.")
+        println(io)
+    end
+    if startswith(line, "#")
+        println(io, line)
+        return nothing
+    end
+    println(io, "julia> ", line)
+    if value isa Vector && length(value) > 0
+        println(io, length(value), "-element ", typeof(value), ":")
+        for item in value
+            println(io, " ", repr(item))
+        end
+    elseif value isa Function
+        println(io, first(split(line, "(")), " (generic function with 1 method)")
+    elseif value !== nothing
+        println(io, repr(value))
+    end
+    println(io)
+    return nothing
+end
+
+# adds ProjecturedKernel.EditorModule._LOCAL_DEMANDS
+# Leia has no store of a task. So a scoped value has the collector of `wait_for_cell!`, together with the task that waits.
+const _LOCAL_DEMANDS = ScopedValue{Union{Nothing,Tuple{Task,BackgroundDemands}}}(nothing)
+
+# replaces ProjecturedKernel.EditorModule._record_background_demand!(state::_BackgroundCellState, inputs) hash a03197103ffb9d7c
+# A new task gets the scoped values of its maker, and in Julia it has no collector. So the collector of another task does not count.
+function _record_background_demand!(state::_BackgroundCellState, inputs)
+    if !is_background_work_allowed()
+        return false
+    end
+    current = _LOCAL_DEMANDS[]
+    if current !== nothing && current[1] === current_task()
+        local_demands = current[2]
+        state.demand_count = state.demand_count + 1
+        lock(local_demands.lock) do
+            push!(local_demands.entries, (state, inputs, state.demand_count))
+            return nothing
+        end
+        return false
+    end
+    editor = find_evaluation_editor()
+    if !(editor isa Editor)
+        return false
+    end
+    if state.has_demand && isequal(state.demanded, inputs)
+        return true
+    end
+    state.has_demand = true
+    state.demanded = inputs
+    state.demand_count = state.demand_count + 1
+    demands = editor.background_demands
+    lock(demands.lock) do
+        push!(demands.entries, (state, inputs, state.demand_count))
+        return nothing
+    end
+    wake_editor!(editor)
+    return true
+end
+
+# replaces ProjecturedKernel.EditorModule._wait_for_cell_here(editor, cell::AbstractCell, deadline::Real, timeout::Real) hash 7837890a45e96ce4
+# The scoped value has the collector while the cell computes, as the store of the task does in Julia.
+function _wait_for_cell_here(editor, cell::AbstractCell, deadline::Real, timeout::Real)
+    while true
+        demands = BackgroundDemands()
+        value, is_provisional = with(_LOCAL_DEMANDS => (current_task(), demands)) do
+            return run_recomputing_provisional_cells(() -> _read_through_computation(cell))
+        end
+        if !is_provisional
+            return value
+        end
+        batches = _take_background_demands!(demands)
+        if isempty(batches)
+            error("wait_for_cell!: the value of the cell is provisional, and no background cell below it asks for a value")
+        end
+        if !(time() < deadline)
+            _throw_wait_timeout(timeout)
+        end
+        for (source, batch) in batches
+            states = Any[]
+            inputs = Any[]
+            numbers = Int[]
+            for (state, input, number) in batch
+                push!(states, state)
+                push!(inputs, input)
+                push!(numbers, number)
+            end
+            store = nothing
+            record = 0
+            if editor isa Editor
+                store = get_background_work_store(editor)
+            end
+            if store !== nothing
+                record = _start_background_work_record!(store, source, inputs)
+            end
+            answers = _run_background_work(source, inputs)
+            _write_background_answers!(editor, states, inputs, numbers, answers)
+            if store !== nothing
+                _end_background_work_record!(store, record, answers)
+            end
+        end
+    end
+end
+
+# replaces ProjecturedPlatform.SettingsModule.is_settings_target(target, group::SettingsGroup) hash bac826aceebf5692
+# TEMPORARY until Leia has a question for the method that a call selects. The converter asks Julia and writes a method of `has_own_settings_method` for each method of `apply_settings!`.
+function is_settings_target(target, group::SettingsGroup)::Bool
+    return has_own_settings_method(target, group)
+end
+
+# replaces ProjecturedSDL.SdlModule.SdlRenderer(handle::Ptr, fonts::SdlFonts) hash 0c7d65fdb2988b04
+# TEMPORARY until Leia has a type `Ptr` without the type of its target. The editor gives it only the address of a renderer, which has no target type in Leia.
+function SdlRenderer(handle::Ptr{Nothing}, fonts::SdlFonts)::SdlRenderer
+    return SdlRenderer(handle, fonts, Dict{_TextTextureKey,_TextTexture}())
+end
+
+# replaces ProjecturedSDL.SdlModule._is_hashed_faithfully(value) hash 2a5d2338ef31b677
+# TEMPORARY until Leia has a type `Ptr` without the type of its target, and the type of a field by its place. Each array of Leia has one dimension.
+function _is_hashed_faithfully(value)::Bool
+    if value isa Ptr{Nothing}
+        return false
+    end
+    if value isa String
+        return true
+    end
+    if value isa Tuple
+        return all(_is_hashed_faithfully, value)
+    end
+    if value isa Vector
+        return length(value) < 32768 && isbitstype(eltype(value))
+    end
+    if !ismutable(value)
+        return true
+    end
+    for name in fieldnames(typeof(value))
+        if !(fieldtype(typeof(value), name) <: ImmutableCell)
+            return false
+        end
+    end
+    return fieldcount(typeof(value)) > 0
+end
+
+# replaces ProjecturedKernel.EditorModule._make_pinned_task(f, thread::Int) hash e7df78f894d8e3f5
+# A program of Leia has one thread, so each task stays on it.
+function _make_pinned_task(f, thread::Int)
+    if thread != 1
+        error("The task could not be pinned to thread $thread.")
+    end
+    return Task(() -> f())
+end
+
+# replaces ProjecturedKernel.EditorModule._make_code_unit_task(function_, pool::Symbol) hash 90c3f6dcead0f005
+# A program of Leia has one thread, so each pool has this thread.
+function _make_code_unit_task(function_, pool::Symbol)
+    return Task(() -> function_())
+end
+
+# replaces ProjecturedKernel.ToolModule.wait_in_code_unit(seconds::Real) hash 7729101bc4b92872
+# A program of Leia has one thread, so the condition needs no lock.
+function wait_in_code_unit(seconds::Real)
+    scope = _CURRENT_STOP_SCOPE[]
+    if scope === nothing
+        sleep(Float64(seconds))
+        return nothing
+    end
+    condition = Base.Condition()
+    is_done = Ref{Bool}(false)
+    timer = Timer(Float64(seconds)) do ended
+        is_done[] = true
+        notify(condition)
+        return nothing
+    end
+    attach_code_unit_stop!(() -> notify(condition))
+    try
+        while !is_done[] && !scope.stop[]
+            wait(condition)
+        end
+    finally
+        close(timer)
+    end
+    if scope.stop[]
+        throw(InterruptException())
+    end
+    return nothing
+end
+
+# replaces ProjecturedPlatform.SerializationModule._find_pred_type(names::_PredNames, name::Symbol) hash 8152f8e7959dd32d
+# Leia finds no type by its name in a run. The converter writes each name that a file can use with its type, so a program knows the types that it has at its start.
+function _find_pred_type(names::_PredNames, name::Symbol)
+    if haskey(names.found, name)
+        return names.found[name]
+    end
+    for row in NAME_TABLE(collect_pred_names)
+        if row.first === name
+            found = row.second
+            if found isa String
+                error(found)
+            end
+            names.found[name] = found
+            return found
+        end
+    end
+    return nothing
+end
+
+# replaces ProjecturedPlatform.SerializationModule._collect_pred_functions(name::Symbol) hash fa94c24c083dde47
+# Leia has no `methods`. The converter writes the functions that a file can name.
+function _collect_pred_functions(name::Symbol)
+    found = Any[]
+    for row in NAME_TABLE(collect_pred_functions)
+        if row.first === name
+            push!(found, row.second)
+        end
+    end
+    return found
+end
+
+# adds ProjecturedPlatform.ArrangementModule._find_pattern_entry(entries, relative)
+# TEMPORARY until Leia has the type `AbstractVector` as a value. The answer is that of `_find_entry_at(entries, relative, AbstractVector)`.
+function _find_pattern_entry(entries, relative)
+    for entry in entries
+        at = entry.at
+        if at isa AbstractVector && _is_entry_at(at, relative)
+            return entry
+        end
+    end
+    return nothing
+end
+
+# replaces ProjecturedPlatform.ArrangementModule.find_arranged_projection(reference, context, default; bar = nothing) hash e55260eb7e7d30bd
+# TEMPORARY until Leia has the type `AbstractVector` as a value. `_find_pattern_entry` asks for a pattern.
+function find_arranged_projection(reference, context, default; bar = nothing)
+    arrangement = get_property(context, :arrangement, nothing)
+    if arrangement === nothing
+        return default
+    end
+    place = _find_relative_reference(arrangement.base[], reference)
+    if place === nothing
+        return default
+    end
+    picks = get_property(context, :arranged_picks, Any[])
+    for pick in picks
+        if pick.paths[].source == place && pick.rows[] !== nothing
+            return default
+        end
+    end
+    relative = _find_source_reference(place, picks)
+    entries = arrangement.arrangement.entries
+    entry = something(_find_entry_at(entries, relative, Reference), _find_pattern_entry(entries, relative), Some(nothing))
+    if entry === nothing
+        return default
+    end
+    descriptions = Any[]
+    for description in entry.projections
+        push!(descriptions, description)
+    end
+    if isempty(descriptions)
+        return default
+    end
+    return _get_entry_chain(arrangement, entry, descriptions, default, bar)
+end
+
+# replaces ProjecturedPlatform.ArrangementModule.find_arranged_entry(context) hash ee39234c9f65742b
+# TEMPORARY until Leia has the type `AbstractVector` as a value. `_find_pattern_entry` asks for a pattern.
+function find_arranged_entry(context)
+    found = _find_printed_place(context)
+    if found === nothing
+        return nothing
+    end
+    place = found[2]
+    picks = get_property(context, :arranged_picks, Any[])
+    own = findlast(pick -> pick.paths[].place == place, picks)
+    if own !== nothing
+        place = picks[own].paths[].source
+        picks = picks[1:(own - 1)]
+    end
+    relative = _find_source_reference(place, picks)
+    entries = found[1].arrangement.entries
+    return something(_find_entry_at(entries, relative, Reference), _find_pattern_entry(entries, relative), Some(nothing))
+end
+
+# replaces ProjecturedKernel.ImmutableModule.ImmutableTable hash bbb63f41c68f6063
+# TEMPORARY. For one `Pair`, Julia takes the method with `pairs::Pair...` and not the one with `pairs`, and Leia takes none of them. So one `Pair` has methods of its own.
+struct ImmutableTable{K, V} <: AbstractDict{K,V}
+    entries::Dict{K,V}
+
+    function ImmutableTable{K,V}(entries::AbstractDict)::ImmutableTable{K,V} where {K, V}
+        return new{K,V}(Dict{K,V}(entries))
+    end
+
+    function ImmutableTable{K,V}(pair::Pair)::ImmutableTable{K,V} where {K, V}
+        entries = Dict{K,V}()
+        entries[first(pair)] = last(pair)
+        return new{K,V}(entries)
+    end
+
+    function ImmutableTable(pair::Pair{K,V})::ImmutableTable{K,V} where {K, V}
+        entries = Dict{K,V}()
+        entries[first(pair)] = last(pair)
+        return new{K,V}(entries)
+    end
+end
+
+# replaces Base.iterate(table::ImmutableTable) hash 26a58dbfa380e89f
+# The state of a loop over a dictionary has two numbers in Leia, and one in Julia. With the types of the entries, a loop has exact types.
+function Base.iterate(table::ImmutableTable{K,V})::Union{Nothing,Tuple{Pair{K,V},Tuple{Int,Int}}} where {K, V}
+    return iterate(table.entries)
+end
+
+# replaces Base.iterate(table::ImmutableTable, state) hash 2866591dc4bb7c73
+# As for the first loop over an `ImmutableTable`.
+function Base.iterate(table::ImmutableTable{K,V}, state)::Union{Nothing,Tuple{Pair{K,V},Tuple{Int,Int}}} where {K, V}
+    return iterate(table.entries, state)
+end
+
+# replaces Base.iterate(set::ImmutableSet) hash aa88d4c45db3814b
+# As for the first loop over an `ImmutableTable`.
+function Base.iterate(set::ImmutableSet{T})::Union{Nothing,Tuple{T,Tuple{Int,Int}}} where {T}
+    return iterate(set.items)
+end
+
+# replaces Base.iterate(set::ImmutableSet, state) hash ba796e85d6da5030
+# As for the first loop over an `ImmutableTable`.
+function Base.iterate(set::ImmutableSet{T}, state)::Union{Nothing,Tuple{T,Tuple{Int,Int}}} where {T}
+    return iterate(set.items, state)
+end
+
+# adds ProjecturedPlatform.ArrangementModule.get_nonmissing_type(type)
+# TEMPORARY until Leia has `nonmissingtype`. A type with `Missing` that has no row here stops the run.
+function get_nonmissing_type(type)
+    if type === Union{Missing,Int}
+        return Int
+    elseif type === Union{Missing,Float64}
+        return Float64
+    elseif type === Union{Missing,Bool}
+        return Bool
+    elseif type === Union{Missing,String}
+        return String
+    elseif type !== Any && Missing <: type
+        error("get_nonmissing_type: this type has no form in Leia yet")
+    end
+    return type
+end
+
+# replaces ProjecturedPlatform.ArrangementModule.parse_filter_text(text::AbstractString, type::Type = Any) hash c6bc287c9e5cee0c
+# TEMPORARY until Leia has `nonmissingtype`. The text is a `String` here, because `tryparse` of Leia takes no `SubString`.
+function parse_filter_text(text::AbstractString, type::Type = Any)
+    text = String(strip(String(text)))
+    if isempty(text)
+        return nothing
+    end
+    if (text == "missing")
+        return _MissingCondition(true)
+    end
+    if (text == "!missing")
+        return _MissingCondition(false)
+    end
+    T = get_nonmissing_type(type)
+    if _is_regular_expression(text)
+        return _parse_regular_expression(text)
+    end
+    if startswith(text, "!")
+        if _is_regular_expression(text[(2:end)])
+            return _parse_regular_expression(text[(2:end)]; negated = true)
+        end
+    end
+    if startswith(text, "!=")
+        return _parse_equal_filter(text[(3:end)], T; negated = true)
+    end
+    if startswith(text, "=")
+        return _parse_equal_filter(text[(2:end)], T)
+    end
+    for (prefix, order) in ((">=", >=), ("<=", <=), (">", >), ("<", <))
+        if !startswith(text, prefix)
+            continue
+        end
+        if !_has_number_forms(T)
+            return "a comparison needs a column of numbers"
+        end
+        bound = tryparse(Float64, String(strip(text[((length(prefix) + 1):end)])))
+        if (bound === nothing)
+            return "the value after $(prefix) is no number"
+        end
+        return _OrderCondition(order, bound)
+    end
+    range = match(Regex("^(\\S+?)\\s*\\.\\.\\s*(\\S+)\$"), text)
+    if ((range !== nothing) && _has_number_forms(T))
+        low, high = (tryparse(Float64, String(range[1]::SubString{String})), tryparse(Float64, String(range[2]::SubString{String})))
+        if ((low === nothing) || (high === nothing))
+            return "a range is two numbers, such as 10..20"
+        end
+        return _RangeCondition(low, high)
+    end
+    return _MatchCondition(_make_contains_regex(text))
+end
+
+# replaces ProjecturedKernelExample.make_scripted_run(code::AbstractString; tool_id::AbstractString = "tu_" * string(rand(UInt32); base = 16), tool_name::AbstractString = execute_julia_code, delay::Real = 0.0) hash 4c10d80c3d58bb11
+# The `rand` of Leia takes no type, so `rand(UInt32)` waits. The clock gives the number of a call that has none.
+function make_scripted_run(code::AbstractString; tool_id::AbstractString = string("tu_", string(time_ns(); base = 16)),
+                           tool_name::AbstractString = "execute_julia_code", delay::Real = 0.0)
+    return NamedTuple[_ev(LlmToolUseStart(String(tool_id), String(tool_name))),
+        _ev(LlmToolInputDelta(string("{\"code\":", _json_string(code), "}")), delay),
+        _ev(LlmToolUseStop(LlmToolUse(String(tool_id), String(tool_name), Dict{String,Any}("code" => String(code)))))]
+end
+
+# adds ProjecturedPlatform.WidgetModule.make_tree_item(node)
+# A call in Leia selects no method by the types of the parts of a tuple. So this function has the two methods of `_convert_to_tree_node`.
+function make_tree_item(node)::Any
+    if node isa Tuple{Any,AbstractVector}
+        children = Any[]
+        for child in node[2]
+            push!(children, make_tree_item(child))
+        end
+        return WidgetTreeNode("", node[1], children)
+    end
+    return node
+end
+
+# replaces ProjecturedPlatform.WidgetModule._convert_to_tree_node(node::Tuple{Any, AbstractVector}) hash 2e927e5ee23d740c
+# A call in Leia selects no method by the types of the parts of a tuple. `make_tree_item` tests the types.
+function _convert_to_tree_node(node::Tuple{Any,AbstractVector})::Any
+    return make_tree_item(node)
+end
+
+# replaces Base.push!(x::ReferencedDocument, values...) hash da42d10cdcf13f42
+# TEMPORARY until Leia has a call of `push!` with a list whose count only the run knows.
+function Base.push!(x::ReferencedDocument, values...)::ReferencedDocument
+    document = get_document(x)
+    for value in values
+        push!(document, get_document(value))
+    end
+    return x
+end
+
+# replaces ProjecturedKernel.ReferenceModule._sample_pattern_values(pattern::Vector{PatStep}, names, numbers) hash 37b003e19c33698e
+# TEMPORARY until Leia has `Iterators.product`. It makes all the dictionaries at once, in the order of Julia.
+function _sample_pattern_values(pattern::Vector{PatStep}, names, numbers)
+    domains = Dict{Symbol,Vector{Any}}()
+    elements = Any[]
+    for number in collect(Any, numbers)
+        if number >= 1
+            push!(elements, number)
+        end
+    end
+    for step in pattern
+        if step isa PatStepField
+            _add_binder_domain!(domains, step.namepat, names)
+        elseif step isa PatStepIndex
+            _add_binder_domain!(domains, step.idxpat, elements)
+        elseif step isa PatStepPosition
+            _add_binder_domain!(domains, step.idxpat, numbers)
+        elseif step isa PatStepRange
+            if step.numbering === :element
+                _add_binder_domain!(domains, step.startpat, elements)
+            else
+                _add_binder_domain!(domains, step.startpat, numbers)
+            end
+            _add_binder_domain!(domains, step.stoppat, numbers)
+        end
+    end
+    samples = Dict{Symbol,Any}[Dict{Symbol,Any}()]
+    for (binder, values) in domains
+        longer = Dict{Symbol,Any}[]
+        for value in values
+            for sample in samples
+                made = copy(sample)
+                made[binder] = value
+                push!(longer, made)
+            end
+        end
+        samples = longer
+    end
+    return samples
+end

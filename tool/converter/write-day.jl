@@ -1,10 +1,10 @@
 # Makes the reports of one day: the whole program, each part of it, the tests in Julia and in
-# Giulia, and what changed since the run before.
+# Leia, and what changed since the run before.
 #
-#     julia --project=environment/all tool/converter/write-day.jl <rules> <giulia> <folder> [<before>]
+#     julia --project=environment/all tool/converter/write-day.jl <rules> <leia> <folder> [<before>]
 #
 # - <rules>: the rules of the program, such as tool/converter/rule/EditorRules.jl
-# - <giulia>: the file `giulia` in the root folder of a checkout of Giulia, after its build
+# - <leia>: the file `leia` in the root folder of a checkout of Leia, after its build
 # - <folder>: the folder that gets the reports and the record of the run
 # - <before>: the folder of the run before
 #
@@ -13,10 +13,10 @@
 
 include(joinpath(@__DIR__, "source", "ConverterModule.jl"))
 using .ConverterModule
-using .ConverterModule: describe_giulia_version, read_giulia_version
+using .ConverterModule: describe_leia_version, read_leia_version
 
-length(ARGS) in (3, 4) || error("write-day.jl takes three or four arguments: <rules> <giulia> <folder> [<before>]")
-println(describe_giulia_version(read_giulia_version(abspath(ARGS[2]))))
+length(ARGS) in (3, 4) || error("write-day.jl takes three or four arguments: <rules> <leia> <folder> [<before>]")
+println(describe_leia_version(read_leia_version(abspath(ARGS[2]))))
 const PROGRAM_RULES = include(abspath(ARGS[1]))
 
 let faults = write_day_reports(PROGRAM_RULES, abspath(ARGS[2]), abspath(ARGS[3]), length(ARGS) == 4 ? abspath(ARGS[4]) : nothing)

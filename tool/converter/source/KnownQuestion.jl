@@ -1,5 +1,5 @@
 # The questions whether Julia has a name. A package asks `isdefined(Base, :name)` when its code must run with many versions of Julia, and it has other code for a
-# version without this name. Giulia answers such a question at the conversion, and only the code for this answer stays in the program.
+# version without this name. Leia answers such a question at the conversion, and only the code for this answer stays in the program.
 #
 # A constant such as `const LIMIT = isdefined(Base, :limit) ? Base.limit : 16` gets this answer too, when a plain value stays.
 #
@@ -7,7 +7,7 @@
 # method has this answer too, so the program has the same version in each place.
 
 """
-The answer of Giulia when `x` is `isdefined(Base, :name)`, or the same for a module inside of `Base` or `Core`, and `nothing` for other code. Giulia has the name
+The answer of Leia when `x` is `isdefined(Base, :name)`, or the same for a module inside of `Base` or `Core`, and `nothing` for other code. Leia has the name
 when its library has it. A name that only the converter knows counts as a missing one, because the program has code for a Julia without the name.
 """
 function answer_julia_question(c::Conversion, x)::Union{Nothing, Bool}

@@ -1,14 +1,14 @@
 """
 A small program with a window of SDL. It draws a picture and reads events with the forms that the backend
 uses, and it calls the functions of C that the smallest window of the editor needs. The converter takes it to show
-that the declarations of SDL give the same pixels and the same events in Giulia.
+that the declarations of SDL give the same pixels and the same events in Leia.
 """
 module SdlSample
 
 using SimpleDirectMediaLayer: LibSDL2
 using SimpleDirectMediaLayer.LibSDL2
 
-"The path of a font of the editor. A macro gives it, because a constant of Giulia is a written value."
+"The path of a font of the editor. A macro gives it, because a constant of Leia is a written value."
 macro font_file(name)
     return normpath(joinpath(@__DIR__, "..", "..", "..", "asset", "font", name))
 end

@@ -24,10 +24,10 @@ let rules = APPLICATION_RULES, protocol = last(SERVER_PACKAGES)
     change_rules(rules; name = "the application window with a tool server", branch = "server-application",
         packages = [rules.packages; SERVER_PACKAGES; ProjecturedMCP; ServerWindow],
         entries = [rules.entries; map(normpath ∘ pathof, SERVER_PACKAGES); get_editor_entries(["ProjecturedMCP"]); joinpath(@__DIR__, "ServerWindow.jl")],
-        # The program has the compiler of Giulia, so it runs the formulas and the code of a client.
-        replacements = [filter(file -> basename(file) != "MissingCodeReplacements.gl", rules.replacements);
-            [joinpath(@__DIR__, file) for file in ("RunCodeReplacements.gl", "FormulaReplacements.gl", "ServerReplacements.gl")]; ConverterModule.define_package_replacements!(SERVER_PACKAGES)],
-        branch_functions = ["giulia-compiler" => ["run_code", "convert_julia_code", "parse_written_code", "ask_program", "edit_program", "EditException", "change_program", "ChangeException",
+        # The program has the compiler of Leia, so it runs the formulas and the code of a client.
+        replacements = [filter(file -> basename(file) != "MissingCodeReplacements.leia", rules.replacements);
+            [joinpath(@__DIR__, file) for file in ("RunCodeReplacements.leia", "FormulaReplacements.leia", "ServerReplacements.leia")]; ConverterModule.define_package_replacements!(SERVER_PACKAGES)],
+        branch_functions = ["leia-compiler" => ["run_code", "convert_julia_code", "parse_written_code", "ask_program", "edit_program", "EditException", "change_program", "ChangeException",
             "showerror(IO, CodeException)", "showerror(IO, EditException)", "showerror(IO, ChangeException)"]],
         start_constants = [rules.start_constants; list_server_constants(SERVER_PACKAGES, SECOND_JULIA)], second_julia = SECOND_JULIA,
         known_gaps = [list_known_gaps([rules.packages; SERVER_PACKAGES]); EDITOR_GAPS],

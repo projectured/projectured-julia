@@ -1,8 +1,8 @@
 # Tests the replacements for the packages of a server, with a real server and its client. It also tests the dictionaries of two packages, which keep their text.
 #
-#     julia --startup-file=no --project=<a project with the packages> tool/converter/test/package/server-tests.jl <rules> [<giulia>]
+#     julia --startup-file=no --project=<a project with the packages> tool/converter/test/package/server-tests.jl <rules> [<leia>]
 #
-# <rules> is `HttpRules.jl`, `McpRules.jl` or `DictionaryRules.jl`. Without <giulia>, the tests run in Julia only.
+# <rules> is `HttpRules.jl`, `McpRules.jl` or `DictionaryRules.jl`. Without <leia>, the tests run in Julia only.
 
 using Test
 include(joinpath(@__DIR__, "..", "..", "source", "ConverterModule.jl"))
@@ -18,6 +18,6 @@ const SERVER_RULES = include(joinpath(@__DIR__, basename(ARGS[1])))
         end
         length(ARGS) > 1 || continue
         run = mktempdir(folder -> run_part(SERVER_RULES, name, abspath(ARGS[2]), folder))
-        @test run.faults == [] && [test.name => test.fault for test in run.tests if test.giulia != "passed"] == [] && length(run.tests) == length(part.tests)
+        @test run.faults == [] && [test.name => test.fault for test in run.tests if test.leia != "passed"] == [] && length(run.tests) == length(part.tests)
     end
 end

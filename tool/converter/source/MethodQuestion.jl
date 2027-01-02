@@ -1,6 +1,6 @@
 # The methods that answer whether a function of Julia has a method for some values.
 #
-# Julia code can ask `applicable(length, value)`. Giulia has no such question for a function of the
+# Julia code can ask `applicable(length, value)`. Leia has no such question for a function of the
 # language, such as `length`, `getindex` and `show`. So the rules of a program can name a function for
 # the question. The converter then reads the methods of Julia and writes the answers as methods:
 #
@@ -13,8 +13,8 @@
 #     end
 #
 # There is one method with `true` for each method that Julia has, with the same types, and one for each
-# other type of the program or of Giulia that Julia answers with `true`. A method with a type that
-# Giulia does not have is left out. The Julia program does not have these methods.
+# other type of the program or of Leia that Julia answers with `true`. A method with a type that
+# Leia does not have is left out. The Julia program does not have these methods.
 #
 # `applicable(tool.handler, value)` asks a function that only the run knows. The rules then have the
 # answer themselves, in a method that a replacement adds.
@@ -54,14 +54,14 @@ function find_answered_types(question::MethodQuestion, method::Method)
     return Base.rewrap_unionall(Tuple{parameters[findall(isnothing, question.types)]...}, method.sig)
 end
 
-"The types of Julia that Giulia has: those of the language, and those of its library."
-function find_giulia_types(names::ProgramNames)
+"The types of Julia that Leia has: those of the language, and those of its library."
+function find_leia_types(names::ProgramNames)
     from_library = [getglobal(Base, Symbol(name)) for name in sort!(collect(keys(names.library.types))) if isdefined(Base, Symbol(name))]
     filter!(type -> type isa Type && find_library_type(names, type) !== nothing, from_library)
-    return unique!(Any[collect(keys(GIULIA_TYPES)); Vector; AbstractVector; Tuple; NamedTuple; from_library])
+    return unique!(Any[collect(keys(LEIA_TYPES)); Vector; AbstractVector; Tuple; NamedTuple; from_library])
 end
 
-"Whether Giulia has a name for each of the types. A method of Julia with another type, such as `BigInt`, can answer for no value in Giulia."
+"Whether Leia has a name for each of the types. A method of Julia with another type, such as `BigInt`, can answer for no value in Leia."
 function can_name_types(names::ProgramNames, types)
     any(==(Type{Union{}}), Base.unwrap_unionall(types).parameters) && return false
     c = Conversion(names, Main)
@@ -84,9 +84,9 @@ is not in it. When two of them have common values, the types of these values are
 call always has one method that fits best.
 """
 function find_true_answers(question::MethodQuestion, names::ProgramNames, program_types)
-    giulia_types = find_giulia_types(names)
-    others = ntuple(_ -> giulia_types, count(isnothing, question.types) - 1)
-    found = Any[Tuple{types...} for types in Iterators.product([giulia_types; program_types], others...) if ask_julia(question, types)]
+    leia_types = find_leia_types(names)
+    others = ntuple(_ -> leia_types, count(isnothing, question.types) - 1)
+    found = Any[Tuple{types...} for types in Iterators.product([leia_types; program_types], others...) if ask_julia(question, types)]
     for method in Base.invokelatest(methods, question.asked)
         types = find_answered_types(question, method)
         types === nothing || method.sig == get_default_signature(question) || push!(found, types)

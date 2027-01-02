@@ -1,4 +1,4 @@
-# The written result types of a trial. A list names methods by the text of their signature, and the text for Giulia gets a result type for the first ones of the list.
+# The written result types of a trial. A list names methods by the text of their signature, and the text for Leia gets a result type for the first ones of the list.
 
 """
 Put the result types of the list `file` into `text`, for the lines of the list with a number of at most `last`. A line has a number,
@@ -27,7 +27,7 @@ function write_result_types(io::IO, text::String, file::String, last::Int)
     return string(join(parts), SubString(text, start))
 end
 
-"The text for Giulia, with the result types of the list that the variable `RESULT_TYPES` of the environment names, and of it the first `RESULT_TYPE_COUNT` rows."
+"The text for Leia, with the result types of the list that the variable `RESULT_TYPES` of the environment names, and of it the first `RESULT_TYPE_COUNT` rows."
 write_trial_types(text::String) = haskey(ENV, "RESULT_TYPES") ? write_result_types(stderr, text, ENV["RESULT_TYPES"], parse(Int, ENV["RESULT_TYPE_COUNT"])) : text
 
 # julia ResultTypes.jl <text> <list> <count>: puts the types into the file <text>.

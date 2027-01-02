@@ -1,0 +1,46 @@
+# New code in the program. Only the rules of a program with the compiler of Leia in it name this file, because `run_expression` needs it.
+
+# replaces ProjecturedKernel.ReferenceModule._evaluate_answer(answer::ReferenceRuleAnswer, b::ReferenceRuleBindings) hash 492254338b078cb5
+# The program keeps the machine code of each code that ran, so an answer needs no key and no method of its own.
+function _evaluate_answer(answer::ReferenceRuleAnswer, b::Dict{Symbol,Any})::Any
+    expression = answer.expr
+    if expression isa QuoteNode
+        return expression.value
+    elseif !(expression isa Expr || expression isa Symbol)
+        return expression
+    elseif expression isa Symbol && haskey(b, expression)
+        return b[expression]
+    end
+    lets = Any[]
+    for name in sort!(collect(keys(b)))
+        push!(lets, Expr(Symbol("="), name, QuoteNode(b[name])))
+    end
+    return run_expression(Expr(:let, Expr(:block, lets...), expression))
+end
+
+# replaces ProjecturedKernel.ToolModule._define_printing_names!(m::Module) hash c8be8731cc05d44f
+# Code in Leia gives no function a method while the program runs, so each of these names gets a finished function. The language has no macro of a module, so `@show` is the one of the
+# library, which writes to the `stdout` of the process.
+function _define_printing_names!(m::Module)
+    stream = _EvaluationStream()
+    give_module_names!(m, :stdout, stream)
+    give_module_names!(m, :stderr, stream)
+    give_module_names!(m, :print, (parts...) -> !isempty(parts) && first(parts) isa IO ? print(parts...) : print(stream, parts...))
+    give_module_names!(m, :println, (parts...) -> !isempty(parts) && first(parts) isa IO ? println(parts...) : println(stream, parts...))
+    give_module_names!(m, :show, function (parts...)
+        if length(parts) == 1
+            show(stream, parts[1])
+        elseif length(parts) == 2
+            show(parts[1]::IO, parts[2])
+        else
+            show_in_format(parts[1]::IO, parts[2], parts[3])
+        end
+        return nothing
+    end)
+    give_module_names!(m, :display, function (value)
+        show_in_format(stream, Val(Symbol("text/plain")), value)
+        println(stream)
+        return nothing
+    end)
+    return m
+end

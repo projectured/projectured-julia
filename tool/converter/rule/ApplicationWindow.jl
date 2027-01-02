@@ -138,7 +138,7 @@ function open_projectured_window(arguments::Vector{String}, instructions::Union{
         println(stderr, "projectured: there is no folder ", root)
         return 1
     end
-    # The SDL package does this at its load in Julia. An executable of Giulia loads no package.
+    # The SDL package does this at its load in Julia. An executable of Leia loads no package.
     _set_x11_locale_directory!()
     _set_x11_cursor_path!()
     settings = choose_program_assistant!(make_application_settings(get_settings_file(); agent_command = command.agent_command,

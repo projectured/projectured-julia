@@ -139,7 +139,7 @@ test_permits() = @testset "a condition with a lock" begin
 end
 
 test_task_stores() = @testset "a value that belongs to a task" begin
-    # In Julia the store lasts until the end of the task, and in Giulia until the end of the function. So each call has a task of its own.
+    # In Julia the store lasts until the end of the task, and in Leia until the end of the function. So each call has a task of its own.
     @test fetch(@async(PackageProgram.answer_words("ann", ["yes", "no"]))) == "ann yes 1, ann no 2 (2)"
     @test fetch(@async(PackageProgram.answer_two_users(["yes"]))) == (["ann yes 1 (1)", "bob yes 1 (1)"], "nobody", false)
 end

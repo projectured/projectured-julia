@@ -1,4 +1,4 @@
-# A quoted code, such as `:(left + $size)`, is a value of the type `Expr`. Giulia has no quoted code, so the text calls `make_quoted_code`, a support function
+# A quoted code, such as `:(left + $size)`, is a value of the type `Expr`. Leia has no quoted code, so the text calls `make_quoted_code`, a support function
 # that makes this value from its kind and its parts. A part behind a dollar sign is a value of the method.
 #
 # This step comes before the text of a method, so the values in a quoted code follow the rules of each other value.

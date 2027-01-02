@@ -5,11 +5,11 @@
 #     Basket{K,V,D}(first::V, dict::D) where {K,V,D} = new{K,V,D}(first, dict)
 #     make_basket(::Type{K}, ::Type{V}, first, dict::Dict) where {K,V} = Basket{K,V,Dict{K,V}}(first, dict)
 #
-# Giulia selects no constructor with types in its braces in the run. But each constructor that can take these values has the type `V` at the first place, and
+# Leia selects no constructor with types in its braces in the run. But each constructor that can take these values has the type `V` at the first place, and
 # the braces give the type `Dict{K,V}` for the second one. So the call names both types, `Basket{K,V,Dict{K,V}}(first::V, dict::Dict{K,V})`, and the
-# constructor is known before the run. A value of another type is a fault in Julia too: a `MethodError`, where Giulia gives a `TypeError`.
+# constructor is known before the run. A value of another type is a fault in Julia too: a `MethodError`, where Leia gives a `TypeError`.
 
-"The arguments of a call of `callee`, a type with braces. After a message of Giulia, a variable names the type that each constructor has at its place."
+"The arguments of a call of `callee`, a type with braces. After a message of Leia, a variable names the type that each constructor has at its place."
 function name_braced_types(c::Conversion, callee, arguments)
     :named_types in c.forms || return arguments
     type = Base.unwrap_unionall(compute_type(c, callee))

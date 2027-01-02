@@ -1,4 +1,4 @@
-# One whole key press of the JSON editor without a window, for a measure in Julia and in Giulia. The steps are those of `EditorThinChain.jl`.
+# One whole key press of the JSON editor without a window, for a measure in Julia and in Leia. The steps are those of `EditorThinChain.jl`.
 
 module EditorKeyPress
 

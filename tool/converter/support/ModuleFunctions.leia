@@ -1,0 +1,589 @@
+# A module of Julia as a value, and the functions that read its names and its docstrings.
+#
+# Leia has no modules, and no definition belongs to one. A program that asks a module for its names has a table of the module, which the converter fills
+# from Julia, as `ModuleTable.jl` says. A struct of a program without such a table can have a field with the type `Module` beside `nothing`.
+#
+# Each question for a table has a first argument `tables`: a function of the program that gives the table for the path of a module. A table is a function too,
+# with the name of a part and a name of the module as its arguments.
+
+# The name of a module, and its name with the names of the modules around it. `names` has the names of a module that the program made while it runs, and it
+# is `nothing` for a module of the source.
+struct Module
+    name::Symbol
+    path::Symbol
+    names::Union{Dict{Symbol,Any}, Nothing}
+end
+
+function Module(name::Symbol, path::Symbol)::Module
+    return Module(name, path, nothing)
+end
+
+# A module with no module around it.
+function Module(name::Symbol)::Module
+    return Module(name, name)
+end
+
+# A new module without names, as `Module(:Scratch)` of Julia. Two of them with one name are two modules.
+function make_empty_module(name::Symbol)::Module
+    return Module(name, name, Dict{Symbol,Any}())
+end
+
+function make_empty_module()::Module
+    return make_empty_module(:anonymous)
+end
+
+# The table of a module that the program made. No code gives a new name to a module of the source.
+function get_made_names(mod::Module)::Dict{Symbol,Any}
+    names = mod.names
+    if names === nothing
+        error(string("the module ", mod, " of the source takes no new name in a program of Leia"))
+    end
+    return names
+end
+
+function make_module(path::Symbol)::Module
+    return Module(Symbol(last(split(String(path), '.'))), path)
+end
+
+# The table of a module that the program does not know, such as a module of Julia. A question for its names stops.
+function read_no_table(part::Symbol, name::Symbol)::Any
+    error("the program has no table of this module")
+end
+
+function Base.show(io::IO, mod::Module)::Nothing
+    print(io, String(mod.path))
+    return nothing
+end
+
+function Base.hash(mod::Module, seed::UInt64)::UInt64
+    return hash(mod.path, seed)
+end
+
+# The names of the modules around a module and its own name, as `fullname` gives them.
+function get_full_name(mod::Module)::Tuple
+    parts = Symbol[]
+    for part in split(String(mod.path), '.')
+        push!(parts, Symbol(part))
+    end
+    return (parts...,)
+end
+
+# A function of the program that only its name in a table stands for. The table has no value of the function, so that an executable has only the functions
+# that the program calls.
+struct NamedFunction <: Function
+    name::Symbol
+    path::Symbol
+end
+
+function (named::NamedFunction)(values...)
+    error(string("the program knows only the name of the function ", named.path, ".", named.name))
+end
+
+function Base.show(io::IO, named::NamedFunction)::Nothing
+    print(io, named.name)
+    return nothing
+end
+
+# The value of a constant that the table of its module does not have.
+struct LostValue
+    name::Symbol
+end
+
+# The line of a type, of a function or of a module in the rows of the homes, which the converter writes in `get_module_in_julia`.
+function get_home_line(type::Type)::String
+    return String(nameof(type))
+end
+
+function get_home_line(mod::Module)::String
+    return string("module ", mod.path)
+end
+
+function get_home_line(named::NamedFunction)::String
+    return string("home ", named.path)
+end
+
+function get_home_line(value::Function)::String
+    return string("function ", value)
+end
+
+# The line of the module at the root of a module. A package is a root.
+function get_root_line(mod::Module)::String
+    return string("root ", first(split(String(mod.path), '.')))
+end
+
+# The module of a line. The rows stand in the order of their lines, and each one has the line and the path of the module.
+function find_home_module(rows::String, line::String)::Module
+    row = find_table_row(rows, line)
+    if isempty(row)
+        error(string("the program does not know the module of ", line))
+    end
+    return make_module(Symbol(row[ncodeunits(line) + 2:end]))
+end
+
+# ── the names of a module ──
+
+# The docstrings of a table: the part `:docstrings`, or `:other_docstrings` for those of names of other modules. There is a row for each name, in the order of the
+# names. A row starts with the character 30, and the character 31 stands between its parts. `Main` has no names in a program of Leia.
+function get_table_text(tables::Function, path::Symbol, part::Symbol)::String
+    if path === :Main
+        return ""
+    end
+    read_table = tables(path)
+    return read_table(part, :nothing)::String
+end
+
+# How the name at the byte `start` of a row stands to `name` in the order of the names: -1, 0 or 1.
+function compare_row_name(text::String, start::Int, name::String)::Int
+    for place in 1:ncodeunits(name)
+        one = Int(codeunit(text, start + place - 1))
+        other = Int(codeunit(name, place))
+        if one == 31 || one < other
+            return -1
+        end
+        if one > other
+            return 1
+        end
+    end
+    if Int(codeunit(text, start + ncodeunits(name))) == 31
+        return 0
+    end
+    return 1
+end
+
+# The row of a name without the sign at its start, or an empty text.
+function find_table_row(text::String, name::String)::String
+    first_row = 1
+    behind = ncodeunits(text) + 1
+    while first_row < behind
+        start = (first_row + behind) >> 1
+        while Int(codeunit(text, start)) != 30
+            start -= 1
+        end
+        stop = start + 1
+        while stop < behind && Int(codeunit(text, stop)) != 30
+            stop += 1
+        end
+        order = compare_row_name(text, start + 1, name)
+        if order == 0
+            return String(text[start + 1:prevind(text, stop)])
+        end
+        if order < 0
+            first_row = stop
+        else
+            behind = start
+        end
+    end
+    return ""
+end
+
+function list_table_rows(text::String)::Vector{String}
+    rows = String[]
+    for row in split(text, Char(30))
+        if !isempty(row)
+            push!(rows, String(row))
+        end
+    end
+    return rows
+end
+
+# What the table of a module says about a name. `marks` has the letter `e` for a name that the module exports, `d` for a name that is not to be used any more,
+# `f` for a function that has only its name in the table, and `i` or `u` for a name from a line with `import` or `using`. `home` and `home_name` say where such
+# a function is defined, and `owner` names the module that the name comes from. `place` is the path of the module whose table has the row.
+struct ModuleName
+    name::Symbol
+    marks::String
+    home::Symbol
+    home_name::Symbol
+    owner::Symbol
+    place::Symbol
+end
+
+function make_module_name(row::String, place::Symbol)::ModuleName
+    parts = split(row, Char(31))
+    name = Symbol(parts[1])
+    return ModuleName(name, String(parts[2]), read_row_part(parts[3], place), read_row_part(parts[4], name), read_row_part(parts[5], place), place)
+end
+
+# A part of a row. An empty part stands for the module or for the name of the row itself.
+function read_row_part(part::AbstractString, other::Symbol)::Symbol
+    if isempty(part)
+        return other
+    end
+    return Symbol(part)
+end
+
+# The names of a module: a row for each name in the order of the names, the place of the row of each name, and the paths of the modules that the module uses. The
+# converter writes a constant with this value for each module, so the text of the names is read one time.
+struct ModuleNames
+    rows::Vector{ModuleName}
+    places::Dict{Symbol,Int}
+    usings::Vector{Symbol}
+end
+
+function make_module_names(text::String, usings::String, path::Symbol)::ModuleNames
+    rows = ModuleName[]
+    places = Dict{Symbol,Int}()
+    for row in list_table_rows(text)
+        push!(rows, make_module_name(row, path))
+        places[rows[end].name] = length(rows)
+    end
+    used = Symbol[]
+    for part in split(usings, Char(31))
+        if !isempty(part)
+            push!(used, Symbol(part))
+        end
+    end
+    return ModuleNames(rows, places, used)
+end
+
+# The place of each path in a list of paths, for the functions that find the table of a path.
+function make_path_places(paths::String)::Dict{Symbol,Int}
+    places = Dict{Symbol,Int}()
+    for path in split(paths, Char(31))
+        places[Symbol(path)] = length(places) + 1
+    end
+    return places
+end
+
+# The names in the table of a module. The table of a module outside of the program has only the names with a docstring in the program, so it gives the text of
+# the row of the name `name`, and it stops for another name. `Main` has no names in a program of Leia.
+function get_module_names(tables::Function, path::Symbol, name::Symbol)::Union{String, ModuleNames}
+    if path === :Main
+        return ""
+    end
+    read_table = tables(path)
+    return read_table(:names, name)::Union{String, ModuleNames}
+end
+
+# The row of the name `name` in the table of the module itself, or `nothing`.
+function find_own_name(tables::Function, path::Symbol, name::Symbol)::Union{ModuleName, Nothing}
+    names = get_module_names(tables, path, name)
+    if names isa ModuleNames
+        place = get(names.places, name, 0)
+        if place == 0
+            return nothing
+        end
+        return names.rows[place]
+    end
+    row = find_table_row(names, String(name))
+    if isempty(row)
+        return nothing
+    end
+    return make_module_name(row, path)
+end
+
+# The name `name` of a module: one of its own names, or one that a module exports that it uses.
+function find_module_name(tables::Function, mod::Module, name::Symbol)::Union{ModuleName, Nothing}
+    row = find_own_name(tables, mod.path, name)
+    if row !== nothing
+        return row
+    end
+    names = get_module_names(tables, mod.path, name)
+    if names isa ModuleNames
+        for used in names.usings
+            found = find_own_name(tables, used, name)
+            if found !== nothing && occursin('e', found.marks)
+                return found
+            end
+        end
+    end
+    return nothing
+end
+
+# The exported names of a module in the order of their letters, or all names of its table. A program of Leia has one world, so `world` changes nothing.
+function list_names(tables::Function, mod::Module; all::Bool = false, imported::Bool = false, usings::Bool = false, world = nothing)::Vector{Symbol}
+    made = mod.names
+    if made !== nothing
+        if all
+            return sort!(collect(keys(made)))
+        end
+        return Symbol[]
+    end
+    found = Symbol[]
+    names = get_module_names(tables, mod.path, :nothing)
+    if names isa ModuleNames
+        for row in names.rows
+            marks = row.marks
+            if occursin('e', marks) || (all && !occursin('i', marks) && !occursin('u', marks)) || (imported && occursin('i', marks)) || (usings && occursin('u', marks))
+                push!(found, row.name)
+            end
+        end
+    end
+    return found
+end
+
+# Whether a value has a field, or a module a name.
+function has_named_value(tables::Function, value, name::Symbol)::Bool
+    return isdefined(value, name)
+end
+
+function has_named_value(tables::Function, value, place::Int)::Bool
+    return is_field_defined_at(value, place)
+end
+
+function has_named_value(tables::Function, mod::Module, name::Symbol)::Bool
+    names = mod.names
+    if names !== nothing
+        return haskey(names, name)
+    end
+    return find_module_name(tables, mod, name) !== nothing
+end
+
+# Whether a module exports a name.
+function exports_name(tables::Function, mod::Module, name::Symbol)::Bool
+    return occursin('e', get_name_marks(tables, mod, name))
+end
+
+function is_deprecated_name(tables::Function, mod::Module, name::Symbol)::Bool
+    return occursin('d', get_name_marks(tables, mod, name))
+end
+
+# The marks of a name in the table of the module itself, or an empty text.
+function get_name_marks(tables::Function, mod::Module, name::Symbol)::String
+    row = find_own_name(tables, mod.path, name)
+    if row === nothing
+        return ""
+    end
+    return row.marks
+end
+
+# The module that a name of another module comes from.
+function find_name_owner(tables::Function, mod::Module, name::Symbol)::Module
+    row = find_module_name(tables, mod, name)
+    if row === nothing
+        error(string(name, " is not defined in ", mod))
+    end
+    return make_module(row.owner)
+end
+
+# The value of a field, or of a name of a module.
+function get_named_value(tables::Function, value, name::Symbol)::Any
+    return getfield(value, name)
+end
+
+function get_named_value(tables::Function, value, place::Int)::Any
+    return get_field_at(value, place)
+end
+
+function get_named_value(tables::Function, mod::Module, name::Symbol)::Any
+    names = mod.names
+    if names !== nothing
+        if !haskey(names, name)
+            throw(UndefVarError(name, mod))
+        end
+        return names[name]
+    end
+    row = find_module_name(tables, mod, name)
+    if row === nothing
+        throw(UndefVarError(name, mod))
+    end
+    if occursin('f', row.marks)
+        return NamedFunction(row.home_name, row.home)
+    end
+    read_table = tables(row.place)
+    return read_table(:value, name)
+end
+
+# ── the docstrings of a module ──
+
+# A name in the module that defines it, as `Base.Docs.Binding` of Julia.
+struct Binding
+    mod::Module
+    var::Symbol
+end
+
+# The name of a module belongs to the module around it. A module without a table keeps the name.
+function make_binding(tables::Function, mod::Module, name::Symbol)::Binding
+    owner = mod
+    path = String(mod.path)
+    if mod.name === name && ncodeunits(path) > ncodeunits(String(name))
+        owner = make_module(Symbol(path[1:prevind(path, ncodeunits(path) - ncodeunits(String(name)))]))
+    end
+    if tables(owner.path) === read_no_table
+        return Binding(owner, name)
+    end
+    row = find_module_name(tables, owner, name)
+    if row === nothing
+        return Binding(owner, name)
+    end
+    return Binding(make_module(row.owner), name)
+end
+
+function Base.show(io::IO, binding::Binding)::Nothing
+    print(io, binding.mod, ".", binding.var)
+    return nothing
+end
+
+# One docstring, as `Base.Docs.DocStr` of Julia. `data` has the docstrings of the fields of a struct behind the key `:fields`.
+struct DocStr
+    text::Vector{Any}
+    data::Dict{Symbol,Any}
+end
+
+# The docstrings of a name, as `Base.Docs.MultiDoc` of Julia. The type of the arguments that a docstring stands for is a text here, and `Union{}` for the
+# docstring of the name itself.
+struct MultiDoc
+    order::Vector{Any}
+    docs::Dict{Any,Any}
+end
+
+function make_multidoc(row::String)::MultiDoc
+    order = Any[]
+    docs = Dict{Any,Any}()
+    parts = split(row, Char(29))
+    for place in 2:length(parts)
+        pieces = split(parts[place], Char(31))
+        data = Dict{Symbol,Any}()
+        if length(pieces) > 2
+            fields = Dict{Symbol,Any}()
+            for index in 3:2:length(pieces)
+                fields[Symbol(pieces[index])] = String(pieces[index + 1])
+            end
+            data[:fields] = fields
+        end
+        signature = String(pieces[1])
+        docstring = DocStr(Any[String(pieces[2])], data)
+        if isempty(signature)
+            push!(order, Union{})
+            docs[Union{}] = docstring
+        else
+            push!(order, signature)
+            docs[signature] = docstring
+        end
+    end
+    return MultiDoc(order, docs)
+end
+
+# The docstrings that a module has, by the names that they stand for.
+struct DocstringTable <: AbstractDict{Binding,MultiDoc}
+    mod::Module
+    own_docstrings::String
+    other_docstrings::String
+end
+
+# The docstrings of a module, or `nothing` for a module that has none.
+function get_docstrings(tables::Function, mod::Module; autoinit::Bool = true)::Union{DocstringTable, Nothing}
+    table = DocstringTable(mod, get_table_text(tables, mod.path, :docstrings), get_table_text(tables, mod.path, :other_docstrings))
+    if !autoinit && isempty(table.own_docstrings) && isempty(table.other_docstrings)
+        return nothing
+    end
+    return table
+end
+
+function find_docstring_row(table::DocstringTable, binding::Binding)::String
+    if binding.mod.path === table.mod.path
+        return find_table_row(table.own_docstrings, String(binding.var))
+    end
+    return find_table_row(table.other_docstrings, string(binding.mod.path, ".", binding.var))
+end
+
+function Base.getindex(table::DocstringTable, binding::Binding)::MultiDoc
+    row = find_docstring_row(table, binding)
+    if isempty(row)
+        throw(KeyError(binding))
+    end
+    return make_multidoc(row)
+end
+
+function Base.length(table::DocstringTable)::Int
+    return length(list_table_rows(table.own_docstrings)) + length(list_table_rows(table.other_docstrings))
+end
+
+# The text of a row before the first `sign`.
+function get_row_start(row::String, sign::Char)::String
+    place = findfirst(sign, row)
+    if place === nothing
+        return row
+    end
+    return row[1:prevind(row, place)]
+end
+
+# The pairs of the table, for a loop over it.
+function list_docstrings(table::DocstringTable)::Vector{Pair{Binding,MultiDoc}}
+    found = Pair{Binding,MultiDoc}[]
+    for row in list_table_rows(table.own_docstrings)
+        name = Symbol(get_row_start(row, Char(31)))
+        push!(found, Pair{Binding,MultiDoc}(Binding(table.mod, name), make_multidoc(row)))
+    end
+    for row in list_table_rows(table.other_docstrings)
+        parts = split(get_row_start(row, Char(29)), Char(31))
+        name = Symbol(String(parts[1])[ncodeunits(parts[2]) + 2:end])
+        push!(found, Pair{Binding,MultiDoc}(Binding(make_module(Symbol(parts[2])), name), make_multidoc(row)))
+    end
+    return found
+end
+
+function Base.iterate(table::DocstringTable)::Union{Nothing,Tuple{Pair{Binding,MultiDoc},Tuple{Vector{Pair{Binding,MultiDoc}},Int}}}
+    return iterate(table, (list_docstrings(table), 1))
+end
+
+function Base.iterate(table::DocstringTable, state::Tuple{Vector{Pair{Binding,MultiDoc}},Int})::Union{Nothing,Tuple{Pair{Binding,MultiDoc},Tuple{Vector{Pair{Binding,MultiDoc}},Int}}}
+    rows, place = state
+    if place > length(rows)
+        return nothing
+    end
+    return (rows[place], (rows, place + 1))
+end
+
+# The number of a package. Leia has no `UInt128`, so the value keeps the text that Julia prints.
+struct UUID
+    digits::String
+    function UUID(text::AbstractString)
+        digits = lowercase(String(text))
+        if !is_package_number(digits)
+            throw(ArgumentError(string("Malformed UUID string: ", repr(String(text)))))
+        end
+        return new(digits)
+    end
+end
+
+function is_package_number(digits::String)::Bool
+    if ncodeunits(digits) != 36
+        return false
+    end
+    for place in 1:36
+        sign = Int(codeunit(digits, place))
+        if place in (9, 14, 19, 24)
+            if sign != 45
+                return false
+            end
+        elseif !(48 <= sign && sign <= 57 || 97 <= sign && sign <= 102)
+            return false
+        end
+    end
+    return true
+end
+
+function Base.print(io::IO, number::UUID)::Nothing
+    print(io, number.digits)
+    return nothing
+end
+
+function Base.show(io::IO, number::UUID)::Nothing
+    print(io, "Base.UUID(\"", number.digits, "\")")
+    return nothing
+end
+
+# A package with its number and its name.
+struct PkgId
+    uuid::Union{UUID, Nothing}
+    name::String
+end
+
+function PkgId(name::AbstractString)::PkgId
+    return PkgId(nothing, String(name))
+end
+
+# The number of the package of a module, or the number without digits for the name of a package. `numbers` is the function of the program that knows them.
+function make_package_number(numbers::Function, mod::Module)::PkgId
+    return numbers(Symbol(first(split(String(mod.path), '.'))))::PkgId
+end
+
+function make_package_number(numbers::Function, name::AbstractString)::PkgId
+    return PkgId(name)
+end
+
+function Base.show(io::IO, package::PkgId)::Nothing
+    print(io, "Base.PkgId(", repr(package.uuid), ", ", repr(package.name), ")")
+    return nothing
+end

@@ -1,5 +1,5 @@
 # The methods that one use of the program runs, as a list of names in a file. The rules name each
-# list. A run counts how many methods of a list Giulia accepts, and it writes a report about the list.
+# list. A run counts how many methods of a list Leia accepts, and it writes a report about the list.
 
 "The names of the methods in the file of a list. A line that starts with `#` is a comment."
 read_method_list(file::String) = [String(line) for line in eachline(file) if !isempty(line) && !startswith(line, '#')]
@@ -108,7 +108,7 @@ function write_method_list(io::IO, label::String, names::Vector{String})
 end
 
 """
-The rows of a record for the methods of a list, in the order of the list. A name without a method has no row. When Giulia
+The rows of a record for the methods of a list, in the order of the list. A name without a method has no row. When Leia
 did not get the whole program, a row has what a part found about the same method, and a refusal of one part counts.
 """
 function find_list_rows(record::DayRecord, names::Vector{String})
@@ -126,7 +126,7 @@ function find_list_rows(record::DayRecord, names::Vector{String})
     return DefinitionRow[measure(rows[name]) for name in names if haskey(rows, name)]
 end
 
-"The counts of the methods in `rows`. Without a row that Giulia got, only the converter has a count, and the one of Giulia is `nothing`."
+"The counts of the methods in `rows`. Without a row that Leia got, only the converter has a count, and the one of Leia is `nothing`."
 function count_rows(rows::Vector{DefinitionRow})
     measured = filter(is_measured, rows)
     isempty(measured) && !isempty(rows) && return (methods = length(rows), converted = count(row -> row.is_accepted, rows), accepted = nothing)
@@ -142,10 +142,10 @@ function write_list_report(io::IO, label::String, record::DayRecord, names::Vect
     rows = find_list_rows(record, names)
     counts = count_rows(filter(is_measured, rows))
     println(io, "# The methods of the list \"", label, "\"\n")
-    println(io, "- The program is `", record.program_version, "`, Giulia is `", record.giulia_version, "`, and Julia is ", record.julia_version, ".")
-    counts.methods < length(rows) && println(io, "- ", length(rows) - counts.methods, " more methods of the list are in no part, so Giulia did not check them, and no count here has them.")
-    println(io, "- The list has ", counts.methods, " methods. Giulia accepts ", counts.accepted, " of them (", format_share(counts.accepted, counts.methods), ").")
-    println(io, "- Between ", counts.lower, " and ", counts.upper, " of them can run, because Giulia also accepts all that they need.\n")
+    println(io, "- The program is `", record.program_version, "`, Leia is `", record.leia_version, "`, and Julia is ", record.julia_version, ".")
+    counts.methods < length(rows) && println(io, "- ", length(rows) - counts.methods, " more methods of the list are in no part, so Leia did not check them, and no count here has them.")
+    println(io, "- The list has ", counts.methods, " methods. Leia accepts ", counts.accepted, " of them (", format_share(counts.accepted, counts.methods), ").")
+    println(io, "- Between ", counts.lower, " and ", counts.upper, " of them can run, because Leia also accepts all that they need.\n")
     areas = unique([row.area for row in rows])
     println(io, "## The parts of the program\n")
     write_table(io, ["Part", "Methods", "Accepted", "Can run, lower limit", "Can run, upper limit"],
@@ -186,7 +186,7 @@ function write_list_counts(io::IO, lists, record::DayRecord, before::Union{DayRe
     for (label, names) in lists
         found = Set(row.name for row in find_list_rows(record, names))
         write_names(io, string("names of the list \"", label, "\" that have no method now"), String[string("`", name, "`") for name in names if !(name in found)])
-        write_names(io, string("methods of the list \"", label, "\" that no part has, so Giulia did not check them"),
+        write_names(io, string("methods of the list \"", label, "\" that no part has, so Leia did not check them"),
             String[string("`", row.name, "`") for row in find_list_rows(record, names) if !is_measured(row)])
     end
     return nothing

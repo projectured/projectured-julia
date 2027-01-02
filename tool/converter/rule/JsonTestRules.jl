@@ -9,7 +9,7 @@ foreach(file -> include(joinpath(@__DIR__, file)), ("HelpTable.jl", "NumberTexts
 make_suite_rules(make_editor_rules, "json", ProjecturedJSONTest.test_json,
     ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedJSON", "ProjecturedPDF"],
     ["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest", "ProjecturedJSONExample", "ProjecturedJSONTest"];
-    replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "PlatformTestReplacements.gl"],
+    replacements = ["EditorReplacements.leia", "WindowReplacements.leia", "ApplicationReplacements.leia", "PlatformTestReplacements.leia"],
     helpers = [HelpTable => "HelpTable.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
     # The guard of the layers reads the source files as Julia code.
     julia_tests = [:test_json_layering],

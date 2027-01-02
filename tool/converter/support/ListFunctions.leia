@@ -1,0 +1,1064 @@
+# The functions for lists that Julia has and that the library of Leia does not have yet.
+#
+# The converter puts them beside the library of Leia, and leaves out each one that this library
+# has. A test runs this file in Julia, and compares each function with that of Julia.
+
+# The sum of numbers. The method for open values takes the order of Julia for a generator, from the first value on.
+function sum(items::Vector{Int})::Int
+    total = 0
+    for item in items
+        total = total + item
+    end
+    return total
+end
+
+function sum(items::Vector{Any})
+    if length(items) == 0
+        error("the sum of an empty list of open values has no type")
+    end
+    total = items[1]
+    for index in 2:length(items)
+        total = total + items[index]
+    end
+    return total
+end
+
+# These functions take each value that a `for` takes, such as a dictionary, a set or a pair.
+function count(test::F, items::I)::Int where {F, I}
+    found = 0
+    for item in items
+        if test(item)
+            found = found + 1
+        end
+    end
+    return found
+end
+
+function all(test::F, items::I)::Bool where {F, I}
+    for item in items
+        if !test(item)
+            return false
+        end
+    end
+    return true
+end
+
+function any(test::F, items::I)::Bool where {F, I}
+    for item in items
+        if test(item)
+            return true
+        end
+    end
+    return false
+end
+
+function collect(items::Vector{T})::Vector{T} where {T}
+    return copy(items)
+end
+
+# `collect(T, items)`: a new list with the type `T` for its items. It takes each value that a `for` takes.
+function collect(::Type{T}, items::I)::Vector{T} where {T, I}
+    list = T[]
+    for item in items
+        push!(list, item)
+    end
+    return list
+end
+
+# Each other value that a `for` takes, such as a struct with its own `iterate`: the list has the type that `eltype` gives.
+function collect(items::I)::Vector where {I}
+    return collect(eltype(I), items)
+end
+
+# A list of pairs with wider types. Julia converts each pair, and here a new pair takes the two values.
+function collect(::Type{Pair{A, B}}, items::I)::Vector{Pair{A, B}} where {A, B, I}
+    list = Pair{A,B}[]
+    for item in items
+        push!(list, Pair{A,B}(first(item), last(item)))
+    end
+    return list
+end
+
+# The nearest type above the types of all values, as in Julia. When the values have one family and
+# some types in their braces are equal, Julia keeps these types, and this list does not. A list with a tuple gets the type
+# `Any`, because the run gives no type of a tuple.
+function collect_shared(items)::Any
+    types = Any[]
+    for item in items
+        if item isa Tuple || item isa NamedTuple
+            return collect(Any, items)
+        elseif item !== nothing
+            push!(types, typeof(item))
+        end
+    end
+    if length(types) == 0
+        return collect(Nothing, items)
+    end
+    shared = types[1]::Type
+    for type in types
+        shared = find_shared_type(shared, type)
+    end
+    if length(types) < length(items)
+        return make_optional_list(shared, items)
+    end
+    return collect(shared, items)
+end
+
+function collect(items::Tuple)::Any
+    return collect_shared(items)
+end
+
+# The nearest type above two types. For two types of one family, it is the family without its braces.
+function find_shared_type(first::Type, second::Type)::Type
+    shared = first
+    while !(second <: shared)
+        family = get_type_without_braces(shared)
+        if second <: family
+            shared = family
+        else
+            shared = supertype(shared)
+        end
+    end
+    return shared
+end
+
+# A list whose values have the type `T` or are `nothing`.
+function make_optional_list(::Type{T}, items)::Any where {T}
+    list = Union{Nothing,T}[]
+    for item in items
+        push!(list, item)
+    end
+    return list
+end
+
+# A list with `count` places for values of the same type, and no values in them.
+function similar(items::AbstractVector{T}, count::Int)::Vector{T} where {T}
+    return Vector{T}(undef, count)
+end
+
+# Such a list with a place for each item, and the same for values of another type.
+function similar(items::AbstractVector{T})::Vector{T} where {T}
+    return Vector{T}(undef, length(items))
+end
+
+function similar(items::AbstractVector, ::Type{T})::Vector{T} where {T}
+    return Vector{T}(undef, length(items))
+end
+
+# The place of the last item that the test accepts.
+function findlast(test::F, items::A)::Union{Nothing, Int} where {F<:Function, A<:AbstractVector}
+    place = length(items)
+    while place > 0
+        if test(items[place])
+            return place
+        end
+        place = place - 1
+    end
+    return nothing
+end
+
+# The item at a place, or the default value when there is none.
+function get(items::A, place::Int, default) where {A<:AbstractVector}
+    if place < 1 || place > length(items)
+        return default
+    end
+    return items[place]
+end
+
+# A number is a collection with one item in Julia, and code can ask for this method with `hasmethod`.
+function get(number::Real, place::Int, default)::Any
+    if place == 1
+        return number
+    end
+    return default
+end
+
+function get(items::Tuple, place::Int, default)
+    if place < 1 || place > length(items)
+        return default
+    end
+    return items[place]
+end
+
+function get(text::String, place::Int, default)
+    if place < 1 || place > ncodeunits(text)
+        return default
+    end
+    return text[place]
+end
+
+# `items[places] = values` with a list of places. The values take the places in their order, also when the values are the changed list itself.
+function Base.setindex!(items::Vector{T}, values::V, places::P)::Vector{T} where {T, V<:AbstractVector, P<:AbstractVector{Int}}
+    if length(values) != length(places)
+        throw(DimensionMismatch(string("tried to assign ", length(values), " elements to ", length(places), " destinations")))
+    end
+    for place in places
+        if place < 1 || place > length(items)
+            throw(BoundsError(items, (places,)))
+        end
+    end
+    kept = copy(values)
+    for index in 1:length(places)
+        items[places[index]] = kept[index]
+    end
+    return items
+end
+
+# The list in `Any[items...]` when only the run knows its type. Leia takes the parts of its own lists, and an own list of the program becomes one.
+function get_list_parts(items::Tuple)
+    return items
+end
+
+function get_list_parts(items::Vector{T})::Vector{T} where {T}
+    return items
+end
+
+function get_list_parts(items)::Any
+    if items isa Union{AbstractString,Char,Number,Pair}
+        return items
+    end
+    return collect_each_value(items)
+end
+
+# The values of a `for`, also when the type of the list has an own `iterate`.
+function collect_each_value(items::T)::Vector{Any} where {T}
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    return values
+end
+
+# `eltype(list)[a, b]`, a list whose type only the run knows. Each value gets this type.
+function make_list_of_type(::Type{T}, items::Vector{Any})::Vector{T} where {T}
+    return convert(Vector{T}, items)
+end
+
+# Julia has a list of bits here, with the same values and the same index.
+function falses(count::Int)::Vector{Bool}
+    items = Bool[]
+    for place in 1:count
+        push!(items, false)
+    end
+    return items
+end
+
+# Put an item at a place. The item that has this place, and each one behind it, moves by one place.
+function insert!(items::Vector{T}, place::Int, item::S)::Vector{T} where {T, S}
+    if place < 1 || place > length(items) + 1
+        throw(BoundsError(items, place))
+    end
+    push!(items, item)
+    last = length(items)
+    added = items[last]
+    while last > place
+        items[last] = items[last - 1]
+        last = last - 1
+    end
+    items[place] = added
+    return items
+end
+
+# Take the item at a place away. Each item behind it moves by one place.
+function deleteat!(items::Vector{T}, place::Int)::Vector{T} where {T}
+    if place < 1 || place > length(items)
+        throw(BoundsError(items, place))
+    end
+    for next in place:length(items) - 1
+        items[next] = items[next + 1]
+    end
+    pop!(items)
+    return items
+end
+
+# A new list with the items in their order. Items that are equal in the order keep their places.
+function sort(items::A; lt = isless, by = identity, rev::Bool = false)::Vector{T} where {T, A<:AbstractVector{T}}
+    list = T[]
+    for item in items
+        push!(list, item)
+    end
+    return sort!(list; lt = lt, by = by, rev = rev)
+end
+
+# The places of the items in the order of `sort`.
+function sortperm(items::A; lt = isless, by = identity, rev::Bool = false)::Vector{Int} where {A<:AbstractVector}
+    return sort!(make_number_list(1, length(items)); lt = lt, by = (place) -> by(items[place]), rev = rev)
+end
+
+function only(items::Vector{T})::T where {T}
+    if length(items) != 1
+        throw(ArgumentError("a list must have exactly one element"))
+    end
+    return items[1]
+end
+
+function only(text::String)::Char
+    for letter in text
+        if ncodeunits(string(letter)) == ncodeunits(text)
+            return letter
+        end
+        break
+    end
+    throw(ArgumentError("a text must have exactly one letter"))
+end
+
+# The values of the range `first:last`, for a function that only goes through them.
+function make_number_list(first::Int, last::Int)::Vector{Int}
+    items = Int[]
+    for number in first:last
+        push!(items, number)
+    end
+    return items
+end
+
+function make_number_list(first::Float64, last::Union{Float64,Int})::Vector{Float64}
+    items = Float64[]
+    for number in first:last
+        push!(items, number)
+    end
+    return items
+end
+
+# The dictionary `IdDict(first => 1, second => 2)`, whose types come from its pairs.
+function make_identity_dictionary(entries::Vector{Pair{K,V}})::IdDict{K,V} where {K, V}
+    dictionary = IdDict{K,V}()
+    for entry in entries
+        dictionary[entry.first] = entry.second
+    end
+    return dictionary
+end
+
+# One part of `T[a; b]`: a list gives its items, and each other value is one item. As in Julia, each item becomes a `T`, such as a
+# `Pair{Type,Any}` from a pair with other types.
+function append_part!(items::Vector{T}, part::Vector{S})::Nothing where {T, S}
+    for item in part
+        push!(items, item)
+    end
+    return nothing
+end
+
+function append_part!(items::Vector{T}, part::S)::Nothing where {T, S}
+    push!(items, part)
+    return nothing
+end
+
+# A new list with the items of the first one and those of the other part. Julia finds a common type for the
+# items. Here the type is that of the first list, and a part of another type is an error.
+function vcat(first::Vector{T}, rest::Vector{S})::Vector{T} where {T, S}
+    if !(rest isa Vector{T}) && !(first isa Vector{Any})
+        error("`vcat` has two lists of different types")
+    end
+    items = copy(first)
+    append_part!(items, rest)
+    return items
+end
+
+function vcat(first::Vector{T}, rest::S)::Vector{T} where {T, S}
+    if !(rest isa T)
+        error("`vcat` has a value of another type than its list")
+    end
+    items = copy(first)
+    push!(items, rest)
+    return items
+end
+
+# A list from a rule has the type of its values, and only the run knows it here. When the values have
+# two types, it is the nearest type above them. An empty list keeps the type that the inference of Julia
+# found. Tuples of two types give a list of the type `Any`.
+function narrow_list(items::Vector{T})::Any where {T}
+    if length(items) == 0
+        return items
+    end
+    first = items[1]
+    for item in items
+        if typeof(item) !== typeof(first)
+            return collect_shared(items)
+        end
+    end
+    return narrow_to_first(items, first)
+end
+
+# The same for a rule whose type the inference of Julia does not know.
+function narrow_filled_list(items::Vector{Any})::Any
+    if length(items) == 0
+        error("the converter does not know the type of this empty list")
+    end
+    return narrow_list(items)
+end
+
+# `vcat` of two lists. In Julia, `Pair{Symbol,Any}` is the common type of `Pair{Symbol,Any}` and `Pair{Symbol,Int}`.
+function join_two_lists(first, rest)::Any
+    return vcat(first, rest)
+end
+
+function join_two_lists(first::Vector{T}, rest::Vector{T})::Vector{T} where {T}
+    return append!(append!(T[], first), rest)
+end
+
+# `vcat` of two values that no method of the library takes, such as two lists with items of unrelated types. The list gets the nearest type above its items.
+# Julia changes numbers of two types into one type, and a list without an item still gives its type to the result. Both are an error here.
+function vcat(first, second)::Any
+    items = Any[]
+    for part in Any[first, second]
+        if part isa AbstractVector
+            if length(part) == 0
+                error("`vcat` has an empty list of another type")
+            end
+            for item in part
+                push!(items, item)
+            end
+        else
+            push!(items, part)
+        end
+    end
+    joined = collect_shared(items)
+    if joined isa Vector{Real} || joined isa Vector{Integer} || joined isa Vector{AbstractFloat} || joined isa Vector{Signed} || joined isa Vector{Unsigned}
+        error("`vcat` has numbers of different types")
+    end
+    return joined
+end
+
+function join_two_lists(first::Vector{Pair{A,Any}}, rest::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
+    return append_open_pairs!(copy(first), rest)
+end
+
+function join_two_lists(first::Vector{Pair{A,B}}, rest::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A, B}
+    return append!(append_open_pairs!(Pair{A,Any}[], first), rest)
+end
+
+function join_two_lists(first::Vector{Pair{A,Any}}, rest::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A}
+    return append!(copy(first), rest)
+end
+
+# `vcat(lists...)`
+function join_all_lists(lists::Vector{Any})::Any
+    if isempty(lists)
+        return Any[]
+    end
+    joined = open_value(copy(lists[1]))
+    for place in 2:length(lists)
+        joined = join_two_lists(joined, lists[place])
+    end
+    return joined
+end
+
+# `push!(items, values...)`
+function push_values!(items::T, values::Vector{Any})::T where {T}
+    for value in values
+        push!(items, value)
+    end
+    return items
+end
+
+function append_open_pairs!(items::Vector{Pair{A,Any}}, pairs::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
+    for pair in pairs
+        push!(items, pair)
+    end
+    return items
+end
+
+function narrow_to_first(items::Vector{T}, first::S)::Vector{S} where {T, S}
+    narrow = S[]
+    for item in items
+        push!(narrow, item)
+    end
+    return narrow
+end
+
+# A dictionary from a rule when only the run knows the types of its pairs. The types of the keys and of the values are the nearest
+# types above them, as in Julia. An empty dictionary has open types, because the inference of Julia finds no type for its pairs.
+function make_open_dictionary(keys::Vector{Any}, values::Vector{Any})::Any
+    if length(keys) == 0
+        return Dict{Any,Any}()
+    end
+    return fill_open_dictionary(narrow_list(keys), narrow_list(values))
+end
+
+# The same for a rule whose types the inference of Julia can know in the run, and the converter does not.
+function make_filled_dictionary(keys::Vector{Any}, values::Vector{Any})::Any
+    if length(keys) == 0
+        error("the converter does not know the types of this empty dictionary")
+    end
+    return fill_open_dictionary(narrow_list(keys), narrow_list(values))
+end
+
+# The same for a rule that reads `source`, and whose types are open for a list with values of each type. Then an empty dictionary has open types.
+function make_sourced_dictionary(keys::Vector{Any}, values::Vector{Any}, source)::Any
+    if length(keys) == 0 && source isa Vector{Any}
+        return Dict{Any,Any}()
+    end
+    return make_filled_dictionary(keys, values)
+end
+
+function fill_open_dictionary(keys::Vector{K}, values::Vector{V})::Dict{K,V} where {K, V}
+    dictionary = Dict{K,V}()
+    for place in 1:length(keys)
+        dictionary[keys[place]] = values[place]
+    end
+    return dictionary
+end
+
+# `[a, b]`, when only the run knows the types of the values. Numbers become numbers of one type, as in Julia.
+function make_value_list(items::Vector{Any})::Any
+    for item in items
+        if !(item isa Number)
+            return narrow_list(items)
+        end
+    end
+    return [items...]
+end
+
+# `[a, b]` for variables. Values of one type give a list of this type, and the run finds the type for other values.
+function list_values(value_1::T, value_2::T)::Vector{T} where {T}
+    return [value_1, value_2]
+end
+
+function list_values(value_1::T, value_2::T, value_3::T)::Vector{T} where {T}
+    return [value_1, value_2, value_3]
+end
+
+function list_values(value_1::T, value_2::T, value_3::T, value_4::T)::Vector{T} where {T}
+    return [value_1, value_2, value_3, value_4]
+end
+
+function list_values(value_1, value_2)::Any
+    return make_value_list(Any[value_1, value_2])
+end
+
+function list_values(value_1, value_2, value_3)::Any
+    return make_value_list(Any[value_1, value_2, value_3])
+end
+
+function list_values(value_1, value_2, value_3, value_4)::Any
+    return make_value_list(Any[value_1, value_2, value_3, value_4])
+end
+
+# Whether a tuple has no items, such as the arguments `steps...` of a function.
+function isempty(items::Tuple)::Bool
+    return length(items) == 0
+end
+
+function isempty(items::NamedTuple)::Bool
+    return length(items) == 0
+end
+
+# `eachindex(items)` for a tuple, such as the arguments `steps...` of a function. Leia has it only for a list.
+function list_tuple_places(items::Tuple)::OneTo{Int}
+    return OneTo(length(items))
+end
+
+function list_tuple_places(items::T) where {T}
+    return eachindex(items)
+end
+
+# The places of a list, and the places of a text, where each character starts.
+function list_places(text::S)::Vector{Int} where {S<:AbstractString}
+    places = Int[]
+    place = 1
+    while place <= ncodeunits(text)
+        push!(places, place)
+        place = nextind(text, place)
+    end
+    return places
+end
+
+function list_places(items::T)::OneTo{Int} where {T<:AbstractVector}
+    return OneTo(length(items))
+end
+
+# The places of two lists, which must have the same length.
+function list_shared_places(items::S, others::T)::OneTo{Int} where {S<:AbstractVector, T<:AbstractVector}
+    if length(items) != length(others)
+        throw(DimensionMismatch("the two lists have $(length(items)) and $(length(others)) values"))
+    end
+    return OneTo(length(items))
+end
+
+# `Iterators.flatten(lists)` and `Iterators.take(items, count)`. In Julia, both find a value when the loop asks for it.
+function join_lists(lists)::Any
+    joined = Any[]
+    for list in lists
+        for item in list
+            push!(joined, item)
+        end
+    end
+    return joined
+end
+
+function take_values(items, count::Int)::Any
+    taken = Any[]
+    if count == 0
+        return taken
+    end
+    for item in items
+        push!(taken, item)
+        if length(taken) == count
+            return taken
+        end
+    end
+    return taken
+end
+
+# A set of the program is equal to each set with the same items.
+function Base.:(==)(items::AbstractSet, others::AbstractSet)::Bool
+    if length(items) != length(others)
+        return false
+    end
+    for item in items
+        if !(item in others)
+            return false
+        end
+    end
+    return true
+end
+
+# A dictionary of the program is equal to each dictionary with the same entries.
+function Base.:(==)(table::T, other::D)::Bool where {T<:AbstractDict, D<:AbstractDict}
+    if length(table) != length(other)
+        return false
+    end
+    for entry in table
+        if !haskey(other, first(entry)) || other[first(entry)] != last(entry)
+            return false
+        end
+    end
+    return true
+end
+
+# `item in items` for a tuple, such as `mode in (:light, :dark)`.
+function Base.in(item, items::Tuple)::Bool
+    for place in 1:length(items)
+        items[place] == item && return true
+    end
+    return false
+end
+
+# The same for a value whose type has an own `iterate`.
+function Base.in(item, items::T)::Bool where {T}
+    for other in items
+        item == other && return true
+    end
+    return false
+end
+
+# `zeros(type, count)`: a list with `count` zeros.
+function zeros(type::Type{T}, count::Int)::Vector{T} where {T}
+    items = T[]
+    for place in 1:count
+        push!(items, T(0))
+    end
+    return items
+end
+
+function fill(value::T, count::Int)::Vector{T} where {T}
+    if count < 0
+        throw(ArgumentError("a list can not have $(count) items"))
+    end
+    items = T[]
+    for place in 1:count
+        push!(items, value)
+    end
+    return items
+end
+
+# The largest item, by `max`. So `NaN` is larger than each other number, as in Julia.
+function maximum(items::A) where {A<:Union{AbstractVector,Tuple}}
+    if length(items) == 0
+        throw(ArgumentError("reducing over an empty collection is not allowed; consider supplying `init` to the reducer"))
+    end
+    most = items[1]
+    for place in 2:length(items)
+        most = max(most, items[place])
+    end
+    return most
+end
+
+# The largest result of a function for the items.
+function maximum(measure::F, items::A)::Any where {F, A<:Union{AbstractVector,Tuple}}
+    if length(items) == 0
+        throw(ArgumentError("reducing over an empty collection is not allowed; consider supplying `init` to the reducer"))
+    end
+    most = measure(items[1])
+    for place in 2:length(items)
+        most = max(most, measure(items[place]))
+    end
+    return most
+end
+
+# The place of the largest item, and the first one of them.
+function argmax(items::A)::Int where {A<:AbstractVector}
+    if length(items) == 0
+        throw(ArgumentError("reducing over an empty collection is not allowed; consider supplying `init` to the reducer"))
+    end
+    best = 1
+    for place in 2:length(items)
+        if isless(items[best], items[place])
+            best = place
+        end
+    end
+    return best
+end
+
+function findfirst(test::F, items::Tuple)::Union{Nothing,Int} where {F<:Function}
+    for place in 1:length(items)
+        if test(items[place])
+            return place
+        end
+    end
+    return nothing
+end
+
+# The first one of each group of equal items, in their order.
+function unique(items::A)::Vector{T} where {T, A<:AbstractVector{T}}
+    seen = Dict{T,Nothing}()
+    kept = T[]
+    for item in items
+        if !haskey(seen, item)
+            seen[item] = nothing
+            push!(kept, item)
+        end
+    end
+    return kept
+end
+
+function unique(items::Tuple)::Any
+    return unique(collect(items))
+end
+
+function unique!(items::Vector{T})::Vector{T} where {T}
+    kept = unique(items)
+    empty!(items)
+    append!(items, kept)
+    return items
+end
+
+# `Base.tail(values)`: the tuple without its first value.
+function get_rest_values(values::Tuple)::Any
+    if length(values) == 0
+        throw(ArgumentError("Cannot call tail on an empty tuple."))
+    end
+    rest = Any[values...]
+    popfirst!(rest)
+    return (rest...,)
+end
+
+# `Base.setindex(values, value, place)`: the tuple with another value at one place.
+function replace_value(values::Tuple, value, place::Int)::Any
+    parts = Any[values...]
+    parts[place] = value
+    return (parts...,)
+end
+
+# `values[places]` for a tuple or a list.
+function take_places(values, places::Vector{Int})::Any
+    if !(values isa Tuple)
+        return values[places]
+    end
+    parts = Any[]
+    for place in places
+        push!(parts, values[place])
+    end
+    return (parts...,)
+end
+
+# `something(values...)` for a count of values that only the run knows.
+function find_present(values::Vector{Any})::Any
+    for value in values
+        if value !== nothing
+            return something(value)
+        end
+    end
+    throw(ArgumentError("No value arguments present"))
+end
+
+# `map(change, values)` for a value that can be a tuple with names, which only the run knows.
+function change_parts(change::F, values)::Any where {F}
+    if !(values isa NamedTuple)
+        return map(change, values)
+    end
+    names = keys(values)
+    parts = Any[]
+    for name in names
+        push!(parts, change(getproperty(values, name::Symbol)))
+    end
+    return NamedTuple{names}((parts...,))
+end
+
+# `Base.structdiff(values, others)`: the named tuple without the names of another one.
+function remove_named_values(values::NamedTuple, others::NamedTuple)::Any
+    names = Symbol[]
+    parts = Any[]
+    for name in keys(values)
+        if !(name in keys(others))
+            push!(names, name)
+            push!(parts, getproperty(values, name::Symbol))
+        end
+    end
+    kept = (names...,)
+    return NamedTuple{kept}((parts...,))
+end
+
+# `f.(values)`: the function for each part of a tuple or of a list.
+function broadcast_values(f::F, values)::Any where {F}
+    results = Any[]
+    parts = list_point_parts(values)
+    for place in 1:count_point_parts(parts, 1)
+        push!(results, f(get_point_part(parts, place)))
+    end
+    return join_point_results(results, parts, nothing)
+end
+
+# A value that a call with a point walks over: a tuple, a list and one plain value stay, and a value whose type has an own `iterate` becomes a list.
+# Julia has no such call with a dictionary or a tuple with names.
+function list_point_parts(values::T)::Any where {T}
+    if is_point_value(values)
+        return values
+    end
+    if values isa Union{AbstractDict,NamedTuple}
+        throw(ArgumentError("a call with a point takes no dictionary and no tuple with names"))
+    end
+    parts = Any[]
+    for part in values
+        push!(parts, part)
+    end
+    return parts
+end
+
+# Whether `value` is a tuple, a list or one plain value for a call with a point.
+function is_point_value(value)::Bool
+    return value isa Tuple || value isa AbstractVector || value isa Union{Number,String,Symbol,Char,Nothing,Type,Function,Ref}
+end
+
+# `String.(values)`: each result has the type `T`, so the list for no values has it too, as in Julia.
+function broadcast_to_type(::Type{T}, f::F, values::AbstractVector)::Vector{T} where {T, F}
+    results = T[]
+    for value in values
+        push!(results, f(value))
+    end
+    return results
+end
+
+function broadcast_to_type(::Type{T}, f::F, values)::Any where {T, F}
+    return broadcast_values(f, values)
+end
+
+# `f.(values, others)`: the function for the parts of both. A plain value, and the only part of a list, is the same for each part of the other one.
+function broadcast_values(f::F, values, others)::Any where {F}
+    results = Any[]
+    parts = list_point_parts(values)
+    other_parts = list_point_parts(others)
+    for place in 1:count_point_parts(other_parts, count_point_parts(parts, 1))
+        push!(results, f(get_point_part(parts, place), get_point_part(other_parts, place)))
+    end
+    return join_point_results(results, parts, other_parts)
+end
+
+# The count of the results of a call with a point: that of the parts of `value`, or `count` for a value without parts.
+function count_point_parts(value, count::Int)::Int
+    if value isa Tuple || value isa AbstractVector
+        if count == 1 || length(value) == count
+            return length(value)
+        end
+        if length(value) != 1
+            throw(DimensionMismatch(string("arrays could not be broadcast to a common size: ", count, " and ", length(value), " values")))
+        end
+    elseif !(value isa Union{Number,String,Symbol,Char,Nothing,Type,Function,Ref})
+        throw(ArgumentError(string("a call with a point takes a tuple, a list or one plain value, and no ", typeof(value))))
+    end
+    return count
+end
+
+function get_point_part(value, place::Int)::Any
+    if value isa Ref
+        return value[]
+    elseif !(value isa Tuple || value isa AbstractVector)
+        return value
+    elseif length(value) == 1
+        return value[1]
+    end
+    return value[place]
+end
+
+# The results as a list when one of the two values is a list, as a tuple when one of them is a tuple, and else the one result.
+function join_point_results(results::Vector{Any}, values, others)::Any
+    if values isa AbstractVector || others isa AbstractVector
+        return collect((results...,))
+    elseif values isa Tuple || others isa Tuple
+        return (results...,)
+    end
+    return results[1]
+end
+
+# `list[places] .= values`: each place gets its part of the values, or the one plain value.
+function write_point_values!(list::Vector{T}, places, values)::Nothing where {T}
+    count = length(places)
+    if count_point_parts(values, count) != count
+        throw(DimensionMismatch("array could not be broadcast to match destination"))
+    end
+    for index in 1:count
+        list[places[index]] = get_point_part(values, index)
+    end
+    return nothing
+end
+
+# `[a; b; c]`: the items of each part that is a list, and each other part itself. Julia finds a common type for the
+# items. Here the type is that of the first part, and a part of another type is an error.
+function collect_joined_items(parts::Vector{Any})::Any
+    return join_with_first(parts, parts[1])
+end
+
+function join_with_first(parts::Vector{Any}, first::A)::Vector{T} where {T, A<:AbstractVector{T}}
+    items = T[]
+    foreach(part -> join_part!(items, part), parts)
+    return items
+end
+
+# Texts of two types, such as a text and a part of a text, become a list of the type `Vector{AbstractString}`, as in Julia.
+function join_with_first(parts::Vector{Any}, first::AbstractString)::Any
+    return join_texts(parts)
+end
+
+function join_with_first(parts::Vector{Any}, first::AbstractVector{<:AbstractString})::Any
+    return join_texts(parts)
+end
+
+function join_texts(parts::Vector{Any})::Any
+    if all(part -> part isa String || part isa AbstractVector{String}, parts)
+        texts = String[]
+        foreach(part -> join_part!(texts, part), parts)
+        return texts
+    end
+    if all(part -> part isa SubString{String} || part isa AbstractVector{SubString{String}}, parts)
+        cuts = SubString{String}[]
+        foreach(part -> join_part!(cuts, part), parts)
+        return cuts
+    end
+    mixed = AbstractString[]
+    for part in parts
+        if part isa AbstractString
+            push!(mixed, part)
+        elseif part isa AbstractVector{<:AbstractString}
+            foreach(text -> push!(mixed, text), part)
+        else
+            error("a list from parts has values of two types")
+        end
+    end
+    return mixed
+end
+
+function join_with_first(parts::Vector{Any}, first::T)::Vector{T} where {T}
+    items = T[]
+    foreach(part -> join_part!(items, part), parts)
+    return items
+end
+
+function join_part!(items::Vector{T}, part)::Nothing where {T}
+    if part isa AbstractVector
+        if !(part isa AbstractVector{T})
+            error("a list from parts has values of two types")
+        end
+        for item in part
+            push!(items, item)
+        end
+    elseif part isa T && !(part isa AbstractArray)
+        push!(items, part)
+    else
+        error("a list from parts has values of two types")
+    end
+    return nothing
+end
+
+# `pairs` of a dictionary is the dictionary, because a loop takes its pairs. `pairs` of a tuple with names is a list here, and
+# a value that finds the parts in the tuple in Julia.
+function pairs(table::D)::D where {K, V, D<:AbstractDict{K,V}}
+    return table
+end
+
+function pairs(values::T)::Vector{Any} where {T<:NamedTuple}
+    found = Any[]
+    for name in keys(values)
+        push!(found, name => getfield(values, name))
+    end
+    return found
+end
+
+# The last place of a sorted list whose item is not after `item`, or 0.
+function searchsortedlast(items::Vector{T}, item::T)::Int where {T}
+    low = 0
+    high = length(items) + 1
+    while low < high - 1
+        middle = low + div(high - low, 2)
+        if isless(item, items[middle])
+            high = middle
+        else
+            low = middle
+        end
+    end
+    return low
+end
+
+# Whether two lists have the same items, without their order and their counts.
+function issetequal(first::A, second::B)::Bool where {A, B}
+    return issubset(first, second) && issubset(second, first)
+end
+
+# Whether all items are equal. A list without items has no other item.
+function allequal(items::T)::Bool where {T}
+    has_first = false
+    first = nothing
+    for item in items
+        if !has_first
+            first = item
+            has_first = true
+        elseif !isequal(first, item)
+            return false
+        end
+    end
+    return true
+end
+
+# The step from each item to the next one.
+function diff(items::Vector{T})::Vector{T} where {T}
+    steps = T[]
+    for place in 2:length(items)
+        push!(steps, items[place] - items[place - 1])
+    end
+    return steps
+end
+
+# The items of the first list that no other list has, each one time.
+function setdiff(first::Vector{T}, second, third, others...)::Vector{T} where {T}
+    kept = T[]
+    for item in first
+        is_kept = !(item in kept) && !(item in second) && !(item in third)
+        for other in others
+            is_kept = is_kept && !(item in other)
+        end
+        if is_kept
+            push!(kept, item)
+        end
+    end
+    return kept
+end
+
+# Whether an array has a value at a place. Leia has this function only for a `Vector`.
+function isassigned(items::AbstractArray, place::Int)::Bool
+    if place < 1 || place > length(items)
+        return false
+    end
+    try
+        item = items[place]
+        return true
+    catch exception
+        if exception isa UndefRefError
+            return false
+        end
+        rethrow()
+    end
+end
+
+# The value of a call `setindex!(object, value, place)`, which is the object in Julia.
+function set_item!(object, value, place)::Any
+    object[place] = value
+    return object
+end

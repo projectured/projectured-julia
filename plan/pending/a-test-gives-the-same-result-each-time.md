@@ -9,15 +9,15 @@ program that they start, on an environment variable, or on the packages that the
 
 This plan answers one question:
 
-**Can each test of the editor be deterministic by itself, in Julia and before the port to Giulia?**
+**Can each test of the editor be deterministic by itself, in Julia and before the port to Leia?**
 
 | Goal | What this plan gives |
 |---|---|
 | a red test is a fault of the code | No test fails because the machine is busy. |
 | less waiting | No test sleeps for a fixed time. |
-| the port | In Giulia, a test that reaches a program, the network or an environment variable fails if it has no declaration. The store keeps the result of each other test. |
+| the port | In Leia, a test that reaches a program, the network or an environment variable fails if it has no declaration. The store keeps the result of each other test. |
 
-The plan of Giulia for this is [a program has tasks, files and processes](https://github.com/projectured/giulia/blob/main/plan/pending/a-program-has-tasks-files-and-processes.md), section 9.
+The plan of Leia for this is [a program has tasks, files and processes](https://github.com/projectured/leia/blob/main/plan/pending/a-program-has-tasks-files-and-processes.md), section 9.
 
 ## 2. What is decided
 
@@ -25,7 +25,7 @@ The plan of Giulia for this is [a program has tasks, files and processes](https:
 |---|---|---|
 | 1 | All tests change so that each one is deterministic by itself. | the owner, 2026-12-17 |
 | 2 | The change happens in Julia, before the port, so that stock Julia checks it. | the owner, 2026-12-17, who agreed to this proposal |
-| 3 | In Giulia, the system gives each test a fixed order of its tasks, a clock of its own and a fixed start for `rand()`. | the owner, 2026-12-17, who agreed to this proposal |
+| 3 | In Leia, the system gives each test a fixed order of its tasks, a clock of its own and a fixed start for `rand()`. | the owner, 2026-12-17, who agreed to this proposal |
 
 All other choices in this plan are proposals of the assistant, which the owner approved with the plan.
 
@@ -52,7 +52,7 @@ The numbers come from a search in the text of `test/` on 2026-12-17, without `te
 **The waits have many forms.** About 30 functions with names such as `_wait_until`, `_wait_for_idle` and `_run_frames_until` do nearly the same thing, with limits from 5 s to 120 s.
 
 **Whole tests do not run.** Five of the ten skipped checks are whole tests of the assistant. When `ProjecturedMCP` is loaded, an agent turn starts an MCP server for the fake editor of the test, and the turn fails. In
-Giulia, all packages are one program, so these tests would never pass.
+Leia, all packages are one program, so these tests would never pass.
 
 **What is not known:** how often a test fails only because of the moment. The stored records of 86 commits since 2026-11-21 have 46,869 results of parts, and 157 of them are not green. These are all causes together, also faults of the code.
 
@@ -72,7 +72,7 @@ wait_until(() -> is_shown(editor); step = () -> (drain_operations!(editor); run_
 - **It has one limit for all tests, 120 s.** When the limit ends, it throws an error that says where the call is, and it prints the stacks of all tasks. So a test does not go on after a wait that failed.
 - **The limit is no part of a check.** A slow machine makes a test slower, and not red. The limit of a part is 600 s, so the error comes first.
 - **`step` runs before each look,** for a test that moves the editor by itself. The function `run_frames_until!(editor, condition)` takes the place of the 6 copies with a drain and a frame.
-- **In Giulia,** the clock of the test jumps, so these waits need no real time. When all tasks wait for each other, the test ends at once with a list of them.
+- **In Leia,** the clock of the test jumps, so these waits need no real time. When all tasks wait for each other, the test ends at once with a list of them.
 
 **Rejected:** a larger limit at each place. It stays a guess, and 225 places keep it.
 
@@ -111,7 +111,7 @@ A test gives the file an old time, saves it again, and checks that the old time 
 ### The speed of the code
 
 A check of the speed gets a count of the work, such as the number of computed cells, compared texts or allocations. The frame guards already do this. If a part keeps no such count, the check goes into a test part of its own with
-`is_alone = true`, which exists for measures of time. In Giulia, such a part declares that it needs the real clock.
+`is_alone = true`, which exists for measures of time. In Leia, such a part declares that it needs the real clock.
 
 ### Programs
 
@@ -154,7 +154,7 @@ A new static check, `test_determinism`, keeps the rule. It reads the syntax tree
 It works as the other guards of [testing-guide.md](../../documentation/guide/testing-guide.md): a list of `key => reason` pairs holds the uses that stay, a new use fails, and an entry with no use fails too. `test/kernel/runner`, the benchmarks and the frame guards are not in the check,
 because they measure time.
 
-**A limit of the guard:** it sees the test, and not the code under test. A function of the editor that calls `time()` is not in the list. Giulia sees this when the test runs.
+**A limit of the guard:** it sees the test, and not the code under test. A function of the editor that calls `time()` is not in the list. Leia sees this when the test runs.
 
 ## 5. The steps
 
@@ -189,10 +189,10 @@ Measure 2 compares the counts of the stored records of `main`. If a limit does n
 
 ## 7. Not in this plan
 
-- **The clock of the editor.** 201 lines of `source/` read the time of the machine. In Giulia, a test has its own clock, so these lines need no change.
+- **The clock of the editor.** 201 lines of `source/` read the time of the machine. In Leia, a test has its own clock, so these lines need no change.
 - **A fixed order of threads in Julia.** It needs another scheduler.
 - **The frame guards.** They compare the work of frames at two sizes. Their three skipped ratios of times keep their markers.
-- **The tests of Giulia itself.** They have their own plan.
+- **The tests of Leia itself.** They have their own plan.
 - **Tests that need a file outside of the repository.** A search found none but for the services of section 3.
 
 ## 8. Risks

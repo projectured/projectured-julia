@@ -2,7 +2,7 @@
 # A seed gives the graph, so one graph can run again alone, and a run gives a text with each
 # value and with the count of the computations after each step.
 #
-# The converter takes this file to Giulia, and `tool/converter/compare-cell-graphs.jl` compares
+# The converter takes this file to Leia, and `tool/converter/compare-cell-graphs.jl` compares
 # the texts of both languages. So the file draws its numbers itself, and it uses only forms that
 # both languages have. The test asks a question that needs one language only: whether each cell
 # holds the value that a new graph with the same definitions computes.

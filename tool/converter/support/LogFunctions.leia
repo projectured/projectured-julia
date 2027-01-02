@@ -1,0 +1,143 @@
+# The functions of the log that a converted program needs beside those of the library.
+#
+# The converter puts them beside the library of Leia, as those of `ListFunctions.leia`.
+
+# A line of the log that a check keeps, as the `LogRecord` of the package `Test` of Julia.
+struct LogRecord
+    level::LogLevel
+    message::Any
+    _module::Any
+    group::Any
+    id::Any
+    file::Any
+    line::Any
+    kwargs::Any
+end
+
+# The logger of a check, as the `TestLogger` of the package `Test` of Julia. It keeps each line from `min_level` on, and of a line with `maxlog = count`
+# only the first ones.
+struct TestLogger <: AbstractLogger
+    lock::ReentrantLock
+    logs::Vector{LogRecord}
+    min_level::LogLevel
+    catch_exceptions::Bool
+    message_limits::Dict{Any,Int}
+    respect_maxlog::Bool
+end
+
+function TestLogger(; min_level::LogLevel = Info, catch_exceptions::Bool = false, respect_maxlog::Bool = true)::TestLogger
+    return TestLogger(ReentrantLock(), LogRecord[], min_level, catch_exceptions, Dict{Any,Int}(), respect_maxlog)
+end
+
+function min_enabled_level(logger::TestLogger)::LogLevel
+    return logger.min_level
+end
+
+function shouldlog(logger::TestLogger, level, _module, group, id)::Bool
+    return lock(() -> get(logger.message_limits, id, 1) > 0, logger.lock)
+end
+
+function catch_exceptions(logger::TestLogger)::Bool
+    return logger.catch_exceptions
+end
+
+function handle_message(logger::TestLogger, level, message, _module, group, id, file, line; values...)
+    record = LogRecord(LogLevel(level), message, _module, group, id, file, line, (; values...))
+    limit = get(record.kwargs, :maxlog, nothing)
+    lock(logger.lock) do
+        if logger.respect_maxlog && limit isa Int
+            remaining = get!(logger.message_limits, id, limit)
+            if remaining == 0
+                return nothing
+            end
+            logger.message_limits[id] = remaining - 1
+        end
+        push!(logger.logs, record)
+        return nothing
+    end
+end
+
+# The level with the name that a pattern of `@test_logs` has.
+function read_log_level(name::Symbol)::LogLevel
+    if name === :debug
+        return Debug
+    end
+    if name === :info
+        return Info
+    end
+    if name === :warn
+        return Warn
+    end
+    if name === :error
+        return Error
+    end
+    error(string("unknown level of the log: ", name))
+end
+
+# Whether one part of a line is what the pattern says: a level, a regular expression for a text, or an equal value.
+function fits_log_part(wanted, part)::Bool
+    if wanted isa Symbol && part isa LogLevel
+        return read_log_level(wanted) === part
+    end
+    if wanted isa Regex
+        return part isa AbstractString && occursin(wanted, part)
+    end
+    return isequal(wanted, part)
+end
+
+# Whether a line has the parts of a pattern. A pattern names the first parts of a line.
+function fits_log_line(pattern::Vector{Any}, record::LogRecord)::Bool
+    parts = Any[record.level, record.message, record._module, record.group, record.id, record.file, record.line]
+    for place in 1:length(pattern)
+        if !fits_log_part(pattern[place], parts[place])
+            return false
+        end
+    end
+    return true
+end
+
+# Whether the lines are the patterns in their order, or whether each pattern has a line somewhere.
+function fits_log_lines(patterns::Vector{Any}, logs::Vector{LogRecord}, is_any::Bool)::Bool
+    if !is_any && length(logs) != length(patterns)
+        return false
+    end
+    for place in 1:length(patterns)
+        pattern = patterns[place]::Vector{Any}
+        if is_any
+            found = false
+            for record in logs
+                found = found || fits_log_line(pattern, record)
+            end
+            if !found
+                return false
+            end
+        elseif !fits_log_line(pattern, logs[place])
+            return false
+        end
+    end
+    return true
+end
+
+# Run `work`, compare the lines of the log in it with `patterns`, and give the value of `work`, as `@test_logs` of Julia.
+function check_logs(work::Function, patterns::Vector{Any}, is_any::Bool, min_level::LogLevel, text::String)::Any
+    logger = TestLogger(; min_level = min_level)
+    value = with_logger(work, logger)
+    if !fits_log_lines(patterns, logger.logs, is_any)
+        lines = String[]
+        for record in logger.logs
+            push!(lines, string(record.level, " ", record.message))
+        end
+        error(string("this check failed: ", text, "; the lines of the log are: ", join(lines, "; ")))
+    end
+    return value
+end
+
+# The name of the outermost module around a module of a line of the log. `module_name` is the whole name, such as `Symbol("HTTP.Servers")`.
+function get_root_name(module_name::Symbol)::Symbol
+    return Symbol(split(string(module_name), ".")[1])
+end
+
+# `Base.depwarn`: the line about an old name. Julia writes it only with the option `--depwarn`, which a program of Leia does not have.
+function depwarn(message, name)::Nothing
+    return nothing
+end

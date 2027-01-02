@@ -1,6 +1,6 @@
 # The checks that a macro of the program refuses wrong code, such as `@test_throws "a level needs a number" @eval @level high "text"`.
 #
-# In Giulia, the macros run before the conversion, so the program has no macro that can refuse.
+# In Leia, the macros run before the conversion, so the program has no macro that can refuse.
 # The converter runs the macro itself. When the macro throws as the check says, the converter
 # leaves out this check, and the report names it. Each other check stays: also one whose macro
 # takes the code, and one whose macro throws with another text or another type.
@@ -132,7 +132,7 @@ function take_refused_checks!(left_out::Vector{LeftOutCheck}, test::Thing, x, ti
 end
 
 """
-The count of the left-out checks that belong to the test of Giulia with the `titles`. `paths` has the titles of each test that comes from the
+The count of the left-out checks that belong to the test of Leia with the `titles`. `paths` has the titles of each test that comes from the
 same function `test`. The check of an inner test set with a test of its own belongs to that test.
 """
 function count_left_out_checks(left_out::Vector{LeftOutCheck}, test::Thing, titles, paths)

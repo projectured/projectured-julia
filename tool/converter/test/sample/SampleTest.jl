@@ -45,7 +45,7 @@ function test_boxes()
             @test get_area(Square(2)) == 4
         end
 
-        @testset "a set with a form that Giulia does not have" begin
+        @testset "a set with a form that Leia does not have" begin
             @test SampleProgram.get_module_name() === :SampleProgram
         end
     end
@@ -729,7 +729,7 @@ function test_forms()
         @test SampleProgram.list_mixed_rows()[3][1].second === 1.0 && SampleProgram.list_mixed_rows()[3][2] == ("far" => 2.5)
         @test [(row.name, length(row.rows)) for row in SampleProgram.list_literal_rows()] == [(:run, 2), (:stop, 1)] && SampleProgram.list_literal_rows()[2].rows[1] == ("D", 1.5)
     end
-    @testset "a union with a type that Giulia does not have" begin
+    @testset "a union with a type that Leia does not have" begin
         @test SampleProgram.count_matches(["near", "far", "nearest"], "near") == 2 && SampleProgram.count_matches(["near", "far"], item -> length(item) == 3) == 1
         mixed = SampleProgram.list_mixed_tags(1, SampleProgram.PlainTag("a"))
         @test length(mixed) == 2 && mixed[1].value == 1 && mixed[2].value == "a" && SampleProgram.list_mixed_tags(1, SampleProgram.PlainTag(2))[2].value == 2
@@ -892,7 +892,7 @@ function test_forms()
     end
     @testset "a check of an exception" begin
         row = SampleProgram.FixedRow([4, 5])
-        # Giulia knows the types of these calls and refuses them, so the values get an open type.
+        # Leia knows the types of these calls and refuses them, so the values get an open type.
         @test_throws MethodError push!(row, 3)
         @test_throws MethodError row[1] = 3
         @test_throws MethodError SampleProgram.count_row([4, 5])
@@ -1006,7 +1006,7 @@ function test_forms()
         @test nested.args[1] === :(=>) && nested.args[3] === 3 && nested.args[2].args[1].args[3] == Expr(:$, :right)
         @test SampleProgram.is_stronger(:*, :+) && !SampleProgram.is_stronger(:+, :*) && !SampleProgram.is_stronger(:left, :+)
     end
-    @testset "methods of functions of Julia that Giulia does not have" begin
+    @testset "methods of functions of Julia that Leia does not have" begin
         inner = SampleProgram.CutBox(SampleProgram.Box(9), [1, 2]); outer = SampleProgram.CutBox(inner, [0])
         @test SampleProgram.count_directions(inner) == 1
         @test SampleProgram.describe_cut(outer) == (SampleProgram.Box(9), [[1], [2, 3]])

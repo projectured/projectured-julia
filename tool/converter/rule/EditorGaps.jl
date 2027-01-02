@@ -1,4 +1,4 @@
-# The methods of the editor whose form Giulia does not have yet. The rules of each program with the packages of the editor can name this table in `known_gaps`.
+# The methods of the editor whose form Leia does not have yet. The rules of each program with the packages of the editor can name this table in `known_gaps`.
 
 include(joinpath(@__DIR__, "..", "test", "package", "KnownGaps.jl"))
 

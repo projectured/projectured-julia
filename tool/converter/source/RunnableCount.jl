@@ -3,7 +3,7 @@
 """
 Which definitions of `good` can run. A definition can run when each thing that it needs
 is there: a type and a constant with its definition, and a function with a method for
-the count of the values of the call. The library of Giulia is always there.
+the count of the values of the call. The library of Leia is always there.
 
 A call selects its method by types, and the converter reads only the count of the
 values. So there are two counts. With `needs_all`, each method with this count must be

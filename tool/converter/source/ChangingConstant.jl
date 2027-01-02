@@ -1,5 +1,5 @@
 # The constants that change, such as `const LIMIT = Ref(3)`. In Julia, all code can change the value in
-# the `Ref`. Giulia has no such state, so a constant becomes a scoped value that holds a `Ref`. Each test that
+# the `Ref`. Leia has no such state, so a constant becomes a scoped value that holds a `Ref`. Each test that
 # can reach the constant runs in a `with`, which gives it a new `Ref` with the first value. A lock,
 # `const LIMIT_LOCK = ReentrantLock()`, gets the same form:
 #
@@ -65,7 +65,7 @@ end
 const WATCH_PLACE = (FileWatching, :WATCH_PLACE)
 
 """
-The scoped values of the library that a test or a start gives, as it gives the first value of a constant that changes. Giulia has no variable of the whole
+The scoped values of the library that a test or a start gives, as it gives the first value of a constant that changes. Leia has no variable of the whole
 program. Each row has the function of the library that makes the value, and the question whether a definition needs it.
 """
 const LIBRARY_PLACES = [(LOG_PLACE, "make_log_place", definition -> LOG_CHANGE in definition.needs), (WATCH_PLACE, "make_watch_place", definition -> occursin(r"\bFolderMonitor\(", definition.text))]

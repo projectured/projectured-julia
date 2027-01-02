@@ -28,6 +28,6 @@ const TEST_CONSTANTS = [
 make_suite_rules(make_editor_rules, "platform", ProjecturedPlatformTest.test_platform,
     ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedJSON", "ProjecturedPDF"],
     ["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest"];
-    replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "PlatformTestReplacements.gl"],
+    replacements = ["EditorReplacements.leia", "WindowReplacements.leia", "ApplicationReplacements.leia", "PlatformTestReplacements.leia"],
     helpers = [HelpTable => "HelpTable.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
     test_constants = TEST_CONSTANTS)

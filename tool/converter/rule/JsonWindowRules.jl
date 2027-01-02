@@ -8,7 +8,7 @@
 #
 #     SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software julia -O1 --startup-file=no --compiled-modules=no --project=environment/all \
 #         --code-coverage=<file>.info tool/converter/rule/run-json-window.jl
-#     julia --project=environment/all tool/converter/write-method-list.jl tool/converter/rule/JsonWindowRules.jl <giulia> "json window" <file>.info
+#     julia --project=environment/all tool/converter/write-method-list.jl tool/converter/rule/JsonWindowRules.jl <leia> "json window" <file>.info
 
 import ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON
 include(joinpath(@__DIR__, "EditorSettings.jl"))
@@ -19,7 +19,7 @@ let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL", "Proj
     find_area(path) = (parts = splitpath(path); length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[1])
     make_editor_rules("the JSON editor in its window", [get_editor_modules(names); JsonWindow],
         [get_editor_entries(names); joinpath(@__DIR__, "JsonWindow.jl")], find_area;
-        branch = "json", method_lists = Dict("json window" => joinpath(@__DIR__, "JsonWindowMethods.txt")), replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "JsonReplacements.gl"],
+        branch = "json", method_lists = Dict("json window" => joinpath(@__DIR__, "JsonWindowMethods.txt")), replacements = ["EditorReplacements.leia", "WindowReplacements.leia", "JsonReplacements.leia"],
         parts = Dict("json" => ProgramPart([:test_first_picture, :test_window_inputs, :test_key_and_click_events, :test_window_change_session, :test_fault_session, :test_ends_of_sessions, :test_empty_document_session, :run_json_editor], Module[JsonWindowTest], [joinpath(@__DIR__, "JsonWindowTest.jl")]; run_list = "json window",
             whole_modules = [ProjecturedKernel, ProjecturedSDL, ProjecturedJSON, ProjecturedPlatform.CollectionModule, ProjecturedPlatform.DomainModule,
                 ProjecturedPlatform.GraphicsModule, ProjecturedPlatform.PrimitiveModule, ProjecturedPlatform.ProjectionAlgebraModule, ProjecturedPlatform.ScreenModule,

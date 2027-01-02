@@ -1,0 +1,48 @@
+# The replacements of the sample program that changes a module while it runs. A new name of a module also needs the new texts of its table, as the converter writes them.
+
+# replaces ChangeProgram.replace_function!() hash 1b13b20ffef58abd
+# Julia adds a method, and a program of Leia changes to another version of itself.
+function replace_function!()::Int
+    return change_to_text("function measure_box(width::Int)\n    return 3 * width\nend")
+end
+
+# replaces ChangeProgram.add_function!() hash 055943393954ee86
+# Julia adds a method, and a program of Leia changes to another version of itself.
+function add_function!()::Int
+    return change_to_text("""
+        function measure_area(width::Int)
+            return width * width
+        end
+
+        const NAMES_OF_ChangeProgram_Shapes = make_module_names("\\x1eShapes\\x1fe\\x1f\\x1f\\x1f\\x1eeval\\x1ff\\x1fCore\\x1fEvalInto\\x1f\\x1einclude\\x1ff\\x1fBase\\x1fIncludeInto\\x1f\\x1emeasure_area\\x1fe\\x1f\\x1f\\x1f\\x1emeasure_box\\x1fe\\x1f\\x1f\\x1f", "", Symbol("Main.ChangeProgram.Shapes"))
+
+        function read_table_of_ChangeProgram_Shapes(part::Symbol, name::Symbol)::Any
+            if part === :names
+                return NAMES_OF_ChangeProgram_Shapes
+            end
+            if name === :measure_area
+                return measure_area
+            end
+            if name === :measure_box
+                return measure_box
+            end
+            return LostValue(name)
+        end
+        """)
+end
+
+# replaces ChangeProgram.take_function_back!(version::Int) hash 459ae8b5ee60218b
+# An edit deletes no definition, so the program changes back to the version before.
+function take_function_back!(version::Int)::Int
+    change_program(version)
+    return version
+end
+
+# adds ChangeProgram.change_to_text(text::String)
+# The one place that writes a new version of the program and changes to it. Only an executable can do this, and the call of `run_code` says so in `leia test`.
+function change_to_text(text::String)::Int
+    run_code("1")
+    edit = edit_program(text)
+    change_program(edit.version)
+    return edit.version
+end

@@ -31,7 +31,7 @@ needs_lines(x) = get_head(x) in (:if, :elseif, :let, :try, :for, :while, :return
     get_head(x) === :block && (parts = filter(part -> !(part isa LineNumberNode), x.args); length(parts) > 1 || any(needs_lines, parts)) ||
     is_local_function(x)
 
-"The change `list[place] = value` of a call `setindex!(list, value, place)` whose value nothing uses, or the same code. Giulia has no call of `setindex!`."
+"The change `list[place] = value` of a call `setindex!(list, value, place)` whose value nothing uses, or the same code. Leia has no call of `setindex!`."
 function write_index_change(c::Conversion, x::Expr)
     x.head === :call && length(x.args) >= 4 && has_meaning(c, x.args[1], setindex!) || return x
     all(is_simple, x.args[3:end]) && return Expr(:(=), Expr(:ref, x.args[2], x.args[4:end]...), x.args[3])
@@ -42,7 +42,7 @@ function write_index_change(c::Conversion, x::Expr)
     return Expr(:let, Expr(:block, bindings...), Expr(:block, Expr(:(=), Expr(:ref, names[1], names[3:end]...), names[2])))
 end
 
-"Whether `x` is the last value of a method of `setindex!`. Only assignments call such a method in Giulia, and they do not use its value."
+"Whether `x` is the last value of a method of `setindex!`. Only assignments call such a method in Leia, and they do not use its value."
 function is_last_index_change(c::Conversion, x::Expr)
     get_head(c.code) in (:function, :(=)) && is_signature(c.code.args[1]) && has_meaning(c, get_signature_call(c.code.args[1]).args[1], setindex!) || return false
     body = c.code.args[2]
@@ -183,7 +183,7 @@ function write_statement!(c::Conversion, x, goal::Goal)
 end
 
 """
-A call as a statement, or a value that the method gives back. A call that throws gives no value. Giulia does not know that a function of the
+A call as a statement, or a value that the method gives back. A call that throws gives no value. Leia does not know that a function of the
 program always throws, so its call as the last statement gets a `return`. In the older form, an `error` behind it ends the path.
 """
 function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
@@ -229,16 +229,16 @@ function write_plain_text!(c::Conversion, x::Expr, goal::Goal)
     goal === nothing || return write_goal!(c, text, goal)
     # A call with a line of its own before the text can give a name or a field: a `push!` gives its list, and `unsafe_store!` its address. Nothing uses this value here.
     (occursin(r"^\w+$", text) || x.head === :call && (occursin(r"^[\w.]+$", text) || is_push(c, x) && !startswith(text, r"push(_pair)?!\("))) && return nothing
-    # A line with only `(kind == other)` is no statement in Giulia, because nothing uses its value.
+    # A line with only `(kind == other)` is no statement in Leia, because nothing uses its value.
     is_operation = x.head === :call && (x.args[1] isa Union{Symbol, GlobalRef}) && Base.isoperator(x.args[1] isa GlobalRef ? x.args[1].name : x.args[1])
     is_call = x.head === :do || x.head === :call && !endswith(text, ']') && !is_operation
-    # A read such as `box[]` can run a method of the program, so Giulia takes it as a statement. A read of a place, such as `list[1]`, is none.
+    # A read such as `box[]` can run a method of the program, so Leia takes it as a statement. A read of a place, such as `list[1]`, is none.
     is_read = x.head === :ref && length(x.args) == 1 && endswith(text, "[]") && !(OLDER_FORMS in c.forms)
     write_line!(c, is_call || is_read ? text : string(make_temporary!(c), " = ", text))
     return nothing
 end
 
-"Whether the call `x` ends the path: it throws, or a message of Giulia says that it gives no value."
+"Whether the call `x` ends the path: it throws, or a message of Leia says that it gives no value."
 ends_path(c::Conversion, x) = is_throw(c, x) || :stopping_call in c.forms && never_returns(c, x)
 
 is_throw(c::Conversion, x) = get_head(x) === :call &&
@@ -257,7 +257,7 @@ function infer_call_type(c::Conversion, x)
         called = get_head(argument) === :call ? find_global(c, argument.args[1]) : nothing
         return called !== nothing && called.value isa Type ? called.value : Any
     end
-    # A function with a replacement can have other arguments in Giulia, and then the call has no method in Julia.
+    # A function with a replacement can have other arguments in Leia, and then the call has no method in Julia.
     isempty(Base.invokelatest(methods, meaning.value, Tuple{types...})) && return nothing
     return infer_result_type(c.names, meaning.value, types)
 end
@@ -267,7 +267,7 @@ never_returns(c::Conversion, x) = infer_call_type(c, x) === Union{}
 
 is_push(c::Conversion, x) = (meaning = find_global(c, x.args[1]); meaning !== nothing && meaning.value === push!)
 
-"Whether `x` is a call for its effect, whose value is no `Bool`, also behind conditions. Giulia takes another value behind `||` when only the run knows its type."
+"Whether `x` is a call for its effect, whose value is no `Bool`, also behind conditions. Leia takes another value behind `||` when only the run knows its type."
 function is_effect(c::Conversion, x)
     get_head(x) in (:&&, :||) && return is_effect(c, x.args[2])
     get_head(x) === :call || return false
@@ -293,7 +293,7 @@ function write_items!(c::Conversion, items, goal::Goal)
     return nothing
 end
 
-"Whether no path goes behind the converted lines `lines`, because of a stop for a form that Giulia does not have. Giulia takes no statement behind them."
+"Whether no path goes behind the converted lines `lines`, because of a stop for a form that Leia does not have. Leia takes no statement behind them."
 stops_each_path(lines::Vector{String}) = any(line -> occursin(string(MISSING_FORM_STOP, "("), line), lines) && stops_each_path(Meta.parseall(join(lines, "\n")))
 function stops_each_path(x)
     head = get_head(x)
@@ -409,7 +409,7 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
     value = make_whole_text(c, value, head === :. ? "a field" : "the element")
     head === :ref && (value = name_item_type(c, value))
     if head === :ref && :open_tuple_place in c.forms && has_support(c, "open_value")
-        # Only the run knows the list, and Giulia selects no `setindex!` in the run by the types of the parts of a tuple.
+        # Only the run knows the list, and Leia selects no `setindex!` in the run by the types of the parts of a tuple.
         open_tuple(item) = get_head(item) === :tuple ? Expr(:support, "open_value", item) : item
         value, target = open_tuple(value), Expr(:ref, target.args[1], map(open_tuple, target.args[2:end])...)
     end
@@ -450,8 +450,8 @@ function make_simple_place!(c::Conversion, place)
 end
 
 """
-The text `place += value` for the lines of an update whose place has a part that is no simple value. Giulia runs each part of the place one time, as
-Julia does. The result is `nothing` when a line has more than the value of a variable, or when Giulia writes and reads the place in two ways.
+The text `place += value` for the lines of an update whose place has a part that is no simple value. Leia runs each part of the place one time, as
+Julia does. The result is `nothing` when a line has more than the value of a variable, or when Leia writes and reads the place in two ways.
 """
 function join_update(lines::Vector{String}, operator::Symbol)
     any(line -> !occursin(" = ", line), lines) && return nothing
@@ -473,7 +473,7 @@ function write_global_target!(c::Conversion, target::Symbol)
 end
 
 """
-Write a loop. In Julia, a `break` in `for a in x, b in y` ends the loops over both lists. In Giulia, these are loops of their own, so
+Write a loop. In Julia, a `break` in `for a in x, b in y` ends the loops over both lists. In Leia, these are loops of their own, so
 a variable says that the inner loop met a `break`, and the loop around it then ends too.
 """
 function write_loop!(c::Conversion, iteration, body)
@@ -543,7 +543,7 @@ function write_try!(c::Conversion, items, goal::Goal)
     write_part_block!(part, part_goal; arguments = Symbol[]) =
         write_in_scope!(() -> write_block!(c, part, part_goal), c, :block, part; arguments)
     write_line!(c, "try")
-    # Giulia refuses an index without a method before the run, and the `catch` can wait for its `MethodError`.
+    # Leia refuses an index without a method before the run, and the `catch` can wait for its `MethodError`.
     # The `catch` of an executable would take the stop of a statement without a text, and the run would go on. So no statement stops alone in front of a `catch`.
     can_stop = items[3] !== false && STOPPING_STATEMENTS in c.forms
     can_stop && delete!(c.forms, STOPPING_STATEMENTS)
@@ -568,7 +568,7 @@ function write_try!(c::Conversion, items, goal::Goal)
 end
 
 """
-The code `x` of a method of `owner` with the forms of `rethrow` that Giulia has. `rethrow(problem)` is `rethrow()` when `caught`, the variable of the
+The code `x` of a method of `owner` with the forms of `rethrow` that Leia has. `rethrow(problem)` is `rethrow()` when `caught`, the variable of the
 `catch` around it, is this `problem`. For another exception it is `throw(problem)`, and the record of its calls then starts at this place. A closure
 can run after the end of the `catch`, so it does not see the variable.
 """
@@ -587,7 +587,7 @@ function change_rethrows(names::ProgramNames, owner::Module, x, caught::Union{Sy
 end
 
 """
-A `try` that gives a variable its value. In Giulia, a variable that gets its first value inside
+A `try` that gives a variable its value. In Leia, a variable that gets its first value inside
 a `try` has none after it. So the `try` stands in a closure, which gives the value back.
 A jump out of the `try` gives a mark of `JUMP_MARKS` back, and the method makes the jump when it gets the mark.
 """
@@ -675,7 +675,7 @@ function write_let_part!(c::Conversion, part, kind::Symbol)
 end
 
 """
-Whether the text of the assignment to `target` keeps its written type, as `place::Int = find_place(text)` does. Giulia converts each value of
+Whether the text of the assignment to `target` keeps its written type, as `place::Int = find_place(text)` does. Leia converts each value of
 the variable, as Julia does. The older form writes the conversions itself, in `convert_typed_variables`.
 """
 keeps_written_type(c::Conversion, target) = !(OLDER_FORMS in c.forms) && is_typed_name(target)

@@ -1,8 +1,8 @@
-# Compares the cells of the editor in Julia with the converted cells in Giulia, on random graphs.
+# Compares the cells of the editor in Julia with the converted cells in Leia, on random graphs.
 #
-#     julia --project=environment/all tool/converter/compare-cell-graphs.jl <giulia> <store> [<first seed> <last seed>] [--no-control]
+#     julia --project=environment/all tool/converter/compare-cell-graphs.jl <leia> <store> [<first seed> <last seed>] [--no-control]
 #
-# - <giulia>: the file `giulia` in the root folder of a checkout of Giulia, after its build
+# - <leia>: the file `leia` in the root folder of a checkout of Leia, after its build
 # - <store>: a store that has the part `cells`, which `write-program.jl` puts there
 # - the seeds: 1 to 10000 without them. One seed two times runs one graph again.
 #
@@ -16,13 +16,13 @@
 # the comparison does not find a broken rule.
 
 include(joinpath(@__DIR__, "source", "ConverterModule.jl"))
-using .ConverterModule: ask_command, has_server, run_giulia_server
+using .ConverterModule: ask_command, has_server, run_leia_server
 using ProjecturedKernelTest: make_cell_graph, make_smaller_graph, run_cell_graph
 
 const PROGRAM_BRANCH = "editor"
 const RUN_BRANCH = "cell-graphs-run"
 
-"The function that the executable of Giulia runs: the first and the last seed, and the parts to take away."
+"The function that the executable of Leia runs: the first and the last seed, and the parts to take away."
 const MAIN_FUNCTION = """
 function print_cell_graphs(arguments::Vector{String})
     removed = Int[]
@@ -55,16 +55,16 @@ function build_graph_program(command::String, change::String, file::String)
     ask_command(command, ["delete-branch", RUN_BRANCH])
     program = ask_command(command, ["branch", RUN_BRANCH, PROGRAM_BRANCH])["program"]
     answer = ask_command(command, ["set", RUN_BRANCH, "--from", string(program), "--all"]; input = string(MAIN_FUNCTION, "\n", change))
-    haskey(answer, "program") || error("Giulia refuses the program of the graphs: ", first(string(answer), 2000))
+    haskey(answer, "program") || error("Leia refuses the program of the graphs: ", first(string(answer), 2000))
     # The program can have an error in a method that no graph calls. The build stops only at an error that the graphs reach.
     answer = ask_command(command, ["build", RUN_BRANCH, "print_cell_graphs(Vector{String})", file])
-    isfile(file) || error("Giulia makes no executable: ", first(string(answer), 2000))
+    isfile(file) || error("Leia makes no executable: ", first(string(answer), 2000))
     ask_command(command, ["delete-branch", RUN_BRANCH])
     return file
 end
 
-"The texts of the graphs `seeds` in Giulia. A run that ends early has fewer texts, and its message is the last text."
-function run_in_giulia(file::String, seeds::UnitRange{Int}, removed::Vector{Int} = Int[])
+"The texts of the graphs `seeds` in Leia. A run that ends early has fewer texts, and its message is the last text."
+function run_in_leia(file::String, seeds::UnitRange{Int}, removed::Vector{Int} = Int[])
     output, message = IOBuffer(), IOBuffer()
     process = run(pipeline(ignorestatus(`$file $(first(seeds)) $(last(seeds)) $removed`); stdout = output, stderr = message))
     texts = split(String(take!(output)), r"^graph \d+\n"m; keepempty = false)
@@ -74,12 +74,12 @@ end
 
 run_in_julia(seed::Int, removed::Vector{Int} = Int[]) = run_cell_graph(make_smaller_graph(make_cell_graph(seed), removed))
 
-"The seeds whose texts differ. The run in Giulia can end early, and then the graph that ended it is the last one."
+"The seeds whose texts differ. The run in Leia can end early, and then the graph that ended it is the last one."
 function find_different_seeds(file::String, seeds::UnitRange{Int})
     different = Int[]
     from = first(seeds)
     while from <= last(seeds)
-        texts = run_in_giulia(file, from:last(seeds))
+        texts = run_in_leia(file, from:last(seeds))
         for (seed, text) in zip(from:last(seeds), texts)
             text == run_in_julia(seed) || push!(different, seed)
         end
@@ -91,7 +91,7 @@ end
 "The numbers of the parts of the graph `seed` that can go away while the texts still differ."
 function find_removable_parts(file::String, seed::Int)
     graph = make_cell_graph(seed)
-    differs(removed) = run_in_giulia(file, seed:seed, removed) != [run_in_julia(seed, removed)]
+    differs(removed) = run_in_leia(file, seed:seed, removed) != [run_in_julia(seed, removed)]
     removed = Int[]
     is_smaller = true
     while is_smaller
@@ -114,7 +114,7 @@ function print_difference(file::String, seed::Int)
     removed = find_removable_parts(file, seed)
     println("the smallest graph of the seed ", seed, ", without the parts ", join(removed, " "))
     println("── in Julia\n", run_in_julia(seed, removed))
-    println("── in Giulia\n", join(run_in_giulia(file, seed:seed, removed), "\n"))
+    println("── in Leia\n", join(run_in_leia(file, seed:seed, removed), "\n"))
 end
 
 "Compare the graphs, and then run the control. The result says whether all is as it must be."
@@ -137,14 +137,14 @@ end
 function main(arguments::Vector{String})
     with_control = !("--no-control" in arguments)
     plain = filter(!=("--no-control"), arguments)
-    length(plain) in (2, 4) || error("compare-cell-graphs.jl takes two or four arguments: <giulia> <store> [<first seed> <last seed>]")
-    giulia_file, store = abspath(plain[1]), abspath(plain[2])
+    length(plain) in (2, 4) || error("compare-cell-graphs.jl takes two or four arguments: <leia> <store> [<first seed> <last seed>]")
+    leia_file, store = abspath(plain[1]), abspath(plain[2])
     seeds = length(plain) == 4 ? (parse(Int, plain[3]):parse(Int, plain[4])) : 1:10000
     is_good = Ref(false)
-    command = joinpath(store, "giulia")
+    command = joinpath(store, "leia")
     mktempdir() do folder
         compare(command) = (is_good[] = compare_cell_graphs(command, folder, seeds, with_control))
-        has_server(command) ? compare(command) : run_giulia_server(compare, giulia_file, store) || error("the server of Giulia does not start for ", store)
+        has_server(command) ? compare(command) : run_leia_server(compare, leia_file, store) || error("the server of Leia does not start for ", store)
     end
     return is_good[] ? 0 : 1
 end

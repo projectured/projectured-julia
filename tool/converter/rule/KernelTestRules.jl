@@ -4,14 +4,14 @@
 import ProjecturedKernel, ProjecturedKernelExample, ProjecturedKernelTest
 include(joinpath(@__DIR__, "SuiteRules.jl"))
 
-# `test_cell_world_age` asks about the ages of the methods of Julia, which Giulia does not have.
+# `test_cell_world_age` asks about the ages of the methods of Julia, which Leia does not have.
 # The lists and the dictionary in `test_constants` get their values from probes. Each test empties such a list before it reads it, and asks the
 # dictionary only for its own objects. The three tuples hold reference steps, and no code changes them. The two scenes of the frame guards hold
 # functions and counters, and the start of a scene sets its counters to zero.
 make_suite_rules(make_kernel_rules, "kernel", ProjecturedKernelTest.test_kernel, ["ProjecturedKernel"], ["ProjecturedKernelExample", "ProjecturedKernelTest"];
-    replacements = ["EditorReplacements.gl", "KernelTestReplacements.gl", "RunCodeReplacements.gl"], julia_tests = [:test_cell_world_age], session_function = :_print_walkthrough,
-    # The compiler of Giulia, which runs the code in the answer of a reference rule.
-    branch_functions = ["giulia-compiler" => ["run_code", "convert_julia_code"]],
+    replacements = ["EditorReplacements.leia", "KernelTestReplacements.leia", "RunCodeReplacements.leia"], julia_tests = [:test_cell_world_age], session_function = :_print_walkthrough,
+    # The compiler of Leia, which runs the code in the answer of a reference rule.
+    branch_functions = ["leia-compiler" => ["run_code", "convert_julia_code"]],
     # The tests of the tools give these modules to a model, and read their names and docstrings. The module of the tools compares its own names with theirs.
     module_tables = Module[ProjecturedKernel.ToolModule; Module[getglobal(ProjecturedKernelTest, name) for name in (:ToyDocumented, :ToyApi, :ToyIndexed, :ToyShaped, :ToyExtra, :ToyEcho, :ToyStorage, :ToyAliased, :ToyRival, :ToyLookalike, :ToyMarked, :ToyShown, :ToySpelled, :NearToy, :EditorToy, :PictureToy, :_SummaryModule, :MeaningToy, :MethodKeysFixture, :RelevanceToy, :AnswerToy, :SearchToy)]],
     test_constants = [ProjecturedKernelTest => (:OUT_PROBE_LOG, :_JOB_STEPS, :_INTENT_ROUTE_STEPS, :_reconciled_indexes, :_BUILD_PROBE_STEPS, :_BUILD_PROBE_STOPPED, :_ROUTED_EDIT_STEPS,

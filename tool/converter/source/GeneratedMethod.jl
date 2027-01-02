@@ -8,7 +8,7 @@
 #         return names
 #     end
 #
-# Giulia runs no code while it compiles, so it has no such method. But the code for one type is plain code. The converter asks
+# Leia runs no code while it compiles, so it has no such method. But the code for one type is plain code. The converter asks
 # Julia for the code of each type, and adds a method for this type:
 #
 #     get_field_names(::Type{Options}) = ("depth", "has_lines")

@@ -4,7 +4,7 @@
 #         @eval $name(box::Box) = box.$part
 #     end
 #
-# Giulia compiles a program before its run, so its text needs each of these definitions. A second Julia process loads the
+# Leia compiles a program before its run, so its text needs each of these definitions. A second Julia process loads the
 # program and runs the loop again. The converter takes the code of each `@eval` only when the methods of this run are equal to
 # those of the loaded program, and when the loop did nothing else.
 

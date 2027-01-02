@@ -76,7 +76,7 @@ function test_client_parts()
     pop!(HTTP.ConnectionRequest.NO_PROXY)
     @test HTTP.sniff("  <html>") == "text/html; charset=utf-8" && HTTP.sniff("%PDF-1.4") == "application/pdf"
     @test HTTP.Cookies.isurlchar('a') && !HTTP.Cookies.isurlchar(' ')
-    # The load writes the limit. Giulia does not have the types of the pools, so a method for them stops, and the other constants have their values all the same.
+    # The load writes the limit. Leia does not have the types of the pools, so a method for them stops, and the other constants have their values all the same.
     @test HTTP.Connections.default_connection_limit[] >= 16 || HTTP.Connections.getpool(nothing, TCPSocket) === nothing
     @test length(HTTP.STREAM_LAYERS) == 2 && HTTP.HeadersRequest.USER_AGENT[] == string("HTTP.jl/", VERSION)
 end

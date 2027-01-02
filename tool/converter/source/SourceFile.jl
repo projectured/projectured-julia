@@ -35,7 +35,7 @@ is_static_branch(node::SourceNode) = kind(node) == K"macrocall" && get_text(get_
 """
 Read the statements of the file `path` with their comments. A comment that stands directly above a definition belongs to it, and so
 does a comment with an empty line behind it, because it says something about the code below. A comment directly above another
-statement, such as an `export`, belongs to a statement that the program in Giulia does not have.
+statement, such as an `export`, belongs to a statement that the program in Leia does not have.
 """
 function read_source_file(path::String)
     text = replace(read(path, String), "\r\n" => "\n")     # Julia reads the line end of Windows in a text as `\n` too
@@ -70,7 +70,7 @@ function read_source_file(path::String)
         end
         (is_leaf(node) || kind(node) == K"macro_name") && return nothing      # the name of a module, or a condition
         read_gap!(get_first(node))
-        if kind(node) == K"doc" && kind(last(get_parts(node))) == K"module"    # the program in Giulia has no module that keeps the docstring
+        if kind(node) == K"doc" && kind(last(get_parts(node))) == K"module"    # the program in Leia has no module that keeps the docstring
             lost_count += count(==('\n'), get_text(first(get_parts(node)))) + 1
             is_attached && (lost_count += count(==('\n'), pop!(groups)) + 1)
             place = get_first(last(get_parts(node)))
@@ -112,9 +112,9 @@ What the source gave for the text of a definition. `state` is one of these:
 - `:source`: the text is that of the source.
 - `:joined`: the text is that of the source around the parts that the converter changed.
 - `:converted`: the text is that of the converter, because the two have no common shape.
-- `:refused`: the same, because Giulia refused the text with the form of the source.
-- `:stopped`: the method has a body that only stops, because Giulia has no form for its code yet.
-- `:added`: the converter made the definition, or a person wrote it for Giulia.
+- `:refused`: the same, because Leia refused the text with the form of the source.
+- `:stopped`: the method has a body that only stops, because Leia has no form for its code yet.
+- `:added`: the converter made the definition, or a person wrote it for Leia.
 
 `changes` says what a joined text has in another form than the source.
 """

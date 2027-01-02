@@ -1,5 +1,5 @@
 # Measures the cycle of an agent in Julia: one change of the program "key press", from the new place for the work until every test has a known result. The
-# plan is plan/pending/the-same-json-editor-is-measured-in-giulia-and-in-julia.md.
+# plan is plan/pending/the-same-json-editor-is-measured-in-leia-and-in-julia.md.
 #
 #     julia --startup-file=no tool/converter/measure-cycle.jl <folder> (--tests=<folder> | --texts=<folder>) [<option>...]
 #

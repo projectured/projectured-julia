@@ -1,8 +1,8 @@
 # Tests the JSON editor in its window, and the folder with the same editor that a person gets.
 #
-#     julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl [<giulia> [<folder>]]
+#     julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl [<leia> [<folder>]]
 #
-# Without <giulia>, the tests of the program run in Julia only. With it, they also run in Giulia. Then `ProgramFolder.jl` makes the folder
+# Without <leia>, the tests of the program run in Julia only. With it, they also run in Leia. Then `ProgramFolder.jl` makes the folder
 # `json-editor` and its archive in <folder>. The editor of the unpacked archive gets the 1,000 inputs of `JsonWindowInputs.txt`, each key and click
 # of `JsonWindowEvents.jl`, and the sessions of `JsonWindowSession.jl`, and each line of its output must be equal to that of Julia. It runs in a
 # system that has only the library of C.
@@ -17,7 +17,7 @@ using Logging, Test
 include(joinpath(@__DIR__, "LibraryFolders.jl"))
 include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
-using .ConverterModule: ask_command, ask_giulia, compare_test_outcomes, run_giulia_server
+using .ConverterModule: ask_command, ask_leia, compare_test_outcomes, run_leia_server
 include(joinpath(@__DIR__, "ProgramFolder.jl"))
 
 const WINDOW_RULES = include(joinpath(@__DIR__, "JsonWindowRules.jl"))
@@ -26,28 +26,28 @@ const EVENT_PROCESS_COUNT = 4
 const JULIA_PROGRAM = string("import SimpleDirectMediaLayer, ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON, Logging; Logging.disable_logging(Logging.Error); ",
     "include(", repr(joinpath(@__DIR__, "JsonWindow.jl")), "); exit(JsonWindow.run_json_editor(ARGS))")
 
-# Giulia looks for a library in the folders of the system. These are the folders of the files that Julia uses.
+# Leia looks for a library in the folders of the system. These are the folders of the files that Julia uses.
 const LIBRARY_FOLDERS = find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])
 
 "The outcomes of the tests of the window program in both languages. The editor for a person goes into `folder`."
-function run_window_tests(giulia_file::String, folder::String)
-    program = convert_program(WINDOW_RULES, read_giulia_library(giulia_file, WINDOW_RULES), "json")
+function run_window_tests(leia_file::String, folder::String)
+    program = convert_program(WINDOW_RULES, read_leia_library(leia_file, WINDOW_RULES), "json")
     return mktempdir() do parent
         store = joinpath(parent, "store")
-        answer = ask_giulia(program, giulia_file; store, stops = true)
+        answer = ask_leia(program, leia_file; store, stops = true)
         outcomes = nothing
-        run_giulia_server(giulia_file, store) do command
+        run_leia_server(leia_file, store) do command
             outcomes = compare_test_outcomes(program, answer, ask_command(command, ["test", WINDOW_RULES.branch, "--all"]))
-            write_program_folder(JSON_EDITOR, command, giulia_file, WINDOW_RULES.branch, LIBRARY_FOLDERS, folder)
+            write_program_folder(JSON_EDITOR, command, leia_file, WINDOW_RULES.branch, LIBRARY_FOLDERS, folder)
         end
         outcomes
     end
 end
 
 """
-The uses of a type parameter in `executable` that end the window, because Giulia does not have them yet in a call that selects its method in the run. No
-`catch` takes this end, so the policy for the faults can not keep the window open. Giulia writes the message of each use into the executable. A struct has a
-name of Giulia there, so the result has `a struct` in its place.
+The uses of a type parameter in `executable` that end the window, because Leia does not have them yet in a call that selects its method in the run. No
+`catch` takes this end, so the policy for the faults can not keep the window open. Leia writes the message of each use into the executable. A struct has a
+name of Leia there, so the result has `a struct` in its place.
 """
 function find_window_ends(executable::String)
     ending = " in a call that selects its method in the run"
@@ -66,14 +66,14 @@ another caret, another picture or another fault.
 function find_event_differences(folder::String)
     step = EVENT_PROCESS_COUNT
     start(command) = (output = tempname(); (output = output, process = run(pipeline(command; stdout = output); wait = false)))
-    giulia_runs = [start(make_editor_command(folder, `$first $step`)) for first in 1:step]
+    leia_runs = [start(make_editor_command(folder, `$first $step`)) for first in 1:step]
     julia_runs = [start(make_julia_command(`$first $step`)) for first in 1:step]
     count = length(JsonWindow.list_events())
-    lines, expected = join_event_lines(giulia_runs, count), join_event_lines(julia_runs, count)
+    lines, expected = join_event_lines(leia_runs, count), join_event_lines(julia_runs, count)
     places = findall(expected .!= lines)
     # The time between two clicks comes from the clock, so a slow computer can make two clicks of a double click. So each of these events runs one more time alone.
-    rows = [(julia = run_event(place), giulia = readchomp(make_editor_command(folder, `$place $count`))) for place in places[1:min(end, 20)]]
-    return length(places) > 20 ? rows : filter(row -> row.julia != row.giulia, rows)
+    rows = [(julia = run_event(place), leia = readchomp(make_editor_command(folder, `$place $count`))) for place in places[1:min(end, 20)]]
+    return length(places) > 20 ? rows : filter(row -> row.julia != row.leia, rows)
 end
 
 "The lines of all `count` events in their order, from the outputs of processes that each ran every n-th event."
@@ -96,8 +96,8 @@ each with its number, so that a red run shows its cause.
 function has_same_lines(expected::Vector{String}, lines::Vector{String})
     is_wrong(place) = (line = get(expected, place, ""); line != get(lines, place, "") || endswith(line, JsonWindow.EMPTY_PICTURE))
     places = findall(is_wrong, 1:max(length(expected), length(lines)))
-    isempty(places) || println(length(places), " lines differ or show nothing, of ", length(expected), " in Julia and ", length(lines), " in Giulia")
-    foreach(place -> println("line ", place, "\nJulia:  ", get(expected, place, "no line"), "\nGiulia: ", get(lines, place, "no line")), first(places, 10))
+    isempty(places) || println(length(places), " lines differ or show nothing, of ", length(expected), " in Julia and ", length(lines), " in Leia")
+    foreach(place -> println("line ", place, "\nJulia:  ", get(expected, place, "no line"), "\nLeia: ", get(lines, place, "no line")), first(places, 10))
     return isempty(places)
 end
 
@@ -166,8 +166,8 @@ Logging.disable_logging(Logging.Info)
         folder = joinpath(place, "json-editor")
         @testset "in both languages" begin
             rows = run_window_tests(abspath(ARGS[1]), joinpath(parent, "json-editor"))
-            foreach(row -> println(row.name, ": Julia ", row.julia, ", Giulia ", row.giulia, " ", first(row.fault, 2000)), rows)
-            @test length(rows) == 7 && all(row -> row.julia == "passed" && row.giulia == "passed", rows)
+            foreach(row -> println(row.name, ": Julia ", row.julia, ", Leia ", row.leia, " ", first(row.fault, 2000)), rows)
+            @test length(rows) == 7 && all(row -> row.julia == "passed" && row.leia == "passed", rows)
         end
         @test find_window_ends(joinpath(parent, "json-editor", "bin", "json-editor")) == []
         run(`tar --extract --file $(write_program_archive(joinpath(parent, "json-editor"))) --directory $place`)
@@ -182,7 +182,7 @@ Logging.disable_logging(Logging.Info)
             log = tempname()
             @test has_same_lines(expected, readlines(pipeline(make_editor_command(folder, `session`); stderr = log)))
             messages = [chopprefix(line, "┌ Error: ") for line in eachline(log) if startswith(line, "┌ Error: ")]
-            # An equal fault has one message. The body of the third one only stops in Giulia. A line of the log that has no text is an error too.
+            # An equal fault has one message. The body of the third one only stops in Leia. A line of the log that has no text is an error too.
             @test length(messages) == length(records) == 3 && messages[1:2] == [record.message for record in records[1:2]]
             @test startswith(messages[end], "[fault] evaluate in SessionStopOperation: the program has no text for ")
         end
@@ -203,7 +203,7 @@ Logging.disable_logging(Logging.Info)
         end
         @testset "each key and click" begin
             differences = find_event_differences(folder)
-            foreach(row -> println("Julia:  ", row.julia, "\nGiulia: ", row.giulia), first(differences, 20))
+            foreach(row -> println("Julia:  ", row.julia, "\nLeia: ", row.leia), first(differences, 20))
             @test isempty(differences)
         end
         @testset "$INPUT_COUNT inputs" begin

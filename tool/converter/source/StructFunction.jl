@@ -8,9 +8,9 @@
 #         Lamp{D}(parts) where {D} = (check_parts(D); new{D}(parts))
 #     end
 #
-# Giulia takes only fields and constructors there, so each other function stands outside. A function with a plain name such as `check_parts` belongs to
+# Leia takes only fields and constructors there, so each other function stands outside. A function with a plain name such as `check_parts` belongs to
 # the body in Julia, and no code outside sees it. So it gets the name of the struct behind its own name: `check_parts_Lamp`. A method of a function that
-# exists, such as `Base.length(lamp::Lamp) = 1`, keeps its name. A function that a line such as `global reset` names stays in the body, also in Giulia.
+# exists, such as `Base.length(lamp::Lamp) = 1`, keeps its name. A function that a line such as `global reset` names stays in the body, also in Leia.
 
 "The definition of a struct without the functions that are no constructors, and a definition for each of these functions. Another definition stays alone."
 function take_struct_functions(definition::Definition)

@@ -1,14 +1,14 @@
 # Runs the tests that need new code in an executable.
 #
-# Giulia runs new code with `run_code`, and only an executable of `giulia build` can do this: its file says where the store
-# with the program and the compiler is. So `giulia test` runs in a branch whose `run_code` only stops. No `catch` of a test
+# Leia runs new code with `run_code`, and only an executable of `leia build` can do this: its file says where the store
+# with the program and the compiler is. So `leia test` runs in a branch whose `run_code` only stops. No `catch` of a test
 # takes this stop, so each test that comes to new code ends there, and the reason says so. One executable then runs each of
 # these tests in a process of its own, and a test that ends its process ends no other one.
 
-"The function of Giulia that runs new code. A program has it when the `branch_functions` of its rules name it."
+"The function of Leia that runs new code. A program has it when the `branch_functions` of its rules name it."
 const NEW_CODE_FUNCTION = "run_code"
 
-"The reason of a test that comes to new code in `giulia test`."
+"The reason of a test that comes to new code in `leia test`."
 const NEW_CODE_STOP = "only an executable can run new code"
 
 "The method of `run_code` that each other one calls, with a body that only stops."
@@ -18,7 +18,7 @@ const STOPPING_NEW_CODE = """
     end
     """
 
-"How many seconds a test has in an executable. `giulia test` gives it one second, but the first new code starts the compiler."
+"How many seconds a test has in an executable. `leia test` gives it one second, but the first new code starts the compiler."
 const EXECUTABLE_TEST_LIMIT = 60
 
 """
@@ -38,20 +38,20 @@ const SHOWN_OUTPUT_LENGTH = 1000
 
 runs_new_code(rules::ProgramRules) = any(((branch, functions),) -> NEW_CODE_FUNCTION in functions, rules.branch_functions)
 
-"What Giulia says about all tests of the program in its branch, in the form of `giulia test`, and the names of the tests that ran in an executable."
-function run_all_tests(program::ConvertedProgram, giulia_answer::GiuliaAnswer, command::String)
-    runs_new_code(program.names.rules) && return run_tests_with_new_code(program, giulia_answer, command)
-    return (answer = run_giulia_tests(program, giulia_answer, command), executable_tests = String[])
+"What Leia says about all tests of the program in its branch, in the form of `leia test`, and the names of the tests that ran in an executable."
+function run_all_tests(program::ConvertedProgram, leia_answer::LeiaAnswer, command::String)
+    runs_new_code(program.names.rules) && return run_tests_with_new_code(program, leia_answer, command)
+    return (answer = run_leia_tests(program, leia_answer, command), executable_tests = String[])
 end
 
 """
 The same for a program with `run_code`. A test that does not pass in the executable keeps its list of the used methods, which
-`giulia test` gave up to the new code.
+`leia test` gave up to the new code.
 """
-function run_tests_with_new_code(program::ConvertedProgram, giulia_answer::GiuliaAnswer, command::String)
+function run_tests_with_new_code(program::ConvertedProgram, leia_answer::LeiaAnswer, command::String)
     branch = program.names.rules.branch
     answer = with_changed_branch(command, branch, STOPPING_NEW_CODE; replaces = true) do test_branch
-        run_giulia_tests(program, giulia_answer, command, test_branch)
+        run_leia_tests(program, leia_answer, command, test_branch)
     end
     problems = filter(needs_executable, answer["problems"])
     write_test_progress(stderr, string(answer["passed"], " passed in the store, ", length(answer["problems"]) - length(problems), " did not pass, ", length(answer["blocked"]),
@@ -82,9 +82,9 @@ function with_changed_branch(ask, command::String, branch::String, text::String;
     try
         answer = ask_command(command, ["set", changed, "--from", string(number), "--all"]; input = text)
         changes, errors = get(answer, "changes", []), get(answer, "errors", [])
-        # A program without the group `main.gl` gets this group too, with its first definition there.
-        kinds = [change["change"] for change in changes if !endswith(change["slot"], ".gl")]
-        kinds == [replaces ? "changed" : "added"] || error("Giulia does not take the definition for the tests with new code. Its changes are ", first(string(changes), 1000),
+        # A program without the group `main.leia` gets this group too, with its first definition there.
+        kinds = [change["change"] for change in changes if !endswith(change["slot"], ".leia")]
+        kinds == [replaces ? "changed" : "added"] || error("Leia does not take the definition for the tests with new code. Its changes are ", first(string(changes), 1000),
             ", its errors are ", first(string(errors), 1000), ", and the other parts of its answer are ", join(sort!(collect(keys(answer))), ", "))
         return ask(changed)
     finally
@@ -94,7 +94,7 @@ end
 
 """
 The outcomes of the tests with the `names`, such as `test_sheet()`, in one executable of the program in `branch`: `nothing` for a
-test that passes, and else the outcome and its reason, as `giulia test` names them.
+test that passes, and else the outcome and its reason, as `leia test` names them.
 """
 function run_executable_tests(program::ConvertedProgram, command::String, branch::String, names::Vector{String})
     start = "run_named_test"
@@ -105,7 +105,7 @@ function run_executable_tests(program::ConvertedProgram, command::String, branch
         file = joinpath(folder, "tests")
         with_changed_branch(command, branch, write_test_start(start, names)) do test_branch
             answer = ask_command(command, ["build", test_branch, "$start(Vector{String})", file]; limit = 4 * 3600)
-            isfile(file) || error("Giulia builds no executable for the tests with new code: ", first(string(answer), 2000))
+            isfile(file) || error("Leia builds no executable for the tests with new code: ", first(string(answer), 2000))
         end
         write_test_progress(stderr, "the executable is built")
         asyncmap(names; ntasks = get_test_process_count()) do name
@@ -127,11 +127,11 @@ end
 
 """
 The outcome of one test in its own process, or `nothing` when it passes. The process gets a new folder as its folder and as its
-`HOME`, and no network when the system allows this. A form that Giulia does not have ends the process also when a `catch` waits.
+`HOME`, and no network when the system allows this. A form that Leia does not have ends the process also when a `catch` waits.
 """
 function run_executable_test(file::String, name::String, limit = EXECUTABLE_TEST_LIMIT)
     return mktempdir() do folder
-        command = addenv(Cmd(`$(find_network_limit()) $file $name`; dir = folder, ignorestatus = true), "HOME" => folder, "GIULIA_MISSING_FORM" => "stop")
+        command = addenv(Cmd(`$(find_network_limit()) $file $name`; dir = folder, ignorestatus = true), "HOME" => folder, "LEIA_MISSING_FORM" => "stop")
         output, errors = joinpath(folder, "output"), joinpath(folder, "errors")
         process = run(pipeline(command; stdin = devnull, stdout = output, stderr = errors); wait = false)
         is_late = Ref(false)

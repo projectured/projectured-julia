@@ -19,13 +19,13 @@ function add_editor_functions()
 end
 
 """
-Give the page About the language that runs the program: Giulia and its commit. The page shows a constant, and the converter writes the value that the constant has in this
-process. The variable `GIULIA_COMMIT` names the commit, because a build can take another one than the file `giulia-commit` of the converter.
+Give the page About the language that runs the program: Leia and its commit. The page shows a constant, and the converter writes the value that the constant has in this
+process. The variable `LEIA_COMMIT` names the commit, because a build can take another one than the file `leia-commit` of the converter.
 """
 function set_language_text!()
-    commit = get(ENV, "GIULIA_COMMIT", "")
-    isempty(commit) && (commit = strip(read(joinpath(@__DIR__, "..", "giulia-commit"), String)))
-    Core.eval(ProjecturedPlatform.HelpModule, :(const _LANGUAGE_TEXT = $(string("Giulia ", first(commit, 9)))))
+    commit = get(ENV, "LEIA_COMMIT", "")
+    isempty(commit) && (commit = strip(read(joinpath(@__DIR__, "..", "leia-commit"), String)))
+    Core.eval(ProjecturedPlatform.HelpModule, :(const _LANGUAGE_TEXT = $(string("Leia ", first(commit, 9)))))
     return nothing
 end
 
@@ -36,7 +36,7 @@ make_method_questions() = [
     MethodQuestion(ProjecturedKernel.SelectionModule, :has_index, getindex, [nothing, nothing]),
     MethodQuestion(ProjecturedKernel.EditorModule, :has_backend_output, ProjecturedKernel.EditorModule.get_backend_output, [nothing])]
 
-"The functions of the kernel that read the methods of a function, which Giulia can not do. The converter writes the list that each call gives."
+"The functions of the kernel that read the methods of a function, which Leia can not do. The converter writes the list that each call gives."
 const METHOD_LIST_FUNCTIONS = Function[ProjecturedKernel.ToolModule.collect_method_keys, ProjecturedKernel.LlmModule.get_llm_backend_names,
     ProjecturedKernel.AgentModule._collect_val_kinds, ProjecturedKernel.EditorModule._collect_wrapper_keywords, ProjecturedKernel.EditorModule.collect_backend_types]
 
@@ -54,7 +54,7 @@ function make_kernel_rules(name::String, modules, entries, find_area; replacemen
     documents, lists, bindings = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule, ProjecturedKernel.GestureBindingModule
     return ProgramRules(name, EDITOR_ROOT, modules, entries, find_area;
         replacements = [joinpath(@__DIR__, file) for file in replacements],
-        has_one_thread = true, # all tasks of a program run on one thread in Giulia
+        has_one_thread = true, # all tasks of a program run on one thread in Leia
         type_functions = Function[documents._get_cell_layout_value_type],
         list_functions,
         method_questions = [make_method_questions(); method_questions],
@@ -142,7 +142,7 @@ function make_editor_rules(name::String, modules, entries, find_area; fixed_type
             ProjecturedPlatform.TaskModule.StreamWindow, ProjecturedPlatform.WidgetModule._TableHeaderLevels, Regex, fixed_types...],
         method_questions = [MethodQuestion(naturals, :has_syntax_projection_method, naturals.make_syntax_projection, [nothing]),
             MethodQuestion(settings, :has_own_settings_method, settings.apply_settings!, [nothing, nothing], Tuple{Any, settings.SettingsGroup}), method_questions...],
-        # The others read the methods of a function or the types of the loaded modules, which Giulia can not do.
+        # The others read the methods of a function or the types of the loaded modules, which Leia can not do.
         list_functions = Function[METHOD_LIST_FUNCTIONS..., ProjecturedPlatform.WidgetModule.collect_graphics_projection_types,
             ProjecturedPlatform.NaturalModule._collect_syntax_projection_types, ProjecturedPlatform.SerializationModule.collect_file_formats,
             ProjecturedPlatform.DomainModule.compute_loaded_subtypes, ProjecturedPlatform.DomainModule.compute_concrete_subtypes, ProjecturedPlatform.DomainModule.compute_document_types,

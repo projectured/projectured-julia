@@ -1,5 +1,5 @@
 # Measures the JSON editor without a window, the program "key press", in Julia. The plan is
-# plan/pending/the-same-json-editor-is-measured-in-giulia-and-in-julia.md.
+# plan/pending/the-same-json-editor-is-measured-in-leia-and-in-julia.md.
 #
 #     julia --startup-file=no tool/converter/measure-editor.jl <folder> [<option>...]
 #
@@ -13,8 +13,8 @@
 #                     Without `--part`, both parts run.
 # --groups=<names>    some groups of the times, as `Compile,Tests`. The table has the rows of all groups that ran in the folder.
 #                     Compile: the package in a new process and in an open session. Build: the executables. Tests: the tests of the text. Run: the start and the keys.
-# --text=<folder>     the converted text of the editor: `program.gl` for both languages, `head.jl` and `tail.jl` only for Julia, and `only-giulia.gl` only
-#                     for Giulia. The command then measures it, and the original packages as the control. The control has only the rows that show if
+# --text=<folder>     the converted text of the editor: `program.leia` for both languages, `head.jl` and `tail.jl` only for Julia, and `only-leia.leia` only
+#                     for Leia. The command then measures it, and the original packages as the control. The control has only the rows that show if
 #                     the converted text is slower: the compile from nothing, the package, the first way to an executable, and the tests of the converted
 #                     text after an edit. The better one of the two programs counts for Julia.
 # --program=<name>    only `converted` or only `original`, with all rows. Nothing then compares the work of the two programs.
@@ -50,9 +50,9 @@ function describe_text(stream::IO, folder)
     println(stream, "- Both languages compile the converted text: ", describe(get_text_file(folder)), ".")
     println(stream, "- Only Julia has ", join([describe(file) for file in [joinpath(folder, "head.jl"), joinpath(folder, "tail.jl"), joinpath(@__DIR__, "measure", "JuliaSupport.jl")]], "; "),
         ". The first two have: ", join(["`$line`" for name in ["head.jl", "tail.jl"] for line in eachline(joinpath(folder, name)) if !isempty(line)], ", "), ".")
-    support = joinpath(folder, "only-giulia.gl")
+    support = joinpath(folder, "only-leia.leia")
     names = sort!(unique(String(found[1]) for found in eachmatch(r"^function ([^\s({]+)"m, read(support, String))))
-    println(stream, "- Only Giulia has ", describe(support), ". Julia has these functions itself: ", join(["`$name`" for name in names], ", "), ".")
+    println(stream, "- Only Leia has ", describe(support), ". Julia has these functions itself: ", join(["`$name`" for name in names], ", "), ".")
     return nothing
 end
 
