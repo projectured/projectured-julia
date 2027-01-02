@@ -1395,7 +1395,7 @@ another name, one run is red, and the next one compares with it.
 | A replacement is older than its definition, has no definition, or Leia refuses it. | Compare both forms, as [Replace a definition](#replace-a-definition) says. |
 | The table and Leia differ. | Correct the table, as [Follow the language](#follow-the-language) says. |
 | The converter can not read a form, or Leia gives an error without a definition. | Correct the converter. |
-| The step "The age of the commit of Leia" fails: the fixed commit is not the newest one, and it is seven days old or more. | [Move the fixed commit](#move-the-fixed-commit). |
+| The step "The age of the commit of Leia" fails: the fixed commit is not the newest one, and its language is seven days old or more. | [Move the fixed commit](#move-the-fixed-commit). |
 | Another step before or after the reports fails. | Read its log. |
 
 A change of the counts makes no run red. Look at the list "no longer accepted, with the same Julia
@@ -1475,7 +1475,11 @@ The table follows Leia in one commit of this repository, which also changes the 
    git -C ../leia rev-parse HEAD > tool/converter/leia-commit
    ```
 
-The commit must be on `main` of Leia, because GitHub gives the run no other one.
+The commit must be on `main` of Leia, or on another branch that stays there, because GitHub gives the run no other one.
+
+**The fixed commit is on the branch `converter-base` of Leia now.** It is the commit f12d580f8 of 2026-12-31 with only the new name of the language, because the converter writes the name and
+the file ending, and the commits before the rename have the old ones. This branch never goes to `main` of Leia. Its commit keeps the author date of f12d580f8, so the seven days of the daily run count from the day of the
+language. The next move of the fixed commit takes a commit of `main` again, and then the branch can go.
 
 The first line of `write-day.jl` and of the tests of the converter says whether their build of Leia is the fixed commit.
 A run with another commit does not show that the daily run passes.
