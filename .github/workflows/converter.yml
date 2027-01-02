@@ -15,9 +15,9 @@ on:
         options: [none, kernel, platform, formats]
         default: none
       check:
-        description: Check the whole editor in one round, or run the tests of the formats in four parts, in place of the daily run
+        description: Print the text of the whole editor, or print and check it in one round, or run the tests of the formats in four parts, in place of the daily run
         type: choice
-        options: [none, editor, tests]
+        options: [none, text, editor, tests]
         default: none
       machines:
         description: How many machines the four parts of the tests use at the same time
@@ -227,7 +227,7 @@ jobs:
   # check together do not fit into the memory of one machine. `.github/complete-check/watch.sh` ends a step before the machine ends.
   text:
     name: The text of the editor
-    if: inputs.check == 'editor'
+    if: inputs.check == 'text' || inputs.check == 'editor'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env: *environment
@@ -259,6 +259,7 @@ jobs:
   check:
     name: The check of the whole text
     needs: text
+    if: inputs.check == 'editor'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env: *environment
