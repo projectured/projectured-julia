@@ -104,6 +104,21 @@ function ask_giulia(program::ConvertedProgram, giulia_file::String; store::Union
     return answer
 end
 
+"""
+The file with the output of the server for the store in `folder`. It stands beside the store. With the variable `SERVER_OUTPUT` of the
+environment, it stands in the folder that the variable names, so it stays when the store goes away.
+"""
+function get_output_file(folder::String)
+    haskey(ENV, "SERVER_OUTPUT") || return string(folder, "-output.txt")
+    return joinpath(mkpath(ENV["SERVER_OUTPUT"]), string(replace(strip(folder, '/'), '/' => '_'), "-output.txt"))
+end
+
+"The end of what the server for the store in `folder` wrote."
+function read_last_output(folder::String)
+    file = get_output_file(folder)
+    return isfile(file) ? last(read(file, String), 3000) : ""
+end
+
 "Whether a server runs for the store with this command. Without one, the exit code of a command is 100."
 has_server(command::String) = isfile(command) && run(pipeline(ignorestatus(`$command list main`); stdout = devnull, stderr = devnull)).exitcode != 100
 
@@ -116,7 +131,7 @@ environment gives another seed, to test that the numbers do not depend on the or
 """
 function run_giulia_server(ask, giulia_file::String, folder::String)
     # The server writes its faults into its output at each time. A pipe that nobody reads stops it, so the output is a file.
-    output = string(folder, "-output.txt")
+    output = get_output_file(folder)
     write(output, "")                                  # an earlier server of the store wrote that it is ready
     command = addenv(Cmd(`$giulia_file start $folder`; dir = dirname(giulia_file)), "GIULIA_SEED" => get(ENV, "GIULIA_SEED", "1"))
     server = run(pipeline(command; stdout = output, stderr = output, append = true); wait = false)
@@ -128,7 +143,7 @@ function run_giulia_server(ask, giulia_file::String, folder::String)
         ask(joinpath(folder, "giulia"))
         return true
     catch
-        println(stderr, "The last output of the server of Giulia:\n", last(read(output, String), 3000))
+        println(stderr, "The last output of the server of Giulia:\n", read_last_output(folder))
         rethrow()
     finally
         kill(server); wait(server)
@@ -825,10 +840,17 @@ get_group_name(program::ConvertedProgram, file::String) = replace(get_source_pat
 Send a command to a server of Giulia, and return its answer. The exit code says no more than
 the answer. The lists of an answer have a limit, and `--all` gives each entry. An answer that
 leaves entries out is an error here, because a definition without a message counts as accepted. A command without an answer after
-`limit` seconds is an error too, with the processes of the server in its message.
+`limit` seconds is an error too, with the processes of the server in its message. An empty answer is a fault of the server, such as a
+request that filled its memory, and it has the last output of the server. When the server ended too, it is an error.
 """
 function ask_command(command::String, arguments; input = "", limit = compute_time_limit(input))
-    answer = read_json(run_request(command, arguments, input, limit))
+    text = run_request(command, arguments, input, limit)
+    if isempty(strip(text))
+        request, output = first(join(arguments, ' '), 300), read_last_output(dirname(command))
+        has_server(command) || error("the server of Giulia ended during `giulia ", request, "`. Its last output:\n", output)
+        return Dict{String, Any}("error" => string("a fault in the server: `giulia ", request, "` ended without an answer. The last output of the server:\n", output))
+    end
+    answer = read_json(text)
     answer isa Dict || error("`giulia ", join(arguments, ' '), "` gives no answer, which means that it does not know this form of the command")
     haskey(answer, "left_out") && error("the answer of `giulia ", join(arguments, ' '), "` is not complete: ", answer["left_out"])
     return answer

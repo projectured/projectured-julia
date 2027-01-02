@@ -96,7 +96,7 @@ const LARGEST_TEST_COUNT = 200
 
 """
 What Giulia says about all tests of the program in `branch`. After a fault of the server, such as a full memory region, the
-tests run in parts, and each half of a part with a fault is a part of its own. A test that has a fault alone gets the outcome
+tests run in parts, each with at most half of the tests, and each half of a part with a fault is a part of its own. A test that has a fault alone gets the outcome
 `fault`, with the text of the fault as its reason.
 """
 function run_giulia_tests(program::ConvertedProgram, giulia_answer::GiuliaAnswer, command::String, branch::String = program.names.rules.branch)
@@ -106,7 +106,7 @@ function run_giulia_tests(program::ConvertedProgram, giulia_answer::GiuliaAnswer
     things = unique(program.definitions[index].thing for index in giulia_answer.kept)
     names = [get_name(program.names, thing) for thing in things if thing !== nothing && haskey(program.names.tests, thing)]
     outcomes = Dict{String, Any}("passed" => 0, "problems" => Any[], "blocked" => Any[])
-    foreach(part -> add_test_outcomes!(outcomes, command, branch, collect(part)), Iterators.partition(names, LARGEST_TEST_COUNT))
+    foreach(part -> add_test_outcomes!(outcomes, command, branch, collect(part)), Iterators.partition(names, clamp(cld(length(names), 2), 1, LARGEST_TEST_COUNT)))
     return outcomes
 end
 

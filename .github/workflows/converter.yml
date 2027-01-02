@@ -28,6 +28,14 @@ on:
         description: The parts of the tests that run, as a list of the numbers 1 to 4
         type: string
         default: '[1, 2, 3, 4]'
+      tests:
+        description: How many test functions each part runs, spread over its suites, or 0 for all of them
+        type: string
+        default: '0'
+      late_code:
+        description: Giulia makes the machine code of a function when a test calls it first, in place of all code before the tests
+        type: boolean
+        default: true
 
 permissions:
   actions: read            # the reports of the run before
@@ -338,9 +346,15 @@ jobs:
       - name: The log of the build
         if: ${{ !cancelled() }}
         run: cut -c1-2000 kept/build.log.output
-      # Mesa draws with the processor when SDL asks for OpenGL.
+      # The lists are those of the builder of Julia.
+      - name: The fonts, the guides and the web client beside the executable
+        run: |
+          julia --startup-file=no --project=environment/all --eval 'using ProjecturedBuilder
+              bundle_fonts!("kept/program"); bundle_assets!(BuildContext(pwd()), PROJECTURED_ASSETS, "kept/program")'
+      # Mesa draws with the processor when SDL asks for OpenGL. Another computer has no checkout, so the program runs without the fonts and the guides of this one.
       - name: The first window, and ten keys and clicks
         run: |
+          mv asset documentation "$RUNNER_TEMP"
           sudo apt-get install -y -q --no-install-recommends xvfb libxtst6 libgl1 libgl1-mesa-dri
           .github/complete-check/watch.sh 10 kept/start.log python3 .github/complete-check/window.py kept
       - name: The log of the window
@@ -382,7 +396,11 @@ jobs:
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
           FORMAT_PART: ${{ matrix.part }}
+          FORMAT_TEST_COUNT: ${{ inputs.tests || '0' }}
+          GIULIA_LATE_CODE: ${{ inputs.late_code && '0' || '-1' }}
           REFUSED_REQUESTS: ${{ github.workspace }}/count/refused
+          SERVER_OUTPUT: ${{ github.workspace }}/count/server
+          GIULIA_NOTES: ${{ github.workspace }}/count/notes.txt
           TEST_PROCESSES: 3
         run: >-
           .github/complete-check/watch.sh 56 count/count.log julia --startup-file=no --heap-size-hint=4G --project=environment/all
@@ -392,6 +410,11 @@ jobs:
         run: |
           tail -n 40 count/count.log.output | cut -c1-400
           { echo '```'; grep -E 'sets that' count/count.log.output; tail -n 1 count/count.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: The notes of the server about the circles
+        if: ${{ !cancelled() && hashFiles('count/notes.txt') != '' }}
+        run: |
+          awk '/^note [0-9]+ round 1 of [0-9]{4,}/ { passes++ } END { print "A circle with 1,000 questions or more began its first round " passes + 0 " times." }' count/notes.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -l count/notes.txt && zstd --rm --quiet count/notes.txt
       - name: The requests that Giulia refused
         if: ${{ !cancelled() && hashFiles('count/refused/*') != '' }}
         run: tar --create --zstd --file count/refused.tar.zst --directory count refused && rm -r count/refused && ls -l count

@@ -12,7 +12,8 @@ struct NoValue end
 
 """
 The signature of a method without the types that have no value in Giulia, in the unions of its arguments. It stays as it is when
-nothing else is in the union, and when another method has the shorter signature, because Giulia keeps only one of the two.
+nothing else is in the union, and when another method has the shorter signature, because Giulia keeps only one of the two. A keyword is
+no part of a signature, so a method that loses only the type of a keyword keeps its own signature.
 """
 function leave_out_missing_types(c::Conversion, signature::Expr, thing)
     thing === nothing && return signature
@@ -21,7 +22,8 @@ function leave_out_missing_types(c::Conversion, signature::Expr, thing)
         get_head(argument) === :(::) ? Expr(:(::), argument.args[1:end-1]..., leave_out_missing_types(c, argument.args[end])) : argument
     shorter = Expr(:call, signature.args[1], map(shorten, signature.args[2:end])...)
     shorter == signature && return signature
-    has_method_with_signature(c, shorter, thing) || return shorter
+    find_places(call) = filter(argument -> get_head(argument) !== :parameters, call.args)
+    find_places(shorter) != find_places(signature) && has_method_with_signature(c, shorter, thing) || return shorter
     # The refusal names the types.
     types = [type for argument in signature.args[2:end] for type in find_missing_types(c, argument)]
     foreach(type -> write_type_value!(c, type), types)
@@ -159,7 +161,7 @@ function has_method_with_signature(c::Conversion, signature::Expr, thing)
     get_argument_type(argument) = get_head(argument) === :kw ? get_argument_type(argument.args[1]) : get_head(argument) === :... ? Vararg{get_argument_type(argument.args[1])} :
         get_head(argument) === :(::) ? something(compute_type(c, argument.args[end]), Any) : Any
     value = find_meaning(c.names, thing...).value
-    types = Any[Core.Typeof(value), map(get_argument_type, arguments)...]
+    types = Any[value isa Type ? Type{value} : typeof(value), map(get_argument_type, arguments)...]         # `Core.Typeof` of a type is not equal to it in Julia 1.14
     least = count(argument -> !(get_head(argument) in (:kw, :...)), arguments) + 1
     signatures = [foldr(UnionAll, collect(values(c.type_variables)); init = Tuple{types[1:count]...}) for count in least:length(types)]
     return any(method -> any(==(method.sig), signatures), Base.invokelatest(methods, value))

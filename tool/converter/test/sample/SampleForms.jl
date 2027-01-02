@@ -2452,6 +2452,15 @@ count_matches(items::Vector{String}, query::Union{AbstractString, Regex}) = coun
 "Without `Regex`, the second method would have the signature of the first one."
 describe_query(query::AbstractString) = string("the text ", query)
 describe_query(query::Union{AbstractString, Regex}) = "a regular expression"
+"A keyword is no part of the signature, so each of these two methods stays without `Regex`."
+measure_title(title::String; query::Union{Regex, Nothing} = nothing) = query === nothing ? length(title) : 0
+struct TitleRow
+    size::Int
+    title::String
+end
+TitleRow(title::String; query::Union{Regex, Nothing} = nothing, more...) = TitleRow(measure_title(title; query), title)
+"Without `Regex`, this constructor would have the signature of the one above."
+TitleRow(title::Union{String, Regex}) = TitleRow(0, "a regular expression")
 mutable struct WorkState
     process::Union{Base.Process, Box, Nothing}
     count::Int

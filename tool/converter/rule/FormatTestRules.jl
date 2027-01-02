@@ -39,6 +39,8 @@ let suites = [getglobal(getglobal(Main, Symbol("Projectured", domain, "Test")), 
         branch_functions = ["giulia-compiler" => ["run_code", "convert_julia_code", "parse_written_code"]],
         helpers = [HelpTable => "HelpTable.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
         julia_tests = layer_guards,
+        # A short run shows first how Giulia treats the program.
+        test_count = parse(Int, get(ENV, "FORMAT_TEST_COUNT", "0")),
         method_questions = [MethodQuestion(ProjecturedJuliaTest, :has_iteration, iterate, [nothing])],
         # The lists of the keys and of the events that a test sends, and the tables of three tests.
         test_constants = [ProjecturedPlatform.StyleModule => (:_IMAGE_SIZE_SOURCE,), ProjecturedPlatformTest => (:POSITION_NAVIGATION_KEYS, :TREE_NAVIGATION_KEYS),

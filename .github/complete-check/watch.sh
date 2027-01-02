@@ -15,7 +15,7 @@ mkdir -p "$(dirname "$log")"
 
 read_memory() { awk '{ value[$1] = $2 } END { printf "%d", (value["MemTotal:"] - value["MemAvailable:"] + value["SwapTotal:"] - value["SwapFree:"]) / 1024 }' /proc/meminfo; }
 read_disk() { df --output=used -m . | tail -n 1 | tr -d " "; }
-count_passes() { if [ -e "${GIULIA_NOTES:-/no notes}" ]; then grep -cE "round 1 of [0-9]{4,}" "$GIULIA_NOTES"; else echo 0; fi; }
+count_passes() { if [ -e "${GIULIA_NOTES:-/no notes}" ]; then grep -cE "^note [0-9]+ round 1 of [0-9]{4,}" "$GIULIA_NOTES"; else echo 0; fi; }
 write_line() { echo "$(date +%T) | ${seconds} s | memory $memory MB, peak $peak MB | disk $disk MB, peak $disk_peak MB | load $(cut -d' ' -f1 /proc/loadavg) | $*" | tee -a "$log"; }
 
 begin=$(date +%s); peak=0; disk_peak=0; shown=-20; stop=

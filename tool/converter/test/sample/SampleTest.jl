@@ -736,6 +736,7 @@ function test_forms()
         @test SampleProgram.list_views(1, "a") isa Vector{Any} && SampleProgram.list_views(1, 2) == [1, 2] && SampleProgram.list_views("a", nothing)[1] == "a" && SampleProgram.join_edges(5, [5, 1]) == [0, 5, 5, 1]
         @test SampleProgram.describe_query("near") == "the text near" && !SampleProgram.is_expression("near")
         @test SampleProgram.measure_query("near") == 4 && SampleProgram.measure_query("", 1) == 0 && SampleProgram.name_outcome(:good) == "good"
+        @test SampleProgram.measure_title("near") == 4 && SampleProgram.TitleRow(3, "far").size == 3
         @test (record = SampleProgram.make_work_record("near"); !SampleProgram.is_started(record) && record.words == ["near"] && SampleProgram.count_open_rules(record) == 0)
         @test SampleProgram.start_work(SampleProgram.Box(2)).process == SampleProgram.Box(2) && SampleProgram.start_work(nothing).process === nothing
     end

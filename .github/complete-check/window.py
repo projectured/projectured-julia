@@ -1,13 +1,16 @@
-"""window.py <folder>: starts the executable `window` of the folder on a virtual screen, and sends ten keys and clicks.
+"""window.py <folder> [--no-store]: starts the executable `program/bin/window` of the folder on a virtual screen, and sends ten keys and clicks.
 
 The folder gets the picture `first.png`, one picture for each step, and `window.log`. The exit code is 0 in this case:
   - the first picture is no empty window
   - the saved file has the typed text
-  - the editor kept no fault, and it still runs at the end
+  - the program reads a guide of its folder `share`
+  - the editor kept no fault, and it still runs at the end. To read the faults, the program runs new code, which needs the store that built it.
+    With `--no-store`, as on another computer, this check does not run.
 """
 import ctypes, json, os, shutil, socket, struct, subprocess, sys, tempfile, time, zlib
 
 folder = os.path.abspath(sys.argv[1])
+has_store = '--no-store' not in sys.argv[2:]
 display, port = ':%d' % (60 + os.getpid() % 900), 9876
 work = tempfile.mkdtemp(prefix='window-')
 os.mkdir(work + '/screen'); os.mkdir(work + '/files')
@@ -31,7 +34,7 @@ environment.update(DISPLAY=display, HOME=work, TMPDIR=work, SDL_AUDIODRIVER='dum
                    **{'XDG_%s_HOME' % name: work + '/' + name.lower() for name in ('CONFIG', 'CACHE', 'DATA', 'STATE')})
 log = open(folder + '/window.log', 'w')
 start = time.time()
-program = subprocess.Popen([folder + '/window', '--root=' + work + '/files', '--mcp=%d' % port, '--assistant=none', document], env=environment, cwd=work + '/files',
+program = subprocess.Popen([folder + '/program/bin/window', '--root=' + work + '/files', '--mcp=%d' % port, '--assistant=none', document], env=environment, cwd=work + '/files',
                            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
 
 
@@ -136,6 +139,14 @@ def read_faults():
     return '' if faults in ('""', '\\"\\"') else faults
 
 
+def check_faults(time_name):
+    if not has_store:
+        print('NOT CHECKED: the faults that the editor kept ' + time_name, flush=True)
+        return
+    faults = read_faults()
+    check('the editor kept no fault ' + time_name, faults == '', faults[:1500])
+
+
 # ── the keys and the clicks ──
 
 x11, test = ctypes.CDLL('libX11.so.6'), ctypes.CDLL('libXtst.so.6')
@@ -173,7 +184,7 @@ send({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
 picture = read_pixels(); save_picture(picture, 'first')
 colors = count_colors(picture)
 check('the first picture is no empty window', colors > 50, '%d colors' % colors)
-check('the editor kept no fault at the start', (faults := read_faults()) == '', faults[:1500])
+check_faults('at the start')
 
 # The tab of the file, the place behind the number 2, an undo of the 7, and the tab of the Explorer. The places fit the first window on this screen.
 STEPS = [('click', '208 151'), ('click', '148 243'), ('key', '5'), ('key', 'Down'), ('key', '7'), ('key', 'Control_L z'), ('key', 'Left'), ('key', '4'), ('key', 'Control_L s'), ('click', '138 151')]
@@ -183,8 +194,12 @@ for number, (kind, value) in enumerate(STEPS, 1):
     print('step %d: %s %s' % (number, kind, value), flush=True)
     if program.poll() is not None:
         end('the program ended with %s in step %d' % (program.poll(), number))
+guide = open(folder + '/program/share/projectured/documentation/design/concepts.md').read()
+answer = ask('tools/call', {'name': 'read_resource', 'arguments': {'uri': 'resource://guide/design/concepts'}})
+found = ''.join(part.get('text', '') for part in answer['result']['content']) if answer and 'result' in answer else str(answer)
+check('the program reads a guide', guide.strip() in found, repr(found[:200]))
 saved = open(document).read()
 check('the saved file has the typed text', ''.join(saved.split()) == '{"a":[1,25,43]}', repr(saved))
-check('the editor kept no fault after the steps', (faults := read_faults()) == '', faults[:1500])
+check_faults('after the steps')
 print(' '.join(' '.join(line.split()) for line in open('/proc/%d/status' % program.pid) if line.startswith(('VmHWM', 'VmRSS'))))
 end()
