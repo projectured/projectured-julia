@@ -147,6 +147,33 @@ def check_tool_verbs():
     check('a picture of the window is an image', len(images) == 1 and base64.b64decode(images[0]['data']).startswith(b'\x89PNG'), repr([{**part, 'data': '…'} for part in parts] or answer)[:600])
     answer = run_code('open_pane!(GraphicsCanvas([GraphicsRect(10, 10, 80, 40; color = StyleColor(1.0, 0.0, 0.0, 1.0))]); title = "Shapes"); length(get_edited_document(find_pane("Shapes")).elements)')
     check('a new pane is found by its title', answer.strip() == '1', repr(answer[:600]))
+    # A person asks for another color: the place in the document gets a new value, and the picture of the pane is an image again.
+    for color in ('StyleColor(0.86, 0.15, 0.15, 1.0)', 'color_red'):
+        answer = run_code('shapes = get_edited_document(find_pane("Shapes")); replace_referenced_value!(shapes.elements[1].color, %s); shapes.elements[1].color == %s' % (color, color))
+        check('a part of the pane gets the color ' + color, answer.strip() == 'true', repr(answer[:600]))
+    answer = ask('tools/call', {'name': 'execute_julia_code', 'arguments': {'code': 'write_part_picture(find_pane("Shapes"))'}})
+    parts = answer['result']['content'] if answer and 'result' in answer else []
+    check('a picture of the pane is an image', [part.get('type') for part in parts].count('image') == 1, repr([{**part, 'data': '…'} for part in parts] or answer)[:600])
+
+
+def read_index_names(text):
+    "The names in the index that the assistant gets with its text: below each module a line with the functions and the values, and a line with the types."
+    lines = text.partition('THE NAMES THAT YOU CAN WRITE')[2].split('\n')
+    return sorted({name for line in lines if line.startswith('  ') for name in line.strip().removeprefix('types: ').split(', ') if not name.startswith('@')})
+
+
+def find_missing_names(names):
+    "Those of the names that the code of a client can not use."
+    if 'every name is there' in run_code('(%s,); print("every name is there")' % ', '.join(names)):
+        return []
+    half = len(names) // 2
+    return names if half == 0 else find_missing_names(names[:half]) + find_missing_names(names[half:])
+
+
+def check_index_names():
+    names = read_index_names(first_answer['result'].get('instructions', '') if first_answer and 'result' in first_answer else '')
+    missing = find_missing_names(names) if names else []
+    check('the code of a client can use each name of the index', len(names) > 300 and not missing, '%d of %d names have no definition: %s' % (len(missing), len(names), ' '.join(missing)))
 
 
 def check_newer_protocol():
@@ -221,7 +248,7 @@ def check_long_command():
 
 # ── the run ──
 
-ask('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'complete-check', 'version': '1'}})
+first_answer = ask('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'complete-check', 'version': '1'}})
 print('the first answer comes %.2f s after the start' % (time.time() - start), flush=True)
 send({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
 picture = read_pixels(); save_picture(picture, 'first')
@@ -240,6 +267,7 @@ for number, (kind, value) in enumerate(STEPS, 1):
 if has_store:
     check_long_command()
     check_tool_verbs()
+    check_index_names()
 guide = open(folder + '/program/share/projectured/documentation/design/concepts.md').read()
 answer = ask('tools/call', {'name': 'read_resource', 'arguments': {'uri': 'resource://guide/design/concepts'}})
 found = ''.join(part.get('text', '') for part in answer['result']['content']) if answer and 'result' in answer else str(answer)
