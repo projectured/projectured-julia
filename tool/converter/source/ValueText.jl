@@ -517,6 +517,13 @@ function make_formatted_call(c::Conversion, value, arguments)
     return Expr(:call, GlobalRef(Base, :sprint), options..., Expr(:->, output, Expr(:support, "show_in_format", output, items...)))
 end
 
+"Whether the function that `invokelatest` calls with `arguments` gets another form from [`make_formatted_call`](@ref)."
+function calls_with_format(c::Conversion, arguments)
+    values = filter(!is_options, arguments)
+    meaning = isempty(values) ? nothing : find_global(c, values[1])
+    return meaning !== nothing && make_formatted_call(c, meaning.value, [filter(is_options, arguments); values[2:end]]) !== nothing
+end
+
 "Whether `argument` is the part of a call with the keywords after the `;`."
 is_options(argument) = get_head(argument) === :parameters
 
@@ -1429,8 +1436,8 @@ function write_call!(c::Conversion, x::Expr)::String
     listed === nothing || return write_value!(c, listed)
     # No form for a function of Julia fits here, because the call must reach the methods of the program.
     thing in c.names.own_things && return write_own_call!(c, meaning, arguments, x)
-    if meaning.value === Base.invokelatest && (OLDER_FORMS in c.forms || !("invokelatest" in c.names.library.names))
-        # Each call of Leia runs the newest code, so a library without `invokelatest` needs only the call itself.
+    if meaning.value === Base.invokelatest && (OLDER_FORMS in c.forms || !("invokelatest" in c.names.library.names) || calls_with_format(c, arguments))
+        # Each call of Leia runs the newest code, so a library without `invokelatest` needs only the call itself. So does a call that gets another form.
         values = filter(!is_options, arguments)
         return write_value!(c, Expr(:call, values[1], filter(is_options, arguments)..., values[2:end]...))
     elseif meaning.value === invoke

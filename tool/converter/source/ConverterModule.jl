@@ -83,11 +83,11 @@ import UUIDs
 using Base.JuliaSyntax: JuliaSyntax, @K_str, @KSet_str, kind, byte_range, sourcetext, has_flags
 using Base.Libc: Libdl
 using Base.ScopedValues: ScopedValues, ScopedValue
-using Base64: base64encode
+using Base64: base64decode, base64encode
 using Dates: Dates, today
 using FileWatching: FileWatching
 using InteractiveUtils: subtypes
-using SHA: sha256
+using SHA: hmac_sha256, sha256
 
 export ProgramRules, ProgramPart, MethodQuestion, make_start_constant, make_package_constants, make_second_julia, read_leia_library, convert_program, ask_leia, write_report, write_day_reports,
     find_run_methods, write_method_list, includes_file_of

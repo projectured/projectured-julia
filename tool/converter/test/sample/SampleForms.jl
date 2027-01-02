@@ -2528,6 +2528,9 @@ count_groups(items::Vector{Int}, size::Int) = [sum(group) for group in Iterators
 write_raw_word(word::String) = sprint(Base.escape_raw_string, word)
 multiply_safely(a::Int, b::Int) = Base.mul_with_overflow(a, b)
 encode_bytes(bytes::Vector{UInt8}) = base64encode(bytes)
+decode_text(text::AbstractString) = String(base64decode(text))
+make_digest(text::String) = bytes2hex(sha256(text))
+sign_text(key::Vector{UInt8}, text::String) = bytes2hex(hmac_sha256(key, text))
 has_program(name::String) = Sys.which(name) !== nothing
 
 "A local function with the name of a variable of a branch that ends before it."
@@ -3199,6 +3202,7 @@ Base.show(io::IO, ::MIME"text/plain", note::PrintedNote) = print(io, "a note: ",
 Base.show(io::IO, mime::MIME"text/html", note::PrintedNote) = (print(io, "<p>"); show(io, MIME("text/plain"), note); print(io, "</p>"))
 print_for_person(value) = sprint(show, MIME"text/plain"(), value)
 print_for_page(note::PrintedNote) = repr(MIME("text/html"), note)
+print_for_model(value) = Base.invokelatest(sprint, show, MIME"text/plain"(), value; context = (:limit => true, :displaysize => (20, 100)))
 get_ending(::MIME"text/html") = ".html"
 get_ending(::MIME) = ".txt"
 list_endings() = [get_ending(MIME("text/html")), get_ending(MIME"text/csv"())]

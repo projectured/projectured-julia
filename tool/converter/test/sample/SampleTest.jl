@@ -751,6 +751,10 @@ function test_forms()
         @test SampleProgram.join_other_words(["near", "far", "nearest"]) == "far nearest" && SampleProgram.find_free_number([2, 3, 5]) == 4
         @test SampleProgram.count_groups([1, 2, 3, 4, 5], 2) == [3, 7, 5] && SampleProgram.write_raw_word("a\"b\\") == "a\\\"b\\\\"
         @test SampleProgram.multiply_safely(3, 4) == (12, false) && SampleProgram.multiply_safely(typemax(Int), 2) == (-2, true) && SampleProgram.encode_bytes(UInt8[1, 2, 3]) == "AQID"
+        @test SampleProgram.decode_text("U0dW QnQ=!YQ==") == "SGVBta" && SampleProgram.decode_text("") == ""
+        @test_throws ArgumentError SampleProgram.decode_text("QUJDR")
+        @test SampleProgram.make_digest("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        @test SampleProgram.sign_text(UInt8[1, 2, 3], "a message") == "dbd8368dcb486fffa7dc9287bb06cf8b4eac56840c5d6edd7f41e46fb5b9f828"
     end
     @testset "the programs of the computer" begin
         @test SampleProgram.has_program("sh") && !SampleProgram.has_program("a-program-that-is-not-there")
@@ -1054,6 +1058,7 @@ function test_forms()
         note = SampleProgram.PrintedNote("tea")
         @test repr(note) == "note(tea)" && SampleProgram.print_for_person(note) == "a note: tea"
         @test SampleProgram.print_for_page(note) == "<p>a note: tea</p>"
+        @test SampleProgram.print_for_model(note) == "a note: tea" && SampleProgram.print_for_model(:tea) == ":tea"
         @test SampleProgram.print_for_person("tea") == "\"tea\"" && SampleProgram.print_for_person((1, :two)) == "(1, :two)"
         @test SampleProgram.list_endings() == [".html", ".txt"]
     end

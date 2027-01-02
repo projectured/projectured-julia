@@ -5,11 +5,13 @@ The folder gets the picture `first.png`, one picture for each step, and `window.
   - the saved file has the typed text
   - a command of 2 seconds ends while the pointer moves, and the window takes a click after it
   - the program reads a guide of its folder `share`
+  - a client with the newest version of the protocol calls a tool
+  - the tool gives a picture of the window as an image, and finds a new pane by its title
   - the editor kept no fault, and it still runs at the end
-A command and a read of the faults run new code in the program, which needs the store that built it. With `--no-store`, as on another computer,
-these two checks do not run.
+A command, a call of the code tool and a read of the faults run new code in the program, which needs the store that built it. With `--no-store`, as on
+another computer, these checks do not run.
 """
-import ctypes, json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time, zlib
+import base64, ctypes, json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time, zlib
 
 folder = os.path.abspath(sys.argv[1])
 has_store = '--no-store' not in sys.argv[2:]
@@ -98,11 +100,12 @@ def count_colors(picture):
 session, identifier = [], 0
 
 
-def send(message):
+def send(message, more_lines=None):
+    "The answer to a message. `more_lines` are the lines of a client with another version of the protocol, which has no session."
     global session
     body = json.dumps(message).encode()
     lines = ['POST /mcp HTTP/1.1', 'Host: 127.0.0.1:%d' % port, 'Connection: close', 'Content-Type: application/json', 'Accept: application/json, text/event-stream',
-             'MCP-Protocol-Version: 2025-06-18', *session, 'Content-Length: %d' % len(body)]
+             *(more_lines or ['MCP-Protocol-Version: 2025-06-18', *session]), 'Content-Length: %d' % len(body)]
     answer = b''
     try:
         with socket.create_connection(('127.0.0.1', port), 300) as connection:
@@ -134,6 +137,28 @@ def ask(method, parameters):
 def run_code(code):
     answer = ask('tools/call', {'name': 'execute_julia_code', 'arguments': {'code': code}})
     return '\n'.join(part.get('text', '') for part in answer['result']['content']) if answer and 'result' in answer else str(answer)
+
+
+def check_tool_verbs():
+    "The verbs that an assistant uses to look at the editor: a picture of the window as an image, and a new pane that it finds again by its title."
+    answer = ask('tools/call', {'name': 'execute_julia_code', 'arguments': {'code': 'write_window_picture()'}})
+    parts = answer['result']['content'] if answer and 'result' in answer else []
+    images = [part for part in parts if part.get('type') == 'image']
+    check('a picture of the window is an image', len(images) == 1 and base64.b64decode(images[0]['data']).startswith(b'\x89PNG'), repr([{**part, 'data': '…'} for part in parts] or answer)[:600])
+    answer = run_code('open_pane!(GraphicsCanvas([GraphicsRect(10, 10, 80, 40; color = StyleColor(1.0, 0.0, 0.0, 1.0))]); title = "Shapes"); length(get_edited_document(find_pane("Shapes")).elements)')
+    check('a new pane is found by its title', answer.strip() == '1', repr(answer[:600]))
+
+
+def check_newer_protocol():
+    "A call of a tool as a client with the version 2026-07-28 of the protocol sends it. Each request names the version, the method and the tool in its head, and no session."
+    version = '2026-07-28'
+    about = {'io.modelcontextprotocol/protocolVersion': version, 'io.modelcontextprotocol/clientInfo': {'name': 'complete-check', 'version': '1'}, 'io.modelcontextprotocol/clientCapabilities': {}}
+    for name, arguments, expected in [('read_resource', {'uri': 'resource://guide/design/concepts'}, 'document'), ('execute_julia_code', {'code': '40 + 2'}, '42')][:2 if has_store else 1]:
+        message = {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': name, 'arguments': arguments, '_meta': about}}
+        # The second head has the name of the tool in the base 64, as a client sends a name with other letters.
+        for written in (name, '=?base64?%s?=' % base64.b64encode(name.encode()).decode()):
+            answer = send(message, ['MCP-Protocol-Version: ' + version, 'Mcp-Method: tools/call', 'Mcp-Name: ' + written])
+            check('the newer protocol calls %s as %s' % (name, written), '"result"' in answer and expected in answer and '"isError":true' not in answer.replace(' ', ''), repr(answer[:300]))
 
 
 def read_faults():
@@ -214,12 +239,14 @@ for number, (kind, value) in enumerate(STEPS, 1):
         end('the program ended with %s in step %d' % (program.poll(), number))
 if has_store:
     check_long_command()
+    check_tool_verbs()
 guide = open(folder + '/program/share/projectured/documentation/design/concepts.md').read()
 answer = ask('tools/call', {'name': 'read_resource', 'arguments': {'uri': 'resource://guide/design/concepts'}})
 found = ''.join(part.get('text', '') for part in answer['result']['content']) if answer and 'result' in answer else str(answer)
 check('the program reads a guide', guide.strip() in found, repr(found[:200]))
 saved = open(document).read()
 check('the saved file has the typed text', ''.join(saved.split()) == '{"a":[1,25,43]}', repr(saved))
+check_newer_protocol()
 check_faults('after the steps')
 print(' '.join(' '.join(line.split()) for line in open('/proc/%d/status' % program.pid) if line.startswith(('VmHWM', 'VmRSS'))))
 end()

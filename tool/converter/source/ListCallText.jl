@@ -69,7 +69,8 @@ const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.s
     Base.structdiff => "remove_named_values", Base.remove_linenums! => "remove_line_numbers!", Iterators.flatten => "join_lists", Iterators.take => "take_values",
     Iterators.drop => "drop", Iterators.countfrom => "countfrom", Iterators.partition => "partition",
     Iterators.reverse => "reverse_iterator", Iterators.filter => "Filter", Libc.strftime => "strftime", Libc.strerror => "strerror",
-    Sys.which => "which", Sys.username => "username", Meta.isexpr => "isexpr", esc => "escape_code", base64encode => "base64encode", Base.sync_end => "wait_for_tasks",
+    Sys.which => "which", Sys.username => "username", Meta.isexpr => "isexpr", esc => "escape_code", base64encode => "base64encode", base64decode => "base64decode", sha256 => "sha256", hmac_sha256 => "hmac_sha256",
+    Base.sync_end => "wait_for_tasks",
     Threads.atomic_xchg! => "atomic_xchg!", Threads.atomic_cas! => "atomic_cas!", Threads.atomic_add! => "atomic_add!")
 
 "The function of Leia that does the same as the inner function `value` of `Base`, or `nothing`. The support files have it, or the library."

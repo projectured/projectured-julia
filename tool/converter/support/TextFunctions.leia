@@ -10,6 +10,41 @@ function codeunits(text::AbstractString)::Vector{UInt8}
     return bytes
 end
 
+# The bytes that a text has in the base 64. As in Julia, a character that is no digit and no `=` has no meaning, four digits give three bytes, and the two or
+# three digits before the end or before a `=` give one or two bytes.
+function base64decode(text::AbstractString)::Vector{UInt8}
+    digits = filter(digit -> digit >= 0, map(find_base64_digit, codeunits(text)))
+    bytes = UInt8[]
+    for start in 1:4:length(digits)
+        group = 0
+        count = 0
+        for place in 0:3
+            digit = start + place <= length(digits) ? digits[start + place] : 64
+            if digit < 64
+                count == place || throw(ArgumentError("malformed base64 sequence"))
+                count += 1
+            end
+            group = (group << 6) | (digit & 63)
+        end
+        count >= 2 || throw(ArgumentError("malformed base64 sequence"))
+        push!(bytes, UInt8(group >> 16))
+        count >= 3 && push!(bytes, UInt8((group >> 8) & 255))
+        count == 4 && push!(bytes, UInt8(group & 255))
+    end
+    return bytes
+end
+
+# The value of a digit in the base 64, 64 for the sign `=`, and -1 for another character.
+function find_base64_digit(byte::UInt8)::Int
+    code = Int(byte)
+    65 <= code <= 90 && return code - 65
+    97 <= code <= 122 && return code - 71
+    48 <= code <= 57 && return code + 4
+    code == 43 && return 62
+    code == 47 && return 63
+    return code == 61 ? 64 : -1
+end
+
 # `Vector{UInt8}(value)`: the bytes of a text, and else the numbers of a list as bytes.
 function list_bytes(text::AbstractString)::Vector{UInt8}
     return collect(UInt8, codeunits(text))
