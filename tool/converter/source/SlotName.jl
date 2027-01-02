@@ -18,6 +18,7 @@ TypeTree(name::AbstractString) = TypeTree(String(name), TypeTree[])
 Base.:(==)(a::TypeTree, b::TypeTree) = a.name == b.name && a.parts == b.parts
 
 const ANY_TYPE = TypeTree("Any")
+const EMPTY_UNION = TypeTree("Union{}")                                       # `Union` without braces is the type of a union
 const ANY_TUPLE = TypeTree("Tuple", [TypeTree("Vararg", [ANY_TYPE])])      # its text is `Tuple`, because `Tuple{}` is the tuple without parts
 
 "The name of an abstract array with one or two dimensions, as Julia prints it. The key is the text of the number of the dimensions."
@@ -26,17 +27,26 @@ const ARRAY_NAMES = Dict("1" => "AbstractVector", "2" => "AbstractMatrix")
 is_limit(type::TypeTree) = type.name == "<:"
 is_limited_parameter(type::TypeTree) = startswith(type.name, '#') && !isempty(type.parts)
 
+"A symbol with its text, such as `Symbol(\"if\")`. The text can have a brace."
+const SYMBOL_TEXT = r"Symbol\(\"((?:[^\"\\]|\\.)*)\"\)"
+
+"""
+The text of a type with each symbol as Julia prints it, such as `:if` and `:(::)`. The text of a method has `Symbol("if")`, because the text `:if` is no symbol
+there. Giulia also writes `Symbol("⊻=")` in a message, and in the file `numbers`, which needs the text of Giulia.
+"""
+print_symbols(text::AbstractString) = replace(text, SYMBOL_TEXT => found -> repr(Symbol(unescape_string(match(SYMBOL_TEXT, found)[1]))))
+
 function parse_type(text::AbstractString)
     text = strip(text)
     limited = match(r"^(#\d+)?<:(.*)$"s, text)
     limited === nothing || return TypeTree(something(limited[1], "<:"), [parse_type(limited[2])])
     head = findfirst('{', text)
-    # Giulia writes `:if` in a message, and `Symbol("if")` in the text of a method, because the text `:if` is no symbol there.
-    symbol = match(r"^Symbol\(\"([A-Za-z_]\w*!?)\"\)$", text)
-    symbol === nothing || return TypeTree(string(":", symbol[1]))
-    head === nothing && return text == "Tuple" ? ANY_TUPLE : TypeTree(text)
+    symbol = match(SYMBOL_TEXT, text)
+    symbol !== nothing && symbol.match == text && return TypeTree(text)
+    head === nothing && return text == "Tuple" ? ANY_TUPLE : simplify_type(TypeTree(text))
     name = text[1:head-1]
     parts = split_types(chop(text, head = head, tail = 1))
+    name == "Union" && isempty(parts) && return EMPTY_UNION
     name == "@NamedTuple" || return simplify_type(TypeTree(name, map(parse_type, parts)))
     return TypeTree(name, map(parts) do part
         label, type = occursin("::", part) ? split(part, "::"; limit = 2) : (part, "Any")
@@ -46,18 +56,22 @@ end
 
 """
 The one text of a type: `Slot{Int}` for `Slot{Int,<:Any}`, `AbstractMatrix{Int}` for
-`AbstractArray{Int,2}`, and the members of a union in the order of their names, with `Nothing`
-before all others. A union with `Any` in it is `Any`.
+`AbstractArray{Int,2}`, and the members of a union in the order of their names, with `Missing`
+and then `Nothing` before all others. A union with `Any` in it is `Any`, and `Union{}` has no members.
 """
 function simplify_type(type::TypeTree)
+    type.name == "Cvoid" && return TypeTree("Nothing")
+    Symbol(type.name) in SECOND_TYPE_NAMES && return TypeTree(GIULIA_TYPES[getfield(Base, Symbol(type.name))], type.parts)
     isempty(type.parts) && return type
     if type.name == "Union"
         members = TypeTree[]
-        foreach(part -> append!(members, part.name == "Union" ? part.parts : [part]), type.parts)
+        foreach(part -> append!(members, part.name == "Union" ? part.parts : part == EMPTY_UNION ? [] : [part]), type.parts)
         ANY_TYPE in members && return ANY_TYPE
         members = unique(write_type_tree, members)
-        return length(members) == 1 ? only(members) : TypeTree("Union", sort!(members; by = member -> (member.name != "Nothing", write_type_tree(member))))
+        isempty(members) && return EMPTY_UNION
+        return length(members) == 1 ? only(members) : TypeTree("Union", sort!(members; by = member -> (member.name != "Missing", member.name != "Nothing", write_type_tree(member))))
     end
+    type.name == "NTuple" && return TypeTree("Tuple", fill(type.parts[2], parse(Int, type.parts[1].name)))
     (type.name in ("Tuple", "@NamedTuple") || is_limited_parameter(type)) && return type
     array_name = type.name == "AbstractArray" && length(type.parts) == 2 ? get(ARRAY_NAMES, type.parts[2].name, nothing) : nothing
     array_name === nothing || return simplify_type(TypeTree(array_name, type.parts[1:1]))
@@ -130,7 +144,7 @@ end
 
 "The types of a slot for the types of the arguments and the type parameters, such as `T<:Item`."
 function compute_slot_types(texts, parameters)
-    types = TypeTree[parse_type(text) for text in texts]
+    types = TypeTree[parse_type(print_symbols(text)) for text in texts]
     names = String[]; limits = Dict{String, TypeTree}()
     for parameter in parameters
         name, limit = occursin("<:", parameter) ? split(parameter, "<:"; limit = 2) : (parameter, "Any")
@@ -193,7 +207,7 @@ function compute_method_slot(head::AbstractString)
     name = match(r"^function (?:Base\.)?(?::\(([^()\w]+)\)|\(\w*(::[^)]+)\)|([^(]+))\(", head)
     name === nothing && return String(head)
     types = String[]
-    for argument in split_arguments(head[length(name.match)+1:end])
+    for argument in split_arguments(head[ncodeunits(name.match)+1:end])
         argument = first(split(argument, " = "))
         is_list = endswith(argument, "...")
         is_list && (argument = chop(argument; tail = 3))
@@ -219,4 +233,4 @@ function normalize_slot(slot::AbstractString)
     return string(label, "(", join(map(normalize_type, split_types(found[3])), ","), ")")
 end
 
-normalize_type(text::AbstractString) = write_type_tree(parse_type(text))
+normalize_type(text::AbstractString) = write_type_tree(parse_type(print_symbols(text)))

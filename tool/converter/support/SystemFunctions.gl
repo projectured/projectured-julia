@@ -43,3 +43,27 @@ function Base.setindex!(environment::EnvDict, value, name::AbstractString)::EnvD
     ccall((:setenv, LIBRARY_OF_SUPPORT), Int32, (Ptr{UInt8}, Ptr{UInt8}, Int32), String(name), string(value), Int32(1))
     return environment
 end
+
+# Bytes from the system that nobody can know before, as `rand(RandomDevice(), UInt8, count)` gives them. One call of the system gives at most 256 bytes.
+function read_random_bytes(count::Int)::Vector{UInt8}
+    bytes = UInt8[]
+    while length(bytes) < count
+        part = resize!(UInt8[], min(count - length(bytes), 256))
+        taken = ccall((:getrandom, LIBRARY_OF_SUPPORT), Int, (Ptr{UInt8}, UInt64, UInt32), part, UInt64(length(part)), UInt32(0))
+        if taken < 0
+            error("the system gives no random bytes")
+        end
+        append!(bytes, part[1:taken])
+    end
+    return bytes
+end
+
+# A new number that no other call gives. Its bytes come from the system. In Julia, `uuid4()` takes them from the generator of the task, so a seed gives the
+# same number again there.
+function uuid4()::UUID
+    bytes = read_random_bytes(16)
+    bytes[7] = 0x40 | (bytes[7] & 0x0f)
+    bytes[9] = 0x80 | (bytes[9] & 0x3f)
+    digits = join([write_in_base(byte, 16, 2) for byte in bytes])
+    return UUID(string(digits[1:8], "-", digits[9:12], "-", digits[13:16], "-", digits[17:20], "-", digits[21:32]))
+end

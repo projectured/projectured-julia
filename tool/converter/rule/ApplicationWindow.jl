@@ -123,8 +123,14 @@ The window has the size of the usable part of the screen. The options are those 
 says. The window has no notice about threads, because this program has one thread. The assistant is a separate agent, which the first message starts: the command of the command line or of the settings, or `claude-code-acp`, which the
 folder of the program can hold. The server is off.
 """
-function run_projectured(arguments::Vector{String})
-    stopped = check_program_options(arguments, "projectured", get_usage_text(); has_root = true)
+run_projectured(arguments::Vector{String}) = open_projectured_window(arguments, nothing)
+
+"""
+Open the application window as `run_projectured` says, with the tools of the editor on the address of the option `--mcp` when `instructions` is a text. The server gives this text to its
+clients. Without a text, the program does not have the option.
+"""
+function open_projectured_window(arguments::Vector{String}, instructions::Union{String, Nothing})
+    stopped = check_program_options(arguments, "projectured", get_usage_text(); has_root = true, has_server = instructions !== nothing)
     stopped === nothing || return stopped
     command = parse_application_arguments(arguments)
     root = abspath(command.root)
@@ -142,7 +148,7 @@ function run_projectured(arguments::Vector{String})
         measure = FontFileMeasure(), appearance = load_appearance!(Appearance()), llm = nothing, thread_notice = false)
     content_file = get_explorer_content_file(root)
     post_operation!(editor, RestoreExplorerContentOperation(content_file; folder = root))
-    run_editor!(editor)
+    run_editor!(editor; mcp = command.mcp === true ? (; instructions, host = command.mcp_host, port = command.mcp_port) : false)
     save_explorer_content!(get_session_explorer_content(; editor), content_file; folder = root, editor)
     return 0
 end

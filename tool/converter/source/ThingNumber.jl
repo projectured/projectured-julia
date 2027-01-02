@@ -29,6 +29,7 @@ The name of a thing with its modules, such as `SampleProgram.Box`. A name that a
 has a number that differs from run to run, so the name in Giulia takes its place.
 """
 function get_thing_key(names::ProgramNames, thing::Thing)
+    thing = get(LANGUAGE_METHOD_THINGS, thing, thing)
     name = occursin('#', string(thing[2])) ? get_name(names, thing) : thing[2]
     return join(filter(!=(:Main), (fullname(thing[1])..., name)), ".")
 end
@@ -36,6 +37,12 @@ end
 count_open_braces(line::AbstractString) = count('{', line) - count('}', line)
 
 read_short_number(digits::AbstractString) = foldl((sum, digit) -> 10 * sum + (digit - '₀'), digits; init = 0)
+
+"The start of a definition without the word `function`, such as `get_size₇(box) = 1` or `Box₇{Int}(text) = 1`. Its first part is empty, because it has no word in front."
+const SHORT_DEFINITION_HEAD = r"^()([A-Za-z_][A-Za-z0-9_!]*)([₀-₉]+)(?=[({])"
+
+"The start of a method in a struct, such as `function reset₇(box::Box)`. It can be a method of a function that a line `global reset` in front of it names."
+const STRUCT_METHOD_HEAD = r"^    (?:global )?(?:function )?([A-Za-z_][A-Za-z0-9_!]*)([₀-₉]+)(?=[({])"
 
 """
 The key of each short number in the texts of the groups. A definition starts at the first
@@ -54,7 +61,9 @@ function collect_number_keys(names::ProgramNames, folder::String)
                 depth += count_open_braces(line)
                 continue
             end
-            definition = match(DEFINITION_HEAD, line)
+            inner = match(STRUCT_METHOD_HEAD, line)
+            inner !== nothing && haskey(things, inner[1]) && (keys[read_short_number(inner[2])] = get_thing_key(names, things[inner[1]]))
+            definition = @something(match(DEFINITION_HEAD, line), match(SHORT_DEFINITION_HEAD, line), Some(nothing))
             definition !== nothing && endswith(definition[1], "struct") && (depth = count_open_braces(line))
             if definition !== nothing && definition[2] in names.library.support_names
                 key = string("the converter.", definition[2])
@@ -67,8 +76,8 @@ function collect_number_keys(names::ProgramNames, folder::String)
                 key = get_thing_key(names, things[definition[2]])
                 keys[read_short_number(definition[3])] = key
                 owner = endswith(definition[1], "struct") ? key : nothing
-            elseif owner !== nothing
-                field = match(r"^    ([A-Za-z0-9_!]+)([₀-₉]+)(?:::| = |$)", line)
+            elseif owner !== nothing && !occursin(r"^\s*(#|$)", line)      # a comment or an empty line can stand between two fields
+                field = match(r"^    (?:@atomic )?([A-Za-z0-9_!]+)([₀-₉]+)(?:::| = |\s*#|$)", line)
                 field === nothing ? (owner = nothing) : (keys[read_short_number(field[2])] = string(owner, ".", field[1]))
             end
         end

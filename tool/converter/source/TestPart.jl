@@ -12,6 +12,8 @@
 # The type of an argument, of a field and of a result makes no value. For them alone the part takes the
 # definition of the type, but no method that makes or takes a value of it. A type in a list of types is a
 # value itself. For it alone the part also takes the methods for this type, such as `get_title(::Type{Box})`.
+# When the part also calls a type that only the run knows, such as `type(json)` with `type::Type{<:Message}`, each such
+# type below `Message` has values.
 #
 # The list of a list function can have values of many types, such as all file formats of the packages that are loaded. Such a
 # list alone gives no type a value, because each part with the list would then be almost the whole program. So the list of a
@@ -35,7 +37,7 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol}; whole_
         thing, kind = converted.thing, converted.definition.kind
         kind === :other && continue
         if thing !== nothing && is_own_thing(program.names, thing)
-            push!(get!(by_thing, thing, Int[]), index)
+            foreach(given -> push!(get!(by_thing, given, Int[]), index), (thing, find_struct_functions(program.names, converted.definition)...))
             get_test_name(program.names, thing) in tests && push!(roots, index)
         elseif kind === :method
             push!(without_name, index)                      # a method of a function of a library, or of a value
@@ -47,11 +49,9 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol}; whole_
     # themselves. `without_value` has the structs of the part that have no value, so nothing calls the constructors inside them.
     part = Set(roots); reached = Set{Thing}(); given = Set{Thing}(); named = Set{Thing}(); without_value = Set{Int}(); signatures = Dict{Int, Any}()
     get_signature(index) = get!(() -> compute_signature_type(definitions[index].definition), signatures, index)
-    # The two constructor functions make a value of the type of another value, so their method for a type needs a value of the type and not only its name.
-    rules = program.names.rules
-    constructors = Thing[(constructor.owner, constructor.name) for constructor in (rules.list_constructor, rules.name_constructor) if constructor !== nothing]
     can_run(index) = definitions[index].definition.kind !== :method ||
-        can_have_value(program.names, get_signature(index), reached; given = definitions[index].thing in constructors ? reached : given)
+        can_have_value(program.names, get_signature(index), reached; given)
+    limits = Set{Thing}(); made_counts = (0, 0)             # the limits of the types that the part calls, and the counts of `limits` and `given` at the last search
     waiting = copy(roots); own_methods = Dict{Int, ConvertedDefinition}()       # the own text of each method that only stops
     lists = findall(converted -> VALUE_LIST in converted.forms, definitions); listed_things = program.names.listed_things
     function write_lists!(is_kept)
@@ -69,10 +69,15 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol}; whole_
             index = pop!(waiting)
             for need in definitions[index].needs
                 push!(named, need.thing)
+                need.count == MADE_TYPE && (push!(limits, need.thing); continue)
                 (need.count == TYPE_ONLY || index in without_value) && continue
                 need.thing in given || add_with_types_above!(given, program.names, need.thing)
                 need.count == LISTED_TYPE || need.thing in reached || add_with_types_above!(reached, program.names, need.thing)
             end
+        end
+        if made_counts != (length(limits), length(given))
+            made_counts = (length(limits), length(given))
+            foreach(thing -> add_with_types_above!(reached, program.names, thing), filter(thing -> !(thing in reached) && is_below_limit(program.names, thing, limits), collect(given)))
         end
         for thing in reached, index in get(by_thing, thing, ())
             index in without_value && (delete!(without_value, index); push!(waiting, index))
@@ -127,6 +132,13 @@ function add_with_types_above!(reached::Set{Thing}, names::ProgramNames, thing::
         is_own_thing(names, above) && push!(reached, above)
     end
     return nothing
+end
+
+"Whether `thing` is a type that can have a value and that is below one of the types `limits`."
+function is_below_limit(names::ProgramNames, thing::Thing, limits::Set{Thing})
+    isempty(limits) && return false
+    meaning = find_meaning(names, thing...)
+    return meaning.kind in (:type, :type_value) && !isabstracttype(meaning.value) && any(limit -> meaning.value <: find_meaning(names, limit...).value, limits)
 end
 
 "The functions in the list `tests` of a part that are no tests, such as the start function of a program."

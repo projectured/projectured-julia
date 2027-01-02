@@ -544,7 +544,7 @@ approved that plan on 2026-12-22, and it is one of the plans of step 2. The tabl
 | the name of a type, the type above it, and its kind | as in Julia | Giulia |
 | `methods(f)` | one function gives the types for which a function has a method | Giulia and the editor |
 | `invoke` | as in Julia | Giulia |
-| `invokelatest(f, x)` | the converter writes `f(x)` | the converter |
+| `invokelatest(f, x)` | a function of the library that calls `f(x)`; until it is there, the converter writes `f(x)` | the library and the converter |
 
 After that plan, Giulia can accept about 98 % of the methods. This is a sum from the report of section 12, and not a measure.
 
@@ -573,7 +573,8 @@ editor calls. The report of part 1 does not count these missing methods, because
 
 The counts are from the text of `source/` on 2026-12-22.
 
-- **`invokelatest(f, x)` becomes `f(x)`,** also in its macro form, at about 104 places. Each call of Giulia goes through the program table, so
+- **`invokelatest(f, x)` stays** since a decision of the owner of 2026-12-31: the library of Giulia gets `invokelatest(f, values...)`, which calls `f(values...)`.
+  For a Giulia without it, the call becomes `f(x)`. The macro form `@invokelatest f(x)` always becomes `f(x)`. The older decision was: it becomes `f(x)`, at about 104 places. Each call of Giulia goes through the program table, so
   it runs the newest code. This rule belongs to the general program, because it is right for each Julia program.
 - **`@invoke f(a::T, b)` becomes `invoke(f, Tuple{T, typeof(b)}, a, b)`,** at 20 places.
 
@@ -3727,6 +3728,20 @@ because InlineStrings has a method of it behind two methods of Julia.
 The reasons that most of the other 1,150 methods have: `Ordering` (190 methods, 130 with only this reason), a type as a value (95 and 47), a type parameter (82 and 56), `AbstractArray` (78 and 42), `Colon` (69 and 44), a value as a
 parameter of a type (45 and 30), and `Face` of StyledStrings (38 and 35).
 
+**The order values of `Base.Order` (2026-12-30).** Giulia gets the types `Ordering`, `By`, `Lt`, `Perm` and the constants `Forward` and `Reverse` on a branch that is not on its `main` yet. With this library, 214 of the 219 methods that wait
+only for these names get a text. The converter needed one rule: the table of the constants that the library can have names `Forward` and `Reverse`. Without it, 175 methods get one. Of the other 5, four name the type `Iterators.Reverse`, and one
+adds a method to `Perm`.
+
+Giulia judged the texts of these packages for the first time, with this library and the compiler of its branch `joined-language-2`. Of 4,897 texts it accepts 2,467. Another 1,048 have no fault of their own, but they call something that
+is refused or missing. 910 name something that has no text yet, and 472 are refused. The answer comes from the checker, and no method ran. Of the 214 methods above, 84 are accepted, 96 call something refused or missing, 30 name such a
+thing, and 3 are refused for another cause. Most of the 30 need two structs of DataStructures: one has a field that can be without a value, and the other needs `BitSet`.
+
+The converter needed two more repairs before it could read these answers:
+
+- A message about a call such as `intersect(items...)` with more values behind the list names a list of any length before the last type. A `Tuple` of Julia takes such a list only at its end, so the list then stands for each value from its place on.
+- DataFrames has a function of its own with the name `IteratorSize`. Giulia gives no function the name of a type of `Base`. So a function with such a name gets the name of its module as an ending. The converter reads the names from Julia, and
+  they are the ones in the list of Giulia.
+
 **The packages that belong to Julia.** StyledStrings, Markdown, Printf and Future need no new rule: a program names them in its `packages`, and their folder must be a source of the program. Then 53 more methods of the
 packages for tables have a text, and 292 of the 419 methods of these four packages. Of the other 127, 30 need the type `AnnotatedString`, which is in the file `strings/annotated.jl` of `Base`.
 
@@ -3785,6 +3800,27 @@ It starts from `converter-package-forms`. The user approved the change on 2026-1
 
 **Not done.** A write with another place, such as `list[1:2] = [3, 4]` or `list[0x1] = 3`, has no method in Giulia. No program needed it until now.
 
+### The branch `converter-connections`
+
+This branch has the rules that the packages HTTP, ModelContextProtocol and DataFrames need. It also changes texts of the whole editor. A comparison of all texts with those of `main` 23fb21814, with the
+fixed commit 687ad5962 of Giulia, gives these differences. The editor has 38,700 definitions, 131 of them differ, and 9 are new.
+
+| Count | What changes | Why |
+|---|---|---|
+| 86 | The module in a line of the log: `Symbol("ProjecturedKernel.FaultModule")` in place of `:FaultModule` | Julia writes the whole name of a module that stands inside another one. All 112 lines of the log keep the last part of the name. |
+| 26 | The reason for a matrix: `Array with 2 dimensions` in place of `Array`, and the same for `AbstractArray` | A list with one dimension or with any count of dimensions has a text now. The reason tells which ones have none. |
+| 2 | `MCellMatrix` in `CellMatrix.jl` and `_PivotChartData` in `PivotChartView.jl` get this reason and were accepted before | Their field for a matrix had the type `Never`, so no code could make a value of them. Now the report names the missing matrix. |
+| 4 | `x isa Vector` in place of `x isa Array` with a reason | Each array of Giulia has one dimension. The four methods of the memory view have another open reason too. |
+| 6 | No reason for `VersionNumber` | The library of Giulia has versions. The six methods of the builder stay open for `TOML.parsefile`. |
+| 2 | No reason for `unsafe_convert` | The support code has it. `wake_backend!` of `SdlBackend.jl` is accepted now. |
+| 2 | A more exact reason for `link_pipe!` | The library has this function, and not with these keywords. |
+| 2 | A type that only the run knows, `Union{A,B}` or `Tuple{A,B,Int}`, comes from a function for this form | So this reason is gone. Both methods have another open reason. Eight of the nine new definitions are these functions. |
+| 1 | `v"0.0.0"` in the start of an agent is a value | The library of Giulia has versions. |
+| 1 | `@__FILE__` and `@__LINE__` in the code that a macro makes are values | The converter knows both. |
+| 1 | `read_random_bytes(32)` in place of `rand(RandomDevice(), UInt8, 32)` | The support code reads the bytes from the system. |
+
+The ninth new definition is `has_own_show(::VersionNumber)`, because the table of the types with an own `show` has this type now. The groups have two methods of the builder in common, so their sum is 133. No definition is gone. 38,230 definitions were accepted before, and 38,238 after.
+
 ### The branch `converter-macro-refusals`
 
 It starts from `converter-read-only-lists`. The user approved it on 2026-12-30 at 10:39 ("Agreed, way A").
@@ -3796,6 +3832,47 @@ It starts from `converter-read-only-lists`. The user approved it on 2026-12-30 a
 - [ ] The report names the checks of the 11 sets, and each of the other checks of these sets stays.
 - [ ] The texts of the whole editor, before and after.
 - [ ] The complete converter tests with Giulia, before a land.
+
+### The branch `converter-loops-in-julia`
+
+A package can make definitions in a loop with `@eval` while it loads. Giulia compiles a program before its run, so the converter must know these definitions. The owner chose this way on 2026-12-30, with
+"Yes to both": the converter runs the loop a second time in a separate Julia and reads the methods that it makes. It takes a method only when its code is equal to the method in the loaded program. If not,
+the message stays.
+
+- **The second Julia** has the same packages. It starts at the first loop, and it takes all loops of the program one after the other. Each `@eval` keeps its code. The code comes back as a plain record, and
+  then the converter reads it as if it stood in the file.
+- **The proof** compares the types and the lowered code of each method, and the types and constants that the loop makes, in both directions. A closure stands with its own methods, because Julia numbers the
+  names of closures in each process.
+- **A loop that does more than this is refused.** The state of all modules is measured before and after the loop. A filter of the system stops the loop at a write, a connection, a program start and a
+  question about a file. The process gets another count of processors and of threads, so a loop that reads them makes other methods. Questions for the time and for the environment leave a note.
+- **The line of a method is no part of the proof.** Julia 1.14 gives a method from `@eval` the line of its head, and a method from the same code in a call of `eval` the line of its body. The line only
+  selects the methods of the loaded program that the loop must make.
+- **A loop can call a macro of another file.** Its methods have the file and the line of the macro, so they do not show which loop made them. When a loop makes only such methods, all methods of this
+  macro in the module must come from it.
+
+**A limit:** a constant that the package computed at its own compilation has the same value in both runs.
+
+```julia
+const NAMES = isdir("/opt/fonts") ? (:read_font, :find_font) : (:read_font,)
+for name in NAMES
+    @eval $name() = 1
+end
+```
+
+The second run does not see that the count of the methods comes from this computer. The program that Julia loads has the same limit: its compiled package also keeps the value of the compilation.
+
+*Rejected:* the converter runs the loop again in its own process, where each `@eval` only gives its code. It looked at the text of the loop to find a change of the program, such as a call with a `!` in
+its name. A function without such a name can also change something, so this rule could give a wrong program and no message.
+
+**What the rule gives,** measured on 2026-12-30. "With no reason" means that the converter knows no cause for a refusal. Giulia did not check the texts of the packages for tables.
+
+| Program | Loops | Definitions before | Definitions with the rule | Result |
+|---|---|---:|---:|---|
+| the whole editor | none outside of a method | 38,709 | 38,709 | No text changes. The second Julia does not start, so the rule costs nothing. |
+| 22 packages for tables, with DataFrames.jl | 19 of 19 go through | 5,156 | 5,407 | 3,596 definitions have no reason, and 3,430 had none before. |
+| the tool server with HTTP and ModelContextProtocol | 3 of 3 go through | 3,826 | 3,891 | The read of the program needs 5.8 s in place of 0.2 s, because the second Julia starts. |
+
+The packages for tables have 14 more places that run code: 5 calls of `eval`, 8 `@generated` functions and one call of `parseall`. The rule does not take them.
 
 ### The next fixed commit of Giulia, after 687ad5962
 

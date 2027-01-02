@@ -16,6 +16,6 @@ include(JSON_TEST_MODULE)
 let packages = Module[JSON, StructUtils]
     ProgramRules("the package JSON", "/", packages, String[pathof(package) for package in packages], path -> dirname(path); has_one_thread = true, branch = "json",
         replacements = ConverterModule.define_package_replacements!(packages), build_macros = [Symbol("@setup_workload"), Symbol("@compile_workload")],
-        parts = Dict("records" => ProgramPart([:test_texts], Module[JsonRecordTest], [joinpath(@__DIR__, "JsonRecordTest.jl")]; stops = true),
+        parts = Dict("records" => ProgramPart([:test_texts, :test_special_numbers, :test_lengths], Module[JsonRecordTest], [joinpath(@__DIR__, "JsonRecordTest.jl")]; stops = true),
             "package" => ProgramPart(JSON_TESTS, Module[JsonPackageTest], [JSON_TEST_MODULE]; stops = true)))
 end

@@ -25,6 +25,14 @@ function fixedsizearray(::Type{A}) where {A<:AbstractVector}
     return false
 end
 
+# replaces StructUtils.applylength(x) hash fe100b77be9d9eb0
+# Giulia has no `unsafe_convert` of a `Ref` to an address. A closure keeps the `Ref` and changes it.
+function applylength(x)
+    count = Ref(0)
+    applyeach((_, _) -> (count[] += 1), x)
+    return count[]
+end
+
 # replaces StructUtils.lift(::Type{T}, x) hash 7f99f4d67079e0c0
 # Giulia has no question for a type with only one value. `Nothing` is the one that a text of JSON gives.
 function lift(::Type{T}, x) where {T}
@@ -68,7 +76,7 @@ function make(style::StructStyle, ::Type{T}, source) where {T}
     return lift(style, T, source)
 end
 
-# replaces StructUtils.makearray(style, ::Type{T}, source) hash c97d62d3d66f3bca
+# replaces StructUtils.makearray(style, ::Type{T}, source) hash 58716b7bd2023839
 # Giulia has no list with places that have no value, and no list with more than one dimension.
 function makearray(style, ::Type{T}, source)::Any where {T}
     if fixedsizearray(style, T)

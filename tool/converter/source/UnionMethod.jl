@@ -8,6 +8,7 @@
 #     read_as(::Type{Union{Nothing,String}}, value) = value === nothing ? nothing : read_as(String, value)
 #
 # The method of the program stays for each other union, and it throws there. The Julia program does not have the added methods.
+# A union with a method of its own, such as `read_as(::Type{Union{Nothing,Int,String}}, value)`, gets none, because Julia takes its own method.
 
 names_union(x) = x === :Union || x isa GlobalRef && x.name === :Union
 
@@ -86,6 +87,12 @@ function fill_variable(x, variable::Symbol, code)
     return isempty(bounds) ? inner : Expr(:where, inner, map(bound -> fill_variable(bound, variable, code), bounds)...)
 end
 
+"The types of the arguments of each method in `definitions` that belongs to the function of the method `definition`, without those that Julia can not compute."
+function list_signatures(names::ProgramNames, definitions::Vector{Definition}, definition::Definition)
+    thing = find_defined_thing(names, definition)
+    return filter!(!=(Any), Any[compute_signature_type(other) for other in definitions if other.kind === :method && find_defined_thing(names, other) == thing])
+end
+
 "Add the methods for the unions of the program, and let each method with an open union throw."
 function add_union_methods!(names::ProgramNames, definitions::Vector{Definition})
     made, unions = Definition[], Dict{Module, Vector{Any}}()
@@ -94,9 +101,12 @@ function add_union_methods!(names::ProgramNames, definitions::Vector{Definition}
         open = find_open_union(names, definition)
         open === nothing && continue
         make_copy(form) = Definition(:method, definition.owner, definition.file, definition.line, form, form, ADDED)
+        signatures = list_signatures(names, definitions, definition)
         for type in get!(() -> find_named_unions(names, definitions, definition.owner), unions, find_root_module(definition.owner))
             part = find_other_part(open, type)
-            part === nothing || push!(made, make_copy(fill_variable(definition.form, open.variable, make_type_code(part))))
+            part === nothing && continue
+            copy = make_copy(fill_variable(definition.form, open.variable, make_type_code(part)))
+            any(==(compute_signature_type(copy)), signatures) || push!(made, copy)
         end
         message = "the program in Giulia has no method for this union, because its package does not name it"
         body = Expr(:block, Expr(:call, GlobalRef(Base, :error), message))

@@ -322,7 +322,7 @@ With this loop of DataStructures written out by hand, the program has 1,657 defi
 These causes still stop the server:
 
 - The loop with `@eval` of row 3. 42 definitions of ModelContextProtocol wait only for it, because the struct `Server` has a field with the type `DefaultDict`.
-- The three causes that are proposed as row 20.
+- The first three causes of the table below. Giulia gets them as small forms of Julia in the join after its fifth one, so they wait for no decision.
 - The range of bytes of row 14.
 - `Dates.now`, which a later version of Giulia has.
 
@@ -332,9 +332,9 @@ These causes still stop the server:
 
 | Cause | Methods | State |
 |---|---|---|
-| the macro `@try` of HTTP, with one type of error, gives `\|(e isa IOError)`, a call of `\|` with one value | `closebody`, `handle_connection`; the server reaches both. Also `close` of a `Stream` and `monitor_idle_connection`. | proposed as row 20, waits for a decision of the owner |
-| `notify`, `wait` and `fetch` take only a value whose type the text shows. HTTP gives an `Event` through an argument with no type. | `listenloop`; the server reaches it | proposed as row 20, waits for a decision of the owner |
-| `reference[] = closure` for a `Ref{Any}`. The method `setindex!` of the library has no written result type, and Giulia wants one for a method that gets a closure. | `install_task_notifications!`; the server reaches it | proposed as row 20, waits for a decision of the owner. In a trial, the result type `::Ref{T}` was enough. |
+| the macro `@try` of HTTP, with one type of error, gives `\|(e isa IOError)`, a call of `\|` with one value | `closebody`, `handle_connection`; the server reaches both. Also `close` of a `Stream` and `monitor_idle_connection`. | small forms of Julia, which Giulia gets in the join after its fifth one (2026-12-31) |
+| `notify`, `wait` and `fetch` take only a value whose type the text shows. HTTP gives an `Event` through an argument with no type. | `listenloop`; the server reaches it | small forms of Julia, which Giulia gets in the join after its fifth one (2026-12-31) |
+| `reference[] = closure` for a `Ref{Any}`. The method `setindex!` of the library has no written result type, and Giulia wants one for a method that gets a closure. | `install_task_notifications!`; the server reaches it | small forms of Julia, which Giulia gets in the join after its fifth one (2026-12-31). In a trial, the result type `::Ref{T}` was enough. |
 | `sizehint!` for a list, `read(io, Char)` for an `IOBuffer`, and `isnumeric` | `escapeuri`, `unescapeuri`, `normpath`, `issafe`; the server reaches none of them | no work now |
 
 **Two things do not go into the library of Giulia,** and so the rows 15 and 18 are code by hand:
@@ -445,7 +445,7 @@ Step 1 brings the first value for a person: they chat with their agent in the wi
 
 ## 6. Not in this plan
 
-- **The agent inside the process of the editor.** The separate process gives the same chat.
+- **The agent inside the process of the editor.** The separate process gives the same chat. A conversion of the package ClaudeCodeACP is a possible later step, after the work on HTTP.
 - **Models without an agent:** Ollama needs the client side of HTTP, and the interfaces of Anthropic and OpenRouter need encryption. They come later, and the work on HTTP in step 2 helps them.
 - **The search by meaning,** because it needs a model of Ollama. `search_api` uses the search by words.
 - **The language server.** It also starts a separate program, so it can use the work of step 1 later.

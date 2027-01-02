@@ -24,17 +24,22 @@ const SIDE_COUNT = 4
 # A union has a name here, and no module of its own.
 const BoxOrWidth = Union{Box, Int}
 
+# A type with an open part before a written one is no value in Giulia yet, so the table has only its name.
+const PairWithNumber = Pair{<:Any, Int}
+
 # Giulia reads this value only in the place of its value. The other names of the module keep their row in the table.
 const LEVEL = ScopedValue(2)
 get_level() = LEVEL[]
 
 hide_box(box::Box) = Box(0)
 
-# Giulia has no type for a name with docstrings, so this function has no method there. It keeps its row, and a call of it throws an error.
-count_letters(binding::Base.Docs.Binding) = length(string(binding.var))
+# Giulia has no type for a type variable, so this function has no method there. It keeps its row, and a call of it throws an error.
+count_letters(variable::TypeVar) = length(string(variable.name))
 
 "The module of this code."
 get_home() = @__MODULE__
+
+get_label() = "shapes"
 
 macro draw(box)
     return esc(box)
@@ -45,6 +50,7 @@ end
 module Colors
 export mix_colors
 mix_colors(one::Int, other::Int) = one + other
+get_label() = "colors"
 end
 
 list_known_modules() = Module[Shapes]
@@ -53,6 +59,9 @@ list_exported_names(mod::Module) = [name for name in names(mod) if name !== name
 
 "The value of a name of a module, or `nothing`."
 find_value(mod::Module, name::Symbol) = isdefined(mod, name) ? getfield(mod, name) : nothing
+
+"The name of the value that a module has for a name."
+find_value_name(mod::Module, name::Symbol) = nameof(getfield(mod, name))
 
 "The value of a name of `Shapes`."
 get_shape_value(name::Symbol) = getproperty(Shapes, name)

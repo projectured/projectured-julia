@@ -1,0 +1,5 @@
+# A part of a list, as in the library of Giulia.
+
+function view₈₈₉₇(items::Vector{T}, places)::Vector{T} where {T}
+    return items[places]
+end

@@ -64,6 +64,14 @@ function make_texts()
     return unique!(texts)
 end
 
+"Texts with a word for no number or for a number without an end, and with words that are nearly such a word."
+function make_special_texts()
+    rng = Xoshiro(2)
+    make_word() = join(rand(rng, Bool) ? uppercase(letter) : letter for letter in rand(rng, ("nan", "inf", "infinity", "infinit", "infinityx", "na", "in")))
+    make_number() = string(rand(rng, ("", "-", "+", "+-")), make_word(), rand(rng, ("", "", "", " ", "1", "x", ".")))
+    return unique!([Vector{UInt8}(rand(rng, Bool) ? make_number() : string('[', make_number(), ", ", make_number(), ']')) for _ in 1:2000])
+end
+
 "Whether a value has a `BigFloat` that is a `Float64` too. The package makes one from a text such as `0e347`, and a program in Giulia makes a `Float64`."
 has_rounded_number(value) = value isa BigFloat ? isfinite(Float64(value)) : value isa Union{AbstractDict, Vector{Any}} && any(has_rounded_number, values(value))
 
@@ -74,7 +82,7 @@ Write each text and the result of the package into a file. These texts have no r
 - a text with so many brackets that the stack is full, because each language has another size of the stack
 - a text such as `1.5f3`: version 2 of the package Parsers takes the letter `f` for an exponent, and JSON does not allow it
 """
-function write_records(path::String, texts)
+function write_records(path::String, texts, describe)
     is_other_number(text) = try
         has_rounded_number(JSON.parse(text; dicttype = Dict{String,Any}))
     catch
@@ -83,7 +91,7 @@ function write_records(path::String, texts)
     open(path, "w") do io
         for text in texts
             (occursin(r"\.\d+[fF]", String(copy(text))) || is_other_number(text)) && continue
-            result = JsonRecordTest.describe_text(text)
+            result = describe(text)
             startswith(result, "StackOverflowError") && continue
             print(io, length(text), '\n')
             write(io, text)
@@ -93,8 +101,8 @@ function write_records(path::String, texts)
     return path
 end
 
-write_records(joinpath(RESULT_FOLDER, "records"), make_texts())
-ENV["JSON_RECORD_FILE"] = joinpath(RESULT_FOLDER, "records")
+ENV["JSON_RECORD_FILE"] = write_records(joinpath(RESULT_FOLDER, "records"), make_texts(), JsonRecordTest.describe_text)
+ENV["JSON_SPECIAL_FILE"] = write_records(joinpath(RESULT_FOLDER, "special-records"), make_special_texts(), JsonRecordTest.describe_special_text)
 
 if isempty(ARGS)
     @testset "the package JSON in Julia" begin

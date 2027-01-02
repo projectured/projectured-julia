@@ -77,6 +77,18 @@ function haskey(table::WeakKeyDict{K,V}, key)::Bool where {K, V}
     return find_weak_place(table, key) > 0
 end
 
+function haskey(table::DocstringTable, binding::Binding)::Bool
+    return !isempty(find_docstring_row(table, binding))
+end
+
+function get(table::DocstringTable, binding::Binding, other)
+    row = find_docstring_row(table, binding)
+    if isempty(row)
+        return other
+    end
+    return make_multidoc(row)
+end
+
 function haskey(environment::EnvDict, name::AbstractString)::Bool
     return read_environment_text(String(name)) !== nothing
 end
@@ -453,11 +465,7 @@ function Base.getindex(items::Vector{T}, is_chosen::Vector{Bool})::Vector{T} whe
     return chosen
 end
 
-# A lone `:` as the place of a list selects each item.
-function Base.getindex(items::Vector{T}, all::Colon)::Vector{T} where {T}
-    return copy(items)
-end
-
+# `items[:] = values` gives each item of a list a new value.
 function Base.setindex!(items::Vector{T}, values::AbstractVector, all::Colon) where {T}
     if length(items) != length(values)
         throw(DimensionMismatch(string("tried to assign ", length(values), " elements to ", length(items), " destinations")))
@@ -466,10 +474,6 @@ function Base.setindex!(items::Vector{T}, values::AbstractVector, all::Colon) wh
         items[place] = value
     end
     return items
-end
-
-function view(items::Vector{T}, all::Colon) where {T}
-    return view(items, 1:length(items))
 end
 
 # In Julia, `map` ends with the shortest list.
@@ -594,7 +598,7 @@ function chmod(path::String, mode::Integer)::String
 end
 
 # Whether two lists of numbers are close: the length of the difference against that of the longer list, as in Julia.
-function isapprox(a::Vector{Float64}, b::Vector{Float64}; atol::Float64 = 0.0)::Bool
+function Base.isapprox(a::Vector{Float64}, b::Vector{Float64}; atol::Float64 = 0.0)::Bool
     if length(a) != length(b)
         throw(DimensionMismatch("dimensions must match"))
     end

@@ -44,57 +44,19 @@ ProgramPart(tests, packages, entries; julia_tests = Symbol[], run_list = nothing
     ProgramPart(tests, packages, entries, julia_tests, run_list, whole_modules, stops, must_run, whole_lists)
 
 """
-The function of a program that makes a value of a struct from a list, for
-[`ListConstructor.jl`](ListConstructor.jl).
-
-- `owner`, `name`: the function. The rules define it without a method, because the program does not have it.
-- `supertype`: each struct of the program below this type gets a method. A union stands for more than one type.
-- `count_parameters`: gives the number of the type parameters that the constructors of a struct
-  take in braces. They are the first ones in the head of the struct. For `nothing`, the struct gets no method.
-- `find_other_counts`: gives the counts of values, besides the count of the fields, with which the program calls a struct. The method
-  takes such a count when Julia has a constructor for it.
-"""
-struct ListConstructor
-    owner::Module
-    name::Symbol
-    supertype::Type
-    count_parameters::Function
-    find_other_counts::Function
-end
-
-ListConstructor(owner, name, supertype, count_parameters) = ListConstructor(owner, name, supertype, count_parameters, type -> Int[])
-
-"""
-The function of a program that makes a value of a struct from a list and a dictionary with names, for
-[`NameConstructor.jl`](NameConstructor.jl).
-
-- `owner`, `name`: the function. The rules define it without a method, because the program does not have it.
-- `supertype`: each struct of the program below this type gets a method, when it has a constructor with keywords.
-- `has_name`: tells whether a run can find a type by a name. It gets each struct below `supertype`, and also a struct with fixed type
-  parameters that has a name and constructors of its own, such as `const RedBox = Box{Red}`. By default, only the first ones have a name.
-"""
-struct NameConstructor
-    owner::Module
-    name::Symbol
-    supertype::Type
-    has_name::Function
-end
-
-NameConstructor(owner, name, supertype) = NameConstructor(owner, name, supertype, type -> Base.unwrap_unionall(type).name.wrapper === type)
-
-"""
 A question of a program whether a function of Julia has a method for some values, for
 [`MethodQuestion.jl`](MethodQuestion.jl).
 
 - `owner`, `name`: the function that has the answer in Giulia. The rules define it without a method, because the program does not have it.
-- `asked`: the function of Julia that the question is about.
+- `asked`: the function of Julia that the question is about. It is `nothing` for a function that only the run knows, as in `applicable(tool.handler, value)`.
+  Giulia can not ask such a function, so a replacement adds the function `name` with the answer. It gets the asked function first, and then the values.
 - `types`: the types of its arguments. The question gets a value for each `nothing` among them.
 - `default`: the types of a method that does not count, as `Tuple{IO, Any}` for `show`, or `nothing`.
 """
 struct MethodQuestion
     owner::Module
     name::Symbol
-    asked::Function
+    asked::Union{Function, Nothing}
     types::Vector{Union{Type, Nothing}}
     default::Union{Type, Nothing}
 end
@@ -112,8 +74,10 @@ What the converter must know about one program.
 - `branch`: the branch of a store that gets the program.
 - `parts`: the parts of the program that a run can take, by their names.
 - `replacements`: the files with the replacements.
-- `has_one_thread`: whether `Threads.@spawn` becomes `@async`, and `Threads.threadid()` and `Threads.nthreads()` become 1. This gives the
+- `has_one_thread`: whether the program takes a task of `Threads.@spawn`, and `Threads.threadid()` and `Threads.nthreads()` become 1. This gives the
   same results only when the program does not need more than one thread.
+- `task_store_functions`: the functions of the program with a store for `task_local_storage`, each with the module of its methods.
+  [`TaskStore.jl`](TaskStore.jl) says what it is. Without such a function, `task_local_storage` has a reason.
 - `session_function`: the function `f(io, module, texts)` that runs and prints the texts of a session,
   or `nothing` when the program has none. [`SessionCode.jl`](SessionCode.jl) says what it becomes.
 - `method_lists`: the files with the lists of methods, by the names of the lists. A list has the
@@ -124,11 +88,11 @@ What the converter must know about one program.
   or types that the code names becomes the list that Julia gives, because a program of Giulia can not ask for methods.
 - `foreign_packages`: the packages with the declarations of a library of C, each with its first file. The
   converter takes only the declarations that the program names.
-- `list_constructor`: the function that makes a value of a struct from a list, or `nothing`.
-- `name_constructor`: the function that makes a value of a struct from a list and a dictionary with names, or `nothing`.
 - `method_questions`: the questions whether a function of Julia has a method for some values.
-- `fixed_types`: the types whose values never change, and whose constructors change nothing else. A constant
+- `fixed_types`: the types whose values never change after the load, and whose constructors change nothing else. A constant
   with such a value stays a constant, as in [`ComputedConstant.jl`](ComputedConstant.jl).
+- `generated_types`: the types that the program gives to a method with `@generated` that does not name its types itself. The method gets a code
+  for each of them, as in [`GeneratedMethod.jl`](GeneratedMethod.jl), and it stops for each other type.
 - `start_constants`: the constants whose list or table the program changes, or that hold a cell, each made by
   `make_start_constant`. Each test and each start of a program has a new value, as in [`StartConstant.jl`](StartConstant.jl).
 - `macro_questions`: the functions of the program that a macro asks while it expands, and that get methods
@@ -141,6 +105,13 @@ What the converter must know about one program.
   `"giulia-parser" => ["parse_code"]`. The program gets them and all that they use, as in [`LibraryBranch.jl`](LibraryBranch.jl).
 - `module_tables`: the modules that code of the program reads as values. Each one gets a table of its names, as in
   [`ModuleTable.jl`](ModuleTable.jl). Without such a module, a module as a value has a reason.
+- `taken_definitions`: the functions, the structs and the constants that the program takes from the source files of Julia, by the file in
+  the folder `base`. An example is `"meta.jl" => [:parseall]`. A text names one method by its signature.
+  [`TakenDefinition.jl`](TakenDefinition.jl) reads them.
+- `known_gaps`: the methods and the structs whose form Giulia does not have yet, by the number or the plan of the gap. They stop before Giulia gets the program,
+  as [`KnownGap.jl`](KnownGap.jl) says. A definition has the name that `get_definition_name` gives it.
+- `second_julia`: the second Julia that the rules made with `make_second_julia`, because they read packages before the program. With `nothing`, the
+  conversion makes its own.
 """
 struct ProgramRules
     name::String
@@ -157,24 +128,27 @@ struct ProgramRules
     type_functions::Vector{Function}
     list_functions::Vector{Function}
     foreign_packages::Vector{Pair{Module, String}}
-    list_constructor::Union{ListConstructor, Nothing}
-    name_constructor::Union{NameConstructor, Nothing}
     method_questions::Vector{MethodQuestion}
     fixed_types::Vector{Type}
+    generated_types::Vector{Type}
     macro_questions::Vector{Function}
     start_constants::Vector{Tuple{Module, Symbol}}
     build_macros::Vector{Symbol}
     whole_program_limit::Union{String, Nothing}
     branch_functions::Vector{Pair{String, Vector{String}}}
     module_tables::Vector{Module}
+    task_store_functions::Vector{Tuple{Module, Symbol}}
+    taken_definitions::Vector{Pair{String, Vector{Union{Symbol, String}}}}
+    known_gaps::Vector{Pair{String, Vector{String}}}
+    second_julia::Union{SecondJulia, Nothing}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], list_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, name_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], build_macros = Symbol[], whole_program_limit = nothing, branch_functions = Pair{String, Vector{String}}[], module_tables = Module[]) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, list_functions, foreign_packages, list_constructor, name_constructor, method_questions, fixed_types, macro_questions, start_constants, build_macros, whole_program_limit, branch_functions, module_tables)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], list_functions = Function[], foreign_packages = Pair{Module, String}[], method_questions = MethodQuestion[], fixed_types = Type[], generated_types = Type[], macro_questions = Function[], start_constants = Tuple{Module, Symbol}[], build_macros = Symbol[], whole_program_limit = nothing, branch_functions = Pair{String, Vector{String}}[], module_tables = Module[], task_store_functions = Tuple{Module, Symbol}[], taken_definitions = Pair{String, Vector{Union{Symbol, String}}}[], known_gaps = Pair{String, Vector{String}}[], second_julia = nothing) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, list_functions, foreign_packages, method_questions, fixed_types, generated_types, macro_questions, start_constants, build_macros, whole_program_limit, branch_functions, module_tables, task_store_functions, taken_definitions, known_gaps, second_julia)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.list_functions, rules.foreign_packages, rules.list_constructor, rules.name_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions, rules.start_constants, rules.build_macros, rules.whole_program_limit, rules.branch_functions, rules.module_tables)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.list_functions, rules.foreign_packages, rules.method_questions, rules.fixed_types, rules.generated_types, rules.macro_questions, rules.start_constants, rules.build_macros, rules.whole_program_limit, rules.branch_functions, rules.module_tables, rules.task_store_functions, rules.taken_definitions, rules.known_gaps, rules.second_julia)
 
 "The first file of the package outside of the folder of the program that has the file `file`, or `nothing`. The rules name such a package in `packages`."
 function find_outer_entry(rules::ProgramRules, file::String)
@@ -185,16 +159,22 @@ end
 
 """
 The path of a file relative to the folder of the program. A file of another package has a path such as
-`package/JSON/src/parse.jl`, and the file of a package with declarations of C is in a folder `declaration`.
+`package/JSON/src/parse.jl`, a file of Julia has one such as `julia/meta.jl`, and the file of a package with declarations of C is in a
+folder `declaration`.
 """
 function get_source_path(rules::ProgramRules, file::String)
     startswith(file, rules.root) && return relpath(file, rules.root)
+    is_taken_file(file) && return joinpath("julia", relpath(file, BASE_FOLDER))
     entry = find_outer_entry(rules, file)
     entry === nothing && return joinpath("declaration", basename(file))
     return joinpath("package", first(splitext(basename(entry))), relpath(file, dirname(dirname(entry))))
 end
 
-"The origin of a method that the converter adds: that of an added replacement, or one of the constructor function."
+"The folder with the source files of the module `Base` of Julia."
+const BASE_FOLDER = joinpath(dirname(Base.find_source_file("meta.jl")), "")
+is_taken_file(file::String) = startswith(file, BASE_FOLDER)
+
+"The origin of a method that the converter adds: that of an added replacement, or of no file."
 const ADDED = Symbol("the converter")
 
 """
@@ -237,6 +217,24 @@ end
 
 is_short_method(x) = get_head(x) === :(=) && is_signature(x.args[1])
 
+"The names behind `global` in the text of a struct. They are functions of the program, and a method of them in the struct can call `new`."
+function list_struct_functions(form)
+    get_head(form) === :struct || return Symbol[]
+    names = Symbol[]
+    visit(x) = get_head(x) === :block ? foreach(visit, x.args) : get_head(x) === :global ? append!(names, Iterators.map(find_method_name, x.args)) : nothing
+    visit(form.args[3])
+    return names
+end
+
+"The name of the function of the method `x`, or `x` itself when it is a name. A method of a type with parameters, as `Box{T}(value)`, gives `nothing`."
+function find_method_name(x)
+    signature = x
+    while get_head(signature) in (:function, :(=), :where, :(::), :call)
+        signature = signature.args[1]
+    end
+    return signature isa Symbol ? signature : nothing
+end
+
 """
 The methods that the reader read so far for `asked`, a function of the `macro_questions`, each with its module. During the read, `asked`
 has only one method, which gives the answer of `answering`, a function with the methods in `forms`.
@@ -256,7 +254,12 @@ mutable struct DefinitionReader
     failures::Vector{String}            # each form that the reader can not read, with its place
     hidden_counts::Dict{Tuple{Module, String}, Int}     # how many constants with a hidden name the reader found in a module
     found_methods::Vector{FoundMethods}                 # those of each function of the `macro_questions`
+    second::SecondJulia                                 # it runs the loops with `@eval` again
 end
+
+"A reader for a file of Julia itself. The second Julia can not load such a file again, so a loop with `@eval` in it has no second run."
+DefinitionReader(rules::ProgramRules) =
+    DefinitionReader(rules, Definition[], String[], Dict(), FoundMethods[], SecondJulia(Module[], String[], "a file of Julia itself has no second run"))
 
 """
 The definitions of all packages of the program, and what the reader could not read.
@@ -265,16 +268,21 @@ The reader goes through the files in the order of the load, and the packages are
 macro could ask a function for an answer that the program gives only later in its load. The reader hides
 the methods of the `macro_questions` first, and a macro gets the answer of the methods before its place.
 After the last file, each function has its methods again. A method of a package that is loaded and is no
-part of the program stays.
+part of the program stays. `second` is the second Julia for the loops with `@eval`. Its process ends with the read,
+and with `keeps_second` it stays for the next read.
 """
-function read_program_definitions(rules::ProgramRules)
+function read_program_definitions(rules::ProgramRules, second = SecondJulia(rules.packages, rules.entries); keeps_second::Bool = false)
     find_own_methods(asked) = filter(method -> is_own_module(rules, method.module), collect(methods(asked)))
     counts = [length(find_own_methods(asked)) for asked in rules.macro_questions]
     foreach(asked -> foreach(Base.delete_method, find_own_methods(asked)), rules.macro_questions)
-    reader = DefinitionReader(rules, Definition[], String[], Dict(), [FoundMethods(asked, [], make_empty_function(nameof(asked))) for asked in rules.macro_questions])
+    reader = DefinitionReader(rules, Definition[], String[], Dict(), [FoundMethods(asked, [], make_empty_function(nameof(asked))) for asked in rules.macro_questions], second)
     passing_methods = map(make_passing_method!, reader.found_methods)
-    for (package, entry) in zip(rules.packages, rules.entries)
-        read_file!(reader, parentmodule(package), entry)
+    try
+        for (package, entry) in zip(rules.packages, rules.entries)
+            read_file!(reader, parentmodule(package), entry)
+        end
+    finally
+        keeps_second || stop_second_julia!(reader.second)
     end
     foreach(Base.delete_method, passing_methods)
     for (found, count) in zip(reader.found_methods, counts)
@@ -342,6 +350,8 @@ function read_form!(reader::DefinitionReader, owner::Module, path::String, form,
         nothing
     elseif head === :call && form.args[1] === :include
         read_file!(reader, owner, joinpath(dirname(path), compute_static_path(owner, path, form.args[end])))
+    elseif has_evaluated_code(reader.rules, owner, form) && read_evaluated_code!(reader, owner, path, form, macro_name, line)
+        nothing
     elseif head === :macrocall
         read_macro_call!(reader, owner, path, form, macro_name, line)
     elseif macro_name !== nothing && is_documentation(form)
@@ -352,8 +362,10 @@ function read_form!(reader::DefinitionReader, owner::Module, path::String, form,
         branch = Core.eval(owner, form.args[1])::Bool ? 2 : 3
         branch <= length(form.args) && read_form!(reader, owner, path, form.args[branch], macro_name, line)
     else
-        push!(reader.definitions, make_definition(reader, owner, path, form, macro_name, line))
-        add_found_method!(reader, last(reader.definitions))
+        for definition in take_struct_functions(make_definition(reader, owner, path, form, macro_name, line))
+            push!(reader.definitions, definition)
+            add_found_method!(reader, definition)
+        end
     end
     return nothing
 end
@@ -449,6 +461,10 @@ function read_macro_call!(reader::DefinitionReader, owner::Module, path::String,
         signature, body = form.args[end].args
         read_form!(reader, owner, path, Expr(:function, signature, Expr(:block, Expr(:macrocall, form.args[1], form.args[2], body))), macro_name, line)
         return nothing
+    elseif name === Symbol("@eval") && length(form.args) == 3 && is_method_with_body(form.args[3]) && reads_fixed_values(owner, form.args[3])
+        # The module has the definition already, so only the parts of its code that come from a value run again.
+        read_form!(reader, owner, path, Base.invokelatest(Core.eval, owner, Expr(:quote, form.args[3])), macro_name, line)
+        return nothing
     elseif name !== Symbol("@kwdef") && !is_own_macro(reader.rules, owner, form.args[1])
         push!(reader.definitions, Definition(:other, owner, path, line, form, expand_macros(reader.rules, owner, form), macro_name))
         return nothing
@@ -466,6 +482,19 @@ function read_macro_call!(reader::DefinitionReader, owner::Module, path::String,
 end
 
 is_method_with_body(x) = is_short_method(x) || get_head(x) === :function && length(x.args) == 2
+
+"""
+Whether each `\$(…)` in the code `x` reads only functions, types, and constants whose value never changes, such as a number or a text. Then it gives
+the same code in each run, and the code of the load is that of the program.
+"""
+function reads_fixed_values(owner::Module, x, is_inside = false)
+    get_head(x) === :$ && return all(part -> reads_fixed_values(owner, part, true), x.args)
+    x isa Expr && return x.head !== :-> && all(part -> reads_fixed_values(owner, part, is_inside), x.args)
+    is_inside && x isa Symbol || return true
+    Base.invokelatest(isdefined, owner, x) && Base.invokelatest(isconst, owner, x) || return false
+    value = Base.invokelatest(getglobal, owner, x)
+    return value isa Union{Function, Type, Module, String, Symbol} || isbits(value)
+end
 
 "The name that Julia gives to a function that a macro defines without `esc`, such as `#12#read_gesture`."
 const HIDDEN_FUNCTION_NAME = r"^#\d+#.+$"
@@ -525,8 +554,9 @@ replace_hidden_name(x, old::Symbol, new::Symbol) = x === old ? new : x isa Expr 
 
 """
 Read an enumeration as the definitions that it has in Giulia: a struct with the number of the
-value, a function without an argument for each value, and the methods of `print` and `show` that
-write the name of a value. Julia gives the numbers, because the code does not need to write them.
+value, a constant for each value, the methods of `print` and `show` that
+write the name of a value, and the method of `Int` that gives its number. Julia gives the numbers,
+because the code does not need to write them.
 A method of the program itself for `print` or `show` stays, and the enumeration gets no other one.
 """
 function read_enumeration!(reader::DefinitionReader, owner::Module, path::String, form::Expr, line::Int)
@@ -536,7 +566,7 @@ function read_enumeration!(reader::DefinitionReader, owner::Module, path::String
     make!(kind, made) = push!(reader.definitions, Definition(kind, owner, path, line, form, made, Symbol("@enum")))
     make!(:struct, Expr(:struct, false, name, Expr(:block, Expr(:(::), :number, GlobalRef(Core, nameof(Base.Enums.basetype(type)))))))
     for value in Base.invokelatest(instances, type)
-        make!(:method, Expr(:(=), Expr(:call, Symbol(value)), Expr(:block, Expr(:call, name, Integer(value)))))
+        make!(:constant, Expr(:const, Expr(:(=), Symbol(value), Expr(:call, name, Integer(value)))))
     end
     for action in (print, show)
         Base.invokelatest(which, action, Tuple{IO, type}).module === Base.Enums || continue
@@ -548,6 +578,7 @@ function read_enumeration!(reader::DefinitionReader, owner::Module, path::String
         end
         make!(:method, Expr(:(=), Expr(:call, Expr(:., :Base, QuoteNode(nameof(action))), :(io::IO), :(value::$name)), Expr(:block, choice, :(return nothing))))
     end
+    make!(:method, Expr(:(=), Expr(:call, Expr(:., :Base, QuoteNode(:Int)), :(value::$name)), Expr(:block, :(return $Int(value.number)))))
     return nothing
 end
 
@@ -568,7 +599,11 @@ end
 
 is_definition(x) = get_head(x) in (:function, :struct, :abstract, :const, :macrocall, :block, :module, :primitive, :macro) || is_short_method(x) || get_head(x) === :(=)
 
+"`const global a = 3` at the top level of a module defines the same constant as `const a = 3`, so the word `global` goes away."
+remove_global_word(form::Expr) = form.head === :const && get_head(form.args[1]) === :global ? Expr(:const, only(form.args[1].args)) : form
+
 function make_definition(reader::DefinitionReader, owner::Module, path::String, form::Expr, macro_name, line::Int)
+    form = remove_global_word(form)
     kind = form.head === :function ? (length(form.args) == 1 && !is_signature(form.args[1]) ? :function_name : :method) :
            is_short_method(form) ? :method : form.head === :struct ? :struct : form.head === :abstract ? :abstract_type :
            form.head === :primitive ? :primitive_type :

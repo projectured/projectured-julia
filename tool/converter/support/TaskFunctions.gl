@@ -195,3 +195,30 @@ function get(table::WeakKeyDict{K,V}, key, default) where {K, V}
     end
     return table.values[place]
 end
+
+# The store of a task: the values of `task_local_storage`, together with the task that they belong to. A task gets the scoped values of the task that starts it,
+# and its own store is another one.
+const TASK_STORE = ScopedValue{Union{Nothing,Tuple{Task,Dict{Any,Any}}}}(nothing)
+
+# Calls the action with a store for this task. A task has one store, so an action inside another one has the same store.
+function with_task_store(action::Function)
+    current = TASK_STORE[]
+    if current !== nothing && current[1] === current_task()
+        return action()
+    end
+    return with(action, TASK_STORE => (current_task(), Dict{Any,Any}()))
+end
+
+function get_task_store()::Dict{Any,Any}
+    current = TASK_STORE[]
+    if current === nothing || current[1] !== current_task()
+        error("this task has no store: name a function around this call in `task_store_functions` of the rules")
+    end
+    return current[2]
+end
+
+function set_task_value!(key, value)::Any
+    store = get_task_store()
+    store[key] = value
+    return value
+end

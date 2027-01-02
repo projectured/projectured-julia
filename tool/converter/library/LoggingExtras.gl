@@ -1,0 +1,8 @@
+# The rules for the package LoggingExtras, version 1.2. Any program that uses this package can take them. documentation/guide/converter-guide.md says how.
+
+# replaces LoggingExtras.comp_shouldlog(logger, level, _module, group, id) hash f1c80ae3c5a9e471
+# Giulia has no `env_override_minlevel`: its log does not read the variable `JULIA_DEBUG` of the environment. So this variable has no effect, and no group gets another level.
+function comp_shouldlog(logger, level, _module, group, id)
+    level = convert(LogLevel, level)
+    return min_enabled_level(logger) <= level && shouldlog(logger, level, _module, group, id)
+end

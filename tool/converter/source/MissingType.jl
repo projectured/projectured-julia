@@ -126,7 +126,11 @@ end
 function leave_out_missing_tests(c::Conversion, x)
     x isa Expr && !(x.head in (:quote, :inert)) || return x
     is_missing_test(c, x) && return false
-    parts = Any[leave_out_missing_tests(c, part) for part in x.args]
+    return take_known_branches(c, x, Any[leave_out_missing_tests(c, part) for part in x.args])
+end
+
+"The code `x` with `parts` in the place of its own parts, and without a branch or a test that a part with a known value decides."
+function take_known_branches(c::Conversion, x::Expr, parts::Vector{Any})
     all(splat(===), zip(parts, x.args)) && return x
     test = get_only_value(parts[1])
     if x.head in (:if, :elseif) && test isa Bool

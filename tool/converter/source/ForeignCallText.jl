@@ -297,45 +297,50 @@ function collect_foreign_names!(found::Set{Symbol}, x)
     return found
 end
 
-"The text of a call that can have an effect outside of the program. In the library of Giulia, the functions for the environment, the process and other programs call C, and `errormonitor` writes a message when its task fails. A `Timer` with a function calls it. A `BufferStream` is a pipe of the system."
-const OUTSIDE_CALLS = r"\b(?:ccall|unsafe_store!|load_from_bytes|open|getpid|homedir|expanduser|username|strerror|which|isexecutable|withenv|run|pipeline|errormonitor|Timer|BufferStream|FolderMonitor|count_processors|find_program_directory)\(|\bENV\b"
+"The text of a call that can have an effect outside of the program. In the library of Giulia, the functions for the environment, the process, other programs and connections call C, and `errormonitor` writes a message when its task fails. A `Timer` with a function calls it. A `BufferStream` is a pipe of the system. `run_code` opens the file of the program at its first run."
+const OUTSIDE_CALLS = r"\b(?:ccall|unsafe_store!|load_from_bytes|open|getpid|uuid4|read_random_bytes|homedir|expanduser|username|strerror|which|isexecutable|withenv|run|pipeline|errormonitor|Timer|BufferStream|FolderMonitor|connect|listen|listenany|accept|getaddrinfo|getalladdrinfo|count_processors|find_program_directory|run_code)\(|\bENV\b"
 
 """
 The tests of the program that can reach one of the `OUTSIDE_CALLS`: a call of C, a write to its memory, a file that a call of `open`
-opens, the environment, another program or a task with `errormonitor`. A test in Giulia must say that it has such an effect. A call counts for each method with the count of its values, because the converter does not know the types.
+opens, the environment, another program, a connection or a task with `errormonitor`. A test in Giulia must say that it has such an effect. A call counts for each method with the count of its values, because the converter does not know the types.
 """
 function find_foreign_tests(names::ProgramNames, converted::Vector{ConvertedDefinition})
-    starts = filter(definition -> definition.thing !== nothing && is_accepted(definition) && occursin(OUTSIDE_CALLS, definition.text), converted)
-    counts = find_callers(list_users(converted), starts)
+    starts = findall(definition -> definition.thing !== nothing && is_accepted(definition) && occursin(OUTSIDE_CALLS, definition.text), converted)
+    counts = find_callers(converted, list_users(converted), starts)
     return [thing for thing in keys(names.tests) if haskey(counts, thing)]
 end
 
 """
-The accepted definitions that have each [`Need`](@ref). A definition of `later_things` counts as accepted, because its text comes after
-this search.
+The accepted definitions that have each [`Need`](@ref), by their places in `converted`. A definition of `later_things` counts as accepted,
+because its text comes after this search.
 """
 function list_users(converted::Vector{ConvertedDefinition}; later_things = ())
-    users = Dict{Need, Vector{ConvertedDefinition}}()
-    for definition in converted
+    users = Dict{Need, Vector{Int}}()
+    for (place, definition) in enumerate(converted)
         definition.thing !== nothing && (is_accepted(definition) || definition.thing in later_things) || continue
-        foreach(need -> push!(get!(Vector{ConvertedDefinition}, users, need), definition), definition.needs)
+        foreach(need -> push!(get!(Vector{Int}, users, need), place), definition.needs)
     end
     return users
 end
 
 """
-The things of the definitions `starts`, and of those that can call one of them, with the counts of the values that these methods take.
-`users` is the table of [`list_users`](@ref).
+The things of the definitions at the places `starts` of `converted`, and of those that can call one of them, with the counts of the values that these
+methods take. `users` is the table of [`list_users`](@ref).
 """
-function find_callers(users::Dict{Need, Vector{ConvertedDefinition}}, starts)
-    counts = Dict{Thing, Set{Int}}(); waiting = collect(ConvertedDefinition, starts)
+function find_callers(converted::Vector{ConvertedDefinition}, users::Dict{Need, Vector{Int}}, starts)
+    counts = Dict{Thing, Set{Int}}(); waiting = collect(Int, starts); is_done = falses(length(converted))
     while !isempty(waiting)
-        definition = pop!(waiting)
+        place = pop!(waiting)
+        is_done[place] && continue
+        is_done[place] = true
+        definition = converted[place]
         haskey(counts, definition.thing) || append!(waiting, get(users, Need(definition.thing, -1), ()))
         found = get!(Set{Int}, counts, definition.thing)
-        added = setdiff(definition.counts, found)
-        union!(found, added)
-        foreach(count -> append!(waiting, get(users, Need(definition.thing, count), ())), added)
+        for count in definition.counts
+            count in found && continue
+            push!(found, count)
+            append!(waiting, get(users, Need(definition.thing, count), ()))
+        end
     end
     return counts
 end

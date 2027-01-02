@@ -1,12 +1,5 @@
 # Each test gives `true` in Julia, and Giulia has no answer for it yet: its checker refuses the test, or the run stops.
 
-# A table from pairs whose types only the run knows.
-function test_table_of_open_pairs()
-    pairs::Any = Any[:round => 1, :flat => "two"]
-    shapes = Dict(pairs)
-    return length(shapes) == 2 && shapes[:flat] == "two"
-end
-
 # A type with a symbol as its parameter in front of a rest of arguments.
 function make_change(::Val{:filter}, items, conditions...; size = 1)
     return (length(conditions), size)

@@ -112,7 +112,7 @@ end
 
 "Run the tests with the `names`, and add what Giulia says about them to `outcomes`."
 function add_test_outcomes!(outcomes, command::String, branch::String, names::Vector{String})
-    answer = ask_command(command, ["test", branch, names..., "--all"])
+    answer = ask_command(command, ["test", branch, "--again", names..., "--all"])
     if !is_server_fault(answer)
         haskey(answer, "problems") || error("Giulia does not run the tests: ", first(string(answer), 1000))
         outcomes["passed"] += answer["passed"]

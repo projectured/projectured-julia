@@ -63,6 +63,7 @@ end
 call_at_once(x::Int) = (y -> (z = y + 1; z * x))(3)::Int
 
 take_apart(pairs::Vector{Tuple{Int, Int}}) = apply_two(((a, b)::Tuple{Int, Int}, c) -> a * b + c, pairs[1], 5)
+weigh_pair(factor::Int, (a, b)::Tuple{Int, Int} = (factor, 2)) = factor * (a - b)
 ignore_value(value) = apply(_ -> 7, value)
 default_action(value::Int; action = x -> (y = x; y + 1)) = action(value)::Int
 
@@ -316,6 +317,21 @@ find_number(envelope::Envelope) = find_number(envelope.content)
 get_number(values::Vector{Any}) = find_number(values)
 double_number(values::Vector{Any}) = get_number(values)::Int * 2
 
+"Three methods come back to the function: through a helper, through two helpers, and through the constructor of a struct. The helper of the fourth method does not come back."
+measure_depth(value::Int) = 0
+measure_depth(values::Vector{Any}) = add_level(values[1])
+measure_depth(envelope::Envelope) = add_two_levels(envelope.content)
+measure_depth(name::Symbol) = Nest(0).depth + length(string(name))
+measure_depth(text::String) = find_text_depth(text)
+add_level(content) = 1 + measure_depth(content)
+add_two_levels(content) = 1 + add_level(content)
+find_text_depth(text::String) = length(text)
+struct Nest
+    depth::Int
+    Nest(content) = new(measure_depth(content))
+end
+(nest::Nest)(content) = nest.depth + measure_depth(content)
+
 # ── type parameters ──
 
 abstract type Shelf{T} end
@@ -510,7 +526,7 @@ function use_lamp()
     is_on = first_state === lamp_on && first_state isa LampState
     second_state = press_switch!(lamp)
     lamp.state = LampState(5)
-    return (is_on, second_state === lamp_off, press_switch!(lamp) === lamp_broken)
+    return (is_on, second_state === lamp_off, press_switch!(lamp) === lamp_broken, Int(lamp.state) + Int(lamp_on))
 end
 
 "Defines a function that reads a hidden constant."
@@ -587,6 +603,9 @@ function apply_power end
 else
     count_versions(number::Int) = number + 1 + 0
 end
+
+"A function with the name of a type of `Base` that `Base` does not export, so it is no method of this type."
+IteratorSize(count::Int) = count > 1
 
 "The version of a package, and the text for a module that is no package."
 get_package_version() = string(something(pkgversion(Test), v"0.0.0"))
@@ -704,8 +723,8 @@ choose_name(one, other, new_names::Vector{String}) = @something(one, other, (pus
 "Whether one of the two parts is the name. The parts have an open type, and `nothing` stands for a part that is not there."
 has_name_part(name::String, one, other) = any(part -> part !== nothing && part == name, (one, other))
 
-const RATIO = 2.5
-const LETTER = 'q'
+const RATIO = isdefined(Base, :no_such_name) ? Base.no_such_name : 2.5
+const global LETTER = 'q'
 const BELL = '\a'
 const SMALL_BOX = Box(3)
 const WIDE_LABEL = Label(SMALL_BOX.width + 1, "wide")
@@ -1097,8 +1116,19 @@ list_open_sizes(parts) = Dict(name => (size === nothing ? "none" : size) for (na
 "The run can know the type of `other`, so the converter does not know the types of an empty dictionary."
 list_filled_sizes(parts, other) = Dict(name => (size === nothing ? other : size) for (name, size) in parts)
 
+abstract type Leaflet end
+struct LinedLeaflet <: Leaflet
+    lines::Vector{String}
+end
+
+"Each value of the list has the one type below `Leaflet`, so the converter knows the types of a dictionary, and an empty one has them too."
+list_line_sizes(leaflets::Vector{Leaflet}) = map(leaflets) do leaflet
+    Dict(line => length(line) for line in leaflet.lines)
+end
+
 "The list holds values of each type, so Julia finds no type for the pairs in any run, and an empty list gives a dictionary with open types."
 list_row_sizes(rows::Vector{Any}) = Dict(first(row) => last(row) for row in rows)
+index_open_pairs(pairs) = Dict(pairs)
 count_open_parts(parts) = length(Base.IdSet{Any}(part for (_, part) in parts))
 find_other_letter(texts) = only(letter for text in texts for letter in text if letter != 'a')
 
@@ -1356,6 +1386,20 @@ has_kind_text(kind::Symbol) = hasmethod(get_kind_text, Tuple{Val{kind}})
 get_type_text(::Type{Box}) = "a box"
 has_type_text(value) = hasmethod(get_type_text, Tuple{Type{typeof(value)}})
 has_text_for_type(type::Type) = hasmethod(get_type_text, Tuple{Type{type}})
+
+struct Stub
+    place::Int
+    Stub(; place::Int = 1) = new(place)
+end
+"Whether `type` has a constructor without values that takes the keywords `names`."
+takes_keywords(type::Type, names::Tuple) = hasmethod(type, Tuple{}, names)
+can_place_stub() = hasmethod(Stub, Tuple{}, (:place,))
+
+"An empty value of a type. `Stub` has a method of its own, and each other type gets the general one."
+make_empty(::Type{T}) where {T} = T()
+make_empty(::Type{<:Stub}) = Stub(place = 0)
+const GENERAL_EMPTY_SIGNATURE = Tuple{typeof(make_empty), Type{T}} where {T}
+has_own_empty(type::Type) = which(make_empty, Tuple{Type{type}}).sig != GENERAL_EMPTY_SIGNATURE
 write_kinds(kinds::Vector{Symbol}, counts::Dict{Symbol, Int}) = string(join(kinds, ", "), " ", join((:a, 2), "-"), " ", last(first(counts)))
 write_short(values) = sprint(show, values; context = :compact => true)
 describe_part(parts::Vector{Any}) = string("(", join((describe_part(part) for part in parts), " + "), ")")
@@ -1884,6 +1928,31 @@ function find_outside_mark end
 find_mark_of(name::Symbol) = applicable(find_outside_mark, Val(name)) ? find_outside_mark(Val(name)) : "no mark"
 count_outside_mark(count::Int) = find_outside_mark(count)
 count_marks_with(count::Int; is_wide::Bool = false) = count == 0 ? 0 : find_outside_mark(count; is_wide = is_wide)
+
+"A type with a parameter that no field shows, so Julia has no method for the call of the type without its braces."
+struct ShelfLabel{T}
+    texts::Vector{String}
+    size::Int
+end
+ShelfLabel(; texts = String["a"], size = 1) = ShelfLabel(texts, size)
+
+"Two calls that no method takes, because of the count of the values and because of a type, and a call that takes only some values."
+add_marks(left::Int, right::Int; scale = 1) = (left + right) * scale
+add_three_marks(first, second) = add_marks(first, second, 3)
+add_text_mark(count) = add_marks(count, "a"; scale = 2)
+add_known_mark(count) = add_marks(count, 1)
+
+"The first line of the message of the exception that `run` throws."
+function read_failure(run)
+    text = try
+        string(run())
+    catch problem
+        sprint(showerror, problem)
+    end
+    return string(first(eachsplit(text, '\n')))
+end
+list_call_failures() = String[read_failure(() -> add_three_marks(1, 2)), read_failure(() -> add_text_mark(1)), read_failure(() -> count_outside_mark(4)), read_failure(() -> count_marks_with(4; is_wide = true)),
+    read_failure(() -> ShelfLabel()), read_failure(() -> add_known_mark(1))]
 
 "Messages of Giulia about an item of a list, about the value of a symbol, and about a result."
 list_named_shapes(name, shape) = Tuple{String, Shape}[(name, shape)]
@@ -2556,6 +2625,9 @@ end
 
 has_same_objects(items, others) = length(items) == length(others) && all(map(===, items, others))
 
+"Whether the items have these types, in this order."
+has_types(items, types...) = length(items) == length(types) && all(map(isa, items, collect(types)))
+
 "The first two numbers with the wanted sum, and the count of the sums. The `break` ends the loops over both lists."
 function find_addends(numbers::Vector{Int}, others::Vector{Int}, wanted::Int)
     found, count = (0, 0), 0
@@ -2891,6 +2963,12 @@ function find_own_size(near::Vector{Int}, far::Vector{Int}, wanted::Vector{Int})
     return get(sizes, wanted, 0)
 end
 
+"The two sizes as tables: with their names, in one row, and as numbers of one type."
+make_size_tables(near::Int, far::Int) = (["near" near; "far" far], [near far + 1], Float64[near -far; (near > 2 ? near : far) 0])
+
+"The count of the sizes of `wanted` itself. The values have different types."
+count_own_sizes(near::Vector{Int}, far::Vector{Int}, wanted::Vector{Int}) = length(get(IdDict(near => [1, 2], far => "one"), wanted, ""))
+
 "Whether a random number is below 1, whether random places are in `names`, and a random name of the list."
 function pick_names(names::Vector{String}, count::Int)
     share = rand()
@@ -3011,6 +3089,27 @@ function sum_first_two(values)
     return total
 end
 
+"The sum of two numbers. Julia has a function that also says whether the sum is too large, and this function has other code for a Julia without it."
+function add_numbers(a::Int, b::Int)
+    if isdefined(Base.Checked, :add_with_overflow) && a > 0
+        total = first(Base.Checked.add_with_overflow(a, b))
+    else
+        total = a + b
+    end
+    return isdefined(Base, :no_such_name) ? Base.no_such_name(total) : total
+end
+
+"Whether this language has the function `maximum`, and has no function `no_such_name`."
+has_known_names() = isdefined(Base, :maximum) && !isdefined(Base, :no_such_name)
+
+"The converter knows the version of Julia, so only one branch stays."
+function get_version_mark(mark::Int)
+    if VERSION < v"1.6"
+        return -mark
+    end
+    return VERSION >= v"1.11.0-DEV" ? mark : 0
+end
+
 "The count of the characters at the end of a line, for the computer that converts."
 count_line_ending() = @static if VERSION < v"1.0"
     count_old_ending()
@@ -3110,6 +3209,14 @@ make_no_places() = Places()
 copy_places(places) = Places(places)
 count_new_places(count::Int) = length(Places(undef, count))
 
+"Names for types inside of braces, in a constructor and in an argument that is a type."
+const LabelOrBox = Union{SecondName, Box}
+count_place_kinds() = length(Dict{Places, Int}())
+make_place_lists(count::Int) = Vector{Places}(undef, count)
+is_crate_type(::Type) = false
+is_crate_type(::Type{<:LabelOrBox}) = true
+find_ticket_kind(::Type{OpenTicket}) = "open"
+
 "Two methods take a call with two boxes, and the one with a fixed count of arguments is the better one."
 choose_box(shapes::Shape...) = "many"
 choose_box(box::Box, other::Union{Nothing, Box}) = "two"
@@ -3117,3 +3224,257 @@ choose_box(box::Box, other::Union{Nothing, Box}) = "two"
 "A selected call with a symbol in a type."
 get_facet(shape::Shape, ::Val{:kind}) = "a shape"
 get_facet(box::Box, kind::Val{:kind}) = string("a box and ", invoke(get_facet, Tuple{Shape, Val{:kind}}, box, kind))
+
+"Forms that stay: a second name of a struct, a loop that does not use its variable, a short tuple with names, a rule in a tuple and a choice in a choice."
+function describe_crate(crate::SecondName, count::Int)
+    total = 0
+    for _ in 1:count
+        total += crate.size
+    end
+    limits = (; count, crate.size, name = "crate")
+    return (limits, Tuple(size + 1 for size in (total, count)), total > 9 ? "large" : total > 3 ? "middle" : "small")
+end
+
+"Two type tests of one variable, and a second name as a value and as a constructor."
+is_label_or_box(value) = value isa SecondName || value isa Box
+find_crate_type(is_label::Bool) = is_label ? SecondName : Box
+make_crate(size::Int) = SecondName(size, "crate")
+make_crates(sizes::Vector{Int}) = SecondName[SecondName(size, "crate") for size in sizes]
+sum_crates(crates::Vector{SecondName}) = sum(crate.size for crate in crates)
+
+"Names of C for the types of Julia."
+count_bytes(sizes::Vector{Cint}, limit::Csize_t)::Cint = min(sum(sizes), Cint(limit)) + Cint(1)
+
+is_no_address(address::Ptr{Cvoid}, others::Vector{Ptr{Cvoid}}) = address == C_NULL && isempty(others)
+
+"Variables with the name of a function of the language, and a loop whose variable has the name of a later one."
+function measure_boxes(boxes, length::Int)
+    total = 0
+    for box in boxes
+        total += box.width
+    end
+    box = Box(total + length)
+    copy = box.width
+    return copy
+end
+
+"The loop hides the function `length`, and the last line calls it."
+function sum_lengths(items)
+    total = 0
+    for length in items
+        total += length
+    end
+    return total + length(items)
+end
+
+"A condition as the last statement, in front of an error and of a call that can give each value."
+function check_width(box)
+    box.width > 0 || error("no width")
+end
+check_name!(names, name) = name in names || add_name!(names, name)
+add_name!(names, name) = (push!(names, name); length(names) > 1)
+
+"A change of a field and of an element as the last statement, whose value is that of the method."
+function raise_count!(counter, step)
+    counter.count += step
+end
+function mark_place!(marks, place::Int, name)
+    marks[place] = isempty(name) ? "none" : name
+end
+keep_items!(counter, items) = counter.items = items
+function make_setters(counter)
+    set_count = count -> (counter.count = count)
+    return (set_count, () -> counter.count += 1)
+end
+
+"Ranges, tuples and a part of a list as arguments, and the two signs of a division."
+list_steps(count::Int, first, last) = (map(step -> step * 2, 1:count), any(step -> step > count, (first, last)), maximum(view(first:last, 1:2)))
+split_steps(count) = (count % 26, count ÷ 26, string(count; base = 16, pad = 4), vcat(count, [1, 2]))
+find_lonely_mark(mark) = haskey(IdDict{Any, Nothing}(mark => nothing), mark) && isempty(NamedTuple())
+
+"A number with a fixed count of digits, and the places of a list whose type only the run knows."
+describe_share(share) = string(round(share; digits = 2))
+list_places_of(items) = [place + 1 for place in eachindex(items)]
+
+"Methods whose value no code uses, with a loop, an `if` or a print as the last statement."
+function add_marks!(names, marks)
+    isempty(marks) && return
+    for mark in marks
+        push!(names, mark)
+    end
+end
+function clean_marks!(names, is_full)
+    if is_full
+        push!(names, "full")
+    end
+end
+"The last statement is a call of such a method, so this one gives no value too."
+function tidy_marks!(names, is_full)
+    isempty(names) && return
+    clean_marks!(names, is_full)
+end
+"`foreach` gets this method by its name and does not use its value."
+function fill_marks!(names)
+    for mark in ("y", "z")
+        push!(names, mark)
+    end
+end
+"The code of a short function uses the value of its call, so the first method needs one."
+function end_marks!(names)
+    for mark in ("end",)
+        push!(names, mark)
+    end
+end
+close_marks!(names) = end_marks!(names)
+print_marks(io::IO, names) = print(io, "marks: ", names[1])
+
+"A loop as the last statement of a method whose value the next function uses."
+function repeat_mark!(names, mark)
+    for _ in 1:2
+        push!(names, mark)
+    end
+end
+function collect_marks(marks)
+    names, io = String[], IOBuffer()
+    add_marks!(names, marks)
+    tidy_marks!(names, length(names) > 1)
+    foreach(fill_marks!, [names])
+    close_marks!(names)
+    result = repeat_mark!(names, "c")
+    print_marks(io, names)
+    return (names, result, String(take!(io)))
+end
+
+"The parts of a list whose type only the run knows, in a list, in a tuple and in a call."
+join_marks(marks, last) = (Any[marks..., last], (last, marks...), max(marks...))
+
+"A rule in brackets as the value of a variable, which a loop and two calls read."
+function walk_lengths(names, is_short)
+    lengths = (length(name) for name in names if !isempty(name))
+    for count in lengths
+        is_short && count > 1 && return count
+    end
+    return (sum(lengths), collect(lengths))
+end
+
+"A chain of comparisons with a call in the middle, as the value of a method and as a test."
+is_first_between(low, entry, high) = low <= first(entry) <= high
+make_first_test(low, high) = entry -> low < first(entry) < high && last(entry) == high
+
+"Lists of pairs from two lists and from the places of a list, and names in brackets in brackets."
+pair_marks(names, counts) = collect(zip(names, counts))
+name_first_places(names) = map(first, enumerate(names))
+function find_same_mark(marks)
+    for (place, (name, count)) in enumerate(marks)
+        length(name) == count && return place
+    end
+    return 0
+end
+list_mark_counts(marks) = [count for (place, (name, count)) in enumerate(marks)]
+function add_corners(first_corner, last_corner)
+    (left, top), (right, bottom) = first_corner, last_corner
+    return (left + right, top + bottom)
+end
+
+"Two variables that get their value in the brackets of a condition."
+split_corner(corner) = (first(corner), last(corner))
+function measure_corner(corner)
+    if ((left, top) = split_corner(corner); left > 0 && top > 0)
+        return left * top
+    end
+    return 0
+end
+
+"Texts with a power and with a control character, a pattern without a case and a symbol of three parts."
+const MARK_PATTERN = r"^mark"i
+indent_mark(count) = " " ^ count * "\e[7m"
+is_mark_text(text::AbstractString) = occursin(MARK_PATTERN, text)
+name_mark(name, count) = Symbol(name, "_", count)
+function check_mark(count, limit)
+    count > limit && error("the count ", count, " is above ", limit)
+    return count
+end
+
+"Dictionaries with their pairs, as a constant and as a value."
+count_known_mark(name) = get(Dict{Symbol, Int}(:open => 1, :close => 2), name, 0)
+make_mark_words(value) = Dict{String, Any}("value" => value, "size" => 2)
+
+"The fields of a value whose type only the run knows, in a list and in a loop."
+list_field_names(value) = [name for name in fieldnames(typeof(value))]
+function find_wide_field(value)
+    for name in fieldnames(typeof(value))
+        name === :width && return getfield(value, name)
+    end
+    return nothing
+end
+
+"The tests for `nothing`, for `missing` and for the empty union, and an empty list."
+describe_absent(value) = isnothing(value) ? "nothing" : value === missing ? "missing" : value === Union{} ? "no type" : "a value"
+keep_known(items) = filter(!isnothing, items)
+is_whole_range(index) = index === (:)
+make_empty_list() = []
+
+"A number without a sign, an order that keeps equal items, a rounded number and a variable with the name `where`."
+add_unsigned(count, step::UInt) = UInt(count) + step
+sort_marks(marks) = sort(marks; by = last, alg = MergeSort)
+round_share(share, digits::Int) = round(share; digits)
+find_place(; where = 1) = where
+print_short(value) = sprint(show, value; context = :limit => true)
+list_line_lengths(text) = [length(line) for line in eachline(IOBuffer(text))]
+is_place_in_text(place, text) = 1 <= place[1] <= length(text)
+
+"A change as the value of a short function and of a closure."
+set_mark_count!(counts, name, count) = counts[name] = count
+raise_items!(counter, steps) = map(step -> counter.count += step, steps)
+
+"Many values in one call of `write`, the text of new bytes, and each part of a struct in a tuple."
+write_mark_line(out::IO, name, count) = write(out, name, ':', count, "\n")
+make_small_letters(text) = String([letter | 0x20 for letter in codeunits(text)])
+list_all_parts(value) = ntuple(place -> getfield(value, place), fieldcount(typeof(value)))
+
+"Functions with any count of arguments: closures and a local function."
+count_marks_together(names, counts) = map((parts...) -> length(parts), names, counts)
+give_one_always(names, counts) = map((_...) -> 1, names, counts)
+function count_all_marks(names)
+    count_given(items...) = length(items)
+    return count_given(names...) + count_given()
+end
+
+"A dictionary with tuples of any type as its keys, the places of a constant list, and a list with two dimensions."
+count_place_rows(rows::Dict{Tuple, Int}) = length(rows)
+function find_mark_place(name)
+    for (place, side) in pairs(SIDE_NAMES)
+        side.name == name && return place
+    end
+    return 0
+end
+count_grid_marks(grid::AbstractMatrix) = length(grid)
+
+"Variables with a written type, which convert each of their values, and a change as the value of a closure."
+function sum_shares(shares)
+    total::Float64 = 0
+    foreach(share -> total += share, shares)
+    return total
+end
+function find_last_count(counts)
+    local last_count::Int
+    last_count = 0
+    for count in counts
+        whole::Int = count
+        last_count = whole
+    end
+    let next_count::Int = last_count + 1.0
+        return (last_count, next_count)
+    end
+end
+
+"A read of a box as a statement, alone and behind a test."
+struct SideMark
+    seen::Any
+    count::Int
+end
+function read_mark(mark::SideMark)
+    mark.seen[]
+    mark.count > 1 && getfield(mark, :seen)[]
+    return mark.count
+end

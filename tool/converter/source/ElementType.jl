@@ -196,7 +196,7 @@ function visit_generators!(found::Vector{Pair{Int, RuleType}}, seen::Set{Any}, s
             continue
         end
         type = get_type(place)
-        get_name(type) in rules || visit_closure!(type)
+        get_name(type) in rules || visit_closure!(type, is_closure_type(type) ? find_item_types(code, statements, type) : nothing)
         # The body of a method with keywords is a function of its own. A keyword without a default value throws, and up to
         # Julia 1.13 the body stands behind this `throw`, where only the code without types names it.
         plain_statement = get_head(lowered.code[place]) === :(=) ? lowered.code[place].args[2] : lowered.code[place]
@@ -207,6 +207,30 @@ function visit_generators!(found::Vector{Pair{Int, RuleType}}, seen::Set{Any}, s
         end
     end
     return found
+end
+
+"""
+The types of the values that a closure of the type `closure` gets from the lists of a call such as `map(closure, list)` in `statements`, the code of `code`. The
+result is `nothing` when there is no such call, or when the type of a list does not say the one type of its values.
+"""
+function find_item_types(code::Core.CodeInfo, statements, closure)
+    get_type(part) = part isa Core.SSAValue ? Core.Compiler.widenconst(code.ssavaluetypes[part.id]) : part isa Core.SlotNumber ? Core.Compiler.widenconst(code.slottypes[part.id]) :
+        part isa GlobalRef && isdefined(part.mod, part.name) ? Core.Typeof(getglobal(part.mod, part.name)) : Any
+    for statement in statements
+        get_head(statement) === :call && length(statement.args) > 2 || continue
+        get_type(statement.args[1]) in (typeof(map), typeof(foreach), typeof(filter)) && get_type(statement.args[2]) === closure || continue
+        items = Any[find_only_type(Base.infer_return_type(Base._iterator_upper_bound, Tuple{get_type(list)})) for list in statement.args[3:end]]
+        return any(isnothing, items) ? nothing : items
+    end
+    return nothing
+end
+
+"The one type that a value of the type `type` can have, or `nothing` when more than one type is possible. An abstract type with one type below it has this type."
+function find_only_type(type)
+    isconcretetype(type) && return type
+    type isa DataType && isabstracttype(type) && type !== Any || return nothing
+    below = subtypes(type)
+    return length(below) == 1 ? find_only_type(only(below)) : nothing
 end
 
 """
