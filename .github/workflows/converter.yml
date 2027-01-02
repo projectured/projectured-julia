@@ -209,12 +209,13 @@ jobs:
           name: converter-newest
           path: newest
           retention-days: 90
-      # Nobody reads a list that makes no run red, so the table must follow Leia within seven days.
+      # Nobody reads a list that makes no run red, so the table must follow Leia within seven days. The author date (%at) is the day when the language of
+      # the commit was written. The commit date says only when somebody made the commit, and a commit of the branch `converter-base` is newer than its language.
       - name: The age of the commit of Leia
         if: ${{ !cancelled() && matrix.part == 'reports' && steps.reports.outcome != 'skipped' }}
         run: |
           newest=$(git ls-remote https://github.com/projectured/leia refs/heads/main | cut -f1)
-          days=$(( ($(date +%s) - $(git -C ../leia log -1 --format=%ct)) / 86400 ))
+          days=$(( ($(date +%s) - $(git -C ../leia log -1 --format=%at)) / 86400 ))
           echo "The commit of the table is $days days old, and the newest Leia is $newest."
           [ "$newest" = "$(cat tool/converter/leia-commit)" ] || [ "$days" -lt 7 ]
 

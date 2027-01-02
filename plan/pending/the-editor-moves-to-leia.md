@@ -837,6 +837,11 @@ showed no fault of this repository. The assistant proposed a fixed commit, and t
 - [ ] The first run on GitHub with both versions is green.
 
 The commit that corrects the table also moves the fixed commit. The guide has the steps in "Move the fixed commit".
+
+**The rename of the language on 2027-01-02.** The fixed commit was f12d580f8, and the rename reached `main` of Leia 1,479 commits later. The table does not fit that `main`: the library has functions with the
+names of two support functions, and the converter stops there. The open branches of the converter have the rules for it. So the rename of this repository changes only the name: the fixed commit is now f12d580f8 with only the
+new name, on the branch `converter-base` of Leia. The branch goes when the branches of the converter land, because they move the fixed commit to a commit of `main`. The date check reads the author date, so its seven days still
+end on 2027-01-07.
 Only the workflow changed: it calls `write-day.jl` a second time, with the folder of the first run as the run before.
 The cost is one more build of Leia and one more set of reports in each run. A set needed 13 minutes on this machine with 8 GB, and up to 18 minutes with the tests of the cells of section 21.
 

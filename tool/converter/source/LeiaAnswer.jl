@@ -65,7 +65,10 @@ read_leia_version(leia_file::String) = readchomp(`git -C $(dirname(leia_file)) r
 "The commit of the folder of a program, or `none` for installed packages, which have no repository."
 read_program_version(rules::ProgramRules) = success(`git -C $(rules.root) rev-parse`) ? readchomp(`git -C $(rules.root) rev-parse --short HEAD`) : "none"
 
-"The file with the commit of Leia that the table fits and that the daily run uses."
+"""
+The file with the commit of Leia that the table fits and that the daily run uses. Its commit is on the branch `converter-base` of Leia: f12d580f8 with only the new name of
+the language. The guide says under "Move the fixed commit" when this branch goes.
+"""
 const FIXED_COMMIT_FILE = joinpath(@__DIR__, "..", "leia-commit")
 
 "The first line of a run with Leia. It says whether the version is the fixed commit, because a run with another one proves nothing for the daily run."
