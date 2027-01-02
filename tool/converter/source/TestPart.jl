@@ -1,7 +1,7 @@
 # Takes the part of a program that some tests choose.
 #
 # The converter follows the names in the code from the tests on. It does not take the lines
-# that ran in Julia, because Giulia checks a whole method: a method that no test runs is
+# that ran in Julia, because Leia checks a whole method: a method that no test runs is
 # still necessary when a method of the part names it.
 #
 # A name reaches each method of a function, but a method can run only when each of its
@@ -18,7 +18,7 @@
 # part has only the values whose types have a value there for another reason, and this includes each type in the braces of a type. A table of names, `NAME_TABLE(…)` in a replacement, follows the same
 # rule for its types and its functions. The rules can ask for all values with `whole_lists`, such as for the tests of whole packages.
 #
-# Giulia refuses a call of a function that has no method for the count of the values. So when each
+# Leia refuses a call of a function that has no method for the count of the values. So when each
 # method for a call stays out, the part takes them with a body that only stops, because none of them can run.
 
 """

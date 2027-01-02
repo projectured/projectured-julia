@@ -1,5 +1,5 @@
-# Writes the folder that a person gets: a program of Giulia with a window, and the libraries, the tables, the fonts and the licence texts that it needs.
-# The computer of the person needs no Julia, no Giulia and no SDL. The program that includes this file loads `SimpleDirectMediaLayer` before,
+# Writes the folder that a person gets: a program of Leia with a window, and the libraries, the tables, the fonts and the licence texts that it needs.
+# The computer of the person needs no Julia, no Leia and no SDL. The program that includes this file loads `SimpleDirectMediaLayer` before,
 # because SDL loads the libraries, and `ConverterModule`.
 
 using .ConverterModule: ask_command
@@ -30,12 +30,12 @@ end
 "The end of each README: what the folder has, and where the sources are."
 const SOURCE_TEXT = """
 share/licenses/README names each part of this folder with its licence. The source of the editor is at https://github.com/projectured/projectured-julia
-and is under the Mozilla Public License 2.0. The source of Giulia is at https://github.com/projectured/giulia and is under the MIT License.
+and is under the Mozilla Public License 2.0. The source of Leia is at https://github.com/projectured/leia and is under the MIT License.
 """
 
 "The JSON editor."
 const JSON_EDITOR = FolderProgram("json-editor", "run_json_editor(Vector{String})", """
-The JSON editor of ProjecturEd, compiled with Giulia.
+The JSON editor of ProjecturEd, compiled with Leia.
 
 Start it with bin/json-editor. It needs Linux with an x86-64 processor and the library of C in version 2.34 or newer, which systems since 2022 have.
 The editor shows an example. It can not open or save a file yet.
@@ -44,7 +44,7 @@ The editor shows an example. It can not open or save a file yet.
 
 "The whole editor."
 const WHOLE_EDITOR = FolderProgram("projectured", "run_projectured(Vector{String})", """
-ProjecturEd, compiled with Giulia. This is a first test, not a release.
+ProjecturEd, compiled with Leia. This is a first test, not a release.
 
 Start it with bin/projectured, in the folder that the Explorer must show. Each argument is a file that gets a tab. The folder example has small files:
 
@@ -72,7 +72,7 @@ The memory page, the formulas and the code that a person runs are not available 
 
 "The whole editor without a screen. The script `application-window-tests.jl` starts it one time for each of its cases."
 const EDITOR_CASES = FolderProgram("projectured-cases", "write_window_case(Vector{String})", """
-The tests of ProjecturEd, compiled with Giulia. The script tool/converter/rule/application-window-tests.jl of the source starts bin/projectured-cases.
+The tests of ProjecturEd, compiled with Leia. The script tool/converter/rule/application-window-tests.jl of the source starts bin/projectured-cases.
 
 """ * SOURCE_TEXT, nothing)
 
@@ -105,14 +105,14 @@ function find_licence_files(name::String, file::String)
 end
 
 "Copy the licence text of each part into `share/licenses/` of `folder`, and write the index `README` there."
-function write_licence_texts(folder::String, libraries::Dict{String, String}, giulia_file::String, executable::String)
+function write_licence_texts(folder::String, libraries::Dict{String, String}, leia_file::String, executable::String)
     sources = Dict{String, Vector{String}}()   # The file names that each part belongs to.
     texts = Dict{String, Vector{String}}(
         "ProjecturEd" => [joinpath(REPOSITORY_FOLDER, "LICENSE")],
-        "Giulia" => joinpath.(dirname(realpath(giulia_file)), ["LICENSE", "THIRD-PARTY.md"]),
+        "Leia" => joinpath.(dirname(realpath(leia_file)), ["LICENSE", "THIRD-PARTY.md"]),
         "SimpleDirectMediaLayer.jl" => filter(file -> startswith(basename(file), "LICENSE"), readdir(pkgdir(SimpleDirectMediaLayer); join = true)),
         "palettes" => filter(file -> endswith(file, "-MIT.txt"), readdir(joinpath(REPOSITORY_FOLDER, "asset", "licence"); join = true)))
-    foreach(part -> sources[part] = [executable], ("ProjecturEd", "Giulia", "SimpleDirectMediaLayer.jl"))
+    foreach(part -> sources[part] = [executable], ("ProjecturEd", "Leia", "SimpleDirectMediaLayer.jl"))
     sources["palettes"] = [string(executable, ", the colours of its palettes")]
     for (name, file) in libraries, (part, files) in find_licence_files(name, file)
         texts[part] = files
@@ -135,10 +135,10 @@ end
 Build `program`, which the open store has in `branch`, into the empty or new `folder`, with all that it needs. `library_folders` is a text as for
 `LD_LIBRARY_PATH`. The result is the file that a person starts. The build of the whole editor needs about 30 minutes.
 """
-function write_program_folder(program::FolderProgram, command::String, giulia_file::String, branch::String, library_folders::String, folder::String)
+function write_program_folder(program::FolderProgram, command::String, leia_file::String, branch::String, library_folders::String, folder::String)
     file = joinpath(mkpath(joinpath(folder, "bin")), program.name)
     answer = ask_command(command, ["build", branch, program.start, file, "--processor", "x86-64", "--small"]; limit = 4 * 3600)
-    isfile(file) || error("Giulia builds no executable: ", first(string(answer), 2000))
+    isfile(file) || error("Leia builds no executable: ", first(string(answer), 2000))
     libraries = find_library_files(library_folders)
     target = mkpath(joinpath(folder, "lib"))
     for (name, source) in libraries
@@ -146,7 +146,7 @@ function write_program_folder(program::FolderProgram, command::String, giulia_fi
     end
     copy_folder(joinpath(dirname(dirname(libraries["libX11.so.6"])), "share", "X11", "locale"), joinpath(folder, "share", "X11", "locale"))
     copy_folder(FONT_FOLDER, joinpath(folder, "share", "projectured", "font"))
-    write_licence_texts(folder, libraries, giulia_file, string("bin/", program.name))
+    write_licence_texts(folder, libraries, leia_file, string("bin/", program.name))
     write(joinpath(folder, "README"), program.text)
     program.examples === nothing || copy_folder(program.examples, joinpath(folder, "example"))
     run(`chmod -R u+w,go-w,a+rX $folder`)   # The package files of Julia are read-only.

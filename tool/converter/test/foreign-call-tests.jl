@@ -1,17 +1,17 @@
 # Tests how the converter writes a call of C, with the small program `sample/ForeignProgram.jl`.
 #
-#     julia --startup-file=no tool/converter/test/foreign-call-tests.jl [<giulia>]
+#     julia --startup-file=no tool/converter/test/foreign-call-tests.jl [<leia>]
 #
-# `run-tests.jl` runs this file too. With <giulia>, the tests of the program also run in Giulia.
+# `run-tests.jl` runs this file too. With <leia>, the tests of the program also run in Leia.
 
 using Test
 isdefined(@__MODULE__, :ConverterModule) || include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
 using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, count_log_lines, has_log, write_log_count, fill_value_names, has_same_content, SUPPORT_FOLDER,
-    is_missing_function, Meaning, make_value_code, write_stored_values, store_missing_values!, find_missing_parts, GiuliaAnswer, GiuliaVerdict
+    is_missing_function, Meaning, make_value_code, write_stored_values, store_missing_values!, find_missing_parts, LeiaAnswer, LeiaVerdict
 
 const FOREIGN_RULES = include(joinpath(@__DIR__, "sample", "ForeignRules.jl"))
-const FOREIGN_LIBRARY = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER) : read_giulia_library(ARGS[1])
+const FOREIGN_LIBRARY = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER) : read_leia_library(ARGS[1])
 const FOREIGN_CALLS = convert_program(FOREIGN_RULES, FOREIGN_LIBRARY)
 const FOREIGN_PART = convert_program(FOREIGN_RULES, FOREIGN_LIBRARY, "calls")
 
@@ -70,9 +70,9 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test startswith(texts(:CardAddress)[2], "function CardAddress(octets::Tuple)\n    return CardAddress(octets[1], octets[2]")
         @test texts(:ComputerAddress) == ["struct ComputerAddress\n    data_1::UInt64\n    data_2::UInt64\nend"]
         reader = only(text for text in texts(:getproperty) if occursin("value::ComputerAddress", text))
-        @test startswith(reader, "function Base.getproperty(value::ComputerAddress, name::Symbol)::Any\n") && occursin("error(\"Giulia makes no address", reader)
+        @test startswith(reader, "function Base.getproperty(value::ComputerAddress, name::Symbol)::Any\n") && occursin("error(\"Leia makes no address", reader)
         @test occursin("    if (name === :last_part)\n        return AddressEnd(Int32((((Int((getfield(value, :data_2) & 4294967295)) + 2147483648) & 4294967295) - 2147483648)), reinterpret(Float32", reader)
-        # An array stands for its own address, and Giulia gets the size of a struct as a number.
+        # An array stands for its own address, and Leia gets the size of a struct as a number.
         @test occursin("memcmp(cards, others, (length(cards) * 6))", find_foreign(:compare_cards).text)
     end
 
@@ -119,13 +119,13 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test !occursin("with(", find_foreign(:start_labels).text)          # only a part has a start function
         # The program changes this list. The guard for a changed constant does not hold for it, and each test starts with a new one.
         @test find_foreign(:CORNER_VISITS_AT_START).text == "const CORNER_VISITS_AT_START = ScopedValue{Union{Nothing,Vector{String}}}(nothing)"
-        # Giulia has no text for a type with only the names of the parts, so such rows have the type `NamedTuple`.
+        # Leia has no text for a type with only the names of the parts, so such rows have the type `NamedTuple`.
         rows = Core.eval(Module(:NamedRows), :(const ROWS = [(name = "a", size = 1), (name = "b", size = nothing)]; @__MODULE__))
         Base.invokelatest(make_start_constant, rows, :ROWS)
         @test Base.invokelatest(getglobal, rows, :ROWS) isa Vector{NamedTuple{(:name, :size)}}
         @test Base.invokelatest(getglobal, rows, :ROWS_AT_START) isa Base.ScopedValues.ScopedValue{Union{Nothing, Vector{NamedTuple}}}
         @test !any(reason -> reason.kind === :changed_constant, keys(find_foreign(:visit_corner!).reasons)) && isempty(find_foreign(:rename_visit!).reasons)
-        # The small library has no `empty!`, so this test has no text without Giulia.
+        # The small library has no `empty!`, so this test has no text without Leia.
         isempty(ARGS) || @test occursin("CORNER_VISITS_AT_START => CORNER_VISITS()) do\n", find_foreign(:test_process_state_a_list_that_the_program_fills, FOREIGN_PART).text)
     end
 
@@ -134,7 +134,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test make_value_code(length) === length && make_value_code(ForeignProgram.SIZE_RULES) === nothing
         @test make_value_code(Ref(1)) === nothing && make_value_code((; a = 1, b = "b")) == :((; a = 1, b = "b"))
         @test make_value_code(ForeignProgram.CORNER_COUNTS).args[1] === ForeignProgram.FixedTable && has_same_content(eval(make_value_code(ForeignProgram.CORNER_COUNTS)), ForeignProgram.CORNER_COUNTS)
-        # A dictionary of Giulia takes a tuple only with the exact type of its values.
+        # A dictionary of Leia takes a tuple only with the exact type of its values.
         marks = Dict(:low => (1, "a")); code = make_value_code(marks)
         @test code.args[2].args[3] == Expr(:(::), :((1, "a")), Tuple{Int, String}) && eval(code) == marks
         @test make_value_code(Dict{Symbol, Any}(:low => (1, "a"))).args[2].args[3] == :((1, "a"))
@@ -143,16 +143,16 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(vcat([:SIDE_LENGTHS, :LEVEL_MARKS, :CORNER_NAMES, :CORNER_LABELS, :CORNER_KEYS, :GRID_MARKS], isempty(ARGS) ? Symbol[] : [:CORNER_COUNTS]))
         text = only(stored.text for stored in values(texts) if stored.thing[2] === :LEVEL_MARKS)
         @test occursin("LevelMark(0.14285714285714285, \"low\", (1, :level), nothing)", text) && !occursin("read_levels", text) && startswith(text, "const LEVEL_MARKS::")
-        # The report names the constant with the definitions that Giulia does not take.
-        answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+        # The report names the constant with the definitions that Leia does not take.
+        answer = LeiaAnswer("0000000", Dict{Int, LeiaVerdict}(), String[])
         place = findfirst(converted -> converted.thing !== nothing && converted.thing[2] === :LEVEL_MARKS, FOREIGN_CALLS.definitions)
         kept = [index for (index, converted) in enumerate(FOREIGN_CALLS.definitions) if is_accepted(converted)]
         answer.stored_values[place] = find_missing_parts(FOREIGN_CALLS, answer, kept, place)
         report = sprint(write_stored_values, FOREIGN_CALLS, answer)
         # A fault of the server for one constant stands there with its text.
         mktempdir() do folder
-            command = joinpath(folder, "giulia"); write(command, "#!/bin/sh\ncase \$1 in\nbranch) echo '{\"program\": 1}' ;;\nset) cat > /dev/null; echo '{\"error\": \"a fault in the server: the memory is full\"}' ;;\n*) echo '{}' ;;\nesac\n"); chmod(command, 0o700)
-            changed = convert_program(FOREIGN_RULES, FOREIGN_LIBRARY); full = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+            command = joinpath(folder, "leia"); write(command, "#!/bin/sh\ncase \$1 in\nbranch) echo '{\"program\": 1}' ;;\nset) cat > /dev/null; echo '{\"error\": \"a fault in the server: the memory is full\"}' ;;\n*) echo '{}' ;;\nesac\n"); chmod(command, 0o700)
+            changed = convert_program(FOREIGN_RULES, FOREIGN_LIBRARY); full = LeiaAnswer("0000000", Dict{Int, LeiaVerdict}(), String[])
             @test place in store_missing_values!(full, changed, kept, command) && occursin("LevelMark(0.14285714285714285", changed.definitions[place].text)
             @test occursin(r"- `LEVEL_MARKS` \(ForeignProgram\.jl:\d+\)\n  - a request for this constant alone gives a fault in the server: the memory is full\n", sprint(write_stored_values, changed, full))
         end
@@ -165,7 +165,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     end
 
     @testset "calls that talk to Julia" begin
-        # Without a log in the library of Giulia, the line of the log stays out, and the report counts it. The small library of the tests has no log.
+        # Without a log in the library of Leia, the line of the log stays out, and the report counts it. The small library of the tests has no log.
         has_text = has_log(FOREIGN_CALLS.names)
         @test isempty(ARGS) ? !has_text : has_text
         @test occursin("the call", find_foreign(:count_call).text) == has_text

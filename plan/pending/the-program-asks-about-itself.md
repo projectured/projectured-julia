@@ -4,7 +4,7 @@
 
 ## 1. The question
 
-The goal is the whole ProjecturEd as an executable of Giulia. The plan `projectured-is-an-executable-of-giulia.md` of the branch `whole-executable` has the steps. Giulia takes 93 % of the methods of the binary. Two causes of the rest had no plan:
+The goal is the whole ProjecturEd as an executable of Leia. The plan `projectured-is-an-executable-of-leia.md` of the branch `whole-executable` has the steps. Leia takes 93 % of the methods of the binary. Two causes of the rest had no plan:
 
 | Cause | Methods in the binary | Run at the start | Run in the gestures |
 |---|--:|--:|--:|
@@ -15,30 +15,30 @@ The goal is the whole ProjecturEd as an executable of Giulia. The plan `projectu
 
 ## 2. The answer
 
-1. **For the first window, the first cause is already answered.** The count of the 108 used the converter 8c90976a5. The branch `whole-executable` is newer: Julia writes the lists into the program when the program is made. The start and all 27 gestures with a JSON file run in Giulia, and none of them reaches an open place of this cause.
+1. **For the first window, the first cause is already answered.** The count of the 108 used the converter 8c90976a5. The branch `whole-executable` is newer: Julia writes the lists into the program when the program is made. The start and all 27 gestures with a JSON file run in Leia, and none of them reaches an open place of this cause.
 2. **The next stop is the `.pred` file.** The chart, graph, book, workflow and research files are `.pred` files. That is 5 of the 15 types of files that step 3 of the executable opens. Their reader asks for a type by its name, and it uses the parser of Julia. Sections 3 and 4 have a way for both.
-3. **The first program needs no new part of Giulia, and it changes no decision of Giulia.**
-4. **Later, one new function of Giulia is useful:** the keys that select the methods of a function. It must come before the Julia sources go away, because Julia then writes no more lists.
+3. **The first program needs no new part of Leia, and it changes no decision of Leia.**
+4. **Later, one new function of Leia is useful:** the keys that select the methods of a function. It must come before the Julia sources go away, because Julia then writes no more lists.
 5. **Most of the code as a value needs no work.** 150 of the 287 methods only write macros. 68 belong to the parser and the print of Julia code, and 27 run code of a person or of the assistant. The first program leaves these parts out.
 
 ## 3. The questions about the program
 
-The four ways are: **(a)** Julia writes the answer into the program as a table, **(b)** Giulia gets a function, **(c)** the editor gets a form that is good in Julia too, **(d)** the first program does not need it.
+The four ways are: **(a)** Julia writes the answer into the program as a table, **(b)** Leia gets a function, **(c)** the editor gets a form that is good in Julia too, **(d)** the first program does not need it.
 The columns S and G count the methods that run at the start and in the gestures.
 
 | | What the code wants to know | Methods | S | G | First program | Before the Julia sources go away |
 |--:|---|--:|--:|--:|---|---|
 | 1 | Which types or names have a method? | 13 | 6 | 7 | (a), built | (b) and (c) |
-| 2 | Which types stand below a type? | 7 | 0 | 7 | (a), built for two types | (c) with `subtypes`, which Giulia has |
+| 2 | Which types stand below a type? | 7 | 0 | 7 | (a), built for two types | (c) with `subtypes`, which Leia has |
 | 3 | Which type has this name? | 4 | 0 | 4 | (a), new | (c) |
 | 4 | Where does a type come from: its module, its package, its version? | 11 | 3 | 7 | (a), 5 of 11 built | (c) |
-| 5 | What does the documentation of a type say? | 9 | 3 | 5 | (a), built | (a), from the store of Giulia |
-| 6 | What can the assistant call? | 14 | 5 | 6 | (a), built | the tools of Giulia |
+| 5 | What does the documentation of a type say? | 9 | 3 | 5 | (a), built | (a), from the store of Leia |
+| 6 | What can the assistant call? | 14 | 5 | 6 | (a), built | the tools of Leia |
 | 7 | Does a method take this value? | 9 | 2 | 7 | (a) for 3, (c) for 3, (d) for 3 | (c) |
 | 8 | What are the parts of a type? | 4 | 0 | 2 | (a) for 2, (c) for 1, (d) for 1 | the same |
-| 9 | What does the memory hold? | 8 | 0 | 0 | (d) | a tool of Giulia |
+| 9 | What does the memory hold? | 8 | 0 | 0 | (d) | a tool of Leia |
 | 10 | How did Julia start and build this program? | 12 | 4 | 3 | (d) | it goes away |
-| 11 | Which program does the system have? | 4 | 1 | 0 | (d) | the branch `commands` of Giulia |
+| 11 | Which program does the system have? | 4 | 1 | 0 | (d) | the branch `commands` of Leia |
 | 12 | Nothing: it is a function of the library of Julia | 8 | 3 | 4 | the converter | the same |
 | 13 | Nothing: only macros call it | 5 | 0 | 0 | no work | the plan of the macros |
 | | **All** | **108** | **27** | **52** | | |
@@ -61,25 +61,25 @@ function compute_loaded_settings_types()                   # the platform collec
 13 functions have such a loop, with small differences.
 
 - **Now: (a).** The rule `list_functions` of the converter puts the list of Julia in the place of the call. The user decided this on 2026-12-27.
-- **Before the Julia sources go away: (b) and (c).** The user decided on 2026-12-22 that one function takes the place of these loops, in Giulia and in the editor. Giulia has `list_argument_types(f, place)` since 2026-12-24, but **it does not answer the question of the editor.** It gives types, and most methods of these functions have a type or a name in braces, such as `::Type{PointerSettings}` or `::Val{:tabs}`. Giulia ends the run for such an item.
+- **Before the Julia sources go away: (b) and (c).** The user decided on 2026-12-22 that one function takes the place of these loops, in Leia and in the editor. Leia has `list_argument_types(f, place)` since 2026-12-24, but **it does not answer the question of the editor.** It gives types, and most methods of these functions have a type or a name in braces, such as `::Type{PointerSettings}` or `::Val{:tabs}`. Leia ends the run for such an item.
 - **The proposal:** `list_argument_keys(f, place)` gives what stands in the braces: `PointerSettings`, or `:tabs`. For `::Type{<:Chart}` it gives `Chart`, because 18 of the 36 methods for the pictures and all 14 for the notations have this form. In Julia its body is the loop that `collect_method_keys` has today, so the editor gets one loop in place of 13.
-- **Decisions of Giulia:** it adds to decision 216. It keeps decisions 227 and 228, by which `Type{Label}` and `Val{:dark}` are no types of their own. *Rejected:* `list_argument_types` with `Type{Label}` in its list, as section 9 of the plan of the operations wrote it. It needs a description for each such type, and decision 227 rejected this.
+- **Decisions of Leia:** it adds to decision 216. It keeps decisions 227 and 228, by which `Type{Label}` and `Val{:dark}` are no types of their own. *Rejected:* `list_argument_types` with `Type{Label}` in its list, as section 9 of the plan of the operations wrote it. It needs a description for each such type, and decision 227 rejected this.
 
 ### Group 2: which types stand below a type
 
 `compute_insertion_candidates(JsonDocument)` finds the documents that a person can insert. Its functions read each name of each loaded module.
 
 - **Now: (a).** The replacement has the list for `JsonDocument` and for `Document`, and it stops for each other type. 13 domains are declared with `@domain`, so step 1 makes the list for the root of each of them.
-- **Later: (c).** `subtypes(T)` of Giulia gives the same types, also when only the run knows `T`. The five functions that read the modules then go away. The order must be the one of the names, because Julia sorts by the text with the module.
-- **The counter of the loaded code** (`get_world_counter`) says whether a kept list is old. An executable never changes. In a live program, the update is an explicit step, and this step empties the lists. *Rejected:* a number of the program as a value in Giulia. Each edit changes it, so each test that reads it runs again. This is against the reason of decision 14.
+- **Later: (c).** `subtypes(T)` of Leia gives the same types, also when only the run knows `T`. The five functions that read the modules then go away. The order must be the one of the names, because Julia sorts by the text with the module.
+- **The counter of the loaded code** (`get_world_counter`) says whether a kept list is old. An executable never changes. In a live program, the update is an explicit step, and this step empties the lists. *Rejected:* a number of the program as a value in Leia. Each edit changes it, so each test that reads it runs again. This is against the reason of decision 14.
 
 ### Group 3: which type has this name
 
 A `.pred` file names its types: `Chart(title = "a", …)`. The reader asks each loaded module for the name `Chart`.
 
-- **Now: (a),** a table from the name to the type, for each type and function that a file can name. The converter must fill it with the answers of `get_pred_type` itself. Then a name with two meanings and a document with two layouts have the answer of Julia. "WORKING: Giulia projectured" had the same idea for step 3.
+- **Now: (a),** a table from the name to the type, for each type and function that a file can name. The converter must fill it with the answers of `get_pred_type` itself. Then a name with two meanings and a document with two layouts have the answer of Julia. "WORKING: Leia projectured" had the same idea for step 3.
 - **Later: (c).** The table comes from the lists of groups 1 and 2, in ordinary code. This is simpler in Julia too, because no code walks over the modules.
-- *Rejected: (b),* a function of Giulia that finds a type by a text. Each text could then name each type, so an executable must keep all types, and a rename must run each test that uses the function. It is also a step to a module system, which decision 87 rejected.
+- *Rejected: (b),* a function of Leia that finds a type by a text. Each text could then name each type, so an executable must keep all types, and a rename must run each test that uses the function. It is also a step to a module system, which decision 87 rejected.
 
 ### Group 4: where does a type come from
 
@@ -89,16 +89,16 @@ A `.pred` file names its types: `Chart(title = "a", …)`. The reader asks each 
 | the group of a theme in the page of the appearance (`get_theme_place`) | (a), built. Later (c): the platform names its own themes, as it does for seven of them today. |
 | the error "two formats have this extension", two places | (c). The text has the name of the type without its module. One is built as a replacement. |
 | `default_backend` | (d). The program has one backend, and nothing calls it. |
-| a date in a `.pred` file, `Dates.Date("2026-11-24")`, two places | (c), a method for each of the two types, when Giulia has dates. Until then such a file gives an error. |
+| a date in a `.pred` file, `Dates.Date("2026-11-24")`, two places | (c), a method for each of the two types, when Leia has dates. Until then such a file gives an error. |
 
 ### Group 5: what does the documentation say
 
 The Help shows the docstring of a type and of its fields. `HelpTable.jl` of the branch has these texts as constants, and it is built.
-When the Julia sources go away, a docstring is a comment in the store of Giulia (decision 39). **The same table then comes from the store, when the program is made.** So a running program needs no function for comments, and decision 99 stays: an executable carries only what its run needs.
+When the Julia sources go away, a docstring is a comment in the store of Leia (decision 39). **The same table then comes from the store, when the program is made.** So a running program needs no function for comments, and decision 99 stays: an executable carries only what its run needs.
 
 ### Group 6: what can the assistant call
 
-Five of the 14 methods run at the start, because the start makes the text for the assistant. The user decided on 2026-12-28 that the program has the names, the modules and the docstrings as a table, which Julia writes when the program is written. This decision takes the place of the one of 2026-12-27, which left the text out. Later, the code of the assistant is Giulia (the user, 2026-12-26), and the tools of Giulia give its lists.
+Five of the 14 methods run at the start, because the start makes the text for the assistant. The user decided on 2026-12-28 that the program has the names, the modules and the docstrings as a table, which Julia writes when the program is written. This decision takes the place of the one of 2026-12-27, which left the text out. Later, the code of the assistant is Leia (the user, 2026-12-26), and the tools of Leia give its lists.
 
 ### Group 7: does a method take this value
 
@@ -108,7 +108,7 @@ Five of the 14 methods run at the start, because the start makes the text for th
 | `insertable`, `_zero_arg_constructible`: can an empty tab make this document? Today the code makes one of each type and catches the error. | (a) now, because the list of group 2 has the answer. Later (c): `@document` knows whether a field needs a value, and writes the answer as a method. |
 | an action that takes the editor or takes nothing, two places | (c). Each action takes the editor. A search in the text finds 48 actions with this form and 5 without. One place is built as a replacement. |
 | `make_pred_document`: does the constructor take these names? | (c). See below. |
-| the hint "`f` takes a part there" behind a `MethodError`, three methods | (d). The error of Giulia has no such line. |
+| the hint "`f` takes a part there" behind a `MethodError`, three methods | (d). The error of Leia has no such line. |
 
 `make_pred_document` calls `T` at four places, with a type and with names that only the run knows: with positions, with positions and names, with names, and with the fields in their order. The five files need the last two. **Way:** one function `make_from_names(T, values)`, with a method for each document that a file can hold. The converter writes these methods now, as it writes `make_from_values`. Before the Julia sources go away, `@document` writes them.
 *Rejected: (b),* `hasmethod` and `applicable` for a type or a value that only the run knows. It extends decision 111 for three places, and the call behind the question still needs a list of keywords for such a type.
@@ -117,7 +117,7 @@ Five of the 14 methods run at the start, because the start makes the text for th
 
 - **8, the parts of a type:** the Help prints `Union{Nothing, Chart}` in parts. The table of group 5 has this text. `x isa Enum` needs another test. `Fix2` in the filter of a table is a form of the assistant.
 - **9, the memory:** the memory page reads the objects of Julia by their addresses. It shows a message in the first program.
-- **10, the start of Julia:** the precompile, the second thread and the load of a package do not exist in Giulia.
+- **10, the start of Julia:** the precompile, the second thread and the load of a package do not exist in Leia.
 - **11, programs of the system:** the clipboard and the colors of the system. Both have a way of SDL or a replacement now.
 - **12, functions of the library:** five need one line each in the converter or in a support file: `inferencebarrier`, `structdiff`, `show_default`, `_readdirx` (built) and `memset`. The other three belong to the log, to the agents, and to a workload that only a build runs.
 
@@ -153,8 +153,8 @@ Today `Meta.parse` makes an `Expr` from the whole text. Then the code refuses ea
 |---|---|
 | **(c), the proposal** | The editor gets a reader for these forms, `MarkerParser.jl`, and one small struct for each form in the place of `Expr` and `QuoteNode`. It takes the place of `Meta.parse` at 4 places. The checks of the shape of an `Expr` go away, because the tree can hold no other form. The change is good in Julia too: a later version of the parser of Julia can not change the format, and an error can name its place in the text. |
 | (a) | Not possible. Only the run knows the text. |
-| (b), the parser of Julia in Giulia | *Rejected.* It has 11,137 lines, and these files use a small part of the language. |
-| (b), the parser of Giulia as a function of the library | **Later, with the macros (the owner).** It is a program of Giulia, and an executable has it only when the program calls it. Today it refuses `[]` without a type, which four of the five files have, and a text with a tag. It also gives the internal tree of the compiler. The plan of the macros has the type `Code` for code as a value, and the function gives this type. |
+| (b), the parser of Julia in Leia | *Rejected.* It has 11,137 lines, and these files use a small part of the language. |
+| (b), the parser of Leia as a function of the library | **Later, with the macros (the owner).** It is a program of Leia, and an executable has it only when the program calls it. Today it refuses `[]` without a type, which four of the five files have, and a text with a tag. It also gives the internal tree of the compiler. The plan of the macros has the type `Code` for code as a value, and the function gives this type. |
 
 **The proof** is in Julia: the new reader and `Meta.parse` give equal results for each `.pred` file of the repository and for random documents that `print_pred_text` writes. Both refuse the same broken texts.
 The repository has only 10 such files, two for each of the five formats, and none of them has a call with positions. **So the random documents carry the proof,** and they must have each form of the small language.
@@ -180,7 +180,7 @@ It takes some texts that `Meta.parse` refuses:
 
 **The canonical text of a marker** has the positions first and then the keywords. The code before kept the order of the text.
 
-**The parser of Giulia on the five files of the workload** (Giulia of 2026-12-27, for the later step of the macros): it refuses four of them because of `[]`, and it takes all five when `[]` is `Any[]`. It also refuses `:end`, `:+`, `0x05`, `"\e"`, `"\0"`, a text with a tag and a number that is too large. It takes `Dates.Date(…)`, tuples with and without names, characters and text that is not ASCII. This check does not compare the values.
+**The parser of Leia on the five files of the workload** (Leia of 2026-12-27, for the later step of the macros): it refuses four of them because of `[]`, and it takes all five when `[]` is `Any[]`. It also refuses `:end`, `:+`, `0x05`, `"\e"`, `"\0"`, a text with a tag and a number that is too large. It takes `Dates.Date(…)`, tuples with and without names, characters and text that is not ASCII. This check does not compare the values.
 
 ### Formulas
 
@@ -189,22 +189,22 @@ A formula such as `2 * width` runs as code of Julia, also when a person writes i
 ## 5. The steps
 
 The number of steps is fixed. Steps 1 to 3 belong to step 3 of the plan of the executable, "a file of each format".
-The sessions agreed on 2026-12-27 who does what: "WORKING: Giulia converter 2" takes the table of the names of step 1 and step 3, "WORKING: Giulia projectured" takes the lists for each domain of step 1 and step 4, and "WORKING: Giulia cells test" takes step 2. 
+The sessions agreed on 2026-12-27 who does what: "WORKING: Leia converter 2" takes the table of the names of step 1 and step 3, "WORKING: Leia projectured" takes the lists for each domain of step 1 and step 4, and "WORKING: Leia cells test" takes step 2. 
 - [ ] **Step 1: the tables.** The names of group 3 with the answers of `get_pred_type`, and the list of group 2 for the root of each domain. Work in the converter, on `whole-executable`.
-  *Done when* each name and each root gives in Giulia the answer of Julia, compared one by one.
+  *Done when* each name and each root gives in Leia the answer of Julia, compared one by one.
 - [x] **Step 2: the reader of a `.pred` file,** in the source of the editor.
   *Done when* the proof of section 4 has no difference, and the suite of the platform passes.
   *Done on 2026-12-27.* The suite of the platform has 311 parts with 242,005 passes, no `Fail` and no `Error`. Five parts of the package above it, which open and save files with markers in each format, have 673 passes, no `Fail` and no `Error`.
 - [ ] **Step 3: `make_from_names`,** written by the converter.
-  *Done when* the five `.pred` files of the workload load and save in Giulia with the text of Julia.
+  *Done when* the five `.pred` files of the workload load and save in Leia with the text of Julia.
 - [ ] **Step 4: the messages.** The memory page, a formula and code that a person runs show a text that says what is missing. No gesture ends in a fault.
-- [ ] **Step 5: before the Julia sources go away.** `list_argument_keys` in Giulia and in the kernel of the editor, `subtypes` for group 2, and the table of the Help from the store. It gets its own word of the user, because it lands in Giulia and changes the kernel.
+- [ ] **Step 5: before the Julia sources go away.** `list_argument_keys` in Leia and in the kernel of the editor, `subtypes` for group 2, and the table of the Help from the store. It gets its own word of the user, because it lands in Leia and changes the kernel.
   *Done when* the converter needs no `list_functions` and no `TYPE_NAMES` for these groups, and the lists are equal to those of Julia.
 
 ## 6. What this plan does not change
 
-- **No module in Giulia.** No method of the 108 needs a module for itself. The code asks a module for a text for a person, a list for the assistant, a type by its name, or the start of Julia.
-- **No `methods` and no `which` in Giulia.** They give methods as values, and no place needs the method itself.
+- **No module in Leia.** No method of the 108 needs a module for itself. The code asks a module for a text for a person, a list for the assistant, a type by its name, or the start of Julia.
+- **No `methods` and no `which` in Leia.** They give methods as values, and no place needs the method itself.
 - **No `eval` in an executable.** Decision 99 and the decision of the user of 2026-12-26 stay.
 
 ## 7. The risks
@@ -217,13 +217,13 @@ The sessions agreed on 2026-12-27 who does what: "WORKING: Giulia converter 2" t
 
 ## 8. The questions and the answers
 
-1. **The reader of `.pred` files. The owner: "small reader now, parser of Giulia later with the macros".** The editor gets a small reader now (step 2). The parser of Giulia becomes a function of the library that gives `Code`, after or with the plan `the-macros-are-a-program-of-their-own.md` of Giulia, and this is no step of this plan. An editor for code of Giulia, a formula and code that a person types can use it.
+1. **The reader of `.pred` files. The owner: "small reader now, parser of Leia later with the macros".** The editor gets a small reader now (step 2). The parser of Leia becomes a function of the library that gives `Code`, after or with the plan `the-macros-are-a-program-of-their-own.md` of Leia, and this is no step of this plan. An editor for code of Leia, a formula and code that a person types can use it.
 2. **The messages of the first program. The owner: yes, on 2026-12-27 at 10:16.** The memory page, each formula and code that a person runs show a message (step 4).
-3. **The later function of Giulia, `list_argument_keys(f, place)`:** open. The question comes before step 5. The recommendation is yes.
+3. **The later function of Leia, `list_argument_keys(f, place)`:** open. The question comes before step 5. The recommendation is yes.
 
 ## 9. The places
 
-The count is from 2026-12-27 with Giulia 80c05cd08, from the list of the methods of the binary that the converter can not take. S and G stand behind a method that runs at the start or in the gestures.
+The count is from 2026-12-27 with Leia 80c05cd08, from the list of the methods of the binary that the converter can not take. S and G stand behind a method that runs at the start or in the gestures.
 
 | Group | Places |
 |--:|---|

@@ -1,8 +1,8 @@
 """
     FloatRanges
 
-A range of numbers of the type `Float64` for the program of Giulia, which has ranges of whole numbers only. The replacements of
-[ApplicationReplacements.gl](ApplicationReplacements.gl) make one in the place of `first:step:last`.
+A range of numbers of the type `Float64` for the program of Leia, which has ranges of whole numbers only. The replacements of
+[ApplicationReplacements.leia](ApplicationReplacements.leia) make one in the place of `first:step:last`.
 """
 module FloatRanges
 

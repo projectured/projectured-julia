@@ -71,16 +71,16 @@ function make_edits(program::JuliaProgram)
 end
 
 """
-Write the converted text with each edit into the folder `folder`, one file for each edit, and the text without an edit. Giulia compiles these files, so both
+Write the converted text with each edit into the folder `folder`, one file for each edit, and the text without an edit. Leia compiles these files, so both
 languages get the same edits.
 """
 function write_edited_texts(program::JuliaProgram, folder::AbstractString)
     mkpath(folder)
     join_parts() = join(read(file, String) for file in readdir(joinpath(get_package_folder(program), "src", "text"); join = true))
-    write(joinpath(folder, "without-edit.gl"), join_parts())
+    write(joinpath(folder, "without-edit.leia"), join_parts())
     names = [string(name) for (name, _) in pairs(EDIT_NAMES)]
     for (number, (name, edit)) in enumerate(zip(names, make_edits(program)))
-        write(joinpath(folder, "$name.gl"), with_edit(join_parts, edit, number))
+        write(joinpath(folder, "$name.leia"), with_edit(join_parts, edit, number))
     end
     return nothing
 end

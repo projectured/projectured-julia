@@ -100,9 +100,9 @@ const MISSING_PARTS = Dict("formula" => "This part is not available yet: this pr
 const LANGUAGE_CASES = ["menu About", "menu Gesture log", "Gesture log"]
 
 "The cases that are wrong in the converted editor, each with its reason. The test is red when one of them is right, so that it leaves this list."
-const BROKEN_CASES = Dict("documents of a new tab" => "Giulia has no matrix, so the kind `Cell matrix` fails",
+const BROKEN_CASES = Dict("documents of a new tab" => "Leia has no matrix, so the kind `Cell matrix` fails",
     "new tab cell vector" => "the list of the kinds has a row for `Cell matrix`",
-    "file graph" => "a save places the boxes of the graph again in Julia, and not in Giulia; the cause is not known")
+    "file graph" => "a save places the boxes of the graph again in Julia, and not in Leia; the cause is not known")
 
 "What the program gets for the case `name`: its name, and for the chat also the command of the small agent."
 get_case_argument(name::String) = name == "chat" ? string("chat ", first(Base.julia_cmd()), " --startup-file=no ", joinpath(@__DIR__, "small-agent.jl")) : name

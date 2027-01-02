@@ -2,7 +2,7 @@
 
 """
 The arguments of a closure or of a method: their text, and the lines that take the parts of an
-argument such as `(a, b)`. Giulia has this form only in a closure, for names and for a value of
+argument such as `(a, b)`. Leia has this form only in a closure, for names and for a value of
 an exact type. Each other such argument gets a variable first.
 """
 function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = false, is_keyword::Bool = false)
@@ -32,7 +32,7 @@ function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = fals
 end
 
 """
-What Giulia does not have in a closure: a written result type and type parameters. A default value names no
+What Leia does not have in a closure: a written result type and type parameters. A default value names no
 argument after it, and needs neither lines of its own nor a closure.
 """
 function check_closure_form!(c::Conversion, signature, is_local::Bool)
@@ -91,7 +91,7 @@ end
 
 """
 The code of `Returns(value)` for a closure such as `(_...) -> value`, which gives the same value for each count of arguments, or `nothing`
-for another closure. Giulia has no closure with a list of arguments. The value is a literal, or a variable that has its last value at the place
+for another closure. Leia has no closure with a list of arguments. The value is a literal, or a variable that has its last value at the place
 of the closure: the method assigns it at one place, with no `local`, and not behind the closure.
 """
 function make_returns_call(c::Conversion, x::Expr)
@@ -111,7 +111,7 @@ function make_returns_call(c::Conversion, x::Expr)
 end
 
 """
-The code of a closure such as `(parts...) -> value`, which takes any number of arguments, or `nothing` for another closure. Giulia has no closure with
+The code of a closure such as `(parts...) -> value`, which takes any number of arguments, or `nothing` for another closure. Leia has no closure with
 a list of arguments. In Julia, `parts` is a tuple. So a closure with this tuple as its one argument does the work, and a support value gives it the tuple.
 """
 function make_gathered_closure(c::Conversion, x::Expr)
@@ -122,7 +122,7 @@ function make_gathered_closure(c::Conversion, x::Expr)
 end
 
 """
-The signature of a closure with the argument `T::Type` in the place of `::Type{T}` and `where {T}`, because Giulia has no type parameter in a closure.
+The signature of a closure with the argument `T::Type` in the place of `::Type{T}` and `where {T}`, because Leia has no type parameter in a closure.
 The code of the closure uses `T` in the same way. When a type parameter has a limit, or when another argument names it, the signature stays the same.
 """
 function write_out_type_parameters(c::Conversion, signature)
@@ -153,7 +153,7 @@ function write_closure_text(c::Conversion, arguments::String, lines::Vector{Stri
 end
 
 """
-The statements `items` with one function in the place of the methods of each local function, because Giulia gives a local
+The statements `items` with one function in the place of the methods of each local function, because Leia gives a local
 function one method. The function selects the code by the types of its values, as Julia does. When two methods have no order,
 the statements stay the same.
 """
@@ -189,7 +189,7 @@ function split_local_methods(c::Conversion, items)
 end
 
 """
-The statements `items` where each local function that calls `catch_backtrace()` outside of a `catch` block gets the trace as its last argument. Giulia
+The statements `items` where each local function that calls `catch_backtrace()` outside of a `catch` block gets the trace as its last argument. Leia
 has this call only in the block, so each call of the function there gives the trace. The function must have plain arguments, and each use of its name
 must be a call.
 """
@@ -272,7 +272,7 @@ function join_methods(c::Conversion, name::Symbol, methods)
     has_order(a, b) = typeintersect(a.types, b.types) === Union{} || Base.morespecific(a.types, b.types) || Base.morespecific(b.types, a.types)
     all(has_order(rows[i], rows[j]) for i in eachindex(rows) for j in 1:(i - 1)) || return nothing
     values = [gensym("value") for _ in rows[1].names]
-    # The support function throws, and the `error` around it ends the path for Giulia.
+    # The support function throws, and the `error` around it ends the path for Leia.
     selection = Expr(:call, GlobalRef(Base, :error), Expr(:call, GlobalRef(Base, :string), Expr(:support, "throw_method_error")))
     ordered = eltype(rows)[]
     while !isempty(rows)
@@ -290,7 +290,7 @@ end
 
 """
 The head `signature` with a call in the place of each default value that names a variable around the function by the name of an argument, such as
-`size = size + 1`. Giulia has no such default value, so a closure in front of the function computes it when a call needs it.
+`size = size + 1`. Leia has no such default value, so a closure in front of the function computes it when a call needs it.
 """
 function move_own_defaults!(c::Conversion, signature)
     positional, keywords = split_closure_arguments(signature)
@@ -310,7 +310,7 @@ function move_own_defaults!(c::Conversion, signature)
 end
 
 """
-A function inside a method is a closure with a name. It has one method in Giulia. One that calls itself needs a result type.
+A function inside a method is a closure with a name. It has one method in Leia. One that calls itself needs a result type.
 When a closure names it before this place, the function gets another name, and the variable takes it here.
 """
 function write_local_function!(c::Conversion, x::Expr)

@@ -1,16 +1,16 @@
 # The calls that talk to Julia itself: the lines of its log, the questions about its compiler and about its
 # search for free memory, and the questions about the system and about a package that is there or not.
 #
-# Giulia compiles a program before its run, so the compiler takes no time in a run and no package compiles.
+# Leia compiles a program before its run, so the compiler takes no time in a run and no package compiles.
 # The run process gives a program no count of the memory. So the answers to these questions are plain values.
 
-"The macros that write a line into the log of Julia. Giulia has no error output for a program yet, so the line stays out, and the report counts it."
+"The macros that write a line into the log of Julia. Leia has no error output for a program yet, so the line stays out, and the report counts it."
 const LOG_MACROS = Set{Symbol}(Symbol.(("@debug", "@info", "@warn", "@error", "@logmsg")))
 
 "The questions about the operating system. The converted program runs on the system that converted it."
 const SYSTEM_QUESTIONS = (Sys.isapple, Sys.iswindows, Sys.islinux, Sys.isunix, Sys.isbsd)
 
-"The functions of Julia about its own process, with the answer that a program of Giulia gets."
+"The functions of Julia about its own process, with the answer that a program of Leia gets."
 const PROCESS_ANSWERS = Dict{Any, String}(
     Base.generating_output => "false",                              # whether Julia compiles a package
     Base.cumulative_compile_timing => "nothing",                    # starts or stops the clock of the compiler
@@ -45,7 +45,7 @@ find_runtime_answer(callee, arguments) =
     callee === :ccall && length(arguments) == 3 && arguments[1] isa QuoteNode ? get(RUNTIME_ANSWERS, arguments[1].value, nothing) : nothing
 
 """
-The answer to `any(id -> id.name == "Tools", keys(Base.loaded_modules))`, or `nothing` for another call. A program of Giulia loads no package in
+The answer to `any(id -> id.name == "Tools", keys(Base.loaded_modules))`, or `nothing` for another call. A program of Leia loads no package in
 its run, so the answer is whether the program has this package.
 """
 function find_package_answer(c::Conversion, callee, arguments)
@@ -61,7 +61,7 @@ end
 
 """
 The version of a package in `string(something(pkgversion(owner), other))` as a text, or `nothing` for another call. Julia reads the version from
-the files of the package, which a program of Giulia does not have in its run. So the program keeps the version that it had at the conversion.
+the files of the package, which a program of Leia does not have in its run. So the program keeps the version that it had at the conversion.
 """
 function find_version_text(c::Conversion, callee, arguments)
     length(arguments) == 1 && get_head(arguments[1]) === :call && length(arguments[1].args) == 3 && has_meaning(c, callee, string) || return nothing
@@ -74,10 +74,10 @@ end
 "Whether a function is `is_available` of a package that holds a library of C. Its answer depends only on the machine."
 is_library_question(value, thing::Thing) = thing[2] === :is_available && value isa Function && endswith(string(find_root_module(thing[1])), "_jll")
 
-"The lines of the log in the code `x`, which a program of Giulia does not write."
+"The lines of the log in the code `x`, which a program of Leia does not write."
 count_log_lines(x)::Int = !(x isa Expr) ? 0 : sum(count_log_lines, x.args; init = 0) + (x.head === :call && x.args[1] isa LibraryMacro && x.args[1].name in LOG_MACROS)
 
-"The lines of the log in a definition that get no text, as far as the library of Giulia has the log."
+"The lines of the log in a definition that get no text, as far as the library of Leia has the log."
 count_log_lines(names::ProgramNames, definition::Definition) = count_log_lines(open_log_lines(names, definition.owner, definition.form))
 
 "Write `@assert condition` or `@assert condition message`."

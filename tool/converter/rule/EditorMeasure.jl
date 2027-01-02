@@ -1,4 +1,4 @@
-# The program "key press" of the comparison of the JSON editor in Giulia and in Julia. It has no window.
+# The program "key press" of the comparison of the JSON editor in Leia and in Julia. It has no window.
 #
 # It reads a document and a list of keys from a file, opens the document and draws it. Then it reads requests from a second file, one on each line, and
 # writes one line for each into a third file. The files can be `/dev/stdin` and `/dev/stdout`:
@@ -11,7 +11,7 @@
 #     facts            the memory that the language counts: the answer of the function that the caller gives
 #     stop             ends the program, as the end of the input does
 #
-# So one program gives each number at the moment when the caller asks for it. The converter writes this module as text of Giulia.
+# So one program gives each number at the moment when the caller asks for it. The converter writes this module as text of Leia.
 
 module EditorMeasure
 

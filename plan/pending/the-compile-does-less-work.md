@@ -149,7 +149,7 @@ The work is in a worktree of projectured-julia. Each step is one commit with its
   - the methods with the most lists of types in the loaded packages, as in section 5;
   - the instructions of the 20 documents of section 3, for the compile and for the later runs, and of one key press.
 
-  It uses the hardware counters of Linux as `probe/editor-codes.jl` of giulia does, so it needs
+  It uses the hardware counters of Linux as `probe/editor-codes.jl` of leia does, so it needs
   `kernel.perf_event_paranoid=1`. It starts its process with `JULIA_OBJCACHE=0`, because the cache gave 1,458 G in one run
   and 359 G in the next one.
   - *Done when* two runs on the code before the marks differ by less than 1 %, and the numbers are in this plan.

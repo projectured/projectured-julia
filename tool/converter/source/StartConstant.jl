@@ -1,5 +1,5 @@
 # The constants with a list or a table that the program changes, or with a cell. Nothing can change the value of a
-# constant in Giulia, and a read of a cell in a computation writes into the cell. So a constant that the rules name in
+# constant in Leia, and a read of a cell in a computation writes into the cell. So a constant that the rules name in
 # `start_constants` becomes a function without arguments, and a scoped value beside this function holds the value:
 #
 #     const NAMES_AT_START = ScopedValue{Union{Nothing,NameList}}(nothing)
@@ -24,7 +24,7 @@ function make_start_constant(owner::Module, name::Symbol)
     return (owner, name)
 end
 
-"Whether `type` says only the names of the parts of a tuple, as `NamedTuple{(:a, :b)}`. Giulia has no text for such a type."
+"Whether `type` says only the names of the parts of a tuple, as `NamedTuple{(:a, :b)}`. Leia has no text for such a type."
 has_only_names(type) = type <: NamedTuple && !isa(type, DataType)
 
 "The definitions of the scoped values, one for each constant that the rules name."

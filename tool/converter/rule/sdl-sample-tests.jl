@@ -1,8 +1,8 @@
 # Tests the declarations of SDL in the converter, with the small program `SdlSample.jl`.
 #
-#     julia --startup-file=no --project=environment/all tool/converter/rule/sdl-sample-tests.jl [<giulia>]
+#     julia --startup-file=no --project=environment/all tool/converter/rule/sdl-sample-tests.jl [<leia>]
 #
-# Without <giulia>, the tests of the program run in Julia, and the converter writes its text. With it, they also run in Giulia.
+# Without <leia>, the tests of the program run in Julia, and the converter writes its text. With it, they also run in Leia.
 # The window has the driver `dummy` and the renderer that draws into memory, so it needs no screen and no graphics card.
 
 ENV["SDL_VIDEODRIVER"] = "dummy"
@@ -16,10 +16,10 @@ using .ConverterModule
 using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, SUPPORT_FOLDER
 
 const SDL_RULES = include(joinpath(@__DIR__, "SdlSampleRules.jl"))
-const SDL_LIBRARY = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "..", "test", "library")), SUPPORT_FOLDER) : read_giulia_library(ARGS[1])
+const SDL_LIBRARY = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "..", "test", "library")), SUPPORT_FOLDER) : read_leia_library(ARGS[1])
 const SDL_PROGRAM = convert_program(SDL_RULES, SDL_LIBRARY)
 
-# Giulia looks for a library in the folders of the system. These are the folders of the files that Julia uses.
+# Leia looks for a library in the folders of the system. These are the folders of the files that Julia uses.
 const LIBRARY_FOLDERS = find_library_folders(SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[])
 
 @testset "the declarations of SDL" begin

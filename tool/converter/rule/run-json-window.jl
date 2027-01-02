@@ -3,11 +3,11 @@
 # An executable on another computer finds no font in the folder of the checkout, so the run also looks for one that is not at its place.
 
 import Logging, SimpleDirectMediaLayer, ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON
-# Giulia gets no lines of the log, so the methods that only write them are not in the list.
+# Leia gets no lines of the log, so the methods that only write them are not in the list.
 Logging.disable_logging(Logging.Error)
 include(joinpath(@__DIR__, "JsonWindow.jl"))
 
-# Giulia lists no types of a program, so the converter asks Julia for the kinds of the Insert menu. The methods that only their computation calls must not be in
+# Leia lists no types of a program, so the converter asks Julia for the kinds of the Insert menu. The methods that only their computation calls must not be in
 # the list, so another process computes the kinds. Here `compute_insertion_candidates` gets them, and it does no more work.
 const KIND_ROOTS = [ProjecturedJSON.JsonModule.JsonDocument, ProjecturedKernel.DocumentModule.Document]
 const KIND_PROGRAM = "using ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON; foreach(root -> println(join([string(parentmodule(kind), '.', nameof(kind)) for kind in " *

@@ -1,8 +1,8 @@
 """
     DateTexts
 
-A time in the forms that the workflow and the research of the editor use, because the library of Giulia has no dates. The replacements of
-[FormatReplacements.gl](FormatReplacements.gl) use it in the place of `DateTime`, `Dates.format` and `strftime`.
+A time in the forms that the workflow and the research of the editor use, because the library of Leia has no dates. The replacements of
+[FormatReplacements.leia](FormatReplacements.leia) use it in the place of `DateTime`, `Dates.format` and `strftime`.
 """
 module DateTexts
 

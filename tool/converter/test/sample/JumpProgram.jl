@@ -134,7 +134,7 @@ function count_twice(first)
     return count + other
 end
 
-"A type of a number with a size of its own. Only a replacement gives it to Giulia."
+"A type of a number with a size of its own. Only a replacement gives it to Leia."
 primitive type Level 8 end
 Level(size::UInt8) = reinterpret(Level, size)
 
@@ -153,7 +153,7 @@ struct Item{T}
     kind::Kinds.T
 end
 
-"A method whose code makes the code that runs. Only a replacement gives it to Giulia."
+"A method whose code makes the code that runs. Only a replacement gives it to Leia."
 @generated get_type_name(::Type{T}) where {T} = QuoteNode(string(T))
 
 "The replacement of this method calls the function `parse` of this program by its name in Julia."

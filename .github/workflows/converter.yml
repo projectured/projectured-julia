@@ -1,5 +1,5 @@
-# The daily run of the converter: what Giulia accepts of the newest editor, and the tests that
-# can run in both languages. The file tool/converter/giulia-commit names the commit of Giulia that
+# The daily run of the converter: what Leia accepts of the newest editor, and the tests that
+# can run in both languages. The file tool/converter/leia-commit names the commit of Leia that
 # the table of the converter fits. The converter guide says how to read the report, and what a red
 # run means (documentation/guide/converter-guide.md).
 name: Converter
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       count:
-        description: Count the test sets of one suite that pass in Giulia, in place of the daily run
+        description: Count the test sets of one suite that pass in Leia, in place of the daily run
         type: choice
         options: [none, kernel, platform, formats]
         default: none
@@ -26,10 +26,10 @@ jobs:
   report:
     name: ${{ matrix.name }}
     if: (inputs.count || 'none') == 'none'
-    # Giulia needs LLVM 20 to 23, and this image has the package of LLVM 22.
+    # Leia needs LLVM 20 to 23, and this image has the package of LLVM 22.
     runs-on: ubuntu-26.04
     timeout-minutes: 180
-    # The reports with two versions of Giulia need about 100 minutes, so the tests have a machine of their own.
+    # The reports with two versions of Leia need about 100 minutes, so the tests have a machine of their own.
     strategy:
       fail-fast: false
       matrix:
@@ -50,17 +50,17 @@ jobs:
           for name in AutoIntegration AgentClientProtocol ClaudeCodeACP ModelContextProtocol; do
             git clone -q --depth 1 "https://github.com/projectured/$name.jl" "../$name.jl"
           done
-      - &giulia
-        name: Giulia, the commit of the table
+      - &leia
+        name: Leia, the commit of the table
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libsqlite3-0 libllvm22
-          git init -q ../giulia
-          git -C ../giulia fetch -q --depth 1 https://github.com/projectured/giulia "$(cat tool/converter/giulia-commit)"
-          git -C ../giulia checkout -q FETCH_HEAD
+          git init -q ../leia
+          git -C ../leia fetch -q --depth 1 https://github.com/projectured/leia "$(cat tool/converter/leia-commit)"
+          git -C ../leia checkout -q FETCH_HEAD
       - &build
-        name: The build of Giulia
-        run: cd ../giulia && sh runtime/compile.sh giulia
+        name: The build of Leia
+        run: cd ../leia && sh runtime/compile.sh leia
       - &julia
         uses: julia-actions/setup-julia@v3
         with:
@@ -91,7 +91,7 @@ jobs:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
         run: >-
           julia --startup-file=no --project=environment/all tool/converter/write-day.jl
-          tool/converter/rule/EditorRules.jl ../giulia/giulia day $([ -f before/day-record.tsv ] && echo before)
+          tool/converter/rule/EditorRules.jl ../leia/leia day $([ -f before/day-record.tsv ] && echo before)
       - name: The summary
         if: ${{ !cancelled() && matrix.part == 'reports' }}
         run: if [ -f day/day-report.md ]; then head -c 900000 day/day-report.md >> "$GITHUB_STEP_SUMMARY"; fi
@@ -107,17 +107,17 @@ jobs:
         if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
-        run: julia --startup-file=no tool/converter/test/run-tests.jl ../giulia/giulia
+        run: julia --startup-file=no tool/converter/test/run-tests.jl ../leia/leia
       - name: The small program with a window of SDL
         if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
-        run: julia --startup-file=no --project=environment/all tool/converter/rule/sdl-sample-tests.jl ../giulia/giulia
+        run: julia --startup-file=no --project=environment/all tool/converter/rule/sdl-sample-tests.jl ../leia/leia
       - name: The picture of the JSON example, and 1,000 events of its window
         if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
-        run: julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/window-picture-tests.jl ../giulia/giulia
+        run: julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/window-picture-tests.jl ../leia/leia
       # The last test of the JSON editor runs it with bwrap in a system that has only the library of C, and Ubuntu refuses this without the setting.
       # It also opens a window of X11, in a server that has no screen. Mesa draws there with the processor when SDL asks for OpenGL.
       - name: A system with only the library of C, and an X server without a screen
@@ -129,27 +129,27 @@ jobs:
         if: ${{ !cancelled() && matrix.part == 'tests' && steps.instantiate.outcome == 'success' }}
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
-        run: julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../giulia/giulia
-      # The differences with the newest Giulia are the work for the next change of the table, so
+        run: julia --startup-file=no --heap-size-hint=2G --project=environment/all tool/converter/rule/json-window-tests.jl ../leia/leia
+      # The differences with the newest Leia are the work for the next change of the table, so
       # this step makes no run red. Its report compares with the commit of the table.
-      - name: The reports with the newest Giulia
+      - name: The reports with the newest Leia
         if: ${{ !cancelled() && matrix.part == 'reports' && steps.reports.outcome != 'skipped' }}
         continue-on-error: true
         env:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
         run: |
-          git clone -q --depth 1 https://github.com/projectured/giulia ../giulia-newest
-          if [ "$(git -C ../giulia-newest rev-parse HEAD)" = "$(cat tool/converter/giulia-commit)" ]; then
-            echo "The newest Giulia is the commit of the table." | tee -a "$GITHUB_STEP_SUMMARY"
+          git clone -q --depth 1 https://github.com/projectured/leia ../leia-newest
+          if [ "$(git -C ../leia-newest rev-parse HEAD)" = "$(cat tool/converter/leia-commit)" ]; then
+            echo "The newest Leia is the commit of the table." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          (cd ../giulia-newest && sh runtime/compile.sh giulia)
+          (cd ../leia-newest && sh runtime/compile.sh leia)
           julia --startup-file=no --project=environment/all tool/converter/write-day.jl \
-            tool/converter/rule/EditorRules.jl ../giulia-newest/giulia newest $([ -f day/day-record.tsv ] && echo day)
-      - name: The summary of the newest Giulia
+            tool/converter/rule/EditorRules.jl ../leia-newest/leia newest $([ -f day/day-record.tsv ] && echo day)
+      - name: The summary of the newest Leia
         if: ${{ !cancelled() && hashFiles('newest/day-report.md') != '' }}
         run: |
-          printf '\n# The newest Giulia\n\nThis part makes no run red. The run before is the run above.\n\n' >> "$GITHUB_STEP_SUMMARY"
+          printf '\n# The newest Leia\n\nThis part makes no run red. The run before is the run above.\n\n' >> "$GITHUB_STEP_SUMMARY"
           head -c 100000 newest/day-report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && hashFiles('newest/day-record.tsv') != '' }}
@@ -157,16 +157,16 @@ jobs:
           name: converter-newest
           path: newest
           retention-days: 90
-      # Nobody reads a list that makes no run red, so the table must follow Giulia within seven days.
-      - name: The age of the commit of Giulia
+      # Nobody reads a list that makes no run red, so the table must follow Leia within seven days.
+      - name: The age of the commit of Leia
         if: ${{ !cancelled() && matrix.part == 'reports' && steps.reports.outcome != 'skipped' }}
         run: |
-          newest=$(git ls-remote https://github.com/projectured/giulia refs/heads/main | cut -f1)
-          days=$(( ($(date +%s) - $(git -C ../giulia log -1 --format=%ct)) / 86400 ))
-          echo "The commit of the table is $days days old, and the newest Giulia is $newest."
-          [ "$newest" = "$(cat tool/converter/giulia-commit)" ] || [ "$days" -lt 7 ]
+          newest=$(git ls-remote https://github.com/projectured/leia refs/heads/main | cut -f1)
+          days=$(( ($(date +%s) - $(git -C ../leia log -1 --format=%ct)) / 86400 ))
+          echo "The commit of the table is $days days old, and the newest Leia is $newest."
+          [ "$newest" = "$(cat tool/converter/leia-commit)" ] || [ "$days" -lt 7 ]
 
-  # Each test set of a suite runs in Julia and in Giulia. A set that does not pass makes no run red: the count is a measure of the work that is left.
+  # Each test set of a suite runs in Julia and in Leia. A set that does not pass makes no run red: the count is a measure of the work that is left.
   count:
     name: The count of the test sets, ${{ inputs.count }}
     if: (inputs.count || 'none') != 'none'
@@ -176,11 +176,11 @@ jobs:
     steps:
       - *checkout
       - *packages
-      - *giulia
+      - *leia
       - name: A test has 40 seconds
         run: |
-          sed -i 's/^const TEST_TIME_LIMIT = 1000000 /const TEST_TIME_LIMIT = 40000000 /' ../giulia/server/TestRun.gl
-          grep '^const TEST_TIME_LIMIT = 40000000 ' ../giulia/server/TestRun.gl
+          sed -i 's/^const TEST_TIME_LIMIT = 1000000 /const TEST_TIME_LIMIT = 40000000 /' ../leia/server/TestRun.leia
+          grep '^const TEST_TIME_LIMIT = 40000000 ' ../leia/server/TestRun.leia
       - *build
       - *julia
       - *cache
@@ -198,7 +198,7 @@ jobs:
           JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
         run: |
           case ${{ inputs.count }} in kernel) rules=KernelTestRules.jl;; platform) rules=PlatformTestRules.jl;; formats) rules=FormatTestRules.jl;; esac
-          julia --startup-file=no --heap-size-hint=4G --project=environment/all tool/converter/rule/count-tests.jl "tool/converter/rule/$rules" ../giulia/giulia count
+          julia --startup-file=no --heap-size-hint=4G --project=environment/all tool/converter/rule/count-tests.jl "tool/converter/rule/$rules" ../leia/leia count
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

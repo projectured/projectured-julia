@@ -1,0 +1,1215 @@
+# The replacements of the domains with a format of files. documentation/guide/converter-guide.md says how to write one.
+
+# replaces ProjecturedYAML.YamlModule._format_yaml_path(documents) hash e852408be0fc03f9
+# Leia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _format_yaml_path(documents)
+    text = ""
+    for index in 2:length(documents)
+        document = documents[index]
+        owner = findlast(((above) -> (above isa YamlDocument)), documents[(1:(index - 1))])
+        if (owner === nothing)
+            parent = nothing
+        else
+            parent = documents[owner]
+        end
+        if (document isa YamlMappingEntry)
+            key = document.key
+            if is_plain_name(key)
+                if isempty(text)
+                    text = key
+                else
+                    text = string(text, ".", key)
+                end
+            else
+                text = string(text, "[", repr(key), "]")
+            end
+        elseif (parent isa YamlSequence)
+            place = findfirst(((element) -> (element === document)), collect(parent.elements))
+            if !(place === nothing)
+                text = string(text, "[", place, "]")
+            end
+        end
+    end
+    if isempty(text)
+        return "the root"
+    else
+        return text
+    end
+end
+
+# replaces ProjecturedXML.XmlModule._unescape(s) hash 447c628875858f83
+# Leia has no regular expression. A part from `&` to the next `;` is a reference when it has one of the five names, or a number with `#`.
+function _unescape(s)
+    text = String(s)
+    result = ""
+    place = 1
+    while true
+        start = findnext('&', text, place)
+        if start === nothing
+            return string(result, text[place:end])
+        end
+        stop = findnext(';', text, start)
+        if stop === nothing
+            return string(result, text[place:end])
+        end
+        reference = text[start:stop]
+        if is_character_reference(reference)
+            result = string(result, text[place:prevind(text, start)], _unescape_reference(reference))
+            place = stop + 1
+        else
+            result = string(result, text[place:start])
+            place = start + 1
+        end
+    end
+end
+
+# replaces ProjecturedMarkdown.MarkdownModule._list_marker(line::AbstractString) hash 4d1d14d006cf1508
+# Leia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _list_marker(line::AbstractString)
+    found = match_list_item(line)
+    if found !== nothing
+        return (ordered = false, text = found[1]::String)
+    end
+    found = match_numbered_item(line)
+    if found !== nothing
+        return (ordered = true, text = found[1]::String)
+    end
+    return nothing
+end
+
+# replaces ProjecturedMarkdown.MarkdownModule._match_admonition(line::AbstractString) hash 8f78083e1eae522d
+# Leia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _match_admonition(line::AbstractString)
+    return match_admonition(line)
+end
+
+# replaces ProjecturedMarkdown.MarkdownModule._make_admonition_quote(m::RegexMatch, body::Vector{String}) hash 19a49d0bb52ca4a2
+# Leia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _make_admonition_quote(m::LineMatch, body::Vector{String})
+    if (m.captures[2] === nothing)
+        title = uppercasefirst((m.captures[1]::String))
+    else
+        title = (m.captures[2]::String)
+    end
+    elements = MarkdownDocument[MarkdownParagraph([MarkdownStrong([MarkdownText(title)])])]
+    append!(elements, _parse_blocks_MarkdownModule(body))
+    return MarkdownQuote(elements)
+end
+
+# replaces ProjecturedMarkdown.MarkdownModule._parse_blocks(lines::Vector{String}) hash 8312f2acd44571d1
+# Leia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _parse_blocks_MarkdownModule(lines::Vector{String})::Vector{MarkdownDocument}
+    blocks = MarkdownDocument[]
+    n = length(lines)
+    i = 1
+    while (i <= n)
+        line = lines[i]
+        if isempty(strip(line))
+            i = (i + 1)
+            continue
+        end
+        if _is_thematic_break(strip(line))
+            push!(blocks, MarkdownThematicBreak())
+            i = (i + 1)
+            continue
+        end
+        m = match_title(line)
+        if (m !== nothing)
+            push!(blocks, MarkdownHeading(length(m.captures[1]::String), _parse_inline_MarkdownModule(m.captures[2]::String)))
+            i = (i + 1)
+            continue
+        end
+        mf = match_code_fence(line)
+        if (mf !== nothing)
+            opening_length = length(mf.captures[1]::String)
+            code_lines = String[]
+            i = (i + 1)
+            while ((i <= n) && !_is_closing_fence(lines[i], opening_length))
+                push!(code_lines, lines[i])
+                i = (i + 1)
+            end
+            if (i <= n)
+                i = (i + 1)
+            end
+            language = String(strip(mf.captures[2]::String))
+            push!(blocks, _make_fenced_block(language, join(code_lines, "\n")))
+            continue
+        end
+        ma = _match_admonition(line)
+        if (ma !== nothing)
+            body, i = _take_indented_lines(lines, (i + 1))
+            push!(blocks, _make_admonition_quote(ma, body))
+            continue
+        end
+        alignments = _match_table_start(lines, i)
+        if (alignments !== nothing)
+            column_count = length(alignments)
+            header = _make_table_row(line, column_count)
+            rows = MarkdownTableRow[]
+            i = (i + 2)
+            while ((i <= n) && (occursin('|', lines[i]) && (!_is_blank(lines[i]) && !_is_block_start(lines[i]))))
+                push!(rows, _make_table_row(lines[i], column_count))
+                i = (i + 1)
+            end
+            push!(blocks, MarkdownTable(alignments, header, rows))
+            continue
+        end
+        if startswith(lstrip(line), ">")
+            q_lines = String[]
+            while ((i <= n) && startswith(lstrip(lines[i]), ">"))
+                push!(q_lines, String(chopprefix(chopprefix(lstrip(lines[i]), ">"), " ")))
+                i = (i + 1)
+            end
+            push!(blocks, MarkdownQuote(_parse_blocks_MarkdownModule(q_lines)))
+            continue
+        end
+        lm = _list_marker(line)
+        if (lm !== nothing)
+            ordered = lm.ordered
+            items = MarkdownListItem[]
+            while (i <= n)
+                cur = _list_marker(lines[i])
+                if ((cur === nothing) || (cur.ordered != ordered))
+                    break
+                end
+                item_lines = String[String(strip(cur.text))]
+                i = (i + 1)
+                while ((i <= n) && _is_continuation_line(lines, i))
+                    push!(item_lines, String(strip(lines[i])))
+                    i = (i + 1)
+                end
+                push!(items, MarkdownListItem([MarkdownParagraph(_parse_inline_MarkdownModule(join(item_lines, " ")))]))
+            end
+            push!(blocks, MarkdownList(ordered, items))
+            continue
+        end
+        if (_get_indent_width(line) >= 4)
+            code_lines, i = _take_indented_lines(lines, i)
+            push!(blocks, MarkdownCodeBlock("", join(code_lines, "\n")))
+            continue
+        end
+        para_lines = String[String(strip(line))]
+        i = (i + 1)
+        while ((i <= n) && _is_continuation_line(lines, i))
+            push!(para_lines, String(strip(lines[i])))
+            i = (i + 1)
+        end
+        push!(blocks, MarkdownParagraph(_parse_inline_MarkdownModule(join(para_lines, " "))))
+    end
+    return blocks
+end
+
+# replaces ProjecturedRST.RstModule._take!(options, names) hash aa2cab71b49ee60f
+# The converter does not know the types of an empty dictionary from a rule. Here, Julia gives a `Dict{Any,Any}`.
+function _take!(options, names)::Tuple
+    kept = filter(o -> !(o.name in names), options)
+    taken = Dict{String,String}()
+    for option in options
+        if option.name in names
+            taken[option.name::String] = option.value::String
+        end
+    end
+    if length(taken) == 0
+        return (Dict{Any,Any}(), kept)
+    end
+    return (taken, kept)
+end
+
+# replaces ProjecturedRST.RstModule._bullet_match(line::AbstractString) hash 813ab5b4338dbd1c
+# Leia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _bullet_match(line::AbstractString)
+    return match_rst_bullet(line)
+end
+
+# replaces ProjecturedRST.RstModule._enum_match(line::AbstractString) hash 3bb259b8ea993f52
+# Leia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _enum_match(line::AbstractString)
+    return match_rst_number(line)
+end
+
+# replaces ProjecturedRST.RstModule._field_match(line::AbstractString) hash bc671bad2f6391c8
+# Leia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _field_match(line::AbstractString)
+    return match_rst_field(line)
+end
+
+# replaces ProjecturedMermaid.MermaidModule.parse_mermaid(text::AbstractString) hash ed54c126f83df130
+# Leia has no regular expression. LinePatterns has a function in the place of each pattern.
+function parse_mermaid(text::AbstractString)::Union{MermaidFlowchart{ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any}},MermaidPieChart{ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any}},MermaidSequenceDiagram{ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any}},MermaidStateDiagram{ReactiveCell{Any},ReactiveCell{Any},ReactiveCell{Any}}}
+    lines = _get_mermaid_lines(text)
+    if isempty(lines)
+        error("Mermaid: the text holds no diagram")
+    end
+    number, header = first(lines)
+    statements = lines[(2:end)]
+    if (header == "sequenceDiagram")
+        return _parse_mermaid_sequence_diagram(statements)
+    end
+    if (header == "stateDiagram-v2")
+        return _parse_mermaid_state_diagram(statements)
+    end
+    found = match_flowchart(header)
+    if !(found === nothing)
+        return _parse_mermaid_flowchart(statements, _MERMAID_DIRECTIONS[found[1]::String])
+    end
+    found = match_pie(header)
+    if !(found === nothing)
+        return _parse_mermaid_pie_chart(statements; show_data = (found[1] !== nothing), title = something(found[2], ""))
+    end
+    _fail_mermaid_line(number, header, "names no kind of diagram")
+    error("a call that never gives a value gave one")
+end
+
+# replaces ProjecturedMermaid.MermaidModule._read_mermaid_text(text::AbstractString) hash 3d0b63ee2171e7ad
+# Leia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _read_mermaid_text(text::AbstractString)
+    return replace_line_breaks(text)
+end
+
+# replaces ProjecturedMermaid.MermaidModule._is_mermaid_link_text_quoted(text::AbstractString) hash 17fe950e5fe9db26
+# Leia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _is_mermaid_link_text_quoted(text::AbstractString)
+    return has_link_mark(text)
+end
+
+# replaces ProjecturedMermaid.MermaidModule._parse_mermaid_sequence_diagram(lines) hash 3780f7f854f6b033
+# Leia has no regular expression. LinePatterns has a function in the place of each pattern.
+function _parse_mermaid_sequence_diagram(lines)
+    root = Any[]
+    frames = Tuple{Symbol,Vector{Tuple{String,Vector{Any}}}}[]
+    function statements()
+        if isempty(frames)
+            return root
+        else
+            return frames[end][2][end][2]
+        end
+    end
+    for (number, line) in lines
+        found = match_message(line)
+        if (found !== nothing)
+            _, style, head = _MERMAID_MESSAGE_ARROWS[findfirst(((a) -> (a[1] == found[2])), _MERMAID_MESSAGE_ARROWS)]
+            push!(statements(), MermaidMessage((found[1]::String), (found[3]::String), _read_mermaid_text(found[4]::String), style, head))
+            continue
+        end
+        found = match_note(line)
+        if (found !== nothing)
+            if (found[1] == "over")
+                placement = :over
+            else
+                if (found[1] == "left of")
+                    placement = :left
+                else
+                    placement = :right
+                end
+            end
+            if (found[3] === nothing)
+                participants = [(found[2]::String)]
+            else
+                participants = [(found[2]::String), (found[3]::String)]
+            end
+            if (placement !== :over)
+                if (length(participants) == 2)
+                    _fail_mermaid_line(number, line, "puts a note beside two participants")
+                    error("a call that never gives a value gave one")
+                end
+            end
+            push!(statements(), MermaidNote(placement, participants, _read_mermaid_text(found[4]::String)))
+            continue
+        end
+        found = match_participant(line)
+        if (found !== nothing)
+            push!(statements(), MermaidParticipant((found[1]::String), _read_mermaid_text(something(found[2], "")::String)))
+            continue
+        end
+        found = match_first_word(line)
+        if (found === nothing)
+            keyword = ""
+        else
+            keyword = (found[1]::String)
+        end
+        if (found === nothing)
+            text = ""
+        else
+            text = _read_mermaid_text(something(found[2], "")::String)
+        end
+        if (Symbol(keyword) in _MERMAID_FRAME_KINDS)
+            push!(frames, (Symbol(keyword), [(text, Any[])]))
+        elseif (keyword in values(_MERMAID_SECTION_KEYWORDS))
+            if (isempty(frames) || (get(_MERMAID_SECTION_KEYWORDS, first(last(frames)), nothing) != keyword))
+                _fail_mermaid_line(number, line, "starts a section outside a frame that has it")
+                error("a call that never gives a value gave one")
+            end
+            push!(frames[end][2], (text, Any[]))
+        elseif ((keyword == "end") && isempty(text))
+            if isempty(frames)
+                _fail_mermaid_line(number, line, "ends no frame")
+                error("a call that never gives a value gave one")
+            end
+            kind, sections = pop!(frames)
+            temporary_3 = statements()
+            temporary_2 = kind
+            temporary_1 = Any[]
+            for (section_text, section_statements) in sections
+                push!(temporary_1, MermaidFrameSection(section_text, section_statements))
+            end
+            push!(temporary_3, MermaidFrame(temporary_2, temporary_1))
+        else
+            _fail_mermaid_line(number, line, "is no statement of a sequence diagram")
+            error("a call that never gives a value gave one")
+        end
+    end
+    if !isempty(frames)
+        error("Mermaid: a frame `$(first(last(frames)))` has no `end`")
+    end
+    return MermaidSequenceDiagram(root)
+end
+
+# replaces ProjecturedResearch.ResearchModule._make_research_row!(slots, embedded, outline, item::ResearchItem, study, prefix, place; folded::Bool = false, shows_date::Bool = false) hash 1ec19e2c77ab83ef
+# Leia has no regular expression. The pattern has the words at the start of the text.
+function _make_research_row!(slots, embedded, outline, item::ResearchItem, study, prefix, place; folded::Bool = false, shows_date::Bool = false)
+    body_place = vcat(place, Any[_make_field_step_ResearchModule("content")], _get_child_steps_ResearchModule(2), Any[_make_field_step_ResearchModule("child")])
+    body_rows = Any[]
+    function next_body_place()
+        return vcat(body_place, _get_child_steps_ResearchModule((length(body_rows) + 1)))
+    end
+    editing = ((study !== nothing) && (!folded && ((study.editing == item.id) && _is_caret_in_item(study, prefix))))
+    if folded
+        fields = Any[]
+    else
+        temporary_1 = Any[]
+        for (field, word, name) in _RESEARCH_TEXT_ROWS
+            if (hasfield(typeof(item), field) && (editing || _is_filled(item, field)))
+                push!(temporary_1, (field, word, name))
+            end
+        end
+        fields = temporary_1
+    end
+    if folded
+        groups = Pair{String,Vector{Any}}[]
+    else
+        groups = _collect_relation_groups(item, study)
+    end
+    if folded
+        contents = Symbol[]
+    else
+        temporary_2 = Symbol[]
+        for field in _RESEARCH_CONTENT_FIELDS
+            if (hasfield(typeof(item), field) && (getproperty(item, field) !== nothing))
+                push!(temporary_2, field)
+            end
+        end
+        contents = temporary_2
+    end
+    has_link = (!folded && ((item isa ResearchSource) && !isempty(item.link)))
+    if folded
+        elements = Any[]
+    else
+        elements = collect(item.elements)
+    end
+    has_under = (!isempty(fields) || (!isempty(groups) || (!isempty(contents) || (has_link || !isempty(elements)))))
+    revealed = Any[]
+    first_line = Any[]
+    if (study !== nothing) && (has_under || folded)
+        if folded
+            temporary_3 = :chevron_right
+        else
+            temporary_3 = :chevron_down
+        end
+        if folded
+            temporary_4 = "Unfold "
+        else
+            temporary_4 = "Fold "
+        end
+        control = make_outline_control(outline, temporary_3, string(temporary_4, item.id), (() -> _make_fold_operation_ResearchModule(study, item)))
+        push!(revealed, control)
+        push!(first_line, control)
+    elseif (study !== nothing)
+        push!(first_line, make_outline_spacer(outline))
+    end
+    if (study === nothing)
+        compute_menu = nothing
+    else
+        compute_menu = (() -> _make_research_menu(study, item, folded))
+    end
+    if (compute_menu === nothing)
+        open_menu = (() -> nothing)
+    else
+        open_menu = (() -> make_outline_menu_operation(item.id, compute_menu))
+    end
+    mark = make_outline_mark(outline, _make_research_icon(item), string("The menu of ", item.id), open_menu)
+    id = make_outline_label(outline, item.id, :id_text)
+    for part in (mark, id)
+        if (part !== nothing)
+            push!(first_line, part)
+        end
+    end
+    when = _make_research_when(outline, item)
+    if shows_date
+        day = Any[make_outline_label(outline, _format_research_day(item.time), :time_text)]
+    else
+        day = Any[]
+    end
+    if has_under
+        lines = filter(!isempty, Any[first_line, when, day])
+    else
+        lines = Any[first_line]
+    end
+    trailing = nothing
+    if !has_under
+        trailing_parts = vcat(when, day)
+        trailing = HorizontalLayout(trailing_parts; gap = outline.item_gap, vertical_align = :center)
+        set_outline_children_paths!(trailing_parts, trailing, FieldReferenceStep("children"))
+    end
+    name_field, placeholder = _get_name_field(item)
+    if (has_research_status(item) && (item.status === :rejected))
+        role = :quiet_text
+    else
+        role = :text
+    end
+    line_place = next_body_place()
+    if (trailing === nothing)
+        push!(body_rows, _make_text_part!(slots, embedded, outline, item, prefix, name_field, line_place; role = role, placeholder = placeholder))
+    else
+        text = _make_text_part!(slots, embedded, outline, item, prefix, name_field, vcat(line_place, _get_child_steps_ResearchModule(1)); role = role, placeholder = placeholder)
+        line_parts = Any[text, trailing]
+        line = FlowLayout(line_parts; horizontal_gap = outline.column_gap, vertical_align = :center)
+        set_outline_children_paths!(line_parts, line, FieldReferenceStep("children"); embedded = embedded)
+        push!(body_rows, line)
+    end
+    if (study === nothing)
+        draft = nothing
+    else
+        draft = study.deciding
+    end
+    if (draft isa ResearchDecisionDraft)
+        if (draft.item === item)
+            push!(body_rows, _make_decision_panel!(slots, embedded, outline, study, draft, next_body_place()))
+        end
+    end
+    for (field, word, name) in fields
+        value_place = vcat(next_body_place(), _get_child_steps_ResearchModule(2), Any[_make_field_step_ResearchModule("child")])
+        value = _make_text_part!(slots, embedded, outline, item, prefix, field, value_place; role = :field_text, line = :field_line, placeholder = name)
+        push!(body_rows, make_outline_field(outline, word, value; embedded = embedded))
+    end
+    if has_link
+        push!(body_rows, make_outline_field(outline, "at", make_outline_label(outline, item.link, :field_text; line = :field_line)))
+    end
+    if editing
+        for name in _collect_link_fields(item)
+            push!(body_rows, make_outline_field(outline, _get_link_word(item, Val(name)), _make_link_editor(outline, study, item, name)))
+        end
+    elseif !isempty(groups)
+        temporary_9 = body_rows
+        temporary_6 = Pair{String,Vector{Any}}[]
+        for (word, linked_items) in groups
+            temporary_8 = word
+            temporary_7 = Any[]
+            for linked in linked_items
+                push!(temporary_7, _make_relation_chip(outline, linked))
+            end
+            push!(temporary_6, (temporary_8 => temporary_7))
+        end
+        push!(temporary_9, make_outline_relations(outline, temporary_6))
+    end
+    for field in contents
+        value = getproperty(item, field)
+        if (value isa ResearchExpectation)
+            push!(body_rows, make_outline_field(outline, "predicts", make_outline_label(outline, (() -> String(chopprefix(describe_research_expectation(value), "expects "))), :field_text; line = :field_line)))
+        elseif (value isa Document)
+            push!(slots, OutlineSlot(vcat(prefix, Any[_make_field_step_ResearchModule(field)]), next_body_place()))
+            push!(embedded, value)
+            push!(body_rows, value)
+        else
+            push!(body_rows, make_outline_label(outline, string(value), :field_text))
+        end
+    end
+    for (index, element) in enumerate(elements)
+        block_place = next_body_place()
+        element_path = vcat(prefix, Any[_make_field_step_ResearchModule("elements"), _make_element_step_ResearchModule(index)])
+        push!(slots, OutlineSlot(element_path, vcat(block_place, get_outline_element_steps())))
+        push!(slots, OutlineSlot(element_path, block_place; whole = true))
+        if (element isa Document)
+            push!(embedded, element)
+        end
+        kind = string(nameof(typeof(element)))
+        control = make_outline_control(outline, :ellipsis, "The menu of the element", (() -> make_outline_menu_operation(kind, (() -> make_element_menu(item, index)))); size = :avatar_size)
+        push!(body_rows, make_outline_element(outline; content = element, menu = control, revealed = Any[control]))
+    end
+    menu = nothing
+    if (study !== nothing)
+        menu = make_outline_control(outline, :ellipsis, string("The menu of ", item.id), open_menu; size = :avatar_size)
+        push!(revealed, menu)
+    end
+    if !isempty(prefix)
+        push!(slots, OutlineSlot(prefix, place; whole = true))
+    end
+    if (study === nothing)
+        keys = GestureBinding[]
+    else
+        keys = _make_research_row_keys(study, item)
+    end
+    body = VerticalLayout(body_rows; child_width = Fill)
+    set_outline_children_paths!(body_rows, body, FieldReferenceStep("children"); embedded = embedded)
+    return make_outline_row(outline; facts = make_outline_facts(outline, lines), body = body, menu = menu, revealed = revealed, title = item.id, compute_menu = compute_menu, keys = keys)
+end
+
+# replaces ProjecturedSequenceChart.SequenceChartModule.get_timeline_coordinates(times, ordinals, mode::Symbol; focus = nothing, minimum::Real = 0.1) hash ecd0325757f77498
+# Leia has no `pi`. The number is `pi / 2`.
+function get_timeline_coordinates(times, ordinals, mode::Symbol; focus = nothing, minimum::Real = 0.1)
+    n = length(times)::Int
+    out = Vector{Float64}(undef, n)
+    if (n == 0)
+        return out
+    end
+    c = Float64(minimum)
+    if (mode === :time)
+        t0 = Float64(times[1])
+        for i in 1:n
+            out[i] = (Float64(times[i]) - t0)
+        end
+        return out
+    end
+    if (mode === :ordinal)
+        o0 = get_event_ordinal(ordinals, 1)
+        for i in 1:n
+            out[i] = (get_event_ordinal(ordinals, i) - o0)
+        end
+        return out
+    end
+    if (focus === nothing)
+        f = default_nonlinear_focus(times)
+    else
+        f = Float64(focus)
+    end
+    if !(isfinite(f) && (f > 0))
+        f = 1.0
+    end
+    out[1] = 0.0
+    previous_ordinal = get_event_ordinal(ordinals, 1)
+    for i in 2:n
+        ordinal = get_event_ordinal(ordinals, i)
+        if (ordinal == previous_ordinal)
+            out[i] = out[(i - 1)]
+            continue
+        end
+        if (mode === :step)
+            delta = 1.0
+        else
+            dt = abs((Float64(times[i]) - Float64(times[(i - 1)])))
+            if isfinite(dt)
+                delta = (c + (((1 - c) * atan((dt / f))) / 1.5707963267948966))
+            else
+                delta = 1.0
+            end
+        end
+        out[i] = (out[(i - 1)] + delta)
+        previous_ordinal = ordinal
+    end
+    return out
+end
+
+# replaces ProjecturedSequenceChart.SequenceChartModule._span_insert!(spans, lo::Int, hi::Int) hash 815989ac938c9086
+# Leia has no `copyto!` of a list, and its `resize!` makes no list longer.
+function _span_insert!(spans, lo::Int, hi::Int)
+    merged_lo = lo
+    merged_hi = hi
+    keep = Tuple{Int,Int}[]
+    for (a, b) in spans
+        if ((b < merged_lo) || (a > merged_hi))
+            push!(keep, (a::Int, b::Int))
+        else
+            merged_lo = min(merged_lo, a::Int)
+            merged_hi = max(merged_hi, b::Int)
+        end
+    end
+    push!(keep, (merged_lo, merged_hi))
+    empty!(spans)
+    for span in keep
+        push!(spans, span)
+    end
+    return spans
+end
+
+# replaces ProjecturedSequenceChart.SequenceChartModule._body_elements!(out, g, drawn) hash 63475c42659e8eff
+# Leia has no `splice!`. The fills go behind the first `at` elements.
+function _body_elements!(out, g, drawn)
+    _zero_time_elements!(out, g)
+    _hairline_elements!(out, g)
+    _lane_elements!(out, g)
+    _band_elements!(out, g)
+    at = length(out)
+    fills = Any[]
+    _frame_box_elements!(out, g, drawn, fills)
+    _note_elements!(out, g, drawn)
+    _arrow_elements!(out, g, drawn, fills)
+    _event_elements!(out, g, drawn)
+    for (index, fill) in enumerate(fills)
+        insert!(out, at + index, fill)
+    end
+    return out
+end
+
+# replaces ProjecturedChart.ChartModule.is_date_column(column) hash 74e8bdcb524cdcb7
+# Leia has no dates, so no column has one.
+function is_date_column(column)
+    return false
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule.get_workflow_time() hash a9014c270b940ca3
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function get_workflow_time()
+    # `localtime_r` of the library of C fills a `struct tm` of 56 bytes: the second, the minute, the hour, the day, the month from 0, the year from 1900, and more.
+    parts = Int32[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    ccall((:localtime_r, LIBRARY_OF_SUPPORT), Ptr{Int32}, (Ptr{Int}, Ptr{Int32}), Int[floor(Int, time())], parts)
+    return format_date_time(DateParts(Int(parts[6]) + 1900, Int(parts[5]) + 1, Int(parts[4]), Int(parts[3]), Int(parts[2]), Int(parts[1])))
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule.find_workflow_time(entry::WorkflowEntry) hash 15264e6b0e9bb469
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function find_workflow_time(entry::WorkflowEntry)
+    return find_date_parts(entry.time)
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule._format_readable_time(text::AbstractString) hash c2204b06bae6ce38
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function _format_readable_time(text::AbstractString)
+    time = find_date_parts(text)
+    if time === nothing
+        return String(text)
+    end
+    return string(format_date_day(time), " ", format_date_clock(time))
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule._find_workflow_text_time(text::AbstractString) hash d4cf9803cd194a8f
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function _find_workflow_text_time(text::AbstractString)
+    return find_date_parts(text)
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule._get_workflow_day(text::AbstractString) hash 0ecae8e3bdfee986
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function _get_workflow_day(text::AbstractString)
+    time = find_date_parts(text)
+    if time === nothing
+        return nothing
+    end
+    return format_date_day(time)
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule._format_workflow_day(text::AbstractString) hash e08a85c8bd0e3d9a
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function _format_workflow_day(text::AbstractString)
+    time = find_date_parts(text)
+    if time === nothing
+        return String(text)
+    end
+    return format_short_day(time)
+end
+
+# replaces ProjecturedWorkflow.WorkflowModule._format_workflow_when(text::AbstractString, shows_date::Bool) hash a4f8884a0b39c89c
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function _format_workflow_when(text::AbstractString, shows_date::Bool)
+    time = find_date_parts(text)
+    if time === nothing
+        return String(text)
+    end
+    if shows_date
+        return string(format_short_day(time), " ", format_date_clock(time))
+    end
+    return format_date_clock(time)
+end
+
+# replaces ProjecturedResearch.ResearchModule.get_research_time() hash 27f0ee4705ae157d
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function get_research_time()
+    return string(format_date_time(make_date_parts(floor(Int, time()))), "Z")
+end
+
+# replaces ProjecturedResearch.ResearchModule.find_research_time(text::AbstractString) hash 01f32017ac478f37
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function find_research_time(text::AbstractString)
+    return find_date_parts(rstrip(text, 'Z'))
+end
+
+# replaces ProjecturedResearch.ResearchModule._find_research_local_time(text::AbstractString) hash 62668ebe9c0b4f37
+# Leia has no dates and no `strftime`. DateTexts has the forms of a time that the editor uses.
+function _find_research_local_time(text::AbstractString)
+    time = find_date_parts(rstrip(text, 'Z'))
+    if time === nothing
+        return nothing
+    end
+    # `localtime_r` of the library of C fills a `struct tm` of 56 bytes: the second, the minute, the hour, the day, the month from 0, the year from 1900, and more.
+    parts = Int32[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    ccall((:localtime_r, LIBRARY_OF_SUPPORT), Ptr{Int32}, (Ptr{Int}, Ptr{Int32}), Int[compute_unix_seconds(time)], parts)
+    return DateParts(Int(parts[6]) + 1900, Int(parts[5]) + 1, Int(parts[4]), Int(parts[3]), Int(parts[2]), Int(parts[1]))
+end
+
+# replaces ProjecturedResearch.ResearchModule._format_local_time(text::AbstractString) hash ce293b1d2c0097a6
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function _format_local_time(text::AbstractString)
+    time = _find_research_local_time(text)
+    if time === nothing
+        return String(text)
+    end
+    return string(format_date_day(time), " ", format_date_clock(time))
+end
+
+# replaces ProjecturedResearch.ResearchModule._format_research_clock(text::AbstractString) hash dbce958aa4ddca7a
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function _format_research_clock(text::AbstractString)
+    time = _find_research_local_time(text)
+    if time === nothing
+        return ""
+    end
+    return format_date_clock(time)
+end
+
+# replaces ProjecturedResearch.ResearchModule._get_research_day(text::AbstractString) hash 6f007e3df3144ac8
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function _get_research_day(text::AbstractString)
+    time = _find_research_local_time(text)
+    if time === nothing
+        return nothing
+    end
+    return format_date_day(time)
+end
+
+# replaces ProjecturedResearch.ResearchModule._format_research_day(text::AbstractString) hash 5edc77d2207ffa95
+# Leia has no dates. DateTexts has the forms of a time that the editor uses.
+function _format_research_day(text::AbstractString)
+    time = _find_research_local_time(text)
+    if time === nothing
+        return ""
+    end
+    return format_short_day(time)
+end
+
+# replaces ProjecturedPlatform.PlotModule._get_smallest_window_span(lo::Real, hi::Real) hash 3b5abb9e5332cb99
+# Leia has no `eps` and no `floatmin`. `eps` of a number that is not below `floatmin` is the power of two of the number, divided by 2^52.
+function _get_smallest_window_span(lo::Real, hi::Real)::Float64
+    size = max(abs(Float64(lo)), abs(Float64(hi)), 2.2250738585072014e-308)
+    isfinite(size) || return NaN
+    power = reinterpret(Float64, reinterpret(UInt64, size) & UInt64(9218868437227405312))
+    return 1e4 * (power * 2.220446049250313e-16)
+end
+
+# replaces ProjecturedChart.ChartModule._layout(p::ChartPlotToGraphicsCanvas, plot::ChartPlot, w::Int, h::Int, t) hash 2a9a15da8c89caa5
+# Leia has no function `empty` for a list.
+function _layout_ChartModule(p::ChartPlotToGraphicsCanvas, plot::ChartPlot, w::Int, h::Int, t)
+    chart = plot.chart
+    if !(chart isa Chart)
+        return nothing
+    end
+    style = chart.style
+    title_font = _or_ChartModule(style.title_font, t.title_font)
+    axis_font = _or_ChartModule(style.axis_font, t.axis_font)
+    axis_title_font = _or_ChartModule(style.axis_font, t.axis_title_font)
+    legend_font = _or_ChartModule(style.legend_font, t.legend_font)
+    view = resolve_view(plot)
+    x_axis, y_axis = (chart.x_axis, chart.y_axis)
+    series = _visible_series(chart)
+    function_samples = _compute_function_series_samples(series, view)
+    title = chart.title
+    if isempty(title)
+        title_h = 0
+        title_text_y = 0
+    else
+        title_line = compute_line_box(p.measure, title, title_font)
+        title_h = (title_line.height + div(t.padding, 2))
+        title_text_y = title_line.text_y
+    end
+    if _axis_shows_title(y_axis)
+        y_title = _axis_title(y_axis)
+    else
+        y_title = ""
+    end
+    if isempty(y_title)
+        y_title_h = 0
+        y_title_text_y = 0
+    else
+        y_title_line = compute_line_box(p.measure, y_title, axis_title_font)
+        y_title_h = (y_title_line.height + t.axis_title_gap)
+        y_title_text_y = y_title_line.text_y
+    end
+    if _axis_shows_title(x_axis)
+        x_title = _axis_title(x_axis)
+    else
+        x_title = ""
+    end
+    if isempty(x_title)
+        x_title_h = 0
+        x_title_text_y = 0
+    else
+        x_title_line = compute_line_box(p.measure, x_title, axis_title_font)
+        x_title_h = (x_title_line.height + t.axis_title_gap)
+        x_title_text_y = x_title_line.text_y
+    end
+    prov_w = max(((w - (2 * t.padding)) - 60), 40)
+    prov_h = max((((((h - (2 * t.padding)) - title_h) - y_title_h) - x_title_h) - 24), 40)
+    strip_rows, strip_count = _strip_rows(series, chart)
+    if (strip_count >= 1)
+        temporary_3 = ((s) -> (s isa ChartStripSeries))
+        temporary_2 = Any[]
+        for (_, s) in series
+            push!(temporary_2, s)
+        end
+        temporary_1 = all(temporary_3, temporary_2)
+    else
+        temporary_1 = false
+    end
+    strip_only = temporary_1
+    if (get_chart_axis_family(x_axis) === :category)
+        matrix = _find_shown_matrix(series)
+    else
+        matrix = nothing
+    end
+    matrix_only = _is_matrix_chart(chart, series)
+    if strip_only
+        temporary_4 = Float64[]
+        for (i, _) in series
+            push!(temporary_4, Float64(strip_rows[i]))
+        end
+        yticks = temporary_4
+        if _axis_shows_labels(y_axis)
+            temporary_5 = Any[]
+            for (_, s) in series
+                push!(temporary_5, _series_label(s))
+            end
+            ylabels = narrow_list(temporary_5)
+        else
+            ylabels = String[]
+        end
+    elseif matrix_only
+        yticks, ylabels = _compute_matrix_row_ticks(p, matrix[2], view, prov_h, axis_font, y_axis)
+    elseif _has_axis_names(y_axis)
+        label_height = compute_line_box(p.measure, "0", axis_font).height
+        yticks, ylabels = _compute_named_ticks(y_axis.names, view.y_min, view.y_max, prov_h, (label_height + 2))
+        if !y_axis.show_labels
+            ylabels = String[]
+        end
+    else
+        yticks = _axis_ticks(y_axis, view.y_min, view.y_max, prov_h, t.tick_spacing)
+        if _axis_shows_labels(y_axis)
+            temporary_6 = Any[]
+            for tick in yticks
+                push!(temporary_6, format_tick(tick, _tick_step(yticks)))
+            end
+            ylabels = narrow_list(temporary_6)
+        else
+            ylabels = String[]
+        end
+    end
+    x_time = (_find_x_kind(series) === :time)
+    xticks, xlabels = _x_ticks_labels(p, x_axis, view, prov_w, axis_font, t; time = x_time)
+    pie = _is_pie_chart(series)
+    if pie
+        yticks, ylabels = (Float64[], String[])
+        xticks, xlabels = (xticks[1:0], String[])
+    end
+    temporary_7 = LineBox[]
+    for l in ylabels
+        push!(temporary_7, compute_line_box(p.measure, l, axis_font))
+    end
+    ysizes = temporary_7
+    temporary_8 = LineBox[]
+    for l in xlabels
+        push!(temporary_8, compute_line_box(p.measure, l, axis_font))
+    end
+    xsizes = temporary_8
+    label_h = compute_line_box(p.measure, "0", axis_font).height
+    if isempty(ysizes)
+        ylabel_w = 0
+    else
+        ylabel_w = maximum(((sz) -> sz.width), ysizes)
+    end
+    if isempty(xsizes)
+        xlabel_last_w = 0
+    else
+        xlabel_last_w = last(xsizes).width
+    end
+    temporary_10 = t.padding
+    temporary_11 = ylabel_w
+    if isempty(ylabels)
+        temporary_9 = 0
+    else
+        temporary_9 = t.label_gap
+    end
+    left = (((temporary_10 + temporary_11) + temporary_9) + t.tick_length)
+    right = (t.padding + div(xlabel_last_w, 2))
+    top = ((t.padding + title_h) + y_title_h)
+    temporary_13 = t.padding
+    temporary_14 = x_title_h
+    if isempty(xlabels)
+        temporary_12 = 0
+    else
+        temporary_12 = (label_h + t.label_gap)
+    end
+    bottom = (((temporary_13 + temporary_14) + temporary_12) + t.tick_length)
+    legend = _legend_plan(p, chart, legend_font, w, h, t, function_samples; filled = (strip_only || matrix_only))
+    if ((legend !== nothing) && (legend.position !== :inside))
+        if (legend.position === :above)
+            top = (top + (legend.box_h + t.padding))
+        end
+        if (legend.position === :below)
+            bottom = (bottom + (legend.box_h + t.padding))
+        end
+        if (legend.position === :left)
+            left = (left + (legend.box_w + t.padding))
+        end
+        if (legend.position === :right)
+            right = (right + (legend.box_w + t.padding))
+        end
+    end
+    plot_x = left
+    plot_y = top
+    plot_w = max(((w - left) - right), 20)
+    plot_h = max(((h - top) - bottom), 20)
+    if (!pie && (plot_w < prov_w))
+        xticks, xlabels = _x_ticks_labels(p, x_axis, view, plot_w, axis_font, t; time = x_time)
+        temporary_15 = LineBox[]
+        for l in xlabels
+            push!(temporary_15, compute_line_box(p.measure, l, axis_font))
+        end
+        xsizes = temporary_15
+    end
+    temporary_17 = t.tick_length
+    if isempty(xlabels)
+        temporary_16 = 0
+    else
+        temporary_16 = (label_h + t.label_gap)
+    end
+    axis_h = (temporary_17 + temporary_16)
+    legend = _place_legend(legend, plot_x, plot_y, plot_w, plot_h, w, h, top, bottom, left, right, t, axis_h)
+    xlog = ((x_axis isa ChartAxis) && (x_axis.log && !x_time))
+    if x_time
+        if (_tick_step(xticks) > 0)
+            temporary_18 = _tick_step(xticks)
+        else
+            temporary_18 = (view.x_max - view.x_min)
+        end
+        x_time_form = get_time_form(temporary_18)
+    else
+        x_time_form = :none
+    end
+    ylog = ((y_axis isa ChartAxis) && y_axis.log)
+    xs = AxisScale(view.x_min, view.x_max, plot_x, (plot_x + plot_w); log = xlog)
+    ys = AxisScale(view.y_min, view.y_max, (plot_y + plot_h), plot_y; log = ylog)
+    in_text = _is_chart_text_path(chart.selection)
+    if in_text
+        selected_index = 0
+    else
+        selected_index = _reference_series_index(chart, chart.selection)
+    end
+    if in_text
+        selected_part = 0
+    else
+        selected_part = get_chart_part_index(chart, chart.selection)
+    end
+    whole_selected = (chart.selection isa EmptyReference)
+    measure_label = ((label) -> compute_line_box(p.measure, label, axis_font))
+    measure_legend_label = ((label) -> compute_line_box(p.measure, label, legend_font))
+    point_cache = Dict{Int,Vector{Tuple{Int,Int}}}()
+    dictionary = Dict{Int,Vector{Tuple{Int,Int,Int}}}()
+    for (i, s) in series
+        if ((s isa ChartStripSeries) && haskey(strip_rows, i))
+            key = i
+            value = _compute_strip_spans(xs, view, s)
+            dictionary[key] = value
+        end
+    end
+    temporary_19 = dictionary
+    strip_spans = temporary_19
+    if (matrix === nothing)
+        matrix_shape = nothing
+    else
+        matrix_shape = _compute_matrix_shape(p, xs, ys, view, chart, matrix[2], style, axis_font)
+    end
+    return (w = w, h = h, chart = chart, style = style, theme_values = t, view = view, series = series, legend = legend, x_time_form = x_time_form, selected_index = selected_index, selected_part = selected_part, whole_selected = whole_selected, measure = p.measure, measure_label = measure_label, measure_legend_label = measure_legend_label, plot_x = plot_x, plot_y = plot_y, plot_w = plot_w, plot_h = plot_h, xs = xs, ys = ys, point_cache = point_cache, function_samples = function_samples, strip_spans = strip_spans, strip_rows = strip_rows, strip_count = strip_count, strip_only = strip_only, pie = pie, matrix = matrix, matrix_only = matrix_only, matrix_shape = matrix_shape, xticks = xticks, yticks = yticks, xlabels = xlabels, ylabels = ylabels, xsizes = xsizes, ysizes = ysizes, label_h = label_h, title = title, title_font = title_font, axis_font = axis_font, axis_title_font = axis_title_font, legend_font = legend_font, title_h = title_h, title_text_y = title_text_y, x_title = x_title, y_title = y_title, x_title_h = x_title_h, y_title_h = y_title_h, x_title_text_y = x_title_text_y, y_title_text_y = y_title_text_y)
+end
+
+# replaces ProjecturedRST.RstModule._adornment_line(doc) hash 2170a3916cbd83f7
+# TEMPORARY until Leia has `^` of a text that only the run knows.
+function _adornment_line(doc)
+    if isempty(doc.adornment)
+        adornment = "="
+    else
+        adornment = doc.adornment
+    end
+    return repeat(String(adornment::AbstractString), _title_width(doc.title))
+end
+
+# replaces ProjecturedRST.RstModule._grid_table_text(doc) hash bf69f9b216f448f0
+# TEMPORARY until Leia has `^` of a text that only the run knows.
+function _grid_table_text(doc)
+    rows = collect(doc.rows)
+    if isempty(rows)
+        return ""
+    end
+    columns = maximum(row -> length(row.cells), rows)
+    texts = Vector{String}[]
+    for row in rows
+        cells = String[]
+        for k in 1:columns
+            if k <= length(row.cells)
+                push!(cells, String(_cell_source(row.cells[k])))
+            else
+                push!(cells, "")
+            end
+        end
+        push!(texts, cells)
+    end
+    stored = collect(doc.widths)
+    widths = Int[]
+    for k in 1:columns
+        width = 0
+        if k <= length(stored)
+            width = Int(stored[k])
+        end
+        push!(widths, max(width, maximum(cells -> length(cells[k]), texts) + 1))
+    end
+    function make_ruling(fill::String)
+        parts = String[]
+        for width in widths
+            push!(parts, repeat(fill, width))
+        end
+        return string("+", join(parts, "+"), "+")
+    end
+    lines = String[make_ruling("-")]
+    for (i, cells) in enumerate(texts)
+        padded = String[]
+        for k in 1:columns
+            push!(padded, string(" ", rpad(cells[k], widths[k] - 1)))
+        end
+        push!(lines, string("|", join(padded, "|"), "|"))
+        if i == doc.header_rows
+            push!(lines, make_ruling("="))
+        else
+            push!(lines, make_ruling("-"))
+        end
+    end
+    return join(lines, "\n")
+end
+
+# replaces ProjecturedFormulaTest.test_formula_frame_guards() hash d81bb6f1779aa610
+# TEMPORARY until the program computes a formula. The test waits for the value of a formula in each of its frames, and the limit of a test counts
+# only the time of the processor. So the test would never end.
+function test_formula_frame_guards()::Bool
+    error("this test waits for the value of a formula, and a formula needs new code in the running program")
+end
+
+# replaces ProjecturedMathTest._math_equal(a, b) hash 366463b732dfc6fe
+# The converter has no form for `typeof(a).name`, the name that all types of one struct share.
+function _math_equal(a, b)::Bool
+    if get_type_without_braces(typeof(a)) !== get_type_without_braces(typeof(b))
+        return false
+    end
+    if !(a isa Document)
+        return a == b
+    end
+    for name in fieldnames(typeof(a))
+        if is_view_state_field(name)
+            continue
+        end
+        x = getfield(a, name)
+        y = getfield(b, name)
+        if x isa AbstractCell
+            x = x[]
+        end
+        if y isa AbstractCell
+            y = y[]
+        end
+        if x isa CellVector || y isa CellVector
+            xs = collect(x)
+            ys = collect(y)
+            if length(xs) != length(ys)
+                return false
+            end
+            for place in 1:length(xs)
+                if !_math_equal(xs[place], ys[place])
+                    return false
+                end
+            end
+        elseif x isa Document || y isa Document
+            if !(x isa Document && y isa Document) || !_math_equal(x, y)
+                return false
+            end
+        elseif x != y
+            return false
+        end
+    end
+    return true
+end
+
+# replaces ProjecturedRSTTest.rst_ast_equal(a::RstDocument, b::RstDocument) hash c47b32c2c926b464
+# The converter has no form for `typeof(a).name`, the name that all types of one struct share.
+function rst_ast_equal(a::RstDocument, b::RstDocument)::Bool
+    if get_type_without_braces(typeof(a)) !== get_type_without_braces(typeof(b))
+        return false
+    end
+    for name in fieldnames(typeof(a))
+        if !is_view_state_field(name) && !rst_ast_equal(getproperty(a, name), getproperty(b, name))
+            return false
+        end
+    end
+    return true
+end
+
+# replaces ProjecturedRSTTest.rst_first_difference(a, b, path::String = ) hash fdd6a38511556db1
+# The converter has no form for `typeof(a).name`, the name that all types of one struct share.
+function rst_first_difference(a, b, path::String = "")::Union{String,Nothing}
+    if !(a isa RstDocument && b isa RstDocument)
+        if rst_ast_equal(a, b)
+            return nothing
+        end
+        return path
+    end
+    if get_type_without_braces(typeof(a)) !== get_type_without_braces(typeof(b))
+        return "$path ($(nameof(typeof(a))) vs $(nameof(typeof(b))))"
+    end
+    for name in fieldnames(typeof(a))
+        if is_view_state_field(name)
+            continue
+        end
+        x = getproperty(a, name)
+        y = getproperty(b, name)
+        here = "$path.$(string(name))"
+        if x isa CellVector && y isa CellVector
+            if length(x) != length(y)
+                return "$here (length $(length(x)) vs $(length(y)))"
+            end
+            for k in eachindex(x)
+                difference = rst_first_difference(x[k], y[k], "$(here)[$(k)]")
+                if difference !== nothing
+                    return difference
+                end
+            end
+        elseif !rst_ast_equal(x, y)
+            return "$here ($(repr(first(string(x), 60))) vs $(repr(first(string(y), 60))))"
+        end
+    end
+    return nothing
+end
+
+# replaces ProjecturedPlatformTest._choose_document_stages(iomaps, limit) hash 27db13245acf6b98
+# The converter has no form for `Base.typename(T)` as a value, the name that all types of one struct share.
+function _choose_document_stages(iomaps, limit)::Vector{Any}
+    groups = Dict{Any,Vector{Any}}()
+    for iomap in iomaps
+        if _is_document_stage(iomap)
+            push!(get!(() -> Any[], groups, get_type_without_braces(typeof(iomap.projection))), iomap)
+        end
+    end
+    chosen = IdSet{Any}()
+    for group in values(groups)
+        for stage in _spread_evenly(group, limit)
+            push!(chosen, stage)
+        end
+    end
+    found = Any[]
+    for iomap in iomaps
+        if iomap in chosen
+            push!(found, iomap)
+        end
+    end
+    return found
+end

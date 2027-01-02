@@ -32,11 +32,11 @@ const TEST_CONSTANTS = [
     ProjecturedPlatformTest._RoundTripProbe => (:_LEAF,),
     ProjecturedPlatformTest.FileChangeTests => (:_READ_ONLY_PROBE_READERS,)]
 
-# `test_shell_completeness` reads the names in the module of the tests of the shell, which Giulia does not have.
+# `test_shell_completeness` reads the names in the module of the tests of the shell, which Leia does not have.
 make_suite_rules(make_editor_rules, "platform", ProjecturedPlatformTest.test_platform,
     ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedJSON", "ProjecturedPDF"],
     ["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest"];
-    replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "ToolReplacements.gl", "PlatformTestReplacements.gl"],
+    replacements = ["EditorReplacements.leia", "WindowReplacements.leia", "ApplicationReplacements.leia", "ToolReplacements.leia", "PlatformTestReplacements.leia"],
     helpers = [HelpTable => "HelpTable.jl", ToolNames => "ToolNames.jl", FloatRanges => "FloatRange.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
     julia_tests = [:test_shell_completeness], test_constants = TEST_CONSTANTS,
     # A test makes the steps of a text, a segment and a projection with a type in a variable, and an edit makes a changed copy of a plain struct.

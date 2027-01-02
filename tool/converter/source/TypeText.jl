@@ -1,4 +1,4 @@
-# The state of the conversion of one definition, the names of the program in Giulia,
+# The state of the conversion of one definition, the names of the program in Leia,
 # and the text of a type.
 
 """
@@ -30,7 +30,7 @@ struct Meaning
 end
 
 """
-The place in the program in Julia that a test of Giulia comes from: the test function, and the
+The place in the program in Julia that a test of Leia comes from: the test function, and the
 titles of the test sets around the checks, from the outermost one on. A title is `nothing`
 when it is no plain text.
 """
@@ -53,9 +53,9 @@ end
 RuleType(element, is_settled::Bool) = RuleType(element, is_settled, false)
 
 """
-The names of the things of one program in Giulia, and what the converter asked Julia before.
+The names of the things of one program in Leia, and what the converter asked Julia before.
 `tests` has the place in the program in Julia that each test comes from, and `library` is the
-library of Giulia that the program starts with. `stopping` has the functions of the program that
+library of Leia that the program starts with. `stopping` has the functions of the program that
 never give a value, and `used_stopping` those of them with a call whose value the program uses.
 `property_names` has the fields of its structs that have an own `getproperty`.
 `generator_methods` has the method or the constant of each list from a rule, and `rule_types` the types of the
@@ -64,12 +64,12 @@ call of C. `first_values` has the arguments that make the first value of each co
 those constants for each test that can reach one. `starts` has the functions that a run of the part starts with and that are no
 tests, such as the start function of a program. `type_value_names` has the arguments, the keywords and the fields that
 get a type of the program as their value somewhere.
-`own_functions` has the functions of Julia that are functions of the program in Giulia, because the program has methods of them and Giulia does not have them.
+`own_functions` has the functions of Julia that are functions of the program in Leia, because the program has methods of them and Leia does not have them.
 `listed_things` has the types whose values are in the list of a list function, and the types and the functions in a table of names. It says
 whether the lists and the tables keep them. A whole program keeps each of them.
 `left_out` has the names of the methods that `leave_out_tuple_methods!` took out of the program, for the method
 that stops for the calls of each one.
-`left_out_checks` has the checks that a macro refuses code, which the tests in Giulia do not have.
+`left_out_checks` has the checks that a macro refuses code, which the tests in Leia do not have.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -77,7 +77,7 @@ struct ProgramNames
     meanings::Dict{Thing, Meaning}
     own_modules::Dict{Module, Bool}
     tests::Dict{Thing, TestOrigin}
-    library::GiuliaLibrary
+    library::LeiaLibrary
     stopping::Set{Thing}
     used_stopping::Set{Thing}
     property_names::Set{Symbol}
@@ -95,14 +95,14 @@ struct ProgramNames
     left_out_checks::Vector{LeftOutCheck}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict(), Set(), LeftOutCheck[])
+ProgramNames(rules::ProgramRules, library = LeiaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict(), Set(), Set(), Dict(), Dict(), Set(), LeftOutCheck[])
 
 "Whether `thing` belongs to the program: a module of the program has it, or it is one of its `own_functions`."
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1]) || thing in names.own_functions
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
 
 """
-Whether a global name of the program means a function that the library of Giulia has: a function that `Base` or one of the packages in
+Whether a global name of the program means a function that the library of Leia has: a function that `Base` or one of the packages in
 `LIBRARY_PACKAGES` has, or one that `Base.CoreLogging` makes, with the same name. `Base` does not export each of them, as `Base.process_signaled`.
 """
 function is_library_function(names::ProgramNames, meaning::Meaning)
@@ -115,8 +115,8 @@ end
 is_log_thing(value, name::Symbol) = value isa Function && parentmodule(value) === Base.CoreLogging && nameof(value) === name
 
 """
-Whether the function `value` of Julia, with this name, takes methods of a program in Giulia. The
-library of Giulia writes its own methods of such a function as `function Base.eachindex(…)`.
+Whether the function `value` of Julia, with this name, takes methods of a program in Leia. The
+library of Leia writes its own methods of such a function as `function Base.eachindex(…)`.
 """
 takes_own_methods(names::ProgramNames, value, name::Symbol) = value in OWN_METHOD_FUNCTIONS ||
     value isa Function && (Base.isidentifier(name) || Base.isoperator(name)) && isdefined(Base, name) && getglobal(Base, name) === value &&
@@ -124,7 +124,7 @@ takes_own_methods(names::ProgramNames, value, name::Symbol) = value in OWN_METHO
 
 """
 Whether the program gets a function of Julia as a function of its own, such as `parent` with a method for a type of the program.
-Neither the language nor the library of Giulia has a thing with this name. As soon as the library has one, the methods go to the function of
+Neither the language nor the library of Leia has a thing with this name. As soon as the library has one, the methods go to the function of
 the library, or the converter refuses them when it does not know that both functions are the same. So the two never stand side by side.
 
 In Julia, a value of another type goes to a method of Julia. Here the function has no method for it, so its call stops. A function
@@ -149,7 +149,7 @@ function has_earlier_method(names::ProgramNames, value::Function)
     return any(Base.morespecific(other.sig, own.sig) && typeintersect(other.sig, own.sig) !== Union{} for own in own_methods, other in others)
 end
 
-"The name of a type of Julia that the library of Giulia has too, with as many type parameters, or `nothing`."
+"The name of a type of Julia that the library of Leia has too, with as many type parameters, or `nothing`."
 function find_library_type(names::ProgramNames, value)
     plain = Base.unwrap_unionall(value)
     plain isa DataType || return nothing
@@ -160,13 +160,13 @@ function find_library_type(names::ProgramNames, value)
     return get(names.library.types, name, -1) == length(plain.parameters) - is_waiting_call ? name : nothing
 end
 
-"Whether a type is a logger of the package `Test` of Julia. The converter has one in its support files (`LogFunctions.gl`)."
+"Whether a type is a logger of the package `Test` of Julia. The converter has one in its support files (`LogFunctions.leia`)."
 is_test_logger(plain::DataType) = plain <: Base.CoreLogging.AbstractLogger && nameof(find_root_module(parentmodule(plain))) === :Test
 
-"Whether a type is `Base.Fix1` or `Base.Fix2`. Julia writes them as `Fix{1}` and `Fix{2}`, and Giulia has a struct for each."
+"Whether a type is `Base.Fix1` or `Base.Fix2`. Julia writes them as `Fix{1}` and `Fix{2}`, and Leia has a struct for each."
 is_waiting_call_type(plain::DataType) = plain.name.wrapper === Base.Fix && plain.parameters[1] isa Int
 
-"Whether `value` is the type `Channel` of Giulia. It has no type parameter, and takes each value. `Channel{Int}` of Julia throws for a value that is no `Int`."
+"Whether `value` is the type `Channel` of Leia. It has no type parameter, and takes each value. `Channel{Int}` of Julia throws for a value that is no `Int`."
 is_open_channel(names::ProgramNames, value) = value isa Type && value !== Union{} && value <: Channel && get(names.library.types, "Channel", -1) == 0
 
 "Whether the program gives a function of Julia a method that can take values of the types `types`."
@@ -194,7 +194,7 @@ function collect_property_names!(names::ProgramNames)
 end
 
 """
-One name for Giulia, which takes ASCII letters, digits, `_` and `!` only. A name that a macro made,
+One name for Leia, which takes ASCII letters, digits, `_` and `!` only. A name that a macro made,
 such as `#9#value` or `##value#9`, loses its number, which differs from run to run.
 """
 function make_plain_name(name::Symbol)
@@ -208,11 +208,11 @@ end
 """
 The names of all things that the definitions make. Two things with one name get the name of
 their module behind it, then the names of all modules around them, and then a number. So does
-a thing with the name of a thing in the library of Giulia, and one with the name of a type parameter
+a thing with the name of a thing in the library of Leia, and one with the name of a type parameter
 of any definition, because the text of this definition could not name the thing. A thing of a package
 outside of the folder of the program gives way, so the program shows its own types with their names in Julia.
 """
-function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definitions::Vector{Definition}, tests::Dict{Thing, TestOrigin})
+function make_program_names(rules::ProgramRules, library::LeiaLibrary, definitions::Vector{Definition}, tests::Dict{Thing, TestOrigin})
     names = ProgramNames(rules, library, tests)
     # Julia does not know the function of a test set, so its name has a meaning before the first question.
     foreach(((thing, origin),) -> thing[2] === origin.name || (names.meanings[thing] = Meaning(:function, thing, nothing)), tests)
@@ -245,7 +245,7 @@ function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definit
         seen[name] = get(seen, name, 0) + 1
         seen[name] == 1 || (names.names[thing] = add_ending(name, seen[name]))
     end
-    allunique(values(names.names)) || error("two things of the program get one name in Giulia")
+    allunique(values(names.names)) || error("two things of the program get one name in Leia")
     return names
 end
 
@@ -266,7 +266,7 @@ end
 "A name with an ending that makes it different from another one. A `!` stays the last letter."
 add_ending(name::String, ending) = endswith(name, '!') ? string(chop(name), "_", ending, "!") : string(name, "_", ending)
 
-"Whether the language or the library of Giulia has a thing with this name."
+"Whether the language or the library of Leia has a thing with this name."
 is_reserved(names::ProgramNames, name::String) = name in RESERVED_NAMES || name in LANGUAGE_FUNCTION_NAMES || name in names.library.names
 
 function get_name(names::ProgramNames, thing::Thing)
@@ -297,7 +297,7 @@ function find_meaning(names::ProgramNames, owner::Module, name::Symbol)
     end
 end
 
-"The conversion of one definition: its text for Giulia, the reasons against it, and what it needs."
+"The conversion of one definition: its text for Leia, the reasons against it, and what it needs."
 mutable struct Conversion
     names::ProgramNames
     owner::Module
@@ -318,7 +318,7 @@ mutable struct Conversion
     local_functions::Set{String}
     opened_names::Set{String}                   # the variables whose first value has an open type, because a later one has another type
     open_goals::Set{String}                     # those of them that get their first value from the lines that the converter writes now
-    forms::Set{Symbol}                          # the forms that an answer of Giulia asks for
+    forms::Set{Symbol}                          # the forms that an answer of Leia asks for
     field_count::Int                            # the count of the fields that a `new` gives values
     can_leave_fields::Bool                      # whether a `new` can leave the last fields without a value
 end
@@ -329,7 +329,7 @@ Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}(); code = not
 """
 The names that the code of the module `owner` reads from a module, without those of the keywords of the method, and the names of the module that
 an inner scope of the method hides with a variable, as in `first(items); let first = 1; end`. A variable with such a name gets another one, because
-Giulia has no module in front of a name, and a variable of an inner scope there has its name in the whole method.
+Leia has no module in front of a name, and a variable of an inner scope there has its name in the whole method.
 """
 function find_module_names(owner::Module, code)
     # The module can stand behind another one, as in `Base.Threads`. A field of a value has a value in front of it.
@@ -429,15 +429,15 @@ function compute_type(c::Conversion, x)
 end
 
 """
-The type of the keys or of the values of a dictionary in Giulia. A dictionary whose key
+The type of the keys or of the values of a dictionary in Leia. A dictionary whose key
 has an open type can not have `Tuple` or `NamedTuple` as such a type, so it takes each value.
 """
 open_dictionary_part(type, part) = type <: AbstractDict && part in (Tuple, NamedTuple) ? Any : part
 
 function write_type_value!(c::Conversion, value)
-    haskey(GIULIA_TYPES, value) && return GIULIA_TYPES[value]
+    haskey(LEIA_TYPES, value) && return LEIA_TYPES[value]
     is_address_type(value) && return write_address_type!(c, value)
-    is_foreign_enumeration(value) && return GIULIA_TYPES[get_number_type(value)]
+    is_foreign_enumeration(value) && return LEIA_TYPES[get_number_type(value)]
     is_open_channel(c.names, value) && return "Channel"
     library_name = find_library_type(c.names, value)
     library_name === nothing || !isempty(Base.unwrap_unionall(value).parameters) || return library_name
@@ -469,7 +469,7 @@ function write_type_value!(c::Conversion, value)
     if value isa DataType && value <: Function && (is_function_type(value) || find_meaning(c.names, thing...).kind !== :type)
         named = is_function_type(value) ? (parentmodule(value.instance), nameof(value.instance)) : nothing
         named === nothing && (add_reason!(c, :function_type); return string("typeof(", make_plain_name(thing[2]), ")"))
-        is_own_thing(c.names, named) || return string("typeof(", get(GIULIA_FUNCTIONS, value.instance, make_plain_name(named[2])), ")")
+        is_own_thing(c.names, named) || return string("typeof(", get(LEIA_FUNCTIONS, value.instance, make_plain_name(named[2])), ")")
         add_need!(c, named)
         return string("typeof(", get_name(c.names, named), ")")
     end
@@ -493,7 +493,7 @@ function write_type_value!(c::Conversion, value)
     return string(make_plain_name(thing[2]), is_plain ? "" : "{Any}")
 end
 
-"The name in Giulia of a type of lists with one dimension, or `nothing` for another type."
+"The name in Leia of a type of lists with one dimension, or `nothing` for another type."
 find_list_name(plain::DataType) = plain.name.wrapper === Array && plain.parameters[2] === 1 ? "Vector" :
     plain.name.wrapper === AbstractArray && plain.parameters[2] === 1 ? "AbstractVector" : nothing
 
@@ -527,7 +527,7 @@ end
 
 """
 The name of the function that stands for the constructor of the type `value`, or `nothing` when the
-constructor has the name of its type. In Giulia, a method can have neither the name of an abstract
+constructor has the name of its type. In Leia, a method can have neither the name of an abstract
 type nor a limit in its braces. For the second, the program must have a constant with this type.
 """
 function find_constructor_name(names::ProgramNames, value)
@@ -546,7 +546,7 @@ function find_constructor_name(names::ProgramNames, value)
     return get_name(names, (owner, Symbol("make_", name)))
 end
 
-"A type before the arguments of a call or of a method. Giulia takes no limit in its braces there."
+"A type before the arguments of a call or of a method. Leia takes no limit in its braces there."
 function write_called_type!(c::Conversion, value)
     value isa Type || (add_reason!(c, :type_as_value); return "TypeValue")
     plain = Base.unwrap_unionall(value)
@@ -568,7 +568,7 @@ end
 
 """
 The type `Val{part}` of an argument, where `part` is a symbol, a number, a `Bool` or a type parameter of the method. A `MIME{part}` gets
-this text too, because Giulia has no other type with a value in its braces.
+this text too, because Leia has no other type with a value in its braces.
 """
 function write_selector_type!(c::Conversion, part, own::Vector{TypeVar})
     part in own && return "Val"

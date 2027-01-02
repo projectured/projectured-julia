@@ -44,13 +44,13 @@ function test_layouts()
         @test LayoutProgram.write_layouts() == answer
     end
 
-    # Giulia does not have the type `Type{<:Record}` yet, so this set waits there.
+    # Leia does not have the type `Type{<:Record}` yet, so this set waits there.
     @testset "a type that only the run knows" begin
         @test LayoutProgram.describe(LayoutProgram.make_open(Type[LayoutProgram.Note], "d")) == "note d"
         @test LayoutProgram.describe(LayoutProgram.make_held_open(Type[LayoutProgram.Note], "k")) == "note k"
     end
 
-    # The print of Giulia does not read the option `:compact` yet and writes all digits, so this set waits there.
+    # The print of Leia does not read the option `:compact` yet and writes all digits, so this set waits there.
     @testset "the short text of a number" begin
         @test LayoutProgram.write_short_text(1 / 3) == "0.333333" && LayoutProgram.write_short_text([1 / 3]) == "[0.333333]"
     end

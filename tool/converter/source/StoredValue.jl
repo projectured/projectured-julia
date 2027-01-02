@@ -1,5 +1,5 @@
 # The constants with the value that Julia computed. The program computes the value of a constant of a fixed
-# type, as `ComputedConstant.jl` says. When Giulia can not run this computation, the constant gets the value as written data. The report names each such constant.
+# type, as `ComputedConstant.jl` says. When Leia can not run this computation, the constant gets the value as written data. The report names each such constant.
 
 "The form of a constant with the value that Julia computed."
 const STORED_VALUE = :stored_value
@@ -31,7 +31,7 @@ end
 
 """
 The code of a tuple with its exact `type`, or the same code for another type. The parts of the tuple can come from
-constructors that have an open result type in Giulia, and a dictionary there takes only a tuple whose parts have the exact types.
+constructors that have an open result type in Leia, and a dictionary there takes only a tuple whose parts have the exact types.
 """
 mark_exact_tuple(type, code) = type <: Tuple && isconcretetype(type) ? Expr(:(::), code, type) : code
 
@@ -76,11 +76,11 @@ end
 "The branch of the new store that has the questions for the constants."
 const QUESTION_BRANCH = "questions"
 
-"The most questions of one request. Giulia answers a request in one memory region, which a large program fills almost."
+"The most questions of one request. Leia answers a request in one memory region, which a large program fills almost."
 const LARGEST_QUESTION_COUNT = 100
 
 """
-Those of the constants `indices` that get a value when Giulia runs their computation. The trial branch has the program. When
+Those of the constants `indices` that get a value when Leia runs their computation. The trial branch has the program. When
 the server has a fault, such as a full memory region, each half of the constants gets a request of its own. A constant that
 has a fault alone gives no value, and `faults` gets the text of this fault.
 """
@@ -100,26 +100,26 @@ end
 
 make_question_name(index::Int) = string("test_constant_value_", index)
 
-"The answer of Giulia to one question for each of the constants `indices`: a run of their computations, or the fault of the server."
+"The answer of Leia to one question for each of the constants `indices`: a run of their computations, or the fault of the server."
 function ask_constant_questions(program::ConvertedProgram, indices, command::String)
     get_text(thing) = string(get_name(program.names, thing), is_constant_function(program.names, thing) ? "()" : "")
     question(index) = string("function ", make_question_name(index), "()\n    value = ", get_text(program.definitions[index].thing), "\n    return true\nend\n\n")
     ask_command(command, ["delete-branch", QUESTION_BRANCH])
     number = ask_command(command, ["branch", QUESTION_BRANCH, TRIAL_BRANCH])["program"]
     answer = ask_command(command, ["set", QUESTION_BRANCH, "--from", string(number), "--all"]; input = join(question(index) for index in indices))
-    haskey(answer, "errors") && !haskey(answer, "program") && error("Giulia refuses the questions for the constants: ", first(string(answer["errors"]), 1000))
+    haskey(answer, "errors") && !haskey(answer, "program") && error("Leia refuses the questions for the constants: ", first(string(answer["errors"]), 1000))
     haskey(answer, "program") && (answer = ask_command(command, ["test", QUESTION_BRANCH, "--again", map(make_question_name, indices)..., "--all"]))
     ask_command(command, ["delete-branch", QUESTION_BRANCH])
-    haskey(answer, "problems") || is_server_fault(answer) || error("Giulia does not run the questions for the constants: ", first(string(answer), 1000))
+    haskey(answer, "problems") || is_server_fault(answer) || error("Leia does not run the questions for the constants: ", first(string(answer), 1000))
     return answer
 end
 
 """
-The definitions that the constant `index` needs and that Giulia does not take, each with its reasons. The nearest one
+The definitions that the constant `index` needs and that Leia does not take, each with its reasons. The nearest one
 is the first. The converter does not know which method a call selects, so a definition of the list can be one that the
 computation does not call.
 """
-function find_missing_parts(program::ConvertedProgram, answer::GiuliaAnswer, kept, index::Int)
+function find_missing_parts(program::ConvertedProgram, answer::LeiaAnswer, kept, index::Int)
     definitions = program.definitions
     kept = Set(kept)
     places = Dict{Thing, Vector{Int}}()
@@ -144,10 +144,10 @@ function find_missing_parts(program::ConvertedProgram, answer::GiuliaAnswer, kep
 end
 
 """
-Give the value that Julia computed to each constant of a fixed type whose computation Giulia can not run. `kept` has the
+Give the value that Julia computed to each constant of a fixed type whose computation Leia can not run. `kept` has the
 definitions of the program in the trial branch. The result has the indices of the constants that changed.
 """
-function store_missing_values!(answer::GiuliaAnswer, program::ConvertedProgram, kept::Vector{Int}, command::String)
+function store_missing_values!(answer::LeiaAnswer, program::ConvertedProgram, kept::Vector{Int}, command::String)
     stored = write_stored_values(program)
     faults = Dict{Int, String}()
     running = find_running_constants(program, sort!([index for index in keys(stored) if index in kept]), command, faults)

@@ -1,7 +1,7 @@
 # The constructor function of a program: it makes a value of a struct from the type of the
 # struct and a list with the values of the fields.
 #
-# Julia calls a type that only the run knows, as in `T(values...)`. Giulia does not have such
+# Julia calls a type that only the run knows, as in `T(values...)`. Leia does not have such
 # a call. So the rules of a program can name a function and an abstract type. The converter
 # then writes one method of the function for each struct below the abstract type:
 #
@@ -70,7 +70,7 @@ end
 
 """
 Whether the variable `name` gets more than one value and one of them can be no type, as in `action = is_card ? Card : find_action(name)`. The message of
-Giulia about the call of a type names only one of the values, so the run must ask what the variable holds.
+Leia about the call of a type names only one of the values, so the run must ask what the variable holds.
 """
 function can_hold_other_value(c::Conversion, name::Symbol)
     values = find_variable_values(c, name)
@@ -80,7 +80,7 @@ end
 
 """
 The type of the type that the code `x` gives as the callee of a call: a call of a function of the program, or a variable that holds the type. A
-variable that only ever has the name of one type gives `nothing`, because Giulia knows this type.
+variable that only ever has the name of one type gives `nothing`, because Leia knows this type.
 """
 function infer_callee_type(c::Conversion, x)
     x isa Expr && return infer_called_type(c, x)
@@ -178,7 +178,7 @@ end
 
 """
 The added methods `setindex!(list::X, value, place::Int)`, one for each list type `X` of the program that no method of the program changes. Each one throws
-a `CanonicalIndexError`, as the method of Julia for each `AbstractArray` does. Giulia has no such method.
+a `CanonicalIndexError`, as the method of Julia for each `AbstractArray` does. Leia has no such method.
 """
 function make_read_only_list_methods(definitions::Vector{Definition})
     made = Definition[]

@@ -17,13 +17,13 @@ definition that they reach.
 - `julia_tests`: the names of the test functions that ask about Julia itself. The converter does not
   take them, and the report names them.
 - `run_list`: the name of a list in `method_lists` of the rules, or `nothing`. With a list, each other method of the
-  part only stops, as [`StoppingMethod.jl`](StoppingMethod.jl) says. So Giulia checks only what the runs of the list need.
+  part only stops, as [`StoppingMethod.jl`](StoppingMethod.jl) says. So Leia checks only what the runs of the list need.
 - `whole_modules`: with a list, the modules whose methods all stay: those that are written in them, and those that another
   module adds to their functions. It holds for the modules inside of them too. A person can reach a method that no run of
   the list called.
-- `stops`: whether a method that Giulia does not take gets a body that only stops, as
+- `stops`: whether a method that Leia does not take gets a body that only stops, as
   [`StoppingMethod.jl`](StoppingMethod.jl) says. Then a test runs that can reach such a method and does not call it.
-- `must_run`: whether each test of the part must run in Giulia. A test that waits then needs a person, and so does a
+- `must_run`: whether each test of the part must run in Leia. A test that waits then needs a person, and so does a
   test that the run before had and that this run does not have.
 - `whole_lists`: whether the list of a list function and a table of names have the same values as in the whole program. Else they have only
   the values whose types have a value in the part for another reason, as [`TestPart.jl`](TestPart.jl) says.
@@ -86,7 +86,7 @@ NameConstructor(owner, name, supertype) = NameConstructor(owner, name, supertype
 A question of a program whether a function of Julia has a method for some values, for
 [`MethodQuestion.jl`](MethodQuestion.jl).
 
-- `owner`, `name`: the function that has the answer in Giulia. The rules define it without a method, because the program does not have it.
+- `owner`, `name`: the function that has the answer in Leia. The rules define it without a method, because the program does not have it.
 - `asked`: the function of Julia that the question is about.
 - `types`: the types of its arguments. The question gets a value for each `nothing` among them.
 - `default`: the types of a method that does not count, as `Tuple{IO, Any}` for `show`, or `nothing`.
@@ -119,9 +119,9 @@ What the converter must know about one program.
 - `method_lists`: the files with the lists of methods, by the names of the lists. A list has the
   methods that one use of the program runs. [`MethodList.jl`](MethodList.jl) reads and writes it.
 - `type_functions`: the functions that compute a type from types and read nothing else. A call with
-  types that the code names becomes its value, because a run of Giulia makes no new type.
+  types that the code names becomes its value, because a run of Leia makes no new type.
 - `list_functions`: the functions that read the methods of a function and give a list. A call whose arguments are functions
-  or types that the code names becomes the list that Julia gives, because a program of Giulia can not ask for methods.
+  or types that the code names becomes the list that Julia gives, because a program of Leia can not ask for methods.
 - `foreign_packages`: the packages with the declarations of a library of C, each with its first file. The
   converter takes only the declarations that the program names.
 - `list_constructor`: the function that makes a value of a struct from a list, or `nothing`.
@@ -133,12 +133,12 @@ What the converter must know about one program.
   `make_start_constant`. Each test and each start of a program has a new value, as in [`StartConstant.jl`](StartConstant.jl).
 - `macro_questions`: the functions of the program that a macro asks while it expands, and that get methods
   while the program loads. A macro in a file before such a method does not know its answer.
-- `build_macros`: the macros of the program whose code only the build of the packages runs. The program in Giulia has
+- `build_macros`: the macros of the program whose code only the build of the packages runs. The program in Leia has
   no such code.
-- `whole_program_limit`: why the run of a day does not give the whole program to Giulia, or `nothing` when it does.
-  With a limit, the run counts only what the converter has a text for, and Giulia gets each part.
-- `branch_functions`: the functions that Giulia has in a branch of its own, by the name of this branch. An example is
-  `"giulia-parser" => ["parse_code"]`. The program gets them and all that they use, as in [`LibraryBranch.jl`](LibraryBranch.jl).
+- `whole_program_limit`: why the run of a day does not give the whole program to Leia, or `nothing` when it does.
+  With a limit, the run counts only what the converter has a text for, and Leia gets each part.
+- `branch_functions`: the functions that Leia has in a branch of its own, by the name of this branch. An example is
+  `"leia-parser" => ["parse_code"]`. The program gets them and all that they use, as in [`LibraryBranch.jl`](LibraryBranch.jl).
 - `module_tables`: the modules that code of the program reads as values. Each one gets a table of its names, as in
   [`ModuleTable.jl`](ModuleTable.jl). Without such a module, a module as a value has a reason.
 """
@@ -361,7 +361,7 @@ end
 """
 Whether the condition of an `if` outside of a method asks only about Julia, such as `VERSION < v"1.11"` and `isdefined(Base, :StringVector)`.
 The converter runs with the Julia of the program, so the program has the definitions of the branch that this Julia takes. A condition with
-a name of the program can have another answer in Giulia, and one without a name is code of a macro.
+a name of the program can have another answer in Leia, and one without a name is code of a macro.
 """
 function asks_only_about_julia(owner::Module, condition)
     names = find_condition_names!(Symbol[], Base.invokelatest(macroexpand, owner, condition))
@@ -524,7 +524,7 @@ end
 replace_hidden_name(x, old::Symbol, new::Symbol) = x === old ? new : x isa Expr ? Expr(x.head, Any[replace_hidden_name(part, old, new) for part in x.args]...) : x
 
 """
-Read an enumeration as the definitions that it has in Giulia: a struct with the number of the
+Read an enumeration as the definitions that it has in Leia: a struct with the number of the
 value, a function without an argument for each value, and the methods of `print` and `show` that
 write the name of a value. Julia gives the numbers, because the code does not need to write them.
 A method of the program itself for `print` or `show` stays, and the enumeration gets no other one.

@@ -130,7 +130,7 @@ function test_number_types()
     end
 end
 
-"It reaches no call of C, so Giulia can keep its result."
+"It reaches no call of C, so Leia can keep its result."
 test_without_foreign_calls() = @test ForeignProgram.NetworkAddress(1, 2, 3, 4).third_part == 3
 
 end # module

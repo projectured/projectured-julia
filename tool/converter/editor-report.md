@@ -1,8 +1,8 @@
-# What Giulia accepts of the projectured editor
+# What Leia accepts of the projectured editor
 
-Made by `tool/converter` from the commit `f9d0c0a96` of the program and the commit `cfcf3a96` of Giulia.
+Made by `tool/converter` from the commit `f9d0c0a96` of the program and the commit `cfcf3a96` of Leia.
 
-- **Accepted**: neither the table of the converter nor the checker of Giulia has a reason against the definition.
+- **Accepted**: neither the table of the converter nor the checker of Leia has a reason against the definition.
 - **Can run**: the definition is accepted, and so is all that it needs. The converter does not find which method a call selects, so this number has a lower and an upper limit.
 
 ## The definitions
@@ -20,22 +20,22 @@ Made by `tool/converter` from the commit `f9d0c0a96` of the program and the comm
 ## The program in the store
 
 - Definitions in the branch `editor`: 12306.
-- Types that Giulia does not accept yet, with an abstract type in their place: 854. So Giulia can check the methods that name them. No value has such a type.
-- Accepted definitions that stay out: 5636. A later definition has the same name and types, a method has the name of a type that Giulia does not accept, or the code asks a value for a type that is not there.
+- Types that Leia does not accept yet, with an abstract type in their place: 854. So Leia can check the methods that name them. No value has such a type.
+- Accepted definitions that stay out: 5636. A later definition has the same name and types, a method has the name of a type that Leia does not accept, or the code asks a value for a type that is not there.
 
 ## The replacements
 
-A replacement is a definition that Giulia has in a form of its own. An old one replaces a definition that changed. The converter does not use it, and refuses the definition. A person then compares both forms, and writes the hash of today into the replacement.
+A replacement is a definition that Leia has in a form of its own. An old one replaces a definition that changed. The converter does not use it, and refuses the definition. A person then compares both forms, and writes the hash of today into the replacement.
 
 | Definition | State | Hash of today | Reason | Place |
 |---|---|---|---|---|
-| `ProjecturedKernel.CellModule._CELL_WRITER_CHECK_ENABLED` | used | `467c85e1d22899e3` | A program of Giulia has no preferences, so the check of the writer has its default, which is on. | `EditorReplacements.gl:3` |
+| `ProjecturedKernel.CellModule._CELL_WRITER_CHECK_ENABLED` | used | `467c85e1d22899e3` | A program of Leia has no preferences, so the check of the writer has its default, which is on. | `EditorReplacements.leia:3` |
 
-## The plans of Giulia
+## The plans of Leia
 
-The last two columns give the share of the written methods that are accepted when Giulia has this plan and each one above it. The last column does not count the missing functions, types, values and macros of Julia.
+The last two columns give the share of the written methods that are accepted when Leia has this plan and each one above it. The last column does not count the missing functions, types, values and macros of Julia.
 
-The plan *operations* is `an-operation-is-a-call-of-a-function.md`. Four rows are no plans. *The converter*: Giulia has a form for it, and the converter does not write it yet. *Another form*: the program gets another form at these places, or a replacement. *A rule of Giulia*: the plans say that the language refuses it, so the program or the rule must change. *No plan*: no plan names it.
+The plan *operations* is `an-operation-is-a-call-of-a-function.md`. Four rows are no plans. *The converter*: Leia has a form for it, and the converter does not write it yet. *Another form*: the program gets another form at these places, or a replacement. *A rule of Leia*: the plans say that the language refuses it, so the program or the rule must change. *No plan*: no plan names it.
 
 | Plan | Methods that need it | Methods that need only it | Accepted after it | Without the library |
 |---|---:|---:|---:|---:|
@@ -49,12 +49,12 @@ The plan *operations* is `an-operation-is-a-call-of-a-function.md`. Four rows ar
 | E | 455 | 108 | 96.8 % | 96.8 % |
 | the converter | 53 | 8 | 97.1 % | 97.1 % |
 | another form | 98 | 6 | 97.5 % | 97.5 % |
-| a rule of Giulia | 93 | 19 | 98.1 % | 98.1 % |
+| a rule of Leia | 93 | 19 | 98.1 % | 98.1 % |
 | no plan | 308 | 218 | 100.0 % | 100.0 % |
 
 ## The reasons
 
-The checker of Giulia gives its first error only, and only for a definition that the table accepts. So the rows that need the types of the values are lower limits.
+The checker of Leia gives its first error only, and only for a definition that the table accepts. So the rows that need the types of the values are lower limits.
 
 | Reason | Plan | Methods that need it | Methods that need only it | Places |
 |---|---|---:|---:|---:|
@@ -75,32 +75,32 @@ The checker of Giulia gives its first error only, and only for a definition that
 | a value of the library of Julia | A, step 5 | 191 | 12 | 357 |
 | the type of a tuple with any number of parts | A, step 3 | 191 | 38 | 227 |
 | a macro of the library of Julia | A, step 5 | 150 | 17 | 201 |
-| an operation that Giulia does not have for a value with an open type | no plan | 148 | 148 | 148 |
+| an operation that Leia does not have for a value with an open type | no plan | 148 | 148 | 148 |
 | a value with an open type in a call or a test that needs a type with parameters | B, step 4 | 147 | 147 | 147 |
 | a regular expression | A, step 4 | 130 | 8 | 167 |
 | a call with a point, `f.(items)` | A, step 4 | 107 | 13 | 162 |
 | a question about the methods or the modules of the program | another form | 97 | 5 | 125 |
-| a function of the library of Giulia with values that it does not take | A, step 5 | 84 | 40 | 104 |
+| a function of the library of Leia with values that it does not take | A, step 5 | 84 | 40 | 104 |
 | a text from a value with an open type | A, step 4 | 76 | 76 | 76 |
 | an operation of texts, such as `*` | A, step 4 | 72 | 72 | 72 |
-| a module as a value | a rule of Giulia | 71 | 8 | 92 |
+| a module as a value | a rule of Leia | 71 | 8 | 92 |
 | the type of a function, or a function of the language that is no value | no plan | 69 | 37 | 69 |
 | a loop over a value with an open type | C, step 4 | 62 | 62 | 62 |
-| a type parameter in a form that Giulia does not have | B, step 4 | 59 | 7 | 71 |
+| a type parameter in a form that Leia does not have | B, step 4 | 59 | 7 | 71 |
 | a task, a lock or a timer | E | 57 | 17 | 81 |
 | a `try` that gives a variable its value and has a jump out of it | the converter | 38 | 2 | 39 |
 | a matrix | A, step 4 | 33 | 2 | 38 |
 | a call of C | E | 28 | 9 | 48 |
 | the call of a value with keywords | no plan | 25 | 3 | 53 |
 | `eval` | no plan | 21 | 0 | 34 |
-| an operation that Giulia does not have for these types | no plan | 20 | 20 | 20 |
+| an operation that Leia does not have for these types | no plan | 20 | 20 | 20 |
 | a text from a value such as a type or a list | A, step 4 | 19 | 19 | 19 |
-| a closure or a local function in a form that Giulia does not have | no plan | 18 | 1 | 23 |
-| a method of a function of the language that takes none | a rule of Giulia | 10 | 0 | 10 |
+| a closure or a local function in a form that Leia does not have | no plan | 18 | 1 | 23 |
+| a method of a function of the language that takes none | a rule of Leia | 10 | 0 | 10 |
 | another form of Julia | the converter | 10 | 6 | 16 |
-| a variable with values of two types | a rule of Giulia | 7 | 7 | 7 |
+| a variable with values of two types | a rule of Leia | 7 | 7 | 7 |
 | a list `[a, b]` of values with an open type | no plan | 6 | 6 | 6 |
-| a global variable | a rule of Giulia | 5 | 4 | 7 |
+| a global variable | a rule of Leia | 5 | 4 | 7 |
 | a scoped value in another form than `with(NAME => value)` and `NAME[]` | the converter | 4 | 0 | 4 |
 | a call of the type of a named tuple | no plan | 3 | 3 | 3 |
 | a call that selects its method by a tuple in a value with an open type | A, step 3 | 3 | 3 | 3 |
@@ -112,22 +112,22 @@ The checker of Giulia gives its first error only, and only for a definition that
 
 ## What stays when all plans are done
 
-The numbers count only the reasons of this table, as if Giulia had all its plans and the converter wrote each form. Each row names up to three methods, and first those with the fewest reasons.
+The numbers count only the reasons of this table, as if Leia had all its plans and the converter wrote each form. Each row names up to three methods, and first those with the fewest reasons.
 
 | Reason | Why it stays | Methods that need it | Methods that need only it | Examples |
 |---|---|---:|---:|---|
-| an operation that Giulia does not have for a value with an open type | no plan | 148 | 148 | `source/kernel/document/DocumentSync.jl:147`, `source/kernel/document/DeclaredType.jl:353`, `source/kernel/reference/ReferenceStep.jl:235` |
+| an operation that Leia does not have for a value with an open type | no plan | 148 | 148 | `source/kernel/document/DocumentSync.jl:147`, `source/kernel/document/DeclaredType.jl:353`, `source/kernel/reference/ReferenceStep.jl:235` |
 | a question about the methods or the modules of the program | another form | 97 | 74 | `source/platform/help/HelpTree.jl:256`, `source/adapter/dataframes/DataFrameView.jl:170`, `source/adapter/dataframes/DataFrameView.jl:193` |
-| a module as a value | a rule of Giulia | 71 | 41 | `source/kernel/tool/Tool.jl:133`, `source/kernel/tool/Tool.jl:145`, `source/kernel/tool/Documentation.jl:976` |
+| a module as a value | a rule of Leia | 71 | 41 | `source/kernel/tool/Tool.jl:133`, `source/kernel/tool/Tool.jl:145`, `source/kernel/tool/Documentation.jl:976` |
 | the type of a function, or a function of the language that is no value | no plan | 69 | 63 | `source/kernel/editor/DocumentEdits.jl:231`, `source/kernel/editor/DocumentEdits.jl:267`, `source/platform/arrangement/ArrangementProgram.jl:320` |
 | the call of a value with keywords | no plan | 25 | 18 | `source/platform/widget/WidgetDocument.jl:1236`, `source/platform/appearance/AppearanceToWidget.jl:539`, `source/platform/appearance/AppearanceToWidget.jl:606` |
 | `eval` | no plan | 21 | 9 | `source/platform/conversation/Evaluator.jl:582`, `source/kernel/tool/CodeExecution.jl:245`, `source/adapter/dataframes/DataFrameExpression.jl:141` |
-| an operation that Giulia does not have for these types | no plan | 20 | 20 | `source/kernel/editor/DocumentEdits.jl:226`, `source/kernel/editor/DocumentEdits.jl:261`, `source/platform/style/Color.jl:306` |
-| a closure or a local function in a form that Giulia does not have | no plan | 18 | 13 | `source/platform/syntax/SyntaxToText.jl:1756`, `source/platform/domain/Domain.jl:572`, `source/platform/pane/PaneArrangement.jl:13` |
-| a method of a function of the language that takes none | a rule of Giulia | 10 | 10 | `source/platform/style/Theme.jl:85`, `source/platform/style/Theme.jl:86`, `source/platform/style/Theme.jl:87` |
-| a variable with values of two types | a rule of Giulia | 7 | 7 | `source/kernel/editor/FaultBarriers.jl:170`, `source/platform/widget/WidgetToGraphics.jl:3526`, `source/platform/widget/WidgetToGraphics.jl:3873` |
+| an operation that Leia does not have for these types | no plan | 20 | 20 | `source/kernel/editor/DocumentEdits.jl:226`, `source/kernel/editor/DocumentEdits.jl:261`, `source/platform/style/Color.jl:306` |
+| a closure or a local function in a form that Leia does not have | no plan | 18 | 13 | `source/platform/syntax/SyntaxToText.jl:1756`, `source/platform/domain/Domain.jl:572`, `source/platform/pane/PaneArrangement.jl:13` |
+| a method of a function of the language that takes none | a rule of Leia | 10 | 10 | `source/platform/style/Theme.jl:85`, `source/platform/style/Theme.jl:86`, `source/platform/style/Theme.jl:87` |
+| a variable with values of two types | a rule of Leia | 7 | 7 | `source/kernel/editor/FaultBarriers.jl:170`, `source/platform/widget/WidgetToGraphics.jl:3526`, `source/platform/widget/WidgetToGraphics.jl:3873` |
 | a list `[a, b]` of values with an open type | no plan | 6 | 6 | `source/platform/serialization/FileSplice.jl:85`, `source/platform/arrangement/Arranging.jl:130`, `source/platform/syntax/SyntaxDocument.jl:57` |
-| a global variable | a rule of Giulia | 5 | 5 | `source/platform/display/EditorDisplay.jl:81`, `source/platform/display/EditorDisplay.jl:124`, `source/adapter/adaptagrams/AdaptagramsLayout.jl:32` |
+| a global variable | a rule of Leia | 5 | 5 | `source/platform/display/EditorDisplay.jl:81`, `source/platform/display/EditorDisplay.jl:124`, `source/adapter/adaptagrams/AdaptagramsLayout.jl:32` |
 | a call of the type of a named tuple | no plan | 3 | 3 | `source/kernel/gesture/GesturePattern.jl:151`, `source/kernel/gesture/GesturePattern.jl:153`, `source/kernel/gesture/GesturePattern.jl:155` |
 | a method with the name of an abstract type | no plan | 2 | 2 | `source/kernel/reference/ReferencePath.jl:80`, `source/platform/collection/CellVector.jl:126` |
 | `hasmethod` of a function or with types that only the run knows | no plan | 2 | 1 | `source/platform/domain/Domain.jl:288`, `source/platform/serialization/PredFile.jl:244` |
@@ -200,7 +200,7 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | `TOML.parsefile` | 24 | 0 | 27 |
 | `insert!` | 24 | 3 | 26 |
 
-## Values that the library of Giulia does not take
+## Values that the library of Leia does not take
 
 19 names. The table has the 19 that most methods need.
 
@@ -446,11 +446,11 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | `tool/builder` | 150 | 10 | 6.7 % | 7 | 8 | a function of the library of Julia (114) |
 | `tool/precompile` | 39 | 1 | 2.6 % | 0 | 0 | a function of the library of Julia (31) |
 
-## The table against Giulia
+## The table against Leia
 
-The converter gives to Giulia each definition that the table accepts, and also the refused methods.
+The converter gives to Leia each definition that the table accepts, and also the refused methods.
 
-| Definitions | Sent | Accepted by Giulia | Blocked by an error of another definition | Refused by Giulia | Refused because another definition is not there |
+| Definitions | Sent | Accepted by Leia | Blocked by an error of another definition | Refused by Leia | Refused because another definition is not there |
 |---|---:|---:|---:|---:|---:|
 | accepted by the table | 13296 | 5610 | 1718 | 990 | 4978 |
 | refused by the table | 14336 | 11 | 97 | 12216 | 2012 |
@@ -459,4 +459,4 @@ Differences without a cause: 0.
 
 ## What the converter could not read
 
-Forms of the sources: 0. Errors of Giulia without a definition: 0.
+Forms of the sources: 0. Errors of Leia without a definition: 0.

@@ -2,9 +2,9 @@
 #
 # In Julia, a closure, a `let`, the body of a loop and each part of a `try` have variables of
 # their own. An assignment there changes a variable of the code around it when that code has
-# one with this name, and else it makes a new one. Giulia has no `let`, and a variable that a
+# one with this name, and else it makes a new one. Leia has no `let`, and a variable that a
 # closure assigns is that of the method when the method gives this name a value anywhere. So
-# two variables of Julia with one name can need two names in Giulia.
+# two variables of Julia with one name can need two names in Leia.
 
 """
 The variables that some code makes in its own scope, in the order of the text. `declared` has
@@ -162,10 +162,10 @@ function collect_outside_names!(used, x, inside)
 end
 
 """
-Give a variable of Julia its name in Giulia. `kind` says where the variable lives:
+Give a variable of Julia its name in Leia. `kind` says where the variable lives:
 
 - `:method`: an argument, or a variable of the method itself.
-- `:let`: a variable of a `let`. Giulia has no `let`, so no other variable can have its name.
+- `:let`: a variable of a `let`. Leia has no `let`, so no other variable can have its name.
 - `:block`: a variable of the body of a loop or of a part of a `try`. Two such bodies can use one name.
 - `:closure`: a variable that a closure makes. Two closures can use one name.
 - `:argument`: an argument of a closure. It hides each other variable with its name, as in Julia.
@@ -222,7 +222,7 @@ end
 
 """
 Keep the statement of the scope `x` in which a closure gives the variable `name` its first value.
-In `first, last = f(() -> first = 1)`, the variable is that of the scope. Giulia needs a value
+In `first, last = f(() -> first = 1)`, the variable is that of the scope. Leia needs a value
 before the closure, so the text gets the line `first = nothing` there. A read before the first value
 gives `nothing` then, and an error in Julia.
 """

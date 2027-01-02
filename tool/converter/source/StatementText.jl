@@ -1,6 +1,6 @@
 # The lines of a statement.
 #
-# In Julia each statement has a value, and in Giulia an `if`, a `try` and a block have
+# In Julia each statement has a value, and in Leia an `if`, a `try` and a block have
 # none. So each statement gets a goal: `nothing` when nobody uses its value, `:return`
 # when the method gives it back, or the text of the place that gets it. The converter
 # moves the goal into the branches, which keeps the meaning.
@@ -31,7 +31,7 @@ function write_first_value!(c::Conversion, x, name::String)
 end
 
 """
-Whether the conditional `x` gives a tuple in one branch and a list in another one, and the method has a type parameter. Giulia can check such a method
+Whether the conditional `x` gives a tuple in one branch and a list in another one, and the method has a type parameter. Leia can check such a method
 only at a call in the run, so no message asks for the open type of the variable.
 """
 function mixes_tuple_and_list(c::Conversion, x)
@@ -53,7 +53,7 @@ function list_branch_kinds(c::Conversion, x, lists = Symbol[])
     return [get_head(x) === :tuple ? :tuple : is_list ? :list : :other]
 end
 
-"Whether the next value of the variable needs an open type, because Giulia refused the definition without it. This is true for the first value only."
+"Whether the next value of the variable needs an open type, because Leia refused the definition without it. This is true for the first value only."
 needs_open_type(c::Conversion, name::String) = make_open_form(name) in c.forms && !(name in c.opened_names) && has_support(c, "open_value")
 
 "Whether the variable needs an open type now. The next value of it does not need one then."
@@ -63,7 +63,7 @@ function open_name!(c::Conversion, name::String)
     return true
 end
 
-"The tuple `value` for the variables of the tuple `target`, where the first value of a variable has an open type when a message of Giulia asks for it."
+"The tuple `value` for the variables of the tuple `target`, where the first value of a variable has an open type when a message of Leia asks for it."
 function open_first_parts!(c::Conversion, target, value)
     get_head(value) === :tuple && length(value.args) == length(target.args) || return value
     any(part -> get_head(part) in (:..., :parameters, :(=)), value.args) && return value
@@ -85,7 +85,7 @@ needs_lines(x) = get_head(x) in (:if, :elseif, :let, :try, :for, :while, :return
     get_head(x) === :block && (parts = filter(part -> !(part isa LineNumberNode), x.args); length(parts) > 1 || any(needs_lines, parts)) ||
     is_local_function(x)
 
-"The change `list[place] = value` of a call `setindex!(list, value, place)` whose value nothing uses, or the same code. Giulia has no call of `setindex!`."
+"The change `list[place] = value` of a call `setindex!(list, value, place)` whose value nothing uses, or the same code. Leia has no call of `setindex!`."
 function write_index_change(c::Conversion, x::Expr)
     x.head === :call && length(x.args) >= 4 && has_meaning(c, x.args[1], setindex!) || return x
     all(is_simple, x.args[3:end]) && return Expr(:(=), Expr(:ref, x.args[2], x.args[4:end]...), x.args[3])
@@ -96,7 +96,7 @@ function write_index_change(c::Conversion, x::Expr)
     return Expr(:let, Expr(:block, bindings...), Expr(:block, Expr(:(=), Expr(:ref, names[1], names[3:end]...), names[2])))
 end
 
-"Whether `x` is the last value of a method of `setindex!`. Only assignments call such a method in Giulia, and they do not use its value."
+"Whether `x` is the last value of a method of `setindex!`. Only assignments call such a method in Leia, and they do not use its value."
 function is_last_index_change(c::Conversion, x::Expr)
     get_head(c.code) in (:function, :(=)) && is_signature(c.code.args[1]) && has_meaning(c, get_signature_call(c.code.args[1]).args[1], setindex!) || return false
     body = c.code.args[2]
@@ -184,7 +184,7 @@ end
 
 """
 A call as a statement, or a value that the method gives back. A call that throws gives no value.
-Giulia does not know that a function of the program always throws, so an `error` ends the path.
+Leia does not know that a function of the program always throws, so an `error` ends the path.
 """
 function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
     goal === nothing && STOPPING_STATEMENTS in c.forms && return write_statement_or_stop!(c, x)
@@ -232,7 +232,7 @@ function write_plain_text!(c::Conversion, x::Expr, goal::Goal)
     return nothing
 end
 
-"Whether the call `x` ends the path: it throws, or a message of Giulia says that it gives no value."
+"Whether the call `x` ends the path: it throws, or a message of Leia says that it gives no value."
 ends_path(c::Conversion, x) = is_throw(c, x) || :stopping_call in c.forms && never_returns(c, x)
 
 is_throw(c::Conversion, x) = get_head(x) === :call &&
@@ -251,7 +251,7 @@ function never_returns(c::Conversion, x)
         called = get_head(argument) === :call ? find_global(c, argument.args[1]) : nothing
         return called !== nothing && called.value isa Type ? called.value : Any
     end
-    # A function with a replacement can have other arguments in Giulia, and then the call has no method in Julia.
+    # A function with a replacement can have other arguments in Leia, and then the call has no method in Julia.
     return !isempty(Base.invokelatest(methods, meaning.value, Tuple{types...})) &&
         Base.invokelatest(Base.infer_return_type, meaning.value, Tuple{types...}) === Union{}
 end
@@ -402,7 +402,7 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
     value = make_whole_text(c, value, head === :. ? "a field" : "the element")
     head === :ref && (value = name_item_type(c, value))
     if head === :ref && :open_tuple_place in c.forms && has_support(c, "open_value")
-        # Only the run knows the list, and Giulia selects no `setindex!` in the run by the types of the parts of a tuple.
+        # Only the run knows the list, and Leia selects no `setindex!` in the run by the types of the parts of a tuple.
         open_tuple(item) = get_head(item) === :tuple ? Expr(:support, "open_value", item) : item
         value, target = open_tuple(value), Expr(:ref, target.args[1], map(open_tuple, target.args[2:end])...)
     end
@@ -448,7 +448,7 @@ function write_global_target!(c::Conversion, target::Symbol)
 end
 
 """
-Write a loop. In Julia, a `break` in `for a in x, b in y` ends the loops over both lists. In Giulia, these are loops of their own, so
+Write a loop. In Julia, a `break` in `for a in x, b in y` ends the loops over both lists. In Leia, these are loops of their own, so
 a variable says that the inner loop met a `break`, and the loop around it then ends too.
 """
 function write_loop!(c::Conversion, iteration, body)
@@ -517,7 +517,7 @@ function write_try!(c::Conversion, items, goal::Goal)
     write_part_block!(part, part_goal; arguments = Symbol[]) =
         write_in_scope!(() -> write_block!(c, part, part_goal), c, :block, part; arguments)
     write_line!(c, "try")
-    # Giulia refuses an index without a method before the run, and the `catch` can wait for its `MethodError`.
+    # Leia refuses an index without a method before the run, and the `catch` can wait for its `MethodError`.
     # The `catch` of an executable would take the stop of a statement without a text, and the run would go on. So no statement stops alone in front of a `catch`.
     can_stop = items[3] !== false && STOPPING_STATEMENTS in c.forms
     can_stop && delete!(c.forms, STOPPING_STATEMENTS)
@@ -543,7 +543,7 @@ function write_try!(c::Conversion, items, goal::Goal)
 end
 
 """
-The code `x` of a `catch` block with `rethrow()` for `rethrow(name)`, where `name` is the caught exception. Giulia takes no value there.
+The code `x` of a `catch` block with `rethrow()` for `rethrow(name)`, where `name` is the caught exception. Leia takes no value there.
 A `try` inside has an exception of its own, and a function can run after the block.
 """
 function repeat_caught(c::Conversion, x, name::Symbol)
@@ -553,7 +553,7 @@ function repeat_caught(c::Conversion, x, name::Symbol)
 end
 
 """
-A `try` that gives a variable its value. In Giulia, a variable that gets its first value inside
+A `try` that gives a variable its value. In Leia, a variable that gets its first value inside
 a `try` has none after it. So the `try` stands in a closure, which gives the value back.
 A jump out of the `try` gives a mark of `JUMP_MARKS` back, and the method makes the jump when it gets the mark.
 """

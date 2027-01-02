@@ -121,7 +121,7 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         name in HINT_MACROS && length(arguments) > (name === Symbol("@doc")) && return arguments[end]
         name === Symbol("@raw_str") && return arguments[1]
         name === Symbol("@MIME_str") && return Expr(:curly, GlobalRef(Base, :MIME), QuoteNode(Symbol(arguments[1])))
-        # `JumpText.jl` knows some of the jumps, and each other one is a form that Giulia does not have.
+        # `JumpText.jl` knows some of the jumps, and each other one is a form that Leia does not have.
         name === Symbol("@goto") && return Expr(:symbolicgoto, arguments...)
         name === Symbol("@label") && length(arguments) == 1 && return Expr(:symboliclabel, arguments...)
         name === Symbol("@cmd") && return Expr(:call, LibraryMacro(name), list_command_words(owner, x)...)

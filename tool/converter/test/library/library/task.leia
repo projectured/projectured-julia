@@ -1,0 +1,50 @@
+# A lock for the tasks, as in the library of Leia. The bodies are shorter.
+
+mutable struct ReentrantLock₄₀
+    is_locked::Bool
+    function ReentrantLock()
+        return new(false)
+    end
+end
+
+function islocked₄₁(owned::ReentrantLock)::Bool
+    return owned.is_locked
+end
+
+function lock₄₂(owned::ReentrantLock)
+    owned.is_locked = true
+end
+
+function lock₄₂(action::Function, owned::ReentrantLock)
+    lock(owned)
+    try
+        return action()
+    finally
+        unlock(owned)
+    end
+end
+
+function unlock₄₃(owned::ReentrantLock)
+    owned.is_locked = false
+end
+
+function istaskdone₄₄(task::Task)::Bool
+    return task.state !== :runnable
+end
+
+mutable struct Channel₅₀
+    values₅₁::Vector{Any}
+    size₅₂::Int
+    function Channel₅₀(size::Int = 0)
+        return new(Any[], size)
+    end
+end
+
+function put!₅₃(channel::Channel, value)
+    push!(channel.values, value)
+    return value
+end
+
+function take!₅₄(channel::Channel)
+    return popfirst!(channel.values)
+end

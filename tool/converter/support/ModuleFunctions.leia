@@ -1,0 +1,159 @@
+# A module of Julia as a value, and the functions that read it.
+#
+# Leia has no modules, and no definition belongs to one. A module of the rules of the program has a table of its names, which the converter fills from
+# Julia, as `ModuleTable.jl` says. A struct of a program without such a table can have a field with the type `Module` beside `nothing`.
+
+# The name of a module, and the function that gives its table. Two uses of one module are equal, because both parts are.
+struct Module
+    name::Symbol
+    list_names::Function
+end
+
+function Module(name::Symbol)::Module
+    return Module(name, list_no_names)
+end
+
+# A row of the table of a module: a name, its value, whether the module exports the name, whether the value is at home in the module, and the docstrings. Each
+# docstring stands behind the signature that it documents.
+struct ModuleName
+    name::Symbol
+    value::Any
+    is_exported::Bool
+    is_at_home::Bool
+    docstrings::Vector{Pair{String,String}}
+end
+
+# The place of a value that the program can not have, such as a macro. A read of this value stops, and the name and its docstrings stay in the table.
+struct LostValue
+end
+
+# The table of a module that the rules of the program do not name. Its names are not known here, so a question for them stops.
+function list_no_names()::Vector{ModuleName}
+    error("the program has no table of the names of this module")
+end
+
+function Base.show(io::IO, mod::Module)::Nothing
+    print(io, String(mod.name))
+    return nothing
+end
+
+function Base.hash(mod::Module, seed::UInt64)::UInt64
+    return hash(mod.name, seed)
+end
+
+function list_module_names(mod::Module)::Vector{ModuleName}
+    return mod.list_names()::Vector{ModuleName}
+end
+
+# The exported names of a module in the order of their letters, or all names of its table.
+function names(mod::Module; all::Bool = false)::Vector{Symbol}
+    found = Symbol[]
+    for row in list_module_names(mod)
+        if all || row.is_exported
+            push!(found, row.name)
+        end
+    end
+    return found
+end
+
+function find_module_name(mod::Module, name::Symbol)::Union{ModuleName, Nothing}
+    for row in list_module_names(mod)
+        if row.name === name
+            return row
+        end
+    end
+    return nothing
+end
+
+# Whether a value has a field, or a module a name.
+function has_named_value(value, name::Symbol)::Bool
+    return isdefined(value, name)
+end
+
+function has_named_value(value, place::Int)::Bool
+    return is_field_defined_at(value, place)
+end
+
+function has_named_value(mod::Module, name::Symbol)::Bool
+    return find_module_name(mod, name) !== nothing
+end
+
+# Whether a module exports a name.
+function exports_name(mod::Module, name::Symbol)::Bool
+    row = find_module_name(mod, name)
+    return row !== nothing && row.is_exported
+end
+
+# The value of a field, or of a name of a module.
+function get_named_value(value, name::Symbol)::Any
+    return getfield(value, name)
+end
+
+function get_named_value(value, place::Int)::Any
+    return get_field_at(value, place)
+end
+
+function get_named_value(mod::Module, name::Symbol)::Any
+    row = find_module_name(mod, name)
+    if row === nothing
+        throw(UndefVarError(name))
+    end
+    if row.value isa LostValue
+        error(string("the program does not have the value of ", mod.name, ".", name))
+    end
+    return row.value
+end
+
+# The number of a package. Leia has no `UInt128`, so the value keeps the text that Julia prints.
+struct UUID
+    digits::String
+    function UUID(text::AbstractString)
+        digits = lowercase(String(text))
+        if !is_package_number(digits)
+            throw(ArgumentError(string("Malformed UUID string: ", repr(String(text)))))
+        end
+        return new(digits)
+    end
+end
+
+function is_package_number(digits::String)::Bool
+    if ncodeunits(digits) != 36
+        return false
+    end
+    for place in 1:36
+        sign = Int(codeunit(digits, place))
+        if place in (9, 14, 19, 24)
+            if sign != 45
+                return false
+            end
+        elseif !(48 <= sign && sign <= 57 || 97 <= sign && sign <= 102)
+            return false
+        end
+    end
+    return true
+end
+
+function Base.print(io::IO, number::UUID)::Nothing
+    print(io, number.digits)
+    return nothing
+end
+
+function Base.show(io::IO, number::UUID)::Nothing
+    print(io, "Base.UUID(\"", number.digits, "\")")
+    return nothing
+end
+
+# A package with its number and its name.
+struct PkgId
+    uuid::Union{UUID, Nothing}
+    name::String
+end
+
+function PkgId(name::AbstractString)::PkgId
+    return PkgId(nothing, String(name))
+end
+
+function Base.show(io::IO, package::PkgId)::Nothing
+    print(io, "Base.PkgId(", repr(package.uuid), ", ", repr(package.name), ")")
+    return nothing
+end

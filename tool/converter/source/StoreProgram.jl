@@ -1,16 +1,16 @@
-# Puts a program into a branch of a store of Giulia.
+# Puts a program into a branch of a store of Leia.
 
 """
-Put the files of a program, which `ask_giulia` wrote into `folder`, into the branch of the
+Put the files of a program, which `ask_leia` wrote into `folder`, into the branch of the
 rules in the store `store`. A server that runs for the store gets the request, and without
-one a server runs until the program is there. The result is the answer of `giulia load`.
+one a server runs until the program is there. The result is the answer of `leia load`.
 
 The branch gets the whole program, and each edit of it before goes away, because nobody
 edits a converted program. A definition has the same number as in the program before, so the
 store still knows the results of all code that did not change. The old branch goes away only
 when the new program is in the store.
 """
-function put_program_into_store(program::ConvertedProgram, folder::String, giulia_file::String, store::String)
+function put_program_into_store(program::ConvertedProgram, folder::String, leia_file::String, store::String)
     give_long_numbers!(program.names, folder)
     git(arguments...) = run(pipeline(`git -C $folder -c user.name=converter -c user.email=converter@localhost $(collect(arguments))`; stdout = devnull))
     git("init", "--quiet")
@@ -29,8 +29,8 @@ function put_program_into_store(program::ConvertedProgram, folder::String, giuli
         ask_command(command, ["delete-branch", incoming])
         return nothing
     end
-    command = joinpath(store, "giulia")
-    has_server(command) ? load_program(command) : run_giulia_server(load_program, giulia_file, store) || error("the server of Giulia does not start for ", store)
+    command = joinpath(store, "leia")
+    has_server(command) ? load_program(command) : run_leia_server(load_program, leia_file, store) || error("the server of Leia does not start for ", store)
     return answer[]
 end
 

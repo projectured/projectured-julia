@@ -1,8 +1,8 @@
 """
     TomlTexts
 
-Reads and writes the texts of the files of settings, because the library of Giulia has no TOML. The replacements of
-[ApplicationReplacements.gl](ApplicationReplacements.gl) use it in the place of `TOML.parsefile` and `TOML.print`.
+Reads and writes the texts of the files of settings, because the library of Leia has no TOML. The replacements of
+[ApplicationReplacements.leia](ApplicationReplacements.leia) use it in the place of `TOML.parsefile` and `TOML.print`.
 
 A value is a `Dict{String,Any}`, a `Vector{Any}`, a `String`, an `Int`, a `Float64` or a `Bool`. The reader refuses a date, a time and a number with
 another base than 10, which no file of settings has.

@@ -1,7 +1,7 @@
 # Finds the types of the values of the lists from a rule, such as `[f(item) for item in items]`.
 #
 # Julia gives such a list the type of its values, and the inference of Julia knows it before the
-# run in most methods. In Giulia the converter writes a loop, which fills a list with a written
+# run in most methods. In Leia the converter writes a loop, which fills a list with a written
 # type. So the converter asks the inference for the types of all such lists of a method.
 #
 # The converter knows a list by its code, and the inference knows it by its place in the lowered
@@ -251,7 +251,7 @@ has_closure_type(type::UnionAll) = has_closure_type(type.var.ub) || has_closure_
 has_closure_type(type::DataType) = is_closure_type(type) || any(has_closure_type, type.parameters)
 
 """
-The type of a list for values of the type `value`, which holds each of them. A limit in Giulia
+The type of a list for values of the type `value`, which holds each of them. A limit in Leia
 names no other variable of its type, so `Box{S} where {T,S<:Cell{T}}` gives `Box{<:Cell}`. This is
 a little wider, so it is only for a list that then gets the type of the values that it has.
 """

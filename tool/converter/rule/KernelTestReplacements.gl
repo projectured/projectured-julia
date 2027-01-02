@@ -1,8 +1,0 @@
-# Replacements for the tests of the kernel.
-
-# replaces ProjecturedKernel.BackendModule.wait_for_input(::BarrierProbeBackend, devices, timeout_seconds) hash 3d0e83e84bfe44f4
-# All tasks of Giulia share one thread, so the loop of the editor must give the other tasks their turn. Each real backend does so while it waits for the next event.
-function wait_for_input(::BarrierProbeBackend, devices, timeout_seconds)
-    yield()
-    return nothing
-end

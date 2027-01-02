@@ -1,0 +1,190 @@
+# The replacements of the SDL backend and of the parts of the editor that only a window uses. documentation/guide/converter-guide.md says how to write one.
+
+# replaces ProjecturedKernel.EditorModule.record_paint_fault!(exception; origin) hash d79bcf0364109961
+# Leia gives the calls that wait only inside of a `catch`, and this function runs in the `catch` of its caller. So the record of the fault has the calls that wait here, and not those between the paint and the place that threw.
+function record_paint_fault!(exception; origin)::Bool
+    editor = _PAINTING_EDITOR[]
+    if editor === nothing || !editor.fault_policy.is_barrier_enabled || !is_fault_exception(exception)
+        return false
+    end
+    if exception isa RecordedCellFaultException
+        return true
+    end
+    try
+        throw(exception)
+    catch
+        record_fault!(editor.faults, :print; origin = origin, exception = exception, traceback = catch_backtrace())
+    end
+    return true
+end
+
+# adds ProjecturedKernel.DocumentModule.convert_to_length(declared_type, value::Union{Inset, Point2D, Real})
+# TEMPORARY until Leia has a `convert` to a type that only the run knows. A bare number, an inset or a point for a kind of length becomes this kind, as the `convert` of the platform does.
+function convert_to_length(declared_type, value::Union{Inset,Point2D,Real})::Any
+    declared_type === Spacing && return Spacing(value)
+    declared_type === Radius && return Radius(value)
+    declared_type === LineWidth && return LineWidth(value)
+    declared_type === ControlSize && return ControlSize(value)
+    declared_type === IconSize && return IconSize(value)
+    return _NOT_CONVERTED
+end
+
+# adds ProjecturedPlatform.StyleModule.find_program_folder()
+# The folder above the one of the file that runs, such as `json-editor` for `json-editor/bin/json-editor`. Leia has no `Sys.BINDIR`, and Linux names the file.
+function find_program_folder()::String
+    bytes = UInt8[]
+    while length(bytes) < 4096
+        push!(bytes, UInt8(0))
+    end
+    count = ccall((:readlink, LIBRARY_OF_SUPPORT), Int, (Ptr{UInt8}, Ptr{UInt8}, UInt64), "/proc/self/exe", bytes, UInt64(length(bytes)))
+    program = String(copy(bytes[1:count]))
+    return normpath(string(dirname(program), "/.."))
+end
+
+# replaces ProjecturedPlatform.StyleModule.font_search_path() hash 56e50dfc48b2167c
+# Leia has neither `ENV` nor `Sys.BINDIR`.
+function font_search_path()::Vector{String}
+    directories = String[]
+    from_environment = get_environment_text("PROJECTURED_FONT_DIR")
+    if !isempty(from_environment)
+        push!(directories, from_environment)
+    end
+    push!(directories, normpath(string(find_program_folder(), "/share/projectured/font")))
+    return directories
+end
+
+# replaces ProjecturedSDL.SdlModule._set_x11_locale_directory!() hash 49c1d2e070f1fbd1
+# Leia has no `ENV`. The tables of the languages lie beside the program, and `setenv` with 0 keeps a value that the user set.
+function _set_x11_locale_directory!()::Nothing
+    directory = normpath(string(find_program_folder(), "/share/X11/locale"))
+    if ccall((:access, LIBRARY_OF_SUPPORT), Int32, (Ptr{UInt8}, Int32), directory, Int32(0)) == Int32(0)
+        ccall((:setenv, LIBRARY_OF_SUPPORT), Int32, (Ptr{UInt8}, Ptr{UInt8}, Int32), "XLOCALEDIR", directory, Int32(0))
+    end
+    return nothing
+end
+
+# replaces ProjecturedSDL.SdlModule._set_x11_cursor_path!() hash 3fa19adadc2a7499
+# Leia has neither `ENV` nor `homedir`. `setenv` with 0 keeps a value that the user set.
+function _set_x11_cursor_path!()::Nothing
+    home = get_environment_text("HOME")
+    data_home = get_environment_text("XDG_DATA_HOME")
+    if isempty(data_home)
+        data_home = string(home, "/.local/share")
+    end
+    folders = String[string(data_home, "/icons"), string(home, "/.icons")]
+    data_directories = get_environment_text("XDG_DATA_DIRS")
+    if isempty(data_directories)
+        data_directories = "/usr/local/share:/usr/share"
+    end
+    for directory in split(data_directories, ':')
+        if !isempty(directory)
+            push!(folders, string(directory, "/icons"))
+        end
+    end
+    push!(folders, "/usr/share/pixmaps")
+    ccall((:setenv, LIBRARY_OF_SUPPORT), Int32, (Ptr{UInt8}, Ptr{UInt8}, Int32), "XCURSOR_PATH", join(folders, ":"), Int32(0))
+    return nothing
+end
+
+# replaces ProjecturedSDL.SdlModule._render_image!(renderer::SdlRenderer, img::GraphicsImage, ox::Int, oy::Int) hash 7c8993d95b838c38
+# Leia has no type `Ptr` without the type of its target. The address of a texture has no target type in Leia.
+function _render_image!(renderer::SdlRenderer, img::GraphicsImage, ox::Int, oy::Int)::Nothing
+    data = img.data
+    if data isa Ptr{Nothing}
+        SDL_RenderCopy(renderer, data, C_NULL, Ref(SDL_Rect(img.x + ox, img.y + oy, img.w, img.h)))
+    elseif data isa Tuple
+        if length(data) == 3 && data[1] isa Vector{UInt8}
+            _blit_rgba!(renderer, data[1]::Vector{UInt8}, Int(data[2]), Int(data[3]), img.x + ox, img.y + oy, Int(img.w), Int(img.h))
+        end
+    elseif data isa Vector{UInt8}
+        _blit_rgba!(renderer, data, Int(img.w), Int(img.h), img.x + ox, img.y + oy, Int(img.w), Int(img.h))
+    end
+    return nothing
+end
+
+# replaces ProjecturedKernel.BackendModule.wake_backend!(backend::SdlBackend) hash f5d05559eec75883
+# The event of SDL is a struct of numbers in Leia, and the type of the event is in its first number.
+function wake_backend!(backend::SdlBackend)::Nothing
+    if backend.wake_event_type != UInt32(0)
+        rest = UInt64(0)
+        SDL_PushEvent(Ref(SDL_Event(UInt64(backend.wake_event_type), rest, rest, rest, rest, rest, rest)))
+    end
+    return nothing
+end
+
+# replaces ProjecturedSDL.SdlModule.make_glyph_cursor_pixels(glyph::Char, glyph_size::Integer, ratio::Real) hash c04f1e84b5cc5176
+# Leia has no matrix, and this function computes the picture of a cursor with matrices. Without a picture, the pointer keeps the arrow of the system in place of a hand.
+function make_glyph_cursor_pixels(glyph::Char, glyph_size::Integer, ratio::Real)::Any
+    return nothing
+end
+
+# replaces ProjecturedSDL.SdlModule._refuse_key_focus!(win::Ptr{SDL_Window}) hash 85d9c3092844f2f7
+# This function marks a window of macOS, and Leia has no `@cfunction` for its answer to macOS. On Linux it does nothing in Julia too.
+function _refuse_key_focus!(win::Ptr{Nothing})::Nothing
+    return nothing
+end
+
+# replaces ProjecturedPlatform.GraphicsModule.map_event_position(event::Union{Event, Gesture}, move) hash e21ff14acb061f3d
+# TEMPORARY until Leia has a `convert` to a type that only the run knows. Each position of an event or a gesture is an `Int`.
+function map_event_position(event::Union{Event, Gesture}, move)::Any
+    type = typeof(event)
+    if !(hasfield(type, :x) && hasfield(type, :y))
+        return event
+    end
+    x, y = move(getfield(event, :x), getfield(event, :y))
+    values = Any[]
+    for name in fieldnames(type)
+        if name === :x
+            push!(values, Int(x))
+        elseif name === :y
+            push!(values, Int(y))
+        else
+            push!(values, getfield(event, name))
+        end
+    end
+    return make_from_values(type, values)
+end
+
+# replaces ProjecturedPlatform.WidgetModule.OpenContextMenuOperation(layers, source, point, placement) hash 2884ecf0cd1b16f5
+# Leia converts no value of an open type to the type of a field. Each caller gives values of these types.
+function OpenContextMenuOperation(layers, source, point, placement)
+    return OpenContextMenuOperation(layers::Vector{Tuple{String,Document,Int}}, source::Reference, point::Union{Nothing,Tuple{Int,Int}}, placement, false)
+end
+
+# replaces ProjecturedPlatform.GraphicsModule.map_operation_position(operation::OpenContextMenuOperation, move) hash 6f1b18a4267504ca
+# Leia does not call an open function with the parts of a tuple as its arguments.
+function map_operation_position(operation::OpenContextMenuOperation, move)
+    point = operation.point
+    if point === nothing
+        return operation
+    end
+    x, y = move(point[1], point[2])
+    return OpenContextMenuOperation(operation.layers, operation.source, (Int(x), Int(y)), operation.placement, operation.selected)
+end
+
+# replaces ProjecturedSDL.SdlModule._get_native_window_place(w::WindowDocument, unit_ratio::Float64) hash 4ded8ad5ed2a57ed
+# The two places have one type. The call of `SDL_SetWindowPosition` takes them with `...`, and C needs values whose types Leia knows before the run.
+function _get_native_window_place(w::WindowDocument, unit_ratio::Float64)::Tuple{Int32,Int32}
+    if is_automatic_window_place(w)
+        return (Int32(SDL_WINDOWPOS_CENTERED), Int32(SDL_WINDOWPOS_CENTERED))
+    end
+    return (Int32(_to_device(w.x, unit_ratio)), Int32(_to_device(w.y, unit_ratio)))
+end
+
+# replaces ProjecturedPlatform.DomainModule.get_insertion_candidates(kept::InsertionCandidates, root::Type) hash 4c752d13734ed17f
+# The Julia text also computes the candidates again after a change of the loaded code. The types of a program of Leia do not change while it runs.
+function get_insertion_candidates(kept::InsertionCandidates, root::Type)::Vector{Type}
+    if !haskey(kept.types, root)
+        kept.types[root] = compute_insertion_candidates(root)
+    end
+    return kept.types[root]
+end
+
+# replaces ProjecturedPlatform.SyntaxModule._make_insertion_cancel_operation(p::InsertionToSyntaxLeaf, ins) hash 0b7ad5379d1c9a27
+# TEMPORARY until Leia can call a type that only the run knows. The Julia text calls the type, and `make_from_values` calls the same constructor.
+function _make_insertion_cancel_operation(p::InsertionToSyntaxLeaf, ins)
+    if p.cancel !== nothing
+        return make_replace_document_operation(EmptyReference(), p.cancel(ins))
+    end
+    return make_replace_document_operation(EmptyReference(), make_from_values(get_nothing_document(typeof(ins)), Any[]))
+end

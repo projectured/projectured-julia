@@ -1,0 +1,615 @@
+# Methods for functions that the library of Leia has, but not for these types.
+#
+# The converter leaves out a method when the library has one for the same types. A test gives each one
+# another name and compares it with that of Julia, so no method here calls its own function.
+
+function floor(::Type{Int32}, number::Float64)::Int32
+    return Int32(Int(floor(number)))
+end
+
+function ceil(::Type{Int32}, number::Float64)::Int32
+    return Int32(Int(ceil(number)))
+end
+
+function typemax(::Type{UInt32})::UInt32
+    return UInt32(4294967295)
+end
+
+function typemax(::Type{UInt64})::UInt64
+    return reinterpret(UInt64, -1)
+end
+
+function filter(test::F, items::Vector{T})::Vector{T} where {F, T}
+    kept = T[]
+    for item in items
+        if test(item)
+            push!(kept, item)
+        end
+    end
+    return kept
+end
+
+function filter(test::F, items::Tuple)::Tuple where {F}
+    kept = Any[]
+    for item in items
+        if test(item)
+            push!(kept, item)
+        end
+    end
+    return (kept...,)
+end
+
+function isempty(items::AbstractSet)::Bool
+    return length(items) == 0
+end
+
+function union(items::AbstractSet{T}, others::I)::Set{T} where {T, I}
+    joined = Set{T}()
+    for item in items
+        push!(joined, item)
+    end
+    for other in others
+        push!(joined, other)
+    end
+    return joined
+end
+
+function filter(test::F, table::AbstractDict{K,V})::Dict{K,V} where {F, K, V}
+    kept = Dict{K,V}()
+    for entry in table
+        if test(entry)
+            kept[first(entry)] = last(entry)
+        end
+    end
+    return kept
+end
+
+# The library joins two dictionaries of one type. A dictionary for all values takes the entries of each other one with the same type of keys.
+function merge(first::Dict{K,Any}, other::Dict{K,V})::Dict{K,Any} where {K, V}
+    return merge!(copy(first), other)
+end
+
+function merge(first::Dict{K,Any}, other::Dict{K,Any})::Dict{K,Any} where {K}
+    return merge!(copy(first), other)
+end
+
+function haskey(table::WeakKeyDict{K,V}, key)::Bool where {K, V}
+    return find_weak_place(table, key) > 0
+end
+
+function haskey(environment::EnvDict, name::AbstractString)::Bool
+    return read_environment_text(String(name)) !== nothing
+end
+
+function get(environment::EnvDict, name::AbstractString, default)::Any
+    value = read_environment_text(String(name))
+    if value === nothing
+        return default
+    end
+    return value
+end
+
+function delete!(environment::EnvDict, name::AbstractString)::EnvDict
+    ccall((:unsetenv, LIBRARY_OF_SUPPORT), Int32, (Ptr{UInt8},), String(name))
+    return environment
+end
+
+function max(a::Float32, b::Float32)::Float32
+    return Float32(max(Float64(a), Float64(b)))
+end
+
+function min(a::Float32, b::Float32)::Float32
+    return Float32(min(Float64(a), Float64(b)))
+end
+
+function max(a::Int, b::Int, c::Int, d::Int)::Int
+    return max(max(a, b), max(c, d))
+end
+
+function min(a::Int, b::Int, c::Int, d::Int)::Int
+    return min(min(a, b), min(c, d))
+end
+
+# The library has three numbers of one type. The values of a call with an open type can have different types.
+function max(a::Real, b::Real, c::Real)::Any
+    return max(max(a, b), c)
+end
+
+function min(a::Real, b::Real, c::Real)::Any
+    return min(min(a, b), c)
+end
+
+function max(a::Real, b::Real, c::Real, d::Real, e::Real)::Any
+    return max(max(max(max(a, b), c), d), e)
+end
+
+# The library joins up to six parts of a path.
+function joinpath(one::AbstractString, two::AbstractString, three::AbstractString, four::AbstractString, five::AbstractString, six::AbstractString, seven::AbstractString)::String
+    return joinpath(joinpath(one, two, three, four, five, six), seven)
+end
+
+function joinpath(one::AbstractString, two::AbstractString, three::AbstractString, four::AbstractString, five::AbstractString, six::AbstractString, seven::AbstractString, eight::AbstractString)::String
+    return joinpath(joinpath(one, two, three, four, five, six), seven, eight)
+end
+
+function haskey(options::KeywordPairs, name::Symbol)::Bool
+    for other in options.names
+        if other === name
+            return true
+        end
+    end
+    return false
+end
+
+function get(options::KeywordPairs, name::Symbol, default)::Any
+    for place in 1:length(options.names)
+        if options.names[place] === name
+            return options.values[place]
+        end
+    end
+    return default
+end
+
+# The part of a tuple with names, or `default` when the tuple does not have the name.
+function get(options::NamedTuple, name::Symbol, default)::Any
+    if haskey(options, name)
+        return getfield(options, name)
+    end
+    return default
+end
+
+# The part of a tuple with names, or the value of `make` when the tuple does not have the name.
+function get(make::Function, options::NamedTuple, name::Symbol)::Any
+    if haskey(options, name)
+        return getfield(options, name)
+    end
+    return make()
+end
+
+function first(table::Dict{K, V})::Pair{K, V} where {K, V}
+    for pair in table
+        return pair
+    end
+    throw(ArgumentError("collection must be non-empty"))
+end
+
+function startswith(text::AbstractString, start::AbstractString)::Bool
+    return startswith(string(text), string(start))
+end
+
+# The first items of a list. The library has this method only for a text.
+function first(items::Vector{T}, count::Int)::Vector{T} where {T}
+    if count < 0
+        throw(ArgumentError("Number of elements must be non-negative"))
+    end
+    kept = T[]
+    for item in items
+        if length(kept) == count
+            return kept
+        end
+        push!(kept, item)
+    end
+    return kept
+end
+
+# The last items of a list. The library has this method only for a text.
+function last(items::Vector{T}, count::Int)::Vector{T} where {T}
+    if count < 0
+        throw(ArgumentError("Number of elements must be non-negative"))
+    end
+    kept = T[]
+    for place in max(1, length(items) - count + 1):length(items)
+        push!(kept, items[place])
+    end
+    return kept
+end
+
+# The words of the text: the parts between its spaces.
+function split(text::AbstractString)::Vector{String}
+    words = String[]
+    word = ""
+    for character in String(text)
+        if !isspace(character)
+            word = string(word, character)
+        elseif word != ""
+            push!(words, word)
+            word = ""
+        end
+    end
+    if word != ""
+        push!(words, word)
+    end
+    return words
+end
+
+# The place of the letter in the bytes of the text, as the index of a text.
+function findfirst(test::F, text::String)::Union{Nothing, Int} where {F<:Function}
+    place = 1
+    for letter in text
+        if test(letter)
+            return place
+        end
+        place = place + ncodeunits(string(letter))
+    end
+    return nothing
+end
+
+# The value of a list with one value, whose type has an own `iterate`.
+function only(items::T)::Any where {T}
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    return only(values)
+end
+
+# A dictionary gives the key of the first value that the test takes, and a tuple with names gives the name.
+function findfirst(test::F, table::D)::Union{Nothing, K} where {F<:Function, K, V, D<:AbstractDict{K,V}}
+    for pair in table
+        if test(pair.second)
+            return pair.first
+        end
+    end
+    return nothing
+end
+
+function findfirst(test::F, values::T)::Union{Nothing, Symbol} where {F<:Function, T<:NamedTuple}
+    for name in keys(values)
+        if test(getfield(values, name))
+            return name
+        end
+    end
+    return nothing
+end
+
+function findlast(test::F, values::T)::Union{Nothing, Symbol} where {F<:Function, T<:NamedTuple}
+    names = Symbol[]
+    for name in keys(values)
+        push!(names, name)
+    end
+    place = length(names)
+    while place > 0
+        if test(getfield(values, names[place]))
+            return names[place]
+        end
+        place = place - 1
+    end
+    return nothing
+end
+
+# The place of an item in a value whose type has an own `iterate`.
+function findfirst(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
+    place = 0
+    for item in items
+        place = place + 1
+        if test(item)
+            return place
+        end
+    end
+    return nothing
+end
+
+# The places of all items that the test takes, in a value whose type has an own `iterate`.
+function findall(test::F, items::T)::Vector{Int} where {F<:Function, T}
+    places = Int[]
+    place = 0
+    for item in items
+        place = place + 1
+        if test(item)
+            push!(places, place)
+        end
+    end
+    return places
+end
+
+# The same for the last item. The search starts at the end, as in Julia. A dictionary has no last value, so Julia throws an error for it too.
+function findlast(test::F, items::T)::Union{Nothing, Int} where {F<:Function, T}
+    if items isa AbstractDict
+        throw(ArgumentError("a dictionary has no last value"))
+    end
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    return findlast(test, values)
+end
+
+function only(items::ValueIterator{D})::Any where {D}
+    values = Any[]
+    for item in items
+        push!(values, item)
+    end
+    if length(values) != 1
+        throw(ArgumentError("Collection must contain exactly 1 element"))
+    end
+    return values[1]
+end
+
+function map(change::F, items::AbstractVector)::Vector where {F}
+    values = Any[]
+    for item in items
+        push!(values, change(item))
+    end
+    return narrow_list(values)
+end
+
+function vcat(items::Vector{Pair{A,Any}}, others::Vector{Pair{A,B}})::Vector{Pair{A,Any}} where {A, B}
+    return join_two_lists(items, others)
+end
+
+function vcat(items::Vector{Pair{A,B}}, others::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A, B}
+    return join_two_lists(items, others)
+end
+
+function vcat(items::Vector{Pair{A,Any}}, others::Vector{Pair{A,Any}})::Vector{Pair{A,Any}} where {A}
+    return join_two_lists(items, others)
+end
+
+function map(change::F, one::Tuple, other::Tuple, third::Tuple)::Tuple where {F}
+    values = Any[]
+    for place in 1:min(min(length(one), length(other)), length(third))
+        push!(values, change(one[place], other[place], third[place]))
+    end
+    return (values...,)
+end
+
+# Numbers of two types become numbers of one type, as in Julia.
+function clamp(number::Float64, low::Int, high::Int)::Float64
+    return clamp(number, Float64(low), Float64(high))
+end
+
+function clamp(number::Int, low::Float64, high::Float64)::Float64
+    return clamp(Float64(number), low, high)
+end
+
+function clamp(number::Float64, low::Int, high::Float64)::Float64
+    return clamp(number, Float64(low), high)
+end
+
+function clamp(number::Float64, low::Float64, high::Int)::Float64
+    return clamp(number, low, Float64(high))
+end
+
+function mod(number::Float64, divisor::Int)::Float64
+    return mod(number, Float64(divisor))
+end
+
+function mod(number::Int, divisor::Float64)::Float64
+    return mod(Float64(number), divisor)
+end
+
+function append!(items::Vector{T}, others, more)::Vector{T} where {T}
+    for item in others
+        push!(items, item)
+    end
+    for item in more
+        push!(items, item)
+    end
+    return items
+end
+
+# The sum for a set, or for a value whose type has an own `iterate`. The first number becomes an `Int` or a `UInt64` when it is a smaller whole number, as in Julia.
+function sum(measure::F, items::T; init = nothing)::Any where {F, T}
+    total = init
+    for item in items
+        value = measure(item)
+        if total !== nothing
+            total = total + value
+        elseif value isa Union{Bool,Int8,Int16,Int32}
+            total = Int(value)
+        elseif value isa Union{UInt8,UInt16,UInt32}
+            total = UInt64(value)
+        else
+            total = value
+        end
+    end
+    if total === nothing
+        throw(ArgumentError("reducing over an empty collection is not allowed; consider supplying `init` to the reducer"))
+    end
+    return total
+end
+
+# The first value of a set, or of a value whose type has an own `iterate`.
+function first(items::T)::Any where {T}
+    for item in items
+        return item
+    end
+    throw(ArgumentError("collection must be non-empty"))
+end
+
+# The last value of a value whose type has an own `getindex` and `lastindex`.
+function last(items::T)::Any where {T}
+    return items[lastindex(items)]
+end
+
+function first(items::ValueIterator{D})::Any where {D}
+    for item in items
+        return item
+    end
+    throw(ArgumentError("collection must be non-empty"))
+end
+
+# The key of a pair has the place 1, and its value has the place 2.
+function Base.getindex(pair::Pair{K,V}, place::Int)::Any where {K, V}
+    if place == 1
+        return pair.first
+    elseif place == 2
+        return pair.second
+    end
+    throw(BoundsError(pair, place))
+end
+
+# The items at the places where `is_chosen` has `true`.
+function Base.getindex(items::Vector{T}, is_chosen::Vector{Bool})::Vector{T} where {T}
+    if length(items) != length(is_chosen)
+        throw(BoundsError(items, is_chosen))
+    end
+    chosen = T[]
+    for (place, item) in enumerate(items)
+        if is_chosen[place]
+            push!(chosen, item)
+        end
+    end
+    return chosen
+end
+
+# A lone `:` as the place of a list selects each item.
+function Base.getindex(items::Vector{T}, all::Colon)::Vector{T} where {T}
+    return copy(items)
+end
+
+function Base.setindex!(items::Vector{T}, values::AbstractVector, all::Colon) where {T}
+    if length(items) != length(values)
+        throw(DimensionMismatch(string("tried to assign ", length(values), " elements to ", length(items), " destinations")))
+    end
+    for (place, value) in enumerate(copy(values))
+        items[place] = value
+    end
+    return items
+end
+
+function view(items::Vector{T}, all::Colon) where {T}
+    return view(items, 1:length(items))
+end
+
+# In Julia, `map` ends with the shortest list.
+function map(change::F, items::AbstractVector, others::AbstractVector)::Vector where {F}
+    values = Any[]
+    for place in 1:min(length(items), length(others))
+        push!(values, change(items[place], others[place]))
+    end
+    return narrow_list(values)
+end
+
+function map(change::F, items::AbstractVector, others::AbstractVector, more::AbstractVector)::Vector where {F}
+    values = Any[]
+    for place in 1:min(min(length(items), length(others)), length(more))
+        push!(values, change(items[place], others[place], more[place]))
+    end
+    return narrow_list(values)
+end
+
+# In Julia, `map` takes two values that a loop takes and gives a list, or a tuple for two tuples. Leia itself has `map` for one tuple with names, so an open method for one value would take its calls.
+function map(change::F, items, others)::Any where {F}
+    if items isa NamedTuple && others isa NamedTuple
+        throw(ArgumentError("map has no text for two tuples with names"))
+    end
+    values = Any[]
+    others_list = Any[]
+    for other in others
+        push!(others_list, other)
+    end
+    for item in items
+        if length(values) == length(others_list)
+            break
+        end
+        push!(values, change(item, others_list[length(values) + 1]))
+    end
+    if items isa Tuple && others isa Tuple
+        return (values...,)
+    end
+    return narrow_list(values)
+end
+
+# The items of the first list that the second value does not have, each one time.
+function setdiff(first::Vector{T}, second)::Vector{T} where {T}
+    kept = T[]
+    for item in first
+        if !(item in kept) && !(item in second)
+            push!(kept, item)
+        end
+    end
+    return kept
+end
+
+function setdiff(first::UnitRange{Int}, second)::Vector{Int}
+    kept = Int[]
+    for item in first
+        if !(item in second)
+            push!(kept, item)
+        end
+    end
+    return kept
+end
+
+function setdiff(first::Set{T}, second, third, others...)::Set{T} where {T}
+    kept = setdiff(setdiff(first, second), third)
+    for other in others
+        kept = setdiff(kept, other)
+    end
+    return kept
+end
+
+# The items of the first value that the second one has too, each one time. The library has the methods for lists, tuples and sets. In Julia, each other
+# value, such as a rule or a text, gives a list too.
+function intersect(first, second)::Any
+    if first isa AbstractSet
+        throw(ArgumentError("intersect has no text for this type of set"))
+    end
+    items = Any[]
+    for item in first
+        push!(items, item)
+    end
+    if second isa Union{AbstractVector,Tuple,AbstractSet}
+        return intersect(narrow_list(items), second)
+    end
+    others = Any[]
+    for other in second
+        push!(others, other)
+    end
+    return intersect(narrow_list(items), narrow_list(others))
+end
+
+# The type of the set is the one that Julia gives to a list of these parts.
+function Set(parts::Tuple)::Any
+    return Set(narrow_list(Any[parts...]))
+end
+
+function Set(numbers::UnitRange{Int})::Set{Int}
+    return Set(collect(numbers))
+end
+
+# The parts of a tuple with names, without the names.
+function values(options::NamedTuple)::Any
+    parts = Any[]
+    for name in keys(options)
+        push!(parts, getproperty(options, name::Symbol))
+    end
+    return (parts...,)
+end
+
+# The first line of a file.
+function readline(path::AbstractString; keep::Bool = false)::String
+    stream = open(String(path))
+    try
+        return readline(stream; keep = keep)
+    finally
+        close(stream)
+    end
+end
+
+function chmod(path::String, mode::Integer)::String
+    chmod(path, Int(mode))
+    return path
+end
+
+# Whether two lists of numbers are close: the length of the difference against that of the longer list, as in Julia.
+function isapprox(a::Vector{Float64}, b::Vector{Float64}; atol::Float64 = 0.0)::Bool
+    if length(a) != length(b)
+        throw(DimensionMismatch("dimensions must match"))
+    end
+    square_a = 0.0
+    square_b = 0.0
+    square_difference = 0.0
+    for place in 1:length(a)
+        square_a = square_a + a[place] * a[place]
+        square_b = square_b + b[place] * b[place]
+        difference = a[place] - b[place]
+        square_difference = square_difference + difference * difference
+    end
+    limit = atol
+    if atol == 0.0
+        limit = 1.4901161193847656e-8 * sqrt(max(square_a, square_b))
+    end
+    return sqrt(square_difference) <= limit
+end

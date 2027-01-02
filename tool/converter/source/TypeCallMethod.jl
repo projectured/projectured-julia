@@ -2,7 +2,7 @@
 #
 #     read_as(::Type{T}, value::AbstractDict) where {T<:Message} = T(value)
 #
-# Giulia makes such a value only when the compiler knows `T` at the call of the method. In `read_as(request.answer_type, value)`, only the run knows it, and the run
+# Leia makes such a value only when the compiler knows `T` at the call of the method. In `read_as(request.answer_type, value)`, only the run knows it, and the run
 # stops. The converter adds a method for each type of the package below the limit, with this type in the place of `T`:
 #
 #     read_as(::Type{Answer}, value::AbstractDict) = Answer(value)

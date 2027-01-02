@@ -90,12 +90,12 @@ In the order of the chain. The kind is the one in the document's header.
 | [testing-guide.md](guide/testing-guide.md) | procedure | Which test covers my change, and how do I read the summary? |
 | [development-cycle-guide.md](guide/development-cycle-guide.md) | procedure | Where does the time of a change go from its first edit to `main`, and what does the guard of the cycle find? |
 | [agent-record-guide.md](guide/agent-record-guide.md) | procedure | How do I record what the agents do, with the time, the processor time and the memory of each command? |
-| [converter-guide.md](guide/converter-guide.md) | procedure | Which parts of the sources does the language Giulia accept, what is missing for the others, how does a store of Giulia get them, and what does the daily run say? |
+| [converter-guide.md](guide/converter-guide.md) | procedure | Which parts of the sources does the language Leia accept, what is missing for the others, how does a store of Leia get them, and what does the daily run say? |
 | [new-domain-guide.md](guide/new-domain-guide.md) | procedure | How do I add a domain: documents, projection, reader, example, test? |
 | [build-guide.md](guide/build-guide.md) | procedure | How do I build a native binary, and what does it need to run elsewhere? |
 | [release-guide.md](guide/release-guide.md) | procedure | How do I release the packages to the registry, check the release as a new user, and publish it? |
 | [static-compilation-guide.md](guide/static-compilation-guide.md) | procedure | How do I get a `juliac --trim` binary out of this repository? |
-| [json-editor-in-giulia-and-julia.md](evidence/json-editor-in-giulia-and-julia.md) | evidence | How do the size, the compile, the tests, the speed and the memory of one JSON editor compare in Giulia and in Julia? |
+| [json-editor-in-leia-and-julia.md](evidence/json-editor-in-leia-and-julia.md) | evidence | How do the size, the compile, the tests, the speed and the memory of one JSON editor compare in Leia and in Julia? |
 | [presentation/README.md](presentation/README.md) | reference | Which slide decks exist, and how do I render one? |
 
 ## The header

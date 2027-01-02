@@ -1,8 +1,8 @@
 """
     LinePatterns
 
-The patterns of one line that the parsers of the domains read, for the program of Giulia, which has no regular expression. The replacements of
-[FormatReplacements.gl](FormatReplacements.gl) call these functions in the place of `match`. Each function has the pattern of Julia in its docstring and
+The patterns of one line that the parsers of the domains read, for the program of Leia, which has no regular expression. The replacements of
+[FormatReplacements.leia](FormatReplacements.leia) call these functions in the place of `match`. Each function has the pattern of Julia in its docstring and
 gives the same groups for a line without a line end.
 """
 module LinePatterns

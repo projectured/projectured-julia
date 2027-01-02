@@ -1,7 +1,7 @@
 # The constructor function with names of a program: it makes a value of a struct from the type of the struct, a list with the values
 # that have a place, and a dictionary with the values that have a name.
 #
-# Julia calls a type that only the run knows with keywords, as in `T(values...; names...)`. Giulia does not have such a call.
+# Julia calls a type that only the run knows with keywords, as in `T(values...; names...)`. Leia does not have such a call.
 # So the rules of a program can name a function and a type. The converter then writes one method of the function for each struct below
 # this type that has a constructor with keywords. The constructor `Box(label; size = 4)` gives:
 #

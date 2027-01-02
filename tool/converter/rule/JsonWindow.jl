@@ -50,7 +50,7 @@ After a fault, the editor writes its message and goes on. With arguments, the pr
 """
 function run_json_editor(arguments::Vector{String})
     isempty(arguments) || return print_json_windows(arguments)
-    # The SDL package does this at its load in Julia. An executable of Giulia loads no package.
+    # The SDL package does this at its load in Julia. An executable of Leia loads no package.
     _set_x11_locale_directory!()
     _set_x11_cursor_path!()
     run_editor!(open_json_window(; fault_policy = FaultPolicy()))
@@ -107,7 +107,7 @@ has_waiting_input(backend::SdlBackend) = !isempty(backend.pending_inputs) || !is
 
 # ── the inputs ──
 
-"The lines of the inputs. The file is one for Julia and Giulia, so both programs get the same inputs."
+"The lines of the inputs. The file is one for Julia and Leia, so both programs get the same inputs."
 const INPUT_TEXT = read(joinpath(@__DIR__, "JsonWindowInputs.txt"), String)
 
 list_input_lines() = [String(line) for line in split(INPUT_TEXT, '\n') if !isempty(line) && !startswith(line, "#")]

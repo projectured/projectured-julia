@@ -16,7 +16,7 @@ Core.eval(ProjecturedJSON.JsonModule, Expr(:function, :is_plain_key))
 make_suite_rules(make_editor_rules, "json", ProjecturedJSONTest.test_json,
     ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedConsole", "ProjecturedJSON", "ProjecturedPDF"],
     ["ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatformExample", "ProjecturedPlatformTest", "ProjecturedJSONExample", "ProjecturedJSONTest"];
-    replacements = ["EditorReplacements.gl", "WindowReplacements.gl", "ApplicationReplacements.gl", "PlatformTestReplacements.gl"],
+    replacements = ["EditorReplacements.leia", "WindowReplacements.leia", "ApplicationReplacements.leia", "PlatformTestReplacements.leia"],
     helpers = [HelpTable => "HelpTable.jl", FloatRanges => "FloatRange.jl", NumberTexts => "NumberTexts.jl", TomlTexts => "TomlTexts.jl", CellMethods => "CellMethods.jl"],
     # The guard of the layers reads the source files as Julia code.
     julia_tests = [:test_json_layering],

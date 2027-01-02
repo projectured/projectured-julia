@@ -1,8 +1,8 @@
 # The methods of the list "thin chain"
 
-- The program is `718e44c2c`, Giulia is `316024ac`, and Julia is 1.14.0-beta2.37.
-- The list has 556 methods. Giulia accepts 353 of them (63.5 %).
-- Between 60 and 173 of them can run, because Giulia also accepts all that they need.
+- The program is `718e44c2c`, Leia is `316024ac`, and Julia is 1.14.0-beta2.37.
+- The list has 556 methods. Leia accepts 353 of them (63.5 %).
+- Between 60 and 173 of them can run, because Leia also accepts all that they need.
 
 ## The parts of the program
 
@@ -50,12 +50,12 @@ Each other refused method has reasons that no second method has in this form.
 - 4 methods: a union, a computed type, or a type without the types in its braces, as a value
 - 3 methods: `f(items...)`
 - 3 methods: `f(items...)`; a variable number of arguments
-- 3 methods: a closure or a local function in a form that Giulia does not have: `a default value`
+- 3 methods: a closure or a local function in a form that Leia does not have: `a default value`
 - 3 methods: a dictionary or a set: `AbstractDict`
 - 2 methods: a field whose name is a value, or a question about the fields of a type: `getproperty`; a field whose name is a value, or a question about the fields of a type: `setproperty!`
 - 2 methods: a field whose name is a value, or a question about the fields of a type: `getproperty`; a function of the library of Julia: `String`
 - 2 methods: a field whose name is a value, or a question about the fields of a type: `setproperty!`
-- 2 methods: a function of the library of Giulia with values that it does not take: `collect with 2 values`; a variable number of arguments
+- 2 methods: a function of the library of Leia with values that it does not take: `collect with 2 values`; a variable number of arguments
 - 2 methods: a function of the library of Julia: `append!`; a function of the library of Julia: `enumerate`
 - 2 methods: a function of the library of Julia: `eltype`
 - 2 methods: a function of the library of Julia: `pairs`
@@ -64,7 +64,7 @@ Each other refused method has reasons that no second method has in this form.
 - 2 methods: a range as a value: `UnitRange`
 - 2 methods: a type of the library of Julia: `Val`
 - 2 methods: a union, a computed type, or a type without the types in its braces, as a value; the type ColorTheme as a value is not in the language yet: step 4 of plan/pending/a-call-selects-its-method-when-the-program-runs.md gives it
-- 2 methods: an operation that Giulia does not have for a value with an open type; an index needs a value of an exact type, b gives Any; test it with `isa` first
+- 2 methods: an operation that Leia does not have for a value with an open type; an index needs a value of an exact type, b gives Any; test it with `isa` first
 
 ## The methods
 
@@ -138,17 +138,17 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedKernel.DocumentModule.is_element_collection(value)`: can run
 - `ProjecturedKernel.DocumentModule.get_document(x)`: can run
 - `ProjecturedKernel.DocumentModule.get_document_cell_type(x)`: accepted, can perhaps run
-- `ProjecturedKernel.DocumentModule.get_document_cell_type(::Type{T})`: refused, a type parameter in a form that Giulia does not have: `typename`; an argument or a field with the type `Type{T}`
+- `ProjecturedKernel.DocumentModule.get_document_cell_type(::Type{T})`: refused, a type parameter in a form that Leia does not have: `typename`; an argument or a field with the type `Type{T}`
 - `ProjecturedKernel.DocumentModule.get_document_native_type(::Type{T})`: refused, an argument or a field with the type `Type{T}`
 - `ProjecturedKernel.DocumentModule.get_document_schema_type(::Type{T})`: refused, an argument or a field with the type `Type{T}`
-- `ProjecturedKernel.DocumentModule._apply_schema_parameters(base, T::DataType)`: refused, a type parameter in a form that Giulia does not have: `typename`; a union, a computed type, or a type without the types in its braces, as a value
+- `ProjecturedKernel.DocumentModule._apply_schema_parameters(base, T::DataType)`: refused, a type parameter in a form that Leia does not have: `typename`; a union, a computed type, or a type without the types in its braces, as a value
 - `ProjecturedKernel.DocumentModule.find_declared_field_type(T::Type, name::Symbol)`: refused, a function of the library of Julia: `fieldindex`
 - `ProjecturedKernel.DocumentModule._check_declared_write(document, name::Symbol, value)`: accepted
 - `ProjecturedKernel.DocumentModule.convert_assigned_value(owner, declared_type::Type, value; name = nothing)`: refused, a union, a computed type, or a type without the types in its braces, as a value
 - `ProjecturedKernel.DocumentModule._check_constructed_field(document, name::Symbol, cell::AbstractCell{T}, ::Type{D})`: refused, an argument or a field with the type `Type{T}`
 - `ProjecturedKernel.DocumentModule._check_constructed_value(document, name::Symbol, cell::AbstractCell, declared_type::Type)`: refused, a union, a computed type, or a type without the types in its braces, as a value
 - `ProjecturedKernel.DocumentModule._get_cell_layout_value_type(T::Union)`: refused, a type of the library of Julia: `Union`; a union, a computed type, or a type without the types in its braces, as a value
-- `ProjecturedKernel.DocumentModule._get_cell_layout_value_type(T::Union{DataType, UnionAll})`: refused, a type parameter in a form that Giulia does not have: `UnionAll`; a type parameter in a form that Giulia does not have: `typename`
+- `ProjecturedKernel.DocumentModule._get_cell_layout_value_type(T::Union{DataType, UnionAll})`: refused, a type parameter in a form that Leia does not have: `UnionAll`; a type parameter in a form that Leia does not have: `typename`
 - `ProjecturedKernel.DocumentModule._wrap_list_value(list_type, value)`: refused, a type of the library of Julia: `AbstractArray`
 - `ProjecturedKernel.DocumentModule._wrap_list_write(document, name::Symbol, value)`: refused, a type of the library of Julia: `AbstractArray`
 - `ProjecturedKernel.DocumentModule.get_stored_value(value)`: refused, a function of the library of Julia: `eachindex`; a function of the library of Julia: `eltype`; a function of the library of Julia: `isassigned`; a function of the library of Julia: `isbitstype`; a function of the library of Julia: `map`
@@ -163,7 +163,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedKernel.ReferenceModule.is_position_reference_step(r::ARangeReferenceStep)`: accepted, can perhaps run
 - `Base.==(a::ARangeReferenceStep, b::ARangeReferenceStep)`: accepted, can perhaps run
 - `ProjecturedKernel.ReferenceModule.evaluate_reference_step(step::ARangeReferenceStep, document, default)`: refused, a function of the library of Julia: `applicable`
-- `ProjecturedKernel.ReferenceModule.evaluate_reference_step(step::ARangeReferenceStep, document::AbstractString, default)`: refused, an operation that Giulia does not have for a value with an open type; length needs a value of an exact type, document gives AbstractString; test it with `isa` first
+- `ProjecturedKernel.ReferenceModule.evaluate_reference_step(step::ARangeReferenceStep, document::AbstractString, default)`: refused, an operation that Leia does not have for a value with an open type; length needs a value of an exact type, document gives AbstractString; test it with `isa` first
 - `Base.==(a::AFieldReferenceStep, b::AFieldReferenceStep)`: accepted, can perhaps run
 - `ProjecturedKernel.ReferenceModule.evaluate_reference_step(step::AFieldReferenceStep, document, default)`: accepted, can perhaps run
 - `ProjecturedKernel.ReferenceModule.evaluate_reference_step(step::ReferenceStep, document)`: accepted, can perhaps run
@@ -178,7 +178,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedKernel.ReferenceModule.concat_references(a::ConcreteReference, b::Reference)`: accepted, can perhaps run
 - `ProjecturedKernel.ReferenceModule.concat_references(a::EmptyReference, b::ConcreteReference)`: accepted, can perhaps run
 - `ProjecturedKernel.ReferenceModule.get_reference_steps(path::Reference)`: accepted, can perhaps run
-- `ProjecturedKernel.ReferenceModule._has_recorded_type(document, type)`: refused, a type parameter in a form that Giulia does not have: `UnionAll`; a union, a computed type, or a type without the types in its braces, as a value
+- `ProjecturedKernel.ReferenceModule._has_recorded_type(document, type)`: refused, a type parameter in a form that Leia does not have: `UnionAll`; a union, a computed type, or a type without the types in its braces, as a value
 - `ProjecturedKernel.ReferenceModule.evaluate_reference(document, path::EmptyReference)`: accepted
 - `ProjecturedKernel.ReferenceModule.evaluate_reference(document, path::ConcreteReference)`: accepted
 - `ProjecturedKernel.ReferenceModule.get_valid_reference_prefix(document, path::EmptyReference)`: accepted
@@ -198,7 +198,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedKernel.ReferenceModule._step_binder_names!(names::Vector{Symbol}, s::PatStepRange)`: accepted, can perhaps run
 - `ProjecturedKernel.ReferenceModule._pattern_binder_names!(names::Vector{Symbol}, steps::Vector{PatStep})`: accepted, can perhaps run
 - `ProjecturedKernel.ReferenceModule._pattern_binder_names(steps::Vector{PatStep})`: accepted, can perhaps run
-- `ProjecturedKernel.ReferenceModule._type_step_matches(nodetype, T)`: refused, an operation that Giulia does not have for these types; `<:` needs a type, T gives Any; test it with `isa DataType` first
+- `ProjecturedKernel.ReferenceModule._type_step_matches(nodetype, T)`: refused, an operation that Leia does not have for these types; `<:` needs a type, T gives Any; test it with `isa DataType` first
 - `ProjecturedKernel.ReferenceModule._type_step_node_type(p::Reference)`: accepted, can perhaps run
 - `ProjecturedKernel.ReferenceModule._rule_bind!(bindings::ReferenceRuleBindings, name::Symbol, value)`: refused, a dictionary or a set: `Dict`
 - `ProjecturedKernel.ReferenceModule._match_value(value, pat::PatValueLiteral, b::ReferenceRuleBindings)`: refused, a dictionary or a set: `Dict`
@@ -280,7 +280,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedKernel.IoMapModule.get_iomap_projection(iomap::IoMap)`: accepted, can perhaps run
 - `ProjecturedKernel.IoMapModule.make_reconciled_child_iomaps_cell(elements_fn, make_iomap)`: refused, a dictionary or a set: `IdDict`; a function of the library of Julia: `enumerate`; a function of the library of Julia: `sizehint!`
 - `ProjecturedKernel.IoMapModule._map_element_positions(elements)`: refused, a dictionary or a set: `IdDict`; a function of the library of Julia: `enumerate`; a function of the library of Julia: `haskey`
-- `ProjecturedKernel.IoMapModule._get_element_index(places, element, placed::Int)`: refused, an operation that Giulia does not have for a value with an open type; `==` needs a value of an exact type, index gives Any; test it with `isa` first
+- `ProjecturedKernel.IoMapModule._get_element_index(places, element, placed::Int)`: refused, an operation that Leia does not have for a value with an open type; `==` needs a value of an exact type, index gives Any; test it with `isa` first
 - `ProjecturedKernel.IoMapModule.make_reconciled_child_iomap_cell(value_fn, make_iomap)`: accepted, can perhaps run
 
 ### kernel/projection
@@ -327,7 +327,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedKernel.ProjectionModule._dispatch_print(p, doc, out; recursion, context)`: refused, a field whose name is a value, or a question about the fields of a type: `getproperty`
 - `ProjecturedKernel.ProjectionModule._is_fixed_children(x)`: accepted, can perhaps run
 - `ProjecturedKernel.ProjectionModule._carries_marker(x::Document)`: accepted, can perhaps run
-- `ProjecturedKernel.ProjectionModule._has_fixed_children(out)`: refused, an operation that Giulia does not have for a value with an open type; the name of a field needs a value of an exact type, fname gives Any; test it with `isa` first
+- `ProjecturedKernel.ProjectionModule._has_fixed_children(out)`: refused, an operation that Leia does not have for a value with an open type; the name of a field needs a value of an exact type, fname gives Any; test it with `isa` first
 - `ProjecturedKernel.ProjectionModule._find_conditional(out)`: accepted, can perhaps run
 - `ProjecturedKernel.ProjectionModule._is_marker(v)`: can run
 - `ProjecturedKernel.ProjectionModule._is_marker_bearing_subnode(child)`: accepted
@@ -335,9 +335,9 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedKernel.ProjectionModule._find_sections(out)`: accepted, can perhaps run
 - `ProjecturedKernel.ProjectionModule._key_leaf_path_cells(doc, in_field::Symbol, value_field::Symbol)`: refused, a function of the library of Julia: `String`
 - `ProjecturedKernel.ProjectionModule._find_collection(out)`: accepted, can perhaps run
-- `ProjecturedKernel.ProjectionModule._with_path_cells(node, cells::NamedTuple)`: refused, `f(items...)`; a function of the library of Julia: `haskey`; a list from a rule; a type parameter in a form that Giulia does not have: `typename`
+- `ProjecturedKernel.ProjectionModule._with_path_cells(node, cells::NamedTuple)`: refused, `f(items...)`; a function of the library of Julia: `haskey`; a list from a rule; a type parameter in a form that Leia does not have: `typename`
 - `ProjecturedKernel.ProjectionModule._make_node_path_cells(p, doc, iomap_cell)`: accepted
-- `ProjecturedKernel.ProjectionModule._dtype(x)`: refused, a type parameter in a form that Giulia does not have: `typename`
+- `ProjecturedKernel.ProjectionModule._dtype(x)`: refused, a type parameter in a form that Leia does not have: `typename`
 - `ProjecturedKernel.ProjectionModule._atomic_print(p, doc, out)`: accepted
 - `ProjecturedKernel.ProjectionModule._project_output_cell(child_cell)`: accepted, can perhaps run
 - `ProjecturedKernel.ProjectionModule._reconcile_element_iomaps(doc, field::Symbol; recursion, context)`: refused, a field whose name is a value, or a question about the fields of a type: `getproperty`; a function of the library of Julia: `String`
@@ -387,14 +387,14 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.CollectionModule._elems(cv::ReactiveCellVector)`: accepted
 - `Base.iterate(cv::ReactiveCellVector, s...)`: refused, `f(items...)`; a variable number of arguments
 - `Base.getindex(cv::ReactiveCellVector, i::Integer)`: accepted
-- `Base.get(cv::CellVector, i::Integer, default)`: refused, an operation that Giulia does not have for a value with an open type; length needs a value of an exact type, cv gives CellVector; test it with `isa` first
+- `Base.get(cv::CellVector, i::Integer, default)`: refused, an operation that Leia does not have for a value with an open type; length needs a value of an exact type, cv gives CellVector; test it with `isa` first
 - `ProjecturedKernel.ProjectionModule.make_children_container(cells::Vector)`: accepted
 - `ProjecturedKernel.ProjectionModule.make_children_container(thunk::Function)`: accepted
 
 ### platform/domain
 
 - `ProjecturedPlatform.DomainModule.InsertionCandidates()`: refused, a dictionary or a set: `Dict`
-- `ProjecturedPlatform.DomainModule.make_name_completion(candidates::InsertionCandidates)`: refused, a closure or a local function in a form that Giulia does not have: `a default value`
+- `ProjecturedPlatform.DomainModule.make_name_completion(candidates::InsertionCandidates)`: refused, a closure or a local function in a form that Leia does not have: `a default value`
 - `ProjecturedPlatform.DomainModule.find_declared_place_type(reference)`: refused, a function of the library of Julia: `eltype`
 
 ### platform/primitive
@@ -409,12 +409,12 @@ Each other refused method has reasons that no second method has in this form.
 
 ### platform/projection
 
-- `ProjecturedPlatform.ProjectionAlgebraModule.ChainingProjection(ps...)`: refused, a function of the library of Giulia with values that it does not take: `collect with 2 values`; a variable number of arguments
+- `ProjecturedPlatform.ProjectionAlgebraModule.ChainingProjection(ps...)`: refused, a function of the library of Leia with values that it does not take: `collect with 2 values`; a variable number of arguments
 - `ProjecturedKernel.ProjectionModule.print_document(seq::ChainingProjection, recursion, input, ctx::PrinterContext)`: accepted
 - `ProjecturedPlatform.ProjectionAlgebraModule._seq_stage(p, recursion, prev::Cell, ctx)`: accepted
 - `ProjecturedKernel.ProjectionModule.read_intent(seq::ChainingProjection, recursion, change::Intent, iomap::ChainingIoMap)`: accepted
 - `ProjecturedPlatform.ProjectionAlgebraModule._read_chain_from(seq::ChainingProjection, recursion, change::Intent, iomap::ChainingIoMap, last_i::Int)`: accepted
-- `ProjecturedPlatform.ProjectionAlgebraModule.TypeDispatchingProjection(pairs::Pair...)`: refused, a function of the library of Giulia with values that it does not take: `collect with 2 values`; a type of the library of Julia: `Pair`; a variable number of arguments
+- `ProjecturedPlatform.ProjectionAlgebraModule.TypeDispatchingProjection(pairs::Pair...)`: refused, a function of the library of Leia with values that it does not take: `collect with 2 values`; a type of the library of Julia: `Pair`; a variable number of arguments
 - `ProjecturedKernel.ProjectionModule.print_document(tdp::TypeDispatchingProjection, recursion, input, ctx::PrinterContext)`: refused, a union, a computed type, or a type without the types in its braces, as a value
 - `ProjecturedKernel.ProjectionModule.read_intent(tdp::TypeDispatchingProjection, recursion, change::Intent, iomap)`: refused, a union, a computed type, or a type without the types in its braces, as a value
 - `ProjecturedKernel.ProjectionModule.print_document(rp::RecursiveProjection, recursion, input, ctx::PrinterContext)`: accepted
@@ -426,7 +426,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.StyleModule.make_style_color(red, green, blue, alpha)`: accepted
 - `ProjecturedPlatform.StyleModule.is_color_equal(c1::StyleColor, c2::StyleColor)`: accepted
 - `ProjecturedPlatform.StyleModule.color_interpolate(c1::StyleColor, c2::StyleColor, ratio::Real)`: accepted
-- `ProjecturedPlatform.StyleModule.compute_relative_luminance(color::StyleColor)`: refused, an operation that Giulia does not have for these types; `^` needs Int, the value gives Float64
+- `ProjecturedPlatform.StyleModule.compute_relative_luminance(color::StyleColor)`: refused, an operation that Leia does not have for these types; `^` needs Int, the value gives Float64
 - `ProjecturedPlatform.StyleModule.compute_contrast_ratio(a::StyleColor, b::StyleColor)`: accepted
 - `ProjecturedPlatform.StyleModule.PaletteColor(hue::Symbol, step::Integer; alpha::Real = 1.0, minimum_contrast::Real = 0.0, against::Union{Nothing, StyleColor} = nothing)`: accepted
 - `ProjecturedPlatform.StyleModule.ColorRole(role::Symbol; alpha::Real = 1.0)`: can run
@@ -438,9 +438,9 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.StyleModule.get_palette(::Val{:radix})`: refused, a type of the library of Julia: `Val`
 - `ProjecturedPlatform.StyleModule.ACStyleFont(family::AbstractString, size::Integer; weight::Integer = 400, italic::Bool = false)`: refused, a function of the library of Julia: `String`
 - `ProjecturedPlatform.StyleModule.font_logical_size(font::StyleFont)`: accepted
-- `ProjecturedPlatform.StyleModule._u16(b, o)`: refused, an operation that Giulia does not have for a value with an open type; an index needs a value of an exact type, b gives Any; test it with `isa` first
+- `ProjecturedPlatform.StyleModule._u16(b, o)`: refused, an operation that Leia does not have for a value with an open type; an index needs a value of an exact type, b gives Any; test it with `isa` first
 - `ProjecturedPlatform.StyleModule._s16(b, o)`: accepted
-- `ProjecturedPlatform.StyleModule._u32(b, o)`: refused, an operation that Giulia does not have for a value with an open type; an index needs a value of an exact type, b gives Any; test it with `isa` first
+- `ProjecturedPlatform.StyleModule._u32(b, o)`: refused, an operation that Leia does not have for a value with an open type; an index needs a value of an exact type, b gives Any; test it with `isa` first
 - `ProjecturedPlatform.StyleModule._s32(b, o)`: accepted
 - `ProjecturedPlatform.StyleModule.font_file(path::AbstractString)`: refused, a function of the library of Julia: `String`
 - `ProjecturedPlatform.StyleModule.FontStore()`: refused, a dictionary or a set: `Dict`
@@ -468,7 +468,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.StyleModule.compute_caret_offsets(measure::FontFileMeasure, text, font::StyleFont)`: refused, a function of the library of Julia: `first`
 - `ProjecturedPlatform.StyleModule.compute_text_extent(measure::TextMeasure, text, font::StyleFont)`: accepted
 - `ProjecturedPlatform.StyleModule.compute_text_extent(box::StringBox)`: accepted
-- `ProjecturedPlatform.StyleModule._round_up(value::Real)`: refused, a function of the library of Giulia with values that it does not take: `ceil with 2 values`; a function of the library of Julia: `round with keywords`
+- `ProjecturedPlatform.StyleModule._round_up(value::Real)`: refused, a function of the library of Leia with values that it does not take: `ceil with 2 values`; a function of the library of Julia: `round with keywords`
 - `ProjecturedPlatform.StyleModule._natural_distance(metrics::FontMetrics)`: accepted, can perhaps run
 - `ProjecturedPlatform.StyleModule.compute_line_distance(::SingleSpacing, metrics::FontMetrics)`: accepted, can perhaps run
 - `ProjecturedPlatform.StyleModule.compute_baseline_offset(spacing::LineSpacing, metrics::FontMetrics)`: accepted, can perhaps run
@@ -527,7 +527,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.TextModule.make_hinted_text(content_thunk; empty_thunk, placeholder::AbstractString, style::StyleText, pointer_shape::Union{Nothing, Symbol} = nothing)`: accepted
 - `ProjecturedPlatform.TextModule.TextBlock(lines::Vector{<:TextDocument})`: accepted
 - `ProjecturedPlatform.TextModule.TextLine(spans::Vector{<:TextDocument}; indentation::Integer = 0, gutter = nothing, fold = nothing, wraps::Bool = true)`: accepted
-- `ProjecturedPlatform.TextModule.TextLine(spans::TextDocument...; indentation::Integer = 0, gutter = nothing, fold = nothing, wraps::Bool = true)`: refused, a function of the library of Giulia with values that it does not take: `collect with 2 values`; a variable number of arguments
+- `ProjecturedPlatform.TextModule.TextLine(spans::TextDocument...; indentation::Integer = 0, gutter = nothing, fold = nothing, wraps::Bool = true)`: refused, a function of the library of Leia with values that it does not take: `collect with 2 values`; a variable number of arguments
 - `ProjecturedPlatform.TextModule._is_line_edit(block::TextBlock, start::Int, stop::Int, replacement::AbstractString, line_index = get_flat_offsets(block))`: refused, a function of the library of Julia: `==`; a function of the library of Julia: `view`; a range as a value
 - `ProjecturedPlatform.TextModule.make_text_block(content::AbstractString, style::StyleText)`: refused, a function of the library of Julia: `split`
 - `ProjecturedPlatform.TextModule._make_text_block_line(text::AbstractString, style::StyleText)`: refused, a function of the library of Julia: `String`
@@ -549,7 +549,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.TextModule._read_lowered_gesture(block::TextBlock, evt, line_index = nothing)`: accepted
 - `ProjecturedPlatform.TextModule._lower_unless_line_edit(block::TextBlock, op::ReplaceTextRangeOperation, line_index = get_flat_offsets(block))`: accepted
 - `ProjecturedPlatform.TextModule._lower_text_range(block::TextBlock, op::ReplaceTextRangeOperation, line_index = get_flat_offsets(block))`: refused, a function of the library of Julia: `something`; a type of the library of Julia: `Some`
-- `ProjecturedPlatform.TextModule._make_image_edit(text::TextBlock, s::Int, e::Int, replacement::AbstractString, line_index = get_flat_offsets(text))`: refused, an operation that Giulia does not have for a value with an open type; length needs a value of an exact type, replacement gives AbstractString; test it with `isa` first
+- `ProjecturedPlatform.TextModule._make_image_edit(text::TextBlock, s::Int, e::Int, replacement::AbstractString, line_index = get_flat_offsets(text))`: refused, an operation that Leia does not have for a value with an open type; length needs a value of an exact type, replacement gives AbstractString; test it with `isa` first
 - `ProjecturedPlatform.TextModule.is_text_element_write(op)`: can run
 - `ProjecturedPlatform.TextModule.TextToGraphics(; start_x::Int = 0, start_y::Int = 0, measure::TextMeasure, line_spacing = SingleSpacing(), theme = nothing, blink_period = 1.0)`: accepted
 - `ProjecturedPlatform.TextModule._get_plain_text_color(::Nothing)`: refused, a union, a computed type, or a type without the types in its braces, as a value; the type TextTheme as a value is not in the language yet: step 4 of plan/pending/a-call-selects-its-method-when-the-program-runs.md gives it
@@ -563,12 +563,12 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.TextModule._is_live_selection(value)`: can run
 - `ProjecturedKernel.ProjectionModule.print_document(p::TextToGraphics, recursion, styled::TextBlock, ctx::PrinterContext)`: accepted
 - `ProjecturedPlatform.TextModule._make_selection_marks(p, overlay::Cell, is_live::Cell, space, clock = nothing)`: refused, a dictionary or a set: `Dict`; a function of the library of Julia: `delete!`; a function of the library of Julia: `haskey`; a function of the library of Julia: `keys`
-- `ProjecturedPlatform.TextModule._print_text_lines(p::_TextLayoutProjection, spacing::LineSpacing, styled::TextBlock, space)`: refused, a closure or a local function in a form that Giulia does not have: `more than one method`; a dictionary or a set: `Dict`; a dictionary or a set: `IdDict`; a dictionary or a set: `Set`; a function of the library of Julia: `delete!`; a function of the library of Julia: `enumerate`; a function of the library of Julia: `get!`; a function of the library of Julia: `haskey`; a function of the library of Julia: `keys`
+- `ProjecturedPlatform.TextModule._print_text_lines(p::_TextLayoutProjection, spacing::LineSpacing, styled::TextBlock, space)`: refused, a closure or a local function in a form that Leia does not have: `more than one method`; a dictionary or a set: `Dict`; a dictionary or a set: `IdDict`; a dictionary or a set: `Set`; a function of the library of Julia: `delete!`; a function of the library of Julia: `enumerate`; a function of the library of Julia: `get!`; a function of the library of Julia: `haskey`; a function of the library of Julia: `keys`
 - `ProjecturedPlatform.TextModule._make_span_shape_regions(text::TextBlock, coordinates)`: accepted
 - `ProjecturedPlatform.TextModule._has_span_shape(text::TextBlock)`: accepted
 - `ProjecturedPlatform.TextModule._line_groups(styled::TextBlock)`: refused, a function of the library of Julia: `enumerate`
 - `ProjecturedPlatform.TextModule._find_group_line(styled::TextBlock, group)`: accepted
-- `ProjecturedPlatform.TextModule._layout_group(p::_TextLayoutProjection, spacing::LineSpacing, group, y0::Int, cursor_pos, collect_spans::Bool, block_font::Cell)`: refused, a dictionary or a set: `Dict`; a dictionary or a set: `Set`; a function of the library of Giulia with values that it does not take: `collect with 2 values`; a function of the library of Julia: `String`; a function of the library of Julia: `enumerate`; a function of the library of Julia: `filter!`; a function of the library of Julia: `pushfirst!`; a list from a rule; a range as a value
+- `ProjecturedPlatform.TextModule._layout_group(p::_TextLayoutProjection, spacing::LineSpacing, group, y0::Int, cursor_pos, collect_spans::Bool, block_font::Cell)`: refused, a dictionary or a set: `Dict`; a dictionary or a set: `Set`; a function of the library of Leia with values that it does not take: `collect with 2 values`; a function of the library of Julia: `String`; a function of the library of Julia: `enumerate`; a function of the library of Julia: `filter!`; a function of the library of Julia: `pushfirst!`; a list from a rule; a range as a value
 - `ProjecturedPlatform.TextModule._GroupLayout(spacing::LineSpacing, y0::Int, start_x::Int)`: refused, a dictionary or a set: `Dict`
 - `ProjecturedPlatform.TextModule._close_line!(g::_GroupLayout, p::_TextLayoutProjection, font, counts::Bool, collect_spans::Bool)`: accepted
 - `ProjecturedPlatform.TextModule._layout_overlay(p::_TextLayoutProjection, spacing::LineSpacing, styled::TextBlock, sel, block_font::Cell, places::_TextPlaces)`: accepted
@@ -623,20 +623,20 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedKernel.ProjectionModule.map_reference_forward(::SyntaxLeafToText, iomap, reference)`: refused, `f(items...)`
 - `ProjecturedPlatform.SyntaxModule._make_leaf_lines(leaf::SyntaxLeaf)`: refused, a function of the library of Julia: `append!`; a function of the library of Julia: `enumerate`
 - `ProjecturedKernel.ProjectionModule.print_document(p::SyntaxLeafToText, recursion, leaf::SyntaxLeaf, ctx::PrinterContext)`: refused, `f(items...)`
-- `ProjecturedPlatform.SyntaxModule._default_marker_eligible(node)`: refused, an operation that Giulia does not have for a value with an open type; length needs a value of an exact type, get_syntax_children(Any) gives Union{Nothing,CellVector}; test it with `isa` first
+- `ProjecturedPlatform.SyntaxModule._default_marker_eligible(node)`: refused, an operation that Leia does not have for a value with an open type; length needs a value of an exact type, get_syntax_children(Any) gives Union{Nothing,CellVector}; test it with `isa` first
 - `ProjecturedPlatform.SyntaxModule.SyntaxCompoundToText(; indent_size::Int = 2, expanded_marker::TextString = TextString(""), collapsed_marker::TextString = TextString(""), marker_eligible = _default_marker_eligible, theme = nothing, text_folds::Bool = false)`: accepted
 - `ProjecturedPlatform.SyntaxModule._is_folded_by_syntax(p::SyntaxCompoundToText, node::SyntaxCompound)`: accepted
 - `ProjecturedPlatform.SyntaxModule._shift_child_cursor(inner, child_elements, elements, range::UnitRange{Int})`: refused, a range as a value: `UnitRange`
 - `ProjecturedPlatform.SyntaxModule._get_span_bounds(path)`: accepted, can perhaps run
 - `ProjecturedPlatform.SyntaxModule._child_elem_range(iomap::SyntaxCompoundToTextIoMap, child_i::Int, tail)`: refused, a range as a value
-- `ProjecturedKernel.ProjectionModule.map_reference_forward(p::SyntaxCompoundToText, iomap::SyntaxCompoundToTextIoMap, reference)`: refused, a function of the library of Giulia with values that it does not take: `sum with keywords`; a function of the library of Julia: `String`; a list from a rule
+- `ProjecturedKernel.ProjectionModule.map_reference_forward(p::SyntaxCompoundToText, iomap::SyntaxCompoundToTextIoMap, reference)`: refused, a function of the library of Leia with values that it does not take: `sum with keywords`; a function of the library of Julia: `String`; a list from a rule
 - `ProjecturedKernel.ProjectionModule.print_document(p::SyntaxCompoundToText, recursion, node::SyntaxCompound, ctx::PrinterContext)`: refused, `f(items...)`; a dictionary or a set: `IdDict`; a dictionary or a set: `Set`; a function of the library of Julia: `delete!`; a function of the library of Julia: `enumerate`; a function of the library of Julia: `get!`; a function of the library of Julia: `keys`; a list from a rule
 - `ProjecturedPlatform.SyntaxModule._LineRecord(spans::Vector{TextDocument}, indentation::Int, is_chrome::Bool)`: can run
 - `ProjecturedPlatform.SyntaxModule._make_first_line_record()`: can run
 - `ProjecturedPlatform.SyntaxModule._span_len(::_LineBreak)`: can run
 - `ProjecturedPlatform.SyntaxModule._span_len(indentation::_LineIndentation)`: accepted, can perhaps run
 - `ProjecturedPlatform.SyntaxModule._is_empty_run(run)`: accepted
-- `ProjecturedPlatform.SyntaxModule._compute_output_lines(block::TextBlock, chrome_lines = nothing)`: refused, a function of the library of Giulia with values that it does not take: `collect with 2 values`; a function of the library of Julia: `enumerate`
+- `ProjecturedPlatform.SyntaxModule._compute_output_lines(block::TextBlock, chrome_lines = nothing)`: refused, a function of the library of Leia with values that it does not take: `collect with 2 values`; a function of the library of Julia: `enumerate`
 - `ProjecturedPlatform.SyntaxModule._build_flat_entries(lines::Vector{_LineRecord})`: refused, a function of the library of Julia: `append!`; a function of the library of Julia: `enumerate`
 - `ProjecturedPlatform.SyntaxModule._compute_flat_entries(iomap)`: accepted
 - `ProjecturedPlatform.SyntaxModule._compute_child_lines(iomap)`: accepted
@@ -667,7 +667,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.SyntaxModule._deco_span(deco, key, make)`: refused, a function of the library of Julia: `get!`
 - `ProjecturedPlatform.SyntaxModule._active_marker(p::SyntaxCompoundToText, node::SyntaxCompound)`: accepted
 - `ProjecturedPlatform.SyntaxModule._span_len(s::TextString)`: accepted
-- `ProjecturedPlatform.SyntaxModule._get_text_lines(text::TextBlock)`: refused, a function of the library of Giulia with values that it does not take: `collect with 2 values`
+- `ProjecturedPlatform.SyntaxModule._get_text_lines(text::TextBlock)`: refused, a function of the library of Leia with values that it does not take: `collect with 2 values`
 - `ProjecturedPlatform.SyntaxModule._get_text_lines(text)`: can run
 - `ProjecturedPlatform.SyntaxModule._split_span_path(path)`: accepted
 - `ProjecturedPlatform.SyntaxModule._parse_content_range(path)`: accepted
@@ -681,7 +681,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.SyntaxModule.InsertionToSyntaxLeaf(commit; prefix::AbstractString = , suffix::AbstractString = , candidates = InsertionCandidates(), completion = make_name_completion(candidates), commit_at_key = nothing, cancel = nothing, popup::Bool = false, theme = nothing, label = nothing, value = nothing, hint = nothing, placeholder::Union{Nothing, AbstractString, Function} = nothing)`: refused, a function of the library of Julia: `String`; a function of the library of Julia: `something`
 - `ProjecturedPlatform.SyntaxModule._with_insertion_place(p::InsertionToSyntaxLeaf, place)`: accepted
 - `ProjecturedKernel.ProjectionModule.print_document(p::InsertionToSyntaxLeaf, recursion, ins, ctx::PrinterContext)`: refused, `f(; options...)` or `(; options...)`; a function of the library of Julia: `something`
-- `ProjecturedPlatform.SyntaxModule.DocumentInsertionToSyntaxLeaf(; theme = nothing)`: refused, a closure or a local function in a form that Giulia does not have: `a default value`
+- `ProjecturedPlatform.SyntaxModule.DocumentInsertionToSyntaxLeaf(; theme = nothing)`: refused, a closure or a local function in a form that Leia does not have: `a default value`
 - `ProjecturedPlatform.SyntaxModule.InsertionNothingToSyntaxLeaf(; theme = nothing)`: accepted
 
 ### platform/task
@@ -691,8 +691,8 @@ Each other refused method has reasons that no second method has in this form.
 
 ### domain/json
 
-- `ProjecturedJSON.JsonModule.JsonObject(pairs::Pair{<:AbstractString}...)`: refused, a function of the library of Julia: `String`; a type of the library of Julia: `Pair`; a type parameter in a form that Giulia does not have; a variable number of arguments
-- `ProjecturedJSON.JsonModule.JsonInsertionToSyntaxLeaf(; theme = nothing)`: refused, a closure or a local function in a form that Giulia does not have: `a default value`
+- `ProjecturedJSON.JsonModule.JsonObject(pairs::Pair{<:AbstractString}...)`: refused, a function of the library of Julia: `String`; a type of the library of Julia: `Pair`; a type parameter in a form that Leia does not have; a variable number of arguments
+- `ProjecturedJSON.JsonModule.JsonInsertionToSyntaxLeaf(; theme = nothing)`: refused, a closure or a local function in a form that Leia does not have: `a default value`
 - `ProjecturedJSON.JsonModule.JsonToSyntax(; theme = nothing, syntax_theme = nothing)`: refused, a type of the library of Julia: `Pair`
 - `ProjecturedJSON.JsonModule.json_escape(s::AbstractString)`: refused, a function of the library of Julia: `String`; a function of the library of Julia: `codepoint`; a function of the library of Julia: `string with keywords`
 

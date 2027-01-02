@@ -7,8 +7,8 @@ What a run found about one definition.
 - `part`: the part of the program, or an empty text for the whole program.
 - `kind`, `name`, `area`: the kind, the name with the arguments, and the row of the report for its file.
 - `hash`: the hash of its Julia code without the comments.
-- `is_accepted`: whether neither the table nor Giulia has a reason against it.
-- `can_run`: `yes`, `no`, or `perhaps` when only the upper limit of the count has it. It is `unknown` when Giulia did not
+- `is_accepted`: whether neither the table nor Leia has a reason against it.
+- `can_run`: `yes`, `no`, or `perhaps` when only the upper limit of the count has it. It is `unknown` when Leia did not
   get the program, and then `is_accepted` says only what the table finds.
 - `reasons`: the reasons against it.
 """
@@ -23,21 +23,21 @@ struct DefinitionRow
     reasons::String
 end
 
-"Whether Giulia got the program that the row is from."
+"Whether Leia got the program that the row is from."
 is_measured(row::DefinitionRow) = row.can_run != "unknown"
 
-"What a run found. `day` is its date, and the three versions are those of the program, of Giulia and of Julia."
+"What a run found. `day` is its date, and the three versions are those of the program, of Leia and of Julia."
 struct DayRecord
     day::String
     program_version::String
-    giulia_version::String
+    leia_version::String
     julia_version::String
     definitions::Vector{DefinitionRow}
     tests::Vector{TestRow}
 end
 
 "The rows for the definitions of a program that a person wrote."
-function make_definition_rows(program::ConvertedProgram, answer::GiuliaAnswer)
+function make_definition_rows(program::ConvertedProgram, answer::LeiaAnswer)
     states = find_states(program, answer)
     rules = program.names.rules
     rows = DefinitionRow[]
@@ -60,7 +60,7 @@ const DAY_RECORD_FILE = "day-record.tsv"
 function write_day_record(io::IO, record::DayRecord)
     write_row(kind, values) = println(io, join([kind; [replace(string(value), r"\s+" => " ") for value in values]], "\t"))
     write_fields(kind, row) = write_row(kind, [getfield(row, name) for name in fieldnames(typeof(row))])
-    write_row("run", (record.day, record.program_version, record.giulia_version, record.julia_version))
+    write_row("run", (record.day, record.program_version, record.leia_version, record.julia_version))
     foreach(row -> write_fields("definition", row), record.definitions)
     foreach(row -> write_fields("test", row), record.tests)
     return nothing

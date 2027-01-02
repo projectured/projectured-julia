@@ -1,8 +1,8 @@
 # Tests the rules for the package JSON, with the tests of the package itself and with many texts.
 #
-#     julia --startup-file=no --project=<a project with JSON> tool/converter/test/package/package-tests.jl [<giulia> [<folder>]]
+#     julia --startup-file=no --project=<a project with JSON> tool/converter/test/package/package-tests.jl [<leia> [<folder>]]
 #
-# Without <giulia>, all tests run in Julia only. Three checks fail there, because the tests stand in a module of their own and in functions. With
+# Without <leia>, all tests run in Julia only. Three checks fail there, because the tests stand in a module of their own and in functions. With
 # it, the tests run in both languages. <folder> gets the reports of the converter and the file `tests.tsv`, which names the outcome of each test
 # in both languages and the cause of a difference. Such a difference is no error of this script, because the package can do more than the program.
 
@@ -64,7 +64,7 @@ function make_texts()
     return unique!(texts)
 end
 
-"Whether a value has a `BigFloat` that is a `Float64` too. The package makes one from a text such as `0e347`, and a program in Giulia makes a `Float64`."
+"Whether a value has a `BigFloat` that is a `Float64` too. The package makes one from a text such as `0e347`, and a program in Leia makes a `Float64`."
 has_rounded_number(value) = value isa BigFloat ? isfinite(Float64(value)) : value isa Union{AbstractDict, Vector{Any}} && any(has_rounded_number, values(value))
 
 """
@@ -107,8 +107,8 @@ else
         for name in sort!(collect(keys(JSON_RULES.parts)); rev = true)
             run = run_part(JSON_RULES, name, abspath(ARGS[1]), RESULT_FOLDER)
             foreach(fault -> println(name, " fault: ", first(replace(fault, r"\s+" => " "), 600)), run.faults)
-            foreach(row -> println(io, join((name, row.name, row.julia, row.giulia, replace(row.fault, r"\s+" => " ")), '\t')), run.tests)
-            println(name, ": ", length(run.tests), " tests, ", count(row -> row.julia == "passed" && row.giulia == "passed", run.tests), " pass in both languages")
+            foreach(row -> println(io, join((name, row.name, row.julia, row.leia, replace(row.fault, r"\s+" => " ")), '\t')), run.tests)
+            println(name, ": ", length(run.tests), " tests, ", count(row -> row.julia == "passed" && row.leia == "passed", run.tests), " pass in both languages")
             flush(stdout); flush(io)
         end
     end

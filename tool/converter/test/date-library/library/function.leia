@@ -1,0 +1,9 @@
+# The smallest item, as in the library of Leia. The bodies are shorter.
+
+function minimum₇₂₀₁(measure::F, items::I)::Any where {F, I}
+    return minimum(map(measure, collect(items)))
+end
+
+function minimum₇₂₀₁(items::I)::Any where {I}
+    return minimum(collect(items))
+end

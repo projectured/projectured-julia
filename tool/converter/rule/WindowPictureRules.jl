@@ -11,6 +11,6 @@ let names = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSDL"]
     find_area(path) = (parts = splitpath(path); length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[1])
     make_editor_rules("the window with the JSON example", [get_editor_modules(names); WindowPicture],
         [get_editor_entries(names); joinpath(@__DIR__, "WindowPicture.jl")], find_area;
-        branch = "window", replacements = ["EditorReplacements.gl", "WindowReplacements.gl"],
+        branch = "window", replacements = ["EditorReplacements.leia", "WindowReplacements.leia"],
         parts = Dict("window" => ProgramPart([:test_window_picture, :test_window_events, :run_draws], Module[WindowPictureTest], [joinpath(@__DIR__, "WindowPictureTest.jl")])))
 end

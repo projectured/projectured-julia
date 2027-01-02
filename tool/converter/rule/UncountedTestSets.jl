@@ -1,4 +1,4 @@
-# The test sets that do not count for the editor in Giulia: they test Julia itself, or a tool of the tests.
+# The test sets that do not count for the editor in Leia: they test Julia itself, or a tool of the tests.
 # The user decided about the first four kinds on 2026-12-29 and about the fifth on 2026-12-30, and a new set needs a word of the user.
 # A set enters this list only after somebody read its text. A set that is only difficult does not go here.
 # The count shows these sets in a row of their own, and not as passed.
@@ -17,7 +17,7 @@ const UNCOUNTED_TEST_SETS = [
         :test_julia_parser_a_real_file_keeps_every_comment_in_order,
         :test_julia_expression_every_Julia_example_becomes_the_Expr_of_its_own_text,
         :test_julia_to_syntax_the_print_of_each_comment_is_Julia_that_parses],
-    "a text with `module`, `using` or `import`, which the parser of Giulia does not take" => [
+    "a text with `module`, `using` or `import`, which the parser of Leia does not take" => [
         :test_julia_expression_source_keeps_its_meaning_through_the_document,
         :test_julia_parser_a_comment_after_a_statement_on_its_line_is_the_end_of_line_comment_of_that_statement,
         :test_julia_parser_a_whole_file_is_a_document, :test_julia_parser_blocks_that_carry_a_body,

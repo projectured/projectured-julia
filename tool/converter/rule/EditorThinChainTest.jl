@@ -1,5 +1,5 @@
 # The tests of the methods that the key press of `EditorThinChain.jl` runs. They run in Julia and
-# in Giulia, and the day report compares the results. A test set has the name of its method.
+# in Leia, and the day report compares the results. A test set has the name of its method.
 
 module EditorThinChainTest
 
@@ -60,7 +60,7 @@ function has_same_parts(a, b)::Bool
     return true
 end
 
-"Whether two lists or two tuples have the same count of items and the same items, as [`has_same_parts`](@ref) says. Each has a method, so Giulia knows the list for each index."
+"Whether two lists or two tuples have the same count of items and the same items, as [`has_same_parts`](@ref) says. Each has a method, so Leia knows the list for each index."
 function has_same_items(a::Vector, b::Vector)::Bool
     length(a) == length(b) || return false
     for place in 1:length(a)

@@ -9,7 +9,7 @@ const KEYS = ["left" => 1073741904, "right" => 1073741903, "up" => 1073741906, "
     "backspace" => 8, "delete" => 127, "return" => 13, "tab" => 9, "escape" => 27]
 const MODIFIERS = [0, 0, 0, 0, 0, 1, 64, 256]          # nothing, shift, control and alt
 
-# The start number is one of those whose inputs reach no fault of the editor. The plan `the-json-window-runs-in-giulia.md` names the
+# The start number is one of those whose inputs reach no fault of the editor. The plan `the-json-window-runs-in-leia.md` names the
 # faults that other start numbers reach.
 const STATE = Ref(2027)
 

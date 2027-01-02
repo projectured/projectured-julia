@@ -29,7 +29,7 @@ end
 
 """
 The code `x` of a tuple whose parts go behind a `;`. The empty tuple of a branch, as in `(is_short ? (count = 1,) : ())...`, becomes the empty tuple
-with names. Julia takes both there, and Giulia takes only the parts of a tuple with names.
+with names. Julia takes both there, and Leia takes only the parts of a tuple with names.
 """
 function name_empty_tuples(x)
     x == Expr(:tuple) && return Expr(:tuple, Expr(:parameters))
@@ -42,8 +42,8 @@ end
 is_named_tuple(x) = get_head(x) === :tuple && any(item -> get_head(item) in (:(=), :parameters, :kw), x.args)
 
 """
-The code of a value that a tuple with names has as a part. Giulia has no tuple with names whose part has such a type, so the
-part gets an open type. The code shows this for a tuple, and a message of Giulia says it for each other value.
+The code of a value that a tuple with names has as a part. Leia has no tuple with names whose part has such a type, so the
+part gets an open type. The code shows this for a tuple, and a message of Leia says it for each other value.
 """
 function open_named_part(c::Conversion, x)
     is_open = is_named_tuple(x) || :open_named_parts in c.forms && !(x isa Union{Number, String, Char, QuoteNode, Nothing})
@@ -52,7 +52,7 @@ end
 
 """
 Write `target = value` for a tuple on the left side, such as `a, b = value`. The text of the
-value is there already. Giulia takes names, fields and elements on the left side. Each other
+value is there already. Leia takes names, fields and elements on the left side. Each other
 part, such as the tuple in `(a, b), c = value`, gets a variable first.
 """
 function write_parts!(c::Conversion, target::Expr, text::String)
@@ -66,7 +66,7 @@ function write_parts!(c::Conversion, target::Expr, text::String)
     # Julia computes the value before the places.
     isempty(lines) || (text = keep_value!(c, text))
     append!(c.lines, lines)
-    # A `Ref` gives its value as its only part. A message of Giulia names the variable.
+    # A `Ref` gives its value as its only part. A message of Leia names the variable.
     places = make_held_form(text) in c.forms && length(names) == 1 ? ("[]",) :
         :by_index in c.forms ? Tuple(string("[", place, "]") for place in eachindex(names)) : nothing
     if places !== nothing
@@ -128,10 +128,10 @@ end
 
 """
 The arguments of a call of `callee`, which is a function or a struct of the program. An argument that must be a tuple with one
-exact type names it, such as `box::Tuple{Int,Int}`, because Giulia selects no method by the types in a tuple that only
-the run knows. The code of a tuple shows its type, and so does the signature. After a message of Giulia, the code of a tuple also names its type.
+exact type names it, such as `box::Tuple{Int,Int}`, because Leia selects no method by the types in a tuple that only
+the run knows. The code of a tuple shows its type, and so does the signature. After a message of Leia, the code of a tuple also names its type.
 All methods for this count of values have the same type at this place, so each other value is
-a fault in Julia too: a `MethodError`, where Giulia gives a `TypeError`.
+a fault in Julia too: a `MethodError`, where Leia gives a `TypeError`.
 """
 function name_tuple_types(c::Conversion, callee, arguments)
     is_value(argument) = !(argument isa LineNumberNode || get_head(argument) in (:parameters, :kw))
@@ -148,7 +148,7 @@ function name_tuple_types(c::Conversion, callee, arguments)
 end
 
 """
-The arguments of `push!(list, items...)`. An item that a message of Giulia named gets the type of the list, as in
+The arguments of `push!(list, items...)`. An item that a message of Leia named gets the type of the list, as in
 `push!(list, band::Tuple{Int,Int})`. The message calls the code of a tuple "the value". A part of a text becomes a `String`,
 but not in a list that the converter makes, which has the type of the part.
 """
@@ -159,8 +159,8 @@ function name_item_types(c::Conversion, arguments)
 end
 
 """
-The code of the item `x` of a list with the type of the list, when a message of Giulia named the item. For a list that also takes `nothing`,
-this is the type of the other items. A tuple with names gets the type of each part, because Giulia changes no such tuple as a whole.
+The code of the item `x` of a list with the type of the list, when a message of Leia named the item. For a list that also takes `nothing`,
+this is the type of the other items. A tuple with names gets the type of each part, because Leia changes no such tuple as a whole.
 """
 function name_item_type(c::Conversion, x)
     for form in c.forms
@@ -181,7 +181,7 @@ function name_item_type(c::Conversion, x)
     return x
 end
 
-"The code of the value `x` for the field `name`. When a message of Giulia named the field, a tuple gets the type of the field."
+"The code of the value `x` for the field `name`. When a message of Leia named the field, a tuple gets the type of the field."
 function name_field_tuple(c::Conversion, name::Symbol, x)
     get_head(x) === :tuple || return x
     for form in c.forms
@@ -192,7 +192,7 @@ function name_field_tuple(c::Conversion, name::Symbol, x)
     return x
 end
 
-"The code of the part `x` of a tuple for a place of the type `type`. A message of Giulia said that a list there has other items, so it becomes a list of this type, as in Julia."
+"The code of the part `x` of a tuple for a place of the type `type`. A message of Leia said that a list there has other items, so it becomes a list of this type, as in Julia."
 convert_list_part(x, type) = type <: Vector ? Expr(:call, GlobalRef(Base, :convert), type, x) : x
 
 "The code of the tuple with names `x`, where each part has its type in the tuple type `type`. Each name of the code must be in the type."
@@ -223,7 +223,7 @@ function find_argument(c::Conversion, x::Symbol)
 end
 
 """
-Whether the list `x` in `eachindex(x)` can be a tuple, for which Giulia has no `eachindex`: only the run knows its type, or an answer of Giulia
+Whether the list `x` in `eachindex(x)` can be a tuple, for which Leia has no `eachindex`: only the run knows its type, or an answer of Leia
 says so.
 """
 can_be_tuple(c::Conversion, x) = has_support(c, "list_tuple_places") && (:tuple_places in c.forms || is_open_list(c, x, true))

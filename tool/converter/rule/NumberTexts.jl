@@ -1,8 +1,8 @@
 """
     NumberTexts
 
-A number as a text with a fixed count of decimals, as `@sprintf` writes it, because the library of Giulia has no such function. The replacements of
-[ApplicationReplacements.gl](ApplicationReplacements.gl) use it for the numbers of the frame statistics.
+A number as a text with a fixed count of decimals, as `@sprintf` writes it, because the library of Leia has no such function. The replacements of
+[ApplicationReplacements.leia](ApplicationReplacements.leia) use it for the numbers of the frame statistics.
 """
 module NumberTexts
 

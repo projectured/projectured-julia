@@ -1,0 +1,12 @@
+# The replacement of the sample program with a list.
+
+# replaces ListProgram.find_format_type(name::Symbol) hash d78252ef9e1ae86d
+# Leia finds no type by its name in a run, so the converter writes each name with its type.
+function find_format_type(name::Symbol)
+    for row in NAME_TABLE(list_format_types)
+        if row.first === name
+            return row.second
+        end
+    end
+    return nothing
+end

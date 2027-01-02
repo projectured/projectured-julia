@@ -1,7 +1,7 @@
 # Writes the sessions of a program as code.
 #
 # A session is a constant list of texts. A function of the program runs each text as a person
-# types it in Julia, and prints it with its value. Giulia has no `eval`, but the converter knows
+# types it in Julia, and prints it with its value. Leia has no `eval`, but the converter knows
 # the texts. So it writes them as the code of the method that starts the session. This method
 #
 #     print_label_session(io::IO = stdout) = print_session(io, LabelModule, LABEL_SESSION)
@@ -107,7 +107,7 @@ end
 """
 The methods that Julia makes for a signature with default values. The first one takes all arguments and has no
 body. Each other one leaves out one argument more, and calls the one before it with the default value. So a
-default value that Giulia refuses, such as `stdout`, does not refuse the first one.
+default value that Leia refuses, such as `stdout`, does not refuse the first one.
 """
 function split_default_values(owner::Module, signature)
     arguments = signature.args[2:end]

@@ -2,7 +2,7 @@
 #
 # Julia runs the test functions of the program as they are. A test set of the type
 # `RecordedTestSet` gives its type to each test set that runs inside of it, so the converter
-# knows the outcome of each test set. In Giulia, a test set can be a test of its own. The
+# knows the outcome of each test set. In Leia, a test set can be a test of its own. The
 # outcome of such a test belongs to the checks of its test set, and the checks of the function
 # around it are those that stayed there.
 
@@ -33,13 +33,13 @@ function Test.finish(set::RecordedTestSet)
 end
 
 """
-One test of Giulia, with what both languages say about it.
+One test of Leia, with what both languages say about it.
 
-- `part`, `name`, `origin`: the part of the program, the name of the test in Giulia, and the
+- `part`, `name`, `origin`: the part of the program, the name of the test in Leia, and the
   test function of the program in Julia.
 - `julia`: `passed`, `failed`, or `absent` when Julia ran no such test set.
-- `giulia`: `waits` when Giulia can not run the test yet, else `passed`, or the outcome that
-  Giulia gives to a test that does not pass. `get_giulia_outcome` says when such a test waits.
+- `leia`: `waits` when Leia can not run the test yet, else `passed`, or the outcome that
+  Leia gives to a test that does not pass. `get_leia_outcome` says when such a test waits.
 - `checks`: the count of the checks that Julia ran for it, without those that the converter left out.
 - `fault`: what went wrong, in the language where something did.
 """
@@ -48,29 +48,29 @@ struct TestRow
     name::String
     origin::String
     julia::String
-    giulia::String
+    leia::String
     checks::Int
     fault::String
 end
 
-can_giulia_run(row::TestRow) = row.giulia != "waits"
+can_leia_run(row::TestRow) = row.leia != "waits"
 
-"What Giulia says about a form that its plans give and that it does not have yet, and what a method says whose body only stops."
+"What Leia says about a form that its plans give and that it does not have yet, and what a method says whose body only stops."
 const MISSING_FORM_MESSAGES = r" is not in the language yet|, which the language does not call yet |the program has no text for "
 
 "The name of the function in the text of a used method, such as `get_width(Any)` or `select get_width(Any)`."
 const USED_FUNCTION = r"^(?:(?:boxed|forms|open|select) )?([\w!]+)"
 
 """
-The outcome of a test that did not pass, from its entry in the answer of `giulia test`. Giulia
+The outcome of a test that did not pass, from its entry in the answer of `leia test`. Leia
 selects the method for a value of an open type when the program runs. So a test can start and
-then stop at a form that Giulia does not have yet. Such a test waits, as one that can not start.
+then stop at a form that Leia does not have yet. Such a test waits, as one that can not start.
 
-`gaps` has the functions of the program with a method that Giulia refuses. A call of such a
+`gaps` has the functions of the program with a method that Leia refuses. A call of such a
 function can take a more general method, which gives another result or calls itself without
 end. So a test that used one of them waits too.
 """
-function get_giulia_outcome(problem, gaps = Set{String}())
+function get_leia_outcome(problem, gaps = Set{String}())
     problem["outcome"] == "stopped" && occursin(MISSING_FORM_MESSAGES, get(problem, "reason", "")) && return "waits"
     return find_used_gap(problem, gaps) === nothing ? problem["outcome"] : "waits"
 end
@@ -89,32 +89,32 @@ function find_functions_with_gaps(program::ConvertedProgram, kept)
         if converted.definition.kind === :method && converted.thing !== nothing && is_own_thing(program.names, converted.thing) && !(index in kept))
 end
 
-is_same_outcome(row::TestRow) = can_giulia_run(row) && row.giulia != "fault" && row.julia != "absent" && (row.julia == "passed") == (row.giulia == "passed")
+is_same_outcome(row::TestRow) = can_leia_run(row) && row.leia != "fault" && row.julia != "absent" && (row.julia == "passed") == (row.leia == "passed")
 
 "The most tests of one request, after a request for all tests had a fault of the server."
 const LARGEST_TEST_COUNT = 200
 
 """
-What Giulia says about all tests of the program in its branch. After a fault of the server, such as a full memory region, the
+What Leia says about all tests of the program in its branch. After a fault of the server, such as a full memory region, the
 tests run in parts, and each half of a part with a fault is a part of its own. A test that has a fault alone gets the outcome
 `fault`, with the text of the fault as its reason.
 """
-function run_giulia_tests(program::ConvertedProgram, giulia_answer::GiuliaAnswer, command::String)
+function run_leia_tests(program::ConvertedProgram, leia_answer::LeiaAnswer, command::String)
     branch = program.names.rules.branch
     answer = ask_command(command, ["test", branch, "--all"])
     is_server_fault(answer) || return answer
-    things = unique(program.definitions[index].thing for index in giulia_answer.kept)
+    things = unique(program.definitions[index].thing for index in leia_answer.kept)
     names = [get_name(program.names, thing) for thing in things if thing !== nothing && haskey(program.names.tests, thing)]
     outcomes = Dict{String, Any}("passed" => 0, "problems" => Any[], "blocked" => Any[])
     foreach(part -> add_test_outcomes!(outcomes, command, branch, collect(part)), Iterators.partition(names, LARGEST_TEST_COUNT))
     return outcomes
 end
 
-"Run the tests with the `names`, and add what Giulia says about them to `outcomes`."
+"Run the tests with the `names`, and add what Leia says about them to `outcomes`."
 function add_test_outcomes!(outcomes, command::String, branch::String, names::Vector{String})
     answer = ask_command(command, ["test", branch, names..., "--all"])
     if !is_server_fault(answer)
-        haskey(answer, "problems") || error("Giulia does not run the tests: ", first(string(answer), 1000))
+        haskey(answer, "problems") || error("Leia does not run the tests: ", first(string(answer), 1000))
         outcomes["passed"] += answer["passed"]
         foreach(kind -> append!(outcomes[kind], answer[kind]), ("problems", "blocked"))
     elseif length(names) == 1
@@ -126,12 +126,12 @@ function add_test_outcomes!(outcomes, command::String, branch::String, names::Ve
     return nothing
 end
 
-"The rows for all tests of a part of the program. `answer` is what `giulia test` said about the program in a store."
-function compare_test_outcomes(program::ConvertedProgram, giulia_answer::GiuliaAnswer, answer)
+"The rows for all tests of a part of the program. `answer` is what `leia test` said about the program in a store."
+function compare_test_outcomes(program::ConvertedProgram, leia_answer::LeiaAnswer, answer)
     origins = program.names.tests
     things = [converted.thing for converted in program.definitions if converted.thing !== nothing && haskey(origins, converted.thing)]
-    kept = Set(program.definitions[index].thing for index in giulia_answer.kept)
-    gaps = find_functions_with_gaps(program, giulia_answer.kept)
+    kept = Set(program.definitions[index].thing for index in leia_answer.kept)
+    gaps = find_functions_with_gaps(program, leia_answer.kept)
     paths = Dict{Thing, Set{Vector{Union{String, Nothing}}}}()
     get_function(thing) = (thing[1], origins[thing].name)
     foreach(thing -> push!(get!(() -> Set(), paths, get_function(thing)), origins[thing].titles), things)
@@ -144,13 +144,13 @@ function compare_test_outcomes(program::ConvertedProgram, giulia_answer::GiuliaA
         julia, checks, fault = find_julia_outcome(records[test], origin.titles, paths[test])
         checks = max(0, checks - count_left_out_checks(program.names.left_out_checks, test, origin.titles, paths[test]))
         problem = get(problems, name, nothing)
-        giulia = !(thing in kept) || name in blocked ? "waits" : problem === nothing ? "passed" : get_giulia_outcome(problem, gaps)
+        leia = !(thing in kept) || name in blocked ? "waits" : problem === nothing ? "passed" : get_leia_outcome(problem, gaps)
         gap = problem === nothing ? nothing : find_used_gap(problem, gaps)
-        problem === nothing || (fault = first(replace(string(gap === nothing ? "" : "Giulia refuses a method of `$gap`. ", problem), r"\s+" => " "), 300))
-        TestRow(something(program.part, ""), name, string(origin.name), julia, giulia, checks, fault)
+        problem === nothing || (fault = first(replace(string(gap === nothing ? "" : "Leia refuses a method of `$gap`. ", problem), r"\s+" => " "), 300))
+        TestRow(something(program.part, ""), name, string(origin.name), julia, leia, checks, fault)
     end
-    passed = count(row -> row.giulia == "passed", rows)
-    passed == answer["passed"] || error("Giulia says that ", answer["passed"], " tests passed, and the converter finds ", passed)
+    passed = count(row -> row.leia == "passed", rows)
+    passed == answer["passed"] || error("Leia says that ", answer["passed"], " tests passed, and the converter finds ", passed)
     return rows
 end
 

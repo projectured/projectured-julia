@@ -1,12 +1,12 @@
-# What Giulia has, and the reasons for what it does not have.
+# What Leia has, and the reasons for what it does not have.
 #
 # The table follows documentation/package/compiler/language.md of the repository of
-# Giulia. It has only the language: `GiuliaLibrary.jl` reads what the library of Giulia
-# has. The report gives each definition to Giulia too, so a row that is old or that is
+# Leia. It has only the language: `LeiaLibrary.jl` reads what the library of Leia
+# has. The report gives each definition to Leia too, so a row that is old or that is
 # missing shows as a difference.
 
 """
-Why Giulia refuses a definition. `kind` is a row of `REASON_ROWS`. `detail` names the
+Why Leia refuses a definition. `kind` is a row of `REASON_ROWS`. `detail` names the
 function, the type or the macro that is missing, and it is empty for a form.
 """
 struct Reason
@@ -17,14 +17,14 @@ end
 Reason(kind::Symbol) = Reason(kind, "")
 
 """
-One kind of reason: the words of the report, and the plan of Giulia that brings the
+One kind of reason: the words of the report, and the plan of Leia that brings the
 feature. The names of the plans are those of the plan of the port, and `operations` is the
 plan `an-operation-is-a-call-of-a-function.md`. Four other values say that no plan brings
 it:
 
-- `the converter`: Giulia has a form for it, and the converter does not write it yet.
+- `the converter`: Leia has a form for it, and the converter does not write it yet.
 - `another form`: the program gets another form at these places, or a replacement.
-- `a rule of Giulia`: the plans of Giulia say that the language refuses it.
+- `a rule of Leia`: the plans of Leia say that the language refuses it.
 - `no plan`: no plan names it.
 """
 struct ReasonRow
@@ -33,14 +33,14 @@ struct ReasonRow
 end
 
 const REASON_ROWS = Dict{Symbol, ReasonRow}(
-    :closure_form => ReasonRow("a closure or a local function in a form that Giulia does not have", "no plan"),
+    :closure_form => ReasonRow("a closure or a local function in a form that Leia does not have", "no plan"),
     :function_as_value => ReasonRow("a function of the language that is no value", "no plan"),
     :function_type => ReasonRow("the type of a function that has no name in the program", "no plan"),
     :type_assertion => ReasonRow("a variable with a written type", "the converter"),
-    :type_parameter => ReasonRow("a type parameter in a form that Giulia does not have", "B, step 4"),
+    :type_parameter => ReasonRow("a type parameter in a form that Leia does not have", "B, step 4"),
     :value_parameter => ReasonRow("a type with a value in its braces", "B, step 4"),
     :open_type_parameter => ReasonRow("a value with an open type in a call or a test that needs a type with parameters", "B, step 4"),
-    :field_without_value => ReasonRow("a `new` that leaves a field without a value in a struct that can not change", "a rule of Giulia"),
+    :field_without_value => ReasonRow("a `new` that leaves a field without a value in a struct that can not change", "a rule of Leia"),
     :type_as_value => ReasonRow("a union, a computed type, or a type without the types in its braces, as a value", "B, step 4"),
     :type_as_argument => ReasonRow("an argument or a field with the type `Type{T}`", "B, step 4"),
     :open_tuple_call => ReasonRow("a call that selects its method by a tuple in a value with an open type", "A, step 3"),
@@ -62,7 +62,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :mixed_list => ReasonRow("a list `[a, b]` of values with different types", "no plan"),
     :matrix => ReasonRow("a matrix", "A, step 4"),
     :library_function => ReasonRow("a function of the library of Julia", "A, step 5"),
-    :library_method => ReasonRow("a function of the library of Giulia with values that it does not take", "A, step 5"),
+    :library_method => ReasonRow("a function of the library of Leia with values that it does not take", "A, step 5"),
     :library_type => ReasonRow("a type of the library of Julia", "A, step 5"),
     :library_value => ReasonRow("a value of the library of Julia", "A, step 5"),
     :library_macro => ReasonRow("a macro of the library of Julia", "A, step 5"),
@@ -71,16 +71,16 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :weak_reference => ReasonRow("a weak reference", "C, step 4"),
     :scoped_value => ReasonRow("a scoped value in another form than `with(NAME => value)` and `NAME[]`", "the converter"),
     :computed_constant => ReasonRow("a constant with a computed value", "no plan"),
-    :changed_constant => ReasonRow("a change of a constant that is a function in Giulia", "the converter"),
+    :changed_constant => ReasonRow("a change of a constant that is a function in Leia", "the converter"),
     :closure_before_value => ReasonRow("a closure that reads a variable before it has a value", "another form"),
-    :global_state => ReasonRow("a global variable", "a rule of Giulia"),
+    :global_state => ReasonRow("a global variable", "a rule of Leia"),
     :open_loop => ReasonRow("a loop over a value with an open type", "C, step 4"),
     :open_count => ReasonRow("a new array whose count has an open type", "C, step 4"),
     :open_splat => ReasonRow("a call of a constructor with a list whose count only the run knows", "C, step 4"),
     :open_zip => ReasonRow("a `zip` with a list of an open type behind its first list", "C"),
     :open_text_zip => ReasonRow("a `zip` with a text of an open type behind its first list", "C"),
     :open_text => ReasonRow("a text from a value with an open type", "A, step 4"),
-    :open_operation => ReasonRow("an operation that Giulia does not have for a value with an open type", "no plan"),
+    :open_operation => ReasonRow("an operation that Leia does not have for a value with an open type", "no plan"),
     :text_operation => ReasonRow("the power of a text", "A, step 4"),
     :open_field_name => ReasonRow("the name of a field that is a value with an open type", "D"),
     :character_output => ReasonRow("a character that `write` gets", "A, step 5"),
@@ -105,17 +105,17 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :text_part => ReasonRow("a part of a text at a place that takes only a `String`", "the converter"),
     :emptied_list => ReasonRow("`String(bytes)`, which takes the bytes out of the list", "the converter"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
-    :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
+    :value_operation => ReasonRow("an operation that Leia does not have for these types", "no plan"),
     :converted_value => ReasonRow("a value that does not fit the type of its place", "no plan"),
     :default_value => ReasonRow("a default value with an open type for an argument with a type", "the converter"),
-    :type_of_variable => ReasonRow("a variable with values of two types", "a rule of Giulia"),
-    :open_result => ReasonRow("a method with results of two types, whose result type Julia does not know", "a rule of Giulia"),
-    :no_value => ReasonRow("the value of a function that gives none", "a rule of Giulia"),
+    :type_of_variable => ReasonRow("a variable with values of two types", "a rule of Leia"),
+    :open_result => ReasonRow("a method with results of two types, whose result type Julia does not know", "a rule of Leia"),
+    :no_value => ReasonRow("the value of a function that gives none", "a rule of Leia"),
     :result_type => ReasonRow("a method that calls itself, without a written result type", "the converter"),
     :field_by_name => ReasonRow("a field whose name is a value, or a question about the fields of a type", "D"),
     :task => ReasonRow("a task, a lock or a timer", "E"),
     :file_or_process => ReasonRow("a file, a process or the network", "E"),
-    :c_call => ReasonRow("a call of C in a form that Giulia does not have, such as `@cfunction`", "another form"),
+    :c_call => ReasonRow("a call of C in a form that Leia does not have, such as `@cfunction`", "another form"),
     :own_macro => ReasonRow("a macro of the program", "macros"),
     :unexpanded_macro => ReasonRow("a macro that does not expand after the load", "macros"),
     :code_as_value => ReasonRow("code as a value", "macros"),
@@ -125,9 +125,9 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :program_question => ReasonRow("a question about the methods or the modules of the program", "another form"),
     :outside_catch => ReasonRow("`rethrow()` or `catch_backtrace()` outside of a `catch` block", "another form"),
     :method_of_library => ReasonRow("a method of a function of the library of Julia", "A, step 5"),
-    :method_of_language => ReasonRow("a method of a function of the language that takes none", "a rule of Giulia"),
+    :method_of_language => ReasonRow("a method of a function of the language that takes none", "a rule of Leia"),
     :method_of_abstract_type => ReasonRow("a method with the name of an abstract type", "no plan"),
-    :module_as_value => ReasonRow("a module as a value", "a rule of Giulia"),
+    :module_as_value => ReasonRow("a module as a value", "a rule of Leia"),
     :jump_in_value => ReasonRow("a `return` inside the default value of an argument", "the converter"),
     :try_in_value => ReasonRow("a `try` that gives a variable its value, with a jump out of it", "the converter"),
     :top_level_code => ReasonRow("code at the top level", "the converter"),
@@ -138,7 +138,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
 get_reason_text(reason::Reason) =
     isempty(reason.detail) ? REASON_ROWS[reason.kind].text : string(REASON_ROWS[reason.kind].text, ": `", reason.detail, "`")
 
-"The message about a value for which Giulia has no `write`: a character, a number, or a list with bytes or with numbers. It asks for another form, and not for a method of the program."
+"The message about a value for which Leia has no `write`: a character, a number, or a list with bytes or with numbers. It asks for another form, and not for a method of the program."
 const CHARACTER_MESSAGE = r"^there is no write\(\w+, (?:Char|Int32|Vector\{Float32\}|\w+\{UInt8\})\);"
 
 "The message about a tuple that does not fit into its list, with the type of the list and the name of the value. A call has the name of its function."
@@ -188,7 +188,7 @@ const TEXT_PART_MESSAGE = Regex(string("^(?|(.+?) (?:needs|is) String, (the valu
     "|(Symbol) needs String, (the value|[^\\s({]+).* gives (?!.*Vector\\{UInt8\\}).+)\$"))
 
 """
-The reasons that Giulia finds and the table does not. Most of them need the types of all
+The reasons that Leia finds and the table does not. Most of them need the types of all
 values. Each row has the form of the message and the kind of the reason.
 """
 const MESSAGE_ROWS = Pair{Regex, Symbol}[
@@ -294,13 +294,13 @@ const RESULT_FORM = r"^each result is (.+)$"
 "The form in which a call of the function `name`, which has no method, selects its method in the run. So it throws a `MethodError` there, as in Julia."
 make_empty_function_form(name) = Symbol("a call in the run of ", name)
 
-"The form of a method in which a result without a written type has the type `Any`, because Giulia does not take the type that Julia finds."
+"The form of a method in which a result without a written type has the type `Any`, because Leia does not take the type that Julia finds."
 const WIDE_RESULT = :wide_result
 
 "The form of a method in which the name of a field has the type `Symbol` also at `getfield` and `isdefined`."
 const EXACT_READ_NAME = :exact_read_name
 
-"The form of a method in which each list from a rule takes each value, because Giulia knows a wider type for an item than Julia."
+"The form of a method in which each list from a rule takes each value, because Leia knows a wider type for an item than Julia."
 const OPEN_RULE_LIST = :open_rule_list
 
 "The form of a constant with a computed value in which the value gets the type of the constant."
@@ -355,9 +355,9 @@ const ITEM_FORM = r"^a list of ((?:Tuple|Union|@NamedTuple)\{.*\}) takes (.+)$"
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a
-missing struct, and it has no fields. So Giulia says about a field of such a value that no struct
+missing struct, and it has no fields. So Leia says about a field of such a value that no struct
 has it. A call can also give a keyword that only a missing method has, and `hasmethod` can ask
-for a missing function. A function whose other methods are missing can give only `()`, so Giulia
+for a missing function. A function whose other methods are missing can give only `()`, so Leia
 says that a loop over its result never runs.
 """
 const NEED_MESSAGES = r"^there is no |has no method$|exists as | has \d+ fields, it gets | can be no struct with a field | has no keyword |^\S+ is no function$|^`\(\)` has no part, so this loop never runs$"
@@ -368,8 +368,8 @@ const LANGUAGE_NAMES = r"^there is no function or struct get_type_without_braces
 "The message that a function is not there, with its name."
 const MISSING_FUNCTION = r"^there is no function or struct (\S+)$"
 
-"The types of Julia that Giulia has, with their names there."
-const GIULIA_TYPES = Dict{Any, String}(
+"The types of Julia that Leia has, with their names there."
+const LEIA_TYPES = Dict{Any, String}(
     Int64 => "Int", Int32 => "Int32", Int16 => "Int16", Int8 => "Int8",
     UInt64 => "UInt64", UInt32 => "UInt32", UInt16 => "UInt16", UInt8 => "UInt8",
     Float64 => "Float64", Float32 => "Float32", Char => "Char", Symbol => "Symbol",
@@ -386,13 +386,13 @@ const GIULIA_TYPES = Dict{Any, String}(
     Task => "Task", TaskFailedException => "TaskFailedException", Base.Condition => "Base.Condition",
     Ptr{UInt8} => "Ptr{UInt8}")
 
-"The types of Julia that the library of Giulia has with another name, because a definition there has no module."
+"The types of Julia that the library of Leia has with another name, because a definition there has no module."
 const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref",
     OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError", Base.CanonicalIndexError => "CanonicalIndexError",
     Threads.Atomic => "Atomic", Base.BufferStream => "BufferStream")
 
 """
-The packages of Julia whose types and functions the library of Giulia has, with no module in front of a name. So `Dates.format` is the function
+The packages of Julia whose types and functions the library of Leia has, with no module in front of a name. So `Dates.format` is the function
 `format` there. An own function `format` of the program gets another name.
 """
 const LIBRARY_PACKAGES = (Dates, FileWatching)
@@ -400,14 +400,14 @@ const LIBRARY_PACKAGES = (Dates, FileWatching)
 "Whether the module belongs to Julia itself or to one of these packages."
 is_library_module(owner::Module) = find_root_module(owner) in (Base, Core, LIBRARY_PACKAGES...)
 
-"The operators of Julia that Giulia has. The number is the count of the values."
-const GIULIA_OPERATORS = Dict{Any, String}(
+"The operators of Julia that Leia has. The number is the count of the values."
+const LEIA_OPERATORS = Dict{Any, String}(
     (+) => "+", (-) => "-", (*) => "*", (/) => "/", (^) => "^", (<) => "<", (>) => ">",
     (<=) => "<=", (>=) => ">=", (==) => "==", (!=) => "!=", (===) => "===", (!==) => "!==",
     (&) => "&", (|) => "|", (<<) => "<<", (>>) => ">>", (>>>) => ">>>", in => "in")
 
-"The functions of Julia that Giulia has."
-const GIULIA_FUNCTIONS = Dict{Any, String}(
+"The functions of Julia that Leia has."
+const LEIA_FUNCTIONS = Dict{Any, String}(
     length => "length", push! => "push!", pop! => "pop!", copy => "copy",
     codeunit => "codeunit", ncodeunits => "ncodeunits", div => "div", rem => "rem",
     xor => "xor", typeof => "typeof", error => "error", objectid => "objectid",
@@ -425,25 +425,25 @@ const GIULIA_FUNCTIONS = Dict{Any, String}(
     isstructtype => "isstructtype", ismutabletype => "ismutabletype",
     getproperty => "getproperty", setproperty! => "setproperty!", hasproperty => "hasproperty", propertynames => "propertynames", rand => "rand")
 
-"The names of these functions. An own function `parse` of a program is another one, so it can not have this name in Giulia. A variable can."
-const LANGUAGE_FUNCTION_NAMES = Set{String}(values(GIULIA_FUNCTIONS))
+"The names of these functions. An own function `parse` of a program is another one, so it can not have this name in Leia. A variable can."
+const LANGUAGE_FUNCTION_NAMES = Set{String}(values(LEIA_FUNCTIONS))
 
-"The functions of Julia that give no value in Giulia, and `nothing` in Julia."
+"The functions of Julia that give no value in Leia, and `nothing` in Julia."
 const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc, print, println, show, showerror, Base.CoreLogging.handle_message])
 
 "The functions of Julia that print a value, and that take methods of a program for the print of its own types."
 const PRINT_FUNCTIONS = Set{Any}([print, show, showerror])
 
-"The functions of Julia that Giulia has, and that take methods of a program for its own types."
+"The functions of Julia that Leia has, and that take methods of a program for its own types."
 const OWN_METHOD_FUNCTIONS = Set{Any}([
-    setdiff(keys(GIULIA_OPERATORS), (===, !==))..., !, getindex, setindex!, length, push!, pop!, popfirst!, copy,
+    setdiff(keys(LEIA_OPERATORS), (===, !==))..., !, getindex, setindex!, length, push!, pop!, popfirst!, copy,
     isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify, print, show, showerror, write,
     isequal, hash, iterate, convert, getproperty, setproperty!, hasproperty, propertynames])
 
 """
-The functions of the language that Giulia calls with one count of arguments, which has the object
+The functions of the language that Leia calls with one count of arguments, which has the object
 too. `iterate` has the count 0, because it has two. In Julia, some of them take more arguments, and
-the checker of Giulia refuses such a call.
+the checker of Leia refuses such a call.
 """
 const LANGUAGE_COUNTS = Dict{Any, Int}(length => 1, lastindex => 1, eachindex => 1, copy => 1, pop! => 1, popfirst! => 1,
     push! => 2, getindex => 2, setindex! => 3, iterate => 0)
@@ -487,11 +487,11 @@ for (kind, names) in (
 end
 
 "The functions of Julia whose place the language takes, so that no library can give them a method."
-const LANGUAGE_FUNCTIONS = Set{Any}([keys(GIULIA_OPERATORS)..., keys(GIULIA_FUNCTIONS)..., getindex, setindex!, convert])
+const LANGUAGE_FUNCTIONS = Set{Any}([keys(LEIA_OPERATORS)..., keys(LEIA_FUNCTIONS)..., getindex, setindex!, convert])
 
 """
 The functions that Julia itself calls for each argument of a call of C. The support function `convert_to_address` has the methods of the
-program for `unsafe_convert`, and nothing in Giulia calls a method for `cconvert`. So neither becomes a function of the program.
+program for `unsafe_convert`, and nothing in Leia calls a method for `cconvert`. So neither becomes a function of the program.
 """
 const FOREIGN_ARGUMENT_FUNCTIONS = Set{Any}([Base.unsafe_convert, Base.cconvert])
 
@@ -511,14 +511,14 @@ const TYPE_REASONS = Dict{Symbol, Symbol}(
 
 """
 The macros of Julia whose call only gives a hint to the compiler. The converter takes the code inside. So it
-does with `GC.@preserve`, because in Giulia the address of a value of the program goes only to a call of C.
+does with `GC.@preserve`, because in Leia the address of a value of the program goes only to a call of C.
 """
 const HINT_MACROS = Set{Symbol}(Symbol.((
     "@inline", "@noinline", "@nospecialize", "@specialize", "@inbounds", "@propagate_inbounds",
     "@assume_effects", "@constprop", "@nospecializeinfer", "@max_methods", "@doc", "@__doc__", "@preserve",
     "@boundscheck", "@simd")))
 
-"The macros of Julia that make a value of a type from a text and from some letters, such as a regular expression. The value is a call of the type when the library of Giulia has the type."
+"The macros of Julia that make a value of a type from a text and from some letters, such as a regular expression. The value is a call of the type when the library of Leia has the type."
 const PATTERN_MACROS = Dict{Symbol, Any}(Symbol("@r_str") => Regex, Symbol("@s_str") => SubstitutionString)
 
 "The macros of Julia that belong to a feature with a plan of its own."

@@ -118,7 +118,7 @@ describe(page::DraftPage) = "draft of a page " * page.text
 describe(row::Entry) = string("row ", row.text, " ", row.size)
 describe(row::DraftEntry) = string("draft of a row ", row.text, " ", row.size)
 
-"Two modules have a type with this name. Giulia has no modules, so the text there has a longer name for each one."
+"Two modules have a type with this name. Leia has no modules, so the text there has a longer name for each one."
 struct Seal
     text::String
 end

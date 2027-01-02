@@ -2,7 +2,7 @@
 # world of its reader runs again in the latest world.
 #
 # These tests ask about Julia itself: they add a method while they run, and they call a function
-# in the world before it. Giulia calls the newest method each time, so the converter in
+# in the world before it. Leia calls the newest method each time, so the converter in
 # `tool/converter` takes no test of this file.
 
 using Test

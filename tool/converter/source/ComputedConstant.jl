@@ -1,4 +1,4 @@
-# The constants with a computed value, such as `const BLUE = make_color(0, 0, 255)`. A program of Giulia computes
+# The constants with a computed value, such as `const BLUE = make_color(0, 0, 255)`. A program of Leia computes
 # such a value at its first use, one time in each process, and nothing can change it. So such a constant stays a
 # constant when each computation gives the same value. A constant of `start_constants` becomes a function without
 # arguments, as `StartConstant.jl` says.
@@ -71,13 +71,13 @@ end
 get_method_code(action::Function) =
     [replace(string(line), r"#+\d*" => "#") for method in Base.invokelatest(methods, action) for line in Base.uncompressed_ast(method).code]
 
-"Whether the constant `thing` is a function without arguments in Giulia, because the program changes its value or a cell in it."
+"Whether the constant `thing` is a function without arguments in Leia, because the program changes its value or a cell in it."
 is_constant_function(names::ProgramNames, thing::Thing) = thing in names.computed_constants && thing in names.rules.start_constants
 
 """
 The lines of the constant whose value the function with the text `lines` computes. The value of a constant is one
 expression, so a computation with more than one line stands in a closure. `compute_value` gets the type of the value
-too: without it, Giulia needs the constant for the type of the closure, and the closure for the type of the constant.
+too: without it, Leia needs the constant for the type of the closure, and the closure for the type of the constant.
 """
 function make_constant_lines(lines::Vector{String})
     name, type = match(r"^function (.+)\(\)(.*)$", first(lines))

@@ -1,6 +1,6 @@
 # The types with a part that only the run knows, such as `CellVector{eltype(input)}(rule)`.
 #
-# Giulia takes a type parameter in the braces of a struct, and no code that computes a type. So the converter adds a
+# Leia takes a type parameter in the braces of a struct, and no code that computes a type. So the converter adds a
 # small method for each such struct. It gets the type as a parameter:
 #
 #     function make_CellVector_value(::Type{T1}, value_1) where {T1}
@@ -62,7 +62,7 @@ function make_open_type_method(definition::Definition, type, part_count::Int, va
     make_method(head, body) = (form = Expr(:function, head, Expr(:block, body)); Definition(:method, definition.owner, definition.file, definition.line, form, form, ADDED))
     added = [make_method(Expr(:where, call, limits...), Expr(:return, value_count === nothing ? filled : Expr(:call, filled, values...)))]
     if value_count !== nothing && limits != names
-        # The support function throws, and the `error` around it ends the path for Giulia.
+        # The support function throws, and the `error` around it ends the path for Leia.
         refusal = Expr(:call, GlobalRef(Base, :error), Expr(:call, GlobalRef(Base, :string), Expr(:support, "throw_type_error")))
         push!(added, make_method(Expr(:where, Expr(:(::), call, filled.args[1]), names...), refusal))
     end
@@ -100,7 +100,7 @@ end
 
 """
 The added methods `eltype(value::X) = eltype(typeof(value))`, one for each method `eltype(::Type{<:X})` of the program. Julia has such a method
-for each value, and Giulia gives `Any` for the value of a struct.
+for each value, and Leia gives `Any` for the value of a struct.
 """
 function make_item_type_methods(names::ProgramNames, definitions::Vector{Definition})
     made = Definition[]
@@ -131,7 +131,7 @@ is_own_type_name(c::Conversion, x) = (x isa Union{Symbol, GlobalRef} || get_head
 
 """
 Find the arguments, the keywords and the fields that get a type of the program as their value, such as `open_file` in
-`make_tree(; open_file = OpenFileOperation)`. A call `tree.open_file(name)` can be a call of a type then, which Giulia does not
+`make_tree(; open_file = OpenFileOperation)`. A call `tree.open_file(name)` can be a call of a type then, which Leia does not
 have. The names of the arguments of a function come from the places of the types in its calls.
 """
 function collect_type_value_names!(names::ProgramNames, definitions::Vector{Definition})
@@ -227,7 +227,7 @@ function make_list_constructor_call(constructor::ListConstructor, callee, argume
 end
 
 """
-The call of the type parameter `name`. Giulia takes `T()` only when it knows `T` before the run. A type below the supertype of the
+The call of the type parameter `name`. Leia takes `T()` only when it knows `T` before the run. A type below the supertype of the
 constructor function of the rules also makes its value with this function, and then a method that the run selects can make the value. The
 code tests the type when the limit of the type parameter lets it be another type too.
 """
@@ -280,7 +280,7 @@ function find_named_type_call(c::Conversion, callee, arguments)
 end
 
 """
-The code of a tuple with names from the list `x` behind a `;`. The keywords `options...` of the method are one already. A message of Giulia
+The code of a tuple with names from the list `x` behind a `;`. The keywords `options...` of the method are one already. A message of Leia
 says when the list has another type. For an argument without a type, only the run knows it, so this argument always goes through the support function.
 So do the pairs of an argument `fields...`, which are a tuple, and the pairs of a rule, such as `(name => value for (name, value) in options)`.
 """
@@ -297,7 +297,7 @@ end
 
 """
 Whether the variable `x` gets its value from `Base.unwrap_unionall` or from `supertype`. In Julia, this value is a `DataType` for each type
-that is no union. In Giulia, it is a type without its braces, which can be a `UnionAll`.
+that is no union. In Leia, it is a type without its braces, which can be a `UnionAll`.
 """
 is_unwrapped_type(c::Conversion, x) = x isa Symbol && has_part(c.code) do part
     get_head(part) === :(=) && part.args[1] === x && get_head(part.args[2]) === :call && any(value -> has_meaning(c, part.args[2].args[1], value), (Base.unwrap_unionall, supertype))
@@ -310,17 +310,17 @@ Whether `x` is a type that only the run knows and that can stand before a list: 
 gives_item_type(c::Conversion, x) = has_support(c, "make_list_of_type") &&
     (get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eltype) || x isa Expr && find_given_structs(c, x) !== nothing || is_type_of_closure(c, x))
 
-"Whether the variable `x` is a type parameter of a local function, which gets a type as its argument in Giulia."
+"Whether the variable `x` is a type parameter of a local function, which gets a type as its argument in Leia."
 is_type_of_closure(c::Conversion, x) = x isa Symbol && has_part(c.code) do part
     (part !== c.code && is_local_function(part) || is_closure(part)) && get_head(part.args[1]) === :where && x in part.args[1].args[2:end] &&
         write_out_type_parameters(c, part.args[1]) !== part.args[1]
 end
 
-"The added function that gives the name of a type in Julia for its name in Giulia, which can be longer."
+"The added function that gives the name of a type in Julia for its name in Leia, which can be longer."
 const JULIA_NAME = :get_name_in_julia
 
 """
-The method of the added function that `nameof(type)` goes through, or no definition for a program without a type that has a longer name in Giulia, such as
+The method of the added function that `nameof(type)` goes through, or no definition for a program without a type that has a longer name in Leia, such as
 
     function get_name_in_julia(name::Symbol)
         if (name === :ListNode_CollectionModule)
@@ -329,7 +329,7 @@ The method of the added function that `nameof(type)` goes through, or no definit
         return name
     end
 
-Two modules of a program can have a type with one name, and Giulia has no modules. So the text of Giulia has a longer name for each of them.
+Two modules of a program can have a type with one name, and Leia has no modules. So the text of Leia has a longer name for each of them.
 """
 function make_name_answer(names::ProgramNames, definitions::Vector{Definition})
     function is_named_type(thing)
@@ -346,5 +346,5 @@ function make_name_answer(names::ProgramNames, definitions::Vector{Definition})
     return [Definition(:method, neighbor.owner, neighbor.file, neighbor.line, form, form, ADDED)]
 end
 
-"Whether a type of the program has a longer name in Giulia, so the program has the added function for it."
+"Whether a type of the program has a longer name in Leia, so the program has the added function for it."
 has_longer_types(names::ProgramNames) = haskey(names.names, (OpenTypeModule, JULIA_NAME))

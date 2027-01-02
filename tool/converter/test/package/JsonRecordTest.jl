@@ -1,6 +1,6 @@
 """
 The tests of the package JSON with many texts. A record is a text and what stock Julia makes of it, and `package-tests.jl` writes the file with the
-records. So the test in Giulia compares with Julia, although the program has no Julia.
+records. So the test in Leia compares with Julia, although the program has no Julia.
 """
 module JsonRecordTest
 

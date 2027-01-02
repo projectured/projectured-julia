@@ -1,6 +1,6 @@
 # A module of Julia as a value of the program, with a table of its names.
 #
-# Giulia has no modules, and a definition of the program never belongs to one. But code can ask a module for its names, their docstrings and their values, as
+# Leia has no modules, and a definition of the program never belongs to one. But code can ask a module for its names, their docstrings and their values, as
 # a search for a function does. The field `module_tables` of the rules names the modules that get a table, and without it a module as a value has a reason.
 #
 # The value is a `Module` of the support functions: the name of the module and a function that gives its table. The converter makes this function for each
@@ -51,7 +51,7 @@ end
 
 """
 The text of the table of a module. It has each name that a person wrote, because code can count them. A value that the program can not have, such as a macro
-or a constant that Giulia refuses, is a `LostValue`, and a read of it stops.
+or a constant that Leia refuses, is a `LostValue`, and a read of it stops.
 """
 function write_module_table!(c::Conversion, table::ModuleTable)
     rows = String[]
@@ -71,7 +71,7 @@ function write_table_value!(c::Conversion, owner::Module, name::Symbol)
     ('@' in string(name) || name in (:eval, :include)) && return nothing
     value = Base.invokelatest(getglobal, owner, name)
     value isa Module && return write_module!(c, value)
-    # Giulia reads a scoped value only in the place of its value, as in `LEVEL[]`, and a table holds no such place.
+    # Leia reads a scoped value only in the place of its value, as in `LEVEL[]`, and a table holds no such place.
     value isa ScopedValue && return nothing
     own = Conversion(c.names, owner)
     text = write_value!(own, GlobalRef(owner, name))

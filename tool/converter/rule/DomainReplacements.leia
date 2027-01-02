@@ -1,0 +1,15 @@
+# Replacements that name types of each domain with a format of files, so a program without these domains can not take them.
+
+# replaces ProjecturedPlatform.DomainModule.compute_insertion_candidates(root::Type; types = compute_document_types(root)) hash 381fe678bdb9c72a
+# Leia has no list of its types. The Julia text reads the names of all loaded modules. Each type with `@domain` has its list here, and `Document` has the types of the whole program.
+function compute_insertion_candidates(root::Type; types = nothing)::Vector{Type}
+    root === Document && return TYPE_NAMES(compute_insertion_candidates, ProjecturedKernel.DocumentModule.Document)
+    root === TextDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedPlatform.TextModule.TextDocument)
+    root === JsonDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedJSON.JsonModule.JsonDocument)
+    root === YamlDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedYAML.YamlModule.YamlDocument)
+    root === XmlDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedXML.XmlModule.XmlDocument)
+    root === SqlDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedSQL.SqlModule.SqlDocument)
+    root === ChartDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedChart.ChartModule.ChartDocument)
+    root === SequenceChartDocument && return TYPE_NAMES(compute_insertion_candidates, ProjecturedSequenceChart.SequenceChartModule.SequenceChartDocument)
+    error(string("compute_insertion_candidates: the program has no list for ", root))
+end

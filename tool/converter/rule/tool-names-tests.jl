@@ -2,7 +2,7 @@
 #
 #     julia --startup-file=no --project=environment/all tool/converter/rule/tool-names-tests.jl
 #
-# The table has the packages that this file loads. The replacements of `ToolReplacements.gl` read it with the same functions.
+# The table has the packages that this file loads. The replacements of `ToolReplacements.leia` read it with the same functions.
 # The tests are in a module, because Julia prints a type that `Main` imports without the name of its module.
 
 module ToolNamesTest
