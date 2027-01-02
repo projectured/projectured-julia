@@ -39,8 +39,11 @@ end
 
 # The long form of a text.
 
-"The marks of Julia that Giulia keeps in a text. The converter drops each other one of `HINT_MACROS`."
-const KEPT_MARKS = Set{Symbol}(Symbol.(("@inline", "@noinline", "@inbounds", "@propagate_inbounds", "@simd", "@nospecialize")))
+"""
+The marks of Julia that Giulia keeps in a text. The converter drops each other one of `HINT_MACROS`. `GC.@preserve items value` is no hint in Giulia:
+it keeps an array alive while the program uses the address of it.
+"""
+const KEPT_MARKS = Set{Symbol}(Symbol.(("@inline", "@noinline", "@inbounds", "@propagate_inbounds", "@simd", "@nospecialize", "@preserve")))
 
 "The signs with a second form."
 const SECOND_SIGNS = Dict{Symbol, Symbol}(:≤ => :<=, :≥ => :>=, :≠ => :!=, :÷ => :div, :% => :rem)
@@ -433,9 +436,10 @@ end
 "Whether something uses the value of the parts of `node`: a statement in the place of a value uses those of its branches."
 has_used_value(node::SourceNode, is_used::Bool) = is_used || !(kind(node) in KSet"if elseif && || doc macrocall")
 
-get_mark_name(node::SourceNode) = Symbol("@", get_text(last(get_parts(get_parts(node)[1]))))
+"The name of the macro that `node` calls, without the module in front of it: `@preserve` for `GC.@preserve`."
+get_mark_name(node::SourceNode) = Symbol(replace(get_text(get_parts(node)[1]), r"^.*[.@]" => "@"))
 is_mark(node::SourceNode) = kind(node) == K"macrocall" && length(get_parts(node)) > 1 && kind(get_parts(node)[1]) in KSet"macro_name ." &&
-    (name = Symbol(replace(get_text(get_parts(node)[1]), r"^.*[.@]" => "@")); name in HINT_MACROS && name !== Symbol("@doc"))
+    (name = get_mark_name(node); name in HINT_MACROS && name !== Symbol("@doc"))
 
 "Whether Giulia has the mark `node` at its place. It takes `@noinline` before a method, and not before a function inside of a method."
 is_kept_mark(node::SourceNode) = (name = get_mark_name(node)) in KEPT_MARKS && !(name === Symbol("@noinline") && kind(last(get_parts(node))) == K"function" && is_inside_method(node))

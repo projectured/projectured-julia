@@ -525,8 +525,8 @@ const TYPE_REASONS = Dict{Symbol, Symbol}(
     :StepRange => :range, :AbstractRange => :range, :AbstractUnitRange => :range)
 
 """
-The macros of Julia whose call only gives a hint to the compiler. The converter takes the code inside. So it
-does with `GC.@preserve`, because in Giulia the address of a value of the program goes only to a call of C.
+The macros of Julia whose call changes no value. The converter takes the code inside, and the text of the source gives
+back the ones that Giulia has (`KEPT_MARKS`), such as `GC.@preserve`.
 """
 const HINT_MACROS = Set{Symbol}(Symbol.((
     "@inline", "@noinline", "@nospecialize", "@specialize", "@inbounds", "@propagate_inbounds",

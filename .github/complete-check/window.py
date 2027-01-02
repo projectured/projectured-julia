@@ -3,11 +3,13 @@
 The folder gets the picture `first.png`, one picture for each step, and `window.log`. The exit code is 0 in this case:
   - the first picture is no empty window
   - the saved file has the typed text
+  - a command of 2 seconds ends while the pointer moves, and the window takes a click after it
   - the program reads a guide of its folder `share`
-  - the editor kept no fault, and it still runs at the end. To read the faults, the program runs new code, which needs the store that built it.
-    With `--no-store`, as on another computer, this check does not run.
+  - the editor kept no fault, and it still runs at the end
+A command and a read of the faults run new code in the program, which needs the store that built it. With `--no-store`, as on another computer,
+these two checks do not run.
 """
-import ctypes, json, os, shutil, socket, struct, subprocess, sys, tempfile, time, zlib
+import ctypes, json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time, zlib
 
 folder = os.path.abspath(sys.argv[1])
 has_store = '--no-store' not in sys.argv[2:]
@@ -176,6 +178,22 @@ def click(across, down):
     test.XTestFakeButtonEvent(connection, 1, 0, 0); x11.XSync(connection, 0)
 
 
+def check_long_command():
+    "A command computes for 2 seconds in the program while the pointer moves over the window. After it, a click on the tab of the file changes the picture."
+    before, answers = read_pixels(), []
+    command = threading.Thread(target=lambda: answers.append(run_code('begin limit = time() + 2.0; while time() < limit end; "the command ended" end')))
+    begin, moves = time.time(), 0
+    command.start()
+    while command.is_alive():
+        test.XTestFakeMotionEvent(connection, -1, 200 + moves * 7 % 900, 200 + moves * 5 % 500, 0); x11.XSync(connection, 0)
+        moves += 1; time.sleep(0.01)
+    seconds = time.time() - begin
+    check('a long command ends while the pointer moves', 'the command ended' in answers[0] and seconds >= 2 and moves > 50, '%.2f s, %d moves, %r' % (seconds, moves, answers[0][:200]))
+    click(208, 151); time.sleep(0.3)
+    after = read_pixels(); save_picture(after, 'after-long-command')
+    check('the window takes a click after the long command', after != before)
+
+
 # ── the run ──
 
 ask('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'complete-check', 'version': '1'}})
@@ -194,6 +212,8 @@ for number, (kind, value) in enumerate(STEPS, 1):
     print('step %d: %s %s' % (number, kind, value), flush=True)
     if program.poll() is not None:
         end('the program ended with %s in step %d' % (program.poll(), number))
+if has_store:
+    check_long_command()
 guide = open(folder + '/program/share/projectured/documentation/design/concepts.md').read()
 answer = ask('tools/call', {'name': 'read_resource', 'arguments': {'uri': 'resource://guide/design/concepts'}})
 found = ''.join(part.get('text', '') for part in answer['result']['content']) if answer and 'result' in answer else str(answer)

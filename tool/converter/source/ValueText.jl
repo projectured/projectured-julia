@@ -1701,6 +1701,9 @@ function write_constructor!(c::Conversion, value, arguments, callee = nothing)
         named = get_head(callee) === :curly ? (thing !== nothing && is_own_thing(c.names, thing) ? nothing : write_named_type!(c, callee)) : write_type_name!(c, callee)
         named === nothing || return named
     end
+    # The library has `NTuple{4,UInt8}(items)`, and no other call of the type of a tuple.
+    counted = get_head(callee) === :curly && has_meaning(c, callee.args[1], NTuple) ? write_named_type!(c, callee) : nothing
+    counted === nothing || return counted
     value isa Type && value <: Tuple && add_reason!(c, :library_type, "Tuple(items)")      # Giulia writes each tuple with its parts
     # A channel of `Nothing` takes only `nothing`, so an open one gives the same values.
     return write_called_type!(c, value === Channel{Nothing} ? Channel : value)

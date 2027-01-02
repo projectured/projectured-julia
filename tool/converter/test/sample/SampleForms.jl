@@ -1679,6 +1679,8 @@ struct NamedBox
     name::Symbol
 end
 
+"The corners in a list or in a tuple of another type as a tuple of four numbers."
+make_corners(items) = NTuple{4, Int}(items)
 is_inside(inner::NTuple{4, Int}, outer::NTuple{4, Int}) = outer[1] <= inner[1] && outer[2] <= inner[2] && outer[3] >= inner[3] && outer[4] >= inner[4]
 move_box(box::NTuple{4, Int}, offset::NTuple{2, Int}) = (box[1] + offset[1], box[2] + offset[2], box[3] + offset[1], box[4] + offset[2])
 count_sides(box::NTuple{4, Int}) = 4

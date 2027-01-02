@@ -1260,6 +1260,7 @@ is_expected_failure(text) = endswith(text, string("JumpProgram.jl:", find_jump_l
         # The parts of a union have the order of the source, and `NTuple` stays. The slot has the type as Giulia writes it.
         @test has_text(:is_type, "value::Union{Type,Int}") === true && compute_slot(get_sample(:is_type)) == "is_type(Union{Int,Type})"
         @test has_text(:is_inside, "inner::NTuple{4,Int}, outer::NTuple{4,Int}") === true && compute_slot(get_sample(:is_inside)) == "is_inside(Tuple{Int,Int,Int,Int},Tuple{Int,Int,Int,Int})"
+        @test occursin("return NTuple{4,Int}(items)", get_sample(:make_corners).text)
         @test get_sample(:list_language_words).text == "function list_language_words()\n    return (:in, :isa, :where, :inner)\nend"
     end
 

@@ -133,6 +133,14 @@ have_one_form(left::String, right::String) = has_same_meaning(read_long_form(lef
             "function check(box)\n    function fail(name)\n        return error(name)\n    end\n    return fail(box)\nend") ==
             "function check(box)\n    # no code of its own\n    function fail(name)\n        return error(name)\n    end\n    return fail(box)\nend"
         @test give_form("@noinline fail(name) = error(name)", "function fail(name)\n    return error(name)\nend") == "@noinline fail(name) = error(name)"
+        # An array stays alive in a `GC.@preserve`, so the mark stays with its variables: before a block, before one value and behind an assignment.
+        @test give_form("function keep!(held)\n    events = held.events\n    GC.@preserve events begin\n        for index in 1:held.count\n            is_kept(pointer(events, index)) && push!(held.kept, events[index])\n        end\n    end\n    nothing\nend",
+            "function keep!(held)\n    events = held.events\n    begin\n        for index in 1:held.count\n            if is_kept(pointer(events, index))\n                push!(held.kept, events[index])\n            end\n        end\n    end\n    return nothing\nend") ==
+            "function keep!(held)\n    events = held.events\n    GC.@preserve events begin\n        for index in 1:held.count\n            is_kept(pointer(events, index)) && push!(held.kept, events[index])\n        end\n    end\n    return nothing\nend"
+        @test give_form("read_first(items) = GC.@preserve items unsafe_load(pointer(items))", "function read_first(items)\n    return unsafe_load(pointer(items))\nend") == "read_first(items) = GC.@preserve items unsafe_load(pointer(items))"
+        @test give_form("function read_first(items, others)\n    first = GC.@preserve items others begin\n        add(pointer(items), pointer(others), 0x01)\n    end\n    first + 1\nend",
+            "function read_first(items, others)\n    first = add(pointer(items), pointer(others), UInt8(1))\n    return (first + 1)\nend") ==
+            "function read_first(items, others)\n    first = GC.@preserve items others begin\n        add(pointer(items), pointer(others), 0x01)\n    end\n    return first + 1\nend"
     end
 
     @testset "the brackets that no reader needs" begin
